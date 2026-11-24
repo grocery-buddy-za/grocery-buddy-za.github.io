@@ -1,0 +1,372 @@
+import {
+  Bug,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  MessageSquarePlus,
+  Send,
+} from 'lucide-react';
+import {useEffect, useState} from 'react';
+import type {
+  AppView,
+  FeedbackCategory,
+  FeedbackSubmission,
+} from '../types/grocery';
+
+interface FeedbackSectionProps {
+  currentView: AppView;
+  userEmail?: string;
+  isExpanded: boolean;
+  onToggleExpand: (open: boolean) => void;
+  onNotify: (msg: string) => void;
+}
+
+const CATEGORY_OPTIONS: Array<{
+  key: FeedbackCategory;
+  label: string;
+  placeholder: string;
+}> = [
+  {
+    key: 'bug',
+    label: 'Bug / Broken feature',
+    placeholder: 'e.g. Budget total did not update after removing an item',
+  },
+  {
+    key: 'missing_item',
+    label: 'Missing item / special',
+    placeholder: 'e.g. Missing Woolworths milk or Shoprite bread special',
+  },
+  {
+    key: 'tile_issue',
+    label: 'Missing or wrong tile',
+    placeholder: 'e.g. "Sasko Oats 1kg" showed a category fallback instead of oats',
+  },
+  {
+    key: 'meal_plan',
+    label: 'AI Meal Plan',
+    placeholder: 'e.g. Suggested a dish using an ingredient not in my pantry',
+  },
+  {
+    key: 'suggestion',
+    label: 'Feature idea',
+    placeholder: 'e.g. Add Checkers Sixty60 delivery fee estimate',
+  },
+];
+
+const VIEW_LABELS: Record<AppView, string> = {
+  buddy: 'List Buddy',
+  pantry: 'Pantry & AI',
+  specials: 'Specials',
+  order: 'My Order',
+  tiles: 'Tile Library',
+};
+
+const LOCAL_HISTORY_KEY = 'gb_za_feedback_history';
+
+function readLocalHistory(): FeedbackSubmission[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function FeedbackSection({
+  currentView,
+  userEmail,
+  isExpanded,
+  onToggleExpand,
+  onNotify,
+}: FeedbackSectionProps) {
+  const [category, setCategory] = useState<FeedbackCategory>('bug');
+  const [page, setPage] = useState<AppView>(currentView);
+  const [summary, setSummary] = useState('');
+  const [details, setDetails] = useState('');
+  const [contact, setContact] = useState(userEmail || '');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [lastSubmitted, setLastSubmitted] = useState<FeedbackSubmission | null>(
+    null
+  );
+  const [history, setHistory] = useState<FeedbackSubmission[]>(() =>
+    readLocalHistory()
+  );
+
+  useEffect(() => {
+    setPage(currentView);
+  }, [currentView]);
+
+  useEffect(() => {
+    if (userEmail && !contact) {
+      setContact(userEmail);
+    }
+  }, [userEmail, contact]);
+
+  const activeCategoryMeta =
+    CATEGORY_OPTIONS.find((c) => c.key === category) || CATEGORY_OPTIONS[0];
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!summary.trim() && !details.trim()) {
+      setError('Please describe the bug or missing item before sending.');
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+
+    try {
+      const res = await fetch('/api/feedback', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          category,
+          page,
+          summary: summary.trim(),
+          details: details.trim(),
+          contact: contact.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || `Request failed (${res.status})`);
+      }
+
+      const saved = data.entry as FeedbackSubmission;
+      setLastSubmitted(saved);
+      const nextHistory = [saved, ...history].slice(0, 10);
+      setHistory(nextHistory);
+      try {
+        localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(nextHistory));
+      } catch {
+        // ignore storage errors
+      }
+      setSummary('');
+      setDetails('');
+      onNotify('Feedback sent — thank you!');
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not send feedback. Please try again.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <section
+      id="feedback-section"
+      aria-labelledby="feedback-heading"
+      className="mt-8 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400">
+            <Bug className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h2
+              id="feedback-heading"
+              className="text-base font-bold text-zinc-900 dark:text-zinc-100"
+            >
+              Spot a bug or something missing?
+            </h2>
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              Let us know if a special, grocery item, illustrated tile, or
+              feature isn&apos;t working as expected.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onToggleExpand(!isExpanded)}
+          aria-expanded={isExpanded}
+          className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/70 px-4 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:border-orange-400 dark:hover:border-orange-500 transition-colors whitespace-nowrap shrink-0"
+        >
+          <MessageSquarePlus
+            className="h-4 w-4 text-orange-600 dark:text-orange-400"
+            aria-hidden="true"
+          />
+          <span>{isExpanded ? 'Hide feedback form' : 'Report bug or missing item'}</span>
+          {isExpanded ? (
+            <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+        </button>
+      </div>
+
+      {isExpanded && (
+        <div className="mt-5 border-t border-zinc-100 dark:border-zinc-800 pt-5">
+          {lastSubmitted && (
+            <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 p-3.5 text-xs text-emerald-800 dark:text-emerald-300">
+              <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
+              <div>
+                <p className="font-semibold">
+                  Feedback received ({lastSubmitted.id})
+                </p>
+                <p className="mt-0.5">
+                  Logged for {VIEW_LABELS[lastSubmitted.page]}: &ldquo;
+                  {lastSubmitted.summary}&rdquo;
+                </p>
+              </div>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <span className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                What kind of feedback is this?
+              </span>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {CATEGORY_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setCategory(opt.key)}
+                    className={`min-h-[38px] rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      category === opt.key
+                        ? 'bg-orange-600 text-white'
+                        : 'border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="feedback-summary"
+                  className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+                >
+                  Short summary
+                </label>
+                <input
+                  id="feedback-summary"
+                  type="text"
+                  value={summary}
+                  onChange={(e) => setSummary(e.target.value)}
+                  placeholder={activeCategoryMeta.placeholder}
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="feedback-page"
+                  className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+                >
+                  Section
+                </label>
+                <select
+                  id="feedback-page"
+                  value={page}
+                  onChange={(e) => setPage(e.target.value as AppView)}
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-500 focus:outline-none"
+                >
+                  {(Object.keys(VIEW_LABELS) as AppView[]).map((k) => (
+                    <option key={k} value={k}>
+                      {VIEW_LABELS[k]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="feedback-details"
+                className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+              >
+                Details (what happened, or what item/store is missing)
+              </label>
+              <textarea
+                id="feedback-details"
+                rows={3}
+                value={details}
+                onChange={(e) => setDetails(e.target.value)}
+                placeholder="Share steps to reproduce, the exact product name, or what you expected to see..."
+                className="mt-1 w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 p-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div className="flex-1 sm:max-w-xs">
+                <label
+                  htmlFor="feedback-contact"
+                  className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+                >
+                  Email (optional, for follow-up)
+                </label>
+                <input
+                  id="feedback-contact"
+                  type="email"
+                  value={contact}
+                  onChange={(e) => setContact(e.target.value)}
+                  placeholder="you@example.co.za"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-500 focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 text-xs font-semibold text-white hover:bg-orange-700 disabled:opacity-50 transition-colors whitespace-nowrap"
+              >
+                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{submitting ? 'Sending...' : 'Send feedback'}</span>
+              </button>
+            </div>
+
+            {error && (
+              <p className="text-xs font-medium text-red-600 dark:text-red-400">
+                {error}
+              </p>
+            )}
+          </form>
+
+          {history.length > 0 && (
+            <div className="mt-6 border-t border-zinc-100 dark:border-zinc-800 pt-4">
+              <h3 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                Your recent reports ({history.length})
+              </h3>
+              <div className="mt-2 divide-y divide-zinc-100 dark:divide-zinc-800">
+                {history.slice(0, 4).map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                        {item.summary}
+                      </span>
+                      <span className="ml-2 text-zinc-500 dark:text-zinc-400">
+                        {VIEW_LABELS[item.page] || item.page} ·{' '}
+                        {new Date(item.createdAt).toLocaleDateString('en-ZA', {
+                          day: 'numeric',
+                          month: 'short',
+                        })}
+                      </span>
+                    </div>
+                    <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
+                      {item.id}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
