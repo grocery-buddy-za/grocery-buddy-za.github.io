@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {useMemo, useState} from 'react';
 import {PANTRY_QUICK_STAPLES} from '../data/categories';
+import {apiUrl} from '../lib/api';
 import {formatZar, getShopInfo} from '../lib/format';
 import {matchShoppingList} from '../lib/matcher';
 import type {
@@ -149,7 +150,7 @@ export function PantryMealBuddyView({
         .slice(0, 18)
         .map((c) => `${c.name} (${formatZar(c.price)} at ${getShopInfo(c.store).label})`);
 
-      const res = await fetch('/api/meal-plan', {
+      const res = await fetch(apiUrl('/api/meal-plan'), {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
@@ -186,7 +187,7 @@ export function PantryMealBuddyView({
     setErrorMessage(null);
 
     try {
-      const res = await fetch('/api/meal-plan/refine', {
+      const res = await fetch(apiUrl('/api/meal-plan/refine'), {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({

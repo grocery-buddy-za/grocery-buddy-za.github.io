@@ -7,6 +7,7 @@ import {
   Send,
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
+import {apiUrl} from '../lib/api';
 import type {
   AppView,
   FeedbackCategory,
@@ -119,7 +120,7 @@ export function FeedbackSection({
     setError(null);
 
     try {
-      const res = await fetch('/api/feedback', {
+      const res = await fetch(apiUrl('/api/feedback'), {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
