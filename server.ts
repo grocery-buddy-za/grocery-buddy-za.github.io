@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs/promises';
 import path from 'path';
@@ -12,62 +11,41 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
-const MODEL_NAME = 'gemini-4-hydrogen';
+// Models are tried in order. Override with GEMINI_MODELS="modelA,modelB,modelC".
+const MODEL_NAMES = (
+  process.env.GEMINI_MODELS ||
+  'gemini-4-hydrogen,gemini-2.5-flash,gemini-2.5-flash-lite'
+)
+  .split(',')
+  .map((m) => m.trim())
+  .filter(Boolean);
 
-const ACCOUNTS_DIR = path.resolve(__dirname, 'data', 'accounts');
-const FAMILY_LISTS_DIR = path.resolve(__dirname, 'data', 'family-lists');
-const FEEDBACK_FILE = path.resolve(__dirname, 'data', 'feedback.json');
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const isBusyError = (err: unknown) =>
+  /503|UNAVAILABLE|overloaded|high demand|429|RESOURCE_EXHAUSTED|404|NOT_FOUND/i.test(
+    err instanceof Error ? err.message : String(err),
+  );
 
-const verifiedTokenCache = new Map<string, {sub: string; exp: number}>();
-
-function resolveConfinedPath(baseDir: string, fileName: string): string {
-  const safeBase = path.resolve(baseDir);
-  const resolved = path.resolve(safeBase, fileName);
-  if (!resolved.startsWith(safeBase + path.sep)) {
-    throw new Error('Invalid file path');
-  }
-  return resolved;
-}
-
-async function verifyGoogleSub(
-  authHeader: string | undefined,
-  claimedSub?: string
-): Promise<string | null> {
-  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
-  const token = authHeader.slice(7).trim();
-  if (!token || token.length > 4096) return null;
-
-  const cached = verifiedTokenCache.get(token);
-  if (cached && cached.exp > Date.now()) {
-    if (claimedSub && cached.sub !== claimedSub) return null;
-    return cached.sub;
-  }
-
-  try {
-    const expectedAud =
-      process.env.VITE_GOOGLE_CLIENT_ID ||
-      '138342138281-0q7oeuqqbnhojv53vggtqalq4prad2t7.apps.googleusercontent.com';
-    const url = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`;
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const payload = (await res.json()) as {
-      sub?: string;
-      aud?: string;
-      exp?: string;
-    };
-    if (!payload.sub || (expectedAud && payload.aud && payload.aud !== expectedAud)) {
-      return null;
+// Retries each model with backoff on "busy" errors, then falls back to the next model.
+async function generateWithFallback(
+  ai: GoogleGenAI,
+  params: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'>,
+) {
+  let lastErr: unknown;
+  for (const model of MODEL_NAMES) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await ai.models.generateContent({...params, model});
+      } catch (err) {
+        lastErr = err;
+        if (!isBusyError(err)) throw err;
+        const raw = err instanceof Error ? err.message : String(err);
+        if (/404|NOT_FOUND/i.test(raw)) break; // bad model name: skip to next model
+        await sleep(1000 * 2 ** attempt); // 1s, 2s, 4s
+      }
     }
-    if (claimedSub && payload.sub !== claimedSub) return null;
-    const expMs = payload.exp ? Number(payload.exp) * 1000 : Date.now() + 300000;
-    verifiedTokenCache.set(token, {
-      sub: String(payload.sub),
-      exp: Math.min(expMs, Date.now() + 3600000),
-    });
-    return String(payload.sub);
-  } catch {
-    return null;
   }
+  throw lastErr;
 }
 
 function createGeminiClient() {
@@ -215,166 +193,72 @@ function parseGeminiError(err: unknown): {status: number; message: string} {
         'Gemini API quota reached. Please wait a moment and try again.',
     };
   }
+  if (/503|UNAVAILABLE|high demand/i.test(raw)) {
+    return {
+      status: 503,
+      message: 'The AI is very busy right now. Please try again in a minute.',
+    };
+  }
   return {
     status: 500,
     message: raw || 'Failed to generate meal plan. Please try again.',
   };
 }
 
-function sanitizeFamilyCode(code: string): string | null {
-  const clean = code.toUpperCase().replace(/[^A-Z0-9-]/g, '');
-  if (!/^[A-Z0-9-]{4,12}$/.test(clean)) return null;
-  return clean;
-}
-
 async function startServer() {
   const app = express();
-  app.use(express.json({limit: '2mb'}));
+  app.set('trust proxy', 1); // Render sits behind a proxy; needed for correct client IPs
+  app.use(express.json({limit: '100kb'}));
 
-  const extraCorsOrigins = (process.env.ALLOWED_CORS_ORIGINS || '')
+  // Allowed browser origins. Set ALLOWED_ORIGINS="https://your-site.com,https://you.github.io"
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
     .split(',')
-    .map((s) => s.trim())
+    .map((o) => o.trim())
     .filter(Boolean);
 
   app.use('/api', (req, res, next) => {
-    const reqOrigin = req.headers.origin;
-    const isAllowed =
-      typeof reqOrigin === 'string' &&
-      (reqOrigin === 'https://grocery-buddy-za.github.io' ||
-        reqOrigin === 'http://localhost:3000' ||
-        reqOrigin === 'http://127.0.0.1:3000' ||
-        /^https:\/\/[a-z0-9-]+\.run\.app$/i.test(reqOrigin) ||
-        extraCorsOrigins.includes(reqOrigin));
-
-    if (isAllowed && reqOrigin) {
-      res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+    const origin = req.headers.origin;
+    if (origin && (allowedOrigins.length === 0 || allowedOrigins.includes(origin))) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
-    } else if (!reqOrigin) {
-      res.setHeader('Access-Control-Allow-Origin', 'https://grocery-buddy-za.github.io');
     }
-    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     if (req.method === 'OPTIONS') {
       return res.sendStatus(204);
     }
     return next();
   });
 
+  // Simple in-memory rate limiter (no extra dependency).
+  const hits = new Map<string, {count: number; reset: number}>();
+  const rateLimit =
+    (max: number, windowMs: number) =>
+    (req: express.Request, res: express.Response, next: express.NextFunction) => {
+      const key = `${req.ip}:${req.path}`;
+      const now = Date.now();
+      const entry = hits.get(key);
+      if (!entry || entry.reset < now) {
+        hits.set(key, {count: 1, reset: now + windowMs});
+        return next();
+      }
+      entry.count += 1;
+      if (entry.count > max) {
+        res.setHeader('Retry-After', String(Math.ceil((entry.reset - now) / 1000)));
+        return res.status(429).json({error: 'Too many requests. Please wait a minute and try again.'});
+      }
+      return next();
+    };
+  setInterval(() => {
+    const now = Date.now();
+    for (const [k, v] of hits) if (v.reset < now) hits.delete(k);
+  }, 60_000).unref();
+
+  app.use('/api/meal-plan', rateLimit(8, 60_000)); // 8 AI calls/min per IP
+  app.use('/api/feedback', rateLimit(5, 60_000));
+
   app.get('/api/health', (_req, res) => {
     res.json({ok: true});
-  });
-
-  // Cross-device verified Google account sync
-  app.get('/api/account/state', async (req, res) => {
-    const sub = await verifyGoogleSub(req.headers.authorization);
-    if (!sub) {
-      return res.status(401).json({error: 'Valid Google sign-in token required.'});
-    }
-    const hash = crypto.createHash('sha256').update(sub).digest('hex');
-    try {
-      const file = resolveConfinedPath(ACCOUNTS_DIR, `${hash}.json`);
-      const raw = await fs.readFile(file, 'utf8');
-      const parsed = JSON.parse(raw);
-      return res.json({state: parsed});
-    } catch {
-      return res.json({state: null});
-    }
-  });
-
-  app.put('/api/account/state', async (req, res) => {
-    const sub = await verifyGoogleSub(
-      req.headers.authorization,
-      typeof req.body?.sub === 'string' ? req.body.sub : undefined
-    );
-    if (!sub) {
-      return res.status(401).json({error: 'Valid Google sign-in token required.'});
-    }
-    const nextState = req.body?.state;
-    if (!nextState || typeof nextState !== 'object') {
-      return res.status(400).json({error: 'Invalid state payload.'});
-    }
-    const hash = crypto.createHash('sha256').update(sub).digest('hex');
-    try {
-      await fs.mkdir(ACCOUNTS_DIR, {recursive: true});
-      const file = resolveConfinedPath(ACCOUNTS_DIR, `${hash}.json`);
-      const stamped = {
-        ...nextState,
-        updatedAt: Number(nextState.updatedAt) || Date.now(),
-      };
-      await fs.writeFile(file, JSON.stringify(stamped));
-      return res.json({ok: true, updatedAt: stamped.updatedAt});
-    } catch {
-      return res.status(500).json({error: 'Could not save account state.'});
-    }
-  });
-
-  // Shared Family Lists endpoints
-  app.post('/api/family-lists', async (req, res) => {
-    const body = req.body || {};
-    const randomCode =
-      'FAM-' + crypto.randomBytes(2).toString('hex').toUpperCase();
-    const code = sanitizeFamilyCode(String(body.code || randomCode));
-    if (!code) {
-      return res.status(400).json({error: 'Invalid family list code.'});
-    }
-    const record = {
-      code,
-      name: String(body.name || 'Family Grocery List').slice(0, 60),
-      updatedAt: Date.now(),
-      budget: Number(body.budget) || 1000,
-      mode: body.mode || 'mix',
-      needs: Array.isArray(body.needs) ? body.needs : [],
-      order: body.order && typeof body.order === 'object' ? body.order : {},
-      customItems: Array.isArray(body.customItems) ? body.customItems : [],
-    };
-    try {
-      await fs.mkdir(FAMILY_LISTS_DIR, {recursive: true});
-      const file = resolveConfinedPath(FAMILY_LISTS_DIR, `${code}.json`);
-      await fs.writeFile(file, JSON.stringify(record));
-      return res.status(201).json({record});
-    } catch {
-      return res.status(500).json({error: 'Could not save family list.'});
-    }
-  });
-
-  app.get('/api/family-lists/:code', async (req, res) => {
-    const code = sanitizeFamilyCode(String(req.params.code || ''));
-    if (!code) {
-      return res.status(400).json({error: 'Invalid family list code.'});
-    }
-    try {
-      const file = resolveConfinedPath(FAMILY_LISTS_DIR, `${code}.json`);
-      const raw = await fs.readFile(file, 'utf8');
-      return res.json({record: JSON.parse(raw)});
-    } catch {
-      return res.status(404).json({error: 'Family list not found.'});
-    }
-  });
-
-  app.put('/api/family-lists/:code', async (req, res) => {
-    const code = sanitizeFamilyCode(String(req.params.code || ''));
-    if (!code) {
-      return res.status(400).json({error: 'Invalid family list code.'});
-    }
-    const body = req.body || {};
-    const record = {
-      code,
-      name: String(body.name || 'Family Grocery List').slice(0, 60),
-      updatedAt: Date.now(),
-      budget: Number(body.budget) || 1000,
-      mode: body.mode || 'mix',
-      needs: Array.isArray(body.needs) ? body.needs : [],
-      order: body.order && typeof body.order === 'object' ? body.order : {},
-      customItems: Array.isArray(body.customItems) ? body.customItems : [],
-    };
-    try {
-      await fs.mkdir(FAMILY_LISTS_DIR, {recursive: true});
-      const file = resolveConfinedPath(FAMILY_LISTS_DIR, `${code}.json`);
-      await fs.writeFile(file, JSON.stringify(record));
-      return res.json({record});
-    } catch {
-      return res.status(500).json({error: 'Could not update family list.'});
-    }
   });
 
   app.post('/api/meal-plan', async (req, res) => {
@@ -437,8 +321,7 @@ Rules:
 5. Keep consolidatedShoppingList concise with clean grocery item names so they match South African supermarket searches.`;
 
     try {
-      const response = await ai.models.generateContent({
-        model: MODEL_NAME,
+      const response = await generateWithFallback(ai, {
         contents: prompt,
         config: {
           systemInstruction:
@@ -450,7 +333,7 @@ Rules:
 
       const rawText = (response.text ?? '{}').trim();
       const parsed = JSON.parse(rawText);
-      return res.json({...parsed, source: 'ai', generatedAt: Date.now()});
+      return res.json({...parsed, generatedAt: Date.now()});
     } catch (err) {
       const {status, message} = parseGeminiError(err);
       return res.status(status).json({error: message});
@@ -496,8 +379,7 @@ ${JSON.stringify(currentPlan)}
 Return the complete updated meal plan JSON and explain what changed in buddyReply.`;
 
     try {
-      const response = await ai.models.generateContent({
-        model: MODEL_NAME,
+      const response = await generateWithFallback(ai, {
         contents: prompt,
         config: {
           systemInstruction:
@@ -509,13 +391,14 @@ Return the complete updated meal plan JSON and explain what changed in buddyRepl
 
       const rawText = (response.text ?? '{}').trim();
       const parsed = JSON.parse(rawText);
-      return res.json({...parsed, source: 'ai', generatedAt: Date.now()});
+      return res.json({...parsed, generatedAt: Date.now()});
     } catch (err) {
       const {status, message} = parseGeminiError(err);
       return res.status(status).json({error: message});
     }
   });
 
+  const feedbackFile = path.resolve(__dirname, 'data', 'feedback.json');
   const allowedCategories = new Set([
     'bug',
     'missing_item',
@@ -553,22 +436,21 @@ Return the complete updated meal plan JSON and explain what changed in buddyRepl
       summary: cleanSummary || cleanDetails.slice(0, 80),
       details: cleanDetails,
       contact: cleanContact || undefined,
-      deliveredVia: 'server',
       createdAt: Date.now(),
     };
 
     try {
-      await fs.mkdir(path.dirname(FEEDBACK_FILE), {recursive: true});
+      await fs.mkdir(path.dirname(feedbackFile), {recursive: true});
       let existing: unknown[] = [];
       try {
-        const raw = await fs.readFile(FEEDBACK_FILE, 'utf8');
+        const raw = await fs.readFile(feedbackFile, 'utf8');
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) existing = parsed;
       } catch {
         // file does not exist yet
       }
       const updated = [entry, ...existing].slice(0, 200);
-      await fs.writeFile(FEEDBACK_FILE, JSON.stringify(updated, null, 2));
+      await fs.writeFile(feedbackFile, JSON.stringify(updated, null, 2));
       return res.status(201).json({ok: true, entry});
     } catch {
       return res.status(500).json({
