@@ -17,6 +17,7 @@ import {PantryMealBuddyView} from './components/PantryMealBuddyView';
 import {ProductSheet} from './components/ProductSheet';
 import {PWAInstallButton} from './components/PWAInstallButton';
 import {SpecialsView} from './components/SpecialsView';
+import {SplashScreen} from './components/SplashScreen';
 import {TileGalleryView} from './components/TileGalleryView';
 import {type GoogleUser, readStoredUser, storeUser} from './lib/google';
 import {
@@ -80,6 +81,24 @@ export default function App() {
   const [openProductId, setOpenProductId] = useState<string | null>(null);
   const [feedbackExpanded, setFeedbackExpanded] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [splashVisible, setSplashVisible] = useState(true);
+  const [splashFading, setSplashFading] = useState(false);
+
+  useEffect(() => {
+    if (!splashVisible) return;
+    const minTimer = setTimeout(() => {
+      setSplashFading(true);
+    }, 1500);
+    return () => clearTimeout(minTimer);
+  }, [splashVisible]);
+
+  useEffect(() => {
+    if (!splashFading) return;
+    const hideTimer = setTimeout(() => {
+      setSplashVisible(false);
+    }, 320);
+    return () => clearTimeout(hideTimer);
+  }, [splashFading]);
 
   const notify = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -375,6 +394,12 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAFAF8] dark:bg-[#121016] text-zinc-900 dark:text-zinc-100">
+      {splashVisible && (
+        <SplashScreen
+          fading={splashFading}
+          onDismiss={() => setSplashVisible(false)}
+        />
+      )}
       {/* Three-Zone Grocery Buddy ZA Top Bar */}
       <header className="md:sticky md:top-0 z-30 border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#121016]/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6">

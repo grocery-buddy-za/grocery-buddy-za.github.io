@@ -40,11 +40,117 @@
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
 }
 
+@keyframes gb-dash-across {
+  0% {
+    left: -116px;
+  }
+  100% {
+    left: calc(100% + 16px);
+  }
+}
+
+@keyframes gb-runner-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes gb-leg-front {
+  0%, 100% {
+    transform: rotate(-28deg);
+  }
+  50% {
+    transform: rotate(28deg);
+  }
+}
+
+@keyframes gb-leg-back {
+  0%, 100% {
+    transform: rotate(28deg);
+  }
+  50% {
+    transform: rotate(-28deg);
+  }
+}
+
+@keyframes gb-wheel-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes gb-road-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-32px);
+  }
+}
+
+.gb-runner-carrier {
+  animation: gb-dash-across 8.5s linear infinite;
+}
+
+.gb-splash-runner {
+  animation: gb-dash-across 2.3s linear infinite;
+}
+
+@keyframes gb-splash-fill {
+  0% {
+    width: 12%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+.gb-splash-progress {
+  animation: gb-splash-fill 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.gb-runner-body {
+  animation: gb-runner-bob 0.38s ease-in-out infinite;
+}
+
+.gb-leg-front {
+  transform-box: fill-box;
+  transform-origin: 50% 8%;
+  animation: gb-leg-front 0.38s ease-in-out infinite;
+}
+
+.gb-leg-back {
+  transform-box: fill-box;
+  transform-origin: 50% 8%;
+  animation: gb-leg-back 0.38s ease-in-out infinite;
+}
+
+.gb-wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gb-wheel-spin 0.45s linear infinite;
+}
+
+.gb-road-dashes {
+  animation: gb-road-scroll 0.6s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .gb-runner-carrier,
+  .gb-splash-runner {
+    left: calc(50% - 58px);
+    animation: none !important;
   }
 }
