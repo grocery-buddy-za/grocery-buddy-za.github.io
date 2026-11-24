@@ -7,7 +7,7 @@ import {
   Send,
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
-import {apiUrl} from '../lib/api';
+import {postApiJson} from '../lib/api';
 import type {
   AppView,
   FeedbackCategory,
@@ -120,23 +120,18 @@ export function FeedbackSection({
     setError(null);
 
     try {
-      const res = await fetch(apiUrl('/api/feedback'), {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
+      const data = await postApiJson<{ok: boolean; entry: FeedbackSubmission}>(
+        '/api/feedback',
+        {
           category,
           page,
           summary: summary.trim(),
           details: details.trim(),
           contact: contact.trim(),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || `Request failed (${res.status})`);
-      }
+        }
+      );
 
-      const saved = data.entry as FeedbackSubmission;
+      const saved = data.entry;
       setLastSubmitted(saved);
       const nextHistory = [saved, ...history].slice(0, 10);
       setHistory(nextHistory);

@@ -255,7 +255,7 @@ export function OrderView({
                 return (
                   <div
                     key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3"
+                    className="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <button
@@ -285,7 +285,7 @@ export function OrderView({
                         className="min-w-0 flex-1 text-left"
                       >
                         <p
-                          className={`truncate text-sm font-semibold ${
+                          className={`line-clamp-2 sm:truncate text-sm font-semibold leading-snug ${
                             isChecked
                               ? 'line-through text-zinc-400 dark:text-zinc-500'
                               : 'text-zinc-900 dark:text-zinc-100'
@@ -293,13 +293,13 @@ export function OrderView({
                         >
                           {item.name}
                         </p>
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+                        <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
                           {formatZar(item.price)} each
                         </p>
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center justify-between sm:justify-end gap-2 pl-9 sm:pl-0 shrink-0">
                       <div className="flex items-center rounded-lg border border-zinc-200 dark:border-zinc-700">
                         <button
                           type="button"
@@ -322,18 +322,20 @@ export function OrderView({
                         </button>
                       </div>
 
-                      <span className="w-20 text-right font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                        {formatZar(item.price * qty)}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="min-w-[4.75rem] text-right font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                          {formatZar(item.price * qty)}
+                        </span>
 
-                      <button
-                        type="button"
-                        onClick={() => onRemoveOrderItem(item.id)}
-                        aria-label={`Remove ${item.name}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:text-red-600 dark:hover:text-red-400"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveOrderItem(item.id)}
+                          aria-label={`Remove ${item.name}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:text-red-600 dark:hover:text-red-400"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );

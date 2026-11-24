@@ -382,6 +382,10 @@ Return the complete updated meal plan JSON and explain what changed in buddyRepl
     }
   });
 
+  app.use('/api', (_req, res) => {
+    res.status(404).json({error: 'API route not found.'});
+  });
+
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
     const {createServer: createViteServer} = await import('vite');
@@ -404,7 +408,7 @@ Return the complete updated meal plan JSON and explain what changed in buddyRepl
         },
       })
     );
-    app.get('/{*splat}', (_req, res) => {
+    app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import {useMemo, useState} from 'react';
 import {PANTRY_QUICK_STAPLES} from '../data/categories';
-import {apiUrl} from '../lib/api';
+import {postApiJson} from '../lib/api';
 import {formatZar, getShopInfo} from '../lib/format';
 import {matchShoppingList} from '../lib/matcher';
 import type {
@@ -150,24 +150,15 @@ export function PantryMealBuddyView({
         .slice(0, 18)
         .map((c) => `${c.name} (${formatZar(c.price)} at ${getShopInfo(c.store).label})`);
 
-      const res = await fetch(apiUrl('/api/meal-plan'), {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          pantryItems,
-          days,
-          servings,
-          dietaryFocus,
-          preferences,
-          specialsSample,
-        }),
+      const data = await postApiJson<MealPlanResult>('/api/meal-plan', {
+        pantryItems,
+        days,
+        servings,
+        dietaryFocus,
+        preferences,
+        specialsSample,
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || `Request failed (${res.status})`);
-      }
-      onSaveMealPlan(data as MealPlanResult);
+      onSaveMealPlan(data);
       setSelectedDayIdx(0);
       setExpandedSteps({});
       onNotify('AI Meal Plan ready!');
@@ -187,20 +178,12 @@ export function PantryMealBuddyView({
     setErrorMessage(null);
 
     try {
-      const res = await fetch(apiUrl('/api/meal-plan/refine'), {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          currentPlan: mealPlan,
-          pantryItems,
-          instruction,
-        }),
+      const data = await postApiJson<MealPlanResult>('/api/meal-plan/refine', {
+        currentPlan: mealPlan,
+        pantryItems,
+        instruction,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || `Request failed (${res.status})`);
-      }
-      onSaveMealPlan(data as MealPlanResult);
+      onSaveMealPlan(data);
       setRefineText('');
       onNotify('Meal plan updated!');
     } catch (err) {
