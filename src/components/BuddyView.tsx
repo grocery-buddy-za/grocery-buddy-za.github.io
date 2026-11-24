@@ -1,30 +1,43 @@
 import {
   ArrowRight,
+  BellRing,
   CheckCircle2,
   Circle,
   ExternalLink,
   ListChecks,
+  Plus,
   RotateCcw,
   Search,
   Sparkles,
+  Split,
   Store,
+  Trash2,
+  Users,
   Wallet,
 } from 'lucide-react';
 import {useMemo, useState} from 'react';
-import {QUICK_PRESETS} from '../data/categories';
+import {COMING_SOON_SHOPS, QUICK_PRESETS} from '../data/categories';
 import {formatZar, getShopFreshness, getShopInfo} from '../lib/format';
+import {t} from '../lib/i18n';
+import {
+  computeBasketSplit,
+  findWatchlistMatches,
+} from '../lib/insights';
 import type {
   AppView,
   CatalogueMeta,
   IndexedProduct,
+  LanguageCode,
   ListNeed,
   ShopComparisonRow,
   ShopMode,
+  WatchedItem,
 } from '../types/grocery';
 import {ItemTile} from './ItemTile';
 import {ShopLogo} from './ShopLogo';
 
 interface BuddyViewProps {
+  language: LanguageCode;
   budget: number;
   onBudgetChange: (next: number) => void;
   spent: number;
@@ -33,8 +46,14 @@ interface BuddyViewProps {
   onSelectMode: (mode: ShopMode) => void;
   comparison: {mixTotal: number; rows: ShopComparisonRow[]};
   byId: Map<string, IndexedProduct>;
+  catalogue: IndexedProduct[];
   orderCount: number;
   catalogueMeta: CatalogueMeta | null;
+  watchedItems: WatchedItem[];
+  familyCode: string | null;
+  onAddWatchQuery: (query: string, targetPrice?: number) => void;
+  onRemoveWatchId: (id: string) => void;
+  onOpenFamilySync: () => void;
   onSearchList: (rawText: string, append: boolean) => {
     matched: number;
     missed: string[];
@@ -49,6 +68,7 @@ interface BuddyViewProps {
 const BUDGET_PRESETS = [500, 1000, 1500, 2000];
 
 export function BuddyView({
+  language,
   budget,
   onBudgetChange,
   spent,
@@ -57,8 +77,14 @@ export function BuddyView({
   onSelectMode,
   comparison,
   byId,
+  catalogue,
   orderCount,
   catalogueMeta,
+  watchedItems,
+  familyCode,
+  onAddWatchQuery,
+  onRemoveWatchId,
+  onOpenFamilySync,
   onSearchList,
   onSmartFill,
   onClearList,
@@ -67,6 +93,8 @@ export function BuddyView({
   onNotify,
 }: BuddyViewProps) {
   const [inputText, setInputText] = useState('');
+  const [watchQuery, setWatchQuery] = useState('');
+  const [watchTarget, setWatchTarget] = useState('');
   const [lastSummary, setLastSummary] = useState<{
     matched: number;
     missed: string[];
@@ -84,6 +112,16 @@ export function BuddyView({
   const bestSingleShop = useMemo(() => {
     return comparison.rows.find((r) => r.missing.length === 0) || null;
   }, [comparison.rows]);
+
+  const basketSplit = useMemo(
+    () => computeBasketSplit(needs, byId),
+    [needs, byId]
+  );
+
+  const watchlistMatches = useMemo(
+    () => findWatchlistMatches(watchedItems, catalogue),
+    [watchedItems, catalogue]
+  );
 
   const handleRunSearch = (append = false, overrideText?: string) => {
     const raw = (overrideText ?? inputText).trim();
@@ -132,21 +170,21 @@ export function BuddyView({
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-      {/* Left Column: Budget + List Composer */}
+      {/* Left Column: Budget + List Composer + Watchlist Alerts */}
       <div className="space-y-6 lg:col-span-5">
         {/* Budget Card */}
         <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400">
                 <Wallet
-                  className="h-4 w-4 text-orange-600 dark:text-orange-400"
+                  className="h-4 w-4 text-orange-700 dark:text-orange-300"
                   aria-hidden="true"
                 />
-                <span>Grocery budget</span>
+                <span>{t(language, 'budget_title')}</span>
               </div>
               <div className="mt-2 flex items-baseline gap-1 font-mono text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 tabular-nums">
-                <span className="text-orange-600 dark:text-orange-400">R</span>
+                <span className="text-orange-700 dark:text-orange-300">R</span>
                 <input
                   type="number"
                   min={0}
@@ -156,13 +194,13 @@ export function BuddyView({
                   onChange={(e) =>
                     onBudgetChange(Math.max(0, Number(e.target.value) || 0))
                   }
-                  className="w-36 bg-transparent font-mono text-3xl font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-0 border-b border-transparent focus:border-orange-500 tabular-nums"
+                  className="w-36 bg-transparent font-mono text-3xl font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-0 border-b border-transparent focus:border-orange-600 tabular-nums"
                 />
               </div>
             </div>
             <div className="text-right tabular-nums">
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Order total
+                {t(language, 'order_total')}
               </p>
               <p className="mt-0.5 font-mono text-lg font-semibold text-zinc-900 dark:text-zinc-100">
                 {formatZar(spent)}
@@ -193,26 +231,26 @@ export function BuddyView({
           <div className="mt-5">
             <div className="flex items-center justify-between text-xs font-medium tabular-nums">
               <span className="text-zinc-600 dark:text-zinc-400">
-                {pct}% allocated
+                {pct}% {t(language, 'allocated')}
               </span>
               <span
                 className={
                   overBudget
-                    ? 'font-semibold text-red-600 dark:text-red-400'
+                    ? 'font-semibold text-red-700 dark:text-red-400'
                     : 'font-semibold text-emerald-700 dark:text-emerald-400'
                 }
               >
                 {overBudget
-                  ? `${formatZar(Math.abs(remaining))} over budget`
-                  : `${formatZar(remaining)} remaining`}
+                  ? `${formatZar(Math.abs(remaining))} ${t(language, 'over_budget')}`
+                  : `${formatZar(remaining)} ${t(language, 'remaining')}`}
               </span>
             </div>
             <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
                   overBudget
-                    ? 'bg-red-500'
-                    : 'bg-emerald-600 dark:bg-emerald-500'
+                    ? 'bg-red-600'
+                    : 'bg-emerald-700 dark:bg-emerald-500'
                 }`}
                 style={{width: `${pct}%`}}
               />
@@ -225,15 +263,28 @@ export function BuddyView({
           <div className="flex items-center justify-between gap-2">
             <h1 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
               <ListChecks
-                className="h-5 w-5 text-orange-600 dark:text-orange-400"
+                className="h-5 w-5 text-orange-700 dark:text-orange-300"
                 aria-hidden="true"
               />
-              <span>Build your grocery list</span>
+              <span>{t(language, 'build_list_title')}</span>
             </h1>
+
+            <button
+              type="button"
+              onClick={onOpenFamilySync}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/70 px-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:border-orange-500 whitespace-nowrap shrink-0"
+            >
+              <Users
+                className="h-3.5 w-3.5 text-orange-700 dark:text-orange-300"
+                aria-hidden="true"
+              />
+              <span>
+                {familyCode ? familyCode : t(language, 'family_share_btn')}
+              </span>
+            </button>
           </div>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Enter items separated by commas, or tap a quick South African starter
-            list.
+          <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+            {t(language, 'build_list_hint')}
           </p>
 
           <div className="mt-3 flex flex-wrap gap-2">
@@ -242,7 +293,7 @@ export function BuddyView({
                 key={p.id}
                 type="button"
                 onClick={() => handlePreset(p.text)}
-                className="min-h-[44px] rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 px-3 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:border-orange-400 dark:hover:border-orange-500 transition-colors"
+                className="min-h-[44px] rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 px-3 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:border-orange-500 transition-colors"
               >
                 {p.label}
               </button>
@@ -261,7 +312,7 @@ export function BuddyView({
             rows={3}
             placeholder="e.g. maize meal 5kg, milk 2L, cooking oil 2L, chicken portions, bread"
             aria-label="Grocery list items"
-            className="mt-4 w-full resize-none rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 p-3.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+            className="mt-4 w-full resize-none rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 p-3.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20"
           />
 
           {pendingReplaceText && (
@@ -273,7 +324,7 @@ export function BuddyView({
                 <button
                   type="button"
                   onClick={() => handleRunSearch(true, pendingReplaceText)}
-                  className="min-h-[44px] rounded-lg bg-orange-600 px-3 py-2 font-semibold text-white hover:bg-orange-700"
+                  className="min-h-[44px] rounded-lg bg-orange-700 px-3 py-2 font-semibold text-white hover:bg-orange-800"
                 >
                   Add to current list
                 </button>
@@ -299,10 +350,10 @@ export function BuddyView({
             <button
               type="button"
               onClick={() => handleRunSearch(false)}
-              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-orange-700 active:scale-[0.99]"
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-orange-700 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-orange-800 active:scale-[0.99]"
             >
               <Search className="h-4 w-4" aria-hidden="true" />
-              <span>Find best prices</span>
+              <span>{t(language, 'find_best_prices')}</span>
             </button>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -311,10 +362,10 @@ export function BuddyView({
                 className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800/80 px-3 py-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
               >
                 <Sparkles
-                  className="h-4 w-4 text-orange-600 dark:text-orange-400"
+                  className="h-4 w-4 text-orange-700 dark:text-orange-300"
                   aria-hidden="true"
                 />
-                <span>Fit my budget</span>
+                <span>{t(language, 'fit_budget')}</span>
               </button>
               <button
                 type="button"
@@ -326,7 +377,7 @@ export function BuddyView({
                 className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800/80 px-3 py-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                <span>Clear list</span>
+                <span>{t(language, 'clear_list')}</span>
               </button>
             </div>
           </div>
@@ -343,7 +394,7 @@ export function BuddyView({
                 </p>
               )}
               {lastSummary.missed.length > 0 && (
-                <p className="mt-1 text-amber-700 dark:text-amber-400">
+                <p className="mt-1 text-amber-800 dark:text-amber-400">
                   Not on special right now: {lastSummary.missed.join(', ')} (you
                   can still add them manually in My Order).
                 </p>
@@ -351,22 +402,132 @@ export function BuddyView({
             </div>
           )}
         </section>
+
+        {/* Price Watchlist & Alerts */}
+        <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <BellRing
+                className="h-4 w-4 text-orange-700 dark:text-orange-300"
+                aria-hidden="true"
+              />
+              <span>{t(language, 'watchlist_title')}</span>
+            </h2>
+            <span className="font-mono text-xs text-emerald-700 dark:text-emerald-400 font-semibold tabular-nums">
+              {watchlistMatches.length} active
+            </span>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!watchQuery.trim()) return;
+              const numTarget = Number(watchTarget);
+              onAddWatchQuery(
+                watchQuery.trim(),
+                numTarget > 0 ? numTarget : undefined
+              );
+              setWatchQuery('');
+              setWatchTarget('');
+            }}
+            className="mt-3 flex gap-2"
+          >
+            <input
+              type="text"
+              value={watchQuery}
+              onChange={(e) => setWatchQuery(e.target.value)}
+              placeholder="Watch item (e.g. butter, nescafe)"
+              aria-label="Item to watch for specials"
+              className="min-h-[40px] flex-1 min-w-0 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 text-xs text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+            />
+            <input
+              type="number"
+              min="1"
+              value={watchTarget}
+              onChange={(e) => setWatchTarget(e.target.value)}
+              placeholder="Max R"
+              aria-label="Max price trigger in Rand"
+              className="min-h-[40px] w-20 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-2.5 font-mono text-xs text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+            />
+            <button
+              type="submit"
+              aria-label="Add price watch"
+              className="flex min-h-[40px] items-center justify-center rounded-xl bg-zinc-900 dark:bg-zinc-100 px-3 text-xs font-semibold text-white dark:text-zinc-900"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </form>
+
+          {watchedItems.length > 0 && (
+            <div className="mt-3 divide-y divide-zinc-100 dark:divide-zinc-800">
+              {watchedItems.map((w) => {
+                const match = watchlistMatches.find((m) => m.watch.id === w.id);
+                return (
+                  <div
+                    key={w.id}
+                    className="flex items-center justify-between gap-2 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-zinc-900 dark:text-zinc-100 capitalize">
+                          {w.query}
+                        </span>
+                        {w.targetPrice && (
+                          <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                            ≤ {formatZar(w.targetPrice)}
+                          </span>
+                        )}
+                      </div>
+                      {match ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenProduct(match.bestProduct.id)}
+                          className={`mt-0.5 text-left font-medium hover:underline ${
+                            match.underTarget
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-orange-700 dark:text-orange-300'
+                          }`}
+                        >
+                          On special: {match.bestProduct.name} ·{' '}
+                          {formatZar(match.bestProduct.price)} at{' '}
+                          {getShopInfo(match.bestProduct.store).label}
+                        </button>
+                      ) : (
+                        <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                          Watching weekly catalogues
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveWatchId(w.id)}
+                      aria-label={`Stop watching ${w.query}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:text-red-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
 
-      {/* Right Column: Multi-Shop Price Comparison + Matched Items */}
+      {/* Right Column: Multi-Shop Price Comparison + Cheapest Split + Coming Soon */}
       <div className="space-y-6 lg:col-span-7">
         <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
                 <Store
-                  className="h-5 w-5 text-orange-600 dark:text-orange-400"
+                  className="h-5 w-5 text-orange-700 dark:text-orange-300"
                   aria-hidden="true"
                 />
-                <span>Where should you shop?</span>
+                <span>{t(language, 'where_to_shop')}</span>
               </h2>
               <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                Tap an option to populate your order from that strategy.
+                {t(language, 'where_to_shop_hint')}
               </p>
             </div>
             {orderCount > 0 && (
@@ -375,7 +536,9 @@ export function BuddyView({
                 onClick={() => onNavigate('order')}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-3.5 py-2 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
               >
-                <span>Open Order ({orderCount})</span>
+                <span>
+                  {t(language, 'open_order')} ({orderCount})
+                </span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
@@ -387,25 +550,86 @@ export function BuddyView({
                 No items compared yet
               </p>
               <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                Add items on the left (or tap &ldquo;Staples &amp; combos&rdquo;)
-                to compare Checkers, Pick n Pay, and Shoprite prices.
+                Add items on the left or tap a starter list to compare Checkers,
+                Pick n Pay, and Shoprite prices.
               </p>
             </div>
           ) : (
-            <div className="mt-4 space-y-2.5">
+            <div className="mt-4 space-y-3">
+              {/* Cheapest Basket Split Across Shops Breakdown */}
+              <div className="rounded-xl border border-orange-200 dark:border-orange-900/50 bg-orange-50/70 dark:bg-orange-950/20 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Split
+                      className="h-4 w-4 text-orange-700 dark:text-orange-300"
+                      aria-hidden="true"
+                    />
+                    <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                      {t(language, 'split_breakdown_title')}
+                    </span>
+                  </div>
+                  <span className="font-mono text-base font-bold text-orange-800 dark:text-orange-300 tabular-nums">
+                    {formatZar(basketSplit.splitTotal)}
+                  </span>
+                </div>
+
+                <p className="mt-1 text-xs text-zinc-700 dark:text-zinc-300">
+                  {basketSplit.hasSplitBenefit
+                    ? `Saves ${formatZar(basketSplit.savedVsBestSingle)} compared to buying everything at ${basketSplit.bestSingleLabel} (${formatZar(basketSplit.bestSingleTotal)}).`
+                    : `Cheapest prices across ${basketSplit.storeCountUsed} ${basketSplit.storeCountUsed === 1 ? 'store' : 'stores'}.`}
+                </p>
+
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {basketSplit.buckets.map((b) => (
+                    <div
+                      key={b.store}
+                      className="rounded-xl border border-orange-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <ShopLogo store={b.store} size="sm" />
+                        <span className="font-mono text-xs font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                          {formatZar(b.subtotal)}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                        {b.items.length} {b.items.length === 1 ? 'item' : 'items'}:{' '}
+                        {b.items
+                          .slice(0, 3)
+                          .map((x) => x.need)
+                          .join(', ')}
+                        {b.items.length > 3 ? ` +${b.items.length - 3}` : ''}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-3 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectMode('mix');
+                      onNotify('Split basket applied to My Order!');
+                    }}
+                    className="min-h-[38px] rounded-xl bg-orange-700 px-3.5 text-xs font-semibold text-white hover:bg-orange-800 transition-colors"
+                  >
+                    {t(language, 'apply_split')}
+                  </button>
+                </div>
+              </div>
+
               {/* Mix & Match Option */}
               <button
                 type="button"
                 onClick={() => onSelectMode('mix')}
                 className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition-colors ${
                   mode === 'mix'
-                    ? 'border-emerald-600 dark:border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30'
+                    ? 'border-emerald-700 dark:border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30'
                     : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800/50'
                 }`}
               >
                 <div className="mt-0.5 shrink-0">
                   {mode === 'mix' ? (
-                    <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                    <CheckCircle2 className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
                   ) : (
                     <Circle className="h-5 w-5 text-zinc-400 dark:text-zinc-600" />
                   )}
@@ -413,15 +637,14 @@ export function BuddyView({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                      Mix &amp; Match Across Stores
+                      {t(language, 'mix_match')}
                     </span>
                     <span className="font-mono text-base font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
                       {formatZar(comparison.mixTotal)}
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
-                    Automatically picks the cheapest special for every item
-                    across Checkers, Pick n Pay &amp; Shoprite.
+                    {t(language, 'mix_match_hint')}
                   </p>
                 </div>
               </button>
@@ -448,13 +671,13 @@ export function BuddyView({
                     }}
                     className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition-colors cursor-pointer ${
                       selected
-                        ? 'border-emerald-600 dark:border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30'
+                        ? 'border-emerald-700 dark:border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30'
                         : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800/50'
                     }`}
                   >
                     <div className="mt-0.5 shrink-0">
                       {selected ? (
-                        <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                        <CheckCircle2 className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
                       ) : (
                         <Circle className="h-5 w-5 text-zinc-400 dark:text-zinc-600" />
                       )}
@@ -481,7 +704,7 @@ export function BuddyView({
                         <span
                           className={
                             row.missing.length > 0
-                              ? 'text-amber-700 dark:text-amber-400'
+                              ? 'text-amber-800 dark:text-amber-400'
                               : 'text-zinc-600 dark:text-zinc-400'
                           }
                         >
@@ -513,7 +736,7 @@ export function BuddyView({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="inline-flex min-h-[36px] items-center gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-orange-600 dark:hover:text-orange-400 underline-offset-4 hover:underline"
+                          className="inline-flex min-h-[36px] items-center gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-orange-700 dark:hover:text-orange-300 underline-offset-4 hover:underline"
                         >
                           <span>Visit {row.label} specials</span>
                           <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -525,6 +748,36 @@ export function BuddyView({
               })}
             </div>
           )}
+
+          {/* Woolworths & SPAR Coming Soon Teaser */}
+          <div className="mt-5 border-t border-zinc-100 dark:border-zinc-800 pt-4">
+            <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+              {t(language, 'coming_soon_retailers')}
+            </p>
+            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {COMING_SOON_SHOPS.map((shop) => (
+                <div
+                  key={shop.key}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-zinc-200 dark:border-zinc-700 px-3.5 py-2.5 text-xs"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      style={{backgroundColor: shop.accentColor}}
+                      className="inline-flex h-7 min-w-[2rem] items-center justify-center rounded-md px-2 text-[11px] font-bold text-white"
+                    >
+                      {shop.shortLabel}
+                    </span>
+                    <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                      {shop.label}
+                    </span>
+                  </div>
+                  <span className="font-semibold text-orange-700 dark:text-orange-300">
+                    {t(language, 'coming_soon')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
         </section>
 
         {/* Matched Items Preview with Illustrated ItemTiles */}
@@ -535,7 +788,7 @@ export function BuddyView({
                 Matched specials ({needs.length})
               </h3>
               <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                Tap an item for details &amp; alternatives
+                Tap an item for price history &amp; alternatives
               </span>
             </div>
 

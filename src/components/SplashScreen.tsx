@@ -16,7 +16,6 @@ export function SplashScreen({fading, onDismiss}: SplashScreenProps) {
       }`}
     >
       <div className="w-full max-w-md flex flex-col items-center text-center">
-        {/* Brand Identity */}
         <div className="flex items-center gap-3">
           <img
             src="/favicon.svg"
@@ -27,13 +26,12 @@ export function SplashScreen({fading, onDismiss}: SplashScreenProps) {
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100">
               Grocery Buddy ZA
             </h1>
-            <p className="text-xs font-semibold text-orange-600 dark:text-orange-400">
+            <p className="text-xs font-semibold text-orange-700 dark:text-orange-300">
               Checkers · Pick n Pay · Shoprite
             </p>
           </div>
         </div>
 
-        {/* Running Guy with Shopping Cart Stage */}
         <div className="relative mt-8 h-20 w-full overflow-hidden rounded-2xl border border-orange-200/80 dark:border-orange-900/50 bg-white/80 dark:bg-zinc-900/70 shadow-sm">
           <div className="gb-splash-runner absolute bottom-1.5 flex items-end">
             <RunningShopperSvg className="h-16 w-auto" />
@@ -43,13 +41,12 @@ export function SplashScreen({fading, onDismiss}: SplashScreenProps) {
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 bottom-0.5 h-0.5 overflow-hidden"
           >
-            <div className="gb-road-dashes h-full w-[calc(100%+64px)] bg-[repeating-linear-gradient(to_right,#EA580C_0px,#EA580C_16px,transparent_16px,transparent_32px)] opacity-45" />
+            <div className="gb-road-dashes h-full w-[calc(100%+64px)] bg-[repeating-linear-gradient(to_right,#C2410C_0px,#C2410C_16px,transparent_16px,transparent_32px)] opacity-45" />
           </div>
         </div>
 
-        {/* Loading Bar */}
         <div className="mt-5 w-full max-w-xs overflow-hidden rounded-full bg-orange-100 dark:bg-zinc-800 h-1.5">
-          <div className="gb-splash-progress h-full rounded-full bg-orange-600" />
+          <div className="gb-splash-progress h-full rounded-full bg-orange-700" />
         </div>
 
         <p className="mt-3 text-xs font-medium text-zinc-600 dark:text-zinc-400">
@@ -59,7 +56,7 @@ export function SplashScreen({fading, onDismiss}: SplashScreenProps) {
         <button
           type="button"
           onClick={onDismiss}
-          className="mt-5 rounded-lg px-3 py-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors"
+          className="mt-5 rounded-lg px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors"
         >
           Skip intro
         </button>

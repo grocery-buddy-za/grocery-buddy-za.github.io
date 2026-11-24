@@ -14,6 +14,7 @@ import type {
   ParsedSize,
   RawCatalogueItem,
   RawCataloguePayload,
+  RawCatalogueTuple,
   ShopComparisonRow,
   ShopKey,
   ShopMeta,
@@ -27,8 +28,21 @@ export function classifyProduct(name: string): CategoryKey {
   return 'other';
 }
 
+export function normalizeProductKey(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/\b(?:buy(?:\s+any)?\s+\d+|pack\s+of\s+\d+|combo|special)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 6)
+    .join('-');
+}
+
 export function parseSize(name: string): ParsedSize | null {
-  const m = name.match(/(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|ℓ)\b/i);
+  const m = name.match(
+    /(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|ℓ)\b/i
+  );
   if (!m) return null;
   const v = parseFloat(m[2].replace(',', '.')) * (Number(m[1]) || 1);
   const u = m[3].toLowerCase().replace('ℓ', 'l');
@@ -36,6 +50,24 @@ export function parseSize(name: string): ParsedSize | null {
     base: u === 'kg' || u === 'l' ? v * 1000 : v,
     vol: u === 'ml' || u === 'l',
   };
+}
+
+function normalizeRawItem(entry: RawCatalogueItem | RawCatalogueTuple): RawCatalogueItem {
+  if (Array.isArray(entry)) {
+    const [name, price, packQty, singleEst] = entry;
+    return {
+      name: String(name || ''),
+      price: Number(price) || 0,
+      combo:
+        packQty && packQty > 1
+          ? {
+              packQty: Number(packQty),
+              singleEst: singleEst ? Number(singleEst) : undefined,
+            }
+          : undefined,
+    };
+  }
+  return entry;
 }
 
 export function computeComboInfo(item: RawCatalogueItem): ComboInfo {
@@ -68,7 +100,8 @@ export function computeComboInfo(item: RawCatalogueItem): ComboInfo {
       unitPrice: price / qty,
       saving,
       bestChoice: saving > 0 ? 'combo' : 'single',
-      badgeText: saving > 0 ? `Saves ~${formatZar(saving)}` : `Multi-buy (${qty}x)`,
+      badgeText:
+        saving > 0 ? `Saves ~${formatZar(saving)}` : `Multi-buy (${qty}x)`,
       detailText: `${qty} for ${formatZar(price)} (${formatZar(price / qty)} each)`,
     };
   }
@@ -100,7 +133,8 @@ export function indexCatalogue(
       itemCount: items.length,
     };
 
-    items.forEach((item, idx) => {
+    items.forEach((rawEntry, idx) => {
+      const item = normalizeRawItem(rawEntry);
       const price = Number(item.price) || 0;
       if (!item.name || price <= 0) return;
       const size = parseSize(item.name);
@@ -113,6 +147,7 @@ export function indexCatalogue(
         id: `${shop.key}-${idx}`,
         name: item.name,
         lowerName: item.name.toLowerCase(),
+        normalizedKey: normalizeProductKey(item.name),
         price,
         store: shop.key,
         category: classifyProduct(item.name),

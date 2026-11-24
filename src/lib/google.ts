@@ -11,6 +11,17 @@ export interface GoogleUser {
 
 const USER_KEY = 'gb_za_google_user';
 
+// Held strictly in JS memory for the active session (never persisted in localStorage)
+let sessionIdToken: string | null = null;
+
+export function setSessionCredential(token: string | null): void {
+  sessionIdToken = token;
+}
+
+export function getSessionCredential(): string | null {
+  return sessionIdToken;
+}
+
 export function readStoredUser(): GoogleUser | null {
   try {
     const raw = localStorage.getItem(USER_KEY);
@@ -25,7 +36,10 @@ export function readStoredUser(): GoogleUser | null {
 export function storeUser(user: GoogleUser | null): void {
   try {
     if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
-    else localStorage.removeItem(USER_KEY);
+    else {
+      localStorage.removeItem(USER_KEY);
+      sessionIdToken = null;
+    }
   } catch {
     // ignore storage errors
   }
@@ -42,6 +56,7 @@ export function decodeCredential(credential: string): GoogleUser | null {
     );
     const p = JSON.parse(json);
     if (!p.sub) return null;
+    sessionIdToken = credential;
     return {
       sub: String(p.sub),
       name: p.name,

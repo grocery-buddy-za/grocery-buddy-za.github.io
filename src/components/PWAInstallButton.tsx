@@ -24,7 +24,7 @@ export function PWAInstallButton({onInstalled}: PWAInstallButtonProps) {
             onInstalled?.();
           }
         }}
-        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-orange-600 px-3 py-2 text-xs font-semibold text-white shadow-xs hover:bg-orange-700 transition-colors whitespace-nowrap shrink-0"
+        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-orange-700 px-3 py-2 text-xs font-semibold text-white shadow-xs hover:bg-orange-800 transition-colors whitespace-nowrap shrink-0"
       >
         <Download className="h-3.5 w-3.5" aria-hidden="true" />
         <span className="hidden sm:inline">Install App</span>
@@ -38,7 +38,7 @@ export function PWAInstallButton({onInstalled}: PWAInstallButtonProps) {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-orange-200 dark:border-orange-900/60 bg-orange-50 dark:bg-orange-950/40 px-3 py-2 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-950/70 transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-orange-200 dark:border-orange-900/60 bg-orange-50 dark:bg-orange-950/40 px-3 py-2 text-xs font-semibold text-orange-800 dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-950/70 transition-colors whitespace-nowrap shrink-0"
         >
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Install</span>
@@ -78,7 +78,7 @@ export function PWAInstallButton({onInstalled}: PWAInstallButtonProps) {
               </p>
               <ol className="mt-4 space-y-2.5 text-sm text-zinc-700 dark:text-zinc-200">
                 <li className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-orange-100 dark:bg-orange-950/60 text-xs font-bold text-orange-700 dark:text-orange-300">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-orange-100 dark:bg-orange-950/60 text-xs font-bold text-orange-800 dark:text-orange-300">
                     1
                   </span>
                   <span>
@@ -90,7 +90,7 @@ export function PWAInstallButton({onInstalled}: PWAInstallButtonProps) {
                   </span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-orange-100 dark:bg-orange-950/60 text-xs font-bold text-orange-700 dark:text-orange-300">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-orange-100 dark:bg-orange-950/60 text-xs font-bold text-orange-800 dark:text-orange-300">
                     2
                   </span>
                   <span>
@@ -101,7 +101,7 @@ export function PWAInstallButton({onInstalled}: PWAInstallButtonProps) {
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="mt-5 w-full min-h-[44px] rounded-xl bg-orange-600 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition-colors"
+                className="mt-5 w-full min-h-[44px] rounded-xl bg-orange-700 py-2.5 text-sm font-semibold text-white hover:bg-orange-800 transition-colors"
               >
                 Got it
               </button>

@@ -7,8 +7,9 @@ import {
   Sun,
   Tag,
 } from 'lucide-react';
-import {useCallback, useEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {BuddyView} from './components/BuddyView';
+import {FamilySyncModal} from './components/FamilySyncModal';
 import {FeedbackSection} from './components/FeedbackSection';
 import {GoogleSignIn} from './components/GoogleSignIn';
 import {OfflineBanner} from './components/OfflineBanner';
@@ -19,7 +20,16 @@ import {PWAInstallButton} from './components/PWAInstallButton';
 import {SpecialsView} from './components/SpecialsView';
 import {SplashScreen} from './components/SplashScreen';
 import {TileGalleryView} from './components/TileGalleryView';
-import {type GoogleUser, readStoredUser, storeUser} from './lib/google';
+import {getApiJson, putApiJson} from './lib/api';
+import {formatZar} from './lib/format';
+import {
+  getSessionCredential,
+  type GoogleUser,
+  readStoredUser,
+  storeUser,
+} from './lib/google';
+import {LANGUAGE_OPTIONS, t} from './lib/i18n';
+import {recordCatalogueSnapshot} from './lib/insights';
 import {
   buildOrderFromMode,
   classifyProduct,
@@ -29,7 +39,9 @@ import {
   smartFillUnderBudget,
 } from './lib/matcher';
 import {
+  decodePortableSyncState,
   DEFAULT_APP_STATE,
+  normalizeAppState,
   type PersistedAppState,
   readAppState,
   readCachedCatalogue,
@@ -42,12 +54,15 @@ import {
 import type {
   AppView,
   CatalogueMeta,
+  FamilyListRecord,
   IndexedProduct,
+  LanguageCode,
   MealPlanResult,
   PantryItem,
   PantryStorage,
   RawCataloguePayload,
   ShopMode,
+  SpendLogEntry,
 } from './types/grocery';
 
 export default function App() {
@@ -79,10 +94,12 @@ export default function App() {
   const [user, setUser] = useState<GoogleUser | null>(() => readStoredUser());
   const userKey = user?.sub ?? null;
   const [openProductId, setOpenProductId] = useState<string | null>(null);
+  const [familySyncOpen, setFamilySyncOpen] = useState(false);
   const [feedbackExpanded, setFeedbackExpanded] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [splashVisible, setSplashVisible] = useState(true);
   const [splashFading, setSplashFading] = useState(false);
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!splashVisible) return;
@@ -106,8 +123,8 @@ export default function App() {
 
   useEffect(() => {
     if (!toastMessage) return;
-    const t = setTimeout(() => setToastMessage(null), 2800);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setToastMessage(null), 2800);
+    return () => clearTimeout(timer);
   }, [toastMessage]);
 
   const byId = useMemo(() => {
@@ -127,23 +144,101 @@ export default function App() {
     }
   }, [appState.theme]);
 
-  // Load this account's saved lists, pantry & meal plan (anonymous when signed out)
+  // Helper to update state with monotonic updatedAt timestamp
+  const updateState = useCallback(
+    (updater: (prev: PersistedAppState) => PersistedAppState) => {
+      setAppState((prev) => {
+        const next = updater(prev);
+        return {...next, updatedAt: Date.now()};
+      });
+    },
+    []
+  );
+
+  // Load saved local state + pull cloud account state if signed in + check URL #sync= / ?family=
   useEffect(() => {
     let active = true;
     setStorageUser(userKey);
     setHydrated(false);
     (async () => {
-      const savedState = await readAppState();
+      let merged = await readAppState();
       if (!active) return;
-      setAppState(savedState);
+
+      // Cross-device Google cloud state pull (when backend API + session credential available)
+      const sessionToken = getSessionCredential();
+      if (user && sessionToken) {
+        try {
+          const remote = await getApiJson<{state: Partial<PersistedAppState> | null}>(
+            '/api/account/state',
+            {Authorization: `Bearer ${sessionToken}`}
+          );
+          if (
+            active &&
+            remote?.state &&
+            (remote.state.updatedAt || 0) > (merged.updatedAt || 0)
+          ) {
+            merged = normalizeAppState(remote.state);
+            void writeAppState(merged);
+          }
+        } catch {
+          // Offline / static host: continue cleanly with local saved state
+        }
+      }
+
+      // Check portable #sync= hash or ?family= code on initial open
+      const hash = window.location.hash || '';
+      const params = new URLSearchParams(window.location.search);
+      const famParam = params.get('family');
+
+      if (hash.startsWith('#sync=')) {
+        const imported = decodePortableSyncState(hash);
+        if (imported) {
+          merged = normalizeAppState({
+            ...merged,
+            ...imported,
+            familyCode: famParam || imported.familyCode || merged.familyCode,
+            updatedAt: Date.now(),
+          });
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          notify(
+            famParam
+              ? `Loaded shared family list (${famParam})!`
+              : 'Synced lists & pantry onto this device!'
+          );
+        }
+      } else if (famParam) {
+        try {
+          const res = await getApiJson<{record: FamilyListRecord}>(
+            `/api/family-lists/${encodeURIComponent(famParam)}`
+          );
+          if (active && res.record) {
+            merged = normalizeAppState({
+              ...merged,
+              familyCode: res.record.code,
+              budget: res.record.budget,
+              mode: res.record.mode,
+              needs: res.record.needs,
+              order: res.record.order,
+              customItems: res.record.customItems,
+              updatedAt: Date.now(),
+            });
+            notify(`Loaded family list ${res.record.code}!`);
+          }
+        } catch {
+          // ignore if family code not on server
+        }
+      }
+
+      if (!active) return;
+      setAppState(merged);
       setHydrated(true);
     })();
     return () => {
       active = false;
     };
-  }, [userKey]);
+  }, [userKey, user, notify]);
 
-  // Load cached catalogue then refresh from local /catalogue.json
+  // Load cached catalogue then refresh from /catalogue.json & record price history snapshot
   useEffect(() => {
     let active = true;
     (async () => {
@@ -174,6 +269,13 @@ export default function App() {
           setCatalogue(indexed.products);
           setCatalogueMeta(indexed.meta);
           await writeCachedCatalogue(payload);
+          setAppState((prev) => ({
+            ...prev,
+            priceSnapshots: recordCatalogueSnapshot(
+              payload,
+              prev.priceSnapshots
+            ),
+          }));
         }
       } catch {
         // Offline fallback uses IndexedDB cache or seed
@@ -184,10 +286,29 @@ export default function App() {
     };
   }, []);
 
+  // Persist locally + debounce cloud account sync when signed in
   useEffect(() => {
     if (!hydrated) return;
     void writeAppState(appState);
-  }, [appState, hydrated]);
+
+    const sessionToken = getSessionCredential();
+    if (user && sessionToken) {
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = setTimeout(() => {
+        void putApiJson(
+          '/api/account/state',
+          {sub: user.sub, state: appState},
+          {Authorization: `Bearer ${sessionToken}`}
+        ).catch(() => {
+          // Silently ignore on static host or offline
+        });
+      }, 900);
+    }
+
+    return () => {
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    };
+  }, [appState, hydrated, user]);
 
   const comparison = useMemo(
     () => compareShopsForNeeds(appState.needs, byId),
@@ -213,24 +334,32 @@ export default function App() {
     [appState.order, appState.customItems]
   );
 
-  const handleToggleOrder = useCallback((id: string) => {
-    setAppState((prev) => {
-      const current = prev.order[id] || 0;
-      const nextOrder = {...prev.order};
-      if (current > 0) {
-        delete nextOrder[id];
-      } else {
-        nextOrder[id] = 1;
-      }
-      return {...prev, order: nextOrder};
-    });
-  }, []);
+  const handleToggleOrder = useCallback(
+    (id: string) => {
+      updateState((prev) => {
+        const current = prev.order[id] || 0;
+        const nextOrder = {...prev.order};
+        if (current > 0) {
+          delete nextOrder[id];
+        } else {
+          nextOrder[id] = 1;
+        }
+        return {...prev, order: nextOrder};
+      });
+    },
+    [updateState]
+  );
 
   const handleAddPantryItem = useCallback(
-    (name: string, quantity: string, storage: PantryStorage) => {
+    (
+      name: string,
+      quantity: string,
+      storage: PantryStorage,
+      barcode?: string
+    ) => {
       const clean = name.trim();
       if (!clean) return;
-      setAppState((prev) => {
+      updateState((prev) => {
         const exists = prev.pantryItems.some(
           (i) => i.name.toLowerCase() === clean.toLowerCase()
         );
@@ -239,7 +368,7 @@ export default function App() {
             ...prev,
             pantryItems: prev.pantryItems.map((i) =>
               i.name.toLowerCase() === clean.toLowerCase()
-                ? {...i, quantity, storage}
+                ? {...i, quantity, storage, barcode: barcode || i.barcode}
                 : i
             ),
           };
@@ -251,12 +380,52 @@ export default function App() {
           storage,
           category: classifyProduct(clean),
           addedAt: Date.now(),
+          barcode,
         };
         return {...prev, pantryItems: [nextItem, ...prev.pantryItems]};
       });
       notify(`Saved "${clean}" to Pantry`);
     },
-    [notify]
+    [notify, updateState]
+  );
+
+  const handleToggleWatchProduct = useCallback(
+    (prod: IndexedProduct) => {
+      const targetQuery = prod.name
+        .toLowerCase()
+        .replace(/\b\d+(?:g|kg|ml|l|pack|s)\b/g, '')
+        .trim()
+        .split(/\s+/)
+        .slice(0, 3)
+        .join(' ');
+      const existing = appState.watchedItems.find(
+        (w) =>
+          w.query.toLowerCase() === prod.lowerName ||
+          w.query.toLowerCase() === targetQuery
+      );
+      if (existing) {
+        updateState((prev) => ({
+          ...prev,
+          watchedItems: prev.watchedItems.filter((w) => w.id !== existing.id),
+        }));
+        notify(`Removed price watch for "${existing.query}"`);
+      } else {
+        updateState((prev) => ({
+          ...prev,
+          watchedItems: [
+            {
+              id: `watch-${Date.now().toString(36)}`,
+              query: targetQuery || prod.lowerName,
+              targetPrice: Math.round(prod.price),
+              createdAt: Date.now(),
+            },
+            ...prev.watchedItems,
+          ],
+        }));
+        notify(`Watching "${targetQuery}" for specials!`);
+      }
+    },
+    [appState.watchedItems, notify, updateState]
   );
 
   const handleSearchList = useCallback(
@@ -265,7 +434,7 @@ export default function App() {
         rawText,
         catalogue
       );
-      setAppState((prev) => {
+      updateState((prev) => {
         const nextNeeds = append
           ? [...prev.needs, ...matchedNeeds].slice(0, 80)
           : matchedNeeds;
@@ -275,7 +444,7 @@ export default function App() {
       });
       return {matched: matchedNeeds.length, missed};
     },
-    [catalogue, byId]
+    [catalogue, byId, updateState]
   );
 
   const handleAddMissingToShoppingList = useCallback(
@@ -286,7 +455,7 @@ export default function App() {
         rawText,
         catalogue
       );
-      setAppState((prev) => {
+      updateState((prev) => {
         const nextNeeds = [...prev.needs, ...matchedNeeds];
         const nextOrder = buildOrderFromMode(nextNeeds, prev.mode, byId);
         const newCustom = missed.map((m, idx) => ({
@@ -307,11 +476,11 @@ export default function App() {
         `Added ${items.length} ${items.length === 1 ? 'item' : 'items'} to List Buddy`
       );
     },
-    [catalogue, byId, notify]
+    [catalogue, byId, notify, updateState]
   );
 
   const handleMoveCheckedToPantry = useCallback(() => {
-    setAppState((prev) => {
+    updateState((prev) => {
       const checkedSet = new Set(prev.checkedIds);
       const additions: PantryItem[] = [];
       const nextOrder = {...prev.order};
@@ -369,7 +538,7 @@ export default function App() {
       };
     });
     notify('Moved checked items into your Pantry!');
-  }, [byId, notify]);
+  }, [byId, notify, updateState]);
 
   const handleNavigate = (nextView: AppView) => {
     setView(nextView);
@@ -384,12 +553,24 @@ export default function App() {
     );
   }, [openProduct, appState.pantryItems]);
 
+  const openProductWatched = useMemo(() => {
+    if (!openProduct) return false;
+    return appState.watchedItems.some((w) =>
+      w.query
+        .toLowerCase()
+        .split(/\s+/)
+        .every((tok) => tok.length > 1 && openProduct.lowerName.includes(tok))
+    );
+  }, [openProduct, appState.watchedItems]);
+
+  const language: LanguageCode = appState.language || 'en';
+
   const navItems: Array<{key: AppView; label: string}> = [
-    {key: 'buddy', label: 'List Buddy'},
-    {key: 'pantry', label: 'Pantry & AI'},
-    {key: 'specials', label: 'Specials'},
-    {key: 'order', label: `My Order (${orderCount})`},
-    {key: 'tiles', label: 'Tile Library'},
+    {key: 'buddy', label: t(language, 'nav_buddy')},
+    {key: 'pantry', label: t(language, 'nav_pantry')},
+    {key: 'specials', label: t(language, 'nav_specials')},
+    {key: 'order', label: `${t(language, 'nav_order')} (${orderCount})`},
+    {key: 'tiles', label: t(language, 'nav_tiles')},
   ];
 
   return (
@@ -400,10 +581,10 @@ export default function App() {
           onDismiss={() => setSplashVisible(false)}
         />
       )}
-      {/* Three-Zone Grocery Buddy ZA Top Bar */}
+      {/* Three-Zone Top Bar */}
       <header className="md:sticky md:top-0 z-30 border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#121016]/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6">
-          {/* Zone 1: Brand Wordmark & Bright Grocery Buddy ZA Logo */}
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6">
+          {/* Zone 1: Brand Wordmark */}
           <button
             type="button"
             onClick={() => handleNavigate('buddy')}
@@ -418,7 +599,7 @@ export default function App() {
             <span>Grocery Buddy ZA</span>
           </button>
 
-          {/* Zone 2: Desktop Single-Line Navigation (Home = List Buddy) */}
+          {/* Zone 2: Desktop Single-Line Navigation */}
           <nav
             aria-label="Primary navigation"
             className="hidden md:flex items-center gap-6"
@@ -432,7 +613,7 @@ export default function App() {
                   onClick={() => handleNavigate(item.key)}
                   className={`relative py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
                     active
-                      ? 'text-orange-600 dark:text-orange-400 font-semibold'
+                      ? 'text-orange-700 dark:text-orange-300 font-semibold'
                       : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
                   }`}
                 >
@@ -440,7 +621,7 @@ export default function App() {
                   {active && (
                     <span
                       aria-hidden="true"
-                      className="absolute inset-x-0 -bottom-[11px] h-0.5 bg-orange-600 dark:bg-orange-400"
+                      className="absolute inset-x-0 -bottom-[11px] h-0.5 bg-orange-700 dark:bg-orange-400"
                     />
                   )}
                 </button>
@@ -448,8 +629,26 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Install App, Google Sign-In & Theme Toggle */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Zone 3: Language Switcher, Install, Google Sign-In & Theme */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <select
+              value={language}
+              onChange={(e) =>
+                updateState((prev) => ({
+                  ...prev,
+                  language: e.target.value as LanguageCode,
+                }))
+              }
+              aria-label="Choose language"
+              className="min-h-[40px] rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:border-orange-600 focus:outline-none"
+            >
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.shortLabel}
+                </option>
+              ))}
+            </select>
+
             <PWAInstallButton
               onInstalled={() => notify('Grocery Buddy ZA installed!')}
             />
@@ -479,7 +678,7 @@ export default function App() {
             <button
               type="button"
               onClick={() =>
-                setAppState((prev) => ({
+                updateState((prev) => ({
                   ...prev,
                   theme: prev.theme === 'dark' ? 'light' : 'dark',
                 }))
@@ -505,15 +704,16 @@ export default function App() {
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 pb-24 md:pb-10">
         {view === 'buddy' && (
           <BuddyView
+            language={language}
             budget={appState.budget}
             onBudgetChange={(next) =>
-              setAppState((prev) => ({...prev, budget: next}))
+              updateState((prev) => ({...prev, budget: next}))
             }
             spent={spent}
             needs={appState.needs}
             mode={appState.mode}
             onSelectMode={(mode: ShopMode) =>
-              setAppState((prev) => ({
+              updateState((prev) => ({
                 ...prev,
                 mode,
                 order: buildOrderFromMode(prev.needs, mode, byId),
@@ -521,8 +721,33 @@ export default function App() {
             }
             comparison={comparison}
             byId={byId}
+            catalogue={catalogue}
             orderCount={orderCount}
             catalogueMeta={catalogueMeta}
+            watchedItems={appState.watchedItems}
+            familyCode={appState.familyCode}
+            onAddWatchQuery={(query, targetPrice) => {
+              updateState((prev) => ({
+                ...prev,
+                watchedItems: [
+                  {
+                    id: `watch-${Date.now().toString(36)}`,
+                    query,
+                    targetPrice,
+                    createdAt: Date.now(),
+                  },
+                  ...prev.watchedItems,
+                ],
+              }));
+              notify(`Added "${query}" to price watchlist`);
+            }}
+            onRemoveWatchId={(id) =>
+              updateState((prev) => ({
+                ...prev,
+                watchedItems: prev.watchedItems.filter((w) => w.id !== id),
+              }))
+            }
+            onOpenFamilySync={() => setFamilySyncOpen(true)}
             onSearchList={handleSearchList}
             onSmartFill={() => {
               const res = smartFillUnderBudget(
@@ -530,7 +755,7 @@ export default function App() {
                 appState.budget,
                 byId
               );
-              setAppState((prev) => ({
+              updateState((prev) => ({
                 ...prev,
                 mode: 'mix',
                 order: res.order,
@@ -539,7 +764,7 @@ export default function App() {
               return {total: res.total, dropped: res.droppedCount};
             }}
             onClearList={() =>
-              setAppState((prev) => ({
+              updateState((prev) => ({
                 ...prev,
                 needs: [],
                 order: {},
@@ -555,27 +780,28 @@ export default function App() {
 
         {view === 'pantry' && (
           <PantryMealBuddyView
+            language={language}
             pantryItems={appState.pantryItems}
             mealPlan={appState.lastMealPlan}
             catalogue={catalogue}
             onAddPantryItem={handleAddPantryItem}
             onRemovePantryItem={(id) =>
-              setAppState((prev) => ({
+              updateState((prev) => ({
                 ...prev,
                 pantryItems: prev.pantryItems.filter((i) => i.id !== id),
               }))
             }
             onClearPantry={() =>
-              setAppState((prev) => ({...prev, pantryItems: []}))
+              updateState((prev) => ({...prev, pantryItems: []}))
             }
             onResetStarterPantry={() =>
-              setAppState((prev) => ({
+              updateState((prev) => ({
                 ...prev,
                 pantryItems: STARTER_PANTRY_ITEMS,
               }))
             }
             onSaveMealPlan={(plan: MealPlanResult) =>
-              setAppState((prev) => ({...prev, lastMealPlan: plan}))
+              updateState((prev) => ({...prev, lastMealPlan: plan}))
             }
             onAddMissingToShoppingList={handleAddMissingToShoppingList}
             onNavigate={handleNavigate}
@@ -585,23 +811,46 @@ export default function App() {
 
         {view === 'specials' && (
           <SpecialsView
+            language={language}
             catalogue={catalogue}
             catalogueMeta={catalogueMeta}
             order={appState.order}
+            watchedItems={appState.watchedItems}
             onToggleOrder={handleToggleOrder}
+            onToggleWatch={handleToggleWatchProduct}
             onOpenProduct={setOpenProductId}
           />
         )}
 
         {view === 'order' && (
           <OrderView
+            language={language}
             order={appState.order}
             byId={byId}
             checkedIds={appState.checkedIds}
             customItems={appState.customItems}
             budget={appState.budget}
+            spendingHistory={appState.spendingHistory}
+            onRecordSpend={(entry: Omit<SpendLogEntry, 'id'>) => {
+              updateState((prev) => ({
+                ...prev,
+                spendingHistory: [
+                  {id: `sp-${Date.now().toString(36)}`, ...entry},
+                  ...prev.spendingHistory,
+                ].slice(0, 50),
+              }));
+              notify(
+                `Logged ${formatZar(entry.totalSpent)} (${formatZar(entry.estimatedSaved)} saved)`
+              );
+            }}
+            onRemoveSpendEntry={(id) =>
+              updateState((prev) => ({
+                ...prev,
+                spendingHistory: prev.spendingHistory.filter((s) => s.id !== id),
+              }))
+            }
             onUpdateQty={(id, delta) =>
-              setAppState((prev) => {
+              updateState((prev) => {
                 const nextQty = (prev.order[id] || 0) + delta;
                 const nextOrder = {...prev.order};
                 if (nextQty <= 0) delete nextOrder[id];
@@ -610,14 +859,14 @@ export default function App() {
               })
             }
             onRemoveOrderItem={(id) =>
-              setAppState((prev) => {
+              updateState((prev) => {
                 const nextOrder = {...prev.order};
                 delete nextOrder[id];
                 return {...prev, order: nextOrder};
               })
             }
             onToggleChecked={(id) =>
-              setAppState((prev) => ({
+              updateState((prev) => ({
                 ...prev,
                 checkedIds: prev.checkedIds.includes(id)
                   ? prev.checkedIds.filter((x) => x !== id)
@@ -625,7 +874,7 @@ export default function App() {
               }))
             }
             onAddCustomItem={(name, estimatedPrice) =>
-              setAppState((prev) => ({
+              updateState((prev) => ({
                 ...prev,
                 customItems: [
                   ...prev.customItems,
@@ -640,7 +889,7 @@ export default function App() {
               }))
             }
             onToggleCustomChecked={(id) =>
-              setAppState((prev) => ({
+              updateState((prev) => ({
                 ...prev,
                 customItems: prev.customItems.map((c) =>
                   c.id === id ? {...c, checked: !c.checked} : c
@@ -648,14 +897,14 @@ export default function App() {
               }))
             }
             onRemoveCustomItem={(id) =>
-              setAppState((prev) => ({
+              updateState((prev) => ({
                 ...prev,
                 customItems: prev.customItems.filter((c) => c.id !== id),
               }))
             }
             onMoveCheckedToPantry={handleMoveCheckedToPantry}
             onClearChecked={() =>
-              setAppState((prev) => {
+              updateState((prev) => {
                 const checked = new Set(prev.checkedIds);
                 const nextOrder = {...prev.order};
                 for (const id of Object.keys(nextOrder)) {
@@ -670,7 +919,7 @@ export default function App() {
               })
             }
             onClearAllOrder={() =>
-              setAppState((prev) => ({
+              updateState((prev) => ({
                 ...prev,
                 order: {},
                 checkedIds: [],
@@ -687,6 +936,7 @@ export default function App() {
 
         <FeedbackSection
           currentView={view}
+          language={language}
           userEmail={user?.email}
           isExpanded={feedbackExpanded}
           onToggleExpand={setFeedbackExpanded}
@@ -696,12 +946,20 @@ export default function App() {
 
       {/* QUIET FOOTER */}
       <footer className="hidden md:block border-t border-zinc-200 dark:border-zinc-800 py-5">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 text-xs text-zinc-500 dark:text-zinc-400">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 text-xs text-zinc-600 dark:text-zinc-400">
           <span>
             Grocery Buddy ZA · {catalogue.length.toLocaleString('en-ZA')}{' '}
-            specials indexed · Offline illustrated tiles
+            specials indexed · EN / AF / ZU
           </span>
           <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setFamilySyncOpen(true)}
+              className="font-medium text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300"
+            >
+              {t(language, 'family_share_btn')}
+            </button>
+            <span aria-hidden="true">·</span>
             <button
               type="button"
               onClick={() => {
@@ -710,13 +968,15 @@ export default function App() {
                   .getElementById('feedback-section')
                   ?.scrollIntoView({behavior: 'smooth'});
               }}
-              className="font-medium text-orange-600 dark:text-orange-400 hover:underline"
+              className="font-medium text-orange-700 dark:text-orange-300 hover:underline"
             >
-              Report bug or missing item
+              {t(language, 'report_btn')}
             </button>
             <span aria-hidden="true">·</span>
             <span>
-              {user ? `Signed in as ${user.name || user.email}` : 'Guest mode'}
+              {user
+                ? `${t(language, 'signed_in_as')} ${user.name || user.email}`
+                : t(language, 'guest_mode')}
             </span>
           </div>
         </div>
@@ -728,11 +988,11 @@ export default function App() {
         className="fixed bottom-0 inset-x-0 z-30 flex md:hidden items-center justify-around border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md pb-safe"
       >
         {[
-          {key: 'buddy' as const, label: 'Buddy', icon: ListChecks},
-          {key: 'pantry' as const, label: 'Pantry', icon: ChefHat},
-          {key: 'specials' as const, label: 'Specials', icon: Tag},
-          {key: 'order' as const, label: 'Order', icon: ShoppingCart},
-          {key: 'tiles' as const, label: 'Tiles', icon: Grid},
+          {key: 'buddy' as const, label: t(language, 'nav_buddy_short'), icon: ListChecks},
+          {key: 'pantry' as const, label: t(language, 'nav_pantry_short'), icon: ChefHat},
+          {key: 'specials' as const, label: t(language, 'nav_specials_short'), icon: Tag},
+          {key: 'order' as const, label: t(language, 'nav_order_short'), icon: ShoppingCart},
+          {key: 'tiles' as const, label: t(language, 'nav_tiles_short'), icon: Grid},
         ].map((item) => {
           const Icon = item.icon;
           const active = view === item.key;
@@ -743,8 +1003,8 @@ export default function App() {
               onClick={() => handleNavigate(item.key)}
               className={`flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
                 active
-                  ? 'text-orange-600 dark:text-orange-400'
-                  : 'text-zinc-500 dark:text-zinc-400'
+                  ? 'text-orange-700 dark:text-orange-300'
+                  : 'text-zinc-600 dark:text-zinc-400'
               }`}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
@@ -759,10 +1019,13 @@ export default function App() {
         product={openProduct}
         catalogue={catalogue}
         catalogueUpdatedLabel={catalogueMeta?.updated || ''}
+        priceSnapshots={appState.priceSnapshots}
+        isWatched={openProductWatched}
         orderQty={openProduct ? appState.order[openProduct.id] || 0 : 0}
         inPantry={openProductInPantry}
         onClose={() => setOpenProductId(null)}
         onToggleOrder={handleToggleOrder}
+        onToggleWatch={handleToggleWatchProduct}
         onAddToPantry={(prod) =>
           handleAddPantryItem(
             prod.name,
@@ -775,6 +1038,29 @@ export default function App() {
           )
         }
         onSelectProduct={setOpenProductId}
+      />
+
+      {/* SHARED FAMILY LIST & CROSS-PHONE SYNC MODAL */}
+      <FamilySyncModal
+        open={familySyncOpen}
+        onClose={() => setFamilySyncOpen(false)}
+        appState={appState}
+        user={user}
+        onApplyFamilyList={(rec) =>
+          updateState((prev) => ({
+            ...prev,
+            familyCode: rec.code,
+            budget: rec.budget,
+            mode: rec.mode,
+            needs: rec.needs,
+            order: rec.order,
+            customItems: rec.customItems,
+          }))
+        }
+        onImportFullState={(partial) =>
+          updateState((prev) => normalizeAppState({...prev, ...partial}))
+        }
+        onNotify={notify}
       />
 
       {/* OFFLINE STATUS BANNER */}

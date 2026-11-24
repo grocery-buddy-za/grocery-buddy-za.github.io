@@ -1,7 +1,9 @@
 export type ShopKey = 'checkers' | 'pnp' | 'shoprite';
+export type ComingSoonShopKey = 'woolworths' | 'spar';
 export type ShopMode = 'mix' | ShopKey;
 export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'tiles';
 export type SortOption = 'p-asc' | 'p-desc' | 's-asc' | 's-desc' | 'v';
+export type LanguageCode = 'en' | 'af' | 'zu';
 
 export type CategoryKey =
   | 'all'
@@ -31,13 +33,21 @@ export interface RawCatalogueItem {
   url?: string;
 }
 
+export type RawCatalogueTuple = [
+  name: string,
+  price: number,
+  packQty?: number,
+  singleEst?: number,
+];
+
 export interface RawShopCatalogue {
   validFrom: string;
   validUntil: string;
-  items: RawCatalogueItem[];
+  items: Array<RawCatalogueItem | RawCatalogueTuple>;
 }
 
 export interface RawCataloguePayload {
+  v?: number;
   updated: string;
   shops: Record<ShopKey, RawShopCatalogue>;
 }
@@ -61,6 +71,7 @@ export interface IndexedProduct {
   id: string;
   name: string;
   lowerName: string;
+  normalizedKey: string;
   price: number;
   store: ShopKey;
   category: CategoryKey;
@@ -131,6 +142,7 @@ export interface PantryItem {
   storage: PantryStorage;
   category: CategoryKey;
   addedAt: number;
+  barcode?: string;
 }
 
 export interface PlannedMeal {
@@ -160,7 +172,42 @@ export interface MealPlanResult {
   days: MealPlanDay[];
   consolidatedShoppingList: MealPlanShoppingItem[];
   buddyReply?: string;
+  source?: 'ai' | 'offline';
   generatedAt: number;
+}
+
+export interface WatchedItem {
+  id: string;
+  query: string;
+  targetPrice?: number;
+  createdAt: number;
+}
+
+export interface PriceHistorySnapshot {
+  date: string;
+  prices: Record<string, number>;
+}
+
+export interface SpendLogEntry {
+  id: string;
+  date: string;
+  monthKey: string;
+  totalSpent: number;
+  estimatedSaved: number;
+  itemCount: number;
+  shopSummary: string;
+  note?: string;
+}
+
+export interface FamilyListRecord {
+  code: string;
+  name: string;
+  updatedAt: number;
+  budget: number;
+  mode: ShopMode;
+  needs: ListNeed[];
+  order: Record<string, number>;
+  customItems: CustomListItem[];
 }
 
 export type FeedbackCategory =
@@ -178,4 +225,5 @@ export interface FeedbackSubmission {
   details: string;
   contact?: string;
   createdAt: number;
+  deliveredVia?: 'server' | 'github' | 'local';
 }

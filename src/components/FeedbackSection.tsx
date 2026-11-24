@@ -3,24 +3,31 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
   MessageSquarePlus,
   Send,
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {postApiJson} from '../lib/api';
+import {t} from '../lib/i18n';
 import type {
   AppView,
   FeedbackCategory,
   FeedbackSubmission,
+  LanguageCode,
 } from '../types/grocery';
 
 interface FeedbackSectionProps {
   currentView: AppView;
+  language: LanguageCode;
   userEmail?: string;
   isExpanded: boolean;
   onToggleExpand: (open: boolean) => void;
   onNotify: (msg: string) => void;
 }
+
+const GITHUB_ISSUES_URL =
+  'https://github.com/grocery-buddy-za/grocery-buddy-za.github.io/issues/new';
 
 const CATEGORY_OPTIONS: Array<{
   key: FeedbackCategory;
@@ -75,8 +82,23 @@ function readLocalHistory(): FeedbackSubmission[] {
   }
 }
 
+function buildGithubIssueUrl(entry: FeedbackSubmission): string {
+  const title = `[${entry.category}] ${entry.summary}`;
+  const bodyLines = [
+    `**Section:** ${VIEW_LABELS[entry.page] || entry.page}`,
+    `**Category:** ${entry.category}`,
+    entry.contact ? `**Contact:** ${entry.contact}` : '',
+    '',
+    entry.details || entry.summary,
+  ].filter(Boolean);
+  return `${GITHUB_ISSUES_URL}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(
+    bodyLines.join('\n')
+  )}`;
+}
+
 export function FeedbackSection({
   currentView,
+  language,
   userEmail,
   isExpanded,
   onToggleExpand,
@@ -109,6 +131,17 @@ export function FeedbackSection({
   const activeCategoryMeta =
     CATEGORY_OPTIONS.find((c) => c.key === category) || CATEGORY_OPTIONS[0];
 
+  const persistLocalEntry = (entry: FeedbackSubmission) => {
+    setLastSubmitted(entry);
+    const nextHistory = [entry, ...history].slice(0, 10);
+    setHistory(nextHistory);
+    try {
+      localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(nextHistory));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!summary.trim() && !details.trim()) {
@@ -131,24 +164,26 @@ export function FeedbackSection({
         }
       );
 
-      const saved = data.entry;
-      setLastSubmitted(saved);
-      const nextHistory = [saved, ...history].slice(0, 10);
-      setHistory(nextHistory);
-      try {
-        localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(nextHistory));
-      } catch {
-        // ignore storage errors
-      }
+      persistLocalEntry(data.entry);
       setSummary('');
       setDetails('');
       onNotify('Feedback sent — thank you!');
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Could not send feedback. Please try again.'
-      );
+    } catch {
+      // Works seamlessly on GitHub Pages / offline: saves locally and provides 1-click GitHub Issue submission
+      const localEntry: FeedbackSubmission = {
+        id: `fb-${Date.now().toString(36)}`,
+        category,
+        page,
+        summary: summary.trim() || details.trim().slice(0, 80),
+        details: details.trim(),
+        contact: contact.trim() || undefined,
+        deliveredVia: 'github',
+        createdAt: Date.now(),
+      };
+      persistLocalEntry(localEntry);
+      setSummary('');
+      setDetails('');
+      onNotify('Feedback saved — click "Open on GitHub" to post directly.');
     } finally {
       setSubmitting(false);
     }
@@ -162,7 +197,7 @@ export function FeedbackSection({
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300">
             <Bug className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
@@ -170,11 +205,10 @@ export function FeedbackSection({
               id="feedback-heading"
               className="text-base font-bold text-zinc-900 dark:text-zinc-100"
             >
-              Spot a bug or something missing?
+              {t(language, 'feedback_title')}
             </h2>
-            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-              Let us know if a special, grocery item, illustrated tile, or
-              feature isn&apos;t working as expected.
+            <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+              {t(language, 'feedback_sub')}
             </p>
           </div>
         </div>
@@ -183,13 +217,17 @@ export function FeedbackSection({
           type="button"
           onClick={() => onToggleExpand(!isExpanded)}
           aria-expanded={isExpanded}
-          className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/70 px-4 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:border-orange-400 dark:hover:border-orange-500 transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/70 px-4 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:border-orange-500 dark:hover:border-orange-400 transition-colors whitespace-nowrap shrink-0"
         >
           <MessageSquarePlus
-            className="h-4 w-4 text-orange-600 dark:text-orange-400"
+            className="h-4 w-4 text-orange-700 dark:text-orange-300"
             aria-hidden="true"
           />
-          <span>{isExpanded ? 'Hide feedback form' : 'Report bug or missing item'}</span>
+          <span>
+            {isExpanded
+              ? t(language, 'hide_feedback')
+              : t(language, 'report_btn')}
+          </span>
           {isExpanded ? (
             <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
           ) : (
@@ -201,17 +239,33 @@ export function FeedbackSection({
       {isExpanded && (
         <div className="mt-5 border-t border-zinc-100 dark:border-zinc-800 pt-5">
           {lastSubmitted && (
-            <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 p-3.5 text-xs text-emerald-800 dark:text-emerald-300">
-              <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
-              <div>
-                <p className="font-semibold">
-                  Feedback received ({lastSubmitted.id})
-                </p>
-                <p className="mt-0.5">
-                  Logged for {VIEW_LABELS[lastSubmitted.page]}: &ldquo;
-                  {lastSubmitted.summary}&rdquo;
-                </p>
+            <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 p-3.5 text-xs text-emerald-900 dark:text-emerald-200">
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2
+                  className="h-4 w-4 mt-0.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="font-semibold">
+                    {lastSubmitted.deliveredVia === 'github'
+                      ? `Feedback saved locally (${lastSubmitted.id}) — send via GitHub below`
+                      : `Feedback received (${lastSubmitted.id})`}
+                  </p>
+                  <p className="mt-0.5">
+                    Logged for {VIEW_LABELS[lastSubmitted.page]}: &ldquo;
+                    {lastSubmitted.summary}&rdquo;
+                  </p>
+                </div>
               </div>
+              <a
+                href={buildGithubIssueUrl(lastSubmitted)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 whitespace-nowrap shrink-0"
+              >
+                <span>Open on GitHub</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
             </div>
           )}
 
@@ -228,7 +282,7 @@ export function FeedbackSection({
                     onClick={() => setCategory(opt.key)}
                     className={`min-h-[38px] rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                       category === opt.key
-                        ? 'bg-orange-600 text-white'
+                        ? 'bg-orange-700 text-white'
                         : 'border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                     }`}
                   >
@@ -252,7 +306,7 @@ export function FeedbackSection({
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
                   placeholder={activeCategoryMeta.placeholder}
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-500 focus:outline-none"
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-600 focus:outline-none"
                 />
               </div>
 
@@ -267,7 +321,7 @@ export function FeedbackSection({
                   id="feedback-page"
                   value={page}
                   onChange={(e) => setPage(e.target.value as AppView)}
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-500 focus:outline-none"
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
                 >
                   {(Object.keys(VIEW_LABELS) as AppView[]).map((k) => (
                     <option key={k} value={k}>
@@ -291,7 +345,7 @@ export function FeedbackSection({
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
                 placeholder="Share steps to reproduce, the exact product name, or what you expected to see..."
-                className="mt-1 w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 p-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-500 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 p-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-600 focus:outline-none"
               />
             </div>
 
@@ -309,14 +363,14 @@ export function FeedbackSection({
                   value={contact}
                   onChange={(e) => setContact(e.target.value)}
                   placeholder="you@example.co.za"
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-500 focus:outline-none"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 text-xs font-semibold text-white hover:bg-orange-700 disabled:opacity-50 transition-colors whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-orange-700 px-5 text-xs font-semibold text-white hover:bg-orange-800 disabled:opacity-50 transition-colors whitespace-nowrap"
               >
                 <Send className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{submitting ? 'Sending...' : 'Send feedback'}</span>
@@ -324,7 +378,7 @@ export function FeedbackSection({
             </div>
 
             {error && (
-              <p className="text-xs font-medium text-red-600 dark:text-red-400">
+              <p className="text-xs font-medium text-red-700 dark:text-red-400">
                 {error}
               </p>
             )}
@@ -353,9 +407,14 @@ export function FeedbackSection({
                         })}
                       </span>
                     </div>
-                    <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
-                      {item.id}
-                    </span>
+                    <a
+                      href={buildGithubIssueUrl(item)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                    >
+                      {item.id} ↗
+                    </a>
                   </div>
                 ))}
               </div>

@@ -15,11 +15,12 @@ export default defineConfig(() => {
         includeAssets: [
           'favicon.ico',
           'favicon.svg',
-          'favicon-48.png',
+          'icon-48.png',
           'apple-touch-icon.png',
-          'checkers.png',
-          'pnp.png',
-          'shoprite.png',
+          'og-preview.png',
+          'store-checkers.png',
+          'store-pnp.png',
+          'store-shoprite.png',
         ],
         manifest: {
           id: '/',
@@ -27,26 +28,26 @@ export default defineConfig(() => {
           short_name: 'GroceryZA',
           description:
             'Budget-first South African shopping list planner, multi-shop specials comparison, pantry tracker, and AI meal planner.',
-          theme_color: '#EA580C',
+          theme_color: '#C2410C',
           background_color: '#FAFAF8',
           display: 'standalone',
           start_url: '/',
           scope: '/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: '/icon-192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: '/icon-512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: '/icon-maskable-512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -107,9 +108,6 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -132,10 +130,7 @@ export default defineConfig(() => {
       },
     },
     server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
   };

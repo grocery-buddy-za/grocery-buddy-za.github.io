@@ -1,0 +1,373 @@
+import {
+  Check,
+  Cloud,
+  Copy,
+  Download,
+  RefreshCw,
+  Share2,
+  Users,
+  X,
+} from 'lucide-react';
+import {useState} from 'react';
+import {getApiJson, postApiJson, putApiJson} from '../lib/api';
+import type {GoogleUser} from '../lib/google';
+import {
+  decodePortableSyncState,
+  encodePortableSyncState,
+  type PersistedAppState,
+} from '../lib/offlineDb';
+import type {FamilyListRecord} from '../types/grocery';
+
+interface FamilySyncModalProps {
+  open: boolean;
+  onClose: () => void;
+  appState: PersistedAppState;
+  user: GoogleUser | null;
+  onApplyFamilyList: (record: FamilyListRecord) => void;
+  onImportFullState: (partial: Partial<PersistedAppState>) => void;
+  onNotify: (msg: string) => void;
+}
+
+export function FamilySyncModal({
+  open,
+  onClose,
+  appState,
+  user,
+  onApplyFamilyList,
+  onImportFullState,
+  onNotify,
+}: FamilySyncModalProps) {
+  const [tab, setTab] = useState<'family' | 'account'>('family');
+  const [joinCode, setJoinCode] = useState(appState.familyCode || '');
+  const [familyName, setFamilyName] = useState('Family Weekly Groceries');
+  const [busy, setBusy] = useState(false);
+  const [syncInput, setSyncInput] = useState('');
+  const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
+
+  if (!open) return null;
+
+  const copyText = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedLabel(label);
+      setTimeout(() => setCopiedLabel(null), 2000);
+      onNotify(`${label} copied`);
+    } catch {
+      onNotify('Copy failed — select text manually');
+    }
+  };
+
+  const buildStaticFamilyUrl = (code: string) => {
+    const portable = encodePortableSyncState({
+      ...appState,
+      familyCode: code,
+    });
+    const base = `${window.location.origin}${window.location.pathname}`;
+    return `${base}?family=${encodeURIComponent(code)}#sync=${portable}`;
+  };
+
+  const handleCreateOrPushFamily = async () => {
+    setBusy(true);
+    const desiredCode =
+      appState.familyCode ||
+      `FAM-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+
+    const localRecord: FamilyListRecord = {
+      code: desiredCode,
+      name: familyName.trim() || 'Family Grocery List',
+      updatedAt: Date.now(),
+      budget: appState.budget,
+      mode: appState.mode,
+      needs: appState.needs,
+      order: appState.order,
+      customItems: appState.customItems,
+    };
+
+    try {
+      const res = appState.familyCode
+        ? await putApiJson<{record: FamilyListRecord}>(
+            `/api/family-lists/${encodeURIComponent(desiredCode)}`,
+            localRecord
+          )
+        : await postApiJson<{record: FamilyListRecord}>(
+            '/api/family-lists',
+            localRecord
+          );
+      onApplyFamilyList(res.record);
+      setJoinCode(res.record.code);
+      onNotify(`Shared family list ${res.record.code} synced!`);
+    } catch {
+      // Static GitHub Pages fallback still saves familyCode locally & builds portable WhatsApp share link
+      onApplyFamilyList(localRecord);
+      setJoinCode(localRecord.code);
+      onNotify(`Family link ready (${localRecord.code}) — share via WhatsApp or copy link`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleJoinFamily = async () => {
+    const clean = joinCode.trim().toUpperCase();
+    if (!clean) return;
+    setBusy(true);
+    try {
+      const res = await getApiJson<{record: FamilyListRecord}>(
+        `/api/family-lists/${encodeURIComponent(clean)}`
+      );
+      onApplyFamilyList(res.record);
+      onNotify(`Joined family list ${res.record.code}!`);
+      onClose();
+    } catch {
+      onNotify(
+        'Paste the shared family link directly or ensure both phones use the live server for code-only join.'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const portableSyncCode = encodePortableSyncState(appState);
+  const portableSyncUrl = `${window.location.origin}${window.location.pathname}#sync=${portableSyncCode}`;
+
+  const handleImportSyncCode = () => {
+    const decoded = decodePortableSyncState(syncInput);
+    if (!decoded) {
+      onNotify('Invalid sync code or link');
+      return;
+    }
+    onImportFullState(decoded);
+    setSyncInput('');
+    onNotify('Lists & pantry synced onto this phone!');
+    onClose();
+  };
+
+  const activeFamilyUrl = appState.familyCode
+    ? buildStaticFamilyUrl(appState.familyCode)
+    : '';
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="family-sync-title"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-xl"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300">
+              {tab === 'family' ? (
+                <Users className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Cloud className="h-5 w-5" aria-hidden="true" />
+              )}
+            </div>
+            <div>
+              <h2
+                id="family-sync-title"
+                className="text-base font-bold text-zinc-900 dark:text-zinc-100"
+              >
+                Shared Family Lists &amp; Sync
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Share a grocery list or move your pantry to another phone
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Tab switch */}
+        <div className="mt-4 flex rounded-xl bg-zinc-100 dark:bg-zinc-800 p-1">
+          <button
+            type="button"
+            onClick={() => setTab('family')}
+            className={`flex-1 min-h-[38px] rounded-lg text-xs font-semibold transition-colors ${
+              tab === 'family'
+                ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-xs'
+                : 'text-zinc-600 dark:text-zinc-400'
+            }`}
+          >
+            Shared Family List
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('account')}
+            className={`flex-1 min-h-[38px] rounded-lg text-xs font-semibold transition-colors ${
+              tab === 'account'
+                ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-xs'
+                : 'text-zinc-600 dark:text-zinc-400'
+            }`}
+          >
+            Cross-Phone Sync
+          </button>
+        </div>
+
+        {tab === 'family' ? (
+          <div className="mt-4 space-y-4">
+            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-3">
+              <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                {appState.familyCode
+                  ? `Active family code: ${appState.familyCode}`
+                  : 'Create a shared list for your household'}
+              </p>
+              {!appState.familyCode && (
+                <input
+                  type="text"
+                  value={familyName}
+                  onChange={(e) => setFamilyName(e.target.value)}
+                  placeholder="List name (e.g. Shabangu Weekly Shop)"
+                  aria-label="Family list name"
+                  className="min-h-[40px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100"
+                />
+              )}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleCreateOrPushFamily}
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-orange-700 px-4 text-xs font-semibold text-white hover:bg-orange-800 disabled:opacity-50"
+              >
+                {busy ? (
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Share2 className="h-4 w-4" />
+                )}
+                <span>
+                  {appState.familyCode
+                    ? 'Push latest updates to family list'
+                    : 'Generate shareable family list'}
+                </span>
+              </button>
+
+              {activeFamilyUrl && (
+                <div className="pt-2 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => copyText(activeFamilyUrl, 'Family link')}
+                      className="flex-1 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                    >
+                      {copiedLabel === 'Family link' ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      <span>Copy share link</span>
+                    </button>
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(
+                        `Here is our Grocery Buddy ZA family list (${appState.familyCode}): ${activeFamilyUrl}`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
+                    >
+                      <span>Share on WhatsApp</span>
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-2.5">
+              <label
+                htmlFor="family-join-code"
+                className="block text-xs font-semibold text-zinc-800 dark:text-zinc-200"
+              >
+                Or join with a family code (e.g. FAM-4A9C)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="family-join-code"
+                  type="text"
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                  placeholder="FAM-XXXX"
+                  className="min-h-[42px] flex-1 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 font-mono text-sm uppercase text-zinc-900 dark:text-zinc-100"
+                />
+                <button
+                  type="button"
+                  disabled={busy || !joinCode.trim()}
+                  onClick={handleJoinFamily}
+                  className="min-h-[42px] rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 disabled:opacity-50"
+                >
+                  Load list
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 space-y-4">
+            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 text-xs text-zinc-600 dark:text-zinc-300 space-y-1.5">
+              <p className="font-semibold text-zinc-900 dark:text-zinc-100">
+                {user
+                  ? `Signed in as ${user.name || user.email}`
+                  : 'Sign in with Google or use a Transfer Sync Link'}
+              </p>
+              <p>
+                When signed in with Google on the live app server, your lists,
+                pantry, watchlist, and monthly savings sync automatically across
+                devices. You can also copy a Transfer Link below to restore
+                everything onto another phone offline or on GitHub Pages.
+              </p>
+              <div className="pt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => copyText(portableSyncUrl, 'Transfer link')}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-orange-700 px-3.5 text-xs font-semibold text-white hover:bg-orange-800"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>Copy transfer link for other phone</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => copyText(portableSyncCode, 'Sync code')}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                >
+                  <span>Copy backup code</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-2.5">
+              <label
+                htmlFor="import-sync-code"
+                className="block text-xs font-semibold text-zinc-800 dark:text-zinc-200"
+              >
+                Restore from another phone&apos;s transfer link or code
+              </label>
+              <textarea
+                id="import-sync-code"
+                rows={2}
+                value={syncInput}
+                onChange={(e) => setSyncInput(e.target.value)}
+                placeholder="Paste sync code or #sync=... link here"
+                className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 p-2.5 font-mono text-xs text-zinc-900 dark:text-zinc-100"
+              />
+              <button
+                type="button"
+                disabled={!syncInput.trim()}
+                onClick={handleImportSyncCode}
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Import lists &amp; pantry</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

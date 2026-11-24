@@ -1,4 +1,9 @@
-import type {CategoryKey, PantryStorage, ShopKey} from '../types/grocery';
+import type {
+  CategoryKey,
+  ComingSoonShopKey,
+  PantryStorage,
+  ShopKey,
+} from '../types/grocery';
 
 export interface ShopConfig {
   key: ShopKey;
@@ -12,23 +17,48 @@ export const SHOPS: ShopConfig[] = [
   {
     key: 'checkers',
     label: 'Checkers',
-    logo: '/checkers.png',
+    logo: '/store-checkers.png',
     url: 'https://www.checkers.co.za',
     color: '#007B7F',
   },
   {
     key: 'pnp',
     label: 'Pick n Pay',
-    logo: '/pnp.png',
+    logo: '/store-pnp.png',
     url: 'https://www.pnp.co.za',
     color: '#003876',
   },
   {
     key: 'shoprite',
     label: 'Shoprite',
-    logo: '/shoprite.png',
+    logo: '/store-shoprite.png',
     url: 'https://www.shoprite.co.za',
     color: '#D9261C',
+  },
+];
+
+export interface ComingSoonShopConfig {
+  key: ComingSoonShopKey;
+  label: string;
+  shortLabel: string;
+  accentColor: string;
+  url: string;
+}
+
+export const COMING_SOON_SHOPS: ComingSoonShopConfig[] = [
+  {
+    key: 'woolworths',
+    label: 'Woolworths',
+    shortLabel: 'W',
+    accentColor: '#18181B',
+    url: 'https://www.woolworths.co.za',
+  },
+  {
+    key: 'spar',
+    label: 'SPAR',
+    shortLabel: 'SPAR',
+    accentColor: '#00843D',
+    url: 'https://www.spar.co.za',
   },
 ];
 

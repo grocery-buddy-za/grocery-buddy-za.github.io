@@ -1,33 +1,46 @@
-import {Check, ExternalLink, Plus, Search} from 'lucide-react';
+import {Bell, BellRing, Check, ExternalLink, Plus, Search} from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {CATEGORIES, SHOPS} from '../data/categories';
+import {
+  CATEGORIES,
+  COMING_SOON_SHOPS,
+  SHOPS,
+} from '../data/categories';
 import {formatZar, getShopFreshness} from '../lib/format';
+import {t} from '../lib/i18n';
 import {inferAisleForQuery} from '../lib/matcher';
 import type {
   CatalogueMeta,
   CategoryKey,
   IndexedProduct,
+  LanguageCode,
   ShopKey,
   SortOption,
+  WatchedItem,
 } from '../types/grocery';
 import {ItemTile} from './ItemTile';
 import {ShopLogo} from './ShopLogo';
 
 interface SpecialsViewProps {
+  language: LanguageCode;
   catalogue: IndexedProduct[];
   catalogueMeta: CatalogueMeta | null;
   order: Record<string, number>;
+  watchedItems: WatchedItem[];
   onToggleOrder: (id: string) => void;
+  onToggleWatch: (product: IndexedProduct) => void;
   onOpenProduct: (id: string) => void;
 }
 
 const PAGE_SIZE = 48;
 
 export function SpecialsView({
+  language,
   catalogue,
   catalogueMeta,
   order,
+  watchedItems,
   onToggleOrder,
+  onToggleWatch,
   onOpenProduct,
 }: SpecialsViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -37,6 +50,18 @@ export function SpecialsView({
   const [combosOnly, setCombosOnly] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+
+  const watchedQueries = useMemo(
+    () => watchedItems.map((w) => w.query.toLowerCase()),
+    [watchedItems]
+  );
+
+  const isProductWatched = (prod: IndexedProduct) =>
+    watchedQueries.some(
+      (q) =>
+        prod.lowerName === q ||
+        q.split(/\s+/).every((tok) => tok.length > 1 && prod.lowerName.includes(tok))
+    );
 
   const inferredAisle = useMemo(
     () => inferAisleForQuery(searchQuery, catalogue),
@@ -101,9 +126,9 @@ export function SpecialsView({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search specials (e.g. Albany bread, Clover milk, boerewors)"
+              placeholder={t(language, 'specials_search_placeholder')}
               aria-label="Search store specials"
-              className="min-h-[44px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 pl-10 pr-4 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-500 focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 pl-10 pr-4 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
             />
           </div>
 
@@ -112,7 +137,7 @@ export function SpecialsView({
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
               aria-label="Sort specials"
-              className="min-h-[44px] rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:border-orange-500 focus:outline-none"
+              className="min-h-[44px] rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:border-orange-600 focus:outline-none"
             >
               <option value="p-asc">Price: Low to High</option>
               <option value="p-desc">Price: High to Low</option>
@@ -126,16 +151,16 @@ export function SpecialsView({
               onClick={() => setCombosOnly((v) => !v)}
               className={`min-h-[44px] rounded-xl border px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                 combosOnly
-                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                  ? 'border-emerald-700 bg-emerald-700 text-white'
                   : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800'
               }`}
             >
-              Combos only
+              {t(language, 'combos_only')}
             </button>
           </div>
         </div>
 
-        {/* Store filter */}
+        {/* Store filter + Coming soon shops */}
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -143,10 +168,10 @@ export function SpecialsView({
             className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
               selectedShop === 'all'
                 ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
-                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
             }`}
           >
-            All stores
+            {t(language, 'all_stores')}
           </button>
           {SHOPS.map((shop) => (
             <button
@@ -155,12 +180,24 @@ export function SpecialsView({
               onClick={() => setSelectedShop(shop.key)}
               className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                 selectedShop === shop.key
-                  ? 'bg-orange-600 text-white'
-                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+                  ? 'bg-orange-700 text-white'
+                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
               }`}
             >
               {shop.label}
             </button>
+          ))}
+          {COMING_SOON_SHOPS.map((cs) => (
+            <span
+              key={cs.key}
+              title={`${cs.label} specials integration is coming soon`}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-dashed border-zinc-200 dark:border-zinc-700 px-3 text-xs text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
+            >
+              <span>{cs.label}</span>
+              <span className="text-[11px] font-semibold text-orange-700 dark:text-orange-300">
+                · {t(language, 'coming_soon')}
+              </span>
+            </span>
           ))}
         </div>
 
@@ -174,7 +211,7 @@ export function SpecialsView({
               className={`min-h-[36px] rounded-lg px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 selectedCategory === cat.key
                   ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
-                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
               }`}
             >
               {cat.shortLabel}
@@ -184,7 +221,7 @@ export function SpecialsView({
       </section>
 
       {/* Results count & inferred aisle */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-zinc-500 dark:text-zinc-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-zinc-600 dark:text-zinc-400">
         <span className="tabular-nums">
           Showing {visibleProducts.length.toLocaleString('en-ZA')} of{' '}
           {filteredProducts.length.toLocaleString('en-ZA')} specials
@@ -193,14 +230,14 @@ export function SpecialsView({
           <button
             type="button"
             onClick={() => inferredAisle && setSelectedCategory(inferredAisle)}
-            className="font-semibold text-orange-600 dark:text-orange-400 hover:underline"
+            className="font-semibold text-orange-700 dark:text-orange-300 hover:underline"
           >
             Jump to {inferredAisleLabel} aisle →
           </button>
         )}
       </div>
 
-      {/* Product Grid with Local Illustrated Tiles */}
+      {/* Product Grid */}
       {filteredProducts.length === 0 ? (
         <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center">
           <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
@@ -227,6 +264,7 @@ export function SpecialsView({
           {visibleProducts.map((item) => {
             const qty = order[item.id] || 0;
             const inOrder = qty > 0;
+            const watched = isProductWatched(item);
             const fresh = getShopFreshness(catalogueMeta?.shops[item.store]);
 
             return (
@@ -234,7 +272,7 @@ export function SpecialsView({
                 key={item.id}
                 className={`flex flex-col justify-between rounded-2xl border p-3.5 transition-colors ${
                   inOrder
-                    ? 'border-emerald-500 dark:border-emerald-600 bg-emerald-50/40 dark:bg-emerald-950/20'
+                    ? 'border-emerald-600 bg-emerald-50/40 dark:bg-emerald-950/20'
                     : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700'
                 }`}
               >
@@ -242,7 +280,7 @@ export function SpecialsView({
                   <button
                     type="button"
                     onClick={() => onOpenProduct(item.id)}
-                    className="w-full text-left focus-visible:outline-2 focus-visible:outline-orange-500 rounded-lg"
+                    className="w-full text-left focus-visible:outline-2 focus-visible:outline-orange-600 rounded-lg"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <ItemTile
@@ -283,7 +321,7 @@ export function SpecialsView({
                     onClick={() => onToggleOrder(item.id)}
                     className={`flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition-colors ${
                       inOrder
-                        ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                        ? 'bg-emerald-700 text-white hover:bg-emerald-800'
                         : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200'
                     }`}
                   >
@@ -299,12 +337,33 @@ export function SpecialsView({
                       </>
                     )}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => onToggleWatch(item)}
+                    aria-label={
+                      watched
+                        ? `Remove ${item.name} from watchlist`
+                        : `Watch ${item.name} for specials`
+                    }
+                    title={watched ? 'Watching price' : 'Watch for specials'}
+                    className={`flex min-h-[42px] min-w-[38px] items-center justify-center rounded-xl border transition-colors ${
+                      watched
+                        ? 'border-orange-300 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300'
+                        : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    {watched ? (
+                      <BellRing className="h-4 w-4" />
+                    ) : (
+                      <Bell className="h-4 w-4" />
+                    )}
+                  </button>
                   <a
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`Open ${item.name} at retailer`}
-                    className="flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    className="flex min-h-[42px] min-w-[38px] items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   >
                     <ExternalLink className="h-4 w-4" />
                   </a>

@@ -1,9 +1,19 @@
-import {Check, ExternalLink, PackagePlus, Plus, X} from 'lucide-react';
+import {
+  Bell,
+  BellRing,
+  Check,
+  ExternalLink,
+  PackagePlus,
+  Plus,
+  TrendingDown,
+  X,
+} from 'lucide-react';
 import {motion} from 'motion/react';
 import {useEffect, useMemo} from 'react';
 import {formatZar, getShopFreshness, getShopInfo} from '../lib/format';
+import {getProductPriceHistory} from '../lib/insights';
 import {getRelatedProducts} from '../lib/matcher';
-import type {IndexedProduct} from '../types/grocery';
+import type {IndexedProduct, PriceHistorySnapshot} from '../types/grocery';
 import {ItemTile} from './ItemTile';
 import {ShopLogo} from './ShopLogo';
 
@@ -11,10 +21,13 @@ interface ProductSheetProps {
   product: IndexedProduct | null;
   catalogue: IndexedProduct[];
   catalogueUpdatedLabel: string;
+  priceSnapshots: PriceHistorySnapshot[];
+  isWatched: boolean;
   orderQty: number;
   inPantry: boolean;
   onClose: () => void;
   onToggleOrder: (id: string) => void;
+  onToggleWatch: (product: IndexedProduct) => void;
   onAddToPantry: (product: IndexedProduct) => void;
   onSelectProduct: (id: string) => void;
 }
@@ -23,10 +36,13 @@ export function ProductSheet({
   product,
   catalogue,
   catalogueUpdatedLabel,
+  priceSnapshots,
+  isWatched,
   orderQty,
   inPantry,
   onClose,
   onToggleOrder,
+  onToggleWatch,
   onAddToPantry,
   onSelectProduct,
 }: ProductSheetProps) {
@@ -44,6 +60,11 @@ export function ProductSheet({
     return getRelatedProducts(product, catalogue, 6);
   }, [product, catalogue]);
 
+  const history = useMemo(() => {
+    if (!product) return null;
+    return getProductPriceHistory(product, priceSnapshots, catalogue);
+  }, [product, priceSnapshots, catalogue]);
+
   if (!product) return null;
 
   const shopInfo = getShopInfo(product.store);
@@ -53,6 +74,26 @@ export function ProductSheet({
     itemCount: 0,
   });
   const inOrder = orderQty > 0;
+
+  // Build crisp SVG polyline points for price history sparkline
+  const sparkline = (() => {
+    if (!history || history.points.length < 2) return null;
+    const pts = history.points;
+    const w = 220;
+    const h = 44;
+    const min = Math.min(...pts.map((p) => p.price)) * 0.96;
+    const max = Math.max(...pts.map((p) => p.price)) * 1.03;
+    const span = Math.max(1, max - min);
+    const coords = pts.map((p, idx) => {
+      const x = Math.round((idx / (pts.length - 1)) * (w - 16) + 8);
+      const y = Math.round(h - 8 - ((p.price - min) / span) * (h - 16));
+      return {x, y, label: p.label, price: p.price};
+    });
+    const pathD = coords
+      .map((c, idx) => `${idx === 0 ? 'M' : 'L'}${c.x} ${c.y}`)
+      .join(' ');
+    return {coords, pathD, w, h};
+  })();
 
   return (
     <div
@@ -108,8 +149,79 @@ export function ProductSheet({
           </div>
         </div>
 
+        {/* Price History & Real Special Check */}
+        {history && (
+          <div className="mt-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold">
+                <TrendingDown
+                  className={`h-4 w-4 ${
+                    history.verdict === 'real_special'
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-orange-700 dark:text-orange-300'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span
+                  className={
+                    history.verdict === 'real_special'
+                      ? 'text-emerald-800 dark:text-emerald-300'
+                      : 'text-zinc-800 dark:text-zinc-200'
+                  }
+                >
+                  {history.verdictLabel}
+                </span>
+              </div>
+              <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                Avg {formatZar(history.avgPrice)} · Low {formatZar(history.minPrice)}
+              </span>
+            </div>
+
+            {sparkline && (
+              <div className="mt-2.5 flex items-center justify-between gap-3">
+                <svg
+                  viewBox={`0 0 ${sparkline.w} ${sparkline.h}`}
+                  className="h-11 w-full max-w-[240px]"
+                  role="img"
+                  aria-label="6-week price history trend"
+                >
+                  <path
+                    d={sparkline.pathD}
+                    fill="none"
+                    stroke={
+                      history.verdict === 'real_special' ? '#047857' : '#C2410C'
+                    }
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  {sparkline.coords.map((pt, i) => (
+                    <circle
+                      key={pt.label + i}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={i === sparkline.coords.length - 1 ? 4 : 2.5}
+                      fill={
+                        i === sparkline.coords.length - 1
+                          ? '#047857'
+                          : '#94A3B8'
+                      }
+                    />
+                  ))}
+                </svg>
+                <div className="text-right text-[11px] text-zinc-500 dark:text-zinc-400 shrink-0">
+                  <div>6-week price trend</div>
+                  <div className="font-mono text-zinc-700 dark:text-zinc-300 tabular-nums">
+                    Peak {formatZar(history.maxPrice)}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {product.combo.isCombo && (
-          <div className="mt-4 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 p-3 text-xs">
+          <div className="mt-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 p-3 text-xs">
             <p className="font-semibold text-emerald-800 dark:text-emerald-300">
               {product.combo.badgeText}
             </p>
@@ -119,14 +231,14 @@ export function ProductSheet({
           </div>
         )}
 
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <button
             type="button"
             onClick={() => onToggleOrder(product.id)}
             className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
               inOrder
-                ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                : 'bg-orange-600 text-white hover:bg-orange-700'
+                ? 'bg-emerald-700 text-white hover:bg-emerald-800'
+                : 'bg-orange-700 text-white hover:bg-orange-800'
             }`}
           >
             {inOrder ? (
@@ -147,12 +259,29 @@ export function ProductSheet({
             onClick={() => onAddToPantry(product)}
             className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
               inPantry
-                ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
                 : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800'
             }`}
           >
             <PackagePlus className="h-4 w-4" aria-hidden="true" />
-            <span>{inPantry ? 'In Pantry' : 'Have in Pantry'}</span>
+            <span>{inPantry ? 'In Pantry' : 'In Pantry'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onToggleWatch(product)}
+            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+              isWatched
+                ? 'border-orange-300 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300'
+                : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+            }`}
+          >
+            {isWatched ? (
+              <BellRing className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Bell className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>{isWatched ? 'Watching' : 'Price alert'}</span>
           </button>
 
           <a

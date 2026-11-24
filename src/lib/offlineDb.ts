@@ -1,9 +1,13 @@
 import type {
+  LanguageCode,
   MealPlanResult,
   PantryItem,
+  PriceHistorySnapshot,
   RawCataloguePayload,
   SavedList,
   ShopMode,
+  SpendLogEntry,
+  WatchedItem,
 } from '../types/grocery';
 
 const DB_NAME = 'grocery_buddy_za_db';
@@ -22,6 +26,7 @@ const lsKey = () => (currentUserSub ? `${LS_KEY}:g:${currentUserSub}` : LS_KEY);
 const dbKey = () => (currentUserSub ? `primary:g:${currentUserSub}` : 'primary');
 
 export interface PersistedAppState {
+  updatedAt: number;
   activeListId: string;
   budget: number;
   mode: ShopMode;
@@ -33,6 +38,12 @@ export interface PersistedAppState {
   pantryItems: PantryItem[];
   lastMealPlan: MealPlanResult | null;
   theme: 'light' | 'dark';
+  language: LanguageCode;
+  watchedItems: WatchedItem[];
+  priceSnapshots: PriceHistorySnapshot[];
+  spendingHistory: SpendLogEntry[];
+  monthlyBudgetGoal: number;
+  familyCode: string | null;
 }
 
 export const STARTER_PANTRY_ITEMS: PantryItem[] = [
@@ -119,6 +130,7 @@ export const STARTER_PANTRY_ITEMS: PantryItem[] = [
 ];
 
 export const DEFAULT_APP_STATE: PersistedAppState = {
+  updatedAt: 0,
   activeListId: 'default-weekly',
   budget: 1000,
   mode: 'mix',
@@ -142,42 +154,56 @@ export const DEFAULT_APP_STATE: PersistedAppState = {
   pantryItems: STARTER_PANTRY_ITEMS,
   lastMealPlan: null,
   theme: 'light',
+  language: 'en',
+  watchedItems: [
+    {
+      id: 'watch-seed-1',
+      query: 'cooking oil',
+      targetPrice: 80,
+      createdAt: Date.now() - 86400000,
+    },
+  ],
+  priceSnapshots: [],
+  spendingHistory: [],
+  monthlyBudgetGoal: 3500,
+  familyCode: null,
 };
 
 export const SEED_CATALOGUE: RawCataloguePayload = {
+  v: 2,
   updated: '2026-11-24',
   shops: {
     checkers: {
       validFrom: '2026-11-20',
       validUntil: '2026-11-30',
       items: [
-        {name: 'Albany White Bread 700g', price: 18.99},
-        {name: 'Parmalat Everfresh Long Life Milk 6 x 1L', price: 99.99},
-        {name: 'Lancewood Cheddar Cheese 800g', price: 99.99},
-        {name: 'Coca-Cola Original Taste 2L (Buy 2)', price: 44.0},
-        {name: 'Twinsaver 2-Ply Toilet Rolls 24-Pack', price: 149.99},
+        ['Albany White Bread 700g', 18.99],
+        ['Parmalat Everfresh Long Life Milk 6 x 1L', 99.99],
+        ['Lancewood Cheddar Cheese 800g', 99.99],
+        ['Coca-Cola Original Taste 2L (Buy 2)', 44.0],
+        ['Twinsaver 2-Ply Toilet Rolls 24-Pack', 149.99],
       ],
     },
     pnp: {
       validFrom: '2026-11-20',
       validUntil: '2026-11-30',
       items: [
-        {name: 'Sasko Brown Bread 700g', price: 16.99},
-        {name: 'PnP Fresh Full Cream Milk 2L', price: 32.99},
-        {name: 'PnP Large Eggs 18s', price: 54.99},
-        {name: 'PnP Chicken Drumsticks & Thighs per kg', price: 59.99},
-        {name: 'Rama Original Fat Spread 500g', price: 29.99},
+        ['Sasko Brown Bread 700g', 16.99],
+        ['PnP Fresh Full Cream Milk 2L', 32.99],
+        ['PnP Large Eggs 18s', 54.99],
+        ['PnP Chicken Drumsticks & Thighs per kg', 59.99],
+        ['Rama Original Fat Spread 500g', 29.99],
       ],
     },
     shoprite: {
       validFrom: '2026-11-20',
       validUntil: '2026-11-30',
       items: [
-        {name: 'Blue Ribbon White Bread 700g', price: 17.99},
-        {name: 'Ace Super Maize Meal 5kg', price: 69.99},
-        {name: 'Koo Baked Beans in Tomato Sauce 410g', price: 16.99},
-        {name: 'Tastic Long Grain Parboiled Rice 2kg', price: 34.99},
-        {name: 'Sunlight Dishwashing Liquid 750ml', price: 29.99},
+        ['Blue Ribbon White Bread 700g', 17.99],
+        ['Ace Super Maize Meal 5kg', 69.99],
+        ['Koo Baked Beans in Tomato Sauce 410g', 16.99],
+        ['Tastic Long Grain Parboiled Rice 2kg', 34.99],
+        ['Sunlight Dishwashing Liquid 750ml', 29.99],
       ],
     },
   },
@@ -222,7 +248,8 @@ export async function readCachedCatalogue(): Promise<CachedCatalogueRecord | nul
       const tx = db.transaction(STORE_CATALOGUE, 'readonly');
       const store = tx.objectStore(STORE_CATALOGUE);
       const req = store.get('latest');
-      req.onsuccess = () => resolve((req.result as CachedCatalogueRecord) || null);
+      req.onsuccess = () =>
+        resolve((req.result as CachedCatalogueRecord) || null);
       req.onerror = () => resolve(null);
     } catch {
       resolve(null);
@@ -248,12 +275,43 @@ export async function writeCachedCatalogue(
   });
 }
 
+export function normalizeAppState(
+  raw: Partial<PersistedAppState> | null | undefined
+): PersistedAppState {
+  if (!raw || typeof raw !== 'object') return DEFAULT_APP_STATE;
+  return {
+    ...DEFAULT_APP_STATE,
+    ...raw,
+    needs: Array.isArray(raw.needs) ? raw.needs : DEFAULT_APP_STATE.needs,
+    order: raw.order && typeof raw.order === 'object' ? raw.order : {},
+    checkedIds: Array.isArray(raw.checkedIds) ? raw.checkedIds : [],
+    customItems: Array.isArray(raw.customItems) ? raw.customItems : [],
+    savedLists:
+      Array.isArray(raw.savedLists) && raw.savedLists.length > 0
+        ? raw.savedLists
+        : DEFAULT_APP_STATE.savedLists,
+    pantryItems: Array.isArray(raw.pantryItems)
+      ? raw.pantryItems
+      : DEFAULT_APP_STATE.pantryItems,
+    watchedItems: Array.isArray(raw.watchedItems)
+      ? raw.watchedItems
+      : DEFAULT_APP_STATE.watchedItems,
+    priceSnapshots: Array.isArray(raw.priceSnapshots)
+      ? raw.priceSnapshots
+      : [],
+    spendingHistory: Array.isArray(raw.spendingHistory)
+      ? raw.spendingHistory
+      : [],
+    language:
+      raw.language === 'af' || raw.language === 'zu' ? raw.language : 'en',
+  };
+}
+
 export async function readAppState(): Promise<PersistedAppState> {
   try {
     const raw = localStorage.getItem(lsKey());
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<PersistedAppState>;
-      return {...DEFAULT_APP_STATE, ...parsed};
+      return normalizeAppState(JSON.parse(raw) as Partial<PersistedAppState>);
     }
   } catch {
     // ignore storage errors
@@ -269,7 +327,7 @@ export async function readAppState(): Promise<PersistedAppState> {
       const req = store.get(dbKey());
       req.onsuccess = () => {
         const res = req.result as Partial<PersistedAppState> | undefined;
-        resolve(res ? {...DEFAULT_APP_STATE, ...res} : DEFAULT_APP_STATE);
+        resolve(normalizeAppState(res));
       };
       req.onerror = () => resolve(DEFAULT_APP_STATE);
     } catch {
@@ -297,4 +355,76 @@ export async function writeAppState(state: PersistedAppState): Promise<void> {
       resolve();
     }
   });
+}
+
+function toBase64Url(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(encoded: string): string {
+  const padded = encoded.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(padded);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+/** Compact portable sync code for transferring lists & pantry between phones on static hosts */
+export function encodePortableSyncState(state: PersistedAppState): string {
+  const minimal = {
+    v: 1,
+    t: Date.now(),
+    b: state.budget,
+    m: state.mode,
+    n: state.needs,
+    o: state.order,
+    c: state.customItems,
+    p: state.pantryItems,
+    w: state.watchedItems,
+    s: state.spendingHistory.slice(-24),
+    f: state.familyCode,
+  };
+  return `GBZA1:${toBase64Url(JSON.stringify(minimal))}`;
+}
+
+export function decodePortableSyncState(
+  input: string
+): Partial<PersistedAppState> | null {
+  try {
+    let clean = input.trim();
+    const syncIdx = clean.indexOf('GBZA1:');
+    if (syncIdx !== -1) {
+      clean = clean.slice(syncIdx);
+    }
+    if (!clean.startsWith('GBZA1:')) return null;
+    const raw = JSON.parse(fromBase64Url(clean.slice(6))) as {
+      t?: number;
+      b?: number;
+      m?: ShopMode;
+      n?: SavedList['needs'];
+      o?: SavedList['order'];
+      c?: SavedList['customItems'];
+      p?: PantryItem[];
+      w?: WatchedItem[];
+      s?: SpendLogEntry[];
+      f?: string | null;
+    };
+    return {
+      updatedAt: Number(raw.t) || Date.now(),
+      budget: typeof raw.b === 'number' ? raw.b : 1000,
+      mode: raw.m || 'mix',
+      needs: Array.isArray(raw.n) ? raw.n : [],
+      order: raw.o && typeof raw.o === 'object' ? raw.o : {},
+      customItems: Array.isArray(raw.c) ? raw.c : [],
+      pantryItems: Array.isArray(raw.p) ? raw.p : [],
+      watchedItems: Array.isArray(raw.w) ? raw.w : [],
+      spendingHistory: Array.isArray(raw.s) ? raw.s : [],
+      familyCode: typeof raw.f === 'string' ? raw.f : null,
+    };
+  } catch {
+    return null;
+  }
 }

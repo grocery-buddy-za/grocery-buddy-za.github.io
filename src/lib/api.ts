@@ -6,13 +6,14 @@ export function apiUrl(path: string): string {
   return NORMALIZED_API_BASE ? `${NORMALIZED_API_BASE}${cleanPath}` : cleanPath;
 }
 
-export async function postApiJson<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(apiUrl(path), {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify(body),
-  });
+export class StaticBackendUnavailableError extends Error {
+  constructor(message = 'Backend API is unavailable on static hosting.') {
+    super(message);
+    this.name = 'StaticBackendUnavailableError';
+  }
+}
 
+async function parseApiResponse<T>(res: Response): Promise<T> {
   const rawText = await res.text();
   const contentType = res.headers.get('content-type') || '';
   const looksLikeHtml =
@@ -20,9 +21,7 @@ export async function postApiJson<T>(path: string, body: unknown): Promise<T> {
     contentType.toLowerCase().includes('text/html');
 
   if (looksLikeHtml) {
-    throw new Error(
-      'AI & feedback endpoints need the Node backend server running (Cloud Run Option A). On static GitHub Pages, configure VITE_API_BASE with your Cloud Run service URL or open the Cloud Run app directly.'
-    );
+    throw new StaticBackendUnavailableError();
   }
 
   let data: {error?: string} & T;
@@ -41,4 +40,49 @@ export async function postApiJson<T>(path: string, body: unknown): Promise<T> {
   }
 
   return data;
+}
+
+export async function getApiJson<T>(
+  path: string,
+  headers?: Record<string, string>
+): Promise<T> {
+  const res = await fetch(apiUrl(path), {
+    method: 'GET',
+    headers: {
+      ...(headers || {}),
+    },
+  });
+  return parseApiResponse<T>(res);
+}
+
+export async function postApiJson<T>(
+  path: string,
+  body: unknown,
+  headers?: Record<string, string>
+): Promise<T> {
+  const res = await fetch(apiUrl(path), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(headers || {}),
+    },
+    body: JSON.stringify(body),
+  });
+  return parseApiResponse<T>(res);
+}
+
+export async function putApiJson<T>(
+  path: string,
+  body: unknown,
+  headers?: Record<string, string>
+): Promise<T> {
+  const res = await fetch(apiUrl(path), {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(headers || {}),
+    },
+    body: JSON.stringify(body),
+  });
+  return parseApiResponse<T>(res);
 }

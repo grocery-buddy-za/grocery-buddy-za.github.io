@@ -1,20 +1,34 @@
 <div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
+  <img src="public/og-preview.png" alt="Grocery Buddy ZA preview banner" width="760" />
 </div>
 
-# Run and deploy your AI Studio app
+# Grocery Buddy ZA
 
-This contains everything you need to run your app locally.
+South African grocery budgeting app, multi-retailer specials comparator, pantry tracker, and meal planner built with **React 19**, **Vite**, **Tailwind CSS v4**, and **Node/Express**. Works offline-first as an installable **PWA** and runs seamlessly both on full-stack hosting (Cloud Run) and static **GitHub Pages**.
 
-View your app in AI Studio: https://ai.studio/apps/f08435b9-aeaa-46bd-9437-dc16a5d5f46f
+## Key Features
 
-## Run Locally
+- **List Buddy & Cheapest Basket Split**: Compare weekly specials across **Checkers**, **Pick n Pay**, and **Shoprite** (`Woolworths` & `SPAR` marked *Coming soon*), view the cheapest multi-store split breakdown vs single-store totals, and fit items under a Rand budget.
+- **Price History & Watchlist Alerts**: Spot real specials vs everyday shelf pricing with 6-week price trends and set price-drop watch alerts on key staples.
+- **Pantry & Barcode Scanner + Meal Planner**: Scan product barcodes (camera `BarcodeDetector` + offline SA EAN directory + Open Food Facts) directly into Pantry, and plan South African pantry-first meals with Gemini AI or the built-in offline SA planner on static hosts.
+- **Shared Family Lists & Cross-Phone Sync**: Generate WhatsApp-ready family grocery links or sync lists and pantry across devices via Google Sign-In and portable transfer codes.
+- **Monthly Spending & Savings Tracker**: Record completed shops and track monthly spend vs budget alongside cumulative Rand savings.
+- **Multilingual & Accessible**: Switch live between **English (`EN`)**, **Afrikaans (`AF`)**, and **isiZulu (`ZU`)**, with WCAG AA high-contrast orange (`#C2410C`) light & dark themes and offline SVG item tiles.
 
-**Prerequisites:**  Node.js
+## Local Development
 
+**Prerequisites:** Node.js 20+
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+```bash
+npm install --legacy-peer-deps
+cp .env.example .env
+# Add GEMINI_API_KEY in .env for server-side Gemini meal planning
+npm run dev
+```
+
+Open `http://localhost:3000`.
+
+## Deployment
+
+- **GitHub Pages (Static Frontend):** Pushes to `main` run `.github/workflows/deploy.yml`, building `./dist` with offline Pantry-first meal planning, barcode lookup, GitHub Issue feedback reporting, and cross-phone portable sync links.
+- **Cloud Run / Node Full-Stack (Recommended):** Set `GEMINI_API_KEY` and deploy using `Dockerfile` (`npm run build && npm start`) to enable Gemini AI meal generation (`/api/meal-plan`), cross-device Google account sync (`/api/account/state`), shared family codes (`/api/family-lists`), and server feedback logging (`/api/feedback`). Optional: set `VITE_API_BASE` during static builds to point GitHub Pages at your Cloud Run backend URL.
