@@ -21,7 +21,12 @@ import {
 } from 'lucide-react';
 import {useCallback, useMemo, useRef, useState} from 'react';
 import {COMING_SOON_SHOPS, QUICK_PRESETS} from '../data/categories';
-import {formatZar, getShopFreshness, getShopInfo} from '../lib/format';
+import {
+  formatZar,
+  getShopFreshness,
+  getShopInfo,
+  getStoreLoyaltyProgram,
+} from '../lib/format';
 import {t} from '../lib/i18n';
 import {computeBasketSplit, findWatchlistMatches} from '../lib/insights';
 import {searchSingleItemComparison} from '../lib/matcher';
@@ -74,7 +79,12 @@ interface BuddyViewProps {
 }
 
 const BUDGET_PRESETS = [500, 1000, 1500, 2000];
-const SINGLE_ITEM_EXAMPLES = ['30 eggs', 'boerewors', 'chakalaka', '2L milk'];
+const SINGLE_ITEM_EXAMPLES = [
+  '30 eggs',
+  'koo baked beans',
+  'boerewors',
+  'chakalaka',
+];
 
 export function BuddyView({
   language,
@@ -293,19 +303,37 @@ export function BuddyView({
           <div className="mt-4 space-y-3">
             {singleResult.cheapestProduct ? (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 px-4 py-3">
-                  <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+                {/* Top Cheapest Summary Banner */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 px-4 py-3">
+                  <div className="flex items-center gap-3">
                     <ShopLogo
                       store={singleResult.cheapestProduct.store}
-                      size="sm"
+                      size="md"
                     />
-                    <span className="font-bold text-zinc-900 dark:text-zinc-100">
-                      {getShopInfo(singleResult.cheapestProduct.store).label} is
-                      cheapest for &ldquo;{singleResult.query}&rdquo;:{' '}
-                      <span className="font-mono text-emerald-800 dark:text-emerald-300">
-                        {formatZar(singleResult.cheapestProduct.price)}
-                      </span>
-                    </span>
+                    <div>
+                      <p className="text-[11px] font-bold tracking-wide text-emerald-700 dark:text-emerald-400">
+                        Cheapest
+                      </p>
+                      <p className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                        <span className="font-mono">
+                          {formatZar(singleResult.cheapestProduct.combo.unitPrice)}
+                        </span>
+                        {singleResult.cheapestProduct.combo.isCombo && (
+                          <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                            {' '}
+                            each ({formatZar(singleResult.cheapestProduct.price)} for{' '}
+                            {singleResult.cheapestProduct.combo.packQty})
+                          </span>
+                        )}{' '}
+                        at {getShopInfo(singleResult.cheapestProduct.store).label}
+                      </p>
+                      {singleResult.saveVsDearest > 0 && (
+                        <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 tabular-nums">
+                          Save {formatZar(singleResult.saveVsDearest)} vs dearest
+                          store
+                        </p>
+                      )}
+                    </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -315,7 +343,7 @@ export function BuddyView({
                         setJustUpdatedOrder(true);
                         scrollToWhereToShop();
                       }}
-                      className="rounded-lg border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50"
+                      className="min-h-[40px] rounded-lg border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
                     >
                       Compare on list
                     </button>
@@ -324,7 +352,7 @@ export function BuddyView({
                       onClick={() =>
                         onQuickAddProduct(singleResult.cheapestProduct!)
                       }
-                      className="inline-flex items-center gap-1 rounded-lg bg-orange-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-800"
+                      className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-orange-700 px-3.5 text-xs font-semibold text-white hover:bg-orange-800"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Add to Order</span>
@@ -332,93 +360,196 @@ export function BuddyView({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {/* Xtra Savings vs Smart Shopper Comparison Strip */}
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-teal-200 dark:border-teal-900/60 bg-teal-50/60 dark:bg-teal-950/25 px-3.5 py-2.5">
+                    <div>
+                      <p className="text-[11px] font-bold text-teal-800 dark:text-teal-300">
+                        Xtra Savings
+                      </p>
+                      <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                        Checkers &amp; Shoprite card
+                      </p>
+                    </div>
+                    <p className="font-mono text-sm font-bold text-teal-800 dark:text-teal-300 tabular-nums text-right">
+                      {singleResult.xtraSavingsAmount > 0
+                        ? `Saves you ${formatZar(singleResult.xtraSavingsAmount)}`
+                        : 'No extra card discount'}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/60 dark:bg-blue-950/25 px-3.5 py-2.5">
+                    <div>
+                      <p className="text-[11px] font-bold text-blue-800 dark:text-blue-300">
+                        Smart Shopper
+                      </p>
+                      <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                        Pick n Pay card
+                      </p>
+                    </div>
+                    <p className="font-mono text-sm font-bold text-blue-800 dark:text-blue-300 tabular-nums text-right">
+                      {singleResult.smartShopperAmount > 0
+                        ? `Saves you ${formatZar(singleResult.smartShopperAmount)}`
+                        : 'No extra card discount'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Per-Store Loyalty Offer Breakdown */}
+                <div className="space-y-2.5">
                   {singleResult.perStore.map((row) => {
                     const isCheapest =
                       row.best &&
                       singleResult.cheapestProduct &&
                       row.best.id === singleResult.cheapestProduct.id;
-                    const inOrderQty = row.best ? order[row.best.id] || 0 : 0;
+                    const loyalty = getStoreLoyaltyProgram(row.store);
+                    const offers = row.best
+                      ? [row.best, ...row.alternatives].slice(0, 3)
+                      : [];
 
                     return (
                       <div
                         key={row.store}
-                        className={`flex flex-col justify-between rounded-xl border p-3.5 ${
+                        className={`rounded-xl border p-3.5 sm:p-4 ${
                           isCheapest
-                            ? 'border-emerald-600 dark:border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/20'
+                            ? 'border-emerald-600 dark:border-emerald-500 bg-emerald-50/35 dark:bg-emerald-950/20'
                             : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/50'
                         }`}
                       >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-zinc-200/70 dark:border-zinc-800">
+                          <div className="flex items-center gap-2.5">
                             <ShopLogo store={row.store} size="sm" />
+                            <span
+                              className={`text-xs font-bold ${loyalty.textClass}`}
+                            >
+                              {loyalty.name}
+                            </span>
                             {isCheapest && (
-                              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
-                                Cheapest
-                              </span>
+                              <>
+                                <span
+                                  aria-hidden="true"
+                                  className="text-zinc-300 dark:text-zinc-700"
+                                >
+                                  ·
+                                </span>
+                                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                                  Cheapest
+                                </span>
+                              </>
                             )}
                           </div>
-
-                          {row.best ? (
-                            <button
-                              type="button"
-                              onClick={() => onOpenProduct(row.best!.id)}
-                              className="mt-2.5 flex w-full items-start gap-2.5 text-left group"
-                            >
-                              <ItemTile
-                                name={row.best.name}
-                                category={row.best.category}
-                                store={row.best.store}
-                                image={row.best.image}
-                                size="sm"
-                              />
-                              <div className="min-w-0 flex-1">
-                                <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2 group-hover:text-orange-700 dark:group-hover:text-orange-300">
-                                  {row.best.name}
-                                </p>
-                                <p className="mt-1 font-mono text-base font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                                  {formatZar(row.best.price)}
-                                </p>
-                              </div>
-                            </button>
-                          ) : (
-                            <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
-                              No matching special listed at {row.label}
-                            </p>
+                          {row.best && (
+                            <span className="font-mono text-base font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                              {formatZar(row.best.price)}
+                            </span>
                           )}
                         </div>
 
-                        {row.best && (
-                          <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-200/70 dark:border-zinc-800 pt-2.5">
-                            <button
-                              type="button"
-                              onClick={() => onOpenProduct(row.best!.id)}
-                              className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400 hover:underline"
-                            >
-                              Price history
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onQuickAddProduct(row.best!)}
-                              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                                inOrderQty > 0
-                                  ? 'bg-emerald-700 text-white'
-                                  : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800'
-                              }`}
-                            >
-                              {inOrderQty > 0 ? (
-                                <>
-                                  <Check className="h-3 w-3" aria-hidden="true" />
-                                  <span>In Order ({inOrderQty})</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Plus className="h-3 w-3" aria-hidden="true" />
-                                  <span>Add</span>
-                                </>
-                              )}
-                            </button>
+                        {offers.length > 0 ? (
+                          <div className="mt-3 flex items-start gap-3.5">
+                            <ItemTile
+                              name={offers[0].name}
+                              category={offers[0].category}
+                              store={offers[0].store}
+                              image={offers[0].image}
+                              size="md"
+                            />
+                            <div className="min-w-0 flex-1 divide-y divide-zinc-200/70 dark:divide-zinc-800">
+                              {offers.map((offer) => {
+                                const inOrderQty = order[offer.id] || 0;
+                                const regularEst =
+                                  offer.combo.isCombo && offer.combo.saving > 0
+                                    ? offer.price + offer.combo.saving
+                                    : null;
+                                const offerSavingText =
+                                  offer.combo.isCombo && offer.combo.saving > 0
+                                    ? `${loyalty.name} saves you ${formatZar(offer.combo.saving)} (shelf ~${formatZar(regularEst!)})`
+                                    : row.vsDearestSaving > 0 &&
+                                        offer.id === row.best?.id
+                                      ? `${loyalty.name} saves you ${formatZar(row.vsDearestSaving)} vs dearest`
+                                      : `${loyalty.name} special · Now ${formatZar(offer.price)}`;
+
+                                return (
+                                  <div
+                                    key={offer.id}
+                                    className="flex flex-col gap-2 py-2 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                                  >
+                                    <div className="min-w-0 flex-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenProduct(offer.id)}
+                                        className="text-left text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:text-orange-700 dark:hover:text-orange-300 line-clamp-2"
+                                      >
+                                        {offer.name}
+                                      </button>
+                                      <p
+                                        className={`mt-0.5 text-xs font-semibold tabular-nums ${
+                                          offer.combo.saving > 0 ||
+                                          (row.vsDearestSaving > 0 &&
+                                            offer.id === row.best?.id)
+                                            ? 'text-emerald-700 dark:text-emerald-400'
+                                            : loyalty.textClass
+                                        }`}
+                                      >
+                                        {offerSavingText}
+                                      </p>
+                                      {offer.combo.isCombo && (
+                                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                                          {offer.combo.packQty} for{' '}
+                                          {formatZar(offer.price)} (
+                                          {formatZar(offer.combo.unitPrice)}{' '}
+                                          each)
+                                        </p>
+                                      )}
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-2 sm:justify-end shrink-0">
+                                      <span className="font-mono text-sm font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                                        {formatZar(offer.price)}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenProduct(offer.id)}
+                                        className="min-h-[36px] rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                                      >
+                                        View
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => onQuickAddProduct(offer)}
+                                        className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors ${
+                                          inOrderQty > 0
+                                            ? 'bg-emerald-700 text-white'
+                                            : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200'
+                                        }`}
+                                      >
+                                        {inOrderQty > 0 ? (
+                                          <>
+                                            <Check
+                                              className="h-3 w-3"
+                                              aria-hidden="true"
+                                            />
+                                            <span>({inOrderQty})</span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <Plus
+                                              className="h-3 w-3"
+                                              aria-hidden="true"
+                                            />
+                                            <span>Add</span>
+                                          </>
+                                        )}
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
                           </div>
+                        ) : (
+                          <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
+                            No matching special listed at {row.label}
+                          </p>
                         )}
                       </div>
                     );
@@ -904,6 +1035,56 @@ export function BuddyView({
                   </div>
                 </div>
 
+                {/* Xtra Savings vs Smart Shopper Basket Savings */}
+                {(() => {
+                  const xtraBest = Math.max(
+                    0,
+                    ...comparison.rows
+                      .filter((r) => r.loyaltyProgram === 'Xtra Savings')
+                      .map((r) => r.loyaltySaved)
+                  );
+                  const smartBest = Math.max(
+                    0,
+                    ...comparison.rows
+                      .filter((r) => r.loyaltyProgram === 'Smart Shopper')
+                      .map((r) => r.loyaltySaved)
+                  );
+                  return (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-teal-200 dark:border-teal-900/60 bg-teal-50/60 dark:bg-teal-950/25 px-3.5 py-2.5">
+                        <div>
+                          <p className="text-[11px] font-bold text-teal-800 dark:text-teal-300">
+                            Xtra Savings
+                          </p>
+                          <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                            Checkers &amp; Shoprite specials
+                          </p>
+                        </div>
+                        <p className="font-mono text-sm font-bold text-teal-800 dark:text-teal-300 tabular-nums text-right">
+                          {xtraBest > 0
+                            ? `Saves you ${formatZar(xtraBest)}`
+                            : 'Active on specials'}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/60 dark:bg-blue-950/25 px-3.5 py-2.5">
+                        <div>
+                          <p className="text-[11px] font-bold text-blue-800 dark:text-blue-300">
+                            Smart Shopper
+                          </p>
+                          <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                            Pick n Pay specials
+                          </p>
+                        </div>
+                        <p className="font-mono text-sm font-bold text-blue-800 dark:text-blue-300 tabular-nums text-right">
+                          {smartBest > 0
+                            ? `Saves you ${formatZar(smartBest)}`
+                            : 'Active on specials'}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* Mix & Match Option */}
                 <button
                   type="button"
@@ -1021,6 +1202,17 @@ export function BuddyView({
                             {fresh.label}
                           </span>
                         </div>
+
+                        {row.loyaltySaved > 0 && (
+                          <p
+                            className={`mt-1 text-xs font-semibold tabular-nums ${
+                              getStoreLoyaltyProgram(row.store).textClass
+                            }`}
+                          >
+                            {row.loyaltyProgram} saves you{' '}
+                            {formatZar(row.loyaltySaved)}
+                          </p>
+                        )}
 
                         {row.comboWins.length > 0 && (
                           <p className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">

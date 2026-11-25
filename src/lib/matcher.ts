@@ -476,13 +476,20 @@ export function matchShoppingList(
 export interface SingleItemStoreResult {
   store: ShopKey;
   label: string;
+  loyaltyProgram: 'Xtra Savings' | 'Smart Shopper';
   best: IndexedProduct | null;
   alternatives: IndexedProduct[];
+  bestSaving: number;
+  vsDearestSaving: number;
 }
 
 export interface SingleItemSearchResult {
   query: string;
   cheapestProduct: IndexedProduct | null;
+  dearestPrice: number;
+  saveVsDearest: number;
+  xtraSavingsAmount: number;
+  smartShopperAmount: number;
   perStore: SingleItemStoreResult[];
   allMatches: IndexedProduct[];
 }
@@ -504,36 +511,117 @@ export function searchSingleItemComparison(
   const pool = cleanMatches.length ? cleanMatches : scored;
 
   const topScore = pool[0]?.score ?? 0;
-  // Keep close relevance tier so wrong pack sizes don't overtake exact pack sizes
-  const threshold = parsed.wantPackCount ? Math.max(4, topScore - 10) : Math.max(2, topScore - 14);
-  const relevant = pool.filter((x) => x.score >= threshold);
+  // Keep close relevance tier so unrelated multi-item hampers don't dilute store cards
+  const threshold = parsed.wantPackCount
+    ? Math.max(4, topScore - 8)
+    : Math.max(2, topScore - 9);
+  const relevant = pool.filter(
+    (x) =>
+      x.score >= threshold &&
+      (pool[0]?.hits === parsed.tokens.length
+        ? x.hits === parsed.tokens.length
+        : true)
+  );
 
-  const perStore: SingleItemStoreResult[] = SHOPS.map((shop) => {
+  const perStoreRaw = SHOPS.map((shop) => {
     const storeHits = relevant
       .filter((x) => x.c.store === shop.key)
       .sort((a, b) => b.score - a.score || a.c.price - b.c.price)
       .map((x) => x.c);
+    // Deduplicate identical names within the same store
+    const seenNames = new Set<string>();
+    const uniqueHits: IndexedProduct[] = [];
+    for (const item of storeHits) {
+      if (seenNames.has(item.lowerName)) continue;
+      seenNames.add(item.lowerName);
+      uniqueHits.push(item);
+    }
+    const loyaltyProgram: 'Xtra Savings' | 'Smart Shopper' =
+      shop.key === 'pnp' ? 'Smart Shopper' : 'Xtra Savings';
+    const topOffers = uniqueHits.slice(0, 4);
+    const maxComboSave = topOffers.reduce(
+      (max, item) => Math.max(max, item.combo.saving > 0 ? item.combo.saving : 0),
+      0
+    );
     return {
       store: shop.key,
       label: shop.label,
-      best: storeHits[0] || null,
-      alternatives: storeHits.slice(1, 3),
+      loyaltyProgram,
+      best: topOffers[0] || null,
+      alternatives: topOffers.slice(1, 4),
+      bestSaving: Math.round(maxComboSave * 100) / 100,
+      vsDearestSaving: 0,
     };
-  }).sort((a, b) => {
-    if (a.best && b.best) return a.best.price - b.best.price;
-    if (a.best) return -1;
-    if (b.best) return 1;
-    return 0;
   });
+
+  const bestUnitPrices = perStoreRaw
+    .map((r) => r.best)
+    .filter((p): p is IndexedProduct => Boolean(p))
+    .map((p) => p.combo.unitPrice);
+  const dearestUnitPrice = bestUnitPrices.length
+    ? Math.max(...bestUnitPrices)
+    : 0;
+  const cheapestUnitPrice = bestUnitPrices.length
+    ? Math.min(...bestUnitPrices)
+    : 0;
+
+  const perStore: SingleItemStoreResult[] = perStoreRaw
+    .map((row) => {
+      const unitP = row.best ? row.best.combo.unitPrice : 0;
+      const vsDearest =
+        row.best && dearestUnitPrice > unitP + 0.01
+          ? Math.round((dearestUnitPrice - unitP) * 100) / 100
+          : 0;
+      const bestSaving = Math.max(row.bestSaving, vsDearest);
+      return {
+        ...row,
+        bestSaving: Math.round(bestSaving * 100) / 100,
+        vsDearestSaving: vsDearest,
+      };
+    })
+    .sort((a, b) => {
+      if (a.best && b.best) return a.best.combo.unitPrice - b.best.combo.unitPrice || a.best.price - b.best.price;
+      if (a.best) return -1;
+      if (b.best) return 1;
+      return 0;
+    });
 
   const bestPrices = perStore
     .map((r) => r.best)
     .filter((p): p is IndexedProduct => Boolean(p))
-    .sort((a, b) => a.price - b.price);
+    .sort((a, b) => a.combo.unitPrice - b.combo.unitPrice || a.price - b.price);
+
+  const cheapestProduct = bestPrices[0] || null;
+  const saveVsDearest =
+    cheapestProduct && dearestUnitPrice > cheapestUnitPrice + 0.01
+      ? Math.round((dearestUnitPrice - cheapestUnitPrice) * 100) / 100
+      : 0;
+
+  const xtraSavingsAmount = Math.round(
+    Math.max(
+      0,
+      ...perStore
+        .filter((r) => r.loyaltyProgram === 'Xtra Savings')
+        .map((r) => r.bestSaving)
+    ) * 100
+  ) / 100;
+
+  const smartShopperAmount = Math.round(
+    Math.max(
+      0,
+      ...perStore
+        .filter((r) => r.loyaltyProgram === 'Smart Shopper')
+        .map((r) => r.bestSaving)
+    ) * 100
+  ) / 100;
 
   return {
     query: trimmed,
-    cheapestProduct: bestPrices[0] || null,
+    cheapestProduct,
+    dearestPrice: Math.round(dearestUnitPrice * 100) / 100,
+    saveVsDearest,
+    xtraSavingsAmount,
+    smartShopperAmount,
     perStore,
     allMatches: relevant.slice(0, 12).map((x) => x.c),
   };
@@ -569,18 +657,23 @@ export function compareShopsForNeeds(
   byId: Map<string, IndexedProduct>
 ): {mixTotal: number; rows: ShopComparisonRow[]} {
   let mixTotal = 0;
+  const maxPriceByNeed = new Map<string, number>();
+
   for (const n of needs) {
     const candidates = Object.values(n.picks)
       .map((id) => (id ? byId.get(id) : undefined))
       .filter((p): p is IndexedProduct => Boolean(p));
     if (candidates.length) {
       const minPrice = Math.min(...candidates.map((c) => c.price));
+      const maxPrice = Math.max(...candidates.map((c) => c.price));
       mixTotal += minPrice * (n.qty || 1);
+      maxPriceByNeed.set(n.id, maxPrice);
     }
   }
 
   const rows: ShopComparisonRow[] = SHOPS.map((shop) => {
     let total = 0;
+    let loyaltySaved = 0;
     const missing: string[] = [];
     const comboWins: string[] = [];
     let matchedCount = 0;
@@ -591,8 +684,16 @@ export function compareShopsForNeeds(
         missing.push(n.need);
       } else {
         matchedCount++;
-        total += item.price * (n.qty || 1);
-        if (item.combo.isCombo && item.combo.saving > 0) {
+        const qty = n.qty || 1;
+        total += item.price * qty;
+        const maxPeerPrice = maxPriceByNeed.get(n.id) ?? item.price;
+        const vsDearest = Math.max(0, maxPeerPrice - item.price) * qty;
+        const comboSave =
+          item.combo.isCombo && item.combo.saving > 0
+            ? item.combo.saving * qty
+            : 0;
+        loyaltySaved += comboSave > 0 ? comboSave : vsDearest;
+        if (comboSave > 0) {
           comboWins.push(n.need);
         }
       }
@@ -600,6 +701,11 @@ export function compareShopsForNeeds(
     return {
       store: shop.key,
       label: shop.label,
+      loyaltyProgram:
+        shop.key === 'pnp'
+          ? ('Smart Shopper' as const)
+          : ('Xtra Savings' as const),
+      loyaltySaved: Math.round(loyaltySaved * 100) / 100,
       total,
       missing,
       comboWins,

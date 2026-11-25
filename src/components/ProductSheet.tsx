@@ -10,7 +10,12 @@ import {
 } from 'lucide-react';
 import {motion} from 'motion/react';
 import {useEffect, useMemo} from 'react';
-import {formatZar, getShopFreshness, getShopInfo} from '../lib/format';
+import {
+  formatZar,
+  getShopFreshness,
+  getShopInfo,
+  getStoreLoyaltyProgram,
+} from '../lib/format';
 import {getProductPriceHistory} from '../lib/insights';
 import {getRelatedProducts} from '../lib/matcher';
 import type {IndexedProduct, PriceHistorySnapshot} from '../types/grocery';
@@ -68,6 +73,7 @@ export function ProductSheet({
   if (!product) return null;
 
   const shopInfo = getShopInfo(product.store);
+  const loyalty = getStoreLoyaltyProgram(product.store);
   const fresh = getShopFreshness({
     validFrom: '',
     validUntil: catalogueUpdatedLabel,
@@ -114,6 +120,10 @@ export function ProductSheet({
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
             <ShopLogo store={product.store} size="sm" />
+            <span aria-hidden="true">·</span>
+            <span className={`font-semibold ${loyalty.textClass}`}>
+              {loyalty.name}
+            </span>
             <span aria-hidden="true">·</span>
             <span>{fresh.label}</span>
           </div>
@@ -229,7 +239,9 @@ export function ProductSheet({
         {product.combo.isCombo && (
           <div className="mt-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 p-3 text-xs">
             <p className="font-semibold text-emerald-800 dark:text-emerald-300">
-              {product.combo.badgeText}
+              {product.combo.saving > 0
+                ? `${loyalty.name} saves you ${formatZar(product.combo.saving)}`
+                : `${loyalty.name} · ${product.combo.badgeText}`}
             </p>
             <p className="mt-0.5 text-emerald-700 dark:text-emerald-400">
               {product.combo.detailText}

@@ -38,3 +38,35 @@ export function getShopFreshness(meta?: ShopMeta): {
     ended,
   };
 }
+
+export interface LoyaltyProgramInfo {
+  name: 'Xtra Savings' | 'Smart Shopper';
+  textClass: string;
+  surfaceClass: string;
+  borderClass: string;
+}
+
+export function getStoreLoyaltyProgram(store: ShopKey): LoyaltyProgramInfo {
+  if (store === 'pnp') {
+    return {
+      name: 'Smart Shopper',
+      textClass: 'text-blue-700 dark:text-blue-300',
+      surfaceClass: 'bg-blue-50/70 dark:bg-blue-950/30',
+      borderClass: 'border-blue-200 dark:border-blue-900/60',
+    };
+  }
+  if (store === 'shoprite') {
+    return {
+      name: 'Xtra Savings',
+      textClass: 'text-red-700 dark:text-red-300',
+      surfaceClass: 'bg-red-50/70 dark:bg-red-950/25',
+      borderClass: 'border-red-200 dark:border-red-900/60',
+    };
+  }
+  return {
+    name: 'Xtra Savings',
+    textClass: 'text-teal-700 dark:text-teal-300',
+    surfaceClass: 'bg-teal-50/70 dark:bg-teal-950/25',
+    borderClass: 'border-teal-200 dark:border-teal-900/60',
+  };
+}

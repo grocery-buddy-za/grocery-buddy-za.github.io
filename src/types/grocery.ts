@@ -138,6 +138,8 @@ export interface SavedList {
 export interface ShopComparisonRow {
   store: ShopKey;
   label: string;
+  loyaltyProgram: 'Xtra Savings' | 'Smart Shopper';
+  loyaltySaved: number;
   total: number;
   missing: string[];
   comboWins: string[];
