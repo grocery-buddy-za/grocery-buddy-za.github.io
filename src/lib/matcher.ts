@@ -54,10 +54,11 @@ export function parseSize(name: string): ParsedSize | null {
 
 function normalizeRawItem(entry: RawCatalogueItem | RawCatalogueTuple): RawCatalogueItem {
   if (Array.isArray(entry)) {
-    const [name, price, packQty, singleEst] = entry;
+    const [name, price, packQty, singleEst, image] = entry;
     return {
       name: String(name || ''),
       price: Number(price) || 0,
+      image: typeof image === 'string' && image.trim() ? image.trim() : undefined,
       combo:
         packQty && packQty > 1
           ? {
@@ -171,14 +172,22 @@ export function indexCatalogue(
   };
 }
 
+const TOKEN_SYNONYMS: Record<string, string[]> = {
+  boerewors: ['boerewors', 'boerwors', 'boer wors', 'braaiwors'],
+  wors: ['wors', 'boerewors', 'braaiwors'],
+  droewors: ['droewors', 'droëwors', 'droe wors', 'dorswors'],
+  chakalaka: ['chakalaka', 'chaka laka'],
+};
+
 const wordReCache = new Map<string, RegExp>();
 function wordRe(token: string): RegExp {
   let cached = wordReCache.get(token);
   if (!cached) {
     const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const extra = TOKEN_SYNONYMS[token] || [];
     const variants = [
       ...new Set(
-        [token, token.replace(/es$/, ''), token.replace(/s$/, '')].filter(
+        [token, token.replace(/es$/, ''), token.replace(/s$/, ''), ...extra].filter(
           (v) => v.length > 1
         )
       ),
@@ -193,7 +202,7 @@ function wordRe(token: string): RegExp {
 }
 
 const OFFTOPIC_RE =
-  /(?:^|[^a-z])(marshmallows?|gingerbread|cookies?|chocolates?|candy|candies|sweets|lollipops?|gummy|gummies|toffee|liquorice|milkshakes?|smoothies?|flavou?red|banana|strawberry|nectar|condensed|evaporated|cats?|dogs?|puppy|kitten|tumbler|brownies?|cheesecake|muffins?|dainties|jelly|mageu|motoho|kitkat|slab|wafer|fingers?|nuggets?|steaklets?|pops|polony|viennas?|crumbed|bites|corn|smoked|mussels|oysters|sardines|pilchards|tuna|cocoa|lotion|balm|lip|tissue|spray|tonic|puree|dip|bread|loaf|icing|castor|caster|soya|chips|crisps|spice|seasoning|beans|ice|squish|elbow)(?![a-z])/gi;
+  /(?:^|[^a-z])(marshmallows?|gingerbread|cookies?|chocolates?|candy|candies|sweets|lollipops?|gummy|gummies|toffee|liquorice|milkshakes?|smoothies?|flavou?red|flavour|snacks?|banana|strawberry|nectar|condensed|evaporated|cats?|dogs?|puppy|kitten|tumbler|brownies?|cheesecake|muffins?|dainties|jelly|mageu|motoho|kitkat|slab|wafer|fingers?|nuggets?|steaklets?|pops|polony|viennas?|crumbed|bites|corn|smoked|mussels|oysters|sardines|pilchards|tuna|cocoa|lotion|balm|lip|tissue|spray|tonic|puree|dip|bread|loaf|icing|castor|caster|soya|chips|crisps|spice|seasoning|beans|ice|squish|elbow|speckled|kinder|cooker|tray|veggie|droewors|droëwors|dorswors|biltong|soup|sachet)(?![a-z])/gi;
 
 const GENERIC_TOKENS = new Set([
   'portions',
@@ -230,6 +239,111 @@ const STOP_WORDS = new Set([
   'pack',
 ]);
 
+const PACK_COUNT_NOUN_RE =
+  /\b(eggs?|rolls?|toilet\s+(?:rolls?|paper)|tea\s*bags?|teabags?|pods?|slices?|pieces?|wipes?|napp(?:y|ies)|pads?|sachets?|capsules?|tablets?)\b/i;
+
+export function parsePackCount(name: string): number | null {
+  const multiBox = name.match(/\b(\d+)\s*[x×]\s*(\d+)\s*(?:pack|pk|s)?\b/i);
+  if (multiBox) {
+    const a = Number(multiBox[1]);
+    const b = Number(multiBox[2]);
+    if (a > 1 && b > 1 && !/\b(?:ml|l|g|kg)\b/i.test(name.slice(multiBox.index || 0, (multiBox.index || 0) + multiBox[0].length + 6))) {
+      return a * b;
+    }
+  }
+  const direct = name.match(
+    /\b(\d+)\s*(?:-?\s*pack|pk|per\s+pack|s\b|eggs\b|rolls\b)/i
+  );
+  if (direct) {
+    const n = Number(direct[1]);
+    if (n >= 2 && n <= 200) return n;
+  }
+  return null;
+}
+
+function parseSingleQuery(raw: string) {
+  let qty = 1;
+  let rest = raw.trim();
+  let wantPackCount: number | null = null;
+
+  const explicitMult =
+    rest.match(/^(\d+)\s*[x×]\s*(.+)$/i) ||
+    rest.match(/^(.+?)\s*[x×]\s*(\d+)$/i);
+  if (explicitMult) {
+    if (/^\d/.test(explicitMult[1])) {
+      qty = Math.min(99, Number(explicitMult[1]) || 1);
+      rest = explicitMult[2].trim();
+    } else {
+      qty = Math.min(99, Number(explicitMult[2]) || 1);
+      rest = explicitMult[1].trim();
+    }
+  }
+
+  // Detect leading pack-count queries like "30 eggs", "18 toilet rolls", "6 eggs"
+  const packPrefix = rest.match(/^(\d+)\s+(?![x×]\b)(.+)$/i);
+  if (packPrefix) {
+    const leadingNum = Number(packPrefix[1]);
+    const afterNum = packPrefix[2].trim();
+    const startsWithUnit = /^(kg|g|ml|l|ℓ)\b/i.test(afterNum);
+    if (!startsWithUnit) {
+      if (PACK_COUNT_NOUN_RE.test(afterNum) || leadingNum >= 6) {
+        wantPackCount = leadingNum;
+        rest = afterNum;
+      } else if (!explicitMult) {
+        qty = Math.min(99, leadingNum || 1);
+        rest = afterNum;
+      }
+    }
+  }
+
+  // Also detect trailing or inline pack count like "eggs 30" or "eggs 30 pack"
+  if (!wantPackCount) {
+    const inlinePack = rest.match(/\b(\d+)\s*(?:pack|pk|s|eggs|rolls)?\b/i);
+    if (
+      inlinePack &&
+      !/\d+\s*(?:kg|g|ml|l|ℓ)\b/i.test(inlinePack[0]) &&
+      PACK_COUNT_NOUN_RE.test(rest)
+    ) {
+      const n = Number(inlinePack[1]);
+      if (n >= 2 && n <= 200) {
+        wantPackCount = n;
+      }
+    }
+  }
+
+  const sizeM = rest.match(/(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|ℓ)\b/i);
+  let wantSize: ParsedSize | null = null;
+  if (sizeM) {
+    const v = parseFloat(sizeM[1].replace(',', '.'));
+    const u = sizeM[2].toLowerCase().replace('ℓ', 'l');
+    wantSize = {
+      base: u === 'kg' || u === 'l' ? v * 1000 : v,
+      vol: u === 'ml' || u === 'l',
+    };
+  }
+
+  const normalizedRest = rest
+    .toLowerCase()
+    .replace(/\bboer\s*worse?\b/g, 'boerewors')
+    .replace(/\bboerie\b/g, 'boerewors')
+    .replace(/\bdro[eë]\s*wors\b|\bdorswors\b/g, 'droewors')
+    .replace(/\bchaka\s*laka\b/g, 'chakalaka');
+
+  const tokens = normalizedRest
+    .replace(/[^\w\s]/g, ' ')
+    .split(/\s+/)
+    .filter(
+      (t) =>
+        t &&
+        !STOP_WORDS.has(t) &&
+        !/^\d+$/.test(t) &&
+        !/^\d+(kg|g|ml|l)$/.test(t)
+    )
+    .slice(0, 8);
+
+  return {qty, rest, normalizedRest, tokens, wantSize, wantPackCount};
+}
+
 function offTopicPenalty(name: string, tokens: string[]): number {
   const found = new Set(
     (name.match(OFFTOPIC_RE) || []).map((w) =>
@@ -243,6 +357,69 @@ function offTopicPenalty(name: string, tokens: string[]): number {
     }
   });
   return count ? -7 * Math.min(count, 2) : 0;
+}
+
+function scoreCandidatesForQuery(
+  parsed: ReturnType<typeof parseSingleQuery>,
+  catalogue: IndexedProduct[],
+  strict: boolean
+) {
+  const {tokens, wantSize, wantPackCount} = parsed;
+  const queryAisle = classifyProduct(tokens.join(' '));
+  const core = tokens.filter((t) => !GENERIC_TOKENS.has(t));
+  const mustHave = core.length ? core : tokens;
+
+  return catalogue
+    .map((c) => {
+      let score = 0;
+      let hits = 0;
+      let coreHits = 0;
+      for (const t of tokens) {
+        const hit = strict
+          ? wordRe(t).test(c.lowerName)
+          : c.lowerName.includes(t);
+        if (hit) {
+          hits++;
+          if (mustHave.includes(t)) coreHits++;
+          score += GENERIC_TOKENS.has(t) ? 1 : t.length > 3 ? 3 : 2;
+        }
+      }
+      if (hits === 0) return {c, score: 0, hits: 0, coreHits: 0, offTopic: 0};
+      if (hits === tokens.length) score += 8;
+      else if (hits >= Math.ceil(tokens.length * 0.6)) score += 3;
+      let offTopic = 0;
+      if (strict) {
+        offTopic = offTopicPenalty(c.lowerName, tokens);
+        score += offTopic;
+        if (queryAisle !== 'other') {
+          score += c.category === queryAisle ? 4 : -5;
+        }
+      }
+      if (wantSize && c.size) {
+        const diff =
+          Math.abs(c.size.base - wantSize.base) / Math.max(wantSize.base, 1);
+        if (diff < 0.05) score += 12;
+        else if (diff < 0.25) score += 6;
+        else if (diff < 0.6) score += 2;
+        else score -= 4;
+        if (c.size.vol === wantSize.vol) score += 2;
+      }
+      if (wantPackCount) {
+        const cPack = parsePackCount(c.name);
+        if (cPack === wantPackCount) {
+          score += 18;
+        } else if (cPack !== null) {
+          const ratio = Math.abs(cPack - wantPackCount) / wantPackCount;
+          if (ratio <= 0.25) score += 4;
+          else score -= 9;
+        } else {
+          score -= 4;
+        }
+      }
+      return {c, score, hits, coreHits, offTopic};
+    })
+    .filter((x) => x.score > 0 && x.hits > 0 && (x.coreHits > 0 || !strict))
+    .sort((a, b) => b.score - a.score || a.c.price - b.c.price);
 }
 
 export function matchShoppingList(
@@ -259,101 +436,22 @@ export function matchShoppingList(
   const missed: string[] = [];
 
   parts.forEach((raw, index) => {
-    let qty = 1;
-    let rest = raw;
-    const qm =
-      raw.match(/^(\d+)\s*[x×]?\s+(.+)$/i) ||
-      raw.match(/^(.+?)\s*[x×]\s*(\d+)$/i);
-    if (qm) {
-      if (/^\d/.test(qm[1])) {
-        qty = Math.min(99, Number(qm[1]) || 1);
-        rest = qm[2];
-      } else {
-        qty = Math.min(99, Number(qm[2]) || 1);
-        rest = qm[1];
-      }
-    }
+    const parsed = parseSingleQuery(raw);
+    if (!parsed.tokens.length) return;
 
-    const sizeM = rest.match(/(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|ℓ)\b/i);
-    let wantSize: ParsedSize | null = null;
-    if (sizeM) {
-      const v = parseFloat(sizeM[1].replace(',', '.'));
-      const u = sizeM[2].toLowerCase().replace('ℓ', 'l');
-      wantSize = {
-        base: u === 'kg' || u === 'l' ? v * 1000 : v,
-        vol: u === 'ml' || u === 'l',
-      };
-    }
-
-    const tokens = rest
-      .toLowerCase()
-      .replace(/[^\w\s]/g, ' ')
-      .split(/\s+/)
-      .filter(
-        (t) =>
-          t &&
-          !STOP_WORDS.has(t) &&
-          !/^\d+$/.test(t) &&
-          !/^\d+(kg|g|ml|l)$/.test(t)
-      )
-      .slice(0, 8);
-
-    if (!tokens.length) return;
-    const queryAisle = classifyProduct(tokens.join(' '));
-    const core = tokens.filter((t) => !GENERIC_TOKENS.has(t));
-    const mustHave = core.length ? core : tokens;
-
-    const scoreAll = (strict: boolean) => {
-      return catalogue
-        .map((c) => {
-          let score = 0;
-          let hits = 0;
-          let coreHits = 0;
-          for (const t of tokens) {
-            const hit = strict
-              ? wordRe(t).test(c.lowerName)
-              : c.lowerName.includes(t);
-            if (hit) {
-              hits++;
-              if (mustHave.includes(t)) coreHits++;
-              score += GENERIC_TOKENS.has(t) ? 1 : t.length > 3 ? 3 : 2;
-            }
-          }
-          if (hits === 0) return {c, score: 0, hits: 0, coreHits: 0};
-          if (hits === tokens.length) score += 8;
-          else if (hits >= Math.ceil(tokens.length * 0.6)) score += 3;
-          if (strict) {
-            score += offTopicPenalty(c.lowerName, tokens);
-            if (queryAisle !== 'other') {
-              score += c.category === queryAisle ? 4 : -5;
-            }
-          }
-          if (wantSize && c.size) {
-            const diff =
-              Math.abs(c.size.base - wantSize.base) /
-              Math.max(wantSize.base, 1);
-            if (diff < 0.05) score += 12;
-            else if (diff < 0.25) score += 6;
-            else if (diff < 0.6) score += 2;
-            else score -= 4;
-            if (c.size.vol === wantSize.vol) score += 2;
-          }
-          return {c, score, hits, coreHits};
-        })
-        .filter((x) => x.score > 0 && x.hits > 0 && (x.coreHits > 0 || !strict))
-        .sort((a, b) => b.score - a.score || a.c.price - b.c.price);
-    };
-
-    let scored = scoreAll(true);
-    if (!scored.length) scored = scoreAll(false);
+    let scored = scoreCandidatesForQuery(parsed, catalogue, true);
+    if (!scored.length) scored = scoreCandidatesForQuery(parsed, catalogue, false);
     if (!scored.length) {
       missed.push(raw);
       return;
     }
 
+    const cleanMatches = scored.filter((x) => x.offTopic === 0);
+    const pool = cleanMatches.length ? cleanMatches : scored;
+
     const picks: Partial<Record<ShopKey, string>> = {};
     for (const shop of SHOPS) {
-      const best = scored.find((x) => x.c.store === shop.key);
+      const best = pool.find((x) => x.c.store === shop.key);
       if (best) picks[shop.key] = best.c.id;
     }
     if (!Object.keys(picks).length) {
@@ -363,14 +461,82 @@ export function matchShoppingList(
 
     needs.push({
       id: `need-${Date.now()}-${index}`,
-      need: tokens.join(' '),
+      need: parsed.wantPackCount
+        ? `${parsed.wantPackCount} ${parsed.tokens.join(' ')}`
+        : parsed.tokens.join(' '),
       raw,
-      qty,
+      qty: parsed.qty,
       picks,
     });
   });
 
   return {needs, missed};
+}
+
+export interface SingleItemStoreResult {
+  store: ShopKey;
+  label: string;
+  best: IndexedProduct | null;
+  alternatives: IndexedProduct[];
+}
+
+export interface SingleItemSearchResult {
+  query: string;
+  cheapestProduct: IndexedProduct | null;
+  perStore: SingleItemStoreResult[];
+  allMatches: IndexedProduct[];
+}
+
+export function searchSingleItemComparison(
+  rawQuery: string,
+  catalogue: IndexedProduct[]
+): SingleItemSearchResult | null {
+  const trimmed = rawQuery.trim();
+  if (!trimmed) return null;
+
+  const parsed = parseSingleQuery(trimmed);
+  if (!parsed.tokens.length) return null;
+
+  let scored = scoreCandidatesForQuery(parsed, catalogue, true);
+  if (!scored.length) scored = scoreCandidatesForQuery(parsed, catalogue, false);
+
+  const cleanMatches = scored.filter((x) => x.offTopic === 0);
+  const pool = cleanMatches.length ? cleanMatches : scored;
+
+  const topScore = pool[0]?.score ?? 0;
+  // Keep close relevance tier so wrong pack sizes don't overtake exact pack sizes
+  const threshold = parsed.wantPackCount ? Math.max(4, topScore - 10) : Math.max(2, topScore - 14);
+  const relevant = pool.filter((x) => x.score >= threshold);
+
+  const perStore: SingleItemStoreResult[] = SHOPS.map((shop) => {
+    const storeHits = relevant
+      .filter((x) => x.c.store === shop.key)
+      .sort((a, b) => b.score - a.score || a.c.price - b.c.price)
+      .map((x) => x.c);
+    return {
+      store: shop.key,
+      label: shop.label,
+      best: storeHits[0] || null,
+      alternatives: storeHits.slice(1, 3),
+    };
+  }).sort((a, b) => {
+    if (a.best && b.best) return a.best.price - b.best.price;
+    if (a.best) return -1;
+    if (b.best) return 1;
+    return 0;
+  });
+
+  const bestPrices = perStore
+    .map((r) => r.best)
+    .filter((p): p is IndexedProduct => Boolean(p))
+    .sort((a, b) => a.price - b.price);
+
+  return {
+    query: trimmed,
+    cheapestProduct: bestPrices[0] || null,
+    perStore,
+    allMatches: relevant.slice(0, 12).map((x) => x.c),
+  };
 }
 
 export function buildOrderFromMode(

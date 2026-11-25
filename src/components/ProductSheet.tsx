@@ -128,7 +128,13 @@ export function ProductSheet({
         </div>
 
         <div className="mt-3 flex items-start gap-4">
-          <ItemTile name={product.name} category={product.category} size="xl" />
+          <ItemTile
+            name={product.name}
+            category={product.category}
+            store={product.store}
+            image={product.image}
+            size="xl"
+          />
           <div className="min-w-0 flex-1">
             <h2
               id="product-sheet-title"
@@ -311,6 +317,8 @@ export function ProductSheet({
                   <ItemTile
                     name={rel.name}
                     category={rel.category}
+                    store={rel.store}
+                    image={rel.image}
                     size="xs"
                   />
                   <div className="min-w-0 flex-1">

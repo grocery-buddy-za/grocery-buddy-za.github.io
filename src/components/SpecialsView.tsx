@@ -286,6 +286,8 @@ export function SpecialsView({
                       <ItemTile
                         name={item.name}
                         category={item.category}
+                        store={item.store}
+                        image={item.image}
                         size="md"
                       />
                       <ShopLogo store={item.store} size="sm" />

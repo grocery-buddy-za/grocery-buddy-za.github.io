@@ -99,6 +99,10 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [splashVisible, setSplashVisible] = useState(true);
   const [splashFading, setSplashFading] = useState(false);
+  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+  const [mapsApiKey, setMapsApiKey] = useState<string>(() =>
+    String(import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim()
+  );
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -144,6 +148,31 @@ export default function App() {
     }
     root.lang = `${appState.language || 'en'}-ZA`;
   }, [appState.theme, appState.language]);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setMapsQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => {
+      window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (mapsApiKey) return;
+    let active = true;
+    getApiJson<{apiKey?: string}>('/api/maps-config')
+      .then((res) => {
+        if (active && res?.apiKey) {
+          setMapsApiKey(res.apiKey.trim());
+        }
+      })
+      .catch(() => {
+        // Static hosting or offline fallback
+      });
+    return () => {
+      active = false;
+    };
+  }, [mapsApiKey]);
 
   // Helper to update state with monotonic updatedAt timestamp
   const updateState = useCallback(
@@ -441,12 +470,39 @@ export default function App() {
           : matchedNeeds;
         const nextMode: ShopMode = append ? prev.mode : 'mix';
         const nextOrder = buildOrderFromMode(nextNeeds, nextMode, byId);
-        return {...prev, needs: nextNeeds, mode: nextMode, order: nextOrder};
+        return {
+          ...prev,
+          needs: nextNeeds,
+          mode: nextMode,
+          order: nextOrder,
+          checkedIds: append ? prev.checkedIds : [],
+        };
       });
       return {matched: matchedNeeds.length, missed};
     },
     [catalogue, byId, updateState]
   );
+
+  const handleQuickAddProduct = useCallback(
+    (prod: IndexedProduct) => {
+      updateState((prev) => ({
+        ...prev,
+        order: {
+          ...prev.order,
+          [prod.id]: (prev.order[prod.id] || 0) + 1,
+        },
+      }));
+      notify(`Added ${prod.name} (${formatZar(prod.price)}) to My Order`);
+    },
+    [notify, updateState]
+  );
+
+  const handleSyncOrderFromNeeds = useCallback(() => {
+    updateState((prev) => ({
+      ...prev,
+      order: buildOrderFromMode(prev.needs, prev.mode, byId),
+    }));
+  }, [byId, updateState]);
 
   const handleAddMissingToShoppingList = useCallback(
     (items: string[]) => {
@@ -582,6 +638,22 @@ export default function App() {
           onDismiss={() => setSplashVisible(false)}
         />
       )}
+      {mapsQuotaExceeded && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
+        </div>
+      )}
       {/* Three-Zone Top Bar */}
       <header className="md:sticky md:top-0 z-30 border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#121016]/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 sm:gap-6 px-3 sm:px-6 overflow-hidden">
@@ -713,6 +785,9 @@ export default function App() {
             spent={spent}
             needs={appState.needs}
             mode={appState.mode}
+            order={appState.order}
+            mapsApiKey={mapsApiKey}
+            mapsQuotaExceeded={mapsQuotaExceeded}
             onSelectMode={(mode: ShopMode) =>
               updateState((prev) => ({
                 ...prev,
@@ -750,6 +825,8 @@ export default function App() {
             }
             onOpenFamilySync={() => setFamilySyncOpen(true)}
             onSearchList={handleSearchList}
+            onQuickAddProduct={handleQuickAddProduct}
+            onSyncOrderFromNeeds={handleSyncOrderFromNeeds}
             onSmartFill={() => {
               const res = smartFillUnderBudget(
                 appState.needs,

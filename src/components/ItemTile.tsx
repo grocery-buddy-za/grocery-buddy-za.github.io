@@ -1,10 +1,13 @@
-import {useMemo} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {matchItemTile, type TileDefinition} from '../data/tileLibrary';
-import type {CategoryKey} from '../types/grocery';
+import {markHotlinkFailed, useProductImage} from '../lib/productImages';
+import type {CategoryKey, ShopKey} from '../types/grocery';
 
 interface ItemTileProps {
   name: string;
   category?: CategoryKey;
+  store?: ShopKey;
+  image?: string;
   tileOverride?: TileDefinition;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
@@ -21,6 +24,8 @@ const SIZE_MAP = {
 export function ItemTile({
   name,
   category,
+  store,
+  image,
   tileOverride,
   size = 'md',
   className = '',
@@ -30,10 +35,39 @@ export function ItemTile({
     return matchItemTile(name, category);
   }, [name, category, tileOverride]);
 
+  const {imageUrl, cacheKey} = useProductImage(
+    name,
+    store,
+    image,
+    Boolean(tileOverride)
+  );
+
+  const [imgLoaded, setImgLoaded] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgLoaded(false);
+    setImgFailed(false);
+  }, [imageUrl]);
+
+  const showPhoto = Boolean(imageUrl) && !imgFailed && !tileOverride;
+
+  const handleImageError = () => {
+    if (imageUrl) {
+      markHotlinkFailed(imageUrl, cacheKey);
+    }
+    setImgFailed(true);
+    setImgLoaded(false);
+  };
+
   return (
     <div
-      title={tile.label}
-      aria-label={`${name || tile.label} — ${tile.label} illustrated tile`}
+      title={showPhoto && imgLoaded ? name : tile.label}
+      aria-label={
+        showPhoto && imgLoaded
+          ? `${name} product photo`
+          : `${name || tile.label} — ${tile.label} illustrated tile`
+      }
       style={
         {
           '--tile-bg': tile.palette.bg,
@@ -41,15 +75,42 @@ export function ItemTile({
           '--tile-ring': tile.palette.ring,
         } as React.CSSProperties
       }
-      className={`shrink-0 inline-flex items-center justify-center bg-[var(--tile-bg)] dark:bg-[var(--tile-dark-bg)] ring-1 ring-inset ring-[var(--tile-ring)] dark:ring-white/10 transition-transform duration-150 ${SIZE_MAP[size]} ${className}`}
+      className={`relative overflow-hidden shrink-0 inline-flex items-center justify-center ${
+        showPhoto && imgLoaded
+          ? 'bg-white ring-1 ring-inset ring-zinc-200 dark:ring-zinc-700'
+          : 'bg-[var(--tile-bg)] dark:bg-[var(--tile-dark-bg)] ring-1 ring-inset ring-[var(--tile-ring)] dark:ring-white/10'
+      } transition-transform duration-150 ${SIZE_MAP[size]} ${className}`}
     >
       <svg
         viewBox="0 0 64 64"
-        className="h-full w-full overflow-visible"
+        className={`h-full w-full overflow-visible transition-opacity duration-150 ${
+          showPhoto && imgLoaded ? 'opacity-0' : 'opacity-100'
+        }`}
         aria-hidden="true"
       >
         {tile.renderArt()}
       </svg>
+
+      {showPhoto && imageUrl && (
+        <img
+          src={imageUrl}
+          alt={name}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onLoad={(e) => {
+            if (e.currentTarget.naturalWidth === 0) {
+              handleImageError();
+            } else {
+              setImgLoaded(true);
+            }
+          }}
+          onError={handleImageError}
+          className={`absolute inset-0 h-full w-full object-contain p-1 transition-opacity duration-200 ${
+            imgLoaded ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+      )}
     </div>
   );
 }

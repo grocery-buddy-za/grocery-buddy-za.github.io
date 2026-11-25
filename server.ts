@@ -205,6 +205,265 @@ function parseGeminiError(err: unknown): {status: number; message: string} {
   };
 }
 
+type HotlinkStore = 'checkers' | 'pnp' | 'shoprite';
+
+interface CachedHotlinkEntry {
+  url: string | null;
+  expiresAt: number;
+}
+
+const HOTLINK_CACHE = new Map<string, CachedHotlinkEntry>();
+const HOTLINK_STORE_BLOCKED_UNTIL: Partial<Record<HotlinkStore, number>> = {};
+const HOTLINK_HIT_TTL_MS = 1000 * 60 * 60 * 24;
+const HOTLINK_MISS_TTL_MS = 1000 * 60 * 30;
+const HOTLINK_BLOCK_COOLDOWN_MS = 1000 * 60 * 10;
+
+const PRIVATE_BRAND_RE =
+  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|medirite(?!\+:))\b/i;
+
+const PNP_BRANDED_RE = /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well)\b/i;
+
+const HOTLINK_STOP_WORDS = new Set([
+  'and',
+  'the',
+  'with',
+  'for',
+  'in',
+  'of',
+  'on',
+  'or',
+  'pack',
+  'ea',
+  'each',
+  'all',
+  'variants',
+  'selected',
+  'assorted',
+  'buy',
+  'any',
+  'save',
+]);
+
+function collapseSlashVariants(raw: string): string {
+  // Turn "Lifebuoy Total 10 / Herbal / Mild Care Soap Bar 175g" into "Lifebuoy Total 10 Soap Bar 175g"
+  return raw.replace(/\s+\/\s+[^0-9]+?(?=\s+\d|\s+(?:bar|soap|milk|cheese|juice|bread|eggs?|rice|tea|coffee|drink|oil|wors|chicken|beef|pork|toilet|rolls?|pack)\b|$)/gi, ' ');
+}
+
+function cleanHotlinkSearchTerm(raw: string, compact = false): string {
+  let cleaned = collapseSlashVariants(raw)
+    .replace(/^medirite\+?:\s*/i, '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\b(?:all variants|selected variants|assorted|per kg|buy any \d+|buy \d+(?: for)?)\b/gi, ' ')
+    .replace(/[/|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (compact) {
+    const tokens = cleaned.split(/\s+/).filter(Boolean);
+    const sizeTokens = tokens.filter((t) => /^\d+(?:[.,]\d+)?(?:g|kg|ml|l|ℓ|pk|s)$/i.test(t));
+    const core = tokens
+      .filter((t) => !/^(?:cold|drink|hygiene|original|taste|less|sugar|classic|fresh|super|long|life|blend|value)$/i.test(t))
+      .slice(0, 5);
+    const merged = [...new Set([...core, ...sizeTokens])];
+    cleaned = merged.join(' ');
+  }
+  return cleaned.slice(0, 68).trim();
+}
+
+function tokenizeHotlinkName(s: string): string[] {
+  return cleanHotlinkSearchTerm(s)
+    .toLowerCase()
+    .replace(/[^\w\s]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 2 && !HOTLINK_STOP_WORDS.has(t));
+}
+
+function extractPackNumber(name: string): number | null {
+  const m = name.match(/\b(\d+)\s*(?:-?\s*pack|pk|s\b|eggs\b|rolls\b)/i);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= 2 && n <= 200 ? n : null;
+}
+
+function extractSizeGramsOrMl(name: string): number | null {
+  const m = name.match(/(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|ℓ)\b/i);
+  if (!m) return null;
+  const mult = Number(m[1]) || 1;
+  const val = parseFloat(m[2].replace(',', '.')) * mult;
+  const unit = m[3].toLowerCase().replace('ℓ', 'l');
+  return unit === 'kg' || unit === 'l' ? val * 1000 : val;
+}
+
+function isStrictHotlinkMatch(
+  queryName: string,
+  candidateName: string,
+  store: HotlinkStore
+): boolean {
+  if (store !== 'pnp' && PNP_BRANDED_RE.test(candidateName)) {
+    return false;
+  }
+  const qTokens = tokenizeHotlinkName(queryName);
+  const cTokensList = tokenizeHotlinkName(candidateName);
+  const cTokens = new Set(cTokensList);
+  if (!qTokens.length || !cTokens.size) return false;
+
+  // Brand / leading token must match
+  const firstTok = qTokens[0];
+  if (
+    !cTokens.has(firstTok) &&
+    !cTokensList.some((ct) => ct.startsWith(firstTok) || firstTok.startsWith(ct))
+  ) {
+    return false;
+  }
+
+  const nonSizeQ = qTokens.filter((t) => !/^\d+(?:g|kg|ml|l|ℓ|s|pk)?$/i.test(t));
+  let hits = 0;
+  for (const t of nonSizeQ) {
+    if (cTokens.has(t)) hits++;
+  }
+  const ratio = nonSizeQ.length ? hits / nonSizeQ.length : 0;
+  if (ratio < 0.55 || hits < Math.min(2, nonSizeQ.length)) {
+    return false;
+  }
+
+  const qPack = extractPackNumber(queryName);
+  const cPack = extractPackNumber(candidateName);
+  if (qPack && cPack && qPack !== cPack) {
+    return false;
+  }
+
+  const qSize = extractSizeGramsOrMl(queryName);
+  const cSize = extractSizeGramsOrMl(candidateName);
+  if (qSize && cSize && Math.abs(qSize - cSize) / Math.max(qSize, 1) > 0.35) {
+    return false;
+  }
+
+  return true;
+}
+
+async function queryPnpHotlink(
+  productName: string,
+  targetStore: HotlinkStore
+): Promise<string | null> {
+  const attempts = [
+    cleanHotlinkSearchTerm(productName, false),
+    cleanHotlinkSearchTerm(productName, true),
+  ].filter((t, i, arr) => t.length >= 3 && arr.indexOf(t) === i);
+
+  for (const term of attempts) {
+    try {
+      const apiUrl = `https://www.pnp.co.za/pnphybris/v2/pnp-spa/products/suggestions?term=${encodeURIComponent(
+        term
+      )}&max=6&storeCode=WC21&fields=FULL`;
+      const res = await fetch(apiUrl, {
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'GroceryBuddyZA/1.0',
+        },
+        signal: AbortSignal.timeout(4500),
+      });
+      if (!res.ok) continue;
+      const data = (await res.json()) as {
+        products?: Array<{
+          name?: string;
+          images?: Array<{url?: string; format?: string}>;
+        }>;
+      };
+      const candidates = data.products || [];
+      const match = candidates.find(
+        (p) =>
+          p?.name &&
+          p?.images?.[0]?.url &&
+          /^https:\/\//i.test(p.images[0].url) &&
+          isStrictHotlinkMatch(productName, p.name, targetStore)
+      );
+      if (match?.images?.[0]?.url) {
+        return match.images[0].url;
+      }
+    } catch {
+      // Timeout or transient network failure — fall through gracefully
+    }
+  }
+  return null;
+}
+
+async function tryRetailerEndpointIfUnblocked(
+  store: 'checkers' | 'shoprite',
+  productName: string
+): Promise<string | null> {
+  const blockedUntil = HOTLINK_STORE_BLOCKED_UNTIL[store] || 0;
+  if (Date.now() < blockedUntil) return null;
+
+  const domain = store === 'checkers' ? 'www.checkers.co.za' : 'www.shoprite.co.za';
+  const term = cleanHotlinkSearchTerm(productName, false);
+  if (term.length < 3) return null;
+
+  try {
+    const res = await fetch(
+      `https://${domain}/search/all?q=${encodeURIComponent(term)}`,
+      {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          Accept: 'text/html,application/json',
+        },
+        signal: AbortSignal.timeout(3500),
+      }
+    );
+    if (res.status === 403 || res.status === 429) {
+      HOTLINK_STORE_BLOCKED_UNTIL[store] = Date.now() + HOTLINK_BLOCK_COOLDOWN_MS;
+      return null;
+    }
+    if (!res.ok) return null;
+    const html = await res.text();
+    const match = html.match(
+      /https:\/\/(?:www\.(?:checkers|shoprite)\.co\.za\/medias|catalog\.sixty60\.co\.za\/v2\/files)\/[^"'\s<>]+/i
+    );
+    return match ? match[0] : null;
+  } catch {
+    HOTLINK_STORE_BLOCKED_UNTIL[store] = Date.now() + HOTLINK_BLOCK_COOLDOWN_MS;
+    return null;
+  }
+}
+
+async function resolveStoreProductHotlink(
+  store: HotlinkStore,
+  name: string
+): Promise<string | null> {
+  const key = `${store}:${name.toLowerCase().trim()}`;
+  const now = Date.now();
+  const cached = HOTLINK_CACHE.get(key);
+  if (cached && cached.expiresAt > now) {
+    return cached.url;
+  }
+
+  let resolvedUrl: string | null = null;
+
+  // Skip multi-item "+" combos so they render clean category placeholders
+  if (!/\s\+\s/.test(name)) {
+    if (store === 'pnp') {
+      resolvedUrl = await queryPnpHotlink(name, 'pnp');
+    } else {
+      // Try store's own endpoint first; if CloudFront blocks (403), fall back only for exact national-brand SKUs
+      resolvedUrl = await tryRetailerEndpointIfUnblocked(store, name);
+      if (!resolvedUrl && !PRIVATE_BRAND_RE.test(name)) {
+        resolvedUrl = await queryPnpHotlink(name, store);
+      }
+    }
+  }
+
+  if (HOTLINK_CACHE.size > 4000) {
+    const firstKey = HOTLINK_CACHE.keys().next().value;
+    if (firstKey) HOTLINK_CACHE.delete(firstKey);
+  }
+  HOTLINK_CACHE.set(key, {
+    url: resolvedUrl,
+    expiresAt: now + (resolvedUrl ? HOTLINK_HIT_TTL_MS : HOTLINK_MISS_TTL_MS),
+  });
+
+  return resolvedUrl;
+}
+
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1); // Render sits behind a proxy; needed for correct client IPs
@@ -256,9 +515,62 @@ async function startServer() {
 
   app.use('/api/meal-plan', rateLimit(8, 60_000)); // 8 AI calls/min per IP
   app.use('/api/feedback', rateLimit(5, 60_000));
+  app.use('/api/product-images', rateLimit(90, 60_000));
 
   app.get('/api/health', (_req, res) => {
     res.json({ok: true});
+  });
+
+  app.get('/api/maps-config', (_req, res) => {
+    const apiKey = (
+      process.env.VITE_GOOGLE_MAPS_API_KEY ||
+      process.env.GOOGLE_MAPS_API_KEY ||
+      ''
+    ).trim();
+    res.json({apiKey});
+  });
+
+  app.get('/api/product-image', async (req, res) => {
+    const rawStore = String(req.query.store || '').trim() as HotlinkStore;
+    const rawName = String(req.query.name || '').trim().slice(0, 140);
+    if (!['checkers', 'pnp', 'shoprite'].includes(rawStore) || !rawName) {
+      return res.status(400).json({error: 'Valid store and name are required.'});
+    }
+    const url = await resolveStoreProductHotlink(rawStore, rawName);
+    return res.json({url});
+  });
+
+  app.post('/api/product-images', async (req, res) => {
+    const rawItems: unknown[] = Array.isArray(req.body?.items)
+      ? (req.body.items as unknown[])
+      : [];
+    const items = rawItems
+      .slice(0, 20)
+      .filter(
+        (x): x is {key?: string; store: HotlinkStore; name: string} =>
+          Boolean(
+            x &&
+              typeof x === 'object' &&
+              ['checkers', 'pnp', 'shoprite'].includes((x as {store?: string}).store || '') &&
+              typeof (x as {name?: unknown}).name === 'string' &&
+              (x as {name: string}).name.trim().length > 1
+          )
+      );
+
+    const results: Record<string, string | null> = {};
+    const CONCURRENCY = 4;
+    for (let i = 0; i < items.length; i += CONCURRENCY) {
+      const slice = items.slice(i, i + CONCURRENCY);
+      await Promise.all(
+        slice.map(async (item) => {
+          const safeName = item.name.trim().slice(0, 140);
+          const key = item.key || `${item.store}:${safeName.toLowerCase()}`;
+          results[key] = await resolveStoreProductHotlink(item.store, safeName);
+        })
+      );
+    }
+
+    return res.json({images: results});
   });
 
   app.post('/api/meal-plan', async (req, res) => {

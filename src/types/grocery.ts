@@ -49,6 +49,7 @@ export type RawCatalogueTuple = [
   price: number,
   packQty?: number,
   singleEst?: number,
+  image?: string,
 ];
 
 export interface RawShopCatalogue {

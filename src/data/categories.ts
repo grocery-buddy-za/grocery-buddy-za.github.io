@@ -90,14 +90,14 @@ export const CATEGORIES: CategoryDef[] = [
     label: 'Butchery & Deli',
     shortLabel: 'Meat & Fish',
     regex:
-      /\b(chicken|breast|thigh|wing|drumstick|beef|steak|mince|boerewors|wors|sausage|pork|chop|rib|lamb|mutton|bacon|rasher|polony|vienna|russian|ham|bilton?g|droewors|fish|hake|haddock|salmon|tuna|pilchard|lucky star|sardine|prawns|calamari|seafood|burger|patty)\b/i,
+      /\b(chicken|breast|thigh|wing|drumstick|beef|steak|mince|boerewors|boer\s*worse?|wors|braaiwors|dro[eë]\s*wors|dorswors|droewors|bangers|sausage|pork|chop|rib|lamb|mutton|bacon|rasher|polony|vienna|russian|ham|bilton?g|fish|hake|haddock|salmon|tuna|pilchard|lucky star|sardine|prawns|calamari|seafood|burger|patty)\b/i,
   },
   {
     key: 'pantry',
     label: 'Pantry & Fresh Produce',
     shortLabel: 'Pantry & Veg',
     regex:
-      /\b(maize|ace|iwisa|white star|nyala|pap|samp|rice|tastic|spekko|pasta|spaghetti|macaroni|penne|noodle|2 min|indomie|flour|snowflake|sasko flour|sugar|huletts|selati|oil|sunfoil|excella|b-well|olive|beans|koo|all gold|rhodes|tomato|onion|potato|carrot|cabbage|spinach|butternut|avocado|avo|apple|banana|orange|naartjie|lemon|grape|pear|veg|salad|jam|peanut butter|black cat|yum yum|marmite|bovril|mayo|nola|crosse|chutney|mrs balls|sauce|ketchup|spice|robertson|raja|curry|aromat|knorr|royco|stock|soup|vinegar|salt|cerebos|oats|jungle|weet-?bix|corn flakes|muesli|lentil|chickpea)\b/i,
+      /\b(maize|ace|iwisa|white star|nyala|pap|samp|rice|tastic|spekko|pasta|spaghetti|macaroni|penne|noodle|2 min|indomie|flour|snowflake|sasko flour|sugar|huletts|selati|oil|sunfoil|excella|b-well|olive|beans|koo|chakalaka|relish|bredie|bobotie|all gold|rhodes|tomato|onion|potato|carrot|cabbage|spinach|butternut|avocado|avo|apple|banana|orange|naartjie|lemon|grape|pear|veg|salad|jam|peanut butter|black cat|yum yum|marmite|bovril|mayo|nola|crosse|chutney|mrs balls|sauce|ketchup|spice|robertson|raja|curry|aromat|knorr|royco|stock|soup|vinegar|salt|cerebos|oats|jungle|weet-?bix|corn flakes|muesli|lentil|chickpea)\b/i,
   },
   {
     key: 'hot',
@@ -132,14 +132,14 @@ export const CATEGORIES: CategoryDef[] = [
     label: 'Household, Cleaning & Care',
     shortLabel: 'Household',
     regex:
-      /\b(sunlight|omo|skip|surf|ariel|sta-?soft|comfort|handy andy|jik|bleach|domestos|harpic|mr muscle|pine gel|dettol|savlon|toilet|twinsaver|baby soft|tissue|paper towel|serviette|glad|foil|cling wrap|bin bag|refuse|sponge|scourer|doom|raid|mortein|peaceful sleep|soap|protex|lifebuoy|lux|dove|nivea|vaseline|body wash|shower gel|shampoo|conditioner|colgate|aquafresh|sensodyne|toothbrush|deodorant|roll[- ]?on|shield|rexona|axe|sure|gillette|razor|always|kotex|lil-lets|pampers|huggies|nappy|nappies|wipe|baby food|purity|pet food|dog|cat|whiskas|pedigree|husky|pamper|bobtail|candle|match|lion matches|battery|duracell|energizer|bulb)\b/i,
+      /\b(medirite|savlon|dettol|calpol|panado|sinulex|linctagon|rehidrat|berocca|slow-?mag|centrum|gaviscon|compral|citro-?soda|grand-?pa|bepanthen|epi-?max|sanex|mitchum|pantene|listerine|old spice|creatine|protein|gloot|black bull|nutritech|deep heat|transact|snow soft|vanish|mr\.?\s*min|dinu|fairy|sunlight|omo|skip|surf|ariel|sta-?soft|comfort|handy andy|jik|bleach|domestos|harpic|mr muscle|pine gel|savlon|toilet|twinsaver|baby soft|tissue|paper towel|serviette|glad|foil|cling wrap|bin bag|refuse|sponge|scourer|doom|raid|mortein|peaceful sleep|soap|protex|lifebuoy|lux|dove|nivea|vaseline|body wash|shower gel|shampoo|conditioner|colgate|aquafresh|sensodyne|toothbrush|deodorant|roll[- ]?on|shield|rexona|axe|sure|gillette|razor|always|kotex|lil-lets|pampers|huggies|nappy|nappies|wipe|baby food|purity|pet food|dog|cat|whiskas|pedigree|husky|pamper|bobtail|vitagen|candle|match|lion matches|battery|duracell|energizer|bulb)\b/i,
   },
   {
     key: 'devices',
     label: 'Appliances & Tech',
     shortLabel: 'Appliances',
     regex:
-      /\b(tv|qled|uhd|oled|hisense|samsung|lg|tcl|smartphone|phone|iphone|galaxy|redmi|router|wi-?fi|lte|laptop|tablet|air fryer|microwave|defy|kelvinator|russell hobbs|philips|kenwood|fridge|freezer|washing machine|dishwasher|oven|stove|kettle|toaster|blender|mixer|iron|vacuum|pot|pan|cookware|scale)\b/i,
+      /\b(tv|qled|uhd|oled|hisense|samsung|lg|tcl|jvc|honor|playstation|smartphone|phone|iphone|galaxy|redmi|router|wi-?fi|lte|laptop|tablet|air ?fryer|microwave|defy|kelvinator|russell hobbs|philips|kenwood|morphy richards|ottimo|platinum|nutribullet|ariete|wahl|fridge|freezer|washing machine|dishwasher|oven|stove|kettle|toaster|blender|mixer|iron|vacuum|pot|pan|cookware|scale)\b/i,
   },
   {key: 'other', label: 'Other Specials', shortLabel: 'Other'},
 ];

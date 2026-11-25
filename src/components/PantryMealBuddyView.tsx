@@ -782,7 +782,12 @@ export function PantryMealBuddyView({
                         className="flex items-center justify-between gap-3 py-2.5"
                       >
                         <div className="flex min-w-0 flex-1 items-center gap-3">
-                          <ItemTile name={entry.item} size="sm" />
+                          <ItemTile
+                            name={match?.name || entry.item}
+                            store={match?.store}
+                            image={match?.image}
+                            size="sm"
+                          />
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                               {entry.item}
