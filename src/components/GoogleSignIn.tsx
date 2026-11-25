@@ -68,19 +68,19 @@ export function GoogleSignIn({user, onSignIn, onSignOut, onError}: Props) {
     return (
       <div
         title={label}
-        className="flex min-h-[44px] items-center gap-1 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1 pr-2"
+        className="flex h-10 items-center gap-0.5 sm:gap-1 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1 pr-1.5 shrink-0"
       >
         {user.picture ? (
           <img
             src={user.picture}
             alt=""
             referrerPolicy="no-referrer"
-            className="h-8 w-8 rounded-full"
+            className="h-7 w-7 sm:h-8 sm:w-8 rounded-full"
           />
         ) : (
           <span
             aria-label={`Signed in as ${label}`}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-amber-400 text-sm font-bold text-white"
+            className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-gradient-to-br from-orange-600 to-amber-500 text-xs sm:text-sm font-bold text-white"
           >
             {initialOf(user)}
           </span>
@@ -90,7 +90,7 @@ export function GoogleSignIn({user, onSignIn, onSignOut, onError}: Props) {
           onClick={onSignOut}
           aria-label="Sign out"
           title="Sign out"
-          className="px-1 text-base leading-none text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+          className="px-0.5 text-base leading-none text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
         >
           ×
         </button>
@@ -102,7 +102,7 @@ export function GoogleSignIn({user, onSignIn, onSignOut, onError}: Props) {
     <div
       ref={btnRef}
       aria-label="Sign in with Google"
-      className="flex min-h-[44px] items-center"
+      className="flex h-10 items-center shrink-0"
     />
   );
 }

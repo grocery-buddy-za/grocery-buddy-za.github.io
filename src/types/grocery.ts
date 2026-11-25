@@ -3,7 +3,18 @@ export type ComingSoonShopKey = 'woolworths' | 'spar';
 export type ShopMode = 'mix' | ShopKey;
 export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'tiles';
 export type SortOption = 'p-asc' | 'p-desc' | 's-asc' | 's-desc' | 'v';
-export type LanguageCode = 'en' | 'af' | 'zu';
+export type LanguageCode =
+  | 'en'
+  | 'af'
+  | 'zu'
+  | 'xh'
+  | 'nso'
+  | 'tn'
+  | 'st'
+  | 'ts'
+  | 'ss'
+  | 've'
+  | 'nr';
 
 export type CategoryKey =
   | 'all'

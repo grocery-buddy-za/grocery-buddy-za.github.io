@@ -635,11 +635,11 @@ export function BuddyView({
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-start justify-between gap-3">
                     <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
                       {t(language, 'mix_match')}
                     </span>
-                    <span className="font-mono text-base font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                    <span className="shrink-0 font-mono text-base font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
                       {formatZar(comparison.mixTotal)}
                     </span>
                   </div>
@@ -683,22 +683,24 @@ export function BuddyView({
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
                           <ShopLogo store={row.store} size="md" />
-                          <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                          <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
                             Only {row.label}
                           </span>
-                          {isBestSingle && (
-                            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                              · Lowest 1-stop total
-                            </span>
-                          )}
                         </div>
-                        <span className="font-mono text-base font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                        <span className="shrink-0 font-mono text-base font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
                           {formatZar(row.total)}
                         </span>
                       </div>
+
+                      {isBestSingle && (
+                        <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                          <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>Lowest 1-stop total</span>
+                        </p>
+                      )}
 
                       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                         <span

@@ -142,7 +142,8 @@ export default function App() {
     } else {
       root.classList.remove('dark');
     }
-  }, [appState.theme]);
+    root.lang = `${appState.language || 'en'}-ZA`;
+  }, [appState.theme, appState.language]);
 
   // Helper to update state with monotonic updatedAt timestamp
   const updateState = useCallback(
@@ -583,20 +584,20 @@ export default function App() {
       )}
       {/* Three-Zone Top Bar */}
       <header className="md:sticky md:top-0 z-30 border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#121016]/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 sm:gap-6 px-3 sm:px-6 overflow-hidden">
           {/* Zone 1: Brand Wordmark */}
           <button
             type="button"
             onClick={() => handleNavigate('buddy')}
-            className="flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100 whitespace-nowrap shrink-0"
+            className="flex min-w-0 items-center gap-1.5 sm:gap-2.5 font-display text-[13px] min-[400px]:text-base sm:text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100 whitespace-nowrap"
           >
             <img
               src="/favicon.svg"
               alt="Grocery Buddy ZA logo"
               referrerPolicy="no-referrer"
-              className="h-8 w-8 rounded-lg shrink-0 shadow-xs"
+              className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg shrink-0 shadow-xs"
             />
-            <span>Grocery Buddy ZA</span>
+            <span className="truncate">Grocery Buddy ZA</span>
           </button>
 
           {/* Zone 2: Desktop Single-Line Navigation */}
@@ -630,7 +631,7 @@ export default function App() {
           </nav>
 
           {/* Zone 3: Language Switcher, Install, Google Sign-In & Theme */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <select
               value={language}
               onChange={(e) =>
@@ -640,11 +641,11 @@ export default function App() {
                 }))
               }
               aria-label="Choose language"
-              className="min-h-[40px] rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:border-orange-600 focus:outline-none"
+              className="h-9 sm:h-10 w-[48px] sm:w-[122px] rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-1 sm:px-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:border-orange-600 focus:outline-none"
             >
               {LANGUAGE_OPTIONS.map((opt) => (
                 <option key={opt.code} value={opt.code}>
-                  {opt.shortLabel}
+                  {opt.shortLabel} · {opt.label}
                 </option>
               ))}
             </select>
@@ -688,7 +689,7 @@ export default function App() {
                   ? 'Switch to light mode'
                   : 'Switch to dark mode'
               }
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+              className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800"
             >
               {appState.theme === 'dark' ? (
                 <Sun className="h-4 w-4" aria-hidden="true" />

@@ -13,7 +13,7 @@ South African grocery budgeting app, multi-retailer specials comparator, pantry 
 - **Pantry & Barcode Scanner + Meal Planner**: Scan product barcodes (camera `BarcodeDetector` + offline SA EAN directory + Open Food Facts) directly into Pantry, and plan South African pantry-first meals with Gemini AI or the built-in offline SA planner on static hosts.
 - **Shared Family Lists & Cross-Phone Sync**: Generate WhatsApp-ready family grocery links or sync lists and pantry across devices via Google Sign-In and portable transfer codes.
 - **Monthly Spending & Savings Tracker**: Record completed shops and track monthly spend vs budget alongside cumulative Rand savings.
-- **Multilingual & Accessible**: Switch live between **English (`EN`)**, **Afrikaans (`AF`)**, and **isiZulu (`ZU`)**, with WCAG AA high-contrast orange (`#C2410C`) light & dark themes and offline SVG item tiles.
+- **Multilingual & Accessible**: Switch live across all 11 written official South African languages (**English**, **Afrikaans**, **isiZulu**, **isiXhosa**, **Sepedi**, **Setswana**, **Sesotho**, **Xitsonga**, **siSwati**, **Tshivenda**, and **isiNdebele**), with WCAG AA high-contrast orange (`#C2410C`) light & dark themes and offline SVG item tiles.
 
 ## Local Development
 

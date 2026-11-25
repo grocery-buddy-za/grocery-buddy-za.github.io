@@ -1,3 +1,4 @@
+import {isSupportedLanguage} from './i18n';
 import type {
   LanguageCode,
   MealPlanResult,
@@ -302,8 +303,7 @@ export function normalizeAppState(
     spendingHistory: Array.isArray(raw.spendingHistory)
       ? raw.spendingHistory
       : [],
-    language:
-      raw.language === 'af' || raw.language === 'zu' ? raw.language : 'en',
+    language: isSupportedLanguage(raw.language) ? raw.language : 'en',
   };
 }
 
