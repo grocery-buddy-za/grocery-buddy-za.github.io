@@ -97,28 +97,28 @@ export const CATEGORIES: CategoryDef[] = [
     label: 'Pantry & Fresh Produce',
     shortLabel: 'Pantry & Veg',
     regex:
-      /\b(maize|ace|iwisa|white star|nyala|pap|samp|rice|tastic|spekko|pasta|spaghetti|macaroni|penne|noodle|2 min|indomie|flour|snowflake|sasko flour|sugar|huletts|selati|oil|sunfoil|excella|b-well|olive|beans|koo|chakalaka|relish|bredie|bobotie|all gold|rhodes|tomato|onion|potato|carrot|cabbage|spinach|butternut|avocado|avo|apple|banana|orange|naartjie|lemon|grape|pear|veg|salad|jam|peanut butter|black cat|yum yum|marmite|bovril|mayo|nola|crosse|chutney|mrs balls|sauce|ketchup|spice|robertson|raja|curry|aromat|knorr|royco|stock|soup|vinegar|salt|cerebos|oats|jungle|weet-?bix|corn flakes|muesli|lentil|chickpea)\b/i,
+      /\b(maize|ace|iwisa|white star|super sun|nyala|pap|samp|rice|tastic|spekko|golden delight|pasta|spaghetti|macaroni|penne|noodle|2 min|indomie|flour|snowflake|golden cloud|sasko flour|sugar|huletts|selati|oil|sunfoil|excella|b-well|olive|beans|koo|chakalaka|relish|bredie|bobotie|all gold|rhodes|tomato|onion|potato|carrot|cabbage|spinach|butternut|avocado|avo|apple|banana|orange|naartjie|lemon|grape|pear|veg|salad|jam|peanut butter|black cat|yum yum|thokoman|marmite|bovril|mayo|nola|crosse|chutney|mrs balls|sauce|ketchup|spice|robertson|raja|rajah|curry|aromat|knorr|knorrox|royco|stock|soup|vinegar|salt|cerebos|oats|jungle|weet-?bix|corn flakes|muesli|lentil|chickpea)\b/i,
   },
   {
     key: 'hot',
     label: 'Tea, Coffee & Hot Drinks',
     shortLabel: 'Tea & Coffee',
     regex:
-      /\b(coffee|nescafe|rico?ffy|jacobs|frisco|douwe|espresso|cappuccino|tea|five roses|joko|rooibos|freshpak|laager|lipton|creamer|cremora|ellis brown|cocoa|hot chocolate|milo|horlicks|ovaltine)\b/i,
+      /\b(coffee|nescafe|rico?ffy|jacobs|frisco|douwe|espresso|cappuccino|tea|five roses|joko|glen|rooibos|freshpak|laager|lipton|creamer|cremora|ellis brown|cocoa|hot chocolate|milo|horlicks|ovaltine)\b/i,
   },
   {
     key: 'drinks',
     label: 'Cold Drinks & Juice',
     shortLabel: 'Cold Drinks',
     regex:
-      /\b(coca[- ]?cola|coke|fanta|sprite|stoney|sparletta|creme soda|iron brew|pepsi|7up|mirinda|twist|appletiser|grapetiser|juice|ceres|liquifruit|rhodes juice|tropika|oros|squash|concentrate|water|valpre|bona?qua|aquelle|sparkling|tonic|schweppes|soda water|energy|red bull|monster|switch|score|dragon|powerade|energade|mageu|number one|ice tea|bos)\b/i,
+      /\b(coca[- ]?cola|coke|fanta|sprite|stoney|sparletta|creme soda|iron brew|pepsi|7up|mirinda|twist|appletiser|grapetiser|juice|ceres|liquifruit|rhodes juice|tropika|oros|brookes|wild island|squash|concentrate|water|valpre|bona?qua|aquelle|sparkling|tonic|schweppes|soda water|energy|red bull|monster|switch|score|dragon|power play|powerade|energade|mageu|madu|number[- ]?1|take 5|ice tea|bos)\b/i,
   },
   {
     key: 'liquor',
     label: 'Beer, Wine & Spirits',
     shortLabel: 'Liquor',
     regex:
-      /\b(beer|lager|castle|black label|heineken|stella|amstel|windhoek|flying fish|cider|savanna|hunters|bernini|brutal fruit|wine|sauvignon|merlot|cabernet|shiraz|chardonnay|rosé|champagne|prosecco|mcc|vodka|smirnoff|gin|gordon|tanqueray|brandy|klipdrift|richelieu|kwv|viceroy|whisky|whiskey|jameson|johnnie walker|bells|jack daniels|rum|captain morgan|bacardi|tequila|olmeca|amarula|liqueur)\b/i,
+      /\b(beer|lager|castle|black label|carling|heineken|stella|amstel|windhoek|flying fish|corona|cider|savanna|hunters|hunter's|strongbow|bernini|brutal fruit|spritzer|kix|breezer|ice tropez|bahama|chillers|belgravia|wine|sauvignon|merlot|cabernet|shiraz|chardonnay|rosé|champagne|prosecco|mcc|krone|j\.?c\.? le roux|rain dance|4th street|kanonkop|robertson winery|annabelle|sedgwick|oakridge|drostdy|fat bastard|mo[eë]t|vodka|smirnoff|skyy|gin|gordon|tanqueray|hendrick|old buck|brandy|klipdrift|richelieu|kwv|viceroy|commando|van ryn|cognac|martell|courvoisier|r[eé]my martin|honor\s+(?:vs|select|v\.s\.o\.p)|whisky|whiskey|jameson|johnnie walker|bells|jack daniel|glenfiddich|glenlivet|singleton|glenmorangie|chivas|monkey shoulder|scottish leader|scottish collie|tullamore|paddy|j&b|three ships|rum|captain morgan|bacardi|tequila|olmeca|amarula|wild africa|african dew|j[äa]germeister|liqueur)\b/i,
   },
   {
     key: 'snacks',
@@ -132,14 +132,14 @@ export const CATEGORIES: CategoryDef[] = [
     label: 'Household, Cleaning & Care',
     shortLabel: 'Household',
     regex:
-      /\b(medirite|savlon|dettol|calpol|panado|sinulex|linctagon|rehidrat|berocca|slow-?mag|centrum|gaviscon|compral|citro-?soda|grand-?pa|bepanthen|epi-?max|sanex|mitchum|pantene|listerine|old spice|creatine|protein|gloot|black bull|nutritech|deep heat|transact|snow soft|vanish|mr\.?\s*min|dinu|fairy|sunlight|omo|skip|surf|ariel|sta-?soft|comfort|handy andy|jik|bleach|domestos|harpic|mr muscle|pine gel|savlon|toilet|twinsaver|baby soft|tissue|paper towel|serviette|glad|foil|cling wrap|bin bag|refuse|sponge|scourer|doom|raid|mortein|peaceful sleep|soap|protex|lifebuoy|lux|dove|nivea|vaseline|body wash|shower gel|shampoo|conditioner|colgate|aquafresh|sensodyne|toothbrush|deodorant|roll[- ]?on|shield|rexona|axe|sure|gillette|razor|always|kotex|lil-lets|pampers|huggies|nappy|nappies|wipe|baby food|purity|pet food|dog|cat|whiskas|pedigree|husky|pamper|bobtail|vitagen|candle|match|lion matches|battery|duracell|energizer|bulb)\b/i,
+      /\b(medirite|savlon|dettol|calpol|panado|sinulex|linctagon|rehidrat|berocca|slow-?mag|centrum|gaviscon|compral|citro-?soda|grand-?pa|bepanthen|epi-?max|sanex|mitchum|pantene|listerine|old spice|creatine|protein|gloot|black bull|nutritech|deep heat|transact|allergex|hyospasmol|inflamax|adco|coprin|gen-?payne|medazine|allermine|fexogen|nexiflux|omez|pectrolyte|scopex|sinutab|xevolcin|soflax|progast|magasil|quma|painblok|ciplaton|triparc|freshen|mist alba|black forest herbal|l\.c\.c|septogard|fair sun|zeptaloz|mentho vapour|benylin|cr[èe]che guard|muthi wenyoni|marshalls|turbovite|bioplus|bayer|zam-?buk|fizz c|clearblue|dutch medicine|mcnab|sela|silverlab|eno|rennie|vicks|essentiale|vital|snow soft|vanish|mr\.?\s*min|dinu|fairy|sunlight|omo|skip|surf|ariel|sta-?soft|comfort|handy andy|jik|bleach|domestos|harpic|mr muscle|pine gel|toilet|twinsaver|baby soft|tissue|paper towel|serviette|glad|foil|cling wrap|bin bag|refuse|sponge|scourer|doom|raid|mortein|peaceful sleep|soap|protex|lifebuoy|lux|dove|nivea|vaseline|body wash|shower gel|shampoo|conditioner|colgate|aquafresh|sensodyne|toothbrush|deodorant|roll[- ]?on|shield|rexona|axe|sure|gillette|razor|always|kotex|lil-lets|pampers|huggies|nappy|nappies|wipe|baby food|purity|pet food|dog|cat|whiskas|pedigree|husky|pamper|bobtail|vitagen|candle|match|lion matches|battery|duracell|energizer|bulb|engen)\b/i,
   },
   {
     key: 'devices',
     label: 'Appliances & Tech',
     shortLabel: 'Appliances',
     regex:
-      /\b(tv|qled|uhd|oled|hisense|samsung|lg|tcl|jvc|honor|playstation|smartphone|phone|iphone|galaxy|redmi|router|wi-?fi|lte|laptop|tablet|air ?fryer|microwave|defy|kelvinator|russell hobbs|philips|kenwood|morphy richards|ottimo|platinum|nutribullet|ariete|wahl|fridge|freezer|washing machine|dishwasher|oven|stove|kettle|toaster|blender|mixer|iron|vacuum|pot|pan|cookware|scale)\b/i,
+      /\b(tv|qled|uhd|oled|hisense|samsung|lg|tcl|jvc|honor\s+(?:choice|x\d|t\d|magic|pad|\d+gb)|mobicel|itel|huawei|xiaomi|redmi|nokia|k'nect|cell c|mtn|data sim|playstation|smartphone|phone|iphone|galaxy|router|wi-?fi|lte|laptop|tablet|air ?fryer|microwave|defy|kelvinator|russell hobbs|philips|kenwood|morphy richards|ottimo|platinum|nutribullet|ariete|wahl|xssentials|fridge|freezer|washing machine|dishwasher|oven|stove|hot plate|kettle|toaster|blender|mixer|iron|vacuum|pot|pan|cookware|stewing set|folding chair|comforter|scale)\b/i,
   },
   {key: 'other', label: 'Other Specials', shortLabel: 'Other'},
 ];
