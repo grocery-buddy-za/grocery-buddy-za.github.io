@@ -805,7 +805,7 @@ export default function App() {
         </div>
       )}
       {/* Three-Zone Top Bar */}
-      <header className="md:sticky md:top-0 z-30 border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#121016]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#121016]/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 sm:gap-6 px-3 sm:px-6 overflow-hidden">
           {/* Zone 1: Brand Wordmark */}
           <button
@@ -924,7 +924,7 @@ export default function App() {
       </header>
 
       {/* MAIN CONTENT */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-3 sm:px-6 sm:py-6 pb-8 md:pb-10">
+      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 overflow-x-clip px-3 py-3 sm:px-6 sm:py-6 pb-8 md:pb-10">
         {view === 'buddy' && (
           <BuddyView
             language={language}

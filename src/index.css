@@ -12,11 +12,14 @@
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
+    overflow-x: clip;
+    max-width: 100%;
   }
   body {
     background-color: #FAFAF8;
     color: #18181B;
-    overflow-x: hidden;
+    overflow-x: clip;
+    max-width: 100%;
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   html.dark body {

@@ -289,7 +289,7 @@ export function BuddyView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0 max-w-full">
       {/* Attention-Grabbing Budget & Deal Finder Hero */}
       <section
         aria-labelledby="budget-hero-title"
@@ -540,7 +540,7 @@ export function BuddyView({
               rows={3}
               placeholder="e.g. 30 eggs, maize meal 5kg, milk 2L, cooking oil 2L, bread"
               aria-label="Grocery list items"
-              className="mt-4 w-full resize-none rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 p-3.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20"
+              className="mt-4 w-full resize-none rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 p-3.5 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20"
             />
 
             <div className="mt-3 flex flex-col gap-2">
@@ -665,7 +665,7 @@ export function BuddyView({
               onChange={(e) => onSingleQueryChange(e.target.value)}
               placeholder="Search one item (e.g. 30 eggs, boerewors, Albany bread, chakalaka)"
               aria-label="Quick single-item price search"
-              className="min-h-[44px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 pl-10 pr-10 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20"
+              className="min-h-[44px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 pl-10 pr-10 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20"
             />
             {singleQuery && (
               <button

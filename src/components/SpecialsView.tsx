@@ -545,9 +545,9 @@ export function SpecialsView({
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 min-w-0 max-w-full">
       {/* Store specials horizontal snap row */}
-      <section aria-labelledby="store-specials-heading" className="space-y-2.5">
+      <section aria-labelledby="store-specials-heading" className="space-y-2.5 min-w-0 max-w-full">
         <div className="flex items-center justify-between px-1">
           <h2
             id="store-specials-heading"
@@ -623,7 +623,7 @@ export function SpecialsView({
       </section>
 
       {/* Right now seasonal snap row */}
-      <section aria-labelledby="right-now-heading" className="space-y-2.5">
+      <section aria-labelledby="right-now-heading" className="space-y-2.5 min-w-0 max-w-full">
         <div className="flex items-center justify-between gap-2 px-1">
           <h2
             id="right-now-heading"
