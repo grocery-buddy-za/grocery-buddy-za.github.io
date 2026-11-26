@@ -1,4 +1,15 @@
-import {Bell, BellRing, Check, ExternalLink, Plus, Search} from 'lucide-react';
+import {
+  ArrowRight,
+  Bell,
+  BellRing,
+  Check,
+  Clock,
+  ExternalLink,
+  Plus,
+  Search,
+  ShieldCheck,
+  Store,
+} from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {
   CATEGORIES,
@@ -20,6 +31,196 @@ import type {
 import {ItemTile} from './ItemTile';
 import {ShopLogo} from './ShopLogo';
 
+export interface StoreCatalogueCard {
+  store: string;
+  title: string;
+  url: string;
+  color: string;
+}
+
+export const CATALOGUES: StoreCatalogueCard[] = [
+  {
+    store: 'Pick n Pay',
+    title: 'Weekly specials',
+    url: 'https://www.pnp.co.za',
+    color: '#003876',
+  },
+  {
+    store: 'Shoprite',
+    title: 'Weekly specials',
+    url: 'https://www.shoprite.co.za',
+    color: '#D9261C',
+  },
+  {
+    store: 'Checkers',
+    title: 'Weekly specials',
+    url: 'https://www.checkers.co.za',
+    color: '#007B7F',
+  },
+];
+
+export interface SeasonalCardItem {
+  title: string;
+  query: string;
+  sublabel?: string;
+}
+
+export interface SeasonalRowConfig {
+  id:
+    | 'weekend-braai'
+    | 'weekend-drinks'
+    | 'festive-season'
+    | 'payday-stock-up'
+    | 'midweek-basics';
+  heading: string;
+  requires18Plus?: boolean;
+  cards: SeasonalCardItem[];
+}
+
+export const SEASONAL_ROWS: SeasonalRowConfig[] = [
+  {
+    id: 'weekend-braai',
+    heading: 'Weekend braai',
+    cards: [
+      {title: 'Boerewors', query: 'boerewors'},
+      {title: 'Chicken braai packs', query: 'chicken braai'},
+      {title: 'Lamb chops', query: 'lamb chops'},
+      {title: 'Charcoal / briquettes', query: 'briquettes'},
+      {title: 'Braai spice', query: 'braai spice'},
+      {title: 'Rolls', query: 'buns'},
+      {title: 'Cold drinks', query: 'cold drinks'},
+    ],
+  },
+  {
+    id: 'weekend-drinks',
+    heading: 'Weekend drinks',
+    requires18Plus: true,
+    cards: [
+      {
+        title: 'Beer',
+        query: 'beer',
+        sublabel: '18+ only. Please drink responsibly.',
+      },
+      {
+        title: 'Cider',
+        query: 'cider',
+        sublabel: '18+ only. Please drink responsibly.',
+      },
+      {
+        title: 'Wine',
+        query: 'wine',
+        sublabel: '18+ only. Please drink responsibly.',
+      },
+      {
+        title: 'Mixers',
+        query: 'schweppes',
+        sublabel: '18+ only. Please drink responsibly.',
+      },
+    ],
+  },
+  {
+    id: 'festive-season',
+    heading: 'Festive season',
+    cards: [
+      {title: 'Gammon / ham', query: 'gammon'},
+      {title: 'Turkey', query: 'turkey'},
+      {title: 'Trimmings', query: 'chutney'},
+      {title: 'Desserts', query: 'custard'},
+      {title: 'Snacks', query: 'chips'},
+      {title: 'Braai for the holidays', query: 'boerewors'},
+    ],
+  },
+  {
+    id: 'payday-stock-up',
+    heading: 'Payday stock-up',
+    cards: [
+      {title: 'Staples', query: 'staples'},
+      {title: 'Bulk rice / maize meal', query: 'rice'},
+      {title: 'Oil', query: 'sunflower oil'},
+      {title: 'Toilet paper', query: 'toilet paper'},
+    ],
+  },
+  {
+    id: 'midweek-basics',
+    heading: 'Midweek basics',
+    cards: [
+      {title: 'Bread', query: 'bread'},
+      {title: 'Milk', query: 'milk'},
+      {title: 'Eggs', query: 'eggs'},
+      {title: 'Tinned food', query: 'baked beans'},
+    ],
+  },
+];
+
+function getJohannesburgTimeParts(date: Date): {
+  month: number;
+  day: number;
+  weekday: string;
+  hour: number;
+  minute: number;
+  daysInMonth: number;
+} {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Africa/Johannesburg',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+
+  const byType = new Map(parts.map((p) => [p.type, p.value]));
+  const year = Number(byType.get('year'));
+  const month = Number(byType.get('month'));
+  const day = Number(byType.get('day'));
+  const weekday = byType.get('weekday') || 'Mon';
+  const rawHour = Number(byType.get('hour'));
+  const hour = rawHour === 24 ? 0 : rawHour;
+  const minute = Number(byType.get('minute'));
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+  return {month, day, weekday, hour, minute, daysInMonth};
+}
+
+export function getActiveRows(date: Date): SeasonalRowConfig[] {
+  const {month, day, weekday, hour, minute, daysInMonth} =
+    getJohannesburgTimeParts(date);
+  const beforeSundayCutoff =
+    weekday === 'Sun' && (hour < 18 || (hour === 18 && minute === 0));
+
+  const isWeekendBraai =
+    (weekday === 'Thu' && hour >= 12) ||
+    weekday === 'Fri' ||
+    weekday === 'Sat' ||
+    beforeSundayCutoff;
+
+  const isWeekendDrinks =
+    (weekday === 'Fri' && hour >= 12) ||
+    weekday === 'Sat' ||
+    beforeSundayCutoff;
+
+  const isFestiveSeason = (month === 11 && day >= 15) || month === 12;
+
+  const isPaydayWindow =
+    (day >= 25 && day <= 28) || day >= daysInMonth - 2;
+
+  const active: SeasonalRowConfig[] = [];
+
+  for (const row of SEASONAL_ROWS) {
+    if (row.id === 'weekend-braai' && isWeekendBraai) active.push(row);
+    else if (row.id === 'weekend-drinks' && isWeekendDrinks) active.push(row);
+    else if (row.id === 'festive-season' && isFestiveSeason) active.push(row);
+    else if (row.id === 'payday-stock-up' && isPaydayWindow) active.push(row);
+    else if (row.id === 'midweek-basics' && active.length === 0) {
+      active.push(row);
+    }
+  }
+
+  return active;
+}
+
 interface SpecialsViewProps {
   language: LanguageCode;
   catalogue: IndexedProduct[];
@@ -29,6 +230,7 @@ interface SpecialsViewProps {
   onToggleOrder: (id: string) => void;
   onToggleWatch: (product: IndexedProduct) => void;
   onOpenProduct: (id: string) => void;
+  onQuickItemShortcut: (query: string) => void;
 }
 
 const PAGE_SIZE = 48;
@@ -42,6 +244,7 @@ export function SpecialsView({
   onToggleOrder,
   onToggleWatch,
   onOpenProduct,
+  onQuickItemShortcut,
 }: SpecialsViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<CategoryKey>('all');
@@ -49,7 +252,10 @@ export function SpecialsView({
   const [sortBy, setSortBy] = useState<SortOption>('p-asc');
   const [combosOnly, setCombosOnly] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
+  const [confirmed18Plus, setConfirmed18Plus] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+
+  const activeSeasonalRows = useMemo(() => getActiveRows(new Date()), []);
 
   const watchedQueries = useMemo(
     () => watchedItems.map((w) => w.query.toLowerCase()),
@@ -115,6 +321,148 @@ export function SpecialsView({
 
   return (
     <div className="space-y-4">
+      {/* Store specials horizontal snap row */}
+      <section aria-labelledby="store-specials-heading" className="space-y-2.5">
+        <div className="flex items-center justify-between px-1">
+          <h2
+            id="store-specials-heading"
+            className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2"
+          >
+            <Store
+              className="h-4 w-4 text-orange-700 dark:text-orange-300"
+              aria-hidden="true"
+            />
+            <span>Store specials</span>
+          </h2>
+          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+            Official flyers
+          </span>
+        </div>
+        <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 scrollbar-none pb-1">
+          {CATALOGUES.map((cat) => (
+            <a
+              key={cat.store}
+              href={cat.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="snap-start shrink-0 min-w-[70%] sm:min-w-[260px] md:min-w-[280px] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 hover:border-orange-500 dark:hover:border-orange-500 transition-colors flex flex-col justify-between"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    aria-hidden="true"
+                    className="h-8 w-1.5 shrink-0 rounded-full"
+                    style={{backgroundColor: cat.color}}
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                      {cat.store}
+                    </p>
+                    <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                      {cat.title}
+                    </p>
+                  </div>
+                </div>
+                <ExternalLink
+                  className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300"
+                  aria-hidden="true"
+                />
+              </div>
+              <div className="mt-3 flex items-center justify-between text-xs font-semibold text-orange-700 dark:text-orange-300">
+                <span>Browse website</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      {/* Right now seasonal snap row */}
+      <section aria-labelledby="right-now-heading" className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2 px-1">
+          <h2
+            id="right-now-heading"
+            className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2"
+          >
+            <Clock
+              className="h-4 w-4 text-orange-700 dark:text-orange-300"
+              aria-hidden="true"
+            />
+            <span>Right now</span>
+          </h2>
+          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">
+            {activeSeasonalRows.map((r) => r.heading).join(' · ')}
+          </span>
+        </div>
+
+        <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 scrollbar-none pb-1">
+          {activeSeasonalRows.map((row) => {
+            if (row.requires18Plus && !confirmed18Plus) {
+              return (
+                <button
+                  key={`${row.id}-gate`}
+                  type="button"
+                  onClick={() => setConfirmed18Plus(true)}
+                  className="snap-start shrink-0 min-w-[70%] sm:min-w-[260px] rounded-2xl border border-orange-200 dark:border-orange-900/60 bg-orange-50/70 dark:bg-orange-950/30 p-4 text-left hover:border-orange-500 transition-colors flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-orange-700 dark:text-orange-300">
+                        {row.heading}
+                      </span>
+                      <ShieldCheck
+                        className="h-4 w-4 text-orange-700 dark:text-orange-300"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <p className="mt-1 text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                      Show weekend drinks
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-zinc-600 dark:text-zinc-400">
+                      18+ only. Please drink responsibly.
+                    </p>
+                  </div>
+                  <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-orange-700 dark:text-orange-300">
+                    <span>Tap to confirm I&apos;m 18+</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </button>
+              );
+            }
+
+            return row.cards.map((card) => (
+              <button
+                key={`${row.id}-${card.title}`}
+                type="button"
+                onClick={() => onQuickItemShortcut(card.query)}
+                className="snap-start shrink-0 min-w-[70%] sm:min-w-[220px] md:min-w-[240px] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 text-left hover:border-orange-500 dark:hover:border-orange-500 transition-colors flex flex-col justify-between"
+              >
+                <div>
+                  <span className="text-[11px] font-bold text-orange-700 dark:text-orange-300">
+                    {row.heading}
+                  </span>
+                  <p className="mt-1 text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                    {card.title}
+                  </p>
+                  {card.sublabel && (
+                    <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {card.sublabel}
+                    </p>
+                  )}
+                </div>
+                <div className="mt-3 flex items-center justify-between text-xs font-semibold text-orange-700 dark:text-orange-300">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Cheapest price</span>
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </div>
+              </button>
+            ));
+          })}
+        </div>
+      </section>
+
       <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
@@ -137,7 +485,7 @@ export function SpecialsView({
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
               aria-label="Sort specials"
-              className="min-h-[44px] rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:border-orange-600 focus:outline-none"
+              className="min-h-[44px] min-w-0 flex-1 sm:flex-initial rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:border-orange-600 focus:outline-none"
             >
               <option value="p-asc">Price: Low to High</option>
               <option value="p-desc">Price: High to Low</option>
@@ -149,7 +497,7 @@ export function SpecialsView({
             <button
               type="button"
               onClick={() => setCombosOnly((v) => !v)}
-              className={`min-h-[44px] rounded-xl border px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] shrink-0 rounded-xl border px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                 combosOnly
                   ? 'border-emerald-700 bg-emerald-700 text-white'
                   : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800'
@@ -165,7 +513,7 @@ export function SpecialsView({
           <button
             type="button"
             onClick={() => setSelectedShop('all')}
-            className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`min-h-[36px] rounded-lg px-2.5 sm:px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
               selectedShop === 'all'
                 ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
                 : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
@@ -178,7 +526,7 @@ export function SpecialsView({
               key={shop.key}
               type="button"
               onClick={() => setSelectedShop(shop.key)}
-              className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`min-h-[36px] rounded-lg px-2.5 sm:px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                 selectedShop === shop.key
                   ? 'bg-orange-700 text-white'
                   : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
@@ -191,7 +539,7 @@ export function SpecialsView({
             <span
               key={cs.key}
               title={`${cs.label} specials integration is coming soon`}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-dashed border-zinc-200 dark:border-zinc-700 px-3 text-xs text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-dashed border-zinc-200 dark:border-zinc-700 px-2.5 sm:px-3 text-xs text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
             >
               <span>{cs.label}</span>
               <span className="text-[11px] font-semibold text-orange-700 dark:text-orange-300">
@@ -270,7 +618,7 @@ export function SpecialsView({
             return (
               <article
                 key={item.id}
-                className={`flex flex-col justify-between rounded-2xl border p-3.5 transition-colors ${
+                className={`flex flex-col justify-between overflow-hidden rounded-2xl border p-3 sm:p-3.5 transition-colors ${
                   inOrder
                     ? 'border-emerald-600 bg-emerald-50/40 dark:bg-emerald-950/20'
                     : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700'
@@ -317,11 +665,11 @@ export function SpecialsView({
                   </p>
                 </div>
 
-                <div className="mt-3 flex items-center gap-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                <div className="mt-3 flex items-center gap-1 sm:gap-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800">
                   <button
                     type="button"
                     onClick={() => onToggleOrder(item.id)}
-                    className={`flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition-colors ${
+                    className={`flex min-h-[40px] min-w-0 flex-1 items-center justify-center gap-1 rounded-xl px-2 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
                       inOrder
                         ? 'bg-emerald-700 text-white hover:bg-emerald-800'
                         : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200'
@@ -329,12 +677,12 @@ export function SpecialsView({
                   >
                     {inOrder ? (
                       <>
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>In order ({qty})</span>
+                        <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Added ({qty})</span>
                       </>
                     ) : (
                       <>
-                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>Add</span>
                       </>
                     )}
@@ -348,7 +696,7 @@ export function SpecialsView({
                         : `Watch ${item.name} for specials`
                     }
                     title={watched ? 'Watching price' : 'Watch for specials'}
-                    className={`flex min-h-[42px] min-w-[38px] items-center justify-center rounded-xl border transition-colors ${
+                    className={`flex min-h-[40px] w-9 sm:w-10 shrink-0 items-center justify-center rounded-xl border transition-colors ${
                       watched
                         ? 'border-orange-300 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300'
                         : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
@@ -365,7 +713,7 @@ export function SpecialsView({
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`Open ${item.name} at retailer`}
-                    className="flex min-h-[42px] min-w-[38px] items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    className="flex min-h-[40px] w-9 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   >
                     <ExternalLink className="h-4 w-4" />
                   </a>

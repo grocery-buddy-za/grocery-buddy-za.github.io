@@ -1,0 +1,1320 @@
+{
+  "store": "pnp",
+  "catalogue": {
+    "name": "pnp.co.za - On Promotion (PDF 7, Pages 11-14)",
+    "valid_from": null,
+    "valid_to": null,
+    "source_page": null
+  },
+  "items": [
+    {
+      "id": "pnp-youthful-living-vitapro-pure-orange-collagen",
+      "name": "Youthful Living Vitapro Pure Orange Collagen...",
+      "brand": "Youthful Living",
+      "size_text": null,
+      "price": 424.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 30%", "qty": 1, "deal_total": 297.49, "each_price": 297.49, "percent_off": 30, "save_amount": 127.50, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 297.49,
+      "saving_per_item": 127.50,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-home-story-sage-bowl-12cm",
+      "name": "Home Story Sage Bowl",
+      "brand": "Home Story",
+      "size_text": "12cm",
+      "price": 24.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R19.99", "qty": 1, "deal_total": 19.99, "each_price": 19.99, "percent_off": null, "save_amount": 5.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 19.99,
+      "saving_per_item": 5.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-home-story-two-tone-vacuum-flask-450ml",
+      "name": "Home Story Two Tone Vacuum Flask",
+      "brand": "Home Story",
+      "size_text": "450ml",
+      "price": 89.99,
+      "was_price": 119.99,
+      "unit_price": null,
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R89.99 (was R119.99)", "qty": 1, "deal_total": 89.99, "each_price": 89.99, "percent_off": null, "save_amount": 30.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 89.99,
+      "saving_per_item": 30.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-home-stainless-steel-two-tone-double-walled",
+      "name": "Home Stainless Steel Two Tone Double Walled...",
+      "brand": "Home",
+      "size_text": null,
+      "price": 229.99,
+      "was_price": 299.99,
+      "unit_price": null,
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R229.99 (was R299.99)", "qty": 1, "deal_total": 229.99, "each_price": 229.99, "percent_off": null, "save_amount": 70.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 229.99,
+      "saving_per_item": 70.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-home-story-stainless-steel-vacuum-flask-12l",
+      "name": "Home Story Stainless Steel Vacuum Flask",
+      "brand": "Home Story",
+      "size_text": "1.2L",
+      "price": 169.99,
+      "was_price": 199.99,
+      "unit_price": null,
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R169.99 (was R199.99)", "qty": 1, "deal_total": 169.99, "each_price": 169.99, "percent_off": null, "save_amount": 30.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 169.99,
+      "saving_per_item": 30.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-the-glenlivet-15-year-old-single-malt-whisky-750m",
+      "name": "The Glenlivet 15 Year Old Single Malt Whisky 750m...",
+      "brand": "The Glenlivet",
+      "size_text": "750ml",
+      "price": 1149.99,
+      "was_price": null,
+      "unit_price": { "value": 1533.32, "per": "L" },
+      "deals": [
+        { "type": "multibuy", "text_raw": "Collectaboks: Buy 1 For R1...", "qty": null, "deal_total": null, "each_price": null, "percent_off": null, "save_amount": null, "combo_id": null, "programme": "Collectaboks", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": true }
+      ],
+      "effective_price": 1149.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name and Collectaboks promo text truncated"
+    },
+    {
+      "id": "pnp-earth-and-co-sos-tangram-pineapple-and-mango-fruit",
+      "name": "Earth & Co S.O.S. Tangram Pineapple & Mango Fruit...",
+      "brand": "Earth & Co",
+      "size_text": null,
+      "price": 19.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 17.99, "each_price": 17.99, "percent_off": 10, "save_amount": 2.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 17.99,
+      "saving_per_item": 2.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-donkiesbaai-steen-750ml",
+      "name": "Donkiesbaai Steen",
+      "brand": "Donkiesbaai",
+      "size_text": "750ml",
+      "price": 369.99,
+      "was_price": null,
+      "unit_price": { "value": 493.32, "per": "L" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R349.99", "qty": 1, "deal_total": 349.99, "each_price": 349.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 349.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-donkiesbaai-suiderkruis-750ml",
+      "name": "Donkiesbaai Suiderkruis",
+      "brand": "Donkiesbaai",
+      "size_text": "750ml",
+      "price": 369.99,
+      "was_price": null,
+      "unit_price": { "value": 493.32, "per": "L" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R349.99", "qty": 1, "deal_total": 349.99, "each_price": 349.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 349.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-ooozy-squeezy-butter",
+      "name": "Ooozy Squeezy Butter",
+      "brand": "Ooozy",
+      "size_text": null,
+      "price": 79.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R69.99", "qty": 1, "deal_total": 69.99, "each_price": 69.99, "percent_off": null, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 69.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-home-assorted-coffee-mug-with-rope-420ml",
+      "name": "Home Assorted Coffee Mug With Rope",
+      "brand": "Home",
+      "size_text": "420ml",
+      "price": 79.99,
+      "was_price": 99.99,
+      "unit_price": null,
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R79.99 (was R99.99)", "qty": 1, "deal_total": 79.99, "each_price": 79.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 79.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-frozen-whole-strawberries-500g",
+      "name": "PnP Frozen Whole Strawberries",
+      "brand": "PnP",
+      "size_text": "500g",
+      "price": 55.99,
+      "was_price": null,
+      "unit_price": { "value": 111.98, "per": "kg" },
+      "deals": [
+        { "type": "multibuy", "text_raw": "2 For R100.00", "qty": 2, "deal_total": 100.00, "each_price": 50.00, "percent_off": null, "save_amount": 11.98, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 50.00,
+      "saving_per_item": 5.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-santas-village-wire-reindeer-20cm",
+      "name": "Santa's Village Wire Reindeer",
+      "brand": "Santa's Village",
+      "size_text": "20cm",
+      "price": 99.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R99.99", "qty": 1, "deal_total": 99.99, "each_price": 99.99, "percent_off": null, "save_amount": 0.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 99.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-fruits-of-the-earth-smokehouse-bbq-churr",
+      "name": "Fruits Of The Earth Smokehouse BBQ Churr...",
+      "brand": "Fruits Of The Earth",
+      "size_text": null,
+      "price": 44.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R39.99", "qty": 1, "deal_total": 39.99, "each_price": 39.99, "percent_off": null, "save_amount": 5.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 39.99,
+      "saving_per_item": 5.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-lindt-teddy-flatback-creamy-hazelnut-837g",
+      "name": "Lindt Teddy Flatback Creamy Hazelnut",
+      "brand": "Lindt",
+      "size_text": "83.7g",
+      "price": 149.99,
+      "was_price": null,
+      "unit_price": { "value": 179.20, "per": "100g" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R114.99", "qty": 1, "deal_total": 114.99, "each_price": 114.99, "percent_off": null, "save_amount": 35.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 114.99,
+      "saving_per_item": 35.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-donkiesbaai-grenache-noir-750ml",
+      "name": "Donkiesbaai Grenache Noir",
+      "brand": "Donkiesbaai",
+      "size_text": "750ml",
+      "price": 369.99,
+      "was_price": null,
+      "unit_price": { "value": 493.32, "per": "L" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R349.99", "qty": 1, "deal_total": 349.99, "each_price": 349.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 349.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-lindt-teddy-crisp-milk-ball-bag-120g",
+      "name": "Lindt Teddy Crisp Milk Ball Bag",
+      "brand": "Lindt",
+      "size_text": "120g",
+      "price": 149.99,
+      "was_price": null,
+      "unit_price": { "value": 124.99, "per": "100g" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R114.99", "qty": 1, "deal_total": 114.99, "each_price": 114.99, "percent_off": null, "save_amount": 35.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 114.99,
+      "saving_per_item": 35.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-earth-and-co-sos-tangram-sour-apple-20g",
+      "name": "Earth & Co Sos Tangram Sour Apple",
+      "brand": "Earth & Co",
+      "size_text": "20g",
+      "price": 19.99,
+      "was_price": null,
+      "unit_price": { "value": 99.95, "per": "100g" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 17.99, "each_price": 17.99, "percent_off": 10, "save_amount": 2.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 17.99,
+      "saving_per_item": 2.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-nivea-men-anti-age-spf-30-hyaluron-moisturiser-50ml",
+      "name": "Nivea Men Anti Age SPF 30 Hyaluron Moisturiser",
+      "brand": "Nivea Men",
+      "size_text": "50ml",
+      "price": 259.99,
+      "was_price": null,
+      "unit_price": { "value": 519.98, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "save 30%", "qty": 1, "deal_total": 181.99, "each_price": 181.99, "percent_off": 30, "save_amount": 78.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 181.99,
+      "saving_per_item": 78.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-cadbury-dairy-milk-pistachio-chocolate-145g",
+      "name": "Cadbury Dairy Milk Pistachio Chocolate",
+      "brand": "Cadbury",
+      "size_text": "145g",
+      "price": 119.99,
+      "was_price": null,
+      "unit_price": { "value": 82.75, "per": "100g" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R109.99", "qty": 1, "deal_total": 109.99, "each_price": 109.99, "percent_off": null, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 109.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-nivea-men-hyaluron-anti-age-serum-30ml",
+      "name": "Nivea Men Hyaluron Anti Age Serum",
+      "brand": "Nivea Men",
+      "size_text": "30ml",
+      "price": 299.99,
+      "was_price": null,
+      "unit_price": { "value": 999.97, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "save 30%", "qty": 1, "deal_total": 209.99, "each_price": 209.99, "percent_off": 30, "save_amount": 90.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 209.99,
+      "saving_per_item": 90.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-safari-apricot-fruit-roll-80g",
+      "name": "Safari Apricot Fruit Roll",
+      "brand": "Safari",
+      "size_text": "80g",
+      "price": 29.99,
+      "was_price": null,
+      "unit_price": { "value": 37.49, "per": "100g" },
+      "deals": [
+        { "type": "multibuy", "text_raw": "2 For R45.00", "qty": 2, "deal_total": 45.00, "each_price": 22.50, "percent_off": null, "save_amount": 14.98, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 22.50,
+      "saving_per_item": 7.49,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-sanex-dermo-men-sensitive-deod-roll-on",
+      "name": "Sanex Dermo Men Sensitive Deod Roll On...",
+      "brand": "Sanex",
+      "size_text": null,
+      "price": 39.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R21.99", "qty": 1, "deal_total": 21.99, "each_price": 21.99, "percent_off": null, "save_amount": 18.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 21.99,
+      "saving_per_item": 18.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-dove-men-antiperspirant-cool-fresh-roll-on-50ml",
+      "name": "Dove Men Antiperspirant Cool Fresh Roll On",
+      "brand": "Dove Men",
+      "size_text": "50ml",
+      "price": 36.99,
+      "was_price": null,
+      "unit_price": { "value": 73.98, "per": "100ml" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R36.99", "qty": 1, "deal_total": 36.99, "each_price": 36.99, "percent_off": null, "save_amount": 0.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 36.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-status-roll-on-fierce-spirit-50ml",
+      "name": "Status Roll On Fierce Spirit",
+      "brand": "Status",
+      "size_text": "50ml",
+      "price": 24.99,
+      "was_price": null,
+      "unit_price": { "value": 49.98, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 22.49, "each_price": 22.49, "percent_off": 10, "save_amount": 2.50, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 22.49,
+      "saving_per_item": 2.50,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-status-roll-on-strong-legend-50ml",
+      "name": "Status Roll On Strong Legend",
+      "brand": "Status",
+      "size_text": "50ml",
+      "price": 24.99,
+      "was_price": null,
+      "unit_price": { "value": 49.98, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 22.49, "each_price": 22.49, "percent_off": 10, "save_amount": 2.50, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 22.49,
+      "saving_per_item": 2.50,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-body-sure-men-exhilriate-roll-on-50ml",
+      "name": "Body Sure Men Exhilriate Roll On",
+      "brand": "Body Sure",
+      "size_text": "50ml",
+      "price": 17.99,
+      "was_price": null,
+      "unit_price": { "value": 35.98, "per": "100ml" },
+      "deals": [
+        { "type": "multibuy", "text_raw": "4 For R48.00", "qty": 4, "deal_total": 48.00, "each_price": 12.00, "percent_off": null, "save_amount": 23.96, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 12.00,
+      "saving_per_item": 5.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-sanex-roll-on-men-active-50ml",
+      "name": "Sanex Roll On Men Active",
+      "brand": "Sanex",
+      "size_text": "50ml",
+      "price": 39.99,
+      "was_price": null,
+      "unit_price": { "value": 79.98, "per": "100ml" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R21.99", "qty": 1, "deal_total": 21.99, "each_price": 21.99, "percent_off": null, "save_amount": 18.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 21.99,
+      "saving_per_item": 18.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-terbodore-coffee-hazelnut-capsules-10-pack",
+      "name": "Terbodore Coffee Hazelnut Capsules 10 Pack",
+      "brand": "Terbodore",
+      "size_text": "10 Pack",
+      "price": 109.99,
+      "was_price": null,
+      "unit_price": { "value": 11.00, "per": "each" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R89.99", "qty": 1, "deal_total": 89.99, "each_price": 89.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 89.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-terbodore-french-vanilla-capsules-10-pack",
+      "name": "Terbodore French Vanilla Capsules 10 Pack",
+      "brand": "Terbodore",
+      "size_text": "10 Pack",
+      "price": 109.99,
+      "was_price": null,
+      "unit_price": { "value": 11.00, "per": "each" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R89.99", "qty": 1, "deal_total": 89.99, "each_price": 89.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 89.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-body-sure-men-charcoal-roll-on-activate-50ml",
+      "name": "Body Sure Men Charcoal Roll On Activate",
+      "brand": "Body Sure",
+      "size_text": "50ml",
+      "price": 17.99,
+      "was_price": null,
+      "unit_price": { "value": 35.98, "per": "100ml" },
+      "deals": [
+        { "type": "multibuy", "text_raw": "4 For R48.00", "qty": 4, "deal_total": 48.00, "each_price": 12.00, "percent_off": null, "save_amount": 23.96, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 12.00,
+      "saving_per_item": 5.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-body-sure-men-musk-roll-on-50ml",
+      "name": "Body Sure Men Musk Roll On",
+      "brand": "Body Sure",
+      "size_text": "50ml",
+      "price": 17.99,
+      "was_price": null,
+      "unit_price": { "value": 35.98, "per": "100ml" },
+      "deals": [
+        { "type": "multibuy", "text_raw": "4 For R48.00", "qty": 4, "deal_total": 48.00, "each_price": 12.00, "percent_off": null, "save_amount": 23.96, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 12.00,
+      "saving_per_item": 5.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-dove-men-care-extra-fresh-antiperspirant-roll",
+      "name": "Dove Men + Care Extra Fresh Antiperspirant Roll...",
+      "brand": "Dove Men",
+      "size_text": null,
+      "price": 36.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R36.99", "qty": 1, "deal_total": 36.99, "each_price": 36.99, "percent_off": null, "save_amount": 0.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 36.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-status-roll-on-pure-endurance-50ml",
+      "name": "Status Roll On Pure Endurance",
+      "brand": "Status",
+      "size_text": "50ml",
+      "price": 24.99,
+      "was_price": null,
+      "unit_price": { "value": 49.98, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 22.49, "each_price": 22.49, "percent_off": 10, "save_amount": 2.50, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 22.49,
+      "saving_per_item": 2.50,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-status-roll-on-deo-spiced-musk-50ml",
+      "name": "Status Roll On Deo Spiced Musk",
+      "brand": "Status",
+      "size_text": "50ml",
+      "price": 24.99,
+      "was_price": null,
+      "unit_price": { "value": 49.98, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 22.49, "each_price": 22.49, "percent_off": 10, "save_amount": 2.50, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 22.49,
+      "saving_per_item": 2.50,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-status-roll-on-rich-ebony-50ml",
+      "name": "Status Roll On Rich Ebony",
+      "brand": "Status",
+      "size_text": "50ml",
+      "price": 24.99,
+      "was_price": null,
+      "unit_price": { "value": 49.98, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 22.49, "each_price": 22.49, "percent_off": 10, "save_amount": 2.50, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 22.49,
+      "saving_per_item": 2.50,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-terbodore-coffee-roasters-salted-caramel",
+      "name": "Terbodore Coffee Roasters Salted Caramel...",
+      "brand": "Terbodore",
+      "size_text": null,
+      "price": 109.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R89.99", "qty": 1, "deal_total": 89.99, "each_price": 89.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 89.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-sanex-roll-on-men-dermo-invisible-50ml",
+      "name": "Sanex Roll On Men Dermo Invisible",
+      "brand": "Sanex",
+      "size_text": "50ml",
+      "price": 39.99,
+      "was_price": null,
+      "unit_price": { "value": 79.98, "per": "100ml" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R21.99", "qty": 1, "deal_total": 21.99, "each_price": 21.99, "percent_off": null, "save_amount": 18.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 21.99,
+      "saving_per_item": 18.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-the-roastery-espresso-coffee-capsules-52g",
+      "name": "The Roastery Espresso Coffee Capsules",
+      "brand": "The Roastery",
+      "size_text": "52g",
+      "price": 59.99,
+      "was_price": null,
+      "unit_price": { "value": 115.37, "per": "100g" },
+      "deals": [
+        { "type": "multibuy", "text_raw": "2 For R110.00", "qty": 2, "deal_total": 110.00, "each_price": 55.00, "percent_off": null, "save_amount": 9.98, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 55.00,
+      "saving_per_item": 4.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-the-roastery-lungo-coffee-capsules-52g",
+      "name": "The Roastery Lungo Coffee Capsules",
+      "brand": "The Roastery",
+      "size_text": "52g",
+      "price": 59.99,
+      "was_price": null,
+      "unit_price": { "value": 115.37, "per": "100g" },
+      "deals": [
+        { "type": "multibuy", "text_raw": "2 For R110.00", "qty": 2, "deal_total": 110.00, "each_price": 55.00, "percent_off": null, "save_amount": 9.98, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 55.00,
+      "saving_per_item": 4.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-the-roastery-ristretto-coffee-capsules-52g",
+      "name": "The Roastery Ristretto Coffee Capsules",
+      "brand": "The Roastery",
+      "size_text": "52g",
+      "price": 59.99,
+      "was_price": null,
+      "unit_price": { "value": 115.37, "per": "100g" },
+      "deals": [
+        { "type": "multibuy", "text_raw": "2 For R110.00", "qty": 2, "deal_total": 110.00, "each_price": 55.00, "percent_off": null, "save_amount": 9.98, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 55.00,
+      "saving_per_item": 4.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-dove-men-care-clean-comfort-antiperspirant",
+      "name": "Dove Men + Care Clean Comfort Antiperspirant...",
+      "brand": "Dove Men",
+      "size_text": null,
+      "price": 36.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R36.99", "qty": 1, "deal_total": 36.99, "each_price": 36.99, "percent_off": null, "save_amount": 0.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 36.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-dove-men-care-invisible-dry-antiperspirant-roll-o",
+      "name": "Dove Men + Care Invisible Dry Antiperspirant Roll O...",
+      "brand": "Dove Men",
+      "size_text": null,
+      "price": 36.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R36.99", "qty": 1, "deal_total": 36.99, "each_price": 36.99, "percent_off": null, "save_amount": 0.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 36.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-lor-espresso-breakfast-collection-coffee-capsul",
+      "name": "L'Or Espresso Breakfast Collection Coffee Capsul...",
+      "brand": "L'OR",
+      "size_text": null,
+      "price": 299.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "Coffee Club: R249.99", "qty": 1, "deal_total": 249.99, "each_price": 249.99, "percent_off": null, "save_amount": 50.00, "combo_id": null, "programme": "Coffee Club", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 249.99,
+      "saving_per_item": 50.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": true,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-nescafe-dolce-gusto-coffee-cafe-au-lait-16",
+      "name": "Nescafe Dolce Gusto Coffee Cafe Au Lait 16",
+      "brand": "Nescafe Dolce Gusto",
+      "size_text": "16 Pack",
+      "price": 189.99,
+      "was_price": null,
+      "unit_price": { "value": 11.87, "per": "each" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R169.99", "qty": 1, "deal_total": 169.99, "each_price": 169.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 169.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-dove-lime-and-sage-anti-perspirant-roll-on-50ml",
+      "name": "Dove Lime & Sage Anti-Perspirant Roll-On",
+      "brand": "Dove",
+      "size_text": "50ml",
+      "price": 36.99,
+      "was_price": null,
+      "unit_price": { "value": 73.98, "per": "100ml" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R36.99", "qty": 1, "deal_total": 36.99, "each_price": 36.99, "percent_off": null, "save_amount": 0.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 36.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-dove-invisible-fresh-antiperspirant-roll-on-50ml",
+      "name": "Dove Invisible Fresh Aint-Perspirant Roll-On",
+      "brand": "Dove",
+      "size_text": "50ml",
+      "price": 36.99,
+      "was_price": null,
+      "unit_price": { "value": 73.98, "per": "100ml" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R36.99", "qty": 1, "deal_total": 36.99, "each_price": 36.99, "percent_off": null, "save_amount": 0.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 36.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-status-roll-on-aztec-jade-50ml",
+      "name": "Status Roll On Aztec Jade",
+      "brand": "Status",
+      "size_text": "50ml",
+      "price": 24.99,
+      "was_price": null,
+      "unit_price": { "value": 49.98, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 22.49, "each_price": 22.49, "percent_off": 10, "save_amount": 2.50, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 22.49,
+      "saving_per_item": 2.50,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-status-roll-on-wild-ivory-50ml",
+      "name": "Status Roll On Wild Ivory",
+      "brand": "Status",
+      "size_text": "50ml",
+      "price": 24.99,
+      "was_price": null,
+      "unit_price": { "value": 49.98, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 22.49, "each_price": 22.49, "percent_off": 10, "save_amount": 2.50, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 22.49,
+      "saving_per_item": 2.50,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-old-spice-wolfthorn-deodorant-stick-50ml",
+      "name": "Old Spice Wolfthorn Deodorant Stick",
+      "brand": "Old Spice",
+      "size_text": "50ml",
+      "price": 99.99,
+      "was_price": null,
+      "unit_price": { "value": 199.98, "per": "100ml" },
+      "deals": [
+        { "type": "combo", "text_raw": "Combo For R99.99", "qty": null, "deal_total": 99.99, "each_price": null, "percent_off": null, "save_amount": null, "combo_id": "pnp-combo-99.99-null", "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 99.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-status-roll-on-respect-50ml",
+      "name": "Status Roll On Respect",
+      "brand": "Status",
+      "size_text": "50ml",
+      "price": 24.99,
+      "was_price": null,
+      "unit_price": { "value": 49.98, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 22.49, "each_price": 22.49, "percent_off": 10, "save_amount": 2.50, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 22.49,
+      "saving_per_item": 2.50,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-old-spice-epic-legend-scent-of-bourbon-vanilla",
+      "name": "Old Spice Epic Legend Scent Of Bourbon Vanilla...",
+      "brand": "Old Spice",
+      "size_text": null,
+      "price": 99.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "combo", "text_raw": "Combo For R99.99", "qty": null, "deal_total": 99.99, "each_price": null, "percent_off": null, "save_amount": null, "combo_id": "pnp-combo-99.99-null", "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 99.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-old-spice-nightpanther-scent-of-citrus-vanilla",
+      "name": "Old Spice Nightpanther Scent Of Citrus Vanilla...",
+      "brand": "Old Spice",
+      "size_text": null,
+      "price": 99.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "combo", "text_raw": "Combo For R99.99", "qty": null, "deal_total": 99.99, "each_price": null, "percent_off": null, "save_amount": null, "combo_id": "pnp-combo-99.99-null", "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 99.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-nivea-men-derma-control-defend-roll-on-50ml",
+      "name": "Nivea Men Derma Control Defend Roll On",
+      "brand": "Nivea Men",
+      "size_text": "50ml",
+      "price": 34.99,
+      "was_price": null,
+      "unit_price": { "value": 69.98, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "save 40%", "qty": 1, "deal_total": 20.99, "each_price": 20.99, "percent_off": 40, "save_amount": 14.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 20.99,
+      "saving_per_item": 14.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-nescafe-dolce-gusto-cappuccino-16-pack",
+      "name": "Nescafe Dolce Gusto Cappuccino 16 Pack",
+      "brand": "Nescafe Dolce Gusto",
+      "size_text": "16 Pack",
+      "price": 189.99,
+      "was_price": null,
+      "unit_price": { "value": 11.87, "per": "each" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R169.99", "qty": 1, "deal_total": 169.99, "each_price": 169.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 169.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-importers-specially-balanced-espresso",
+      "name": "Importers Specially Balanced Espresso &...",
+      "brand": "Importers",
+      "size_text": null,
+      "price": 139.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "multibuy", "text_raw": "Coffee Club: 2 For R200.00", "qty": 2, "deal_total": 200.00, "each_price": 100.00, "percent_off": null, "save_amount": 79.98, "combo_id": null, "programme": "Coffee Club", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 100.00,
+      "saving_per_item": 39.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-importers-roasted-and-ground-coffee-and-milk",
+      "name": "Importers Roasted & Ground Coffee & Milk...",
+      "brand": "Importers",
+      "size_text": null,
+      "price": 139.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "multibuy", "text_raw": "Coffee Club: 2 For R200.00", "qty": 2, "deal_total": 200.00, "each_price": 100.00, "percent_off": null, "save_amount": 79.98, "combo_id": null, "programme": "Coffee Club", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 100.00,
+      "saving_per_item": 39.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-lor-favourites-collection-coffee-capsules-40-pack",
+      "name": "L'OR Favourites Collection Coffee Capsules 40 Pack",
+      "brand": "L'OR",
+      "size_text": "40 Pack",
+      "price": 299.99,
+      "was_price": null,
+      "unit_price": { "value": 7.50, "per": "each" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "Coffee Club: R249.99", "qty": 1, "deal_total": 249.99, "each_price": 249.99, "percent_off": null, "save_amount": 50.00, "combo_id": null, "programme": "Coffee Club", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 249.99,
+      "saving_per_item": 50.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": true,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-lor-intense-collection-ground-coffee-capsules",
+      "name": "L'OR Intense Collection Ground Coffee Capsules...",
+      "brand": "L'OR",
+      "size_text": null,
+      "price": 299.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "Coffee Club: R249.99", "qty": 1, "deal_total": 249.99, "each_price": 249.99, "percent_off": null, "save_amount": 50.00, "combo_id": null, "programme": "Coffee Club", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 249.99,
+      "saving_per_item": 50.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": true,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-starbucks-americano-house-blend-coffee-c",
+      "name": "Starbucks Americano House Blend Coffee C...",
+      "brand": "Starbucks",
+      "size_text": null,
+      "price": 189.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R169.99", "qty": 1, "deal_total": 169.99, "each_price": 169.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 169.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-nescafe-dolce-gusto-lungo-coffee-pods-16",
+      "name": "Nescafe Dolce Gusto Lungo Coffee Pods 16...",
+      "brand": "Nescafe Dolce Gusto",
+      "size_text": "16 Pack",
+      "price": 189.99,
+      "was_price": null,
+      "unit_price": { "value": 11.87, "per": "each" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R169.99", "qty": 1, "deal_total": 169.99, "each_price": 169.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 169.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-nescafe-dolce-gusto-espresso-intenso-coffee",
+      "name": "Nescafe Dolce Gusto Espresso Intenso Cof fee...",
+      "brand": "Nescafe Dolce Gusto",
+      "size_text": null,
+      "price": 189.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R169.99", "qty": 1, "deal_total": 169.99, "each_price": 169.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 169.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-nescafe-dolce-gusto-espresso-coffee-pods-16",
+      "name": "Nescafe Dolce Gusto Espresso Coffee Pods 16...",
+      "brand": "Nescafe Dolce Gusto",
+      "size_text": "16 Pack",
+      "price": 189.99,
+      "was_price": null,
+      "unit_price": { "value": 11.87, "per": "each" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R169.99", "qty": 1, "deal_total": 169.99, "each_price": 169.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 169.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-starbucks-espresso-roast-coffee-capsules-12-pack",
+      "name": "Starbucks Espresso Roast Coffee Capsules 12 Pack",
+      "brand": "Starbucks",
+      "size_text": "12 Pack",
+      "price": 189.99,
+      "was_price": null,
+      "unit_price": { "value": 15.83, "per": "each" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R169.99", "qty": 1, "deal_total": 169.99, "each_price": 169.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 169.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-body-sure-mens-invisible-anti-perspirant-roll-on",
+      "name": "Body Sure Mens Invisible Anti-Perspirant Roll-On...",
+      "brand": "Body Sure",
+      "size_text": null,
+      "price": 17.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "multibuy", "text_raw": "4 For R48.00", "qty": 4, "deal_total": 48.00, "each_price": 12.00, "percent_off": null, "save_amount": 23.96, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 12.00,
+      "saving_per_item": 5.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-rexona-men-fifa-energise-deodorant-spray-200ml",
+      "name": "Rexona Men Fifa Energise Deodorant Spray",
+      "brand": "Rexona",
+      "size_text": "200ml",
+      "price": 44.99,
+      "was_price": 59.99,
+      "unit_price": { "value": 22.50, "per": "100ml" },
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R44.99 (was R59.99)", "qty": 1, "deal_total": 44.99, "each_price": 44.99, "percent_off": null, "save_amount": 15.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 44.99,
+      "saving_per_item": 15.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-body-sure-mens-confident-anti-perspirant-roll-on",
+      "name": "Body Sure Mens Confident Anti-Perspirant Roll-On...",
+      "brand": "Body Sure",
+      "size_text": null,
+      "price": 17.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "multibuy", "text_raw": "4 For R48.00", "qty": 4, "deal_total": 48.00, "each_price": 12.00, "percent_off": null, "save_amount": 23.96, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 12.00,
+      "saving_per_item": 5.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-body-sure-men-even-tone-anti-perspirant-roll-on",
+      "name": "Body Sure Men Even Tone Anti-Perspirant Roll On...",
+      "brand": "Body Sure",
+      "size_text": null,
+      "price": 17.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "multibuy", "text_raw": "4 For R48.00", "qty": 4, "deal_total": 48.00, "each_price": 12.00, "percent_off": null, "save_amount": 23.96, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 12.00,
+      "saving_per_item": 5.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    }
+  ],
+  "combos": [
+    {
+      "combo_id": "pnp-combo-99.99-null",
+      "title": "Combo For R99.99",
+      "combo_total": 99.99,
+      "combo_qty": null,
+      "item_ids": [
+        "pnp-old-spice-wolfthorn-deodorant-stick-50ml",
+        "pnp-old-spice-epic-legend-scent-of-bourbon-vanilla",
+        "pnp-old-spice-nightpanther-scent-of-citrus-vanilla"
+      ],
+      "requires_card": false,
+      "valid_from": null,
+      "valid_to": null,
+      "grouping": "inferred"
+    }
+  ]
+}

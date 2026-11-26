@@ -1,0 +1,1038 @@
+{
+  "store": "pnp",
+  "catalogue": {
+    "name": "pnp.co.za - On Promotion (PDF 7, Pages 8-10)",
+    "valid_from": null,
+    "valid_to": null,
+    "source_page": null
+  },
+  "items": [
+    {
+      "id": "pnp-hendricks-another-gin-750ml",
+      "name": "Hendrick's Another Gin",
+      "brand": "Hendrick's",
+      "size_text": "750ml",
+      "price": 499.99,
+      "was_price": null,
+      "unit_price": { "value": 666.65, "per": "L" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R459.99", "qty": 1, "deal_total": 459.99, "each_price": 459.99, "percent_off": null, "save_amount": 40.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 459.99,
+      "saving_per_item": 40.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-slow-mag-strawberry-flavour-magnesium-fizzi",
+      "name": "Slow Mag Strawberry Flavour Magnesium Fizzi...",
+      "brand": "Slow Mag",
+      "size_text": null,
+      "price": 359.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "buy_x_get_y", "text_raw": "Buy 3, Pay For 2", "qty": 3, "deal_total": 719.98, "each_price": 239.99, "percent_off": null, "save_amount": 359.99, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 239.99,
+      "saving_per_item": 120.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-vital-wasabi-and-ginger-soy-sauce-250ml",
+      "name": "Vital Wasabi & Ginger Soy Sauce",
+      "brand": "Vital",
+      "size_text": "250ml",
+      "price": 74.99,
+      "was_price": null,
+      "unit_price": { "value": 30.00, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 30%", "qty": 1, "deal_total": 52.49, "each_price": 52.49, "percent_off": 30, "save_amount": 22.50, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 52.49,
+      "saving_per_item": 22.50,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-body-fit-unflavoured-pure-l-glutamine-150g",
+      "name": "Body Fit Unflavoured Pure L-Glutamine",
+      "brand": "Body Fit",
+      "size_text": "150g",
+      "price": 179.99,
+      "was_price": null,
+      "unit_price": { "value": 119.99, "per": "100g" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 30%", "qty": 1, "deal_total": 125.99, "each_price": 125.99, "percent_off": 30, "save_amount": 54.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 125.99,
+      "saving_per_item": 54.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-venus-comfort-glide-sensitive-cartridge-4-pack",
+      "name": "Venus Comfort Glide Sensitive Cartridge 4 Pack",
+      "brand": "Gillette Venus",
+      "size_text": "4 Pack",
+      "price": 539.99,
+      "was_price": null,
+      "unit_price": { "value": 135.00, "per": "each" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "save 30%", "qty": 1, "deal_total": 377.99, "each_price": 377.99, "percent_off": 30, "save_amount": 162.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 377.99,
+      "saving_per_item": 162.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-creative-medium-assortment-entry-value",
+      "name": "Creative Medium Assortment Entry Value...",
+      "brand": "Creative",
+      "size_text": "Medium",
+      "price": 19.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R19.99", "qty": 1, "deal_total": 19.99, "each_price": 19.99, "percent_off": null, "save_amount": 0.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 19.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-mr-juice-grapefruit-100-fruit-juice-blend-12l",
+      "name": "Mr Juice Grapefruit 100% Fruit Juice Blend",
+      "brand": "Mr Juice",
+      "size_text": "1.2L",
+      "price": 42.99,
+      "was_price": null,
+      "unit_price": { "value": 35.83, "per": "L" },
+      "deals": [
+        { "type": "multibuy", "text_raw": "2 For R70.00", "qty": 2, "deal_total": 70.00, "each_price": 35.00, "percent_off": null, "save_amount": 15.98, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 35.00,
+      "saving_per_item": 7.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-acs-eye-wash-100ml",
+      "name": "ACS Eye Wash",
+      "brand": "ACS",
+      "size_text": "100ml",
+      "price": 105.99,
+      "was_price": null,
+      "unit_price": { "value": 105.99, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 30%", "qty": 1, "deal_total": 74.19, "each_price": 74.19, "percent_off": 30, "save_amount": 31.80, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 74.19,
+      "saving_per_item": 31.80,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-body-sure-cotton-pleats-80g",
+      "name": "Body Sure Cotton Pleats",
+      "brand": "Body Sure",
+      "size_text": "80g",
+      "price": 43.99,
+      "was_price": null,
+      "unit_price": { "value": 54.99, "per": "100g" },
+      "deals": [
+        { "type": "buy_x_get_y", "text_raw": "Buy 3, Pay For 2", "qty": 3, "deal_total": 87.98, "each_price": 29.33, "percent_off": null, "save_amount": 43.99, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 29.33,
+      "saving_per_item": 14.66,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-spread-spoon-and-crunch-410g",
+      "name": "PnP Spread Spoon & Crunch",
+      "brand": "PnP",
+      "size_text": "410g",
+      "price": 129.99,
+      "was_price": null,
+      "unit_price": { "value": 317.05, "per": "kg" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R119.99", "qty": 1, "deal_total": 119.99, "each_price": 119.99, "percent_off": null, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 119.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-good-stuff-here-we-glow-again-mega-pamper",
+      "name": "Good Stuff Here We Glow Again Mega Pamper...",
+      "brand": "Good Stuff",
+      "size_text": null,
+      "price": 209.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 20%", "qty": 1, "deal_total": 167.99, "each_price": 167.99, "percent_off": 20, "save_amount": 42.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 167.99,
+      "saving_per_item": 42.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-dr-oetker-ital-pizza-xtra-mzansi-boerie",
+      "name": "Dr Oetker Ital Pizza Xtra Mzansi Boerie &...",
+      "brand": "Dr Oetker",
+      "size_text": null,
+      "price": 99.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "multibuy", "text_raw": "2 For R180.00", "qty": 2, "deal_total": 180.00, "each_price": 90.00, "percent_off": null, "save_amount": 19.98, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 90.00,
+      "saving_per_item": 9.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-aromatic-rose-turkish-delight-255g",
+      "name": "PnP Aromatic Rose Turkish Delight",
+      "brand": "PnP",
+      "size_text": "255g",
+      "price": 89.99,
+      "was_price": null,
+      "unit_price": { "value": 352.90, "per": "kg" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R79.99", "qty": 1, "deal_total": 79.99, "each_price": 79.99, "percent_off": null, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 79.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-dr-oetker-ital-pizza-pepperoni-and-jalapeno",
+      "name": "Dr Oetker Ital Pizza Pepperoni & Jalapeno...",
+      "brand": "Dr Oetker",
+      "size_text": null,
+      "price": 79.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "multibuy", "text_raw": "2 For R140.00", "qty": 2, "deal_total": 140.00, "each_price": 70.00, "percent_off": null, "save_amount": 19.98, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 70.00,
+      "saving_per_item": 9.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-addis-oven-lock-320ml",
+      "name": "Addis Oven Lock",
+      "brand": "Addis",
+      "size_text": "320ml",
+      "price": 59.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R49.99", "qty": 1, "deal_total": 49.99, "each_price": 49.99, "percent_off": null, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 49.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-lancewood-mushroom-medium-fat-cream",
+      "name": "Lancewood Mushroom Medium Fat Cream...",
+      "brand": "Lancewood",
+      "size_text": null,
+      "price": 59.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "multibuy", "text_raw": "Collectaboks: Buy 1 For R4...", "qty": null, "deal_total": null, "each_price": null, "percent_off": null, "save_amount": null, "combo_id": null, "programme": "Collectaboks", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": true }
+      ],
+      "effective_price": 59.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name and Collectaboks promo text truncated"
+    },
+    {
+      "id": "pnp-earth-and-co-sos-peach-fruit-snack-20g",
+      "name": "Earth & Co SOS Peach Fruit Snack",
+      "brand": "Earth & Co",
+      "size_text": "20g",
+      "price": 19.99,
+      "was_price": null,
+      "unit_price": { "value": 99.95, "per": "100g" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 17.99, "each_price": 17.99, "percent_off": 10, "save_amount": 2.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 17.99,
+      "saving_per_item": 2.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-ice-tropez-exotic-ginger-6x275ml",
+      "name": "Ice Tropez Exotic Ginger",
+      "brand": "Ice Tropez",
+      "size_text": "6 x 275ml",
+      "price": 489.99,
+      "was_price": null,
+      "unit_price": { "value": 296.96, "per": "L" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "1 For R400.00", "qty": 1, "deal_total": 400.00, "each_price": 400.00, "percent_off": null, "save_amount": 89.99, "combo_id": null, "programme": "Web Deal", "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 400.00,
+      "saving_per_item": 89.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-assorted-sweetie-princess-doll-29cm",
+      "name": "Assorted Sweetie Princess Doll",
+      "brand": "Sweetie Princess",
+      "size_text": "29cm",
+      "price": 119.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R99.99", "qty": 1, "deal_total": 99.99, "each_price": 99.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 99.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-day-happiness-logo-mug-240ml",
+      "name": "DAY Happiness Logo Mug",
+      "brand": "DAY",
+      "size_text": "240ml",
+      "price": 34.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R29.99", "qty": 1, "deal_total": 29.99, "each_price": 29.99, "percent_off": null, "save_amount": 5.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 29.99,
+      "saving_per_item": 5.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-everysun-sunscreen-matte-uv-protect-spf30-face",
+      "name": "Everysun Sunscreen Matte UV Protect SPF30 Face...",
+      "brand": "Everysun",
+      "size_text": null,
+      "price": 119.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "buy_x_get_y", "text_raw": "Buy 3, Pay For 2", "qty": 3, "deal_total": 239.98, "each_price": 79.99, "percent_off": null, "save_amount": 119.99, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 79.99,
+      "saving_per_item": 40.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-nivea-men-active-clean-shower-gel-250ml",
+      "name": "Nivea Men Active Clean Shower Gel",
+      "brand": "Nivea Men",
+      "size_text": "250ml",
+      "price": 59.99,
+      "was_price": null,
+      "unit_price": { "value": 24.00, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 53.99, "each_price": 53.99, "percent_off": 10, "save_amount": 6.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 53.99,
+      "saving_per_item": 6.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-dr-oetker-ital-pizza-mexicana-foldover-330g",
+      "name": "Dr Oetker Ital Pizza Mexicana Foldover",
+      "brand": "Dr Oetker",
+      "size_text": "330g",
+      "price": 79.99,
+      "was_price": null,
+      "unit_price": { "value": 242.39, "per": "kg" },
+      "deals": [
+        { "type": "multibuy", "text_raw": "2 For R140.00", "qty": 2, "deal_total": 140.00, "each_price": 70.00, "percent_off": null, "save_amount": 19.98, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 70.00,
+      "saving_per_item": 9.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-santas-village-assorted-wire-angel-25cm",
+      "name": "Santa's Village Assorted Wire Angel",
+      "brand": "Santa's Village",
+      "size_text": "25cm",
+      "price": 79.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R79.99", "qty": 1, "deal_total": 79.99, "each_price": 79.99, "percent_off": null, "save_amount": 0.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 79.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-bear-mango-fruit-rolls-20g",
+      "name": "Bear Mango Fruit Rolls",
+      "brand": "Bear",
+      "size_text": "20g",
+      "price": 19.99,
+      "was_price": null,
+      "unit_price": { "value": 99.95, "per": "100g" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 20%", "qty": 1, "deal_total": 15.99, "each_price": 15.99, "percent_off": 20, "save_amount": 4.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 15.99,
+      "saving_per_item": 4.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-day-coffee-mug-240ml",
+      "name": "DAY Coffee Mug",
+      "brand": "DAY",
+      "size_text": "240ml",
+      "price": 34.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R29.99", "qty": 1, "deal_total": 29.99, "each_price": 29.99, "percent_off": null, "save_amount": 5.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 29.99,
+      "saving_per_item": 5.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-bear-strawberry-fruit-rolls-20g",
+      "name": "Bear Strawberry Fruit Rolls",
+      "brand": "Bear",
+      "size_text": "20g",
+      "price": 19.99,
+      "was_price": null,
+      "unit_price": { "value": 99.95, "per": "100g" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 20%", "qty": 1, "deal_total": 15.99, "each_price": 15.99, "percent_off": 20, "save_amount": 4.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 15.99,
+      "saving_per_item": 4.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-day-assorted-ribbed-tumbler-11l-with-straw",
+      "name": "DAY Assorted Ribbed Tumbler 1.1L With Straw",
+      "brand": "DAY",
+      "size_text": "1.1L",
+      "price": 179.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R169.99", "qty": 1, "deal_total": 169.99, "each_price": 169.99, "percent_off": null, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 169.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-nivea-sport-shower-gel-250ml",
+      "name": "Nivea Sport Shower Gel",
+      "brand": "Nivea",
+      "size_text": "250ml",
+      "price": 59.99,
+      "was_price": null,
+      "unit_price": { "value": 24.00, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 53.99, "each_price": 53.99, "percent_off": 10, "save_amount": 6.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 53.99,
+      "saving_per_item": 6.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-fruits-of-the-earth-cinnamon-and-sugar-churr",
+      "name": "Fruits Of The Earth Cinnamon & Sugar Churr...",
+      "brand": "Fruits Of The Earth",
+      "size_text": null,
+      "price": 44.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R39.99", "qty": 1, "deal_total": 39.99, "each_price": 39.99, "percent_off": null, "save_amount": 5.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 39.99,
+      "saving_per_item": 5.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-henties-10-orange-juice-drink-15x250ml",
+      "name": "Henties 10% Orange Juice Drink",
+      "brand": "Henties",
+      "size_text": "15 x 250ml",
+      "price": 109.99,
+      "was_price": null,
+      "unit_price": { "value": 29.33, "per": "L" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R82.99", "qty": 1, "deal_total": 82.99, "each_price": 82.99, "percent_off": null, "save_amount": 27.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 82.99,
+      "saving_per_item": 27.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-bear-apple-pure-fruit-yo-yos-20g",
+      "name": "Bear Apple Pure Fruit Yo Yos",
+      "brand": "Bear",
+      "size_text": "20g",
+      "price": 19.99,
+      "was_price": null,
+      "unit_price": { "value": 99.95, "per": "100g" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 20%", "qty": 1, "deal_total": 15.99, "each_price": 15.99, "percent_off": 20, "save_amount": 4.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 15.99,
+      "saving_per_item": 4.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-black-olive-and-sundried-tomato-pesto",
+      "name": "PnP Black Olive & Sundried Tomato Pesto...",
+      "brand": "PnP",
+      "size_text": null,
+      "price": 62.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R52.99", "qty": 1, "deal_total": 52.99, "each_price": 52.99, "percent_off": null, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 52.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": true,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-huggies-extra-care-size-2-nappies-66-pack",
+      "name": "Huggies Extra Care Size 2 Nappies 66 Pack",
+      "brand": "Huggies",
+      "size_text": "66 Pack",
+      "price": 326.99,
+      "was_price": null,
+      "unit_price": { "value": 4.95, "per": "each" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "save 20%", "qty": 1, "deal_total": 261.59, "each_price": 261.59, "percent_off": 20, "save_amount": 65.40, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 261.59,
+      "saving_per_item": 65.40,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-home-bear-glass-drinking-bottle-590ml",
+      "name": "Home Bear Glass Drinking Bottle",
+      "brand": "Home",
+      "size_text": "590ml",
+      "price": 79.99,
+      "was_price": 99.99,
+      "unit_price": null,
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R79.99 (was R99.99)", "qty": 1, "deal_total": 79.99, "each_price": 79.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 79.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-honey-and-macadamia-nut-nougat-150g",
+      "name": "PnP Honey & Macadamia Nut Nougat",
+      "brand": "PnP",
+      "size_text": "150g",
+      "price": 89.99,
+      "was_price": null,
+      "unit_price": { "value": 59.99, "per": "100g" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R79.99", "qty": 1, "deal_total": 79.99, "each_price": 79.99, "percent_off": null, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 79.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-day-rib-sauce-bottle-250ml",
+      "name": "DAY Rib Sauce Bottle",
+      "brand": "DAY",
+      "size_text": "250ml",
+      "price": 29.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R24.99", "qty": 1, "deal_total": 24.99, "each_price": 24.99, "percent_off": null, "save_amount": 5.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 24.99,
+      "saving_per_item": 5.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-vapona-natural-multi-insect-killer-300ml",
+      "name": "Vapona Natural Multi Insect Killer",
+      "brand": "Vapona",
+      "size_text": "300ml",
+      "price": 89.99,
+      "was_price": null,
+      "unit_price": { "value": 30.00, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 80.99, "each_price": 80.99, "percent_off": 10, "save_amount": 9.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 80.99,
+      "saving_per_item": 9.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-tabard-botanical-room-spray-300ml",
+      "name": "Tabard Botanical Room Spray",
+      "brand": "Tabard",
+      "size_text": "300ml",
+      "price": 99.99,
+      "was_price": null,
+      "unit_price": { "value": 33.33, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 89.99, "each_price": 89.99, "percent_off": 10, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 89.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-lindt-teddy-mini-hollow-figure-856g",
+      "name": "Lindt Teddy Mini Hollow Figure",
+      "brand": "Lindt",
+      "size_text": "85.6g",
+      "price": 149.99,
+      "was_price": null,
+      "unit_price": { "value": 175.22, "per": "100g" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R114.99", "qty": 1, "deal_total": 114.99, "each_price": 114.99, "percent_off": null, "save_amount": 35.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 114.99,
+      "saving_per_item": 35.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-nutri-fruit-grape-100-fruit-juice-blend-1l",
+      "name": "Nutri-Fruit Grape 100% Fruit Juice Blend",
+      "brand": "Nutri-Fruit",
+      "size_text": "1L",
+      "price": 32.99,
+      "was_price": null,
+      "unit_price": { "value": 32.99, "per": "L" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 29.69, "each_price": 29.69, "percent_off": 10, "save_amount": 3.30, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 29.69,
+      "saving_per_item": 3.30,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-youthful-living-multi-purpose-collagen-200g",
+      "name": "Youthful Living Multi Purpose Collagen",
+      "brand": "Youthful Living",
+      "size_text": "200g",
+      "price": 398.00,
+      "was_price": null,
+      "unit_price": { "value": 199.00, "per": "100g" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 30%", "qty": 1, "deal_total": 278.60, "each_price": 278.60, "percent_off": 30, "save_amount": 119.40, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 278.60,
+      "saving_per_item": 119.40,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-home-story-sage-dinner-plate-26cm",
+      "name": "Home Story Sage Dinner Plate",
+      "brand": "Home Story",
+      "size_text": "26cm",
+      "price": 39.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R34.99", "qty": 1, "deal_total": 34.99, "each_price": 34.99, "percent_off": null, "save_amount": 5.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 34.99,
+      "saving_per_item": 5.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-chapmans-vannamei-prawns-26-30-700g",
+      "name": "Chapman's Vannamei Prawns 26/30",
+      "brand": "Chapman's",
+      "size_text": "700g",
+      "price": 199.99,
+      "was_price": null,
+      "unit_price": { "value": 285.70, "per": "kg" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R149.99", "qty": 1, "deal_total": 149.99, "each_price": 149.99, "percent_off": null, "save_amount": 50.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 149.99,
+      "saving_per_item": 50.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-earth-and-co-sos-tangram-strawberry-and-raspberry",
+      "name": "Earth & Co Sos Tangram Strawberry & Raspberry...",
+      "brand": "Earth & Co",
+      "size_text": null,
+      "price": 19.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 17.99, "each_price": 17.99, "percent_off": 10, "save_amount": 2.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 17.99,
+      "saving_per_item": 2.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-nutri-fruit-fruit-cocktail-100-fruit-juice-blend-1l",
+      "name": "Nutri-Fruit Fruit Cocktail 100% Fruit Juice Blend",
+      "brand": "Nutri-Fruit",
+      "size_text": "1L",
+      "price": 32.99,
+      "was_price": null,
+      "unit_price": { "value": 32.99, "per": "L" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 29.69, "each_price": 29.69, "percent_off": 10, "save_amount": 3.30, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 29.69,
+      "saving_per_item": 3.30,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-home-story-bakeware-set-2-piece",
+      "name": "Home Story Bakeware Set 2 Piece",
+      "brand": "Home Story",
+      "size_text": "2 Piece",
+      "price": 149.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R99.99", "qty": 1, "deal_total": 99.99, "each_price": 99.99, "percent_off": null, "save_amount": 50.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 99.99,
+      "saving_per_item": 50.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-ooozy-squishy-dim-sum",
+      "name": "Ooozy Squishy Dim Sum",
+      "brand": "Ooozy",
+      "size_text": null,
+      "price": 99.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R89.99", "qty": 1, "deal_total": 89.99, "each_price": 89.99, "percent_off": null, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 89.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-santas-village-red-silver-green-baubles-60mm",
+      "name": "Santa's Village Red Silver Green Baubles",
+      "brand": "Santa's Village",
+      "size_text": "60mm",
+      "price": 69.99,
+      "was_price": 79.99,
+      "unit_price": null,
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R69.99 (was R79.99)", "qty": 1, "deal_total": 69.99, "each_price": 69.99, "percent_off": null, "save_amount": 10.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 69.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-nutri-fruit-orange-and-mango-100-fruit-juice",
+      "name": "Nutri-Fruit Orange & Mango 100% Fruit Juice...",
+      "brand": "Nutri-Fruit",
+      "size_text": null,
+      "price": 32.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 29.69, "each_price": 29.69, "percent_off": 10, "save_amount": 3.30, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 29.69,
+      "saving_per_item": 3.30,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-nutri-fruit-orange-100-fruit-juice-blend-1l",
+      "name": "Nutri-Fruit Orange 100% Fruit Juice Blend",
+      "brand": "Nutri-Fruit",
+      "size_text": "1L",
+      "price": 32.99,
+      "was_price": null,
+      "unit_price": { "value": 32.99, "per": "L" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 29.69, "each_price": 29.69, "percent_off": 10, "save_amount": 3.30, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 29.69,
+      "saving_per_item": 3.30,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-lindt-milk-teddy-bar-120g",
+      "name": "Lindt Milk Teddy Bar",
+      "brand": "Lindt",
+      "size_text": "120g",
+      "price": 149.99,
+      "was_price": null,
+      "unit_price": { "value": 124.99, "per": "100g" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R109.99", "qty": 1, "deal_total": 109.99, "each_price": 109.99, "percent_off": null, "save_amount": 40.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 109.99,
+      "saving_per_item": 40.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-nutri-fruit-apple-100-fruit-juice-blend-1l",
+      "name": "Nutri Fruit Apple 100% Fruit Juice Blend",
+      "brand": "Nutri-Fruit",
+      "size_text": "1L",
+      "price": 32.99,
+      "was_price": null,
+      "unit_price": { "value": 32.99, "per": "L" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 29.69, "each_price": 29.69, "percent_off": 10, "save_amount": 3.30, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 29.69,
+      "saving_per_item": 3.30,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-home-story-sage-side-plate-19cm",
+      "name": "Home Story Sage Side Plate",
+      "brand": "Home Story",
+      "size_text": "19cm",
+      "price": 24.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R19.99", "qty": 1, "deal_total": 19.99, "each_price": 19.99, "percent_off": null, "save_amount": 5.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 19.99,
+      "saving_per_item": 5.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    }
+  ],
+  "combos": []
+}

@@ -19,7 +19,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import {useCallback, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {COMING_SOON_SHOPS, QUICK_PRESETS} from '../data/categories';
 import {
   formatZar,
@@ -76,6 +76,9 @@ interface BuddyViewProps {
   onNavigate: (view: AppView) => void;
   onOpenProduct: (id: string) => void;
   onNotify: (msg: string) => void;
+  singleQuery: string;
+  onSingleQueryChange: (next: string) => void;
+  quickSearchNonce: number;
 }
 
 const BUDGET_PRESETS = [500, 1000, 1500, 2000];
@@ -115,8 +118,10 @@ export function BuddyView({
   onNavigate,
   onOpenProduct,
   onNotify,
+  singleQuery,
+  onSingleQueryChange,
+  quickSearchNonce,
 }: BuddyViewProps) {
-  const [singleQuery, setSingleQuery] = useState('');
   const [inputText, setInputText] = useState('');
   const [watchQuery, setWatchQuery] = useState('');
   const [watchTarget, setWatchTarget] = useState('');
@@ -127,7 +132,18 @@ export function BuddyView({
     note?: string;
   } | null>(null);
 
+  const quickItemRef = useRef<HTMLElement | null>(null);
   const whereToShopRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (quickSearchNonce <= 0) return;
+    requestAnimationFrame(() => {
+      quickItemRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    });
+  }, [quickSearchNonce]);
 
   const remaining = budget - spent;
   const pct =
@@ -235,7 +251,10 @@ export function BuddyView({
   return (
     <div className="space-y-6">
       {/* Quick Single-Item Price Checker */}
-      <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+      <section
+        ref={quickItemRef}
+        className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 scroll-mt-16"
+      >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
@@ -254,7 +273,7 @@ export function BuddyView({
               <button
                 key={example}
                 type="button"
-                onClick={() => setSingleQuery(example)}
+                onClick={() => onSingleQueryChange(example)}
                 className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
                   singleQuery.toLowerCase() === example.toLowerCase()
                     ? 'border-orange-600 bg-orange-50 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300'
@@ -281,7 +300,7 @@ export function BuddyView({
             <input
               type="text"
               value={singleQuery}
-              onChange={(e) => setSingleQuery(e.target.value)}
+              onChange={(e) => onSingleQueryChange(e.target.value)}
               placeholder="Search one item (e.g. 30 eggs, boerewors, Albany bread, chakalaka)"
               aria-label="Quick single-item price search"
               className="min-h-[44px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 pl-10 pr-10 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20"
@@ -289,7 +308,7 @@ export function BuddyView({
             {singleQuery && (
               <button
                 type="button"
-                onClick={() => setSingleQuery('')}
+                onClick={() => onSingleQueryChange('')}
                 aria-label="Clear single item search"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
               >

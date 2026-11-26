@@ -103,6 +103,8 @@ export default function App() {
   const [mapsApiKey, setMapsApiKey] = useState<string>(() =>
     String(import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim()
   );
+  const [quickItemQuery, setQuickItemQuery] = useState('');
+  const [quickSearchNonce, setQuickSearchNonce] = useState(0);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -602,6 +604,12 @@ export default function App() {
     window.scrollTo({top: 0, behavior: 'smooth'});
   };
 
+  const handleQuickItemShortcut = useCallback((query: string) => {
+    setQuickItemQuery(query);
+    setQuickSearchNonce((n) => n + 1);
+    setView('buddy');
+  }, []);
+
   const openProduct = openProductId ? byId.get(openProductId) || null : null;
   const openProductInPantry = useMemo(() => {
     if (!openProduct) return false;
@@ -853,6 +861,9 @@ export default function App() {
             onNavigate={handleNavigate}
             onOpenProduct={setOpenProductId}
             onNotify={notify}
+            singleQuery={quickItemQuery}
+            onSingleQueryChange={setQuickItemQuery}
+            quickSearchNonce={quickSearchNonce}
           />
         )}
 
@@ -897,6 +908,7 @@ export default function App() {
             onToggleOrder={handleToggleOrder}
             onToggleWatch={handleToggleWatchProduct}
             onOpenProduct={setOpenProductId}
+            onQuickItemShortcut={handleQuickItemShortcut}
           />
         )}
 
@@ -1079,14 +1091,14 @@ export default function App() {
               key={item.key}
               type="button"
               onClick={() => handleNavigate(item.key)}
-              className={`flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
+              className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold ${
                 active
                   ? 'text-orange-700 dark:text-orange-300'
                   : 'text-zinc-600 dark:text-zinc-400'
               }`}
             >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              <span>{item.label}</span>
+              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="max-w-full truncate">{item.label}</span>
             </button>
           );
         })}

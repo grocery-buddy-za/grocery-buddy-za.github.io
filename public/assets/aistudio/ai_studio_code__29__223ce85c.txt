@@ -1,0 +1,1382 @@
+{
+  "store": "pnp",
+  "catalogue": {
+    "name": "pnp.co.za - On Promotion (PDF 11, Pages 1-4)",
+    "valid_from": null,
+    "valid_to": null,
+    "source_page": null
+  },
+  "items": [
+    {
+      "id": "pnp-fairview-white-rock-red-onion-cheese-100g",
+      "name": "Fairview White Rock Red Onion Cheese",
+      "brand": "Fairview",
+      "size_text": "100g",
+      "price": 49.99,
+      "was_price": null,
+      "unit_price": { "value": 49.99, "per": "100g" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R39.99", "qty": 1, "deal_total": 39.99, "each_price": 39.99, "percent_off": null, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 39.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-venco-schoolkrijt-liquorice-120g",
+      "name": "Venco Schoolkrijt Liquorice",
+      "brand": "Venco",
+      "size_text": "120g",
+      "price": 58.99,
+      "was_price": null,
+      "unit_price": { "value": 49.16, "per": "100g" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 53.09, "each_price": 53.09, "percent_off": 10, "save_amount": 5.90, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 53.09,
+      "saving_per_item": 5.90,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-loacker-vanilla-minis-150g",
+      "name": "Loacker Vanilla Minis",
+      "brand": "Loacker",
+      "size_text": "150g",
+      "price": 84.99,
+      "was_price": null,
+      "unit_price": { "value": 56.66, "per": "100g" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 76.49, "each_price": 76.49, "percent_off": 10, "save_amount": 8.50, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 76.49,
+      "saving_per_item": 8.50,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-exclamation-rebel-body-spray-90ml",
+      "name": "Exclamation Rebel Body Spray",
+      "brand": "Exclamation",
+      "size_text": "90ml",
+      "price": 44.99,
+      "was_price": null,
+      "unit_price": { "value": 49.99, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 40.49, "each_price": 40.49, "percent_off": 10, "save_amount": 4.50, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 40.49,
+      "saving_per_item": 4.50,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-mood-slay-the-day-yummy-blossom-200ml",
+      "name": "Mood Slay The Day! Yummy Blossom",
+      "brand": "Mood",
+      "size_text": "200ml",
+      "price": 59.99,
+      "was_price": null,
+      "unit_price": { "value": 30.00, "per": "100ml" },
+      "deals": [
+        { "type": "buy_x_get_y", "text_raw": "Buy 2, Pay For 1", "qty": 2, "deal_total": 59.99, "each_price": 30.00, "percent_off": null, "save_amount": 59.99, "combo_id": null, "programme": "Web Deal", "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 30.00,
+      "saving_per_item": 29.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-lentheric-defy-gravity-deodorant-spray-120ml",
+      "name": "Lentheric Defy Gravity Deodorant Spray",
+      "brand": "Lentheric",
+      "size_text": "120ml",
+      "price": 44.99,
+      "was_price": null,
+      "unit_price": { "value": 37.49, "per": "100ml" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 40.49, "each_price": 40.49, "percent_off": 10, "save_amount": 4.50, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 40.49,
+      "saving_per_item": 4.50,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-libbey-baroque-flute-220ml-4-pack",
+      "name": "Libbey Baroque Flute 220ml 4 Pack",
+      "brand": "Libbey",
+      "size_text": "4 Pack",
+      "price": 109.99,
+      "was_price": 129.99,
+      "unit_price": { "value": 27.50, "per": "each" },
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R109.99 (was R129.99)", "qty": 1, "deal_total": 109.99, "each_price": 109.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 109.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-himalaya-stress-wellness-ashvangan-60-capsules",
+      "name": "Himalaya Stress Wellness Ashvangan 60 Capsules",
+      "brand": "Himalaya",
+      "size_text": "60 Capsules",
+      "price": 204.99,
+      "was_price": null,
+      "unit_price": { "value": 3.42, "per": "each" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 20%", "qty": 1, "deal_total": 163.99, "each_price": 163.99, "percent_off": 20, "save_amount": 41.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 163.99,
+      "saving_per_item": 41.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-storck-toffifee-200g",
+      "name": "Storck Toffifee",
+      "brand": "Storck",
+      "size_text": "200g",
+      "price": 124.99,
+      "was_price": null,
+      "unit_price": { "value": 62.50, "per": "100g" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 112.49, "each_price": 112.49, "percent_off": 10, "save_amount": 12.50, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 112.49,
+      "saving_per_item": 12.50,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": true,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-yardley-english-blazer-sterling-deodorant-125ml",
+      "name": "Yardley English Blazer Sterling Deodorant",
+      "brand": "Yardley",
+      "size_text": "125ml",
+      "price": 54.99,
+      "was_price": null,
+      "unit_price": { "value": 43.99, "per": "100ml" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R42.99", "qty": 1, "deal_total": 42.99, "each_price": 42.99, "percent_off": null, "save_amount": 12.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 42.99,
+      "saving_per_item": 12.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-african-extracts-rooibos-man-original-refreshing",
+      "name": "African Extracts Rooibos Man Original Refreshing...",
+      "brand": "African Extracts",
+      "size_text": null,
+      "price": 99.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 89.99, "each_price": 89.99, "percent_off": 10, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 89.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-survivor-sauvignon-blanc-750ml",
+      "name": "Survivor Sauvignon Blanc",
+      "brand": "Survivor",
+      "size_text": "750ml",
+      "price": 154.99,
+      "was_price": null,
+      "unit_price": { "value": 206.65, "per": "L" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R139.99", "qty": 1, "deal_total": 139.99, "each_price": 139.99, "percent_off": null, "save_amount": 15.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 139.99,
+      "saving_per_item": 15.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-espresso-blend-coffee-beans-250g",
+      "name": "PnP Espresso Blend Coffee Beans",
+      "brand": "PnP",
+      "size_text": "250g",
+      "price": 99.99,
+      "was_price": null,
+      "unit_price": { "value": 399.96, "per": "kg" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R89.99", "qty": 1, "deal_total": 89.99, "each_price": 89.99, "percent_off": null, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 89.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-mood-for-men-stay-rare-cool-aqua-fine-fragranc",
+      "name": "Mood For Men Stay Rare Cool Aqua Fine Fragranc...",
+      "brand": "Mood",
+      "size_text": null,
+      "price": 59.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "buy_x_get_y", "text_raw": "Buy 2, Pay For 1", "qty": 2, "deal_total": 59.99, "each_price": 30.00, "percent_off": null, "save_amount": 59.99, "combo_id": null, "programme": "Web Deal", "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 30.00,
+      "saving_per_item": 29.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-wellvita-vitamin-c-1000mg-tablets-30ml",
+      "name": "Wellvita Vitamin C 1000mg Tablets 30ml",
+      "brand": "Wellvita",
+      "size_text": "30ml",
+      "price": 139.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "buy_x_get_y", "text_raw": "Buy 3, Pay For 2", "qty": 3, "deal_total": 279.98, "each_price": 93.33, "percent_off": null, "save_amount": 139.99, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 93.33,
+      "saving_per_item": 46.66,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-african-extracts-rooibos-man-original-moisturisin",
+      "name": "African Extracts Rooibos Man Original Moisturisin...",
+      "brand": "African Extracts",
+      "size_text": null,
+      "price": 89.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 80.99, "each_price": 80.99, "percent_off": 10, "save_amount": 9.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 80.99,
+      "saving_per_item": 9.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-yardley-black-lace-body-spray-90ml",
+      "name": "Yardley Black Lace Body Spray",
+      "brand": "Yardley",
+      "size_text": "90ml",
+      "price": 54.99,
+      "was_price": null,
+      "unit_price": { "value": 61.10, "per": "100ml" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R42.99", "qty": 1, "deal_total": 42.99, "each_price": 42.99, "percent_off": null, "save_amount": 12.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 42.99,
+      "saving_per_item": 12.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-african-extracts-rooibos-charcoal-detoxifying-fac",
+      "name": "African Extracts Rooibos Charcoal Detoxifying Fac...",
+      "brand": "African Extracts",
+      "size_text": null,
+      "price": 119.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 107.99, "each_price": 107.99, "percent_off": 10, "save_amount": 12.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 107.99,
+      "saving_per_item": 12.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-mood-feeling-cutel-vanilla-rose-200ml",
+      "name": "Mood Feeling Cutel Vanilla Rose",
+      "brand": "Mood",
+      "size_text": "200ml",
+      "price": 59.99,
+      "was_price": null,
+      "unit_price": { "value": 30.00, "per": "100ml" },
+      "deals": [
+        { "type": "buy_x_get_y", "text_raw": "Buy 2, Pay For 1", "qty": 2, "deal_total": 59.99, "each_price": 30.00, "percent_off": null, "save_amount": 59.99, "combo_id": null, "programme": "Web Deal", "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 30.00,
+      "saving_per_item": 29.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-steri-stumpie-caramel-iced-coffee-300ml",
+      "name": "Steri Stumpie Caramel Iced Coffee",
+      "brand": "Parmalat Steri Stumpie",
+      "size_text": "300ml",
+      "price": 18.99,
+      "was_price": null,
+      "unit_price": { "value": 63.30, "per": "L" },
+      "deals": [
+        { "type": "multibuy", "text_raw": "2 For R28.00", "qty": 2, "deal_total": 28.00, "each_price": 14.00, "percent_off": null, "save_amount": 9.98, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 14.00,
+      "saving_per_item": 4.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-argan-oil-conditioner-300ml",
+      "name": "Argan Oil Conditioner",
+      "brand": "Argan Oil",
+      "size_text": "300ml",
+      "price": 99.99,
+      "was_price": null,
+      "unit_price": { "value": 33.33, "per": "100ml" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R74.99", "qty": 1, "deal_total": 74.99, "each_price": 74.99, "percent_off": null, "save_amount": 25.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 74.99,
+      "saving_per_item": 25.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-espresso-blend-ground-coffee-250g",
+      "name": "PnP Espresso Blend Ground Coffee",
+      "brand": "PnP",
+      "size_text": "250g",
+      "price": 99.99,
+      "was_price": null,
+      "unit_price": { "value": 399.96, "per": "kg" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R89.99", "qty": 1, "deal_total": 89.99, "each_price": 89.99, "percent_off": null, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 89.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-hermanuspieters-posmeester-merlot-750ml",
+      "name": "Hermanuspieters Posmeester Merlot",
+      "brand": "Hermanuspietersfontein",
+      "size_text": "750ml",
+      "price": 159.99,
+      "was_price": null,
+      "unit_price": { "value": 213.32, "per": "L" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R139.99", "qty": 1, "deal_total": 139.99, "each_price": 139.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 139.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-denny-chicken-flavoured-stock-powder-10x17g",
+      "name": "Denny Chicken Flavoured Stock Powder",
+      "brand": "Denny",
+      "size_text": "10 x 17g",
+      "price": 32.99,
+      "was_price": null,
+      "unit_price": { "value": 19.41, "per": "100g" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 29.69, "each_price": 29.69, "percent_off": 10, "save_amount": 3.30, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 29.69,
+      "saving_per_item": 3.30,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-venco-muntendrop-liquorice-120g",
+      "name": "Venco Muntendrop Liquorice",
+      "brand": "Venco",
+      "size_text": "120g",
+      "price": 58.99,
+      "was_price": null,
+      "unit_price": { "value": 49.16, "per": "100g" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 53.09, "each_price": 53.09, "percent_off": 10, "save_amount": 5.90, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 53.09,
+      "saving_per_item": 5.90,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-chapmans-frozen-butterfly-vannamei",
+      "name": "Chapman's Frozen Butterfly Vannamei...",
+      "brand": "Chapman's",
+      "size_text": null,
+      "price": 249.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R199.99", "qty": 1, "deal_total": 199.99, "each_price": 199.99, "percent_off": null, "save_amount": 50.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 199.99,
+      "saving_per_item": 50.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-cantu-strengthening-styling-gel-with-jamaican",
+      "name": "Cantu Strengthening Styling Gel With Jamaican...",
+      "brand": "Cantu",
+      "size_text": null,
+      "price": 178.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "save 20%", "qty": 1, "deal_total": 143.19, "each_price": 143.19, "percent_off": 20, "save_amount": 35.80, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 143.19,
+      "saving_per_item": 35.80,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-eskort-kiddos-flingas-crumbed-pork-fingers",
+      "name": "Eskort Kiddos Flingas Crumbed Pork Fingers...",
+      "brand": "Eskort",
+      "size_text": null,
+      "price": 32.99,
+      "was_price": 54.99,
+      "unit_price": null,
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R32.99 (was R54.99)", "qty": 1, "deal_total": 32.99, "each_price": 32.99, "percent_off": null, "save_amount": 22.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 32.99,
+      "saving_per_item": 22.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-o2-utility-knife",
+      "name": "O2 Utility Knife",
+      "brand": "O2",
+      "size_text": null,
+      "price": 59.99,
+      "was_price": 149.99,
+      "unit_price": null,
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R59.99 (was R149.99)", "qty": 1, "deal_total": 59.99, "each_price": 59.99, "percent_off": null, "save_amount": 90.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 59.99,
+      "saving_per_item": 90.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-martell-vs-cognac-gift-pack-750ml",
+      "name": "Martell vs Cognac Gift Pack",
+      "brand": "Martell",
+      "size_text": "750ml",
+      "price": 579.99,
+      "was_price": null,
+      "unit_price": { "value": 773.32, "per": "L" },
+      "deals": [
+        { "type": "multibuy", "text_raw": "Collectaboks: Buy 1 For R5...", "qty": null, "deal_total": null, "each_price": null, "percent_off": null, "save_amount": null, "combo_id": null, "programme": "Collectaboks", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": true }
+      ],
+      "effective_price": 579.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; Collectaboks promo text truncated"
+    },
+    {
+      "id": "pnp-gold-series-b-male-eau-de-toilette-perfume-100ml",
+      "name": "Gold Series B Male Eau De Toilette Perfume",
+      "brand": "Gold Series",
+      "size_text": "100ml",
+      "price": 89.99,
+      "was_price": null,
+      "unit_price": { "value": 89.99, "per": "100ml" },
+      "deals": [
+        { "type": "buy_x_get_y", "text_raw": "Buy 3, Pay For 2", "qty": 3, "deal_total": 179.98, "each_price": 59.99, "percent_off": null, "save_amount": 89.99, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 59.99,
+      "saving_per_item": 30.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-eskort-kiddos-wim-wams-crumbed-pork-frikkadels",
+      "name": "Eskort Kiddos Wim Wams Crumbed Pork Frikkadels...",
+      "brand": "Eskort",
+      "size_text": null,
+      "price": 32.99,
+      "was_price": 54.99,
+      "unit_price": null,
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R32.99 (was R54.99)", "qty": 1, "deal_total": 32.99, "each_price": 32.99, "percent_off": null, "save_amount": 22.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 32.99,
+      "saving_per_item": 22.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-beetroot-and-fig-preserve-170g",
+      "name": "PnP Beetroot & Fig Preserve",
+      "brand": "PnP",
+      "size_text": "170g",
+      "price": 39.99,
+      "was_price": null,
+      "unit_price": { "value": 23.52, "per": "100g" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R39.99", "qty": 1, "deal_total": 39.99, "each_price": 39.99, "percent_off": null, "save_amount": 0.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 39.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-cantu-argan-oil-leave-in-conditioning-repair",
+      "name": "Cantu Argan Oil Leave-In Conditioning Repair...",
+      "brand": "Cantu",
+      "size_text": null,
+      "price": 199.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "save 20%", "qty": 1, "deal_total": 159.99, "each_price": 159.99, "percent_off": 20, "save_amount": 40.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 159.99,
+      "saving_per_item": 40.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-gill-anti-dandruff-hemp-conditioning-shampoo",
+      "name": "Gill Anti-Dandruff Hemp Conditioning Shampoo...",
+      "brand": "Gill",
+      "size_text": null,
+      "price": 109.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 98.99, "each_price": 98.99, "percent_off": 10, "save_amount": 11.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 98.99,
+      "saving_per_item": 11.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-kotex-bio-care-everyday-fresh-pantyliner-18-pack",
+      "name": "Kotex Bio-Care Everyday Fresh Pantyliner 18 Pack",
+      "brand": "Kotex",
+      "size_text": "18 Pack",
+      "price": 37.99,
+      "was_price": null,
+      "unit_price": { "value": 2.11, "per": "each" },
+      "deals": [
+        { "type": "multibuy", "text_raw": "2 For R40.00", "qty": 2, "deal_total": 40.00, "each_price": 20.00, "percent_off": null, "save_amount": 35.98, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 20.00,
+      "saving_per_item": 17.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-sela-strong-man-sexual-booster-10-capsules",
+      "name": "Sela Strong Man Sexual Booster 10 Capsules",
+      "brand": "Sela",
+      "size_text": "10 Capsules",
+      "price": 49.99,
+      "was_price": null,
+      "unit_price": { "value": 5.00, "per": "each" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 20%", "qty": 1, "deal_total": 39.99, "each_price": 39.99, "percent_off": 20, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 39.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-schick-exacta-3-mens-disposable-razor",
+      "name": "Schick Exacta 3 Mens Disposable Razor",
+      "brand": "Schick",
+      "size_text": null,
+      "price": 82.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R65.99", "qty": 1, "deal_total": 65.99, "each_price": 65.99, "percent_off": null, "save_amount": 17.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 65.99,
+      "saving_per_item": 17.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-vaseline-lip-therapy-mint-lip-balm-48g",
+      "name": "Vaseline Lip Therapy Mint Lip Balm",
+      "brand": "Vaseline",
+      "size_text": "4.8g",
+      "price": 34.99,
+      "was_price": 36.99,
+      "unit_price": null,
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R34.99 (was R36.99)", "qty": 1, "deal_total": 34.99, "each_price": 34.99, "percent_off": null, "save_amount": 2.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 34.99,
+      "saving_per_item": 2.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-african-extracts-detoxifying-charcoal",
+      "name": "African Extracts Detoxifying Charcoal...",
+      "brand": "African Extracts",
+      "size_text": null,
+      "price": 99.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 89.99, "each_price": 89.99, "percent_off": 10, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 89.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-nutripure-adult-collagen-60-gummies",
+      "name": "NutriPure Adult Collagen 60 Gummies",
+      "brand": "NutriPure",
+      "size_text": "60 Gummies",
+      "price": 239.99,
+      "was_price": null,
+      "unit_price": { "value": 4.00, "per": "each" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 20%", "qty": 1, "deal_total": 191.99, "each_price": 191.99, "percent_off": 20, "save_amount": 48.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 191.99,
+      "saving_per_item": 48.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-revlon-colorstay-dark-brown-longwear-colour",
+      "name": "Revlon Colorstay Dark Brown Longwear Colour",
+      "brand": "Revlon",
+      "size_text": null,
+      "price": 149.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R99.99", "qty": 1, "deal_total": 99.99, "each_price": 99.99, "percent_off": null, "save_amount": 50.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 99.99,
+      "saving_per_item": 50.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-mood-for-men-build-different-platinum-fine",
+      "name": "Mood For Men Build Different Platinum Fine...",
+      "brand": "Mood",
+      "size_text": null,
+      "price": 59.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "buy_x_get_y", "text_raw": "Buy 2, Pay For 1", "qty": 2, "deal_total": 59.99, "each_price": 30.00, "percent_off": null, "save_amount": 59.99, "combo_id": null, "programme": "Web Deal", "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 30.00,
+      "saving_per_item": 29.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-good-stuff-here-we-glow-again-glow-up-gift-set",
+      "name": "Good Stuff Here We Glow Again Glow Up Gift Set",
+      "brand": "Good Stuff",
+      "size_text": null,
+      "price": 149.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 20%", "qty": 1, "deal_total": 119.99, "each_price": 119.99, "percent_off": 20, "save_amount": 30.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 119.99,
+      "saving_per_item": 30.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-score-retromelon-energy-drink-500ml",
+      "name": "Score Retromelon Energy Drink",
+      "brand": "Score",
+      "size_text": "500ml",
+      "price": 13.99,
+      "was_price": null,
+      "unit_price": { "value": 27.98, "per": "L" },
+      "deals": [
+        { "type": "multibuy", "text_raw": "2 For R22.00", "qty": 2, "deal_total": 22.00, "each_price": 11.00, "percent_off": null, "save_amount": 5.98, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 11.00,
+      "saving_per_item": 2.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-mood-for-men-legacy-brut-strength-fine",
+      "name": "Mood For Men Legacy Brut Strength Fine...",
+      "brand": "Mood",
+      "size_text": null,
+      "price": 59.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "buy_x_get_y", "text_raw": "Buy 2, Pay For 1", "qty": 2, "deal_total": 59.99, "each_price": 30.00, "percent_off": null, "save_amount": 59.99, "combo_id": null, "programme": "Web Deal", "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 30.00,
+      "saving_per_item": 29.99,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-eskort-kiddos-tootsies-crumbed-pork-nuggets",
+      "name": "Eskort Kiddos Tootsies Crumbed Pork Nuggets...",
+      "brand": "Eskort",
+      "size_text": null,
+      "price": 32.99,
+      "was_price": 54.99,
+      "unit_price": null,
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R32.99 (was R54.99)", "qty": 1, "deal_total": 32.99, "each_price": 32.99, "percent_off": null, "save_amount": 22.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 32.99,
+      "saving_per_item": 22.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-fairview-white-rock-garlic-and-rosemary-cheese-100g",
+      "name": "Fairview White Rock Garlic & Rosemary Cheese",
+      "brand": "Fairview",
+      "size_text": "100g",
+      "price": 49.99,
+      "was_price": null,
+      "unit_price": { "value": 49.99, "per": "100g" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R39.99", "qty": 1, "deal_total": 39.99, "each_price": 39.99, "percent_off": null, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 39.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-survivor-pinotage-750ml",
+      "name": "Survivor Pinotage",
+      "brand": "Survivor",
+      "size_text": "750ml",
+      "price": 209.99,
+      "was_price": null,
+      "unit_price": { "value": 279.99, "per": "L" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R189.99", "qty": 1, "deal_total": 189.99, "each_price": 189.99, "percent_off": null, "save_amount": 20.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 189.99,
+      "saving_per_item": 20.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-tetley-vanilla-flavoured-matcha-latte-8x22g",
+      "name": "Tetley Vanilla Flavoured Matcha Latte",
+      "brand": "Tetley",
+      "size_text": "8 x 22g",
+      "price": 59.99,
+      "was_price": null,
+      "unit_price": { "value": 34.09, "per": "100g" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R49.99", "qty": 1, "deal_total": 49.99, "each_price": 49.99, "percent_off": null, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 49.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-vaseline-creme-brulee-lip-therapy-7g",
+      "name": "Vaseline Creme Brulee Lip Therapy",
+      "brand": "Vaseline",
+      "size_text": "7g",
+      "price": 32.99,
+      "was_price": 44.99,
+      "unit_price": null,
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R32.99 (was R44.99)", "qty": 1, "deal_total": 32.99, "each_price": 32.99, "percent_off": null, "save_amount": 12.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 32.99,
+      "saving_per_item": 12.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; small crossed-out was_price R44.99"
+    },
+    {
+      "id": "pnp-nivea-sun-spf50-protect-and-moisture-sunscreen",
+      "name": "Nivea Sun SPF50 Protect & Moisture Sunscreen...",
+      "brand": "Nivea",
+      "size_text": null,
+      "price": 299.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 30%", "qty": 1, "deal_total": 209.99, "each_price": 209.99, "percent_off": 30, "save_amount": 90.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 209.99,
+      "saving_per_item": 90.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-frank-brady-smarties-double-choc-cookie",
+      "name": "Frank Brady Smarties Double Choc Cookie...",
+      "brand": "Frank Brady",
+      "size_text": null,
+      "price": 44.99,
+      "was_price": 49.99,
+      "unit_price": null,
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R44.99 (was R49.99)", "qty": 1, "deal_total": 44.99, "each_price": 44.99, "percent_off": null, "save_amount": 5.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 44.99,
+      "saving_per_item": 5.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-springbokkie-original-cream-liqueur-750ml",
+      "name": "Springbokkie Original Cream Liqueur",
+      "brand": "Springbokkie",
+      "size_text": "750ml",
+      "price": 169.99,
+      "was_price": null,
+      "unit_price": { "value": 226.65, "per": "L" },
+      "deals": [
+        { "type": "combo", "text_raw": "Collectaboks: Combo For ...", "qty": null, "deal_total": null, "each_price": null, "percent_off": null, "save_amount": null, "combo_id": null, "programme": "Collectaboks", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": true }
+      ],
+      "effective_price": 169.99,
+      "saving_per_item": 0.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; Collectaboks promo text truncated"
+    },
+    {
+      "id": "pnp-african-extracts-rooibos-man-original-skin-renew",
+      "name": "African Extracts Rooibos Man Original Skin Renew...",
+      "brand": "African Extracts",
+      "size_text": null,
+      "price": 99.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 89.99, "each_price": 89.99, "percent_off": 10, "save_amount": 10.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 89.99,
+      "saving_per_item": 10.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-jan-braai-creamy-seafood-potjie-sauce-400g",
+      "name": "Jan Braai Creamy Seafood Potjie Sauce",
+      "brand": "Jan Braai",
+      "size_text": "400g",
+      "price": 48.99,
+      "was_price": null,
+      "unit_price": { "value": 122.48, "per": "kg" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 44.09, "each_price": 44.09, "percent_off": 10, "save_amount": 4.90, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 44.09,
+      "saving_per_item": 4.90,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-colgate-bluey-toothbrush-2-pack",
+      "name": "Colgate Bluey Toothbrush 2 Pack",
+      "brand": "Colgate",
+      "size_text": "2 Pack",
+      "price": 69.99,
+      "was_price": null,
+      "unit_price": { "value": 35.00, "per": "each" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R34.99", "qty": 1, "deal_total": 34.99, "each_price": 34.99, "percent_off": null, "save_amount": 35.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 34.99,
+      "saving_per_item": 35.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-african-extracts-man-original-spf15-hydrating",
+      "name": "African Extracts Man Original SPF15 Hydrating...",
+      "brand": "African Extracts",
+      "size_text": null,
+      "price": 129.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 116.99, "each_price": 116.99, "percent_off": 10, "save_amount": 13.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 116.99,
+      "saving_per_item": 13.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-canderel-erythritol-sweetener-500g",
+      "name": "Canderel Erythritol Sweetener",
+      "brand": "Canderel",
+      "size_text": "500g",
+      "price": 103.99,
+      "was_price": null,
+      "unit_price": { "value": 207.98, "per": "kg" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 15%", "qty": 1, "deal_total": 88.39, "each_price": 88.39, "percent_off": 15, "save_amount": 15.60, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 88.39,
+      "saving_per_item": 15.60,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": true,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-o2-white-carving-knife",
+      "name": "O2 White Carving Knife",
+      "brand": "O2",
+      "size_text": null,
+      "price": 89.99,
+      "was_price": 249.99,
+      "unit_price": null,
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R89.99 (was R249.99)", "qty": 1, "deal_total": 89.99, "each_price": 89.99, "percent_off": null, "save_amount": 160.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 89.99,
+      "saving_per_item": 160.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-gillette-comfortable-glide-shave-foam-200ml",
+      "name": "Gillette Comfortable Glide Shave Foam",
+      "brand": "Gillette",
+      "size_text": "200ml",
+      "price": 109.99,
+      "was_price": null,
+      "unit_price": { "value": 55.00, "per": "100ml" },
+      "deals": [
+        { "type": "buy_x_get_y", "text_raw": "Buy 3, Pay For 2", "qty": 3, "deal_total": 219.98, "each_price": 73.33, "percent_off": null, "save_amount": 109.99, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 73.33,
+      "saving_per_item": 36.66,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-vaseline-emily-in-paris-nude-nouveau-tinted-li",
+      "name": "Vaseline Emily In Paris Nude Nouveau Tinted Li...",
+      "brand": "Vaseline",
+      "size_text": null,
+      "price": 59.99,
+      "was_price": 109.99,
+      "unit_price": null,
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R59.99 (was R109.99)", "qty": 1, "deal_total": 59.99, "each_price": 59.99, "percent_off": null, "save_amount": 50.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false },
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 53.99, "each_price": 53.99, "percent_off": 10, "save_amount": 6.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 53.99,
+      "saving_per_item": 56.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-vaseline-emily-in-paris-parisian-pink-tinted-lip",
+      "name": "Vaseline Emily In Paris Parisian Pink Tinted Lip...",
+      "brand": "Vaseline",
+      "size_text": null,
+      "price": 59.99,
+      "was_price": 109.99,
+      "unit_price": null,
+      "deals": [
+        { "type": "sale", "text_raw": "SAVE | R59.99 (was R109.99)", "qty": 1, "deal_total": 59.99, "each_price": 59.99, "percent_off": null, "save_amount": 50.00, "combo_id": null, "programme": null, "requires_card": false, "valid_from": null, "valid_to": null, "truncated": false },
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 53.99, "each_price": 53.99, "percent_off": 10, "save_amount": 6.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 53.99,
+      "saving_per_item": 56.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-schick-intuition-perfect-touch-razor-kit",
+      "name": "Schick Intuition Perfect Touch Razor Kit",
+      "brand": "Schick",
+      "size_text": null,
+      "price": 279.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 251.99, "each_price": 251.99, "percent_off": 10, "save_amount": 28.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 251.99,
+      "saving_per_item": 28.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-youthful-living-l-glutathione-unflavoured",
+      "name": "Youthful Living L-Glutathione Unflavoured...",
+      "brand": "Youthful Living",
+      "size_text": null,
+      "price": 189.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 30%", "qty": 1, "deal_total": 132.99, "each_price": 132.99, "percent_off": 30, "save_amount": 57.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 132.99,
+      "saving_per_item": 57.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-pierre-jourdan-silk-nectar-cap-classique-750ml",
+      "name": "Pierre Jourdan Silk Nectar Cap Classique",
+      "brand": "Pierre Jourdan",
+      "size_text": "750ml",
+      "price": 209.99,
+      "was_price": null,
+      "unit_price": { "value": 279.99, "per": "L" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 10%", "qty": 1, "deal_total": 188.99, "each_price": 188.99, "percent_off": 10, "save_amount": 21.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 188.99,
+      "saving_per_item": 21.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-nutripure-adult-hair-skin-and-nails-multivitamin-60",
+      "name": "NutriPure Adult Hair Skin & Nails Multivitamin 60...",
+      "brand": "NutriPure",
+      "size_text": "60 Pack",
+      "price": 198.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 20%", "qty": 1, "deal_total": 159.19, "each_price": 159.19, "percent_off": 20, "save_amount": 39.80, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 159.19,
+      "saving_per_item": 39.80,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-revlon-colorstay-medium-brown-longwear-colour",
+      "name": "Revlon Colorstay Medium Brown Longwear Colour",
+      "brand": "Revlon",
+      "size_text": null,
+      "price": 149.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R99.99", "qty": 1, "deal_total": 99.99, "each_price": 99.99, "percent_off": null, "save_amount": 50.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 99.99,
+      "saving_per_item": 50.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-revlon-colorstay-medium-beige-blonde-longwear",
+      "name": "Revlon Colorstay Medium Beige Blonde Longwear...",
+      "brand": "Revlon",
+      "size_text": null,
+      "price": 149.99,
+      "was_price": null,
+      "unit_price": null,
+      "deals": [
+        { "type": "save_amount", "text_raw": "R99.99", "qty": 1, "deal_total": 99.99, "each_price": 99.99, "percent_off": null, "save_amount": 50.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 99.99,
+      "saving_per_item": 50.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible; product name truncated"
+    },
+    {
+      "id": "pnp-good-stuff-rock-n-rooibos-lucky-packet-3-pack",
+      "name": "Good Stuff Rock N Rooibos Lucky Packet 3 Pack",
+      "brand": "Good Stuff",
+      "size_text": "3 Pack",
+      "price": 89.99,
+      "was_price": null,
+      "unit_price": { "value": 30.00, "per": "each" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "Save 20%", "qty": 1, "deal_total": 71.99, "each_price": 71.99, "percent_off": 20, "save_amount": 18.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 71.99,
+      "saving_per_item": 18.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-e45-dermatological-cream-125g",
+      "name": "E45 Dermatological Cream",
+      "brand": "E45",
+      "size_text": "125g",
+      "price": 149.99,
+      "was_price": null,
+      "unit_price": { "value": 119.99, "per": "100g" },
+      "deals": [
+        { "type": "percent_off", "text_raw": "save 30%", "qty": 1, "deal_total": 104.99, "each_price": 104.99, "percent_off": 30, "save_amount": 45.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 104.99,
+      "saving_per_item": 45.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    },
+    {
+      "id": "pnp-indezi-river-party-platter-1kg",
+      "name": "Indezi River Party Platter",
+      "brand": "Indezi River",
+      "size_text": "1kg",
+      "price": 329.99,
+      "was_price": null,
+      "unit_price": { "value": 329.99, "per": "kg" },
+      "deals": [
+        { "type": "save_amount", "text_raw": "R239.99", "qty": 1, "deal_total": 239.99, "each_price": 239.99, "percent_off": null, "save_amount": 90.00, "combo_id": null, "programme": "Smart Shopper", "requires_card": true, "valid_from": null, "valid_to": null, "truncated": false }
+      ],
+      "effective_price": 239.99,
+      "saving_per_item": 90.00,
+      "max_per_order": null,
+      "sponsored": false,
+      "out_of_stock": false,
+      "needs_review": true,
+      "review_reason": "No promo dates visible"
+    }
+  ],
+  "combos": []
+}
