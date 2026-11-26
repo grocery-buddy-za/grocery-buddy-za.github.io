@@ -123,6 +123,27 @@ export default defineConfig(() => {
           }
         },
       },
+      {
+        name: 'disable-hmr-websocket-client',
+        apply: 'serve',
+        enforce: 'post',
+        transform(code, id) {
+          if (
+            id.includes('vite/dist/client/client.mjs') ||
+            id.endsWith('/@vite/client')
+          ) {
+            return code
+              .replace(
+                'ws.send(JSON.stringify(data));',
+                'ws?.send(JSON.stringify(data));'
+              )
+              .replace(
+                'async connect(handlers) {',
+                'async connect() { return;'
+              );
+          }
+        },
+      },
     ],
     resolve: {
       alias: {
@@ -131,6 +152,7 @@ export default defineConfig(() => {
     },
     server: {
       hmr: false,
+      ws: false,
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
   };

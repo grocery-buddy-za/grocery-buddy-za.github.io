@@ -293,51 +293,53 @@ export function BuddyView({
       {/* Attention-Grabbing Budget & Deal Finder Hero */}
       <section
         aria-labelledby="budget-hero-title"
-        className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 dark:bg-zinc-950 text-white p-5 sm:p-6 shadow-sm"
+        className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 dark:bg-zinc-950 text-white p-4 sm:p-6 shadow-sm"
       >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-orange-600 via-amber-500 to-emerald-500"
         />
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6 lg:items-center">
           {/* Step 1: Set Budget */}
-          <div className="lg:col-span-7 space-y-4">
+          <div className="lg:col-span-7 space-y-3 sm:space-y-4">
             <div>
-              <p className="text-xs font-medium text-orange-300">
+              <p className="text-[11px] sm:text-xs font-medium text-orange-300">
                 {catalogue.length.toLocaleString('en-ZA')} SA specials live ·
                 Checkers · Pick n Pay · Shoprite
               </p>
               <h1
                 id="budget-hero-title"
-                className="mt-1 font-display text-xl sm:text-2xl font-bold tracking-tight text-white text-balance"
+                className="mt-1 font-display text-lg sm:text-2xl font-bold tracking-tight text-white text-balance"
               >
                 How much is your grocery budget?
               </h1>
               <p className="mt-1 text-xs sm:text-sm text-zinc-300 max-w-xl">
-                Enter your weekly or monthly Rand limit and your grocery list —
-                we instantly show which supermarket stretches your money
-                furthest.
+                Set your Rand limit and list to see which supermarket stretches
+                your money furthest.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-zinc-800 bg-zinc-950/70 p-4">
-              <div>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-3 sm:p-4">
+              <div className="min-w-0">
                 <label
                   htmlFor="hero-budget-input"
                   className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300"
                 >
                   <Wallet
-                    className="h-4 w-4 text-orange-400"
+                    className="h-3.5 w-3.5 text-orange-400 shrink-0"
                     aria-hidden="true"
                   />
-                  <span>{t(language, 'budget_title')}</span>
+                  <span className="truncate">{t(language, 'budget_title')}</span>
                 </label>
-                <div className="mt-1 flex items-baseline gap-1.5 font-mono text-3xl sm:text-4xl font-bold tracking-tight text-white tabular-nums">
-                  <span className="text-orange-400">R</span>
+                <div className="mt-1.5 inline-flex items-center gap-1 rounded-lg bg-zinc-900/90 px-2.5 py-1 ring-1 ring-zinc-700/80 focus-within:ring-orange-500">
+                  <span className="font-mono text-2xl sm:text-3xl font-bold text-orange-400 select-none">
+                    R
+                  </span>
                   <input
                     id="hero-budget-input"
                     type="number"
+                    inputMode="numeric"
                     min={0}
                     step={50}
                     aria-label="Grocery budget in Rand"
@@ -345,20 +347,20 @@ export function BuddyView({
                     onChange={(e) =>
                       onBudgetChange(Math.max(0, Number(e.target.value) || 0))
                     }
-                    className="w-36 bg-transparent font-mono text-3xl sm:text-4xl font-bold text-white border-b-2 border-zinc-700 focus:border-orange-500 focus:outline-none tabular-nums"
+                    className="w-20 sm:w-28 border-0 bg-transparent p-0 font-mono text-2xl sm:text-3xl font-bold text-white focus:outline-none focus:ring-0 tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                 </div>
               </div>
 
-              <div className="text-right tabular-nums">
-                <p className="text-xs text-zinc-400">
+              <div className="shrink-0 text-right tabular-nums">
+                <p className="text-[11px] sm:text-xs text-zinc-400">
                   {t(language, 'order_total')}
                 </p>
-                <p className="mt-0.5 font-mono text-xl font-bold text-white">
+                <p className="mt-0.5 font-mono text-lg sm:text-xl font-bold text-white">
                   {formatZar(spent)}
                 </p>
                 <p
-                  className={`text-xs font-semibold ${
+                  className={`text-[11px] sm:text-xs font-semibold ${
                     overBudget ? 'text-amber-400' : 'text-emerald-400'
                   }`}
                 >
@@ -369,7 +371,7 @@ export function BuddyView({
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {BUDGET_TIERS.map((tier) => {
                 const active = budget === tier.amount;
                 return (
@@ -377,7 +379,7 @@ export function BuddyView({
                     key={tier.amount}
                     type="button"
                     onClick={() => onBudgetChange(tier.amount)}
-                    className={`min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-semibold tabular-nums transition-colors whitespace-nowrap ${
+                    className={`min-h-[42px] rounded-xl px-2.5 py-2 text-xs font-semibold tabular-nums transition-colors whitespace-nowrap text-center ${
                       active
                         ? 'bg-orange-600 text-white shadow-xs'
                         : 'border border-zinc-700 bg-zinc-800/80 text-zinc-200 hover:border-orange-500 hover:text-white'
@@ -390,13 +392,13 @@ export function BuddyView({
             </div>
 
             <div>
-              <div className="flex items-center justify-between text-xs font-medium tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-medium tabular-nums">
                 <span className="text-zinc-400">
                   {pct}% {t(language, 'allocated')}
                 </span>
                 {comparison.rows.length > 1 && bestSingleShop && (
                   <span className="font-semibold text-emerald-400">
-                    Cheapest store: {bestSingleShop.label} (
+                    Cheapest: {bestSingleShop.label} (
                     {formatZar(bestSingleShop.total)})
                   </span>
                 )}
@@ -413,7 +415,7 @@ export function BuddyView({
           </div>
 
           {/* Step 2: Tell Us What You Need / R500 Quick Stretch */}
-          <div className="lg:col-span-5 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4 sm:p-5 space-y-3.5">
+          <div className="lg:col-span-5 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3.5 sm:p-5 space-y-3">
             <div>
               <p className="text-xs font-semibold text-orange-300">
                 Quick budget check
@@ -431,7 +433,7 @@ export function BuddyView({
               <button
                 type="button"
                 onClick={handleLoadR500Month}
-                className="flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-orange-500 transition-colors"
+                className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl bg-orange-600 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-orange-500 transition-colors"
               >
                 <span>Try R500 Month Essentials</span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -445,24 +447,24 @@ export function BuddyView({
                       .getElementById('list-composer-input')
                       ?.focus()
                   }
-                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/80 px-3 text-xs font-semibold text-zinc-100 hover:border-orange-500 transition-colors"
+                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/80 px-2.5 text-xs font-semibold text-zinc-100 hover:border-orange-500 transition-colors whitespace-nowrap"
                 >
-                  <ListChecks className="h-3.5 w-3.5 text-orange-400" aria-hidden="true" />
+                  <ListChecks className="h-3.5 w-3.5 text-orange-400 shrink-0" aria-hidden="true" />
                   <span>Type my items</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('specials')}
-                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/80 px-3 text-xs font-semibold text-zinc-100 hover:border-orange-500 transition-colors"
+                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/80 px-2.5 text-xs font-semibold text-zinc-100 hover:border-orange-500 transition-colors whitespace-nowrap"
                 >
-                  <Search className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                  <Search className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
                   <span>Browse specials</span>
                 </button>
               </div>
             </div>
 
             {bestSingleShop && comparison.rows.length > 1 && (
-              <div className="rounded-lg border border-emerald-800/60 bg-emerald-950/40 px-3 py-2.5 text-xs">
+              <div className="rounded-lg border border-emerald-800/60 bg-emerald-950/40 px-3 py-2 text-xs">
                 <p className="font-semibold text-emerald-300 tabular-nums">
                   {bestSingleShop.label} is cheapest right now at{' '}
                   {formatZar(bestSingleShop.total)}

@@ -924,7 +924,7 @@ export default function App() {
       </header>
 
       {/* MAIN CONTENT */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 pb-8 md:pb-10">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-3 sm:px-6 sm:py-6 pb-8 md:pb-10">
         {view === 'buddy' && (
           <BuddyView
             language={language}
