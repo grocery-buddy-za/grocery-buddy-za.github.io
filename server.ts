@@ -464,6 +464,321 @@ async function resolveStoreProductHotlink(
   return resolvedUrl;
 }
 
+interface LiveStoreCatalogue {
+  storeKey: HotlinkStore;
+  store: string;
+  title: string;
+  validLabel: string;
+  url: string;
+  color: string;
+  image?: string;
+  expiresOn?: string;
+  source: 'live';
+}
+
+const LIVE_CATALOGUE_CACHE_TTL_MS = 1000 * 60 * 60 * 4; // 4 hours
+let liveCatalogueCache: {
+  data: LiveStoreCatalogue[];
+  expiresAt: number;
+} | null = null;
+
+const MONTH_MAP: Record<string, number> = {
+  january: 1,
+  jan: 1,
+  february: 2,
+  feb: 2,
+  march: 3,
+  mar: 3,
+  april: 4,
+  apr: 4,
+  may: 5,
+  june: 6,
+  jun: 6,
+  july: 7,
+  jul: 7,
+  august: 8,
+  aug: 8,
+  september: 9,
+  sep: 9,
+  sept: 9,
+  october: 10,
+  oct: 10,
+  november: 11,
+  nov: 11,
+  december: 12,
+  dec: 12,
+};
+
+const SHORT_MONTHS = [
+  '',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+function decodeHtmlEntities(raw: string): string {
+  return raw
+    .replace(/&amp;/g, '&')
+    .replace(/&#x27;|&#39;|&rsquo;|&lsquo;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function getJhbNowInfo(): {year: number; isoDate: string} {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Africa/Johannesburg',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+  }).formatToParts(new Date());
+  const byType = new Map(parts.map((p) => [p.type, p.value]));
+  const year = Number(byType.get('year'));
+  const month = Number(byType.get('month'));
+  const day = Number(byType.get('day'));
+  return {
+    year,
+    isoDate: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+  };
+}
+
+function parseCatalogueDateRange(
+  rawText: string,
+  refYear: number
+): {validLabel: string; expiresOn?: string} {
+  const clean = decodeHtmlEntities(rawText).replace(/^valid\s+/i, '').trim();
+  const rangeMatch = clean.match(
+    /(\d{1,2})\s+([A-Za-z]+)(?:\s+(\d{4}))?\s*[-–to]+\s*(\d{1,2})\s+([A-Za-z]+)(?:\s+(\d{4}))?/i
+  );
+  if (!rangeMatch) {
+    return {validLabel: clean || 'Weekly specials'};
+  }
+  const startDay = Number(rangeMatch[1]);
+  const startMonth = MONTH_MAP[rangeMatch[2].toLowerCase()];
+  const startYear = rangeMatch[3] ? Number(rangeMatch[3]) : refYear;
+  const endDay = Number(rangeMatch[4]);
+  const endMonth = MONTH_MAP[rangeMatch[5].toLowerCase()];
+  let endYear = rangeMatch[6] ? Number(rangeMatch[6]) : startYear;
+  if (!rangeMatch[6] && startMonth && endMonth && endMonth < startMonth) {
+    endYear += 1;
+  }
+  if (!startMonth || !endMonth) {
+    return {validLabel: clean};
+  }
+  const expiresOn = `${endYear}-${String(endMonth).padStart(2, '0')}-${String(endDay).padStart(2, '0')}`;
+  const validLabel =
+    startMonth === endMonth
+      ? `${startDay} – ${endDay} ${SHORT_MONTHS[endMonth]} ${endYear}`
+      : `${startDay} ${SHORT_MONTHS[startMonth]} – ${endDay} ${SHORT_MONTHS[endMonth]} ${endYear}`;
+  return {validLabel, expiresOn};
+}
+
+async function fetchLivePnpCatalogue(
+  todayInfo: {year: number; isoDate: string}
+): Promise<LiveStoreCatalogue | null> {
+  try {
+    const res = await fetch(
+      'https://www.pnp.co.za/pnphybris/v2/pnp-spa/cms/pages?pageType=ContentPage&pageLabelOrId=/catalogues&fields=FULL',
+      {
+        headers: {Accept: 'application/json', 'User-Agent': 'GroceryBuddyZA/1.0'},
+        signal: AbortSignal.timeout(6000),
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      contentSlots?: {
+        contentSlot?: Array<{
+          components?: {
+            component?: Array<{
+              typeCode?: string;
+              styleClassOverride?: string;
+              media?: {url?: string};
+              content?: string;
+            }>;
+          };
+        }>;
+      };
+    };
+    const components =
+      json.contentSlots?.contentSlot?.flatMap(
+        (s) => s.components?.component || []
+      ) || [];
+
+    const candidates: Array<LiveStoreCatalogue & {score: number}> = [];
+    for (const comp of components) {
+      if (
+        comp.typeCode !== 'BannerComponent' ||
+        !/catalog/i.test(comp.styleClassOverride || '')
+      ) {
+        continue;
+      }
+      const imageUrl = comp.media?.url;
+      if (
+        !imageUrl ||
+        !/^https:\/\/cdn-prd-02\.pnp\.co\.za\//i.test(imageUrl)
+      ) {
+        continue;
+      }
+      const html = comp.content || '';
+      const rawTitle = decodeHtmlEntities(
+        html.match(/<h2[^>]*>(.*?)<\/h2>/i)?.[1] || 'Weekly specials'
+      );
+      const rawValidity = decodeHtmlEntities(
+        html.match(/cat-validity-date[^>]*>(.*?)<\/p>/i)?.[1] || ''
+      );
+      const {validLabel, expiresOn} = parseCatalogueDateRange(
+        rawValidity,
+        todayInfo.year
+      );
+      if (expiresOn && expiresOn < todayInfo.isoDate) continue;
+
+      let score = 0;
+      if (/featured/i.test(comp.styleClassOverride || '')) score += 20;
+      if (/weekly specials/i.test(rawTitle)) score += 15;
+      if (/black friday/i.test(rawTitle)) score += 12;
+      if (!/hyper|cellular|liquor|health|beauty/i.test(rawTitle)) score += 10;
+
+      candidates.push({
+        storeKey: 'pnp',
+        store: 'Pick n Pay',
+        title: rawTitle,
+        validLabel,
+        url: 'https://www.pnp.co.za',
+        color: '#003876',
+        image: imageUrl,
+        expiresOn,
+        source: 'live',
+        score,
+      });
+    }
+
+    candidates.sort((a, b) => b.score - a.score);
+    if (!candidates.length) return null;
+    const {score: _score, ...best} = candidates[0];
+    return best;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchLiveGuzzleCatalogues(
+  todayInfo: {year: number; isoDate: string}
+): Promise<Partial<Record<'shoprite' | 'checkers', LiveStoreCatalogue>>> {
+  const out: Partial<Record<'shoprite' | 'checkers', LiveStoreCatalogue>> = {};
+  try {
+    const res = await fetch(
+      'https://www.guzzle.co.za/specials/latest-online-catalogues',
+      {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+          Accept: 'text/html',
+        },
+        signal: AbortSignal.timeout(6000),
+      }
+    );
+    if (!res.ok) return out;
+    const html = await res.text();
+    const matches = [
+      ...html.matchAll(
+        /<img[^>]+src=["'](https:\/\/media\.guzzle\.co\.za\/thumbnails\/catalogue-pages\/[^"']+)["'][^>]*alt=["']([^"']+)["']/gi
+      ),
+    ];
+
+    for (const storeKey of ['shoprite', 'checkers'] as const) {
+      const label = storeKey === 'shoprite' ? 'Shoprite' : 'Checkers';
+      const color = storeKey === 'shoprite' ? '#D9261C' : '#007B7F';
+      const url =
+        storeKey === 'shoprite'
+          ? 'https://www.shoprite.co.za'
+          : 'https://www.checkers.co.za';
+
+      const candidates: Array<LiveStoreCatalogue & {score: number}> = [];
+      for (const m of matches) {
+        const image = m[1];
+        const alt = decodeHtmlEntities(m[2]);
+        if (!new RegExp(`^${label}\\b`, 'i').test(alt)) continue;
+
+        const dateParen = alt.match(/\(([^)]+)\)\s*$/)?.[1] || '';
+        const {validLabel, expiresOn} = parseCatalogueDateRange(
+          dateParen,
+          todayInfo.year
+        );
+        if (expiresOn && expiresOn < todayInfo.isoDate) continue;
+
+        let score = 0;
+        if (/gauteng|national/i.test(alt)) score += 20;
+        if (/black friday|weekly|month end|specials/i.test(alt)) score += 10;
+        if (!/liquor|outdoor|little me|medirite|petshop/i.test(alt)) score += 10;
+
+        const cleanTitle = alt
+          .replace(new RegExp(`^${label}\\s+`, 'i'), '')
+          .replace(/\s*\([^)]+\)\s*$/, '')
+          .split(':')
+          .pop()
+          ?.trim() || 'Weekly specials';
+
+        candidates.push({
+          storeKey,
+          store: label,
+          title: cleanTitle,
+          validLabel,
+          url,
+          color,
+          image,
+          expiresOn,
+          source: 'live',
+          score,
+        });
+      }
+
+      candidates.sort((a, b) => b.score - a.score);
+      if (candidates.length > 0) {
+        const {score: _score, ...best} = candidates[0];
+        out[storeKey] = best;
+      }
+    }
+  } catch {
+    // Graceful empty fallback if external host is unreachable
+  }
+  return out;
+}
+
+async function getLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
+  const now = Date.now();
+  if (liveCatalogueCache && liveCatalogueCache.expiresAt > now) {
+    return liveCatalogueCache.data;
+  }
+  const todayInfo = getJhbNowInfo();
+  const [pnp, guzzleMap] = await Promise.all([
+    fetchLivePnpCatalogue(todayInfo),
+    fetchLiveGuzzleCatalogues(todayInfo),
+  ]);
+
+  const ordered: LiveStoreCatalogue[] = [];
+  if (pnp) ordered.push(pnp);
+  if (guzzleMap.shoprite) ordered.push(guzzleMap.shoprite);
+  if (guzzleMap.checkers) ordered.push(guzzleMap.checkers);
+
+  if (ordered.length > 0) {
+    liveCatalogueCache = {
+      data: ordered,
+      expiresAt: now + LIVE_CATALOGUE_CACHE_TTL_MS,
+    };
+  }
+  return ordered;
+}
+
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1); // Render sits behind a proxy; needed for correct client IPs
@@ -516,9 +831,15 @@ async function startServer() {
   app.use('/api/meal-plan', rateLimit(8, 60_000)); // 8 AI calls/min per IP
   app.use('/api/feedback', rateLimit(5, 60_000));
   app.use('/api/product-images', rateLimit(90, 60_000));
+  app.use('/api/store-catalogues', rateLimit(30, 60_000));
 
   app.get('/api/health', (_req, res) => {
     res.json({ok: true});
+  });
+
+  app.get('/api/store-catalogues', async (_req, res) => {
+    const catalogues = await getLiveStoreCatalogues();
+    return res.json({catalogues});
   });
 
   app.get('/api/maps-config', (_req, res) => {

@@ -16,6 +16,7 @@ import {
   COMING_SOON_SHOPS,
   SHOPS,
 } from '../data/categories';
+import {getApiJson} from '../lib/api';
 import {formatZar, getShopFreshness} from '../lib/format';
 import {t} from '../lib/i18n';
 import {inferAisleForQuery} from '../lib/matcher';
@@ -32,30 +33,49 @@ import {ItemTile} from './ItemTile';
 import {ShopLogo} from './ShopLogo';
 
 export interface StoreCatalogueCard {
+  storeKey?: 'pnp' | 'shoprite' | 'checkers';
   store: string;
   title: string;
+  validLabel: string;
   url: string;
   color: string;
+  image?: string;
+  expiresOn?: string; // Inclusive YYYY-MM-DD in Africa/Johannesburg
 }
 
 export const CATALOGUES: StoreCatalogueCard[] = [
   {
+    storeKey: 'pnp',
     store: 'Pick n Pay',
     title: 'Weekly specials',
+    validLabel: '26 – 29 Nov 2026',
     url: 'https://www.pnp.co.za',
     color: '#003876',
+    image:
+      '/assets/aistudio/Screenshot_20261126_192754_com_brave_browser_ChromeTabbedActivity_edit_1149522662659823_70fc75ef.jpg',
+    expiresOn: '2026-11-29',
   },
   {
+    storeKey: 'shoprite',
     store: 'Shoprite',
     title: 'Weekly specials',
+    validLabel: '26 – 29 Nov 2026',
     url: 'https://www.shoprite.co.za',
     color: '#D9261C',
+    image:
+      '/assets/aistudio/Screenshot_20261126_192635_com_brave_browser_ChromeTabbedActivity_edit_1149559316235694_8980b5de.jpg',
+    expiresOn: '2026-11-29',
   },
   {
+    storeKey: 'checkers',
     store: 'Checkers',
     title: 'Weekly specials',
+    validLabel: '26 – 29 Nov 2026',
     url: 'https://www.checkers.co.za',
     color: '#007B7F',
+    image:
+      '/assets/aistudio/Screenshot_20261126_192557_com_brave_browser_ChromeTabbedActivity_edit_1149613873978330_6d512f95.jpg',
+    expiresOn: '2026-11-29',
   },
 ];
 
@@ -153,12 +173,14 @@ export const SEASONAL_ROWS: SeasonalRowConfig[] = [
 ];
 
 function getJohannesburgTimeParts(date: Date): {
+  year: number;
   month: number;
   day: number;
   weekday: string;
   hour: number;
   minute: number;
   daysInMonth: number;
+  isoDate: string;
 } {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Africa/Johannesburg',
@@ -180,8 +202,19 @@ function getJohannesburgTimeParts(date: Date): {
   const hour = rawHour === 24 ? 0 : rawHour;
   const minute = Number(byType.get('minute'));
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 
-  return {month, day, weekday, hour, minute, daysInMonth};
+  return {year, month, day, weekday, hour, minute, daysInMonth, isoDate};
+}
+
+export function isCatalogueCoverActive(
+  cat: StoreCatalogueCard,
+  date: Date = new Date()
+): boolean {
+  if (!cat.image) return false;
+  if (!cat.expiresOn) return true;
+  const {isoDate} = getJohannesburgTimeParts(date);
+  return isoDate <= cat.expiresOn;
 }
 
 export function getActiveRows(date: Date): SeasonalRowConfig[] {
@@ -253,9 +286,85 @@ export function SpecialsView({
   const [combosOnly, setCombosOnly] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   const [confirmed18Plus, setConfirmed18Plus] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+  const [liveByStore, setLiveByStore] = useState<
+    Partial<Record<'pnp' | 'shoprite' | 'checkers', StoreCatalogueCard>>
+  >({});
+  const [failedCoverUrls, setFailedCoverUrls] = useState<Record<string, true>>({});
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
-  const activeSeasonalRows = useMemo(() => getActiveRows(new Date()), []);
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setNow(new Date());
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    getApiJson<{catalogues?: StoreCatalogueCard[]}>('/api/store-catalogues')
+      .then((res) => {
+        if (cancelled || !Array.isArray(res.catalogues)) return;
+        const next: Partial<
+          Record<'pnp' | 'shoprite' | 'checkers', StoreCatalogueCard>
+        > = {};
+        for (const item of res.catalogues) {
+          if (
+            item.storeKey &&
+            ['pnp', 'shoprite', 'checkers'].includes(item.storeKey) &&
+            typeof item.image === 'string' &&
+            /^https:\/\/[^/\s]+/i.test(item.image)
+          ) {
+            next[item.storeKey] = item;
+          }
+        }
+        if (Object.keys(next).length > 0) {
+          setLiveByStore(next);
+        }
+      })
+      .catch(() => {
+        // Offline or static hosting keeps built-in catalogues until expiry
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const mergedCatalogues = useMemo(
+    () =>
+      CATALOGUES.map((baseCat) => {
+        const liveCat = baseCat.storeKey
+          ? liveByStore[baseCat.storeKey]
+          : undefined;
+        if (
+          liveCat?.image &&
+          !failedCoverUrls[liveCat.image] &&
+          isCatalogueCoverActive(liveCat, now)
+        ) {
+          return {
+            ...baseCat,
+            ...liveCat,
+            store: baseCat.store,
+            url: baseCat.url,
+            color: baseCat.color,
+          };
+        }
+        return baseCat;
+      }),
+    [liveByStore, failedCoverUrls, now]
+  );
+
+  const activeSeasonalRows = useMemo(() => getActiveRows(now), [now]);
+  const hasAnyActiveCatalogueImage = useMemo(
+    () =>
+      mergedCatalogues.some(
+        (cat) =>
+          isCatalogueCoverActive(cat, now) &&
+          Boolean(cat.image) &&
+          !failedCoverUrls[cat.image!]
+      ),
+    [mergedCatalogues, now, failedCoverUrls]
+  );
 
   const watchedQueries = useMemo(
     () => watchedItems.map((w) => w.query.toLowerCase()),
@@ -326,7 +435,7 @@ export function SpecialsView({
         <div className="flex items-center justify-between px-1">
           <h2
             id="store-specials-heading"
-            className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2"
+            className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             <Store
               className="h-4 w-4 text-orange-700 dark:text-orange-300"
@@ -335,45 +444,65 @@ export function SpecialsView({
             <span>Store specials</span>
           </h2>
           <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-            Official flyers
+            {hasAnyActiveCatalogueImage ? 'Official flyers' : 'Weekly specials'}
           </span>
         </div>
         <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 scrollbar-none pb-1">
-          {CATALOGUES.map((cat) => (
-            <a
-              key={cat.store}
-              href={cat.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="snap-start shrink-0 min-w-[70%] sm:min-w-[260px] md:min-w-[280px] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 hover:border-orange-500 dark:hover:border-orange-500 transition-colors flex flex-col justify-between"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span
-                    aria-hidden="true"
-                    className="h-8 w-1.5 shrink-0 rounded-full"
-                    style={{backgroundColor: cat.color}}
-                  />
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
-                      {cat.store}
-                    </p>
-                    <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                      {cat.title}
-                    </p>
+          {mergedCatalogues.map((cat) => {
+            const showCover =
+              isCatalogueCoverActive(cat, now) &&
+              Boolean(cat.image) &&
+              !failedCoverUrls[cat.image!];
+            return (
+              <a
+                key={cat.store}
+                href={cat.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group snap-start shrink-0 w-[47%] min-w-[160px] sm:w-[205px] lg:w-[220px] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden hover:border-orange-500 dark:hover:border-orange-500 transition-colors flex flex-col justify-between"
+              >
+                {showCover && cat.image && (
+                  <div className="h-40 sm:h-44 w-full bg-white p-1.5 border-b border-zinc-100 dark:border-zinc-800 overflow-hidden">
+                    <img
+                      src={cat.image}
+                      alt={`${cat.store} ${cat.title} flyer`}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      onError={() => {
+                        const badUrl = cat.image;
+                        if (!badUrl) return;
+                        setFailedCoverUrls((prev) =>
+                          prev[badUrl] ? prev : {...prev, [badUrl]: true}
+                        );
+                      }}
+                      className="h-full w-full object-contain rounded-lg transition-transform duration-200 group-hover:scale-[1.02]"
+                    />
+                  </div>
+                )}
+                <div className="p-2.5 sm:p-3 space-y-2">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <span
+                      aria-hidden="true"
+                      className="mt-0.5 h-7 w-1 shrink-0 rounded-full"
+                      style={{backgroundColor: cat.color}}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                        {cat.store}
+                      </p>
+                      <p className="text-[11px] text-zinc-600 dark:text-zinc-400 truncate">
+                        {showCover ? cat.validLabel : cat.title}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex min-h-[36px] items-center justify-center gap-1 rounded-xl bg-orange-700 px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold text-white group-hover:bg-orange-800 transition-colors whitespace-nowrap">
+                    <span>Browse website</span>
+                    <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                   </div>
                 </div>
-                <ExternalLink
-                  className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300"
-                  aria-hidden="true"
-                />
-              </div>
-              <div className="mt-3 flex items-center justify-between text-xs font-semibold text-orange-700 dark:text-orange-300">
-                <span>Browse website</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </div>
-            </a>
-          ))}
+              </a>
+            );
+          })}
         </div>
       </section>
 
@@ -382,7 +511,7 @@ export function SpecialsView({
         <div className="flex items-center justify-between gap-2 px-1">
           <h2
             id="right-now-heading"
-            className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2"
+            className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             <Clock
               className="h-4 w-4 text-orange-700 dark:text-orange-300"
