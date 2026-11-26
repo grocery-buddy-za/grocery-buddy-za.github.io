@@ -2,7 +2,7 @@ import {useEffect, useState} from 'react';
 import type {ShopKey} from '../types/grocery';
 import {postApiJson, StaticBackendUnavailableError} from './api';
 
-const STORAGE_KEY = 'gbza_hotlink_cache_v1';
+const STORAGE_KEY = 'gbza_hotlink_cache_v2';
 const HIT_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 const MISS_TTL_MS = 1000 * 60 * 60 * 2; // 2 hours
 const MAX_CACHE_ENTRIES = 600;

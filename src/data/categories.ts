@@ -178,6 +178,11 @@ export interface QuickPreset {
 
 export const QUICK_PRESETS: QuickPreset[] = [
   {
+    id: 'r500-month',
+    label: 'R500 Month Essentials',
+    text: 'maize meal, rice, cooking oil, baked beans, eggs, milk, sugar, chicken, peanut butter, tea, washing powder, toilet paper, soap',
+  },
+  {
     id: 'weekly-basics',
     label: 'SA Weekly Basics',
     text: 'Albany white bread 700g, 2l milk, 18 eggs, butter, 5kg maize meal, 2kg rice, cooking oil, baked beans, toilet paper',

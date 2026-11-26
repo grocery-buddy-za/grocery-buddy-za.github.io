@@ -307,6 +307,20 @@ export function normalizeAppState(
   };
 }
 
+export function readAppStateSync(userSub: string | null = currentUserSub): PersistedAppState {
+  if (typeof window === 'undefined') return DEFAULT_APP_STATE;
+  try {
+    const key = userSub ? `${LS_KEY}:g:${userSub}` : LS_KEY;
+    const raw = window.localStorage.getItem(key);
+    if (raw) {
+      return normalizeAppState(JSON.parse(raw) as Partial<PersistedAppState>);
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_APP_STATE;
+}
+
 export async function readAppState(): Promise<PersistedAppState> {
   try {
     const raw = localStorage.getItem(lsKey());

@@ -267,6 +267,59 @@ interface SpecialsViewProps {
 }
 
 const PAGE_SIZE = 48;
+const SPECIALS_STATE_KEY = 'gb_za_specials_state_v1';
+const SPECIALS_SCROLL_KEY = 'gb_za_specials_scroll_y';
+
+interface SavedSpecialsFilters {
+  searchQuery: string;
+  selectedCategory: CategoryKey;
+  selectedShop: 'all' | ShopKey;
+  sortBy: SortOption;
+  combosOnly: boolean;
+  visibleLimit: number;
+}
+
+function readSavedSpecialsFilters(): SavedSpecialsFilters {
+  const defaults: SavedSpecialsFilters = {
+    searchQuery: '',
+    selectedCategory: 'all',
+    selectedShop: 'all',
+    sortBy: 'p-asc',
+    combosOnly: false,
+    visibleLimit: PAGE_SIZE,
+  };
+  if (typeof window === 'undefined') return defaults;
+  try {
+    const raw = window.sessionStorage.getItem(SPECIALS_STATE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<SavedSpecialsFilters>;
+    const validCat = CATEGORIES.some((c) => c.key === parsed.selectedCategory);
+    const validShop =
+      parsed.selectedShop === 'all' ||
+      parsed.selectedShop === 'checkers' ||
+      parsed.selectedShop === 'pnp' ||
+      parsed.selectedShop === 'shoprite';
+    const validSort =
+      parsed.sortBy === 'p-asc' ||
+      parsed.sortBy === 'p-desc' ||
+      parsed.sortBy === 's-asc' ||
+      parsed.sortBy === 's-desc' ||
+      parsed.sortBy === 'v';
+    return {
+      searchQuery: typeof parsed.searchQuery === 'string' ? parsed.searchQuery : '',
+      selectedCategory: validCat ? parsed.selectedCategory! : 'all',
+      selectedShop: validShop ? parsed.selectedShop! : 'all',
+      sortBy: validSort ? parsed.sortBy! : 'p-asc',
+      combosOnly: Boolean(parsed.combosOnly),
+      visibleLimit:
+        typeof parsed.visibleLimit === 'number' && parsed.visibleLimit >= PAGE_SIZE
+          ? parsed.visibleLimit
+          : PAGE_SIZE,
+    };
+  } catch {
+    return defaults;
+  }
+}
 
 export function SpecialsView({
   language,
@@ -279,12 +332,19 @@ export function SpecialsView({
   onOpenProduct,
   onQuickItemShortcut,
 }: SpecialsViewProps) {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<CategoryKey>('all');
-  const [selectedShop, setSelectedShop] = useState<'all' | ShopKey>('all');
-  const [sortBy, setSortBy] = useState<SortOption>('p-asc');
-  const [combosOnly, setCombosOnly] = useState(false);
-  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
+  const [initialFilters] = useState<SavedSpecialsFilters>(() =>
+    readSavedSpecialsFilters()
+  );
+  const [searchQuery, setSearchQuery] = useState(initialFilters.searchQuery);
+  const [selectedCategory, setSelectedCategory] = useState<CategoryKey>(
+    initialFilters.selectedCategory
+  );
+  const [selectedShop, setSelectedShop] = useState<'all' | ShopKey>(
+    initialFilters.selectedShop
+  );
+  const [sortBy, setSortBy] = useState<SortOption>(initialFilters.sortBy);
+  const [combosOnly, setCombosOnly] = useState(initialFilters.combosOnly);
+  const [visibleLimit, setVisibleLimit] = useState(initialFilters.visibleLimit);
   const [confirmed18Plus, setConfirmed18Plus] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [liveByStore, setLiveByStore] = useState<
@@ -292,6 +352,58 @@ export function SpecialsView({
   >({});
   const [failedCoverUrls, setFailedCoverUrls] = useState<Record<string, true>>({});
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const filterDidMountRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        SPECIALS_STATE_KEY,
+        JSON.stringify({
+          searchQuery,
+          selectedCategory,
+          selectedShop,
+          sortBy,
+          combosOnly,
+          visibleLimit,
+        })
+      );
+    } catch {
+      // ignore storage quota
+    }
+  }, [searchQuery, selectedCategory, selectedShop, sortBy, combosOnly, visibleLimit]);
+
+  useEffect(() => {
+    let restored = false;
+    const savedRaw = window.sessionStorage.getItem(SPECIALS_SCROLL_KEY);
+    const savedY = savedRaw ? Number(savedRaw) : 0;
+    if (savedY > 0 && catalogue.length > 0 && !restored) {
+      restored = true;
+      requestAnimationFrame(() => {
+        window.scrollTo({top: savedY, behavior: 'auto'});
+      });
+    }
+
+    let scrollTimer: ReturnType<typeof setTimeout> | null = null;
+    const onScroll = () => {
+      if (scrollTimer) return;
+      scrollTimer = setTimeout(() => {
+        scrollTimer = null;
+        try {
+          window.sessionStorage.setItem(
+            SPECIALS_SCROLL_KEY,
+            String(Math.round(window.scrollY))
+          );
+        } catch {
+          // ignore
+        }
+      }, 200);
+    };
+    window.addEventListener('scroll', onScroll, {passive: true});
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (scrollTimer) clearTimeout(scrollTimer);
+    };
+  }, [catalogue.length]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -420,6 +532,10 @@ export function SpecialsView({
   }, [catalogue, searchQuery, selectedCategory, selectedShop, combosOnly, sortBy]);
 
   useEffect(() => {
+    if (!filterDidMountRef.current) {
+      filterDidMountRef.current = true;
+      return;
+    }
     setVisibleLimit(PAGE_SIZE);
   }, [searchQuery, selectedCategory, selectedShop, combosOnly, sortBy]);
 

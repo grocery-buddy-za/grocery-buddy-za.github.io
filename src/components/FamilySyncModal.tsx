@@ -17,6 +17,7 @@ import {
   type PersistedAppState,
 } from '../lib/offlineDb';
 import type {FamilyListRecord} from '../types/grocery';
+import type {LegalTab} from './LegalModal';
 
 interface FamilySyncModalProps {
   open: boolean;
@@ -25,6 +26,7 @@ interface FamilySyncModalProps {
   user: GoogleUser | null;
   onApplyFamilyList: (record: FamilyListRecord) => void;
   onImportFullState: (partial: Partial<PersistedAppState>) => void;
+  onOpenLegal?: (tab: LegalTab) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -35,6 +37,7 @@ export function FamilySyncModal({
   user,
   onApplyFamilyList,
   onImportFullState,
+  onOpenLegal,
   onNotify,
 }: FamilySyncModalProps) {
   const [tab, setTab] = useState<'family' | 'account'>('family');
@@ -363,6 +366,34 @@ export function FamilySyncModal({
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Import lists &amp; pantry</span>
+              </button>
+            </div>
+          </div>
+        )}
+        {onOpenLegal && (
+          <div className="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <span>Synced data follows POPIA minimisation rules.</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenLegal('privacy');
+                }}
+                className="font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
+              >
+                Privacy Policy
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenLegal('terms');
+                }}
+                className="font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
+              >
+                Terms of Service
               </button>
             </div>
           </div>

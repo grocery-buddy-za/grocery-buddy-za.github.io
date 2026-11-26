@@ -16,6 +16,7 @@ import type {
   FeedbackSubmission,
   LanguageCode,
 } from '../types/grocery';
+import type {LegalTab} from './LegalModal';
 
 interface FeedbackSectionProps {
   currentView: AppView;
@@ -23,6 +24,7 @@ interface FeedbackSectionProps {
   userEmail?: string;
   isExpanded: boolean;
   onToggleExpand: (open: boolean) => void;
+  onOpenLegal?: (tab: LegalTab) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -102,6 +104,7 @@ export function FeedbackSection({
   userEmail,
   isExpanded,
   onToggleExpand,
+  onOpenLegal,
   onNotify,
 }: FeedbackSectionProps) {
   const [category, setCategory] = useState<FeedbackCategory>('bug');
@@ -376,6 +379,28 @@ export function FeedbackSection({
                 <span>{submitting ? 'Sending...' : 'Send feedback'}</span>
               </button>
             </div>
+
+            {onOpenLegal && (
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Reports are used only to fix bugs and update specials. View our{' '}
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal('privacy')}
+                  className="font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
+                >
+                  Privacy Policy
+                </button>{' '}
+                and{' '}
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal('terms')}
+                  className="font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
+                >
+                  Terms of Service
+                </button>
+                .
+              </p>
+            )}
 
             {error && (
               <p className="text-xs font-medium text-red-700 dark:text-red-400">

@@ -1,5 +1,5 @@
 import {Camera, Check, Loader2, ScanBarcode, X} from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {
   type BarcodeLookupResult,
   lookupBarcodeProduct,
@@ -38,7 +38,9 @@ export function BarcodeScannerModal({
 }: BarcodeScannerModalProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const zxingControlsRef = useRef<{stop: () => void} | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
+  const [startingCamera, setStartingCamera] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [manualBarcode, setManualBarcode] = useState('');
   const [lookingUp, setLookingUp] = useState(false);
@@ -47,17 +49,25 @@ export function BarcodeScannerModal({
   const [customQty, setCustomQty] = useState('1 pack');
   const [customStorage, setCustomStorage] = useState<PantryStorage>('pantry');
 
-  const detectorSupported =
-    typeof window !== 'undefined' &&
-    Boolean((window as unknown as {BarcodeDetector?: BarcodeDetectorCtor}).BarcodeDetector);
-
-  const stopCamera = () => {
+  const stopCamera = useCallback(() => {
+    if (zxingControlsRef.current) {
+      try {
+        zxingControlsRef.current.stop();
+      } catch {
+        // ignore stop errors
+      }
+      zxingControlsRef.current = null;
+    }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((tr) => tr.stop());
       streamRef.current = null;
     }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
     setCameraActive(false);
-  };
+    setStartingCamera(false);
+  }, []);
 
   useEffect(() => {
     if (!open) {
@@ -65,99 +75,235 @@ export function BarcodeScannerModal({
       setCameraError(null);
     }
     return () => stopCamera();
-  }, [open]);
+  }, [open, stopCamera]);
 
-  const handleLookupCode = async (code: string) => {
-    const clean = code.replace(/\D/g, '').trim();
-    if (!clean) return;
-    setLookingUp(true);
-    setCameraError(null);
-    const hit = await lookupBarcodeProduct(clean);
-    setLookingUp(false);
-    if (hit) {
-      setResult(hit);
-      setCustomName(hit.name);
-      setCustomQty(hit.quantity);
-      setCustomStorage(hit.storage);
+  const handleLookupCode = useCallback(
+    async (code: string) => {
+      const clean = code.replace(/\D/g, '').trim();
+      if (!clean) return;
       stopCamera();
-    } else {
-      setResult({
-        barcode: clean,
-        name: '',
-        quantity: '1 pack',
-        storage: 'pantry',
-        source: 'manual',
-      });
-      setCustomName('');
-      setCustomQty('1 pack');
-      setCustomStorage('pantry');
-      setCameraError(
-        `Barcode ${clean} scanned — enter a product name below to save it to your pantry.`
-      );
-      stopCamera();
-    }
-  };
-
-  const startCamera = async () => {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Camera access is unavailable in this browser. Type a barcode below.');
-      return;
-    }
-    setCameraError(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {facingMode: {ideal: 'environment'}},
-        audio: false,
-      });
-      streamRef.current = stream;
-      setCameraActive(true);
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+      setLookingUp(true);
+      setCameraError(null);
+      const hit = await lookupBarcodeProduct(clean);
+      setLookingUp(false);
+      if (hit) {
+        setResult(hit);
+        setCustomName(hit.name);
+        setCustomQty(hit.quantity);
+        setCustomStorage(hit.storage);
+      } else {
+        setResult({
+          barcode: clean,
+          name: '',
+          quantity: '1 pack',
+          storage: 'pantry',
+          source: 'manual',
+        });
+        setCustomName('');
+        setCustomQty('1 pack');
+        setCustomStorage('pantry');
+        setCameraError(
+          `Barcode ${clean} scanned — enter a product name below to save it to your pantry.`
+        );
       }
+    },
+    [stopCamera]
+  );
 
+  // Bind MediaStream to the mounted <video> element and start barcode decoding
+  useEffect(() => {
+    if (!cameraActive || !streamRef.current || !videoRef.current) return;
+
+    const videoEl = videoRef.current;
+    const stream = streamRef.current;
+    let cancelled = false;
+    let rafId = 0;
+
+    videoEl.srcObject = stream;
+    void videoEl.play().catch(() => {
+      // Autoplay handled by muted + playsInline; ignore transient AbortError
+    });
+
+    const startDecoding = async () => {
       const Ctor = (
         window as unknown as {BarcodeDetector?: BarcodeDetectorCtor}
       ).BarcodeDetector;
-      if (!Ctor) {
-        setCameraError(
-          'Live barcode detection is not supported in this browser. Hold the barcode steady or enter the digits below.'
-        );
-        return;
-      }
 
-      const detector = new Ctor({
-        formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'],
-      });
-
-      let cancelled = false;
-      const scanFrame = async () => {
-        if (cancelled || !videoRef.current || !streamRef.current) return;
+      if (Ctor) {
         try {
-          if (videoRef.current.readyState >= 2) {
-            const codes = await detector.detect(videoRef.current);
-            if (codes.length > 0 && codes[0].rawValue) {
-              cancelled = true;
-              void handleLookupCode(codes[0].rawValue);
-              return;
+          const detector = new Ctor({
+            formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'itf'],
+          });
+          const scanFrame = async () => {
+            if (cancelled || !videoRef.current || !streamRef.current) return;
+            try {
+              if (videoRef.current.readyState >= 2) {
+                const codes = await detector.detect(videoRef.current);
+                if (codes.length > 0 && codes[0].rawValue) {
+                  cancelled = true;
+                  void handleLookupCode(codes[0].rawValue);
+                  return;
+                }
+              }
+            } catch {
+              // continue scanning next frame
             }
-          }
-        } catch {
-          // continue polling frames
-        }
-        if (!cancelled) {
-          requestAnimationFrame(() => {
+            if (!cancelled) {
+              rafId = requestAnimationFrame(() => {
+                void scanFrame();
+              });
+            }
+          };
+          rafId = requestAnimationFrame(() => {
             void scanFrame();
           });
+          return;
+        } catch {
+          // Fall through to ZXing software decoder if native detector rejects formats
         }
-      };
-      requestAnimationFrame(() => {
-        void scanFrame();
-      });
-    } catch {
+      }
+
+      // Universal fallback for Brave / Firefox / iOS Safari without Shape Detection API
+      try {
+        const [{BrowserMultiFormatOneDReader}, {BarcodeFormat, DecodeHintType}] =
+          await Promise.all([
+            import('@zxing/browser'),
+            import('@zxing/library'),
+          ]);
+        if (cancelled || !videoRef.current) return;
+
+        const hints = new Map();
+        hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+          BarcodeFormat.EAN_13,
+          BarcodeFormat.EAN_8,
+          BarcodeFormat.UPC_A,
+          BarcodeFormat.UPC_E,
+          BarcodeFormat.CODE_128,
+          BarcodeFormat.ITF,
+        ]);
+        hints.set(DecodeHintType.TRY_HARDER, true);
+
+        const reader = new BrowserMultiFormatOneDReader(hints, {
+          delayBetweenScanAttempts: 180,
+        });
+
+        const controls = await reader.decodeFromVideoElement(
+          videoEl,
+          (scanResult) => {
+            if (cancelled) return;
+            const text = scanResult?.getText();
+            if (text) {
+              cancelled = true;
+              void handleLookupCode(text);
+            }
+          }
+        );
+        if (cancelled) {
+          controls.stop();
+        } else {
+          zxingControlsRef.current = controls;
+        }
+      } catch {
+        if (!cancelled) {
+          setCameraError(
+            'Camera preview is open, but auto-scan could not start on this browser. Enter the barcode digits below.'
+          );
+        }
+      }
+    };
+
+    void startDecoding();
+
+    return () => {
+      cancelled = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (zxingControlsRef.current) {
+        try {
+          zxingControlsRef.current.stop();
+        } catch {
+          // ignore
+        }
+        zxingControlsRef.current = null;
+      }
+    };
+  }, [cameraActive, handleLookupCode]);
+
+  const startCamera = async () => {
+    if (
+      typeof window !== 'undefined' &&
+      !window.isSecureContext &&
+      window.location.hostname !== 'localhost' &&
+      window.location.hostname !== '127.0.0.1'
+    ) {
       setCameraError(
-        'Could not start camera. Allow camera permission or enter the barcode digits manually.'
+        'Camera access requires a secure HTTPS connection. Open the HTTPS site or enter barcode digits below.'
       );
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError(
+        'Camera access is unavailable in this browser. Type a barcode below.'
+      );
+      return;
+    }
+
+    stopCamera();
+    setCameraError(null);
+    setStartingCamera(true);
+
+    try {
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: {ideal: 'environment'},
+            width: {ideal: 1280},
+            height: {ideal: 720},
+          },
+          audio: false,
+        });
+      } catch (constraintErr) {
+        const name =
+          constraintErr instanceof Error ? constraintErr.name : '';
+        if (
+          name === 'OverconstrainedError' ||
+          name === 'ConstraintNotSatisfiedError'
+        ) {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false,
+          });
+        } else {
+          throw constraintErr;
+        }
+      }
+
+      streamRef.current = stream;
+      setStartingCamera(false);
+      setCameraActive(true);
+    } catch (err) {
+      const errName = err instanceof Error ? err.name : '';
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+        setCameraError(
+          'Camera permission was denied. Check your browser site settings (lock icon near the address bar) and allow Camera, then tap Start camera scan again.'
+        );
+      } else if (
+        errName === 'NotReadableError' ||
+        errName === 'TrackStartError'
+      ) {
+        setCameraError(
+          'Camera is currently busy in another app or tab. Close other camera apps and try again.'
+        );
+      } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+        setCameraError(
+          'No camera was found on this device. Enter the barcode digits below.'
+        );
+      } else {
+        setCameraError(
+          'Could not start camera. Allow camera permission or enter the barcode digits manually.'
+        );
+      }
       stopCamera();
     }
   };
@@ -209,6 +355,7 @@ export function BarcodeScannerModal({
             <div className="relative aspect-video w-full">
               <video
                 ref={videoRef}
+                autoPlay
                 muted
                 playsInline
                 className="h-full w-full object-cover"
@@ -216,10 +363,13 @@ export function BarcodeScannerModal({
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                 <div className="h-24 w-64 rounded-xl border-2 border-orange-400/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
               </div>
+              <span className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white">
+                Align barcode inside the box
+              </span>
               <button
                 type="button"
                 onClick={stopCamera}
-                className="absolute bottom-3 right-3 rounded-lg bg-zinc-900/90 px-3 py-1.5 text-xs font-semibold text-white"
+                className="absolute bottom-3 right-3 rounded-lg bg-zinc-900/90 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
               >
                 Stop camera
               </button>
@@ -228,17 +378,22 @@ export function BarcodeScannerModal({
             <div className="flex flex-col items-center justify-center gap-2.5 py-7 px-4 text-center">
               <Camera className="h-7 w-7 text-zinc-400" aria-hidden="true" />
               <p className="text-xs text-zinc-300">
-                {detectorSupported
-                  ? 'Point your rear phone camera at the product barcode.'
-                  : 'Enter a South African barcode below or pick a quick staple.'}
+                Point your rear phone camera at the product barcode.
               </p>
               <button
                 type="button"
+                disabled={startingCamera}
                 onClick={startCamera}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-orange-700 px-4 text-xs font-semibold text-white hover:bg-orange-800 transition-colors"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-orange-700 px-4 text-xs font-semibold text-white hover:bg-orange-800 disabled:opacity-60 transition-colors"
               >
-                <Camera className="h-4 w-4" aria-hidden="true" />
-                <span>Start camera scan</span>
+                {startingCamera ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Camera className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>
+                  {startingCamera ? 'Opening camera...' : 'Start camera scan'}
+                </span>
               </button>
             </div>
           )}

@@ -12,6 +12,7 @@ import {BuddyView} from './components/BuddyView';
 import {FamilySyncModal} from './components/FamilySyncModal';
 import {FeedbackSection} from './components/FeedbackSection';
 import {GoogleSignIn} from './components/GoogleSignIn';
+import {LegalModal, type LegalTab} from './components/LegalModal';
 import {OfflineBanner} from './components/OfflineBanner';
 import {OrderView} from './components/OrderView';
 import {PantryMealBuddyView} from './components/PantryMealBuddyView';
@@ -44,6 +45,7 @@ import {
   normalizeAppState,
   type PersistedAppState,
   readAppState,
+  readAppStateSync,
   readCachedCatalogue,
   SEED_CATALOGUE,
   setStorageUser,
@@ -65,16 +67,39 @@ import type {
   SpendLogEntry,
 } from './types/grocery';
 
+const VIEW_STORAGE_KEY = 'gb_za_active_view';
+const QUICK_QUERY_STORAGE_KEY = 'gb_za_quick_query';
+const SPLASH_SEEN_KEY = 'gb_za_splash_seen';
+
+function parseValidView(raw: string | null): AppView | null {
+  if (
+    raw === 'buddy' ||
+    raw === 'pantry' ||
+    raw === 'specials' ||
+    raw === 'order' ||
+    raw === 'tiles'
+  ) {
+    return raw;
+  }
+  return null;
+}
+
 export default function App() {
+  const [user, setUser] = useState<GoogleUser | null>(() => readStoredUser());
+  const userKey = user?.sub ?? null;
+
   const [view, setView] = useState<AppView>(() => {
-    const param = new URLSearchParams(window.location.search).get('view');
-    if (
-      param === 'specials' ||
-      param === 'order' ||
-      param === 'pantry' ||
-      param === 'tiles'
-    ) {
-      return param;
+    const param = parseValidView(
+      new URLSearchParams(window.location.search).get('view')
+    );
+    if (param) return param;
+    try {
+      const saved =
+        parseValidView(window.sessionStorage.getItem(VIEW_STORAGE_KEY)) ||
+        parseValidView(window.localStorage.getItem(VIEW_STORAGE_KEY));
+      if (saved) return saved;
+    } catch {
+      // ignore storage errors
     }
     return 'buddy';
   });
@@ -89,21 +114,49 @@ export default function App() {
   const [catalogueMeta, setCatalogueMeta] = useState<CatalogueMeta | null>(
     initialIndex.meta
   );
-  const [appState, setAppState] = useState<PersistedAppState>(DEFAULT_APP_STATE);
+  const [appState, setAppState] = useState<PersistedAppState>(() => {
+    setStorageUser(userKey);
+    return readAppStateSync(userKey);
+  });
   const [hydrated, setHydrated] = useState(false);
-  const [user, setUser] = useState<GoogleUser | null>(() => readStoredUser());
-  const userKey = user?.sub ?? null;
   const [openProductId, setOpenProductId] = useState<string | null>(null);
   const [familySyncOpen, setFamilySyncOpen] = useState(false);
+  const [legalTab, setLegalTab] = useState<LegalTab | null>(() => {
+    const param = new URLSearchParams(window.location.search).get('legal');
+    if (param === 'terms' || param === 'privacy' || param === 'disclaimers') {
+      return param;
+    }
+    const hash = window.location.hash.replace(/^#/, '').toLowerCase();
+    if (hash === 'terms' || hash === 'privacy' || hash === 'disclaimers') {
+      return hash;
+    }
+    return null;
+  });
   const [feedbackExpanded, setFeedbackExpanded] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [splashVisible, setSplashVisible] = useState(true);
+  const [splashVisible, setSplashVisible] = useState<boolean>(() => {
+    try {
+      if (window.sessionStorage.getItem(SPLASH_SEEN_KEY) === '1') {
+        return false;
+      }
+      window.sessionStorage.setItem(SPLASH_SEEN_KEY, '1');
+      return true;
+    } catch {
+      return false;
+    }
+  });
   const [splashFading, setSplashFading] = useState(false);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
   const [mapsApiKey, setMapsApiKey] = useState<string>(() =>
     String(import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim()
   );
-  const [quickItemQuery, setQuickItemQuery] = useState('');
+  const [quickItemQuery, setQuickItemQuery] = useState<string>(() => {
+    try {
+      return window.sessionStorage.getItem(QUICK_QUERY_STORAGE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
   const [quickSearchNonce, setQuickSearchNonce] = useState(0);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -122,6 +175,56 @@ export default function App() {
     }, 320);
     return () => clearTimeout(hideTimer);
   }, [splashFading]);
+
+  // Persist active view & sync browser history for Back/Forward navigation
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(VIEW_STORAGE_KEY, view);
+      window.localStorage.setItem(VIEW_STORAGE_KEY, view);
+    } catch {
+      // ignore storage errors
+    }
+  }, [view]);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(QUICK_QUERY_STORAGE_KEY, quickItemQuery);
+    } catch {
+      // ignore storage errors
+    }
+  }, [quickItemQuery]);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('view', view);
+    window.history.replaceState({view}, '', url.pathname + url.search + url.hash);
+
+    const onPopState = (e: PopStateEvent) => {
+      const stateView = parseValidView(
+        (e.state as {view?: string} | null)?.view ?? null
+      );
+      const urlParams = new URLSearchParams(window.location.search);
+      const paramView = parseValidView(urlParams.get('view'));
+      const nextView = stateView || paramView || 'buddy';
+      setView(nextView);
+
+      const nextLegal = urlParams.get('legal');
+      if (
+        nextLegal === 'terms' ||
+        nextLegal === 'privacy' ||
+        nextLegal === 'disclaimers'
+      ) {
+        setLegalTab(nextLegal);
+      } else {
+        setLegalTab(null);
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+    // Run once on mount to initialize history state and popstate handler
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const notify = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -318,15 +421,14 @@ export default function App() {
     };
   }, []);
 
-  // Persist locally + debounce cloud account sync when signed in
+  // Persist locally + debounce cloud account sync when signed in + flush when switching away
   useEffect(() => {
     if (!hydrated) return;
     void writeAppState(appState);
 
-    const sessionToken = getSessionCredential();
-    if (user && sessionToken) {
-      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
-      syncTimerRef.current = setTimeout(() => {
+    const flushCloudSync = () => {
+      const sessionToken = getSessionCredential();
+      if (user && sessionToken) {
         void putApiJson(
           '/api/account/state',
           {sub: user.sub, state: appState},
@@ -334,11 +436,32 @@ export default function App() {
         ).catch(() => {
           // Silently ignore on static host or offline
         });
-      }, 900);
+      }
+    };
+
+    const sessionToken = getSessionCredential();
+    if (user && sessionToken) {
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = setTimeout(flushCloudSync, 900);
     }
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        void writeAppState(appState);
+        flushCloudSync();
+      }
+    };
+    const onPageHide = () => {
+      void writeAppState(appState);
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onPageHide);
 
     return () => {
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
     };
   }, [appState, hydrated, user]);
 
@@ -599,16 +722,35 @@ export default function App() {
     notify('Moved checked items into your Pantry!');
   }, [byId, notify, updateState]);
 
+  const pushViewHistory = useCallback((nextView: AppView) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('view', nextView);
+    window.history.pushState(
+      {view: nextView},
+      '',
+      url.pathname + url.search + url.hash
+    );
+  }, []);
+
   const handleNavigate = (nextView: AppView) => {
+    if (nextView !== view) {
+      pushViewHistory(nextView);
+    }
     setView(nextView);
     window.scrollTo({top: 0, behavior: 'smooth'});
   };
 
-  const handleQuickItemShortcut = useCallback((query: string) => {
-    setQuickItemQuery(query);
-    setQuickSearchNonce((n) => n + 1);
-    setView('buddy');
-  }, []);
+  const handleQuickItemShortcut = useCallback(
+    (query: string) => {
+      setQuickItemQuery(query);
+      setQuickSearchNonce((n) => n + 1);
+      if (view !== 'buddy') {
+        pushViewHistory('buddy');
+      }
+      setView('buddy');
+    },
+    [pushViewHistory, view]
+  );
 
   const openProduct = openProductId ? byId.get(openProductId) || null : null;
   const openProductInPantry = useMemo(() => {
@@ -782,7 +924,7 @@ export default function App() {
       </header>
 
       {/* MAIN CONTENT */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 pb-24 md:pb-10">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 pb-8 md:pb-10">
         {view === 'buddy' && (
           <BuddyView
             language={language}
@@ -1030,22 +1172,61 @@ export default function App() {
           userEmail={user?.email}
           isExpanded={feedbackExpanded}
           onToggleExpand={setFeedbackExpanded}
+          onOpenLegal={setLegalTab}
           onNotify={notify}
         />
       </main>
 
-      {/* QUIET FOOTER */}
-      <footer className="hidden md:block border-t border-zinc-200 dark:border-zinc-800 py-5">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 text-xs text-zinc-600 dark:text-zinc-400">
-          <span>
-            Grocery Buddy ZA · {catalogue.length.toLocaleString('en-ZA')}{' '}
-            specials indexed · EN / AF / ZU
-          </span>
-          <div className="flex items-center gap-4">
+      {/* QUIET FOOTER (MOBILE & DESKTOP) */}
+      <footer className="border-t border-zinc-200 dark:border-zinc-800 bg-white/70 dark:bg-zinc-950/60 py-5 pb-24 md:py-5">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between text-xs text-zinc-600 dark:text-zinc-400">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>
+              Grocery Buddy ZA · {catalogue.length.toLocaleString('en-ZA')}{' '}
+              specials indexed · EN / AF / ZU
+            </span>
+            <span aria-hidden="true" className="hidden sm:inline">
+              ·
+            </span>
+            <span>
+              {user
+                ? `${t(language, 'signed_in_as')} ${user.name || user.email}`
+                : t(language, 'guest_mode')}
+            </span>
+          </div>
+
+          <nav
+            aria-label="Legal and support links"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1"
+          >
+            <button
+              type="button"
+              onClick={() => setLegalTab('terms')}
+              className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-semibold text-zinc-800 dark:text-zinc-200 underline underline-offset-4 decoration-zinc-300 dark:decoration-zinc-700 hover:text-orange-700 dark:hover:text-orange-300 hover:decoration-orange-600 whitespace-nowrap"
+            >
+              Terms of Service
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => setLegalTab('privacy')}
+              className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-semibold text-zinc-800 dark:text-zinc-200 underline underline-offset-4 decoration-zinc-300 dark:decoration-zinc-700 hover:text-orange-700 dark:hover:text-orange-300 hover:decoration-orange-600 whitespace-nowrap"
+            >
+              Privacy Policy
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => setLegalTab('disclaimers')}
+              className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-semibold text-zinc-800 dark:text-zinc-200 underline underline-offset-4 decoration-zinc-300 dark:decoration-zinc-700 hover:text-orange-700 dark:hover:text-orange-300 hover:decoration-orange-600 whitespace-nowrap"
+            >
+              Disclaimers
+            </button>
+            <span aria-hidden="true">·</span>
             <button
               type="button"
               onClick={() => setFamilySyncOpen(true)}
-              className="font-medium text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300"
+              className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-medium text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 hover:underline whitespace-nowrap"
             >
               {t(language, 'family_share_btn')}
             </button>
@@ -1058,17 +1239,11 @@ export default function App() {
                   .getElementById('feedback-section')
                   ?.scrollIntoView({behavior: 'smooth'});
               }}
-              className="font-medium text-orange-700 dark:text-orange-300 hover:underline"
+              className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-medium text-orange-700 dark:text-orange-300 hover:underline whitespace-nowrap"
             >
               {t(language, 'report_btn')}
             </button>
-            <span aria-hidden="true">·</span>
-            <span>
-              {user
-                ? `${t(language, 'signed_in_as')} ${user.name || user.email}`
-                : t(language, 'guest_mode')}
-            </span>
-          </div>
+          </nav>
         </div>
       </footer>
 
@@ -1150,7 +1325,39 @@ export default function App() {
         onImportFullState={(partial) =>
           updateState((prev) => normalizeAppState({...prev, ...partial}))
         }
+        onOpenLegal={setLegalTab}
         onNotify={notify}
+      />
+
+      {/* TERMS OF SERVICE, PRIVACY POLICY & DISCLAIMERS MODAL */}
+      <LegalModal
+        open={legalTab !== null}
+        activeTab={legalTab || 'terms'}
+        onTabChange={(next) => setLegalTab(next)}
+        onClose={() => {
+          setLegalTab(null);
+          const url = new URL(window.location.href);
+          if (
+            url.searchParams.has('legal') ||
+            ['#terms', '#privacy', '#disclaimers'].includes(
+              url.hash.toLowerCase()
+            )
+          ) {
+            url.searchParams.delete('legal');
+            url.hash = '';
+            window.history.replaceState(null, '', url.pathname + url.search);
+          }
+        }}
+        onOpenFeedback={() => {
+          setFeedbackExpanded(true);
+          requestAnimationFrame(() => {
+            document
+              .getElementById('feedback-section')
+              ?.scrollIntoView({behavior: 'smooth'});
+          });
+        }}
+        catalogueCount={catalogue.length}
+        lastUpdated={catalogueMeta?.updated}
       />
 
       {/* OFFLINE STATUS BANNER */}

@@ -81,13 +81,21 @@ interface BuddyViewProps {
   quickSearchNonce: number;
 }
 
-const BUDGET_PRESETS = [500, 1000, 1500, 2000];
+const BUDGET_TIERS = [
+  {amount: 500, tag: 'Tight', label: 'R500'},
+  {amount: 1000, tag: 'Mid', label: 'R1,000'},
+  {amount: 1500, tag: 'Family', label: 'R1,500'},
+  {amount: 2500, tag: 'Stock-up', label: 'R2,500'},
+] as const;
+
 const SINGLE_ITEM_EXAMPLES = [
   '30 eggs',
   'koo baked beans',
   'boerewors',
   'chakalaka',
 ];
+
+const BUDDY_INPUT_STORAGE_KEY = 'gb_za_buddy_input';
 
 export function BuddyView({
   language,
@@ -122,7 +130,13 @@ export function BuddyView({
   onSingleQueryChange,
   quickSearchNonce,
 }: BuddyViewProps) {
-  const [inputText, setInputText] = useState('');
+  const [inputText, setInputText] = useState<string>(() => {
+    try {
+      return window.sessionStorage.getItem(BUDDY_INPUT_STORAGE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
   const [watchQuery, setWatchQuery] = useState('');
   const [watchTarget, setWatchTarget] = useState('');
   const [justUpdatedOrder, setJustUpdatedOrder] = useState(false);
@@ -131,6 +145,14 @@ export function BuddyView({
     missed: string[];
     note?: string;
   } | null>(null);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(BUDDY_INPUT_STORAGE_KEY, inputText);
+    } catch {
+      // ignore storage errors
+    }
+  }, [inputText]);
 
   const quickItemRef = useRef<HTMLElement | null>(null);
   const whereToShopRef = useRef<HTMLElement | null>(null);
@@ -248,13 +270,351 @@ export function BuddyView({
     scrollToWhereToShop();
   };
 
+  const handleLoadR500Month = () => {
+    const r500Preset = QUICK_PRESETS[0];
+    onBudgetChange(500);
+    if (!r500Preset) return;
+    setInputText(r500Preset.text);
+    const result = onSearchList(r500Preset.text, false);
+    setLastSummary({
+      matched: result.matched,
+      missed: result.missed,
+      note: 'Budget set to R500 with monthly staples — cheapest shop ranked below.',
+    });
+    if (result.matched > 0) {
+      setJustUpdatedOrder(true);
+      scrollToWhereToShop();
+      onNotify(`R500 monthly essentials matched across Checkers, PnP & Shoprite!`);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      {/* Quick Single-Item Price Checker */}
+      {/* Attention-Grabbing Budget & Deal Finder Hero */}
       <section
-        ref={quickItemRef}
-        className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 scroll-mt-16"
+        aria-labelledby="budget-hero-title"
+        className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 dark:bg-zinc-950 text-white p-5 sm:p-6 shadow-sm"
       >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-orange-600 via-amber-500 to-emerald-500"
+        />
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
+          {/* Step 1: Set Budget */}
+          <div className="lg:col-span-7 space-y-4">
+            <div>
+              <p className="text-xs font-medium text-orange-300">
+                {catalogue.length.toLocaleString('en-ZA')} SA specials live ·
+                Checkers · Pick n Pay · Shoprite
+              </p>
+              <h1
+                id="budget-hero-title"
+                className="mt-1 font-display text-xl sm:text-2xl font-bold tracking-tight text-white text-balance"
+              >
+                How much is your grocery budget?
+              </h1>
+              <p className="mt-1 text-xs sm:text-sm text-zinc-300 max-w-xl">
+                Enter your weekly or monthly Rand limit and your grocery list —
+                we instantly show which supermarket stretches your money
+                furthest.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-zinc-800 bg-zinc-950/70 p-4">
+              <div>
+                <label
+                  htmlFor="hero-budget-input"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300"
+                >
+                  <Wallet
+                    className="h-4 w-4 text-orange-400"
+                    aria-hidden="true"
+                  />
+                  <span>{t(language, 'budget_title')}</span>
+                </label>
+                <div className="mt-1 flex items-baseline gap-1.5 font-mono text-3xl sm:text-4xl font-bold tracking-tight text-white tabular-nums">
+                  <span className="text-orange-400">R</span>
+                  <input
+                    id="hero-budget-input"
+                    type="number"
+                    min={0}
+                    step={50}
+                    aria-label="Grocery budget in Rand"
+                    value={budget || ''}
+                    onChange={(e) =>
+                      onBudgetChange(Math.max(0, Number(e.target.value) || 0))
+                    }
+                    className="w-36 bg-transparent font-mono text-3xl sm:text-4xl font-bold text-white border-b-2 border-zinc-700 focus:border-orange-500 focus:outline-none tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div className="text-right tabular-nums">
+                <p className="text-xs text-zinc-400">
+                  {t(language, 'order_total')}
+                </p>
+                <p className="mt-0.5 font-mono text-xl font-bold text-white">
+                  {formatZar(spent)}
+                </p>
+                <p
+                  className={`text-xs font-semibold ${
+                    overBudget ? 'text-amber-400' : 'text-emerald-400'
+                  }`}
+                >
+                  {overBudget
+                    ? `${formatZar(Math.abs(remaining))} ${t(language, 'over_budget')}`
+                    : `${formatZar(remaining)} ${t(language, 'remaining')}`}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {BUDGET_TIERS.map((tier) => {
+                const active = budget === tier.amount;
+                return (
+                  <button
+                    key={tier.amount}
+                    type="button"
+                    onClick={() => onBudgetChange(tier.amount)}
+                    className={`min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-semibold tabular-nums transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-orange-600 text-white shadow-xs'
+                        : 'border border-zinc-700 bg-zinc-800/80 text-zinc-200 hover:border-orange-500 hover:text-white'
+                    }`}
+                  >
+                    {tier.tag} · {tier.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between text-xs font-medium tabular-nums">
+                <span className="text-zinc-400">
+                  {pct}% {t(language, 'allocated')}
+                </span>
+                {comparison.rows.length > 1 && bestSingleShop && (
+                  <span className="font-semibold text-emerald-400">
+                    Cheapest store: {bestSingleShop.label} (
+                    {formatZar(bestSingleShop.total)})
+                  </span>
+                )}
+              </div>
+              <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    overBudget ? 'bg-amber-500' : 'bg-emerald-500'
+                  }`}
+                  style={{width: `${pct}%`}}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Step 2: Tell Us What You Need / R500 Quick Stretch */}
+          <div className="lg:col-span-5 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4 sm:p-5 space-y-3.5">
+            <div>
+              <p className="text-xs font-semibold text-orange-300">
+                Quick budget check
+              </p>
+              <h2 className="mt-0.5 text-base font-bold text-white">
+                Tell us what you need
+              </h2>
+              <p className="mt-1 text-xs text-zinc-300">
+                Living on R500 for the month or shopping for a family? Load our
+                13-item monthly essentials or type your items below.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={handleLoadR500Month}
+                className="flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-orange-500 transition-colors"
+              >
+                <span>Try R500 Month Essentials</span>
+                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    document
+                      .getElementById('list-composer-input')
+                      ?.focus()
+                  }
+                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/80 px-3 text-xs font-semibold text-zinc-100 hover:border-orange-500 transition-colors"
+                >
+                  <ListChecks className="h-3.5 w-3.5 text-orange-400" aria-hidden="true" />
+                  <span>Type my items</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('specials')}
+                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/80 px-3 text-xs font-semibold text-zinc-100 hover:border-orange-500 transition-colors"
+                >
+                  <Search className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                  <span>Browse specials</span>
+                </button>
+              </div>
+            </div>
+
+            {bestSingleShop && comparison.rows.length > 1 && (
+              <div className="rounded-lg border border-emerald-800/60 bg-emerald-950/40 px-3 py-2.5 text-xs">
+                <p className="font-semibold text-emerald-300 tabular-nums">
+                  {bestSingleShop.label} is cheapest right now at{' '}
+                  {formatZar(bestSingleShop.total)}
+                </p>
+                <button
+                  type="button"
+                  onClick={scrollToWhereToShop}
+                  className="mt-1 font-semibold text-white underline underline-offset-2 hover:text-orange-300"
+                >
+                  Compare all 3 supermarkets below →
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+        {/* Left Column: List Composer + Watchlist Alerts */}
+        <div className="space-y-6 lg:col-span-5">
+          {/* List Composer */}
+          <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                <ListChecks
+                  className="h-5 w-5 text-orange-700 dark:text-orange-300"
+                  aria-hidden="true"
+                />
+                <span>{t(language, 'build_list_title')}</span>
+              </h2>
+
+              <button
+                type="button"
+                onClick={onOpenFamilySync}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/70 px-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:border-orange-500 whitespace-nowrap shrink-0"
+              >
+                <Users
+                  className="h-3.5 w-3.5 text-orange-700 dark:text-orange-300"
+                  aria-hidden="true"
+                />
+                <span>
+                  {familyCode ? familyCode : t(language, 'family_share_btn')}
+                </span>
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+              {t(language, 'build_list_hint')}
+            </p>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              {QUICK_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => handlePreset(p.text)}
+                  className="min-h-[44px] rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 px-3 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:border-orange-500 transition-colors"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+
+            <textarea
+              id="list-composer-input"
+              value={inputText}
+              onChange={(e) => setInputText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleRunSearch(false);
+                }
+              }}
+              rows={3}
+              placeholder="e.g. 30 eggs, maize meal 5kg, milk 2L, cooking oil 2L, bread"
+              aria-label="Grocery list items"
+              className="mt-4 w-full resize-none rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 p-3.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20"
+            />
+
+            <div className="mt-3 flex flex-col gap-2">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleRunSearch(false)}
+                  className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-orange-700 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-orange-800 active:scale-[0.99]"
+                >
+                  <Search className="h-4 w-4" aria-hidden="true" />
+                  <span>{t(language, 'find_best_prices')}</span>
+                </button>
+                {needs.length > 0 && inputText.trim().length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleRunSearch(true)}
+                    className="flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-orange-600 bg-orange-50 dark:bg-orange-950/30 px-3.5 text-xs font-semibold text-orange-800 dark:text-orange-300 hover:bg-orange-100"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>Add to list</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleSmartFillClick}
+                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800/80 px-3 py-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+                >
+                  <Sparkles
+                    className="h-4 w-4 text-orange-700 dark:text-orange-300"
+                    aria-hidden="true"
+                  />
+                  <span>{t(language, 'fit_budget')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearList();
+                    setLastSummary(null);
+                    setJustUpdatedOrder(false);
+                  }}
+                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800/80 px-3 py-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  <span>{t(language, 'clear_list')}</span>
+                </button>
+              </div>
+            </div>
+
+            {lastSummary && (
+              <div className="mt-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 p-3 text-xs text-zinc-700 dark:text-zinc-300">
+                {lastSummary.note ? (
+                  <p className="font-medium">{lastSummary.note}</p>
+                ) : (
+                  <p className="font-medium">
+                    Matched {lastSummary.matched} item
+                    {lastSummary.matched === 1 ? '' : 's'} and added to My Order.
+                  </p>
+                )}
+                {lastSummary.missed.length > 0 && (
+                  <p className="mt-1 text-amber-800 dark:text-amber-400">
+                    Not on special right now: {lastSummary.missed.join(', ')} (you
+                    can still add them manually in My Order).
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Quick Single-Item Price Checker */}
+          <section
+            ref={quickItemRef}
+            className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 scroll-mt-16"
+          >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
@@ -585,325 +945,121 @@ export function BuddyView({
         )}
       </section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-        {/* Left Column: Budget + List Composer + Watchlist Alerts */}
-        <div className="space-y-6 lg:col-span-5">
-          {/* Budget Card */}
-          <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400">
-                  <Wallet
-                    className="h-4 w-4 text-orange-700 dark:text-orange-300"
-                    aria-hidden="true"
-                  />
-                  <span>{t(language, 'budget_title')}</span>
-                </div>
-                <div className="mt-2 flex items-baseline gap-1 font-mono text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 tabular-nums">
-                  <span className="text-orange-700 dark:text-orange-300">R</span>
-                  <input
-                    type="number"
-                    min={0}
-                    step={50}
-                    aria-label="Grocery budget in Rand"
-                    value={budget || ''}
-                    onChange={(e) =>
-                      onBudgetChange(Math.max(0, Number(e.target.value) || 0))
-                    }
-                    className="w-36 bg-transparent font-mono text-3xl font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-0 border-b border-transparent focus:border-orange-600 tabular-nums"
-                  />
-                </div>
-              </div>
-              <div className="text-right tabular-nums">
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  {t(language, 'order_total')}
-                </p>
-                <p className="mt-0.5 font-mono text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-                  {formatZar(spent)}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              {BUDGET_PRESETS.map((preset) => {
-                const active = budget === preset;
-                return (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => onBudgetChange(preset)}
-                    className={`min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-semibold tabular-nums transition-colors ${
-                      active
-                        ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
-                        : 'border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/70 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                    }`}
-                  >
-                    R{preset.toLocaleString('en-ZA')}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-5">
-              <div className="flex items-center justify-between text-xs font-medium tabular-nums">
-                <span className="text-zinc-600 dark:text-zinc-400">
-                  {pct}% {t(language, 'allocated')}
-                </span>
-                <span
-                  className={
-                    overBudget
-                      ? 'font-semibold text-red-700 dark:text-red-400'
-                      : 'font-semibold text-emerald-700 dark:text-emerald-400'
-                  }
-                >
-                  {overBudget
-                    ? `${formatZar(Math.abs(remaining))} ${t(language, 'over_budget')}`
-                    : `${formatZar(remaining)} ${t(language, 'remaining')}`}
-                </span>
-              </div>
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${
-                    overBudget
-                      ? 'bg-red-600'
-                      : 'bg-emerald-700 dark:bg-emerald-500'
-                  }`}
-                  style={{width: `${pct}%`}}
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* List Composer */}
-          <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
-            <div className="flex items-center justify-between gap-2">
-              <h1 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-                <ListChecks
-                  className="h-5 w-5 text-orange-700 dark:text-orange-300"
-                  aria-hidden="true"
-                />
-                <span>{t(language, 'build_list_title')}</span>
-              </h1>
-
-              <button
-                type="button"
-                onClick={onOpenFamilySync}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/70 px-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:border-orange-500 whitespace-nowrap shrink-0"
-              >
-                <Users
-                  className="h-3.5 w-3.5 text-orange-700 dark:text-orange-300"
-                  aria-hidden="true"
-                />
-                <span>
-                  {familyCode ? familyCode : t(language, 'family_share_btn')}
-                </span>
-              </button>
-            </div>
-            <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
-              {t(language, 'build_list_hint')}
-            </p>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              {QUICK_PRESETS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => handlePreset(p.text)}
-                  className="min-h-[44px] rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 px-3 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:border-orange-500 transition-colors"
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-
-            <textarea
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  handleRunSearch(false);
-                }
-              }}
-              rows={3}
-              placeholder="e.g. 30 eggs, maize meal 5kg, milk 2L, cooking oil 2L, bread"
-              aria-label="Grocery list items"
-              className="mt-4 w-full resize-none rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 p-3.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20"
-            />
-
-            <div className="mt-3 flex flex-col gap-2">
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleRunSearch(false)}
-                  className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-orange-700 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-orange-800 active:scale-[0.99]"
-                >
-                  <Search className="h-4 w-4" aria-hidden="true" />
-                  <span>{t(language, 'find_best_prices')}</span>
-                </button>
-                {needs.length > 0 && inputText.trim().length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => handleRunSearch(true)}
-                    className="flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-orange-600 bg-orange-50 dark:bg-orange-950/30 px-3.5 text-xs font-semibold text-orange-800 dark:text-orange-300 hover:bg-orange-100"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span>Add to list</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={handleSmartFillClick}
-                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800/80 px-3 py-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
-                >
-                  <Sparkles
-                    className="h-4 w-4 text-orange-700 dark:text-orange-300"
-                    aria-hidden="true"
-                  />
-                  <span>{t(language, 'fit_budget')}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClearList();
-                    setLastSummary(null);
-                    setJustUpdatedOrder(false);
-                  }}
-                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800/80 px-3 py-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
-                >
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  <span>{t(language, 'clear_list')}</span>
-                </button>
-              </div>
-            </div>
-
-            {lastSummary && (
-              <div className="mt-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 p-3 text-xs text-zinc-700 dark:text-zinc-300">
-                {lastSummary.note ? (
-                  <p className="font-medium">{lastSummary.note}</p>
-                ) : (
-                  <p className="font-medium">
-                    Matched {lastSummary.matched} item
-                    {lastSummary.matched === 1 ? '' : 's'} and added to My Order.
-                  </p>
-                )}
-                {lastSummary.missed.length > 0 && (
-                  <p className="mt-1 text-amber-800 dark:text-amber-400">
-                    Not on special right now: {lastSummary.missed.join(', ')} (you
-                    can still add them manually in My Order).
-                  </p>
-                )}
-              </div>
-            )}
-          </section>
-
           {/* Price Watchlist & Alerts */}
           <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
                 <BellRing
                   className="h-4 w-4 text-orange-700 dark:text-orange-300"
                   aria-hidden="true"
                 />
                 <span>{t(language, 'watchlist_title')}</span>
               </h2>
-              <span className="font-mono text-xs text-emerald-700 dark:text-emerald-400 font-semibold tabular-nums">
-                {watchlistMatches.length} active
+              <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums">
+                {watchedItems.length} watched
               </span>
             </div>
+            <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+              Track essentials and set an optional max Rand target to spot real
+              specials automatically.
+            </p>
 
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!watchQuery.trim()) return;
-                const numTarget = Number(watchTarget);
+                const q = watchQuery.trim();
+                if (!q) return;
+                const parsedTarget = Number(watchTarget);
                 onAddWatchQuery(
-                  watchQuery.trim(),
-                  numTarget > 0 ? numTarget : undefined
+                  q,
+                  parsedTarget > 0 ? parsedTarget : undefined
                 );
                 setWatchQuery('');
                 setWatchTarget('');
               }}
-              className="mt-3 flex gap-2"
+              className="mt-3 flex flex-wrap gap-2 sm:flex-nowrap"
             >
               <input
                 type="text"
                 value={watchQuery}
                 onChange={(e) => setWatchQuery(e.target.value)}
-                placeholder="Watch item (e.g. butter, nescafe)"
+                placeholder="e.g. cooking oil, coffee, nappies"
                 aria-label="Item to watch for specials"
-                className="min-h-[40px] flex-1 min-w-0 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 text-xs text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20"
               />
               <input
                 type="number"
-                min="1"
+                min={0}
+                step={5}
                 value={watchTarget}
                 onChange={(e) => setWatchTarget(e.target.value)}
                 placeholder="Max R"
-                aria-label="Max price trigger in Rand"
-                className="min-h-[40px] w-20 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-2.5 font-mono text-xs text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+                aria-label="Target max price in Rand"
+                className="min-h-[44px] w-20 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20 tabular-nums"
               />
               <button
                 type="submit"
-                aria-label="Add price watch"
-                className="flex min-h-[40px] items-center justify-center rounded-xl bg-zinc-900 dark:bg-zinc-100 px-3 text-xs font-semibold text-white dark:text-zinc-900"
+                className="min-h-[44px] shrink-0 rounded-xl bg-orange-700 px-3.5 text-xs font-semibold text-white hover:bg-orange-800 transition-colors"
               >
-                <Plus className="h-4 w-4" />
+                Watch
               </button>
             </form>
 
             {watchedItems.length > 0 && (
-              <div className="mt-3 divide-y divide-zinc-100 dark:divide-zinc-800">
-                {watchedItems.map((w) => {
+              <div className="mt-4 divide-y divide-zinc-200/80 dark:divide-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/50">
+                {watchedItems.map((watched) => {
                   const match = watchlistMatches.find(
-                    (m) => m.watch.id === w.id
+                    (m) => m.watch.id === watched.id
                   );
+                  const bestProduct = match?.bestProduct;
+                  const underTarget = Boolean(match?.underTarget);
+
                   return (
                     <div
-                      key={w.id}
-                      className="flex items-center justify-between gap-2 py-2.5 text-xs"
+                      key={watched.id}
+                      className="flex items-center justify-between gap-3 p-3"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-zinc-900 dark:text-zinc-100 capitalize">
-                            {w.query}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                            {watched.query}
                           </span>
-                          {w.targetPrice && (
-                            <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                              ≤ {formatZar(w.targetPrice)}
+                          {watched.targetPrice !== undefined && (
+                            <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
+                              ≤ {formatZar(watched.targetPrice)}
+                            </span>
+                          )}
+                          {underTarget && bestProduct && (
+                            <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                              Deal hit
                             </span>
                           )}
                         </div>
-                        {match ? (
+                        {bestProduct ? (
                           <button
                             type="button"
-                            onClick={() => onOpenProduct(match.bestProduct.id)}
-                            className={`mt-0.5 text-left font-medium hover:underline ${
-                              match.underTarget
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-orange-700 dark:text-orange-300'
-                            }`}
+                            onClick={() => onOpenProduct(bestProduct.id)}
+                            className="mt-0.5 text-left text-[11px] text-zinc-600 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 line-clamp-1"
                           >
-                            On special: {match.bestProduct.name} ·{' '}
-                            {formatZar(match.bestProduct.price)} at{' '}
-                            {getShopInfo(match.bestProduct.store).label}
+                            {getShopInfo(bestProduct.store).label}:{' '}
+                            <span className="font-mono font-bold text-zinc-900 dark:text-zinc-100">
+                              {formatZar(bestProduct.price)}
+                            </span>{' '}
+                            — {bestProduct.name}
                           </button>
                         ) : (
                           <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                            Watching weekly catalogues
+                            No active special matched yet
                           </p>
                         )}
                       </div>
                       <button
                         type="button"
-                        onClick={() => onRemoveWatchId(w.id)}
-                        aria-label={`Stop watching ${w.query}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:text-red-600"
+                        onClick={() => onRemoveWatchId(watched.id)}
+                        aria-label={`Remove ${watched.query} from watchlist`}
+                        className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 hover:text-zinc-700 dark:hover:text-zinc-200"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
                   );
@@ -911,6 +1067,7 @@ export function BuddyView({
               </div>
             )}
           </section>
+
         </div>
 
         {/* Right Column: Multi-Shop Price Comparison + Cheapest Split + Nearest Shops */}

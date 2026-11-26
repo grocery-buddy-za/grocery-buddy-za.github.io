@@ -219,9 +219,15 @@ const HOTLINK_MISS_TTL_MS = 1000 * 60 * 30;
 const HOTLINK_BLOCK_COOLDOWN_MS = 1000 * 60 * 10;
 
 const PRIVATE_BRAND_RE =
-  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|medirite(?!\+:))\b/i;
+  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|medirite)\b/i;
 
 const PNP_BRANDED_RE = /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well)\b/i;
+
+function isPrivateStoreBrandName(rawName: string): boolean {
+  // Strip Medirite section prefix ("Medirite+: Panado..." -> "Panado...") before checking housebrands
+  const stripped = rawName.replace(/^medirite\+?[:\s-]+/i, '').trim();
+  return PRIVATE_BRAND_RE.test(stripped);
+}
 
 const HOTLINK_STOP_WORDS = new Set([
   'and',
@@ -242,6 +248,8 @@ const HOTLINK_STOP_WORDS = new Set([
   'buy',
   'any',
   'save',
+  'now',
+  'only',
 ]);
 
 function collapseSlashVariants(raw: string): string {
@@ -251,9 +259,10 @@ function collapseSlashVariants(raw: string): string {
 
 function cleanHotlinkSearchTerm(raw: string, compact = false): string {
   let cleaned = collapseSlashVariants(raw)
-    .replace(/^medirite\+?:\s*/i, '')
+    .replace(/^medirite\+?[:\s-]+/i, '')
     .replace(/\([^)]*\)/g, ' ')
-    .replace(/\b(?:all variants|selected variants|assorted|per kg|buy any \d+|buy \d+(?: for)?)\b/gi, ' ')
+    .replace(/\b(?:all variants|selected variants|assorted|per kg|buy any \d+|buy \d+(?: for)?|save r?\d+(?:[.,]\d+)?|value pack|combo)\b/gi, ' ')
+    .replace(/['’]/g, '')
     .replace(/[/|]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -426,6 +435,60 @@ async function tryRetailerEndpointIfUnblocked(
   }
 }
 
+async function queryTakealotHotlink(
+  productName: string,
+  targetStore: HotlinkStore
+): Promise<string | null> {
+  const attempts = [
+    cleanHotlinkSearchTerm(productName, false),
+    cleanHotlinkSearchTerm(productName, true),
+  ].filter((t, i, arr) => t.length >= 3 && arr.indexOf(t) === i);
+
+  for (const term of attempts) {
+    try {
+      const apiUrl = `https://api.takealot.com/rest/v-1-11-0/searches/products,filters?qsearch=${encodeURIComponent(
+        term
+      )}`;
+      const res = await fetch(apiUrl, {
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'GroceryBuddyZA/1.0',
+        },
+        signal: AbortSignal.timeout(4500),
+      });
+      if (!res.ok) continue;
+      const data = (await res.json()) as {
+        sections?: {
+          products?: {
+            results?: Array<{
+              product_views?: {
+                core?: {title?: string};
+                gallery?: {images?: string[]};
+              };
+            }>;
+          };
+        };
+      };
+      const results = data.sections?.products?.results || [];
+      for (const entry of results.slice(0, 8)) {
+        const title = entry.product_views?.core?.title;
+        const rawImg = entry.product_views?.gallery?.images?.[0];
+        if (!title || !rawImg) continue;
+        const finalImg = rawImg.replace(/\{size\}/g, 'fb');
+        if (
+          /^https:\/\/media\.takealot\.com\//i.test(finalImg) &&
+          isStrictHotlinkMatch(productName, title, targetStore)
+        ) {
+          return finalImg;
+        }
+      }
+    } catch {
+      // Timeout or transient failure — ignore cleanly
+    }
+  }
+  return null;
+}
+
 async function resolveStoreProductHotlink(
   store: HotlinkStore,
   name: string
@@ -441,13 +504,20 @@ async function resolveStoreProductHotlink(
 
   // Skip multi-item "+" combos so they render clean category placeholders
   if (!/\s\+\s/.test(name)) {
+    const privateBrand = isPrivateStoreBrandName(name);
     if (store === 'pnp') {
       resolvedUrl = await queryPnpHotlink(name, 'pnp');
+      if (!resolvedUrl && !privateBrand) {
+        resolvedUrl = await queryTakealotHotlink(name, 'pnp');
+      }
     } else {
-      // Try store's own endpoint first; if CloudFront blocks (403), fall back only for exact national-brand SKUs
+      // Try store's own endpoint first; if CloudFront blocks (403), fall back across SA feeds for national brands
       resolvedUrl = await tryRetailerEndpointIfUnblocked(store, name);
-      if (!resolvedUrl && !PRIVATE_BRAND_RE.test(name)) {
+      if (!resolvedUrl && !privateBrand) {
         resolvedUrl = await queryPnpHotlink(name, store);
+        if (!resolvedUrl) {
+          resolvedUrl = await queryTakealotHotlink(name, store);
+        }
       }
     }
   }
