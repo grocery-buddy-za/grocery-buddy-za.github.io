@@ -18,14 +18,18 @@ import {
 } from '../lib/format';
 import {getProductPriceHistory} from '../lib/insights';
 import {getRelatedProducts} from '../lib/matcher';
-import type {IndexedProduct, PriceHistorySnapshot} from '../types/grocery';
+import type {
+  IndexedProduct,
+  PriceHistorySnapshot,
+  ShopMeta,
+} from '../types/grocery';
 import {ItemTile} from './ItemTile';
 import {ShopLogo} from './ShopLogo';
 
 interface ProductSheetProps {
   product: IndexedProduct | null;
   catalogue: IndexedProduct[];
-  catalogueUpdatedLabel: string;
+  shopMeta?: ShopMeta;
   priceSnapshots: PriceHistorySnapshot[];
   isWatched: boolean;
   orderQty: number;
@@ -40,7 +44,7 @@ interface ProductSheetProps {
 export function ProductSheet({
   product,
   catalogue,
-  catalogueUpdatedLabel,
+  shopMeta,
   priceSnapshots,
   isWatched,
   orderQty,
@@ -74,11 +78,7 @@ export function ProductSheet({
 
   const shopInfo = getShopInfo(product.store);
   const loyalty = getStoreLoyaltyProgram(product.store);
-  const fresh = getShopFreshness({
-    validFrom: '',
-    validUntil: catalogueUpdatedLabel,
-    itemCount: 0,
-  });
+  const fresh = getShopFreshness(shopMeta);
   const inOrder = orderQty > 0;
 
   // Build crisp SVG polyline points for price history sparkline

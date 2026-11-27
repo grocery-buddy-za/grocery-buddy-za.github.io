@@ -390,7 +390,7 @@ export default function App() {
       }
 
       try {
-        const res = await fetch('/catalogue.json');
+        const res = await fetch('/catalogue.json', {cache: 'no-cache'});
         if (!res.ok) return;
         const payload = (await res.json()) as RawCataloguePayload;
         if (
@@ -1283,7 +1283,9 @@ export default function App() {
       <ProductSheet
         product={openProduct}
         catalogue={catalogue}
-        catalogueUpdatedLabel={catalogueMeta?.updated || ''}
+        shopMeta={
+          openProduct ? catalogueMeta?.shops[openProduct.store] : undefined
+        }
         priceSnapshots={appState.priceSnapshots}
         isWatched={openProductWatched}
         orderQty={openProduct ? appState.order[openProduct.id] || 0 : 0}

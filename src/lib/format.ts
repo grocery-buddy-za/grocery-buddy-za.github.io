@@ -23,6 +23,19 @@ export function getShopInfo(key: ShopKey) {
   return SHOPS.find((s) => s.key === key) || SHOPS[0];
 }
 
+function getJhbTodayIso(): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Johannesburg',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
 export function getShopFreshness(meta?: ShopMeta): {
   label: string;
   ended: boolean;
@@ -30,7 +43,7 @@ export function getShopFreshness(meta?: ShopMeta): {
   if (!meta || !meta.validUntil) {
     return {label: 'Weekly specials', ended: false};
   }
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getJhbTodayIso();
   const ended = meta.validUntil < today;
   const formattedUntil = formatShortDate(meta.validUntil);
   return {
