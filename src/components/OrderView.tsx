@@ -87,6 +87,7 @@ export function OrderView({
       pnp: [],
       shoprite: [],
       woolworths: [],
+      boxer: [],
     };
     for (const [id, qty] of Object.entries(order)) {
       if (qty <= 0) continue;
@@ -377,11 +378,16 @@ export function OrderView({
                 className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5"
               >
                 <div className="flex items-center justify-between gap-2 pb-3 border-b border-zinc-100 dark:border-zinc-800">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <ShopLogo store={shop.key} size="md" />
                     <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
                       {getShopInfo(shop.key).label} ({rows.length})
                     </span>
+                    {getShopInfo(shop.key).limitedSelection && (
+                      <span className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                        Limited range · more soon
+                      </span>
+                    )}
                   </div>
                   <span className="font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
                     {formatZar(shopSubtotal)}

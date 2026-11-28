@@ -1,6 +1,6 @@
 {
   "name": "Grocery Buddy ZA",
-  "description": "Compare South African grocery specials across Checkers, Pick n Pay, Shoprite, and Woolworths, track your pantry, generate AI meal plans, and browse illustrated item tiles offline.",
+  "description": "Compare South African grocery specials across Checkers, Pick n Pay, Shoprite, Woolworths, and Boxer, track your pantry, generate AI meal plans, and browse illustrated item tiles offline.",
   "requestFramePermissions": ["geolocation"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

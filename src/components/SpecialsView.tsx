@@ -44,6 +44,7 @@ export interface StoreCatalogueCard {
   color: string;
   image?: string;
   expiresOn?: string; // Inclusive YYYY-MM-DD in Africa/Johannesburg
+  limitedBadge?: string;
 }
 
 export const CATALOGUES: StoreCatalogueCard[] = [
@@ -89,6 +90,17 @@ export const CATALOGUES: StoreCatalogueCard[] = [
     color: '#18181B',
     image: '/catalogue-woolworths.jpg',
     expiresOn: '2026-12-06',
+  },
+  {
+    storeKey: 'boxer',
+    store: 'Boxer',
+    title: '5 Days of Black Friday Deals',
+    validLabel: '25 – 29 Nov 2026',
+    url: 'https://www.boxer.co.za',
+    color: '#E30613',
+    image: '/catalogue-boxer.jpg',
+    expiresOn: '2026-11-29',
+    limitedBadge: 'Limited items · more soon',
   },
 ];
 
@@ -312,7 +324,8 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
       parsed.selectedShop === 'checkers' ||
       parsed.selectedShop === 'pnp' ||
       parsed.selectedShop === 'shoprite' ||
-      parsed.selectedShop === 'woolworths';
+      parsed.selectedShop === 'woolworths' ||
+      parsed.selectedShop === 'boxer';
     const validSort =
       parsed.sortBy === 'p-asc' ||
       parsed.sortBy === 'p-desc' ||
@@ -437,7 +450,7 @@ export function SpecialsView({
         for (const item of res.catalogues) {
           if (
             item.storeKey &&
-            ['pnp', 'shoprite', 'checkers', 'woolworths'].includes(item.storeKey) &&
+            ['pnp', 'shoprite', 'checkers', 'woolworths', 'boxer'].includes(item.storeKey) &&
             typeof item.image === 'string' &&
             /^https:\/\/[^/\s]+/i.test(item.image)
           ) {
@@ -670,6 +683,11 @@ export function SpecialsView({
                       <p className="text-[11px] text-zinc-600 dark:text-zinc-400 truncate">
                         {showCover ? cat.validLabel : cat.title}
                       </p>
+                      {cat.limitedBadge && (
+                        <p className="mt-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400 truncate">
+                          {cat.limitedBadge}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="flex min-h-[36px] items-center justify-center gap-1 rounded-xl bg-orange-700 px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold text-white group-hover:bg-orange-800 transition-colors whitespace-nowrap">
@@ -930,6 +948,17 @@ export function SpecialsView({
               }`}
             >
               {shop.label}
+              {shop.limitedSelection && (
+                <span
+                  className={`ml-1 text-[10px] font-medium ${
+                    selectedShop === shop.key
+                      ? 'text-orange-100'
+                      : 'text-amber-700 dark:text-amber-400'
+                  }`}
+                >
+                  (Limited)
+                </span>
+              )}
             </button>
           ))}
           {COMING_SOON_SHOPS.map((cs) => (
@@ -945,6 +974,15 @@ export function SpecialsView({
             </span>
           ))}
         </div>
+
+        {selectedShop === 'boxer' && (
+          <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+            <span className="font-semibold">Boxer preview:</span>
+            <span>
+              Limited items are currently loaded from the Black Friday Superstores &amp; Liquors flyers — more Boxer deals and everyday groceries will be available soon.
+            </span>
+          </div>
+        )}
 
         {/* Category filter tabs */}
         <div className="mt-2.5 flex gap-1.5 overflow-x-auto scrollbar-none pb-1">

@@ -165,6 +165,13 @@ export function ProductSheet({
           </div>
         </div>
 
+        {shopInfo.limitedSelection && (
+          <div className="mt-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+            <span className="font-semibold">{shopInfo.label}:</span>{' '}
+            {shopInfo.limitedNote || 'Limited items available right now — more deals will be added soon.'}
+          </div>
+        )}
+
         {/* Price History & Real Special Check */}
         {history && (
           <div className="mt-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 p-3.5">

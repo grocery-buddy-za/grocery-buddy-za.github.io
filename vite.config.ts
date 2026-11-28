@@ -23,6 +23,8 @@ export default defineConfig(() => {
           'store-shoprite.png',
           'store-woolworths.svg',
           'catalogue-woolworths.jpg',
+          'store-boxer.svg',
+          'catalogue-boxer.jpg',
         ],
         manifest: {
           id: '/',

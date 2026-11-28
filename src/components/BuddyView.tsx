@@ -284,7 +284,7 @@ export function BuddyView({
     if (result.matched > 0) {
       setJustUpdatedOrder(true);
       scrollToWhereToShop();
-      onNotify(`R500 monthly essentials matched across Checkers, PnP, Shoprite & Woolworths!`);
+      onNotify(`R500 monthly essentials matched across Checkers, PnP, Shoprite, Woolworths & Boxer!`);
     }
   };
 
@@ -306,7 +306,7 @@ export function BuddyView({
             <div>
               <p className="text-[11px] sm:text-xs font-medium text-orange-300">
                 {catalogue.length.toLocaleString('en-ZA')} SA specials live ·
-                Checkers · Pick n Pay · Shoprite · Woolworths
+                Checkers · Pick n Pay · Shoprite · Woolworths · Boxer (limited items)
               </p>
               <h1
                 id="budget-hero-title"
@@ -474,7 +474,7 @@ export function BuddyView({
                   onClick={scrollToWhereToShop}
                   className="mt-1 font-semibold text-white underline underline-offset-2 hover:text-orange-300"
                 >
-                  Compare all 4 supermarkets below →
+                  Compare all 5 supermarkets below →
                 </button>
               </div>
             )}
@@ -688,7 +688,7 @@ export function BuddyView({
                 </p>
                 <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                   Add items on the left or tap a starter list to compare Checkers,
-                  Pick n Pay, Shoprite, and Woolworths prices.
+                  Pick n Pay, Shoprite, Woolworths, and Boxer prices.
                 </p>
               </div>
             ) : (
@@ -755,7 +755,7 @@ export function BuddyView({
                   </div>
                 </div>
 
-                {/* Xtra Savings vs Smart Shopper vs WRewards Basket Savings */}
+                {/* Xtra Savings vs Smart Shopper vs WRewards vs Boxer Specials */}
                 {(() => {
                   const xtraBest = Math.max(
                     0,
@@ -775,8 +775,14 @@ export function BuddyView({
                       .filter((r) => r.loyaltyProgram === 'WRewards')
                       .map((r) => r.loyaltySaved)
                   );
+                  const boxerBest = Math.max(
+                    0,
+                    ...comparison.rows
+                      .filter((r) => r.loyaltyProgram === 'Boxer Specials')
+                      .map((r) => r.loyaltySaved)
+                  );
                   return (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div className="flex items-center justify-between gap-3 rounded-xl border border-teal-200 dark:border-teal-900/60 bg-teal-50/60 dark:bg-teal-950/25 px-3.5 py-2.5">
                         <div>
                           <p className="text-[11px] font-bold text-teal-800 dark:text-teal-300">
@@ -819,6 +825,21 @@ export function BuddyView({
                         <p className="font-mono text-sm font-bold text-zinc-800 dark:text-zinc-200 tabular-nums text-right">
                           {wRewardsBest > 0
                             ? `Saves you ${formatZar(wRewardsBest)}`
+                            : 'Active on specials'}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/25 px-3.5 py-2.5">
+                        <div>
+                          <p className="text-[11px] font-bold text-rose-800 dark:text-rose-300">
+                            Boxer Specials
+                          </p>
+                          <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                            Limited items · more soon
+                          </p>
+                        </div>
+                        <p className="font-mono text-sm font-bold text-rose-800 dark:text-rose-300 tabular-nums text-right">
+                          {boxerBest > 0
+                            ? `Saves you ${formatZar(boxerBest)}`
                             : 'Active on specials'}
                         </p>
                       </div>
@@ -900,16 +921,27 @@ export function BuddyView({
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-2.5">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
                             <ShopLogo store={row.store} size="md" />
                             <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
                               Only {row.label}
                             </span>
+                            {info.limitedSelection && (
+                              <span className="rounded-md border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300 whitespace-nowrap">
+                                Limited items · more soon
+                              </span>
+                            )}
                           </div>
                           <span className="shrink-0 font-mono text-base font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
                             {formatZar(row.total)}
                           </span>
                         </div>
+
+                        {info.limitedSelection && info.limitedNote && (
+                          <p className="mt-1 text-[11px] text-amber-800 dark:text-amber-300">
+                            {info.limitedNote}
+                          </p>
+                        )}
 
                         {isBestSingle && (
                           <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
@@ -1235,8 +1267,8 @@ export function BuddyView({
                   </div>
                 </div>
 
-                {/* Xtra Savings vs Smart Shopper vs WRewards Comparison Strip */}
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {/* Xtra Savings vs Smart Shopper vs WRewards vs Boxer Specials Comparison Strip */}
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="flex items-center justify-between gap-3 rounded-xl border border-teal-200 dark:border-teal-900/60 bg-teal-50/60 dark:bg-teal-950/25 px-3.5 py-2.5">
                     <div>
                       <p className="text-[11px] font-bold text-teal-800 dark:text-teal-300">
@@ -1282,6 +1314,21 @@ export function BuddyView({
                         : 'No extra card discount'}
                     </p>
                   </div>
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/25 px-3.5 py-2.5">
+                    <div>
+                      <p className="text-[11px] font-bold text-rose-800 dark:text-rose-300">
+                        Boxer Specials
+                      </p>
+                      <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                        Limited items · more soon
+                      </p>
+                    </div>
+                    <p className="font-mono text-sm font-bold text-rose-800 dark:text-rose-300 tabular-nums text-right">
+                      {singleResult.boxerSpecialsAmount > 0
+                        ? `Saves you ${formatZar(singleResult.boxerSpecialsAmount)}`
+                        : 'Flyer promo price'}
+                    </p>
+                  </div>
                 </div>
 
                 {/* Per-Store Loyalty Offer Breakdown */}
@@ -1292,6 +1339,7 @@ export function BuddyView({
                       singleResult.cheapestProduct &&
                       row.best.id === singleResult.cheapestProduct.id;
                     const loyalty = getStoreLoyaltyProgram(row.store);
+                    const shopInfo = getShopInfo(row.store);
                     const offers = row.best
                       ? [row.best, ...row.alternatives].slice(0, 3)
                       : [];
@@ -1306,13 +1354,18 @@ export function BuddyView({
                         }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-zinc-200/70 dark:border-zinc-800">
-                          <div className="flex items-center gap-2.5">
+                          <div className="flex flex-wrap items-center gap-2">
                             <ShopLogo store={row.store} size="sm" />
                             <span
                               className={`text-xs font-bold ${loyalty.textClass}`}
                             >
                               {loyalty.name}
                             </span>
+                            {shopInfo.limitedSelection && (
+                              <span className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                                Limited items · more soon
+                              </span>
+                            )}
                             {isCheapest && (
                               <>
                                 <span
@@ -1439,6 +1492,9 @@ export function BuddyView({
                         ) : (
                           <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
                             No matching special listed at {row.label}
+                            {shopInfo.limitedSelection
+                              ? ' right now (limited Boxer range loaded — more coming soon).'
+                              : ''}
                           </p>
                         )}
                       </div>

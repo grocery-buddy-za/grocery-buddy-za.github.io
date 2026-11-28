@@ -252,7 +252,7 @@ export function parsePackCount(name: string): number | null {
     }
   }
   const direct = name.match(
-    /\b(\d+)\s*(?:-?\s*pack|pk|per\s+pack|s\b|eggs\b|rolls\b)/i
+    /\b(\d+)\s*(?:-?\s*pack|pk|per\s+pack|'?s\b|eggs\b|rolls\b)/i
   );
   if (direct) {
     const n = Number(direct[1]);
@@ -476,7 +476,7 @@ export function matchShoppingList(
 export interface SingleItemStoreResult {
   store: ShopKey;
   label: string;
-  loyaltyProgram: 'Xtra Savings' | 'Smart Shopper' | 'WRewards';
+  loyaltyProgram: 'Xtra Savings' | 'Smart Shopper' | 'WRewards' | 'Boxer Specials';
   best: IndexedProduct | null;
   alternatives: IndexedProduct[];
   bestSaving: number;
@@ -491,6 +491,7 @@ export interface SingleItemSearchResult {
   xtraSavingsAmount: number;
   smartShopperAmount: number;
   wRewardsAmount: number;
+  boxerSpecialsAmount: number;
   perStore: SingleItemStoreResult[];
   allMatches: IndexedProduct[];
 }
@@ -537,12 +538,18 @@ export function searchSingleItemComparison(
       seenNames.add(item.lowerName);
       uniqueHits.push(item);
     }
-    const loyaltyProgram: 'Xtra Savings' | 'Smart Shopper' | 'WRewards' =
+    const loyaltyProgram:
+      | 'Xtra Savings'
+      | 'Smart Shopper'
+      | 'WRewards'
+      | 'Boxer Specials' =
       shop.key === 'pnp'
         ? 'Smart Shopper'
         : shop.key === 'woolworths'
           ? 'WRewards'
-          : 'Xtra Savings';
+          : shop.key === 'boxer'
+            ? 'Boxer Specials'
+            : 'Xtra Savings';
     const topOffers = uniqueHits.slice(0, 4);
     const maxComboSave = topOffers.reduce(
       (max, item) => Math.max(max, item.combo.saving > 0 ? item.combo.saving : 0),
@@ -629,6 +636,15 @@ export function searchSingleItemComparison(
     ) * 100
   ) / 100;
 
+  const boxerSpecialsAmount = Math.round(
+    Math.max(
+      0,
+      ...perStore
+        .filter((r) => r.loyaltyProgram === 'Boxer Specials')
+        .map((r) => r.bestSaving)
+    ) * 100
+  ) / 100;
+
   return {
     query: trimmed,
     cheapestProduct,
@@ -637,6 +653,7 @@ export function searchSingleItemComparison(
     xtraSavingsAmount,
     smartShopperAmount,
     wRewardsAmount,
+    boxerSpecialsAmount,
     perStore,
     allMatches: relevant.slice(0, 12).map((x) => x.c),
   };
@@ -721,7 +738,9 @@ export function compareShopsForNeeds(
           ? ('Smart Shopper' as const)
           : shop.key === 'woolworths'
             ? ('WRewards' as const)
-            : ('Xtra Savings' as const),
+            : shop.key === 'boxer'
+              ? ('Boxer Specials' as const)
+              : ('Xtra Savings' as const),
       loyaltySaved: Math.round(loyaltySaved * 100) / 100,
       total,
       missing,

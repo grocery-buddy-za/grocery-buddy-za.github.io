@@ -156,7 +156,7 @@ const mealPlanResponseSchema = {
           item: {
             type: Type.STRING,
             description:
-              'Simple grocery search term suitable for Checkers/Pick n Pay/Shoprite/Woolworths matching (e.g. "onions", "tomato paste", "garlic").',
+              'Simple grocery search term suitable for Checkers/Pick n Pay/Shoprite/Woolworths/Boxer matching (e.g. "onions", "tomato paste", "garlic").',
           },
           reason: {
             type: Type.STRING,
@@ -205,7 +205,7 @@ function parseGeminiError(err: unknown): {status: number; message: string} {
   };
 }
 
-type HotlinkStore = 'checkers' | 'pnp' | 'shoprite' | 'woolworths';
+type HotlinkStore = 'checkers' | 'pnp' | 'shoprite' | 'woolworths' | 'boxer';
 
 interface CachedHotlinkEntry {
   url: string | null;
@@ -219,7 +219,7 @@ const HOTLINK_MISS_TTL_MS = 1000 * 60 * 30;
 const HOTLINK_BLOCK_COOLDOWN_MS = 1000 * 60 * 10;
 
 const PRIVATE_BRAND_RE =
-  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|w\.lab|wbeauty|wcollection|medirite)\b/i;
+  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|w\.lab|wbeauty|wcollection|medirite|boxer|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
 
 const PNP_BRANDED_RE = /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well)\b/i;
 
@@ -1004,16 +1004,149 @@ async function fetchLiveKimbinoWoolworths(
   }
 }
 
+async function fetchLiveMyCatalogueBoxer(
+  todayInfo: {year: number; isoDate: string}
+): Promise<LiveStoreCatalogue | null> {
+  try {
+    const res = await fetch('https://my-catalogue.co.za/boxer', {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+        Accept: 'text/html',
+      },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const blocks = html.split(/<div[^>]+class=["']leaflet-detail["'][^>]*>/i).slice(1);
+    const candidates: Array<LiveStoreCatalogue & {score: number}> = [];
+
+    for (const block of blocks) {
+      const chunk = block.slice(0, 2400);
+      const rawImg = chunk.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1] || '';
+      if (!rawImg || /logo/i.test(rawImg)) continue;
+      const image = rawImg.startsWith('/')
+        ? `https://my-catalogue.co.za${rawImg}`
+        : rawImg;
+      if (!/^https:\/\/my-catalogue\.co\.za\/public\/gimg\//i.test(image)) {
+        continue;
+      }
+
+      const rawName = decodeHtmlEntities(
+        chunk.match(/leaflet-title-2-lines[^>]*>([\s\S]*?)<\/div>/i)?.[1] || ''
+      )
+        .replace(/^Boxer\s+catalogue\s*[-–:]\s*/i, '')
+        .trim();
+      const title = rawName || 'Specials';
+
+      const smallDate = decodeHtmlEntities(
+        chunk.match(/<small>([\s\S]*?)<\/small>/i)?.[1] || ''
+      );
+      const titleAttrDate = decodeHtmlEntities(
+        chunk.match(/title=["']([^"']+)["']/i)?.[1] || ''
+      );
+      const dateSource = /\d{1,2}\/\d{1,2}/.test(smallDate)
+        ? smallDate
+        : titleAttrDate;
+
+      const {validLabel, expiresOn} = parseCatalogueDateRange(
+        dateSource,
+        todayInfo.year
+      );
+      if (expiresOn && expiresOn < todayInfo.isoDate) continue;
+
+      let score = 0;
+      if (/superstore|gp|national|grocery|food|specials|black friday/i.test(title)) {
+        score += 25;
+      }
+      if (!/liquor/i.test(title)) score += 10;
+      if (/-600-100000\./i.test(image)) score += 10;
+      if (expiresOn) score += 10;
+
+      candidates.push({
+        storeKey: 'boxer',
+        store: 'Boxer',
+        title,
+        validLabel: validLabel || 'Weekly specials',
+        url: 'https://www.boxer.co.za',
+        color: '#E30613',
+        image,
+        expiresOn,
+        source: 'live',
+        score,
+      });
+    }
+
+    candidates.sort((a, b) => b.score - a.score);
+    if (!candidates.length) return null;
+    const {score: _score, ...best} = candidates[0];
+    return best;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchLiveKimbinoBoxer(
+  todayInfo: {year: number; isoDate: string}
+): Promise<LiveStoreCatalogue | null> {
+  try {
+    const res = await fetch('https://www.kimbino.co.za/boxer/', {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+        Accept: 'text/html',
+      },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const matches = [
+      ...html.matchAll(
+        /<img[^>]+src=["'](https:\/\/eu\.kimbicdn\.com\/[^"']+)["'][^>]*alt=["']([^"']*Boxer[^"']*)["']/gi
+      ),
+    ];
+
+    for (const m of matches) {
+      const image = m[1];
+      const alt = decodeHtmlEntities(m[2]);
+      if (/logo\.png/i.test(image) || alt === 'Boxer') continue;
+      const dateMatch = alt.match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
+      let validLabel = 'Weekly specials';
+      if (dateMatch) {
+        const [d, mo, y] = dateMatch[1].split('/').map(Number);
+        if (mo >= 1 && mo <= 12) {
+          validLabel = `From ${d} ${SHORT_MONTHS[mo]} ${y}`;
+        }
+      }
+      return {
+        storeKey: 'boxer',
+        store: 'Boxer',
+        title: 'Boxer Specials',
+        validLabel,
+        url: 'https://www.boxer.co.za',
+        color: '#E30613',
+        image,
+        expiresOn: todayInfo.isoDate,
+        source: 'live',
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 async function getLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
   const now = Date.now();
   if (liveCatalogueCache && liveCatalogueCache.expiresAt > now) {
     return liveCatalogueCache.data;
   }
   const todayInfo = getJhbNowInfo();
-  const [pnp, guzzleMap, myCatWoolworths] = await Promise.all([
+  const [pnp, guzzleMap, myCatWoolworths, myCatBoxer] = await Promise.all([
     fetchLivePnpCatalogue(todayInfo),
     fetchLiveGuzzleCatalogues(todayInfo),
     fetchLiveMyCatalogueWoolworths(todayInfo),
+    fetchLiveMyCatalogueBoxer(todayInfo),
   ]);
 
   const woolworths =
@@ -1021,11 +1154,14 @@ async function getLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
     guzzleMap.woolworths ||
     (await fetchLiveKimbinoWoolworths(todayInfo));
 
+  const boxer = myCatBoxer || (await fetchLiveKimbinoBoxer(todayInfo));
+
   const ordered: LiveStoreCatalogue[] = [];
   if (pnp) ordered.push(pnp);
   if (guzzleMap.shoprite) ordered.push(guzzleMap.shoprite);
   if (guzzleMap.checkers) ordered.push(guzzleMap.checkers);
   if (woolworths) ordered.push(woolworths);
+  if (boxer) ordered.push(boxer);
 
   if (ordered.length > 0) {
     liveCatalogueCache = {
@@ -1111,7 +1247,7 @@ async function startServer() {
   app.get('/api/product-image', async (req, res) => {
     const rawStore = String(req.query.store || '').trim() as HotlinkStore;
     const rawName = String(req.query.name || '').trim().slice(0, 140);
-    if (!['checkers', 'pnp', 'shoprite', 'woolworths'].includes(rawStore) || !rawName) {
+    if (!['checkers', 'pnp', 'shoprite', 'woolworths', 'boxer'].includes(rawStore) || !rawName) {
       return res.status(400).json({error: 'Valid store and name are required.'});
     }
     const url = await resolveStoreProductHotlink(rawStore, rawName);
@@ -1129,7 +1265,7 @@ async function startServer() {
           Boolean(
             x &&
               typeof x === 'object' &&
-              ['checkers', 'pnp', 'shoprite', 'woolworths'].includes((x as {store?: string}).store || '') &&
+              ['checkers', 'pnp', 'shoprite', 'woolworths', 'boxer'].includes((x as {store?: string}).store || '') &&
               typeof (x as {name?: unknown}).name === 'string' &&
               (x as {name: string}).name.trim().length > 1
           )

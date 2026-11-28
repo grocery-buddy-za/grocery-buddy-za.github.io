@@ -218,6 +218,17 @@ export const SEED_CATALOGUE: RawCataloguePayload = {
         ['Woolworths Olive Oil Blend 750ml', 99.99],
       ],
     },
+    boxer: {
+      validFrom: '2026-11-25',
+      validUntil: '2026-11-29',
+      items: [
+        ["Toplay / Eggspert Large Eggs 60's", 99.99],
+        ['Golden Ray IQF Mixed Chicken Portions 5kg', 179.0],
+        ['Koo Baked Beans 6 x 400g (Buy 6)', 78.0, 6],
+        ['Excella Sunflower Oil 2 x 2L (Buy 2)', 120.0, 2],
+        ['Albany Superior Sliced White Bread 2 x 700g (Buy 2)', 30.0, 2],
+      ],
+    },
   },
 };
 

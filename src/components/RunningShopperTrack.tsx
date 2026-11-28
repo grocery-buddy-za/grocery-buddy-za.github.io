@@ -215,7 +215,7 @@ export function RunningShopperTrack({itemCount = 0}: RunningShopperTrackProps) {
           <span className="rounded-lg bg-white/85 dark:bg-zinc-900/85 px-2.5 py-1 text-[11px] font-semibold text-orange-700 dark:text-orange-300 ring-1 ring-orange-200/70 dark:ring-orange-800/50 backdrop-blur-xs">
             {itemCount > 0
               ? `Chasing best prices for ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`
-              : 'Dashing across Checkers, Pick n Pay & Shoprite deals'}
+              : 'Dashing across Checkers, PnP, Shoprite, Woolworths & Boxer'}
           </span>
         </div>
       </div>

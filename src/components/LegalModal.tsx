@@ -147,9 +147,9 @@ export function LegalModal({
                 <p>
                   Grocery Buddy ZA is an independent tool and is not owned by,
                   affiliated with, or endorsed by Checkers, Shoprite, Medirite,
-                  Pick n Pay, or Woolworths. Prices, combo offers, and store
-                  flyer links are compiled to help you estimate basket totals
-                  across{' '}
+                  Pick n Pay, Woolworths, or Boxer. Prices, combo offers, and
+                  store flyer links are compiled to help you estimate basket
+                  totals across{' '}
                   {catalogueCount.toLocaleString('en-ZA')} indexed items
                   {lastUpdated ? ` (catalogue updated ${lastUpdated})` : ''}.
                 </p>
@@ -273,9 +273,10 @@ export function LegalModal({
                 </h3>
                 <p>
                   All supermarket names, loyalty marks (including Xtra Savings,
-                  Smart Shopper, and WRewards), product names, and flyer covers
-                  belong to their respective owners and are displayed strictly
-                  for consumer price comparison and store identification.
+                  Smart Shopper, WRewards, and Boxer Specials), product names,
+                  and flyer covers belong to their respective owners and are
+                  displayed strictly for consumer price comparison and store
+                  identification.
                 </p>
               </section>
 

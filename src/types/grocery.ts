@@ -1,4 +1,4 @@
-export type ShopKey = 'checkers' | 'pnp' | 'shoprite' | 'woolworths';
+export type ShopKey = 'checkers' | 'pnp' | 'shoprite' | 'woolworths' | 'boxer';
 export type ComingSoonShopKey = 'spar';
 export type ShopMode = 'mix' | ShopKey;
 export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'tiles';
@@ -138,7 +138,7 @@ export interface SavedList {
 export interface ShopComparisonRow {
   store: ShopKey;
   label: string;
-  loyaltyProgram: 'Xtra Savings' | 'Smart Shopper' | 'WRewards';
+  loyaltyProgram: 'Xtra Savings' | 'Smart Shopper' | 'WRewards' | 'Boxer Specials';
   loyaltySaved: number;
   total: number;
   missing: string[];
