@@ -284,7 +284,7 @@ export function BuddyView({
     if (result.matched > 0) {
       setJustUpdatedOrder(true);
       scrollToWhereToShop();
-      onNotify(`R500 monthly essentials matched across Checkers, PnP & Shoprite!`);
+      onNotify(`R500 monthly essentials matched across Checkers, PnP, Shoprite & Woolworths!`);
     }
   };
 
@@ -306,7 +306,7 @@ export function BuddyView({
             <div>
               <p className="text-[11px] sm:text-xs font-medium text-orange-300">
                 {catalogue.length.toLocaleString('en-ZA')} SA specials live ·
-                Checkers · Pick n Pay · Shoprite
+                Checkers · Pick n Pay · Shoprite · Woolworths
               </p>
               <h1
                 id="budget-hero-title"
@@ -474,7 +474,7 @@ export function BuddyView({
                   onClick={scrollToWhereToShop}
                   className="mt-1 font-semibold text-white underline underline-offset-2 hover:text-orange-300"
                 >
-                  Compare all 3 supermarkets below →
+                  Compare all 4 supermarkets below →
                 </button>
               </div>
             )}
@@ -741,8 +741,8 @@ export function BuddyView({
                   </div>
                 </div>
 
-                {/* Xtra Savings vs Smart Shopper Comparison Strip */}
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {/* Xtra Savings vs Smart Shopper vs WRewards Comparison Strip */}
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <div className="flex items-center justify-between gap-3 rounded-xl border border-teal-200 dark:border-teal-900/60 bg-teal-50/60 dark:bg-teal-950/25 px-3.5 py-2.5">
                     <div>
                       <p className="text-[11px] font-bold text-teal-800 dark:text-teal-300">
@@ -770,6 +770,21 @@ export function BuddyView({
                     <p className="font-mono text-sm font-bold text-blue-800 dark:text-blue-300 tabular-nums text-right">
                       {singleResult.smartShopperAmount > 0
                         ? `Saves you ${formatZar(singleResult.smartShopperAmount)}`
+                        : 'No extra card discount'}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-100/80 dark:bg-zinc-800/50 px-3.5 py-2.5">
+                    <div>
+                      <p className="text-[11px] font-bold text-zinc-800 dark:text-zinc-200">
+                        WRewards
+                      </p>
+                      <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                        Woolworths card
+                      </p>
+                    </div>
+                    <p className="font-mono text-sm font-bold text-zinc-800 dark:text-zinc-200 tabular-nums text-right">
+                      {singleResult.wRewardsAmount > 0
+                        ? `Saves you ${formatZar(singleResult.wRewardsAmount)}`
                         : 'No extra card discount'}
                     </p>
                   </div>
@@ -1146,7 +1161,7 @@ export function BuddyView({
                 </p>
                 <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                   Add items on the left or tap a starter list to compare Checkers,
-                  Pick n Pay, and Shoprite prices.
+                  Pick n Pay, Shoprite, and Woolworths prices.
                 </p>
               </div>
             ) : (
@@ -1174,7 +1189,7 @@ export function BuddyView({
                       : `Cheapest prices across ${basketSplit.storeCountUsed} ${basketSplit.storeCountUsed === 1 ? 'store' : 'stores'}.`}
                   </p>
 
-                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                     {basketSplit.buckets.map((b) => (
                       <div
                         key={b.store}
@@ -1213,7 +1228,7 @@ export function BuddyView({
                   </div>
                 </div>
 
-                {/* Xtra Savings vs Smart Shopper Basket Savings */}
+                {/* Xtra Savings vs Smart Shopper vs WRewards Basket Savings */}
                 {(() => {
                   const xtraBest = Math.max(
                     0,
@@ -1227,8 +1242,14 @@ export function BuddyView({
                       .filter((r) => r.loyaltyProgram === 'Smart Shopper')
                       .map((r) => r.loyaltySaved)
                   );
+                  const wRewardsBest = Math.max(
+                    0,
+                    ...comparison.rows
+                      .filter((r) => r.loyaltyProgram === 'WRewards')
+                      .map((r) => r.loyaltySaved)
+                  );
                   return (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                       <div className="flex items-center justify-between gap-3 rounded-xl border border-teal-200 dark:border-teal-900/60 bg-teal-50/60 dark:bg-teal-950/25 px-3.5 py-2.5">
                         <div>
                           <p className="text-[11px] font-bold text-teal-800 dark:text-teal-300">
@@ -1256,6 +1277,21 @@ export function BuddyView({
                         <p className="font-mono text-sm font-bold text-blue-800 dark:text-blue-300 tabular-nums text-right">
                           {smartBest > 0
                             ? `Saves you ${formatZar(smartBest)}`
+                            : 'Active on specials'}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-100/80 dark:bg-zinc-800/50 px-3.5 py-2.5">
+                        <div>
+                          <p className="text-[11px] font-bold text-zinc-800 dark:text-zinc-200">
+                            WRewards
+                          </p>
+                          <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                            Woolworths specials
+                          </p>
+                        </div>
+                        <p className="font-mono text-sm font-bold text-zinc-800 dark:text-zinc-200 tabular-nums text-right">
+                          {wRewardsBest > 0
+                            ? `Saves you ${formatZar(wRewardsBest)}`
                             : 'Active on specials'}
                         </p>
                       </div>
@@ -1421,7 +1457,7 @@ export function BuddyView({
               </div>
             )}
 
-            {/* Woolworths & SPAR Coming Soon Teaser */}
+            {/* SPAR Coming Soon Teaser */}
             <div className="mt-5 border-t border-zinc-100 dark:border-zinc-800 pt-4">
               <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
                 {t(language, 'coming_soon_retailers')}

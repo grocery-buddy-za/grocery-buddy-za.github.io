@@ -27,7 +27,7 @@ export function SplashScreen({fading, onDismiss}: SplashScreenProps) {
               Grocery Buddy ZA
             </h1>
             <p className="text-xs font-semibold text-orange-700 dark:text-orange-300">
-              Checkers · Pick n Pay · Shoprite
+              Checkers · Pick n Pay · Shoprite · Woolworths
             </p>
           </div>
         </div>

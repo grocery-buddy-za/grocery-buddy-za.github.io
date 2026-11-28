@@ -156,7 +156,7 @@ const mealPlanResponseSchema = {
           item: {
             type: Type.STRING,
             description:
-              'Simple grocery search term suitable for Checkers/Pick n Pay/Shoprite matching (e.g. "onions", "tomato paste", "garlic").',
+              'Simple grocery search term suitable for Checkers/Pick n Pay/Shoprite/Woolworths matching (e.g. "onions", "tomato paste", "garlic").',
           },
           reason: {
             type: Type.STRING,
@@ -205,7 +205,7 @@ function parseGeminiError(err: unknown): {status: number; message: string} {
   };
 }
 
-type HotlinkStore = 'checkers' | 'pnp' | 'shoprite';
+type HotlinkStore = 'checkers' | 'pnp' | 'shoprite' | 'woolworths';
 
 interface CachedHotlinkEntry {
   url: string | null;
@@ -219,7 +219,7 @@ const HOTLINK_MISS_TTL_MS = 1000 * 60 * 30;
 const HOTLINK_BLOCK_COOLDOWN_MS = 1000 * 60 * 10;
 
 const PRIVATE_BRAND_RE =
-  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|medirite)\b/i;
+  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|w\.lab|wbeauty|wcollection|medirite)\b/i;
 
 const PNP_BRANDED_RE = /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well)\b/i;
 
@@ -510,7 +510,7 @@ async function resolveStoreProductHotlink(
       if (!resolvedUrl && !privateBrand) {
         resolvedUrl = await queryTakealotHotlink(name, 'pnp');
       }
-    } else {
+    } else if (store === 'checkers' || store === 'shoprite') {
       // Try store's own endpoint first; if CloudFront blocks (403), fall back across SA feeds for national brands
       resolvedUrl = await tryRetailerEndpointIfUnblocked(store, name);
       if (!resolvedUrl && !privateBrand) {
@@ -518,6 +518,11 @@ async function resolveStoreProductHotlink(
         if (!resolvedUrl) {
           resolvedUrl = await queryTakealotHotlink(name, store);
         }
+      }
+    } else if (!privateBrand) {
+      resolvedUrl = await queryPnpHotlink(name, store);
+      if (!resolvedUrl) {
+        resolvedUrl = await queryTakealotHotlink(name, store);
       }
     }
   }
@@ -626,7 +631,39 @@ function parseCatalogueDateRange(
   rawText: string,
   refYear: number
 ): {validLabel: string; expiresOn?: string} {
-  const clean = decodeHtmlEntities(rawText).replace(/^valid\s+/i, '').trim();
+  const clean = decodeHtmlEntities(rawText).replace(/^valid\s+(?:from\s+)?/i, '').trim();
+
+  const slashRange = clean.match(
+    /(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\s*[-–to]+\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/i
+  );
+  if (slashRange) {
+    const startDay = Number(slashRange[1]);
+    const startMonth = Number(slashRange[2]);
+    const endDay = Number(slashRange[4]);
+    const endMonth = Number(slashRange[5]);
+    let endYear = slashRange[6]
+      ? Number(slashRange[6])
+      : slashRange[3]
+        ? Number(slashRange[3])
+        : refYear;
+    if (!slashRange[6] && slashRange[3] && endMonth < startMonth) {
+      endYear += 1;
+    }
+    if (
+      startMonth >= 1 &&
+      startMonth <= 12 &&
+      endMonth >= 1 &&
+      endMonth <= 12
+    ) {
+      const expiresOn = `${endYear}-${String(endMonth).padStart(2, '0')}-${String(endDay).padStart(2, '0')}`;
+      const validLabel =
+        startMonth === endMonth
+          ? `${startDay} – ${endDay} ${SHORT_MONTHS[endMonth]} ${endYear}`
+          : `${startDay} ${SHORT_MONTHS[startMonth]} – ${endDay} ${SHORT_MONTHS[endMonth]} ${endYear}`;
+      return {validLabel, expiresOn};
+    }
+  }
+
   const rangeMatch = clean.match(
     /(\d{1,2})\s+([A-Za-z]+)(?:\s+(\d{4}))?\s*[-–to]+\s*(\d{1,2})\s+([A-Za-z]+)(?:\s+(\d{4}))?/i
   );
@@ -743,8 +780,8 @@ async function fetchLivePnpCatalogue(
 
 async function fetchLiveGuzzleCatalogues(
   todayInfo: {year: number; isoDate: string}
-): Promise<Partial<Record<'shoprite' | 'checkers', LiveStoreCatalogue>>> {
-  const out: Partial<Record<'shoprite' | 'checkers', LiveStoreCatalogue>> = {};
+): Promise<Partial<Record<'shoprite' | 'checkers' | 'woolworths', LiveStoreCatalogue>>> {
+  const out: Partial<Record<'shoprite' | 'checkers' | 'woolworths', LiveStoreCatalogue>> = {};
   try {
     const res = await fetch(
       'https://www.guzzle.co.za/specials/latest-online-catalogues',
@@ -765,13 +802,25 @@ async function fetchLiveGuzzleCatalogues(
       ),
     ];
 
-    for (const storeKey of ['shoprite', 'checkers'] as const) {
-      const label = storeKey === 'shoprite' ? 'Shoprite' : 'Checkers';
-      const color = storeKey === 'shoprite' ? '#D9261C' : '#007B7F';
+    for (const storeKey of ['shoprite', 'checkers', 'woolworths'] as const) {
+      const label =
+        storeKey === 'shoprite'
+          ? 'Shoprite'
+          : storeKey === 'checkers'
+            ? 'Checkers'
+            : 'Woolworths';
+      const color =
+        storeKey === 'shoprite'
+          ? '#D9261C'
+          : storeKey === 'checkers'
+            ? '#007B7F'
+            : '#18181B';
       const url =
         storeKey === 'shoprite'
           ? 'https://www.shoprite.co.za'
-          : 'https://www.checkers.co.za';
+          : storeKey === 'checkers'
+            ? 'https://www.checkers.co.za'
+            : 'https://www.woolworths.co.za';
 
       const candidates: Array<LiveStoreCatalogue & {score: number}> = [];
       for (const m of matches) {
@@ -788,8 +837,8 @@ async function fetchLiveGuzzleCatalogues(
 
         let score = 0;
         if (/gauteng|national/i.test(alt)) score += 20;
-        if (/black friday|weekly|month end|specials/i.test(alt)) score += 10;
-        if (!/liquor|outdoor|little me|medirite|petshop/i.test(alt)) score += 10;
+        if (/food|grocery|wrewards|black friday|weekly|month end|specials/i.test(alt)) score += 10;
+        if (!/liquor|outdoor|little me|medirite|petshop|country road|trenery|witchery/i.test(alt)) score += 10;
 
         const cleanTitle = alt
           .replace(new RegExp(`^${label}\\s+`, 'i'), '')
@@ -824,21 +873,159 @@ async function fetchLiveGuzzleCatalogues(
   return out;
 }
 
+async function fetchLiveMyCatalogueWoolworths(
+  todayInfo: {year: number; isoDate: string}
+): Promise<LiveStoreCatalogue | null> {
+  try {
+    const res = await fetch('https://my-catalogue.co.za/woolworths', {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+        Accept: 'text/html',
+      },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const blocks = html.split(/<div[^>]+class=["']leaflet-detail["'][^>]*>/i).slice(1);
+    const candidates: Array<LiveStoreCatalogue & {score: number}> = [];
+
+    for (const block of blocks) {
+      const chunk = block.slice(0, 2400);
+      const rawImg = chunk.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1] || '';
+      if (!rawImg || /logo/i.test(rawImg)) continue;
+      const image = rawImg.startsWith('/')
+        ? `https://my-catalogue.co.za${rawImg}`
+        : rawImg;
+      if (!/^https:\/\/my-catalogue\.co\.za\/public\/gimg\//i.test(image)) {
+        continue;
+      }
+
+      const rawName = decodeHtmlEntities(
+        chunk.match(/leaflet-title-2-lines[^>]*>([\s\S]*?)<\/div>/i)?.[1] || ''
+      )
+        .replace(/^Woolworths\s+catalogue\s*[-–:]\s*/i, '')
+        .trim();
+      const title = rawName || 'Daily Difference';
+
+      const smallDate = decodeHtmlEntities(
+        chunk.match(/<small>([\s\S]*?)<\/small>/i)?.[1] || ''
+      );
+      const titleAttrDate = decodeHtmlEntities(
+        chunk.match(/title=["']([^"']+)["']/i)?.[1] || ''
+      );
+      const dateSource = /\d{1,2}\/\d{1,2}/.test(smallDate)
+        ? smallDate
+        : titleAttrDate;
+
+      const {validLabel, expiresOn} = parseCatalogueDateRange(
+        dateSource,
+        todayInfo.year
+      );
+      if (expiresOn && expiresOn < todayInfo.isoDate) continue;
+
+      let score = 0;
+      if (/daily difference/i.test(title)) score += 30;
+      if (/food|specials|wrewards|black friday/i.test(title)) score += 15;
+      if (/-600-100000\./i.test(image)) score += 10;
+      if (expiresOn) score += 10;
+      if (/taste/i.test(title)) score -= 10;
+
+      candidates.push({
+        storeKey: 'woolworths',
+        store: 'Woolworths',
+        title,
+        validLabel: validLabel || 'Weekly specials',
+        url: 'https://www.woolworths.co.za/content/look/wconnect-store-catalogue/_/A-cmp216143',
+        color: '#18181B',
+        image,
+        expiresOn,
+        source: 'live',
+        score,
+      });
+    }
+
+    candidates.sort((a, b) => b.score - a.score);
+    if (!candidates.length) return null;
+    const {score: _score, ...best} = candidates[0];
+    return best;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchLiveKimbinoWoolworths(
+  todayInfo: {year: number; isoDate: string}
+): Promise<LiveStoreCatalogue | null> {
+  try {
+    const res = await fetch('https://www.kimbino.co.za/woolworths/', {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+        Accept: 'text/html',
+      },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const matches = [
+      ...html.matchAll(
+        /<img[^>]+src=["'](https:\/\/eu\.kimbicdn\.com\/[^"']+)["'][^>]*alt=["']([^"']*Woolworths[^"']*)["']/gi
+      ),
+    ];
+
+    for (const m of matches) {
+      const image = m[1];
+      const alt = decodeHtmlEntities(m[2]);
+      if (/logo\.png/i.test(image) || alt === 'Woolworths') continue;
+      const dateMatch = alt.match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
+      let validLabel = 'Weekly specials';
+      if (dateMatch) {
+        const [d, mo, y] = dateMatch[1].split('/').map(Number);
+        if (mo >= 1 && mo <= 12) {
+          validLabel = `From ${d} ${SHORT_MONTHS[mo]} ${y}`;
+        }
+      }
+      return {
+        storeKey: 'woolworths',
+        store: 'Woolworths',
+        title: 'Daily Difference',
+        validLabel,
+        url: 'https://www.woolworths.co.za/content/look/wconnect-store-catalogue/_/A-cmp216143',
+        color: '#18181B',
+        image,
+        expiresOn: todayInfo.isoDate,
+        source: 'live',
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 async function getLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
   const now = Date.now();
   if (liveCatalogueCache && liveCatalogueCache.expiresAt > now) {
     return liveCatalogueCache.data;
   }
   const todayInfo = getJhbNowInfo();
-  const [pnp, guzzleMap] = await Promise.all([
+  const [pnp, guzzleMap, myCatWoolworths] = await Promise.all([
     fetchLivePnpCatalogue(todayInfo),
     fetchLiveGuzzleCatalogues(todayInfo),
+    fetchLiveMyCatalogueWoolworths(todayInfo),
   ]);
+
+  const woolworths =
+    myCatWoolworths ||
+    guzzleMap.woolworths ||
+    (await fetchLiveKimbinoWoolworths(todayInfo));
 
   const ordered: LiveStoreCatalogue[] = [];
   if (pnp) ordered.push(pnp);
   if (guzzleMap.shoprite) ordered.push(guzzleMap.shoprite);
   if (guzzleMap.checkers) ordered.push(guzzleMap.checkers);
+  if (woolworths) ordered.push(woolworths);
 
   if (ordered.length > 0) {
     liveCatalogueCache = {
@@ -924,7 +1111,7 @@ async function startServer() {
   app.get('/api/product-image', async (req, res) => {
     const rawStore = String(req.query.store || '').trim() as HotlinkStore;
     const rawName = String(req.query.name || '').trim().slice(0, 140);
-    if (!['checkers', 'pnp', 'shoprite'].includes(rawStore) || !rawName) {
+    if (!['checkers', 'pnp', 'shoprite', 'woolworths'].includes(rawStore) || !rawName) {
       return res.status(400).json({error: 'Valid store and name are required.'});
     }
     const url = await resolveStoreProductHotlink(rawStore, rawName);
@@ -942,7 +1129,7 @@ async function startServer() {
           Boolean(
             x &&
               typeof x === 'object' &&
-              ['checkers', 'pnp', 'shoprite'].includes((x as {store?: string}).store || '') &&
+              ['checkers', 'pnp', 'shoprite', 'woolworths'].includes((x as {store?: string}).store || '') &&
               typeof (x as {name?: unknown}).name === 'string' &&
               (x as {name: string}).name.trim().length > 1
           )

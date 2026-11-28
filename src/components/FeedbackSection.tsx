@@ -44,7 +44,7 @@ const CATEGORY_OPTIONS: Array<{
   {
     key: 'missing_item',
     label: 'Missing item / special',
-    placeholder: 'e.g. Missing Woolworths milk or Shoprite bread special',
+    placeholder: 'e.g. Missing SPAR milk or Shoprite bread special',
   },
   {
     key: 'tile_issue',

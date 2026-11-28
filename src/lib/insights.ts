@@ -194,6 +194,7 @@ export function computeBasketSplit(
     checkers: {store: 'checkers', label: 'Checkers', items: [], subtotal: 0},
     pnp: {store: 'pnp', label: 'Pick n Pay', items: [], subtotal: 0},
     shoprite: {store: 'shoprite', label: 'Shoprite', items: [], subtotal: 0},
+    woolworths: {store: 'woolworths', label: 'Woolworths', items: [], subtotal: 0},
   };
 
   let splitTotal = 0;

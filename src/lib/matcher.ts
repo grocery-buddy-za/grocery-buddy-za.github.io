@@ -476,7 +476,7 @@ export function matchShoppingList(
 export interface SingleItemStoreResult {
   store: ShopKey;
   label: string;
-  loyaltyProgram: 'Xtra Savings' | 'Smart Shopper';
+  loyaltyProgram: 'Xtra Savings' | 'Smart Shopper' | 'WRewards';
   best: IndexedProduct | null;
   alternatives: IndexedProduct[];
   bestSaving: number;
@@ -490,6 +490,7 @@ export interface SingleItemSearchResult {
   saveVsDearest: number;
   xtraSavingsAmount: number;
   smartShopperAmount: number;
+  wRewardsAmount: number;
   perStore: SingleItemStoreResult[];
   allMatches: IndexedProduct[];
 }
@@ -536,8 +537,12 @@ export function searchSingleItemComparison(
       seenNames.add(item.lowerName);
       uniqueHits.push(item);
     }
-    const loyaltyProgram: 'Xtra Savings' | 'Smart Shopper' =
-      shop.key === 'pnp' ? 'Smart Shopper' : 'Xtra Savings';
+    const loyaltyProgram: 'Xtra Savings' | 'Smart Shopper' | 'WRewards' =
+      shop.key === 'pnp'
+        ? 'Smart Shopper'
+        : shop.key === 'woolworths'
+          ? 'WRewards'
+          : 'Xtra Savings';
     const topOffers = uniqueHits.slice(0, 4);
     const maxComboSave = topOffers.reduce(
       (max, item) => Math.max(max, item.combo.saving > 0 ? item.combo.saving : 0),
@@ -615,6 +620,15 @@ export function searchSingleItemComparison(
     ) * 100
   ) / 100;
 
+  const wRewardsAmount = Math.round(
+    Math.max(
+      0,
+      ...perStore
+        .filter((r) => r.loyaltyProgram === 'WRewards')
+        .map((r) => r.bestSaving)
+    ) * 100
+  ) / 100;
+
   return {
     query: trimmed,
     cheapestProduct,
@@ -622,6 +636,7 @@ export function searchSingleItemComparison(
     saveVsDearest,
     xtraSavingsAmount,
     smartShopperAmount,
+    wRewardsAmount,
     perStore,
     allMatches: relevant.slice(0, 12).map((x) => x.c),
   };
@@ -704,7 +719,9 @@ export function compareShopsForNeeds(
       loyaltyProgram:
         shop.key === 'pnp'
           ? ('Smart Shopper' as const)
-          : ('Xtra Savings' as const),
+          : shop.key === 'woolworths'
+            ? ('WRewards' as const)
+            : ('Xtra Savings' as const),
       loyaltySaved: Math.round(loyaltySaved * 100) / 100,
       total,
       missing,

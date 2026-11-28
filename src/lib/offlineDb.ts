@@ -207,6 +207,17 @@ export const SEED_CATALOGUE: RawCataloguePayload = {
         ['Sunlight Dishwashing Liquid 750ml', 29.99],
       ],
     },
+    woolworths: {
+      validFrom: '2026-11-23',
+      validUntil: '2026-11-29',
+      items: [
+        ['Woolworths Full Cream Milk 2L', 35.99],
+        ['Woolworths Free Range Large Eggs 18-Pack', 69.99],
+        ['Woolworths Vintage Cheddar 400g', 79.99],
+        ['Woolworths Sourdough Loaf 600g', 34.99],
+        ['Woolworths Olive Oil Blend 750ml', 99.99],
+      ],
+    },
   },
 };
 

@@ -35,6 +35,13 @@ export const SHOPS: ShopConfig[] = [
     url: 'https://www.shoprite.co.za',
     color: '#D9261C',
   },
+  {
+    key: 'woolworths',
+    label: 'Woolworths',
+    logo: '/store-woolworths.svg',
+    url: 'https://www.woolworths.co.za',
+    color: '#18181B',
+  },
 ];
 
 export interface ComingSoonShopConfig {
@@ -46,13 +53,6 @@ export interface ComingSoonShopConfig {
 }
 
 export const COMING_SOON_SHOPS: ComingSoonShopConfig[] = [
-  {
-    key: 'woolworths',
-    label: 'Woolworths',
-    shortLabel: 'W',
-    accentColor: '#18181B',
-    url: 'https://www.woolworths.co.za',
-  },
   {
     key: 'spar',
     label: 'SPAR',
@@ -76,42 +76,42 @@ export const CATEGORIES: CategoryDef[] = [
     label: 'Bakery & Bread',
     shortLabel: 'Bakery',
     regex:
-      /\b(bread|loaf|albany|sasko|blue ribbon|sunbake|roll|bun|hot dog|croissant|muffin|rusk|ouma|vetkoek|scone|bagel|wrap|pita|tortilla|roti|crumpet|waffle|cake|donut|doughnut|pie)\b/i,
+      /\b(bread|loaf|albany|sasko|blue ribbon|sunbake|roll|bun|bao|brioche|ciabatta|sourdough|focaccia|hot dog|croissant|muffin|rusk|ouma|vetkoek|scone|bagel|wrap|pita|tortilla|roti|crumpet|waffle|cake|donut|doughnut|pie|quiche|tart)\b/i,
   },
   {
     key: 'dairy',
     label: 'Dairy, Eggs & Cheese',
     shortLabel: 'Dairy & Eggs',
     regex:
-      /\b(milk|clover|parmalat|uht|full cream|low fat|skim|egg|eggs|cheese|cheddar|gouda|mozzarella|feta|cottage|butter|margarine|rama|stork|lurpak|yoghurt|yogurt|danone|amasi|maas|custard|ultramel|cream|ice cream|ola|magnum|gino)\b/i,
+      /\b(milk|clover|parmalat|uht|full cream|low fat|skim|egg|eggs|cheese|cheddar|gouda|mozzarella|feta|cottage|halloumi|haloumi|brie|camembert|ricotta|parmesan|butter|margarine|rama|stork|lurpak|yoghurt|yogurt|danone|amasi|maas|custard|ultramel|cream|ice cream|ola|magnum|gino)\b/i,
   },
   {
     key: 'meat',
     label: 'Butchery & Deli',
     shortLabel: 'Meat & Fish',
     regex:
-      /\b(chicken|breast|thigh|wing|drumstick|beef|steak|mince|boerewors|boer\s*worse?|wors|braaiwors|dro[eë]\s*wors|dorswors|droewors|bangers|sausage|pork|chop|rib|lamb|mutton|bacon|rasher|polony|viennas?|russian|luncheon|loaves|ham|bilton?g|fish|hake|haddock|salmon|tuna|pilchard|lucky star|sardine|prawns?|calamari|seafood|burger|patty|eskort)\b/i,
+      /\b(chicken|breast|thigh|wing|drumstick|beef|steak|fillet|mince|boerewors|boer\s*worse?|wors|braaiwors|dro[eë]\s*wors|dorswors|droewors|bangers|sausage|pork|chop|rib|lamb|mutton|venison|ostrich|duck|turkey|bacon|rasher|polony|viennas?|russian|luncheon|loaves|ham|gammon|biltong|fish|hake|haddock|salmon|trout|tuna|pilchard|lucky star|sardine|prawns?|calamari|mussels?|seafood|burger|patty|eskort|salami|chorizo|carpaccio)\b/i,
   },
   {
     key: 'pantry',
     label: 'Pantry & Fresh Produce',
     shortLabel: 'Pantry & Veg',
     regex:
-      /\b(maize|ace|iwisa|white star|super sun|nyala|pap|samp|rice|tastic|spekko|golden delight|pasta|spaghetti|macaroni|penne|noodle|2 min|indomie|flour|snowflake|golden cloud|sasko flour|sugar|huletts|selati|oil|sunfoil|excella|b-well|olive|beans|koo|chakalaka|relish|bredie|bobotie|all gold|rhodes|tomato|onion|potato|carrot|cabbage|spinach|butternut|avocado|avo|apple|banana|orange|naartjie|lemon|grape|pear|veg|salad|jam|peanut butter|black cat|yum yum|thokoman|marmite|bovril|mayo|nola|crosse|chutney|mrs balls|sauce|ketchup|spice|robertson|raja|rajah|curry|aromat|knorr|knorrox|royco|stock|soup|vinegar|salt|cerebos|oats|jungle|weet-?bix|corn flakes|muesli|lentil|chickpea)\b/i,
+      /\b(maize|ace|iwisa|white star|super sun|nyala|pap|samp|rice|tastic|spekko|golden delight|pasta|spaghetti|macaroni|penne|linguine|fusilli|tagliatelle|gnocchi|lasagne|noodle|2 min|indomie|flour|snowflake|golden cloud|sasko flour|sugar|huletts|selati|oil|sunfoil|excella|b-well|olive|beans|koo|chakalaka|relish|bredie|bobotie|all gold|rhodes|tomato|tomatoes|onion|potato|potatoes|carrot|cabbage|spinach|broccoli|cauliflower|lettuce|cucumber|courgette|mushroom|butternut|avocado|avo|apple|banana|orange|naartjie|lemon|lime|grape|pear|berr(?:y|ies)|strawberr(?:y|ies)|blueberr(?:y|ies)|raspberr(?:y|ies)|blackberr(?:y|ies)|mango|pineapple|watermelon|melon|peach|plum|nectarine|veg|salad|jam|peanut butter|black cat|yum yum|thokoman|marmite|bovril|mayo|nola|crosse|chutney|mrs balls|sauce|pesto|hummus|houmous|ketchup|spice|robertson|raja|rajah|curry|aromat|knorr|knorrox|royco|stock|soup|vinegar|salt|cerebos|oats|jungle|weet-?bix|corn flakes|muesli|granola|lentil|chickpea)\b/i,
   },
   {
     key: 'hot',
     label: 'Tea, Coffee & Hot Drinks',
     shortLabel: 'Tea & Coffee',
     regex:
-      /\b(coffee|nescaf[eé]|rico?ffy|jacobs|frisco|douwe|espresso|cappuccino|tea|five roses|joko|glen|rooibos|freshpak|laager|lipton|creamer|cremora|ellis brown|cocoa|hot chocolate|milo|horlicks|ovaltine)\b/i,
+      /\b(coffee|nescaf[eé]|rico?ffy|jacobs|frisco|douwe|espresso|cappuccino|latte|tea|five roses|joko|glen|rooibos|freshpak|laager|lipton|creamer|cremora|ellis brown|cocoa|hot chocolate|milo|horlicks|ovaltine)\b/i,
   },
   {
     key: 'drinks',
     label: 'Cold Drinks & Juice',
     shortLabel: 'Cold Drinks',
     regex:
-      /\b(coca[- ]?cola|coke|fanta|sprite|stoney|sparletta|creme soda|iron brew|pepsi|7up|mirinda|twist|appletiser|grapetiser|juice|ceres|liquifruit|rhodes juice|tropika|oros|brookes|wild island|squash|concentrate|water|valpre|bona?qua|aquelle|sparkling|tonic|schweppes|soda water|energy|red bull|monster|switch|score|dragon|power play|powerade|energade|mageu|madu|number[- ]?1|take 5|ice tea|bos)\b/i,
+      /\b(coca[- ]?cola|coke|fanta|sprite|stoney|sparletta|creme soda|iron brew|pepsi|7up|mirinda|twist|appletiser|grapetiser|juice|smoothie|ceres|liquifruit|rhodes juice|tropika|oros|brookes|wild island|squash|concentrate|water|valpre|bona?qua|aquelle|sparkling|tonic|schweppes|soda water|energy|red bull|monster|switch|score|dragon|power play|powerade|energade|mageu|madu|number[- ]?1|take 5|ice tea|bos|kombucha)\b/i,
   },
   {
     key: 'liquor',
@@ -125,14 +125,14 @@ export const CATEGORIES: CategoryDef[] = [
     label: 'Snacks, Sweets & Biscuits',
     shortLabel: 'Snacks',
     regex:
-      /\b(chip|chips|crisps|simba|lay'?s|doritos|niknaks|fritos|pringles|popcorn|pretzel|cracker|provita|tuc|biscuit|bakers|tenn[ai]s|marie|oreo|romany|choc|chocolate|cadbury|dairy milk|ps|lunch bar|tex|kitkat|lindt|ferrero|bar[- ]?one|smarties|sweet|candy|jelly|gummy|beacon|maynards|mint|gum|nut|peanut|cashew|almond|raisin|dried fruit)\b/i,
+      /\b(chip|chips|crisps|simba|lay'?s|doritos|niknaks|fritos|pringles|popcorn|pretzel|cracker|provita|tuc|biscuit|shortbread|bakers|tenn[ai]s|marie|oreo|romany|choc|chocolate|cadbury|dairy milk|ps|lunch bar|tex|kitkat|lindt|ferrero|bar[- ]?one|smarties|sweet|candy|jelly|gummy|beacon|maynards|mint|gum|nut|peanut|cashew|almond|pistachio|macadamia|pecan|raisin|dried fruit)\b/i,
   },
   {
     key: 'household',
     label: 'Household, Cleaning & Care',
     shortLabel: 'Household',
     regex:
-      /\b(medirite|savlon|dettol|calpol|panado|sinulex|linctagon|rehidrat|berocca|slow[- ]?mag|centrum|gaviscon|compral|citro-?soda|grand-?pa|bepanthen|epi-?max|sanex|mitchum|pantene|listerine|old spice|creatine|protein|gloot|black bull|nutritech|deep heat|transact|allergex|hyospasmol|inflamax|adco|coprin|gen-?payne|medazine|allermine|fexogen|nexiflux|omez|pectrolyte|scopex|sinutab|xevolcin|soflax|progast|magasil|quma|painblok|ciplaton|triparc|freshen|mist alba|black forest herbal|l\.c\.c|septogard|fair sun|zeptaloz|mentho vapour|benylin|cr[èe]che guard|muthi wenyoni|marshalls|turbovite|bioplus|bayer|zam-?buk|fizz c|clearblue|dutch medicine|mcnab|sela|silverlab|eno|rennie|vicks|essentiale|vital|wellvita|everysun|sunscreen|body\s*sure|plasters|snow soft|vanish|mr\.?\s*min|dinu|fairy|sunlight|omo|skip|surf|ariel|sta[- ]?soft|comfort|handy andy|jik|bleach|domestos|harpic|mr muscle|pine gel|toilet|twinsaver|baby soft|tissue|paper towel|serviette|glad|foil|cling wrap|bin bag|refuse|sponge|scourer|doom|raid|mortein|peaceful sleep|soap|protex|lifebuoy|lux|dove|nivea|vaseline|foam bath|body wash|shower gel|shampoo|conditioner|colgate|aquafresh|sensodyne|toothbrush|deodorant|perfume|eau de toilette|shave foam|roll[- ]?on|shield|rexona|axe|sure|gillette|razor|always|kotex|lil-lets|pampers|huggies|nappy|nappies|wipe|baby food|purity|pet food|dog|cat|whiskas|pedigree|husky|pamper|bobtail|vitagen|candle|match|lion matches|battery|batteries|duracell|energizer|bulb|engen|charcoal|briquettes|triquettes|etosha|ignite|chlorine|hth|blu52|rotatrim|storage box|cooler box|foodsavers|heavy duty bin)\b/i,
+      /\b(medirite|w\.?lab|savlon|dettol|calpol|panado|sinulex|linctagon|rehidrat|berocca|slow[- ]?mag|centrum|gaviscon|compral|citro-?soda|grand-?pa|bepanthen|epi-?max|sanex|mitchum|pantene|listerine|old spice|creatine|protein|gloot|black bull|nutritech|deep heat|transact|allergex|hyospasmol|inflamax|adco|coprin|gen-?payne|medazine|allermine|fexogen|nexiflux|omez|pectrolyte|scopex|sinutab|xevolcin|soflax|progast|magasil|quma|painblok|ciplaton|triparc|freshen|mist alba|black forest herbal|l\.c\.c|septogard|fair sun|zeptaloz|mentho vapour|benylin|cr[èe]che guard|muthi wenyoni|marshalls|turbovite|bioplus|bayer|zam-?buk|fizz c|clearblue|dutch medicine|mcnab|sela|silverlab|eno|rennie|vicks|essentiale|vital|wellvita|everysun|sunscreen|body\s*sure|plasters|snow soft|vanish|mr\.?\s*min|dinu|fairy|sunlight|omo|skip|surf|ariel|sta[- ]?soft|comfort|handy andy|cream cleaner|dishwash|jik|bleach|domestos|harpic|mr muscle|pine gel|toilet|twinsaver|baby soft|tissue|tissues|paper towel|roller towel|serviette|glad|foil|cling wrap|bin bag|refuse|sponge|scourer|doom|raid|mortein|peaceful sleep|soap|handwash|hand wash|protex|lifebuoy|lux|dove|nivea|vaseline|garnier|neutrogena|l['’]?or[eé]al|labello|blistex|pantyliners?|sanitary|tampons?|face mask|facial|cleanser|cleansing|moisturiser|moisturizer|face polish|serum|lip balm|cotton puffs?|foam bath|body wash|body cream|body lotion|shower gel|shampoo|conditioner|colgate|aquafresh|sensodyne|toothpaste|toothbrush|deodorant|anti-?perspirant|perfume|eau de toilette|shave foam|roll[- ]?on|shield|rexona|axe|sure|gillette|razor|always|kotex|libresse|lil-lets|pampers|huggies|nappy|nappies|wipe|wipes|baby food|purity|pet food|dog|cat|whiskas|pedigree|husky|pamper|bobtail|vitagen|candle|match|lion matches|battery|batteries|duracell|energizer|bulb|engen|charcoal|briquettes|triquettes|etosha|ignite|chlorine|hth|blu52|rotatrim|storage box|cooler box|foodsavers|heavy duty bin)\b/i,
   },
   {
     key: 'devices',

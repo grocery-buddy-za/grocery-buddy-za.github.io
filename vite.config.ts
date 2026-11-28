@@ -21,6 +21,8 @@ export default defineConfig(() => {
           'store-checkers.png',
           'store-pnp.png',
           'store-shoprite.png',
+          'store-woolworths.svg',
+          'catalogue-woolworths.jpg',
         ],
         manifest: {
           id: '/',

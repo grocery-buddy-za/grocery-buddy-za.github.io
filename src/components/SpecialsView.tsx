@@ -33,7 +33,7 @@ import {ItemTile} from './ItemTile';
 import {ShopLogo} from './ShopLogo';
 
 export interface StoreCatalogueCard {
-  storeKey?: 'pnp' | 'shoprite' | 'checkers';
+  storeKey?: ShopKey;
   store: string;
   title: string;
   validLabel: string;
@@ -76,6 +76,16 @@ export const CATALOGUES: StoreCatalogueCard[] = [
     image:
       '/assets/aistudio/Screenshot_20261126_192557_com_brave_browser_ChromeTabbedActivity_edit_1149613873978330_6d512f95.jpg',
     expiresOn: '2026-11-29',
+  },
+  {
+    storeKey: 'woolworths',
+    store: 'Woolworths',
+    title: 'Daily Difference',
+    validLabel: '23 Nov – 6 Dec 2026',
+    url: 'https://www.woolworths.co.za/content/look/wconnect-store-catalogue/_/A-cmp216143',
+    color: '#18181B',
+    image: '/catalogue-woolworths.jpg',
+    expiresOn: '2026-12-06',
   },
 ];
 
@@ -298,7 +308,8 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
       parsed.selectedShop === 'all' ||
       parsed.selectedShop === 'checkers' ||
       parsed.selectedShop === 'pnp' ||
-      parsed.selectedShop === 'shoprite';
+      parsed.selectedShop === 'shoprite' ||
+      parsed.selectedShop === 'woolworths';
     const validSort =
       parsed.sortBy === 'p-asc' ||
       parsed.sortBy === 'p-desc' ||
@@ -348,7 +359,7 @@ export function SpecialsView({
   const [confirmed18Plus, setConfirmed18Plus] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [liveByStore, setLiveByStore] = useState<
-    Partial<Record<'pnp' | 'shoprite' | 'checkers', StoreCatalogueCard>>
+    Partial<Record<ShopKey, StoreCatalogueCard>>
   >({});
   const [failedCoverUrls, setFailedCoverUrls] = useState<Record<string, true>>({});
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
@@ -417,13 +428,11 @@ export function SpecialsView({
     getApiJson<{catalogues?: StoreCatalogueCard[]}>('/api/store-catalogues')
       .then((res) => {
         if (cancelled || !Array.isArray(res.catalogues)) return;
-        const next: Partial<
-          Record<'pnp' | 'shoprite' | 'checkers', StoreCatalogueCard>
-        > = {};
+        const next: Partial<Record<ShopKey, StoreCatalogueCard>> = {};
         for (const item of res.catalogues) {
           if (
             item.storeKey &&
-            ['pnp', 'shoprite', 'checkers'].includes(item.storeKey) &&
+            ['pnp', 'shoprite', 'checkers', 'woolworths'].includes(item.storeKey) &&
             typeof item.image === 'string' &&
             /^https:\/\/[^/\s]+/i.test(item.image)
           ) {

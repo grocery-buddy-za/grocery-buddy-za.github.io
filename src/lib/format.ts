@@ -53,7 +53,7 @@ export function getShopFreshness(meta?: ShopMeta): {
 }
 
 export interface LoyaltyProgramInfo {
-  name: 'Xtra Savings' | 'Smart Shopper';
+  name: 'Xtra Savings' | 'Smart Shopper' | 'WRewards';
   textClass: string;
   surfaceClass: string;
   borderClass: string;
@@ -74,6 +74,14 @@ export function getStoreLoyaltyProgram(store: ShopKey): LoyaltyProgramInfo {
       textClass: 'text-red-700 dark:text-red-300',
       surfaceClass: 'bg-red-50/70 dark:bg-red-950/25',
       borderClass: 'border-red-200 dark:border-red-900/60',
+    };
+  }
+  if (store === 'woolworths') {
+    return {
+      name: 'WRewards',
+      textClass: 'text-zinc-800 dark:text-zinc-200',
+      surfaceClass: 'bg-zinc-100/80 dark:bg-zinc-800/50',
+      borderClass: 'border-zinc-300 dark:border-zinc-700',
     };
   }
   return {
