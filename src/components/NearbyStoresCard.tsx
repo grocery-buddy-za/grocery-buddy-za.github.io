@@ -429,7 +429,7 @@ export function NearbyStoresCard({
   return (
     <section
       id="nearest-shops-section"
-      className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5"
+      className="h-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -548,7 +548,7 @@ export function NearbyStoresCard({
           )}
 
           {!loading && branches.length > 0 && (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {branches.map((b) => (
                 <div
                   key={b.placeId}
@@ -590,7 +590,7 @@ export function NearbyStoresCard({
 
       {/* Safe fallback when Maps API key isn't configured on static host or quota exceeded */}
       {(!canUseEmbeddedMaps || errorMsg) && (userCoords || activeArea) && (
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {targetStores.map((storeKey) => {
             const shop = SHOPS.find((s) => s.key === storeKey);
             if (!shop) return null;
