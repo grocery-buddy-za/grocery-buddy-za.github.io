@@ -19,7 +19,10 @@ import {
 import {getApiJson} from '../lib/api';
 import {formatZar, getShopFreshness} from '../lib/format';
 import {t} from '../lib/i18n';
-import {inferAisleForQuery} from '../lib/matcher';
+import {
+  inferAisleForQuery,
+  searchSingleItemComparison,
+} from '../lib/matcher';
 import type {
   CatalogueMeta,
   CategoryKey,
@@ -113,11 +116,11 @@ export const SEASONAL_ROWS: SeasonalRowConfig[] = [
     heading: 'Weekend braai',
     cards: [
       {title: 'Boerewors', query: 'boerewors'},
-      {title: 'Chicken braai packs', query: 'chicken braai'},
+      {title: 'Chicken braai packs', query: 'chicken braaipack'},
       {title: 'Lamb chops', query: 'lamb chops'},
       {title: 'Charcoal / briquettes', query: 'briquettes'},
       {title: 'Braai spice', query: 'braai spice'},
-      {title: 'Rolls', query: 'buns'},
+      {title: 'Rolls', query: 'hotdog rolls'},
       {title: 'Cold drinks', query: 'cold drinks'},
     ],
   },
@@ -138,7 +141,7 @@ export const SEASONAL_ROWS: SeasonalRowConfig[] = [
       },
       {
         title: 'Wine',
-        query: 'wine',
+        query: 'wine 750ml',
         sublabel: '18+ only. Please drink responsibly.',
       },
       {
@@ -155,7 +158,7 @@ export const SEASONAL_ROWS: SeasonalRowConfig[] = [
       {title: 'Gammon / ham', query: 'gammon'},
       {title: 'Turkey', query: 'turkey'},
       {title: 'Trimmings', query: 'chutney'},
-      {title: 'Desserts', query: 'custard'},
+      {title: 'Desserts', query: 'custard 1kg'},
       {title: 'Snacks', query: 'chips'},
       {title: 'Braai for the holidays', query: 'boerewors'},
     ],
@@ -165,7 +168,7 @@ export const SEASONAL_ROWS: SeasonalRowConfig[] = [
     heading: 'Payday stock-up',
     cards: [
       {title: 'Staples', query: 'staples'},
-      {title: 'Bulk rice / maize meal', query: 'rice'},
+      {title: 'Bulk rice / maize meal', query: 'long grain rice'},
       {title: 'Oil', query: 'sunflower oil'},
       {title: 'Toilet paper', query: 'toilet paper'},
     ],
@@ -362,6 +365,8 @@ export function SpecialsView({
     Partial<Record<ShopKey, StoreCatalogueCard>>
   >({});
   const [failedCoverUrls, setFailedCoverUrls] = useState<Record<string, true>>({});
+  const [seasonalCycleTick, setSeasonalCycleTick] = useState(0);
+  const [seasonalPaused, setSeasonalPaused] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const filterDidMountRef = useRef(false);
 
@@ -476,6 +481,53 @@ export function SpecialsView({
   );
 
   const activeSeasonalRows = useMemo(() => getActiveRows(now), [now]);
+  const seasonalOffersMap = useMemo(() => {
+    const map = new Map<string, IndexedProduct[]>();
+    const queryCache = new Map<string, IndexedProduct[]>();
+    for (const row of activeSeasonalRows) {
+      for (const card of row.cards) {
+        let offers = queryCache.get(card.query);
+        if (offers === undefined) {
+          const res = searchSingleItemComparison(card.query, catalogue);
+          if (res) {
+            const perStoreOffers = res.perStore
+              .map((s) => s.best)
+              .filter((p): p is IndexedProduct => Boolean(p));
+            if (perStoreOffers.length > 1) {
+              offers = perStoreOffers;
+            } else {
+              const seen = new Set(perStoreOffers.map((p) => p.id));
+              const extra = res.allMatches
+                .filter((p) => !seen.has(p.id))
+                .slice(0, 3);
+              offers = [...perStoreOffers, ...extra];
+            }
+          } else {
+            offers = [];
+          }
+          queryCache.set(card.query, offers);
+        }
+        map.set(`${row.id}:${card.title}`, offers);
+      }
+    }
+    return map;
+  }, [activeSeasonalRows, catalogue]);
+
+  useEffect(() => {
+    if (seasonalPaused) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        setSeasonalCycleTick((t) => (t + 1) % 1200);
+      }
+    }, 3400);
+    return () => window.clearInterval(id);
+  }, [seasonalPaused]);
   const hasAnyActiveCatalogueImage = useMemo(
     () =>
       mergedCatalogues.some(
@@ -649,7 +701,15 @@ export function SpecialsView({
           </span>
         </div>
 
-        <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 scrollbar-none pb-1">
+        <div
+          className="flex overflow-x-auto snap-x snap-mandatory gap-3 scrollbar-none pb-1"
+          onMouseEnter={() => setSeasonalPaused(true)}
+          onMouseLeave={() => setSeasonalPaused(false)}
+          onFocus={() => setSeasonalPaused(true)}
+          onBlur={() => setSeasonalPaused(false)}
+          onTouchStart={() => setSeasonalPaused(true)}
+          onTouchEnd={() => setSeasonalPaused(false)}
+        >
           {activeSeasonalRows.map((row) => {
             if (row.requires18Plus && !confirmed18Plus) {
               return (
@@ -684,35 +744,118 @@ export function SpecialsView({
               );
             }
 
-            return row.cards.map((card) => (
-              <button
-                key={`${row.id}-${card.title}`}
-                type="button"
-                onClick={() => onQuickItemShortcut(card.query)}
-                className="snap-start shrink-0 min-w-[70%] sm:min-w-[220px] md:min-w-[240px] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 text-left hover:border-orange-500 dark:hover:border-orange-500 transition-colors flex flex-col justify-between"
-              >
-                <div>
-                  <span className="text-[11px] font-bold text-orange-700 dark:text-orange-300">
-                    {row.heading}
-                  </span>
-                  <p className="mt-1 text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                    {card.title}
-                  </p>
-                  {card.sublabel && (
-                    <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                      {card.sublabel}
-                    </p>
-                  )}
+            return row.cards.map((card, cardIdx) => {
+              const offers =
+                seasonalOffersMap.get(`${row.id}:${card.title}`) ?? [];
+              const activeIdx =
+                offers.length > 0
+                  ? (seasonalCycleTick + cardIdx) % offers.length
+                  : 0;
+              const activeOffer = offers[activeIdx] ?? null;
+              const isCheapestOffer = activeIdx === 0 && offers.length > 1;
+              return (
+                <div
+                  key={`${row.id}-${card.title}`}
+                  className="snap-start shrink-0 w-[72%] min-w-[240px] sm:w-[250px] md:w-[264px] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 text-left hover:border-orange-500 dark:hover:border-orange-500 transition-colors flex flex-col justify-between gap-2.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      activeOffer
+                        ? onOpenProduct(activeOffer.id)
+                        : onQuickItemShortcut(card.query)
+                    }
+                    className="group w-full text-left focus-visible:outline-2 focus-visible:outline-orange-600 rounded-xl"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-orange-700 dark:text-orange-300 truncate">
+                        {row.heading}
+                      </span>
+                      {activeOffer && (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {offers.length > 1 && (
+                            <span className="font-mono text-[10px] text-zinc-400 dark:text-zinc-500 tabular-nums">
+                              {activeIdx + 1}/{offers.length}
+                            </span>
+                          )}
+                          <ShopLogo store={activeOffer.store} size="sm" />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mt-2 flex items-start gap-2.5">
+                      {activeOffer && (
+                        <ItemTile
+                          name={activeOffer.name}
+                          category={activeOffer.category}
+                          store={activeOffer.store}
+                          image={activeOffer.image}
+                          size="md"
+                          className="group-hover:scale-[1.03]"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                          {card.title}
+                        </p>
+                        {activeOffer ? (
+                          <>
+                            <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-300 line-clamp-2 min-h-[2rem] leading-snug">
+                              {activeOffer.name}
+                            </p>
+                            <div className="mt-1 flex items-baseline gap-1.5">
+                              <span className="font-mono text-sm font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                                {formatZar(activeOffer.price)}
+                              </span>
+                              {isCheapestOffer && (
+                                <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                  Cheapest
+                                </span>
+                              )}
+                            </div>
+                          </>
+                        ) : (
+                          card.sublabel && (
+                            <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                              {card.sublabel}
+                            </p>
+                          )
+                        )}
+                      </div>
+                    </div>
+
+                    {activeOffer && card.sublabel && (
+                      <p className="mt-1.5 text-[10px] text-zinc-500 dark:text-zinc-400">
+                        {card.sublabel}
+                      </p>
+                    )}
+                  </button>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-zinc-100 dark:border-zinc-800 pt-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        activeOffer
+                          ? onOpenProduct(activeOffer.id)
+                          : onQuickItemShortcut(card.query)
+                      }
+                      className="inline-flex min-h-[32px] items-center gap-1 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline"
+                    >
+                      <span>{activeOffer ? 'View item' : 'Cheapest price'}</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onQuickItemShortcut(card.query)}
+                      className="inline-flex min-h-[32px] items-center gap-1 text-[11px] font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap"
+                    >
+                      <Search className="h-3 w-3" aria-hidden="true" />
+                      <span>Compare all</span>
+                    </button>
+                  </div>
                 </div>
-                <div className="mt-3 flex items-center justify-between text-xs font-semibold text-orange-700 dark:text-orange-300">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Cheapest price</span>
-                  </span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </div>
-              </button>
-            ));
+              );
+            });
           })}
         </div>
       </section>
