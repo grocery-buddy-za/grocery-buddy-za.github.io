@@ -49,6 +49,7 @@ interface PantryMealBuddyViewProps {
   onResetStarterPantry: () => void;
   onSaveMealPlan: (plan: MealPlanResult) => void;
   onAddMissingToShoppingList: (items: string[]) => void;
+  onAddScannedToOrder?: (product: IndexedProduct) => void;
   onNavigate: (view: AppView) => void;
   onNotify: (msg: string) => void;
 }
@@ -80,6 +81,7 @@ export function PantryMealBuddyView({
   onResetStarterPantry,
   onSaveMealPlan,
   onAddMissingToShoppingList,
+  onAddScannedToOrder,
   onNavigate,
   onNotify,
 }: PantryMealBuddyViewProps) {
@@ -883,7 +885,9 @@ export function PantryMealBuddyView({
       <BarcodeScannerModal
         open={scannerOpen}
         onClose={() => setScannerOpen(false)}
+        catalogue={catalogue}
         onAddScannedItem={onAddPantryItem}
+        onAddScannedToOrder={onAddScannedToOrder}
       />
     </div>
   );

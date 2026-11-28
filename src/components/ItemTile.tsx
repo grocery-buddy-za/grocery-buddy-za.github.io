@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {matchItemTile, type TileDefinition} from '../data/tileLibrary';
 import {markHotlinkFailed, useProductImage} from '../lib/productImages';
 import type {CategoryKey, ShopKey} from '../types/grocery';
@@ -10,6 +10,7 @@ interface ItemTileProps {
   image?: string;
   tileOverride?: TileDefinition;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'card';
+  priority?: boolean;
   className?: string;
 }
 
@@ -29,6 +30,7 @@ export function ItemTile({
   image,
   tileOverride,
   size = 'md',
+  priority = false,
   className = '',
 }: ItemTileProps) {
   const {tile} = useMemo(() => {
@@ -36,11 +38,35 @@ export function ItemTile({
     return matchItemTile(name, category);
   }, [name, category, tileOverride]);
 
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [inView, setInView] = useState(
+    () => priority || Boolean(image) || typeof IntersectionObserver === 'undefined'
+  );
+
+  useEffect(() => {
+    if (priority || image || inView || typeof IntersectionObserver === 'undefined') {
+      return;
+    }
+    const el = containerRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      {rootMargin: '250px'}
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [priority, image, inView]);
+
   const {imageUrl, cacheKey} = useProductImage(
     name,
     store,
     image,
-    Boolean(tileOverride)
+    Boolean(tileOverride) || !inView
   );
 
   const [imgLoaded, setImgLoaded] = useState(false);
@@ -64,6 +90,7 @@ export function ItemTile({
 
   return (
     <div
+      ref={containerRef}
       title={showPhoto && imgLoaded ? name : tile.label}
       aria-label={
         showPhoto && imgLoaded
@@ -101,7 +128,7 @@ export function ItemTile({
         <img
           src={imageUrl}
           alt={name}
-          loading="lazy"
+          loading="eager"
           decoding="async"
           referrerPolicy="no-referrer"
           onLoad={(e) => {

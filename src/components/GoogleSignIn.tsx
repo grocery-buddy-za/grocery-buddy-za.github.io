@@ -1,11 +1,7 @@
-import {useEffect, useRef} from 'react';
-import {
-  decodeCredential,
-  GOOGLE_CLIENT_ID,
-  type GoogleUser,
-} from '../lib/google';
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import {Loader2} from 'lucide-react';
+import {useState} from 'react';
+import {signInWithGooglePopup, signOutFirebase} from '../lib/firebase';
+import type {GoogleUser} from '../lib/google';
 
 interface Props {
   user: GoogleUser | null;
@@ -21,47 +17,28 @@ function initialOf(user: GoogleUser): string {
 }
 
 export function GoogleSignIn({user, onSignIn, onSignOut, onError}: Props) {
-  const btnRef = useRef<HTMLDivElement>(null);
-  const cbRef = useRef({onSignIn, onError});
-  cbRef.current = {onSignIn, onError};
+  const [signingIn, setSigningIn] = useState(false);
 
-  useEffect(() => {
-    if (user || !GOOGLE_CLIENT_ID) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+  const handlePopupSignIn = async () => {
+    if (signingIn) return;
+    setSigningIn(true);
+    try {
+      const fbUser = await signInWithGooglePopup();
+      onSignIn(fbUser);
+    } catch {
+      onError();
+    } finally {
+      setSigningIn(false);
+    }
+  };
 
-    const setup = () => {
-      if (cancelled) return;
-      const g = (window as any).google;
-      if (!g?.accounts?.id || !btnRef.current) {
-        timer = setTimeout(setup, 400);
-        return;
-      }
-      g.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
-        callback: (res: {credential?: string}) => {
-          const u = res.credential ? decodeCredential(res.credential) : null;
-          if (u) cbRef.current.onSignIn(u);
-          else cbRef.current.onError();
-        },
-      });
-      btnRef.current.innerHTML = '';
-      g.accounts.id.renderButton(btnRef.current, {
-        theme: 'outline',
-        size: 'large',
-        type: 'icon',
-        shape: 'circle',
-      });
-    };
-
-    setup();
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [user]);
-
-  if (!GOOGLE_CLIENT_ID) return null;
+  const handleSignOut = async () => {
+    try {
+      await signOutFirebase();
+    } finally {
+      onSignOut();
+    }
+  };
 
   if (user) {
     const label = user.name || user.email || 'Signed in';
@@ -75,7 +52,7 @@ export function GoogleSignIn({user, onSignIn, onSignOut, onError}: Props) {
             src={user.picture}
             alt=""
             referrerPolicy="no-referrer"
-            className="h-7 w-7 sm:h-8 sm:w-8 rounded-full"
+            className="h-7 w-7 sm:h-8 sm:w-8 rounded-full object-cover"
           />
         ) : (
           <span
@@ -87,7 +64,7 @@ export function GoogleSignIn({user, onSignIn, onSignOut, onError}: Props) {
         )}
         <button
           type="button"
-          onClick={onSignOut}
+          onClick={() => void handleSignOut()}
           aria-label="Sign out"
           title="Sign out"
           className="px-0.5 text-base leading-none text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
@@ -99,10 +76,36 @@ export function GoogleSignIn({user, onSignIn, onSignOut, onError}: Props) {
   }
 
   return (
-    <div
-      ref={btnRef}
+    <button
+      type="button"
+      onClick={() => void handlePopupSignIn()}
+      disabled={signingIn}
       aria-label="Sign in with Google"
-      className="flex h-10 items-center shrink-0"
-    />
+      title="Sign in with Google to save lists across devices"
+      className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-60 shrink-0 transition-colors"
+    >
+      {signingIn ? (
+        <Loader2 className="h-4 w-4 animate-spin text-zinc-600 dark:text-zinc-300" aria-hidden="true" />
+      ) : (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+          <path
+            fill="#EA4335"
+            d="M12 10.2v3.9h5.5c-.24 1.26-.96 2.33-2.05 3.04l3.31 2.57c1.93-1.78 3.04-4.4 3.04-7.5 0-.72-.06-1.42-.19-2.09H12z"
+          />
+          <path
+            fill="#4285F4"
+            d="M12 22c2.7 0 4.97-.9 6.62-2.43l-3.31-2.57c-.92.62-2.1.99-3.31.99-2.54 0-4.7-1.72-5.47-4.03H3.11v2.64C4.75 19.86 8.11 22 12 22z"
+          />
+          <path
+            fill="#FBBC05"
+            d="M6.53 13.96A5.99 5.99 0 0 1 6.2 12c0-.68.12-1.34.33-1.96V7.4H3.11A9.99 9.99 0 0 0 2 12c0 1.61.39 3.13 1.11 4.6l3.42-2.64z"
+          />
+          <path
+            fill="#34A853"
+            d="M12 6.01c1.47 0 2.79.51 3.83 1.5l2.87-2.87C16.96 2.98 14.7 2 12 2 8.11 2 4.75 4.14 3.11 7.4l3.42 2.64C7.3 7.73 9.46 6.01 12 6.01z"
+          />
+        </svg>
+      )}
+    </button>
   );
 }

@@ -5,9 +5,9 @@ import {postApiJson, StaticBackendUnavailableError} from './api';
 const STORAGE_KEY = 'gbza_hotlink_cache_v2';
 const HIT_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 const MISS_TTL_MS = 1000 * 60 * 60 * 2; // 2 hours
-const MAX_CACHE_ENTRIES = 600;
-const BATCH_DELAY_MS = 60;
-const BATCH_CHUNK_SIZE = 16;
+const MAX_CACHE_ENTRIES = 1200;
+const BATCH_DELAY_MS = 20;
+const BATCH_CHUNK_SIZE = 15;
 
 interface CacheRecord {
   url: string | null;
@@ -118,38 +118,44 @@ async function flushQueue() {
     return;
   }
 
+  const chunks: QueuedLookup[][] = [];
   for (let i = 0; i < entries.length; i += BATCH_CHUNK_SIZE) {
-    const chunk = entries.slice(i, i + BATCH_CHUNK_SIZE);
-    try {
-      const response = await postApiJson<{
-        images?: Record<string, string | null>;
-      }>('/api/product-images', {
-        items: chunk.map((c) => ({
-          key: c.key,
-          store: c.store,
-          name: c.name,
-        })),
-      });
-
-      const resolvedMap = response?.images || {};
-      for (const item of chunk) {
-        const candidate = resolvedMap[item.key] ?? null;
-        const safeUrl =
-          isValidImageUrl(candidate) && !failedUrls.has(candidate)
-            ? candidate
-            : null;
-        setCachedEntry(item.key, safeUrl);
-        item.resolve(safeUrl);
-      }
-    } catch (err) {
-      if (err instanceof StaticBackendUnavailableError) {
-        backendDisabled = true;
-      }
-      for (const item of chunk) {
-        item.resolve(null);
-      }
-    }
+    chunks.push(entries.slice(i, i + BATCH_CHUNK_SIZE));
   }
+
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      try {
+        const response = await postApiJson<{
+          images?: Record<string, string | null>;
+        }>('/api/product-images', {
+          items: chunk.map((c) => ({
+            key: c.key,
+            store: c.store,
+            name: c.name,
+          })),
+        });
+
+        const resolvedMap = response?.images || {};
+        for (const item of chunk) {
+          const candidate = resolvedMap[item.key] ?? null;
+          const safeUrl =
+            isValidImageUrl(candidate) && !failedUrls.has(candidate)
+              ? candidate
+              : null;
+          setCachedEntry(item.key, safeUrl);
+          item.resolve(safeUrl);
+        }
+      } catch (err) {
+        if (err instanceof StaticBackendUnavailableError) {
+          backendDisabled = true;
+        }
+        for (const item of chunk) {
+          item.resolve(null);
+        }
+      }
+    })
+  );
 }
 
 export function resolveProductImage(

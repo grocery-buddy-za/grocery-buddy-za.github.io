@@ -21,6 +21,8 @@ import {getApiJson} from '../lib/api';
 import {formatZar, getShopFreshness} from '../lib/format';
 import {t} from '../lib/i18n';
 import {
+  ALL_LOYALTY_CARDS,
+  getEffectivePrice,
   inferAisleForQuery,
   searchSingleItemComparison,
 } from '../lib/matcher';
@@ -29,6 +31,7 @@ import type {
   CategoryKey,
   IndexedProduct,
   LanguageCode,
+  LoyaltyCardKey,
   ShopKey,
   SortOption,
   WatchedItem,
@@ -285,7 +288,9 @@ interface SpecialsViewProps {
   catalogue: IndexedProduct[];
   catalogueMeta: CatalogueMeta | null;
   order: Record<string, number>;
+  ownedCards?: LoyaltyCardKey[];
   watchedItems: WatchedItem[];
+  onSelectCategoryChunk?: (cat: CategoryKey) => void;
   onToggleOrder: (id: string) => void;
   onToggleWatch: (product: IndexedProduct) => void;
   onOpenProduct: (id: string) => void;
@@ -354,7 +359,9 @@ export function SpecialsView({
   catalogue,
   catalogueMeta,
   order,
+  ownedCards = ALL_LOYALTY_CARDS,
   watchedItems,
+  onSelectCategoryChunk,
   onToggleOrder,
   onToggleWatch,
   onOpenProduct,
@@ -502,7 +509,11 @@ export function SpecialsView({
       for (const card of row.cards) {
         let offers = queryCache.get(card.query);
         if (offers === undefined) {
-          const res = searchSingleItemComparison(card.query, catalogue);
+          const res = searchSingleItemComparison(
+            card.query,
+            catalogue,
+            ownedCards
+          );
           if (res) {
             const perStoreOffers = res.perStore
               .map((s) => s.best)
@@ -525,7 +536,7 @@ export function SpecialsView({
       }
     }
     return map;
-  }, [activeSeasonalRows, catalogue]);
+  }, [activeSeasonalRows, catalogue, ownedCards]);
 
   useEffect(() => {
     if (seasonalPaused) return;
@@ -1009,7 +1020,10 @@ export function SpecialsView({
                 <button
                   key={cat.key}
                   type="button"
-                  onClick={() => setSelectedCategory(cat.key)}
+                  onClick={() => {
+                    setSelectedCategory(cat.key);
+                    onSelectCategoryChunk?.(cat.key);
+                  }}
                   aria-pressed={selected}
                   className="group flex w-[74px] sm:w-[82px] lg:w-auto shrink-0 flex-col items-center gap-1.5 text-center focus-visible:outline-2 focus-visible:outline-orange-600 rounded-xl"
                 >
@@ -1046,14 +1060,24 @@ export function SpecialsView({
 
       {/* Results count & inferred aisle */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-zinc-600 dark:text-zinc-400">
-        <span className="tabular-nums">
-          Showing {visibleProducts.length.toLocaleString('en-ZA')} of{' '}
-          {filteredProducts.length.toLocaleString('en-ZA')} specials
-        </span>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="tabular-nums">
+            Showing {visibleProducts.length.toLocaleString('en-ZA')} of{' '}
+            {filteredProducts.length.toLocaleString('en-ZA')} specials
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            Updated {catalogueMeta?.updated || 'recently'} · May differ in store
+          </span>
+        </div>
         {inferredAisleLabel && selectedCategory === 'all' && (
           <button
             type="button"
-            onClick={() => inferredAisle && setSelectedCategory(inferredAisle)}
+            onClick={() => {
+              if (!inferredAisle) return;
+              setSelectedCategory(inferredAisle);
+              onSelectCategoryChunk?.(inferredAisle);
+            }}
             className="font-semibold text-orange-700 dark:text-orange-300 hover:underline"
           >
             Jump to {inferredAisleLabel} aisle →
@@ -1125,16 +1149,31 @@ export function SpecialsView({
                     <h3 className="mt-1.5 line-clamp-2 min-h-[2.35rem] text-xs sm:text-sm font-semibold leading-snug text-zinc-900 dark:text-zinc-100">
                       {item.name}
                     </h3>
-                    {item.combo.isCombo && (
-                      <p className="mt-1 truncate text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                        {item.combo.badgeText}
+                    {item.multiBuy ? (
+                      <p className="mt-1 truncate text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        {item.multiBuy.qty} for {formatZar(item.multiBuy.bundlePrice)}
                       </p>
+                    ) : (
+                      item.combo.isCombo && (
+                        <p className="mt-1 truncate text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                          {item.combo.badgeText}
+                        </p>
+                      )
                     )}
                     <div className="mt-1.5 flex items-baseline justify-between gap-1.5">
-                      <span className="font-mono text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                        {formatZar(item.price)}
-                      </span>
-                      <span className="text-[10px] sm:text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                      <div className="flex items-baseline gap-1.5 min-w-0">
+                        <span className="font-mono text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                          {formatZar(getEffectivePrice(item, ownedCards))}
+                        </span>
+                        {item.card && item.cardPrice < item.price && (
+                          <span className="text-[10px] font-medium text-teal-700 dark:text-teal-400 truncate">
+                            {ownedCards.includes(item.card)
+                              ? `Shelf ${formatZar(item.price)}`
+                              : `Card ${formatZar(item.cardPrice)}`}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[10px] sm:text-[11px] text-zinc-500 dark:text-zinc-400 truncate shrink-0">
                         {fresh.label}
                       </span>
                     </div>

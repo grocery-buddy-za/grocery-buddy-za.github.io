@@ -14,11 +14,17 @@ import {SHOPS} from '../data/categories';
 import {formatZar, getShopInfo} from '../lib/format';
 import {t} from '../lib/i18n';
 import {summarizeMonthlySpending} from '../lib/insights';
+import {
+  ALL_LOYALTY_CARDS,
+  computeProductCostForQty,
+  getEffectivePrice,
+} from '../lib/matcher';
 import type {
   AppView,
   CustomListItem,
   IndexedProduct,
   LanguageCode,
+  LoyaltyCardKey,
   ShopKey,
   SpendLogEntry,
 } from '../types/grocery';
@@ -32,6 +38,8 @@ interface OrderViewProps {
   checkedIds: string[];
   customItems: CustomListItem[];
   budget: number;
+  ownedCards?: LoyaltyCardKey[];
+  catalogueUpdated?: string;
   spendingHistory: SpendLogEntry[];
   onRecordSpend: (entry: Omit<SpendLogEntry, 'id'>) => void;
   onRemoveSpendEntry: (id: string) => void;
@@ -56,6 +64,8 @@ export function OrderView({
   checkedIds,
   customItems,
   budget,
+  ownedCards = ALL_LOYALTY_CARDS,
+  catalogueUpdated,
   spendingHistory,
   onRecordSpend,
   onRemoveSpendEntry,
@@ -112,18 +122,24 @@ export function OrderView({
     for (const [id, qty] of Object.entries(order)) {
       const p = byId.get(id);
       if (p && qty > 0) {
-        sum += p.price * qty;
+        const calc = computeProductCostForQty(p, qty, ownedCards);
+        sum += calc.cost;
         saved +=
-          p.combo.isCombo && p.combo.saving > 0
-            ? p.combo.saving * qty
-            : p.price * 0.1 * qty;
+          calc.cardSaved > 0
+            ? calc.cardSaved
+            : p.combo.isCombo && p.combo.saving > 0
+              ? p.combo.saving * qty
+              : calc.cost * 0.1;
       }
     }
     for (const c of customItems) {
       sum += c.estimatedPrice * c.qty;
     }
-    return {totalCost: sum, estimatedSaved: Math.round(saved * 100) / 100};
-  }, [order, byId, customItems]);
+    return {
+      totalCost: Math.round(sum * 100) / 100,
+      estimatedSaved: Math.round(saved * 100) / 100,
+    };
+  }, [order, byId, customItems, ownedCards]);
 
   const checkedCount =
     checkedIds.filter((id) => (order[id] || 0) > 0).length +
@@ -155,7 +171,8 @@ export function OrderView({
       if (!rows.length) continue;
       lines.push(`\n${shop.label}:`);
       for (const {item, qty} of rows) {
-        lines.push(`- ${qty}x ${item.name} (${formatZar(item.price * qty)})`);
+        const {cost} = computeProductCostForQty(item, qty, ownedCards);
+        lines.push(`- ${qty}x ${item.name} (${formatZar(cost)})`);
       }
     }
     if (customItems.length) {
@@ -322,6 +339,9 @@ export function OrderView({
                   </strong>{' '}
                   · Est. specials saved {formatZar(estimatedSaved)}
                 </p>
+                <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Prices updated {catalogueUpdated || 'recently'} · May differ in store
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -368,7 +388,8 @@ export function OrderView({
             const rows = groupedByShop[shop.key];
             if (!rows.length) return null;
             const shopSubtotal = rows.reduce(
-              (acc, r) => acc + r.item.price * r.qty,
+              (acc, r) =>
+                acc + computeProductCostForQty(r.item, r.qty, ownedCards).cost,
               0
             );
 
@@ -397,6 +418,8 @@ export function OrderView({
                 <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
                   {rows.map(({item, qty}) => {
                     const isChecked = checkedSet.has(item.id);
+                    const calc = computeProductCostForQty(item, qty, ownedCards);
+                    const effEach = getEffectivePrice(item, ownedCards);
                     return (
                       <div
                         key={item.id}
@@ -440,9 +463,22 @@ export function OrderView({
                             >
                               {item.name}
                             </p>
-                            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
-                              {formatZar(item.price)} each
-                            </p>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+                              <span>{formatZar(effEach)} each</span>
+                              {item.unitDisplay && <span>· {item.unitDisplay}</span>}
+                              {item.multiBuy && (
+                                <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                                  · {item.multiBuy.qty} for{' '}
+                                  {formatZar(item.multiBuy.bundlePrice)}
+                                  {calc.multiBuyApplied ? ' (applied)' : ''}
+                                </span>
+                              )}
+                              {item.card && item.cardPrice < item.price && (
+                                <span className="text-teal-700 dark:text-teal-400">
+                                  · {ownedCards.includes(item.card) ? 'Card price' : `Shelf (${formatZar(item.cardPrice)} w/ card)`}
+                                </span>
+                              )}
+                            </div>
                           </button>
                         </div>
 
@@ -471,7 +507,7 @@ export function OrderView({
 
                           <div className="flex items-center gap-1.5">
                             <span className="min-w-[4.75rem] text-right font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                              {formatZar(item.price * qty)}
+                              {formatZar(calc.cost)}
                             </span>
 
                             <button

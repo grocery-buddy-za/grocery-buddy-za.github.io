@@ -1,8 +1,13 @@
 import {SHOPS} from '../data/categories';
 import {formatZar} from './format';
+import {
+  ALL_LOYALTY_CARDS,
+  computeProductCostForQty,
+} from './matcher';
 import type {
   IndexedProduct,
   ListNeed,
+  LoyaltyCardKey,
   PriceHistorySnapshot,
   RawCataloguePayload,
   ShopKey,
@@ -172,7 +177,7 @@ function round2(n: number): number {
 export interface SplitStoreBucket {
   store: ShopKey;
   label: string;
-  items: Array<{need: string; qty: number; product: IndexedProduct}>;
+  items: Array<{need: string; qty: number; product: IndexedProduct; cost: number}>;
   subtotal: number;
 }
 
@@ -182,67 +187,171 @@ export interface BasketSplitPlan {
   bestSingleTotal: number;
   bestSingleLabel: string;
   savedVsBestSingle: number;
+  rawSplitTotal: number;
+  rawSavedVsBestSingle: number;
+  penaltyCost: number;
+  netSavingVsBestSingle: number;
+  costPerExtraStore: number;
+  recommendedIsSplit: boolean;
   storeCountUsed: number;
   hasSplitBenefit: boolean;
 }
 
+const STORE_ORDER: ShopKey[] = ['checkers', 'pnp', 'shoprite', 'woolworths', 'boxer'];
+
 export function computeBasketSplit(
   needs: ListNeed[],
-  byId: Map<string, IndexedProduct>
+  byId: Map<string, IndexedProduct>,
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS,
+  costPerExtraStore = 40
 ): BasketSplitPlan {
-  const bucketMap: Record<ShopKey, SplitStoreBucket> = {
-    checkers: {store: 'checkers', label: 'Checkers', items: [], subtotal: 0},
-    pnp: {store: 'pnp', label: 'Pick n Pay', items: [], subtotal: 0},
-    shoprite: {store: 'shoprite', label: 'Shoprite', items: [], subtotal: 0},
-    woolworths: {store: 'woolworths', label: 'Woolworths', items: [], subtotal: 0},
-    boxer: {store: 'boxer', label: 'Boxer', items: [], subtotal: 0},
-  };
-
-  let splitTotal = 0;
-  for (const n of needs) {
-    const candidates = Object.values(n.picks)
-      .map((id) => (id ? byId.get(id) : undefined))
-      .filter((p): p is IndexedProduct => Boolean(p))
-      .sort((a, b) => a.price - b.price);
-    const winner = candidates[0];
-    if (!winner) continue;
-    const qty = n.qty || 1;
-    bucketMap[winner.store].items.push({need: n.need, qty, product: winner});
-    bucketMap[winner.store].subtotal += winner.price * qty;
-    splitTotal += winner.price * qty;
-  }
-
-  const singleTotals = SHOPS.map((shop) => {
-    let total = 0;
-    let missing = 0;
-    for (const n of needs) {
-      const id = n.picks[shop.key];
-      const item = id ? byId.get(id) : undefined;
-      if (!item) {
-        missing++;
-      } else {
-        total += item.price * (n.qty || 1);
-      }
-    }
-    return {store: shop.key, label: shop.label, total, missing};
-  }).sort((a, b) => a.missing - b.missing || a.total - b.total);
-
-  const bestSingle = singleTotals[0];
-  const savedVsBestSingle = bestSingle
-    ? Math.max(0, round2(bestSingle.total - splitTotal))
-    : 0;
-  const activeBuckets = Object.values(bucketMap).filter(
-    (b) => b.items.length > 0
+  const safeExtraCost = Math.max(0, Number(costPerExtraStore) || 0);
+  const coverableNeeds = needs.filter((n) =>
+    STORE_ORDER.some((s) => {
+      const id = n.picks[s];
+      return Boolean(id && byId.get(id));
+    })
   );
 
+  // Best single store (covering as many needs as possible, then lowest cost)
+  const singleEvaluations = STORE_ORDER.map((store) => {
+    const shop = SHOPS.find((s) => s.key === store)!;
+    let total = 0;
+    let missing = 0;
+    const items: SplitStoreBucket['items'] = [];
+    for (const n of coverableNeeds) {
+      const id = n.picks[store];
+      const prod = id ? byId.get(id) : undefined;
+      if (!prod) {
+        missing++;
+      } else {
+        const qty = n.qty || 1;
+        const {cost} = computeProductCostForQty(prod, qty, ownedCards);
+        total += cost;
+        items.push({need: n.need, qty, product: prod, cost});
+      }
+    }
+    return {
+      store,
+      label: shop.label,
+      total: round2(total),
+      missing,
+      items,
+    };
+  }).sort((a, b) => a.missing - b.missing || a.total - b.total);
+
+  const bestSingle = singleEvaluations[0];
+
+  // Raw unconstrained split across all 5 stores
+  let rawSplitTotal = 0;
+  for (const n of coverableNeeds) {
+    const qty = n.qty || 1;
+    let minCost = Number.POSITIVE_INFINITY;
+    for (const s of STORE_ORDER) {
+      const id = n.picks[s];
+      const prod = id ? byId.get(id) : undefined;
+      if (!prod) continue;
+      const {cost} = computeProductCostForQty(prod, qty, ownedCards);
+      if (cost < minCost) minCost = cost;
+    }
+    if (Number.isFinite(minCost)) rawSplitTotal += minCost;
+  }
+  rawSplitTotal = round2(rawSplitTotal);
+
+  // Exact subset optimizer across all 2^5 - 1 = 31 non-empty store combinations
+  let bestObjective = Number.POSITIVE_INFINITY;
+  let bestBuckets: SplitStoreBucket[] = [];
+  let bestSubtotal = 0;
+  let bestCoveredCount = -1;
+
+  for (let mask = 1; mask < 1 << STORE_ORDER.length; mask++) {
+    const allowedStores = STORE_ORDER.filter((_, i) => Boolean(mask & (1 << i)));
+    const bucketMap = new Map<ShopKey, SplitStoreBucket>();
+    for (const store of allowedStores) {
+      const shop = SHOPS.find((s) => s.key === store)!;
+      bucketMap.set(store, {store, label: shop.label, items: [], subtotal: 0});
+    }
+
+    let coveredCount = 0;
+    let subtotal = 0;
+
+    for (const n of coverableNeeds) {
+      const qty = n.qty || 1;
+      let bestStore: ShopKey | null = null;
+      let bestProd: IndexedProduct | null = null;
+      let bestCost = Number.POSITIVE_INFINITY;
+
+      for (const store of allowedStores) {
+        const id = n.picks[store];
+        const prod = id ? byId.get(id) : undefined;
+        if (!prod) continue;
+        const {cost} = computeProductCostForQty(prod, qty, ownedCards);
+        if (cost < bestCost) {
+          bestCost = cost;
+          bestProd = prod;
+          bestStore = store;
+        }
+      }
+
+      if (bestStore && bestProd) {
+        coveredCount++;
+        subtotal += bestCost;
+        const b = bucketMap.get(bestStore)!;
+        b.items.push({need: n.need, qty, product: bestProd, cost: bestCost});
+        b.subtotal = round2(b.subtotal + bestCost);
+      }
+    }
+
+    const usedBuckets = Array.from(bucketMap.values()).filter(
+      (b) => b.items.length > 0
+    );
+    const storePenalty = Math.max(0, usedBuckets.length - 1) * safeExtraCost;
+    const objective = subtotal + storePenalty;
+
+    if (
+      coveredCount > bestCoveredCount ||
+      (coveredCount === bestCoveredCount &&
+        (objective < bestObjective - 0.005 ||
+          (Math.abs(objective - bestObjective) <= 0.005 &&
+            usedBuckets.length < bestBuckets.length)))
+    ) {
+      bestCoveredCount = coveredCount;
+      bestObjective = objective;
+      bestBuckets = usedBuckets;
+      bestSubtotal = round2(subtotal);
+    }
+  }
+
+  const storeCountUsed = bestBuckets.length;
+  const penaltyCost = Math.max(0, storeCountUsed - 1) * safeExtraCost;
+  const bestSingleTotal = bestSingle ? bestSingle.total : 0;
+  const savedVsBestSingle = bestSingle
+    ? Math.max(0, round2(bestSingleTotal - bestSubtotal))
+    : 0;
+  const rawSavedVsBestSingle = bestSingle
+    ? Math.max(0, round2(bestSingleTotal - rawSplitTotal))
+    : 0;
+  const netSavingVsBestSingle = bestSingle
+    ? Math.max(0, round2(bestSingleTotal - (bestSubtotal + penaltyCost)))
+    : 0;
+  const recommendedIsSplit =
+    storeCountUsed > 1 &&
+    (bestSingle?.missing ? true : netSavingVsBestSingle > 0);
+
   return {
-    buckets: activeBuckets,
-    splitTotal: round2(splitTotal),
-    bestSingleTotal: bestSingle ? round2(bestSingle.total) : 0,
+    buckets: bestBuckets,
+    splitTotal: bestSubtotal,
+    bestSingleTotal,
     bestSingleLabel: bestSingle ? bestSingle.label : 'Checkers',
     savedVsBestSingle,
-    storeCountUsed: activeBuckets.length,
-    hasSplitBenefit: activeBuckets.length > 1 && savedVsBestSingle >= 1,
+    rawSplitTotal,
+    rawSavedVsBestSingle,
+    penaltyCost,
+    netSavingVsBestSingle,
+    costPerExtraStore: safeExtraCost,
+    recommendedIsSplit,
+    storeCountUsed,
+    hasSplitBenefit: recommendedIsSplit && savedVsBestSingle >= 1,
   };
 }
 

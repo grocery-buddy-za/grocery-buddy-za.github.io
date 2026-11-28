@@ -59,17 +59,18 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             {
-              urlPattern: /\/catalogue\.json$/i,
+              urlPattern: /\/catalogue(?:-index|-cat-[a-z]+)?\.json$/i,
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'catalogue-json-cache',
                 networkTimeoutSeconds: 4,
                 expiration: {
-                  maxEntries: 2,
+                  maxEntries: 16,
                   maxAgeSeconds: 60 * 60 * 24 * 7,
                 },
                 cacheableResponse: {
@@ -149,6 +150,28 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
+              return 'firebase';
+            }
+            if (id.includes('node_modules/@zxing')) {
+              return 'barcode';
+            }
+            if (
+              id.includes('node_modules/react') ||
+              id.includes('node_modules/react-dom') ||
+              id.includes('node_modules/motion') ||
+              id.includes('node_modules/lucide-react')
+            ) {
+              return 'vendor';
+            }
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),

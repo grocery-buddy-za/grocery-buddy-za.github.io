@@ -5,18 +5,21 @@ import {
   lookupBarcodeProduct,
   SAMPLE_BARCODES,
 } from '../lib/barcode';
-import type {PantryStorage} from '../types/grocery';
+import {formatZar, getShopInfo} from '../lib/format';
+import type {IndexedProduct, PantryStorage} from '../types/grocery';
 import {ItemTile} from './ItemTile';
 
 interface BarcodeScannerModalProps {
   open: boolean;
   onClose: () => void;
+  catalogue?: IndexedProduct[];
   onAddScannedItem: (
     name: string,
     quantity: string,
     storage: PantryStorage,
     barcode?: string
   ) => void;
+  onAddScannedToOrder?: (product: IndexedProduct) => void;
 }
 
 interface DetectedBarcode {
@@ -34,7 +37,9 @@ type BarcodeDetectorCtor = new (opts?: {
 export function BarcodeScannerModal({
   open,
   onClose,
+  catalogue = [],
   onAddScannedItem,
+  onAddScannedToOrder,
 }: BarcodeScannerModalProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -84,7 +89,7 @@ export function BarcodeScannerModal({
       stopCamera();
       setLookingUp(true);
       setCameraError(null);
-      const hit = await lookupBarcodeProduct(clean);
+      const hit = await lookupBarcodeProduct(clean, catalogue);
       setLookingUp(false);
       if (hit) {
         setResult(hit);
@@ -107,7 +112,7 @@ export function BarcodeScannerModal({
         );
       }
     },
-    [stopCamera]
+    [stopCamera, catalogue]
   );
 
   // Bind MediaStream to the mounted <video> element and start barcode decoding
@@ -456,16 +461,32 @@ export function BarcodeScannerModal({
         {result && (
           <div className="mt-4 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 space-y-3">
             <div className="flex items-center gap-3">
-              <ItemTile name={customName || 'Grocery item'} size="sm" />
+              <ItemTile
+                name={customName || 'Grocery item'}
+                store={result.matchedProduct?.store}
+                image={result.matchedProduct?.image}
+                size="sm"
+              />
               <div className="min-w-0 flex-1">
                 <p className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
                   EAN {result.barcode} ·{' '}
-                  {result.source === 'sa-local'
-                    ? 'SA Staple Match'
-                    : result.source === 'openfoodfacts'
-                      ? 'Open Food Facts'
-                      : 'Custom entry'}
+                  {result.source === 'catalogue'
+                    ? 'SA Catalogue Match'
+                    : result.source === 'sa-local'
+                      ? 'SA Staple Match'
+                      : result.source === 'openfoodfacts'
+                        ? 'Open Food Facts'
+                        : 'Custom entry'}
                 </p>
+                {result.matchedProduct && (
+                  <p className="mt-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    {getShopInfo(result.matchedProduct.store).label} ·{' '}
+                    {formatZar(result.matchedProduct.price)}
+                    {result.matchedProduct.unitDisplay
+                      ? ` (${result.matchedProduct.unitDisplay})`
+                      : ''}
+                  </p>
+                )}
                 <input
                   type="text"
                   value={customName}
@@ -500,23 +521,39 @@ export function BarcodeScannerModal({
               </select>
             </div>
 
-            <button
-              type="button"
-              disabled={!customName.trim()}
-              onClick={() => {
-                onAddScannedItem(
-                  customName.trim(),
-                  customQty.trim() || '1 pack',
-                  customStorage,
-                  result.barcode
-                );
-                onClose();
-              }}
-              className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
-            >
-              <Check className="h-4 w-4" aria-hidden="true" />
-              <span>Save scanned item to Pantry</span>
-            </button>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                disabled={!customName.trim()}
+                onClick={() => {
+                  onAddScannedItem(
+                    customName.trim(),
+                    customQty.trim() || '1 pack',
+                    customStorage,
+                    result.barcode
+                  );
+                  onClose();
+                }}
+                className="flex flex-1 min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+              >
+                <Check className="h-4 w-4" aria-hidden="true" />
+                <span>Save scanned item to Pantry</span>
+              </button>
+              {result.matchedProduct && onAddScannedToOrder && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (result.matchedProduct) {
+                      onAddScannedToOrder(result.matchedProduct);
+                      onClose();
+                    }
+                  }}
+                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-orange-300 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/40 px-4 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/60"
+                >
+                  <span>Add to Order</span>
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>

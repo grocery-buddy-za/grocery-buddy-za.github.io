@@ -1,0 +1,262 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+
+const SHOPS = [
+  {key: 'checkers', url: 'https://www.checkers.co.za'},
+  {key: 'pnp', url: 'https://www.pnp.co.za'},
+  {key: 'shoprite', url: 'https://www.shoprite.co.za'},
+  {key: 'woolworths', url: 'https://www.woolworths.co.za'},
+  {key: 'boxer', url: 'https://www.boxer.co.za'},
+];
+
+const ALL_CATEGORIES = [
+  'devices',
+  'liquor',
+  'hot',
+  'drinks',
+  'bakery',
+  'dairy',
+  'meat',
+  'snacks',
+  'household',
+  'pantry',
+  'other',
+];
+
+function extractCategoryRegexes(categoriesTs) {
+  const regexMap = {};
+  for (const key of ALL_CATEGORIES) {
+    if (key === 'other') continue;
+    const blockRe = new RegExp(
+      `key:\\s*'${key}'[\\s\\S]*?regex:\\s*([\\s\\S]*?),\\s*\\n\\s*\\}`,
+      'm'
+    );
+    const m = categoriesTs.match(blockRe);
+    if (!m) {
+      throw new Error(`Could not extract category regex for ${key}`);
+    }
+    // Evaluate the RegExp literal cleanly from categories.ts
+    const lit = m[1].trim();
+    const lastSlash = lit.lastIndexOf('/');
+    const pattern = lit.slice(1, lastSlash);
+    const flags = lit.slice(lastSlash + 1);
+    regexMap[key] = new RegExp(pattern, flags);
+  }
+  return regexMap;
+}
+
+function classifyProduct(name, regexMap) {
+  const order = [
+    'devices',
+    'liquor',
+    'hot',
+    'drinks',
+    'bakery',
+    'dairy',
+    'meat',
+    'snacks',
+    'household',
+    'pantry',
+  ];
+  for (const key of order) {
+    if (regexMap[key]?.test(name)) return key;
+  }
+  return 'other';
+}
+
+function round2(n) {
+  return Math.round(n * 100) / 100;
+}
+
+function isMultiItemBundle(name, comboNote = '') {
+  if (/\b(?:all\s+\d+|both|hamper)\b/i.test(name)) return true;
+  if (/^(?:staples|fruit|veg|braai|breakfast)\s+combo:/i.test(name)) return true;
+  if (/\s\+\s/.test(name) && !/\(buy\s*(?:any\s*)?\d+\)/i.test(name)) return true;
+  if (/buy all per combo/i.test(comboNote)) return true;
+  return false;
+}
+
+function normalizeEntry(rawEntry) {
+  if (Array.isArray(rawEntry)) {
+    const [name, price, packQty, singleEst, image] = rawEntry;
+    return {
+      name: String(name || ''),
+      price: Number(price) || 0,
+      image: typeof image === 'string' && image.trim() ? image.trim() : undefined,
+      combo:
+        packQty && packQty > 1
+          ? {
+              packQty: Number(packQty),
+              singleEst: singleEst ? Number(singleEst) : undefined,
+            }
+          : undefined,
+    };
+  }
+  return rawEntry;
+}
+
+function deriveMultiBuy(item) {
+  const price = Number(item.price) || 0;
+  if (item.multiBuy && item.multiBuy.qty > 1) {
+    return item.multiBuy;
+  }
+  const name = String(item.name || '');
+  const note = String(item.combo?.note || '');
+  if (isMultiItemBundle(name, note)) return null;
+
+  let qty = item.combo?.packQty && item.combo.packQty > 1 ? Number(item.combo.packQty) : 0;
+  if (!qty) {
+    const m = name.match(/\b(?:buy(?:\s+any)?|any)\s+(\d+)\b/i);
+    if (m && Number(m[1]) > 1) qty = Number(m[1]);
+  }
+  if (qty <= 1) return null;
+
+  const isExplicitSameItemMultiBuy =
+    /\b(?:buy(?:\s+any)?\s+\d+|any\s+\d+\s+for|\d+\s+for\s+r)/i.test(name) ||
+    /\b(?:buy\s+any\s+\d+|\d+\s+for\s+r)/i.test(note);
+  if (!isExplicitSameItemMultiBuy && !item.combo?.singleEst) {
+    return null;
+  }
+
+  let singlePrice = 0;
+  const noteSingle = note.match(/vs\s*~?\s*R?\s*(\d+(?:[.,]\d+)?)\s*(?:each|single)/i);
+  if (noteSingle) {
+    singlePrice = parseFloat(noteSingle[1].replace(',', '.'));
+  } else if (item.combo?.singleEst && item.combo.singleEst > price) {
+    singlePrice = round2(Number(item.combo.singleEst) / qty);
+  } else {
+    singlePrice = round2((price * 1.18) / qty);
+  }
+
+  return {
+    qty,
+    bundlePrice: round2(price),
+    singlePrice: round2(Math.max(singlePrice, price / qty)),
+    ...(note ? {note} : {}),
+  };
+}
+
+async function main() {
+  const categoriesTs = await fs.readFile(
+    path.join(ROOT, 'src/data/categories.ts'),
+    'utf8'
+  );
+  const regexMap = extractCategoryRegexes(categoriesTs);
+
+  const rawText = await fs.readFile(
+    path.join(ROOT, 'public/catalogue.json'),
+    'utf8'
+  );
+  const payload = JSON.parse(rawText);
+
+  const shopMetas = {};
+  const categoryBuckets = Object.fromEntries(
+    ALL_CATEGORIES.map((c) => [c, []])
+  );
+  const categoryCounts = Object.fromEntries(
+    ALL_CATEGORIES.map((c) => [c, 0])
+  );
+  const indexItems = [];
+
+  for (const shop of SHOPS) {
+    const rawShop = payload.shops?.[shop.key];
+    const items = Array.isArray(rawShop?.items) ? rawShop.items : [];
+    shopMetas[shop.key] = {
+      validFrom: rawShop?.validFrom || '',
+      validUntil: rawShop?.validUntil || '',
+      itemCount: items.length,
+    };
+
+    items.forEach((rawEntry, idx) => {
+      const item = normalizeEntry(rawEntry);
+      const price = Number(item.price) || 0;
+      if (!item.name || price <= 0) return;
+
+      const category = classifyProduct(item.name, regexMap);
+      const multiBuy = deriveMultiBuy(item);
+      const rawCardPrice = item.cardPrice ?? item.card_price;
+      const cardPrice =
+        typeof rawCardPrice === 'number' && rawCardPrice > 0
+          ? rawCardPrice
+          : undefined;
+      const card = item.card || undefined;
+      const eans = Array.isArray(item.eans) && item.eans.length > 0 ? item.eans : undefined;
+      const comboNote = item.combo?.note || undefined;
+
+      const id = `${shop.key}-${idx}`;
+      const indexEntry = {
+        id,
+        name: item.name,
+        price,
+        ...(cardPrice && cardPrice !== price ? {cardPrice} : {}),
+        ...(card ? {card} : {}),
+        store: shop.key,
+        category,
+        ...(eans ? {eans} : {}),
+        ...(multiBuy
+          ? {
+              multiBuy: {
+                qty: multiBuy.qty,
+                bundlePrice: multiBuy.bundlePrice,
+                singlePrice: multiBuy.singlePrice,
+              },
+            }
+          : {}),
+      };
+
+      const fullEntry = {
+        ...indexEntry,
+        ...(multiBuy ? {multiBuy} : {}),
+        ...(comboNote ? {comboNote} : {}),
+        ...(item.image ? {image: item.image} : {}),
+        ...(item.url ? {url: item.url} : {}),
+      };
+
+      indexItems.push(indexEntry);
+      categoryBuckets[category].push(fullEntry);
+      categoryCounts[category] += 1;
+    });
+  }
+
+  const indexPayload = {
+    v: 3,
+    updated: payload.updated || '',
+    totalItems: indexItems.length,
+    shops: shopMetas,
+    categoryCounts,
+    items: indexItems,
+  };
+
+  await fs.writeFile(
+    path.join(ROOT, 'public/catalogue-index.json'),
+    JSON.stringify(indexPayload)
+  );
+
+  for (const cat of ALL_CATEGORIES) {
+    const chunkPayload = {
+      v: 3,
+      updated: payload.updated || '',
+      category: cat,
+      items: categoryBuckets[cat],
+    };
+    await fs.writeFile(
+      path.join(ROOT, `public/catalogue-cat-${cat}.json`),
+      JSON.stringify(chunkPayload)
+    );
+  }
+
+  console.log(
+    `Split ${indexItems.length} items into catalogue-index.json + ${ALL_CATEGORIES.length} category chunks.`
+  );
+  console.log('Category counts:', categoryCounts);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

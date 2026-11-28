@@ -132,24 +132,28 @@ export function LegalModal({
                   1. Using Grocery Buddy ZA
                 </h3>
                 <p>
-                  Grocery Buddy ZA is a free household grocery planning and
-                  price-comparison tool designed for South African shoppers. By
-                  browsing specials, building shopping lists, or using the
-                  pantry and meal planner features, you agree to use the service
-                  for personal, non-commercial household planning.
+                  Grocery Buddy ZA (available at{' '}
+                  <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+                    www.grocerybuddyza.co.za
+                  </strong>
+                  ) is a free household grocery planning and price-comparison
+                  tool designed for South African shoppers. By browsing specials,
+                  building shopping lists, or using the pantry and meal planner
+                  features, you agree to use the service for personal,
+                  non-commercial household planning.
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  2. Independent Price Comparison Service
+                  2. Independent Price Comparison &amp; Retailer Attribution
                 </h3>
                 <p>
                   Grocery Buddy ZA is an independent tool and is not owned by,
                   affiliated with, or endorsed by Checkers, Shoprite, Medirite,
-                  Pick n Pay, Woolworths, or Boxer. Prices, combo offers, and
-                  store flyer links are compiled to help you estimate basket
-                  totals across{' '}
+                  Pick n Pay, Woolworths, or Boxer. Retailer names and marks are
+                  used strictly to identify whose price or special is shown.
+                  Comparisons span{' '}
                   {catalogueCount.toLocaleString('en-ZA')} indexed items
                   {lastUpdated ? ` (catalogue updated ${lastUpdated})` : ''}.
                 </p>
@@ -162,35 +166,37 @@ export function LegalModal({
                 <p>
                   Promotional prices often depend on active store loyalty cards
                   (such as Checkers &amp; Shoprite Xtra Savings, Pick n Pay
-                  Smart Shopper, or Woolworths WRewards), regional store
-                  participation, multi-buy quantities, and in-store stock
-                  limits. Always verify final shelf and till prices at the
-                  retailer before purchasing.
+                  Smart Shopper, Woolworths WRewards, or Boxer Specials),
+                  regional store participation, multi-buy bundle quantities, and
+                  in-store stock limits. Prices may differ in store — always
+                  verify final shelf and till prices at the retailer before
+                  purchasing.
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  4. Age-Restricted Items (18+)
+                  4. Objective Ranking &amp; Sponsored Placement Policy
                 </h3>
                 <p>
-                  Seasonal shortcuts or specials referencing beer, cider, wine,
-                  or liquor products are strictly for persons aged 18 years or
-                  older in South Africa. Alcohol is not for sale to persons
-                  under 18. Enjoy responsibly.
+                  Store totals and product rankings are calculated strictly from
+                  listed shelf prices, ticked loyalty-card prices, multi-buy
+                  rules, and unit costs. If Grocery Buddy ZA ever displays
+                  sponsored or affiliate offers, they will be clearly labeled as
+                  &ldquo;Sponsored&rdquo; and will never quietly alter price
+                  rankings or cheapest-store verdicts.
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  5. AI Meal Plan Buddy &amp; Service Availability
+                  5. Age-Restricted Items (18+) &amp; Meal Planner
                 </h3>
                 <p>
-                  AI-generated meal plans are intended for practical cooking
-                  ideas only. Please verify ingredients against food allergies,
-                  dietary conditions, and expiry dates. The app is provided
-                  &ldquo;as is&rdquo; without warranties of uninterrupted
-                  availability or real-time store stock guarantees.
+                  Specials referencing beer, cider, wine, or liquor products are
+                  strictly for persons aged 18 years or older in South Africa.
+                  Meal plans are practical cooking guides only; please verify
+                  allergens, dietary requirements, and expiry dates.
                 </p>
               </section>
             </>
@@ -200,66 +206,86 @@ export function LegalModal({
             <>
               <section className="space-y-1.5">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  1. Local-First Data Storage
+                  1. Responsible Party &amp; Website
                 </h3>
                 <p>
-                  Your shopping lists, budget target, pantry inventory, price
-                  watchlist, spending history, and theme/language settings are
-                  stored primarily on your own device (using browser IndexedDB
+                  This Privacy Policy explains how{' '}
+                  <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+                    www.grocerybuddyza.co.za
+                  </strong>{' '}
+                  (&ldquo;Grocery Buddy ZA&rdquo;) handles personal information
+                  in accordance with South Africa&rsquo;s Protection of Personal
+                  Information Act (POPIA). Your shopping lists, budget target,
+                  loyalty-card selections, pantry inventory, watchlist, and
+                  theme/language preferences are stored locally first (IndexedDB
                   and localStorage) so the app works quickly and offline.
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  2. Optional Google Sign-In &amp; Cloud Sync
+                  2. Google Sign-In (Firebase Auth) &amp; Cloud Firestore Sync
                 </h3>
                 <p>
-                  You can use Grocery Buddy ZA in Guest mode without creating an
-                  account. If you choose to sign in with Google, only your
-                  account identifier, display name, email address, and profile
-                  picture are used to authenticate your session and sync your
-                  saved lists across your devices.
+                  You can use Grocery Buddy ZA in Guest mode without signing in.
+                  If you choose to sign in with Google, authentication is
+                  handled by Google Firebase Authentication, and we receive only
+                  your Firebase User ID, display name, email address, and profile
+                  photo URL. We store that profile metadata alongside your saved
+                  shopping lists, pantry items, price watchlist, and spend log
+                  in Google Cloud Firestore strictly to sync your data across
+                  your devices.
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  3. Shared Family Lists
+                  3. Shared Family Lists &amp; Portable Sync Codes
                 </h3>
                 <p>
-                  When you generate a Family List code or share link, your list
-                  items, budget, and shop selection are synced so anyone with
-                  that code or link can view or load the list. Do not include
-                  private personal or payment details in custom item names.
+                  When signed-in users create a Family List code, that list is
+                  stored in Cloud Firestore under the short code so anyone with
+                  the code or link can view or load the shared items. Guest
+                  users can share portable encoded links without storing data in
+                  the cloud. Avoid putting sensitive personal or payment details
+                  inside item names.
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  4. Camera, Location &amp; AI Requests
+                  4. Analytics, Cookies, Location &amp; Camera
                 </h3>
                 <p>
-                  Location permission (for nearby supermarkets on Google Maps)
-                  and camera access (for barcode scanning in Pantry) are only
-                  requested when you explicitly tap those tools. When you
-                  generate an AI meal plan, your current pantry item names and
-                  meal preferences are sent to generate the recipe plan.
+                  Grocery Buddy ZA does not run third-party advertising
+                  trackers, cross-site behavioral analytics, or profiling
+                  cookies. Standard server health checks do not sell or share
+                  your browsing activity. When you tap &ldquo;Use my
+                  location&rdquo; or enter a suburb, coordinates or the suburb
+                  name are sent to OpenStreetMap Nominatim to find nearby store
+                  branches and opening hours. Camera access for barcode scanning
+                  stays on-device except when looking up unmatched barcodes in
+                  Open Food Facts.
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  5. Your Rights Under POPIA &amp; Data Control
+                  5. Your Rights Under POPIA
                 </h3>
                 <p>
-                  In line with South Africa&rsquo;s Protection of Personal
-                  Information Act (POPIA), we collect only the minimum data
-                  needed for the features you turn on. You can clear local data
-                  at any time via your browser site storage or app clear buttons,
-                  and sign out of Google whenever you wish. Optional feedback
-                  messages and contact emails are stored solely to investigate
-                  reported bugs or missing specials.
+                  Under POPIA, you have the right to access, correct, or request
+                  deletion of personal information we hold. You can clear local
+                  browser data or sign out of Google at any time, delete saved
+                  lists directly in the app, or request full cloud data removal
+                  via{' '}
+                  <a
+                    href="mailto:simphiwe@grocerybuddyza.co.za"
+                    className="font-semibold text-orange-700 dark:text-orange-300 underline"
+                  >
+                    simphiwe@grocerybuddyza.co.za
+                  </a>{' '}
+                  or the feedback form below.
                 </p>
               </section>
             </>
@@ -275,34 +301,34 @@ export function LegalModal({
                   All supermarket names, loyalty marks (including Xtra Savings,
                   Smart Shopper, WRewards, and Boxer Specials), product names,
                   and flyer covers belong to their respective owners and are
-                  displayed strictly for consumer price comparison and store
-                  identification.
+                  displayed strictly to identify whose price is shown. Grocery
+                  Buddy ZA never uses retailer logos as its own branding.
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  2. Live Catalogue Covers &amp; Auto-Expiry
+                  2. Price Accuracy &amp; Date Stamps
                 </h3>
                 <p>
-                  Store specials flyer previews are fetched automatically from
-                  publicly accessible retailer and catalogue feeds and are
-                  automatically hidden after each brochure&rsquo;s end date in
-                  South African Standard Time (Africa/Johannesburg). Clicking
-                  &ldquo;Browse website&rdquo; opens the external retailer site,
-                  which is governed by that retailer&rsquo;s own terms and
-                  privacy policy.
+                  Every price includes the catalogue update date{' '}
+                  {lastUpdated ? `(${lastUpdated})` : ''} and may differ in
+                  store depending on branch stock, regional promos, or expiry
+                  windows. A store is labeled &ldquo;Cheapest&rdquo; only when
+                  indexed basket data covers all requested items at a lower
+                  verified total than competing chains.
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  3. Estimates Only
+                  3. Store Opening Hours &amp; Estimates
                 </h3>
                 <p>
-                  Basket comparisons, savings estimates, and monthly spend logs
-                  are household budgeting aids and do not constitute financial,
-                  tax, medical, or nutritional advice.
+                  Store opening and closing times are sourced live from
+                  OpenStreetMap community data when available and may omit
+                  public-holiday changes. Basket totals, unit prices, and
+                  monthly spend logs are household budgeting aids only.
                 </p>
               </section>
 

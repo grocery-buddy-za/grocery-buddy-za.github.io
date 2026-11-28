@@ -1,12 +1,13 @@
-import {classifyProduct} from './matcher';
-import type {PantryStorage} from '../types/grocery';
+import {classifyProduct, searchSingleItemComparison} from './matcher';
+import type {IndexedProduct, PantryStorage} from '../types/grocery';
 
 export interface BarcodeLookupResult {
   barcode: string;
   name: string;
   quantity: string;
   storage: PantryStorage;
-  source: 'sa-local' | 'openfoodfacts' | 'manual';
+  source: 'catalogue' | 'sa-local' | 'openfoodfacts' | 'manual';
+  matchedProduct?: IndexedProduct;
 }
 
 // Common South African supermarket EAN-13 barcodes for instant offline recognition
@@ -42,21 +43,54 @@ function inferStorage(name: string): PantryStorage {
   return 'pantry';
 }
 
+function inferQuantityLabel(name: string): string {
+  const m = name.match(/(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|ℓ)\b/i);
+  if (m) return m[0];
+  return '1 pack';
+}
+
 export async function lookupBarcodeProduct(
-  rawCode: string
+  rawCode: string,
+  catalogue: IndexedProduct[] = []
 ): Promise<BarcodeLookupResult | null> {
   const code = rawCode.replace(/\D/g, '').trim();
   if (!code) return null;
 
+  // 1. Direct EAN match inside the indexed SA specials catalogue
+  if (catalogue.length > 0) {
+    const catalogueHits = catalogue
+      .filter((p) => p.eans?.includes(code))
+      .sort((a, b) => a.price - b.price);
+    if (catalogueHits.length > 0) {
+      const best = catalogueHits[0];
+      return {
+        barcode: code,
+        name: best.name,
+        quantity: inferQuantityLabel(best.name),
+        storage: inferStorage(best.name),
+        source: 'catalogue',
+        matchedProduct: best,
+      };
+    }
+  }
+
+  // 2. SA Staple offline EAN directory + match to live specials price
   const localHit = SA_BARCODE_DIRECTORY[code];
   if (localHit) {
+    const liveMatch =
+      catalogue.length > 0
+        ? searchSingleItemComparison(localHit.name, catalogue)?.cheapestProduct ||
+          undefined
+        : undefined;
     return {
       barcode: code,
       ...localHit,
       source: 'sa-local',
+      matchedProduct: liveMatch,
     };
   }
 
+  // 3. Open Food Facts lookup + cross-match to SA specials catalogue
   try {
     const res = await fetch(
       `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`,
@@ -85,12 +119,20 @@ export async function lookupBarcodeProduct(
             ? `${brand} ${baseName}`
             : baseName;
         const qty = (prod?.quantity || '1 pack').trim();
+        const displayName =
+          qty && !fullName.includes(qty) ? `${fullName} ${qty}` : fullName;
+        const liveMatch =
+          catalogue.length > 0
+            ? searchSingleItemComparison(displayName, catalogue)
+                ?.cheapestProduct || undefined
+            : undefined;
         return {
           barcode: code,
-          name: qty && !fullName.includes(qty) ? `${fullName} ${qty}` : fullName,
+          name: displayName,
           quantity: qty,
           storage: inferStorage(fullName),
           source: 'openfoodfacts',
+          matchedProduct: liveMatch,
         };
       }
     }

@@ -10,6 +10,7 @@ import {
   useMapsLibrary,
 } from '@vis.gl/react-google-maps';
 import {
+  Clock,
   ExternalLink,
   LocateFixed,
   MapPin,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {SHOPS} from '../data/categories';
+import {getApiJson} from '../lib/api';
 import {t} from '../lib/i18n';
 import type {LanguageCode, ShopKey, ShopMode} from '../types/grocery';
 import {ShopLogo} from './ShopLogo';
@@ -43,6 +45,10 @@ interface StoreBranchResult {
   distanceKm: number | null;
   googleMapsUri: string;
   businessStatus?: string;
+  openingHoursRaw?: string;
+  todayHoursLabel?: string;
+  isOpenNow?: boolean | null;
+  statusLabel?: string;
 }
 
 interface LatLngPoint {
@@ -185,6 +191,8 @@ function MapsStoreFinderInner({
               'location',
               'googleMapsURI',
               'businessStatus',
+              'regularOpeningHours',
+              'currentOpeningHours',
             ],
             language: 'en',
             region: 'ZA',
@@ -217,6 +225,10 @@ function MapsStoreFinderInner({
               }
 
               const fallbackDir = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&destination_place_id=${encodeURIComponent(p.id || '')}`;
+              const hoursObj = p.currentOpeningHours || p.regularOpeningHours;
+              const weekdayDescs = hoursObj?.weekdayDescriptions;
+              const jhbIdx = (new Date().getDay() + 6) % 7;
+              const todayHoursLabel = weekdayDescs?.[jhbIdx]?.replace(/^[^:]+:\s*/, '');
 
               return {
                 store: storeKey,
@@ -230,6 +242,7 @@ function MapsStoreFinderInner({
                 distanceKm,
                 googleMapsUri: p.googleMapsURI || fallbackDir,
                 businessStatus: p.businessStatus || undefined,
+                todayHoursLabel: todayHoursLabel || undefined,
               };
             })
             .filter((x: StoreBranchResult | null): x is StoreBranchResult =>
@@ -417,6 +430,80 @@ export function NearbyStoresCard({
       : SHOPS.find((s) => s.key === mode)?.label || 'Selected shop';
 
   const canUseEmbeddedMaps = Boolean(mapsApiKey) && !mapsQuotaExceeded;
+  const [osmBranches, setOsmBranches] = useState<StoreBranchResult[]>([]);
+  const [osmLoading, setOsmLoading] = useState(false);
+
+  // When embedded Google Maps is disabled, look up nearest SA stores + OSM opening_hours via backend
+  useEffect(() => {
+    if (canUseEmbeddedMaps || searchNonce === 0) return;
+    if (!userCoords && !activeArea.trim()) return;
+
+    let cancelled = false;
+    setOsmLoading(true);
+    setErrorMsg(null);
+
+    const params = new URLSearchParams({
+      stores: targetStores.join(','),
+    });
+    if (userCoords) {
+      params.set('lat', String(userCoords.lat));
+      params.set('lng', String(userCoords.lng));
+    }
+    if (activeArea.trim()) {
+      params.set('area', activeArea.trim());
+    }
+
+    void getApiJson<{
+      branches?: Array<{
+        store: ShopKey;
+        name: string;
+        address: string;
+        lat: number;
+        lng: number;
+        distanceKm?: number;
+        openingHoursRaw?: string;
+        todayHoursLabel?: string;
+        isOpenNow?: boolean | null;
+        statusLabel?: string;
+        directionsUrl: string;
+      }>;
+    }>(`/api/nearby-stores?${params.toString()}`)
+      .then((res) => {
+        if (cancelled) return;
+        const mapped: StoreBranchResult[] = (res.branches || []).map((b) => {
+          const shop = SHOPS.find((s) => s.key === b.store);
+          return {
+            store: b.store,
+            storeLabel: shop?.label || b.store,
+            color: shop?.color || '#C2410C',
+            placeId: `osm-${b.store}-${b.lat}-${b.lng}`,
+            name: b.name,
+            address: b.address,
+            lat: b.lat,
+            lng: b.lng,
+            distanceKm: typeof b.distanceKm === 'number' ? b.distanceKm : null,
+            googleMapsUri: b.directionsUrl,
+            openingHoursRaw: b.openingHoursRaw,
+            todayHoursLabel: b.todayHoursLabel,
+            isOpenNow: b.isOpenNow ?? null,
+            statusLabel: b.statusLabel,
+          };
+        });
+        setOsmBranches(mapped);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setOsmBranches([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setOsmLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [canUseEmbeddedMaps, searchNonce, userCoords, activeArea, targetStores]);
 
   const buildExternalMapsSearchUrl = (shopLabel: string) => {
     if (userCoords) {
@@ -575,6 +662,12 @@ export function NearbyStoresCard({
                         {b.address}
                       </p>
                     )}
+                    <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-zinc-600 dark:text-zinc-400">
+                      <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>
+                        {b.statusLabel || b.todayHoursLabel || 'Hours not listed in map data'}
+                      </span>
+                    </p>
                   </div>
                   <a
                     href={b.googleMapsUri}
@@ -592,28 +685,118 @@ export function NearbyStoresCard({
         </div>
       )}
 
-      {/* Safe fallback when Maps API key isn't configured on static host or quota exceeded */}
+      {/* OSM Nominatim branch results + open/closing hours + map links when embedded Maps is disabled */}
       {(!canUseEmbeddedMaps || errorMsg) && (userCoords || activeArea) && (
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {targetStores.map((storeKey) => {
-            const shop = SHOPS.find((s) => s.key === storeKey);
-            if (!shop) return null;
+        <div className="mt-4 space-y-3">
+          {osmLoading && (
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Checking nearest branches &amp; store hours near{' '}
+              {userCoords ? 'your location' : activeArea}...
+            </p>
+          )}
+
+          {!osmLoading && osmBranches.length > 0 && (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {osmBranches.map((b) => (
+                <div
+                  key={b.placeId}
+                  className="flex flex-col justify-between rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-3"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <ShopLogo store={b.store} size="sm" />
+                      <div className="flex items-center gap-1.5">
+                        {b.isOpenNow !== undefined && b.isOpenNow !== null && (
+                          <span
+                            className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                              b.isOpenNow
+                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                                : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300'
+                            }`}
+                          >
+                            {b.isOpenNow ? 'Open' : 'Closed'}
+                          </span>
+                        )}
+                        {b.distanceKm !== null && (
+                          <span className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                            {b.distanceKm.toFixed(1)} km
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <p className="mt-2 text-xs font-bold text-zinc-900 dark:text-zinc-100 line-clamp-1">
+                      {b.name}
+                    </p>
+                    {b.address && (
+                      <p className="mt-0.5 text-[11px] text-zinc-600 dark:text-zinc-400 line-clamp-2">
+                        {b.address}
+                      </p>
+                    )}
+                    <p className="mt-1.5 flex items-start gap-1 text-[11px] text-zinc-600 dark:text-zinc-400">
+                      <Clock className="h-3 w-3 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>
+                        {b.statusLabel
+                          ? b.todayHoursLabel && b.statusLabel !== b.todayHoursLabel
+                            ? `${b.statusLabel} (${b.todayHoursLabel})`
+                            : b.statusLabel
+                          : b.todayHoursLabel || 'Hours not listed in map data'}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between gap-2">
+                    <a
+                      href={b.googleMapsUri}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline"
+                    >
+                      <Navigation className="h-3 w-3" aria-hidden="true" />
+                      <span>Directions</span>
+                    </a>
+                    <a
+                      href={buildExternalMapsSearchUrl(b.storeLabel)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                    >
+                      <span>Open map</span>
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Direct map search links for any chains not returned by OSM search */}
+          {(() => {
+            const matchedStores = new Set(osmBranches.map((b) => b.store));
+            const remaining = targetStores.filter((k) => !matchedStores.has(k));
+            if (remaining.length === 0) return null;
             return (
-              <a
-                key={shop.key}
-                href={buildExternalMapsSearchUrl(shop.label)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 p-3 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:border-orange-500"
-              >
-                <ShopLogo store={shop.key} size="sm" />
-                <span className="inline-flex items-center gap-1 text-orange-700 dark:text-orange-300">
-                  <span>Open map</span>
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </span>
-              </a>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {remaining.map((storeKey) => {
+                  const shop = SHOPS.find((s) => s.key === storeKey);
+                  if (!shop) return null;
+                  return (
+                    <a
+                      key={shop.key}
+                      href={buildExternalMapsSearchUrl(shop.label)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 p-3 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:border-orange-500"
+                    >
+                      <ShopLogo store={shop.key} size="sm" />
+                      <span className="inline-flex items-center gap-1 text-orange-700 dark:text-orange-300">
+                        <span>Open map</span>
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </span>
+                    </a>
+                  );
+                })}
+              </div>
             );
-          })}
+          })()}
         </div>
       )}
     </section>

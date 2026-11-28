@@ -1,6 +1,10 @@
 import {isSupportedLanguage} from './i18n';
 import type {
+  CatalogueCategoryChunkPayload,
+  CatalogueSplitIndexPayload,
+  CategoryKey,
   LanguageCode,
+  LoyaltyCardKey,
   MealPlanResult,
   PantryItem,
   PriceHistorySnapshot,
@@ -45,6 +49,8 @@ export interface PersistedAppState {
   spendingHistory: SpendLogEntry[];
   monthlyBudgetGoal: number;
   familyCode: string | null;
+  ownedCards?: LoyaltyCardKey[];
+  costPerExtraStore?: number;
 }
 
 export const STARTER_PANTRY_ITEMS: PantryItem[] = [
@@ -168,6 +174,8 @@ export const DEFAULT_APP_STATE: PersistedAppState = {
   spendingHistory: [],
   monthlyBudgetGoal: 3500,
   familyCode: null,
+  ownedCards: ['xtra', 'smart_shopper', 'wrewards', 'boxer'],
+  costPerExtraStore: 40,
 };
 
 export const SEED_CATALOGUE: RawCataloguePayload = {
@@ -298,10 +306,122 @@ export async function writeCachedCatalogue(
   });
 }
 
+export async function readCachedSplitIndex(): Promise<{
+  payload: CatalogueSplitIndexPayload;
+  cachedAt: number;
+} | null> {
+  const db = await openDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_CATALOGUE, 'readonly');
+      const store = tx.objectStore(STORE_CATALOGUE);
+      const req = store.get('latest-index');
+      req.onsuccess = () =>
+        resolve(
+          (req.result as {
+            payload: CatalogueSplitIndexPayload;
+            cachedAt: number;
+          }) || null
+        );
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export async function writeCachedSplitIndex(
+  payload: CatalogueSplitIndexPayload
+): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_CATALOGUE, 'readwrite');
+      const store = tx.objectStore(STORE_CATALOGUE);
+      store.put({payload, cachedAt: Date.now()}, 'latest-index');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+export async function readCachedCategoryChunk(
+  category: CategoryKey
+): Promise<CatalogueCategoryChunkPayload | null> {
+  const db = await openDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_CATALOGUE, 'readonly');
+      const store = tx.objectStore(STORE_CATALOGUE);
+      const req = store.get(`cat:${category}`);
+      req.onsuccess = () =>
+        resolve((req.result as CatalogueCategoryChunkPayload) || null);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export async function writeCachedCategoryChunk(
+  category: CategoryKey,
+  payload: CatalogueCategoryChunkPayload
+): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_CATALOGUE, 'readwrite');
+      const store = tx.objectStore(STORE_CATALOGUE);
+      store.put(payload, `cat:${category}`);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+const VALID_CARDS = new Set<LoyaltyCardKey>([
+  'xtra',
+  'smart_shopper',
+  'wrewards',
+  'boxer',
+]);
+
 export function normalizeAppState(
   raw: Partial<PersistedAppState> | null | undefined
 ): PersistedAppState {
   if (!raw || typeof raw !== 'object') return DEFAULT_APP_STATE;
+  const normalizedLists: SavedList[] =
+    Array.isArray(raw.savedLists) && raw.savedLists.length > 0
+      ? raw.savedLists.map((l, idx) => ({
+          id: typeof l.id === 'string' && l.id ? l.id : `list-${idx + 1}`,
+          name: typeof l.name === 'string' && l.name.trim() ? l.name : 'Saved List',
+          updatedAt: typeof l.updatedAt === 'number' ? l.updatedAt : Date.now(),
+          budget: typeof l.budget === 'number' ? l.budget : 1000,
+          mode: l.mode || 'mix',
+          needs: Array.isArray(l.needs) ? l.needs : [],
+          order: l.order && typeof l.order === 'object' ? l.order : {},
+          checkedIds: Array.isArray(l.checkedIds) ? l.checkedIds : [],
+          customItems: Array.isArray(l.customItems) ? l.customItems : [],
+        }))
+      : DEFAULT_APP_STATE.savedLists;
+
+  const ownedCards: LoyaltyCardKey[] = Array.isArray(raw.ownedCards)
+    ? Array.from(new Set(raw.ownedCards.filter((c) => VALID_CARDS.has(c))))
+    : DEFAULT_APP_STATE.ownedCards!;
+
+  const costPerExtraStore =
+    typeof raw.costPerExtraStore === 'number' && Number.isFinite(raw.costPerExtraStore)
+      ? Math.max(0, Math.min(500, Math.round(raw.costPerExtraStore)))
+      : 40;
+
   return {
     ...DEFAULT_APP_STATE,
     ...raw,
@@ -309,10 +429,12 @@ export function normalizeAppState(
     order: raw.order && typeof raw.order === 'object' ? raw.order : {},
     checkedIds: Array.isArray(raw.checkedIds) ? raw.checkedIds : [],
     customItems: Array.isArray(raw.customItems) ? raw.customItems : [],
-    savedLists:
-      Array.isArray(raw.savedLists) && raw.savedLists.length > 0
-        ? raw.savedLists
-        : DEFAULT_APP_STATE.savedLists,
+    savedLists: normalizedLists,
+    activeListId:
+      typeof raw.activeListId === 'string' &&
+      normalizedLists.some((l) => l.id === raw.activeListId)
+        ? raw.activeListId
+        : normalizedLists[0].id,
     pantryItems: Array.isArray(raw.pantryItems)
       ? raw.pantryItems
       : DEFAULT_APP_STATE.pantryItems,
@@ -326,6 +448,8 @@ export function normalizeAppState(
       ? raw.spendingHistory
       : [],
     language: isSupportedLanguage(raw.language) ? raw.language : 'en',
+    ownedCards,
+    costPerExtraStore,
   };
 }
 

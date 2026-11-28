@@ -21,22 +21,31 @@ import {PWAInstallButton} from './components/PWAInstallButton';
 import {SpecialsView} from './components/SpecialsView';
 import {SplashScreen} from './components/SplashScreen';
 import {TileGalleryView} from './components/TileGalleryView';
-import {getApiJson, putApiJson} from './lib/api';
-import {formatZar} from './lib/format';
+import {getApiJson} from './lib/api';
 import {
-  getSessionCredential,
-  type GoogleUser,
-  readStoredUser,
-  storeUser,
-} from './lib/google';
+  auth,
+  deleteShoppingListFromCloud,
+  loadFamilyListFromCloud,
+  loadUserCloudState,
+  saveShoppingListToCloud,
+  subscribeFirebaseAuth,
+  syncFullAccountToCloud,
+} from './lib/firebase';
+import {formatZar} from './lib/format';
+import {type GoogleUser, readStoredUser, storeUser} from './lib/google';
 import {LANGUAGE_OPTIONS, t} from './lib/i18n';
 import {recordCatalogueSnapshot} from './lib/insights';
 import {
+  ALL_LOYALTY_CARDS,
   buildOrderFromMode,
   classifyProduct,
   compareShopsForNeeds,
+  computeProductCostForQty,
+  getEffectivePrice,
   indexCatalogue,
+  indexSplitCatalogue,
   matchShoppingList,
+  mergeCategoryChunk,
   smartFillUnderBudget,
 } from './lib/matcher';
 import {
@@ -47,22 +56,30 @@ import {
   readAppState,
   readAppStateSync,
   readCachedCatalogue,
+  readCachedCategoryChunk,
+  readCachedSplitIndex,
   SEED_CATALOGUE,
   setStorageUser,
   STARTER_PANTRY_ITEMS,
   writeAppState,
   writeCachedCatalogue,
+  writeCachedCategoryChunk,
+  writeCachedSplitIndex,
 } from './lib/offlineDb';
 import type {
   AppView,
+  CatalogueCategoryChunkPayload,
   CatalogueMeta,
-  FamilyListRecord,
+  CatalogueSplitIndexPayload,
+  CategoryKey,
   IndexedProduct,
   LanguageCode,
+  LoyaltyCardKey,
   MealPlanResult,
   PantryItem,
   PantryStorage,
   RawCataloguePayload,
+  SavedList,
   ShopMode,
   SpendLogEntry,
 } from './types/grocery';
@@ -166,6 +183,7 @@ export default function App() {
   });
   const [quickSearchNonce, setQuickSearchNonce] = useState(0);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadedChunksRef = useRef<Set<CategoryKey>>(new Set());
   const viewRef = useRef<AppView>(view);
   viewRef.current = view;
   const openProductIdRef = useRef<string | null>(openProductId);
@@ -302,18 +320,60 @@ export default function App() {
     };
   }, [mapsApiKey]);
 
-  // Helper to update state with monotonic updatedAt timestamp
+  // Keep Firebase Auth state synced with UI user state
+  useEffect(() => {
+    return subscribeFirebaseAuth((fbUser) => {
+      storeUser(fbUser);
+      setUser(fbUser);
+    });
+  }, []);
+
+  // Helper to update state with monotonic updatedAt & keep active SavedList synchronized
   const updateState = useCallback(
     (updater: (prev: PersistedAppState) => PersistedAppState) => {
       setAppState((prev) => {
         const next = updater(prev);
-        return {...next, updatedAt: Date.now()};
+        const now = Date.now();
+        const currentLists = next.savedLists?.length
+          ? next.savedLists
+          : DEFAULT_APP_STATE.savedLists;
+        const hasActive = currentLists.some((l) => l.id === next.activeListId);
+        const syncedLists: SavedList[] = hasActive
+          ? currentLists.map((l) =>
+              l.id === next.activeListId
+                ? {
+                    ...l,
+                    updatedAt: now,
+                    budget: next.budget,
+                    mode: next.mode,
+                    needs: next.needs,
+                    order: next.order,
+                    checkedIds: next.checkedIds,
+                    customItems: next.customItems,
+                  }
+                : l
+            )
+          : [
+              ...currentLists,
+              {
+                id: next.activeListId || 'default-weekly',
+                name: 'Weekly Essentials',
+                updatedAt: now,
+                budget: next.budget,
+                mode: next.mode,
+                needs: next.needs,
+                order: next.order,
+                checkedIds: next.checkedIds,
+                customItems: next.customItems,
+              },
+            ];
+        return {...next, savedLists: syncedLists, updatedAt: now};
       });
     },
     []
   );
 
-  // Load saved local state + pull cloud account state if signed in + check URL #sync= / ?family=
+  // Load saved local state + pull Firebase Firestore cloud state if signed in + check URL #sync= / ?family=
   useEffect(() => {
     let active = true;
     setStorageUser(userKey);
@@ -322,24 +382,16 @@ export default function App() {
       let merged = await readAppState();
       if (!active) return;
 
-      // Cross-device Google cloud state pull (when backend API + session credential available)
-      const sessionToken = getSessionCredential();
-      if (user && sessionToken) {
+      const fbUid = auth.currentUser?.uid;
+      if (user && fbUid) {
         try {
-          const remote = await getApiJson<{state: Partial<PersistedAppState> | null}>(
-            '/api/account/state',
-            {Authorization: `Bearer ${sessionToken}`}
-          );
-          if (
-            active &&
-            remote?.state &&
-            (remote.state.updatedAt || 0) > (merged.updatedAt || 0)
-          ) {
-            merged = normalizeAppState(remote.state);
+          const cloud = await loadUserCloudState(fbUid);
+          if (active && cloud && cloud.cloudUpdatedAt > (merged.updatedAt || 0)) {
+            merged = normalizeAppState({...merged, ...cloud.partial});
             void writeAppState(merged);
           }
         } catch {
-          // Offline / static host: continue cleanly with local saved state
+          // Offline or unconfigured: keep local IndexedDB state cleanly
         }
       }
 
@@ -370,24 +422,22 @@ export default function App() {
         }
       } else if (famParam) {
         try {
-          const res = await getApiJson<{record: FamilyListRecord}>(
-            `/api/family-lists/${encodeURIComponent(famParam)}`
-          );
-          if (active && res.record) {
+          const record = await loadFamilyListFromCloud(famParam);
+          if (active && record) {
             merged = normalizeAppState({
               ...merged,
-              familyCode: res.record.code,
-              budget: res.record.budget,
-              mode: res.record.mode,
-              needs: res.record.needs,
-              order: res.record.order,
-              customItems: res.record.customItems,
+              familyCode: record.code,
+              budget: record.budget,
+              mode: record.mode,
+              needs: record.needs,
+              order: record.order,
+              customItems: record.customItems,
               updatedAt: Date.now(),
             });
-            notify(`Loaded family list ${res.record.code}!`);
+            notify(`Loaded family list ${record.code}!`);
           }
         } catch {
-          // ignore if family code not on server
+          // ignore if family code cannot be fetched offline
         }
       }
 
@@ -400,20 +450,76 @@ export default function App() {
     };
   }, [userKey, user, notify]);
 
-  // Load cached catalogue then refresh from /catalogue.json & record price history snapshot
+  const loadCategoryChunk = useCallback(async (category: CategoryKey) => {
+    if (category === 'all' || loadedChunksRef.current.has(category)) return;
+    loadedChunksRef.current.add(category);
+
+    const cachedChunk = await readCachedCategoryChunk(category);
+    if (cachedChunk?.items?.length) {
+      setCatalogue((prev) => mergeCategoryChunk(prev, cachedChunk));
+    }
+
+    try {
+      const res = await fetch(`/catalogue-cat-${category}.json`, {
+        cache: 'no-cache',
+      });
+      if (!res.ok) return;
+      const chunk = (await res.json()) as CatalogueCategoryChunkPayload;
+      if (chunk?.items?.length) {
+        setCatalogue((prev) => mergeCategoryChunk(prev, chunk));
+        void writeCachedCategoryChunk(category, chunk);
+      }
+    } catch {
+      // Offline fallback retains index + any cached chunk
+    }
+  }, []);
+
+  // Boot fast from split index (/catalogue-index.json), fallback to full /catalogue.json
   useEffect(() => {
     let active = true;
     (async () => {
-      const cachedCat = await readCachedCatalogue();
+      const cachedSplit = await readCachedSplitIndex();
       if (!active) return;
-      if (cachedCat?.payload) {
-        const indexed = indexCatalogue(
-          cachedCat.payload,
+      if (cachedSplit?.payload?.items?.length) {
+        const indexed = indexSplitCatalogue(
+          cachedSplit.payload,
           'cache',
-          cachedCat.cachedAt
+          cachedSplit.cachedAt
         );
         setCatalogue(indexed.products);
         setCatalogueMeta(indexed.meta);
+      } else {
+        const cachedCat = await readCachedCatalogue();
+        if (active && cachedCat?.payload) {
+          const indexed = indexCatalogue(
+            cachedCat.payload,
+            'cache',
+            cachedCat.cachedAt
+          );
+          setCatalogue(indexed.products);
+          setCatalogueMeta(indexed.meta);
+        }
+      }
+
+      try {
+        const res = await fetch('/catalogue-index.json', {cache: 'no-cache'});
+        if (res.ok) {
+          const splitPayload = (await res.json()) as CatalogueSplitIndexPayload;
+          if (active && splitPayload?.items?.length) {
+            const indexed = indexSplitCatalogue(
+              splitPayload,
+              'network',
+              Date.now()
+            );
+            setCatalogue(indexed.products);
+            setCatalogueMeta(indexed.meta);
+            loadedChunksRef.current.clear();
+            await writeCachedSplitIndex(splitPayload);
+            return;
+          }
+        }
+      } catch {
+        // Fallback to monolithic /catalogue.json below
       }
 
       try {
@@ -448,26 +554,21 @@ export default function App() {
     };
   }, []);
 
-  // Persist locally + debounce cloud account sync when signed in + flush when switching away
+  // Persist locally + debounce Cloud Firestore account sync when signed in
   useEffect(() => {
     if (!hydrated) return;
     void writeAppState(appState);
 
     const flushCloudSync = () => {
-      const sessionToken = getSessionCredential();
-      if (user && sessionToken) {
-        void putApiJson(
-          '/api/account/state',
-          {sub: user.sub, state: appState},
-          {Authorization: `Bearer ${sessionToken}`}
-        ).catch(() => {
-          // Silently ignore on static host or offline
+      const uid = auth.currentUser?.uid;
+      if (user && uid) {
+        void syncFullAccountToCloud(uid, user, appState).catch(() => {
+          // Silently ignore when offline
         });
       }
     };
 
-    const sessionToken = getSessionCredential();
-    if (user && sessionToken) {
+    if (user && auth.currentUser?.uid) {
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
       syncTimerRef.current = setTimeout(flushCloudSync, 900);
     }
@@ -492,22 +593,27 @@ export default function App() {
     };
   }, [appState, hydrated, user]);
 
+  const ownedCards = appState.ownedCards ?? ALL_LOYALTY_CARDS;
+  const costPerExtraStore = appState.costPerExtraStore ?? 40;
+
   const comparison = useMemo(
-    () => compareShopsForNeeds(appState.needs, byId),
-    [appState.needs, byId]
+    () => compareShopsForNeeds(appState.needs, byId, catalogue, ownedCards),
+    [appState.needs, byId, catalogue, ownedCards]
   );
 
   const spent = useMemo(() => {
     let sum = 0;
     for (const [id, qty] of Object.entries(appState.order)) {
       const item = byId.get(id);
-      if (item && qty > 0) sum += item.price * qty;
+      if (item && qty > 0) {
+        sum += computeProductCostForQty(item, qty, ownedCards).cost;
+      }
     }
     for (const c of appState.customItems) {
       sum += c.estimatedPrice * c.qty;
     }
-    return sum;
-  }, [appState.order, appState.customItems, byId]);
+    return Math.round(sum * 100) / 100;
+  }, [appState.order, appState.customItems, byId, ownedCards]);
 
   const orderCount = useMemo(
     () =>
@@ -621,7 +727,8 @@ export default function App() {
           ? [...prev.needs, ...matchedNeeds].slice(0, 80)
           : matchedNeeds;
         const nextMode: ShopMode = append ? prev.mode : 'mix';
-        const nextOrder = buildOrderFromMode(nextNeeds, nextMode, byId);
+        const cards = prev.ownedCards ?? ALL_LOYALTY_CARDS;
+        const nextOrder = buildOrderFromMode(nextNeeds, nextMode, byId, cards);
         return {
           ...prev,
           needs: nextNeeds,
@@ -644,15 +751,21 @@ export default function App() {
           [prod.id]: (prev.order[prod.id] || 0) + 1,
         },
       }));
-      notify(`Added ${prod.name} (${formatZar(prod.price)}) to My Order`);
+      const eff = getEffectivePrice(prod, ownedCards);
+      notify(`Added ${prod.name} (${formatZar(eff)}) to My Order`);
     },
-    [notify, updateState]
+    [notify, ownedCards, updateState]
   );
 
   const handleSyncOrderFromNeeds = useCallback(() => {
     updateState((prev) => ({
       ...prev,
-      order: buildOrderFromMode(prev.needs, prev.mode, byId),
+      order: buildOrderFromMode(
+        prev.needs,
+        prev.mode,
+        byId,
+        prev.ownedCards ?? ALL_LOYALTY_CARDS
+      ),
     }));
   }, [byId, updateState]);
 
@@ -666,7 +779,12 @@ export default function App() {
       );
       updateState((prev) => {
         const nextNeeds = [...prev.needs, ...matchedNeeds];
-        const nextOrder = buildOrderFromMode(nextNeeds, prev.mode, byId);
+        const nextOrder = buildOrderFromMode(
+          nextNeeds,
+          prev.mode,
+          byId,
+          prev.ownedCards ?? ALL_LOYALTY_CARDS
+        );
         const newCustom = missed.map((m, idx) => ({
           id: `custom-${Date.now()}-${idx}`,
           name: m,
@@ -686,6 +804,153 @@ export default function App() {
       );
     },
     [catalogue, byId, notify, updateState]
+  );
+
+  const handleToggleCard = useCallback(
+    (card: LoyaltyCardKey) => {
+      updateState((prev) => {
+        const current = prev.ownedCards ?? ALL_LOYALTY_CARDS;
+        const nextCards = current.includes(card)
+          ? current.filter((c) => c !== card)
+          : [...current, card];
+        return {
+          ...prev,
+          ownedCards: nextCards,
+          order:
+            prev.mode === 'mix'
+              ? buildOrderFromMode(prev.needs, prev.mode, byId, nextCards)
+              : prev.order,
+        };
+      });
+    },
+    [byId, updateState]
+  );
+
+  const handleApplySubstitute = useCallback(
+    (needId: string, substituteProduct: IndexedProduct) => {
+      updateState((prev) => {
+        const nextNeeds = prev.needs.map((n) =>
+          n.id === needId
+            ? {
+                ...n,
+                picks: {
+                  ...n.picks,
+                  [substituteProduct.store]: substituteProduct.id,
+                },
+              }
+            : n
+        );
+        const cards = prev.ownedCards ?? ALL_LOYALTY_CARDS;
+        return {
+          ...prev,
+          needs: nextNeeds,
+          mode: substituteProduct.store,
+          order: buildOrderFromMode(
+            nextNeeds,
+            substituteProduct.store,
+            byId,
+            cards
+          ),
+        };
+      });
+      notify(`Substituted ${substituteProduct.name}`);
+    },
+    [byId, notify, updateState]
+  );
+
+  const handleSelectSavedList = useCallback(
+    (listId: string) => {
+      updateState((prev) => {
+        const target = prev.savedLists.find((l) => l.id === listId);
+        if (!target) return prev;
+        return {
+          ...prev,
+          activeListId: target.id,
+          budget: target.budget,
+          mode: target.mode,
+          needs: target.needs,
+          order: target.order,
+          checkedIds: target.checkedIds,
+          customItems: target.customItems,
+        };
+      });
+    },
+    [updateState]
+  );
+
+  const handleCreateSavedList = useCallback(
+    (name: string) => {
+      const clean = name.trim();
+      if (!clean) return;
+      const newList: SavedList = {
+        id: `list-${Date.now().toString(36)}`,
+        name: clean,
+        updatedAt: Date.now(),
+        budget: appState.budget,
+        mode: 'mix',
+        needs: [],
+        order: {},
+        checkedIds: [],
+        customItems: [],
+      };
+      updateState((prev) => ({
+        ...prev,
+        activeListId: newList.id,
+        savedLists: [...prev.savedLists, newList],
+        budget: newList.budget,
+        mode: 'mix',
+        needs: [],
+        order: {},
+        checkedIds: [],
+        customItems: [],
+      }));
+      if (user && auth.currentUser?.uid) {
+        void saveShoppingListToCloud(auth.currentUser.uid, newList).catch(() => {});
+      }
+      notify(`Created list "${clean}"`);
+    },
+    [appState.budget, notify, updateState, user]
+  );
+
+  const handleRenameSavedList = useCallback(
+    (listId: string, name: string) => {
+      const clean = name.trim();
+      if (!clean) return;
+      updateState((prev) => ({
+        ...prev,
+        savedLists: prev.savedLists.map((l) =>
+          l.id === listId ? {...l, name: clean, updatedAt: Date.now()} : l
+        ),
+      }));
+    },
+    [updateState]
+  );
+
+  const handleDeleteSavedList = useCallback(
+    (listId: string) => {
+      updateState((prev) => {
+        if (prev.savedLists.length <= 1) return prev;
+        const remaining = prev.savedLists.filter((l) => l.id !== listId);
+        const nextActive =
+          prev.activeListId === listId ? remaining[0] : remaining.find((l) => l.id === prev.activeListId) || remaining[0];
+        return {
+          ...prev,
+          savedLists: remaining,
+          activeListId: nextActive.id,
+          budget: nextActive.budget,
+          mode: nextActive.mode,
+          needs: nextActive.needs,
+          order: nextActive.order,
+          checkedIds: nextActive.checkedIds,
+          customItems: nextActive.customItems,
+        };
+      });
+      if (user && auth.currentUser?.uid) {
+        void deleteShoppingListFromCloud(auth.currentUser.uid, listId).catch(() => {});
+      }
+      notify('Deleted saved list');
+    },
+    [notify, updateState, user]
   );
 
   const handleMoveCheckedToPantry = useCallback(() => {
@@ -759,18 +1024,25 @@ export default function App() {
     );
   }, []);
 
-  const handleOpenProduct = useCallback((id: string) => {
-    const nextState: AppHistoryState = {
-      view: viewRef.current,
-      productId: id,
-    };
-    if (openProductIdRef.current) {
-      window.history.replaceState(nextState, '', window.location.href);
-    } else {
-      window.history.pushState(nextState, '', window.location.href);
-    }
-    setOpenProductId(id);
-  }, []);
+  const handleOpenProduct = useCallback(
+    (id: string) => {
+      const prod = byId.get(id);
+      if (prod?.category) {
+        void loadCategoryChunk(prod.category);
+      }
+      const nextState: AppHistoryState = {
+        view: viewRef.current,
+        productId: id,
+      };
+      if (openProductIdRef.current) {
+        window.history.replaceState(nextState, '', window.location.href);
+      } else {
+        window.history.pushState(nextState, '', window.location.href);
+      }
+      setOpenProductId(id);
+    },
+    [byId, loadCategoryChunk]
+  );
 
   const handleCloseProduct = useCallback(() => {
     const st = (window.history.state as AppHistoryState | null) ?? null;
@@ -1015,15 +1287,6 @@ export default function App() {
               onSignOut={() => {
                 storeUser(null);
                 setUser(null);
-                try {
-                  (
-                    window as unknown as {
-                      google?: {accounts?: {id?: {disableAutoSelect?: () => void}}};
-                    }
-                  ).google?.accounts?.id?.disableAutoSelect?.();
-                } catch {
-                  // ignore
-                }
                 notify('Signed out');
               }}
               onError={() => notify('Sign-in failed')}
@@ -1066,13 +1329,31 @@ export default function App() {
             needs={appState.needs}
             mode={appState.mode}
             order={appState.order}
+            ownedCards={ownedCards}
+            onToggleCard={handleToggleCard}
+            costPerExtraStore={costPerExtraStore}
+            onCostPerExtraStoreChange={(next) =>
+              updateState((prev) => ({...prev, costPerExtraStore: next}))
+            }
+            savedLists={appState.savedLists}
+            activeListId={appState.activeListId}
+            onSelectSavedList={handleSelectSavedList}
+            onCreateSavedList={handleCreateSavedList}
+            onRenameSavedList={handleRenameSavedList}
+            onDeleteSavedList={handleDeleteSavedList}
+            onApplySubstitute={handleApplySubstitute}
             mapsApiKey={mapsApiKey}
             mapsQuotaExceeded={mapsQuotaExceeded}
             onSelectMode={(mode: ShopMode) =>
               updateState((prev) => ({
                 ...prev,
                 mode,
-                order: buildOrderFromMode(prev.needs, mode, byId),
+                order: buildOrderFromMode(
+                  prev.needs,
+                  mode,
+                  byId,
+                  prev.ownedCards ?? ALL_LOYALTY_CARDS
+                ),
               }))
             }
             comparison={comparison}
@@ -1111,7 +1392,8 @@ export default function App() {
               const res = smartFillUnderBudget(
                 appState.needs,
                 appState.budget,
-                byId
+                byId,
+                ownedCards
               );
               updateState((prev) => ({
                 ...prev,
@@ -1165,6 +1447,7 @@ export default function App() {
               updateState((prev) => ({...prev, lastMealPlan: plan}))
             }
             onAddMissingToShoppingList={handleAddMissingToShoppingList}
+            onAddScannedToOrder={handleQuickAddProduct}
             onNavigate={handleNavigate}
             onNotify={notify}
           />
@@ -1176,7 +1459,9 @@ export default function App() {
             catalogue={catalogue}
             catalogueMeta={catalogueMeta}
             order={appState.order}
+            ownedCards={ownedCards}
             watchedItems={appState.watchedItems}
+            onSelectCategoryChunk={(cat) => void loadCategoryChunk(cat)}
             onToggleOrder={handleToggleOrder}
             onToggleWatch={handleToggleWatchProduct}
             onOpenProduct={handleOpenProduct}
@@ -1192,6 +1477,8 @@ export default function App() {
             checkedIds={appState.checkedIds}
             customItems={appState.customItems}
             budget={appState.budget}
+            ownedCards={ownedCards}
+            catalogueUpdated={catalogueMeta?.updated}
             spendingHistory={appState.spendingHistory}
             onRecordSpend={(entry: Omit<SpendLogEntry, 'id'>) => {
               updateState((prev) => ({
@@ -1430,6 +1717,7 @@ export default function App() {
         shopMeta={
           openProduct ? catalogueMeta?.shops[openProduct.store] : undefined
         }
+        ownedCards={ownedCards}
         priceSnapshots={appState.priceSnapshots}
         isWatched={openProductWatched}
         orderQty={openProduct ? appState.order[openProduct.id] || 0 : 0}

@@ -9,7 +9,11 @@ import {
   X,
 } from 'lucide-react';
 import {useState} from 'react';
-import {getApiJson, postApiJson, putApiJson} from '../lib/api';
+import {
+  auth,
+  loadFamilyListFromCloud,
+  saveFamilyListToCloud,
+} from '../lib/firebase';
 import type {GoogleUser} from '../lib/google';
 import {
   decodePortableSyncState,
@@ -87,20 +91,20 @@ export function FamilySyncModal({
     };
 
     try {
-      const res = appState.familyCode
-        ? await putApiJson<{record: FamilyListRecord}>(
-            `/api/family-lists/${encodeURIComponent(desiredCode)}`,
-            localRecord
-          )
-        : await postApiJson<{record: FamilyListRecord}>(
-            '/api/family-lists',
-            localRecord
-          );
-      onApplyFamilyList(res.record);
-      setJoinCode(res.record.code);
-      onNotify(`Shared family list ${res.record.code} synced!`);
+      const uid = auth.currentUser?.uid;
+      if (!uid) {
+        onApplyFamilyList(localRecord);
+        setJoinCode(localRecord.code);
+        onNotify(
+          `Family link ready (${localRecord.code}) — sign in with Google to sync short codes to cloud`
+        );
+        return;
+      }
+      const saved = await saveFamilyListToCloud(uid, localRecord);
+      onApplyFamilyList(saved);
+      setJoinCode(saved.code);
+      onNotify(`Shared family list ${saved.code} synced to cloud!`);
     } catch {
-      // Static GitHub Pages fallback still saves familyCode locally & builds portable WhatsApp share link
       onApplyFamilyList(localRecord);
       setJoinCode(localRecord.code);
       onNotify(`Family link ready (${localRecord.code}) — share via WhatsApp or copy link`);
@@ -112,17 +116,25 @@ export function FamilySyncModal({
   const handleJoinFamily = async () => {
     const clean = joinCode.trim().toUpperCase();
     if (!clean) return;
+    if (!auth.currentUser?.uid) {
+      onNotify(
+        'Sign in with Google to load short family codes from cloud, or paste a shared transfer link.'
+      );
+      return;
+    }
     setBusy(true);
     try {
-      const res = await getApiJson<{record: FamilyListRecord}>(
-        `/api/family-lists/${encodeURIComponent(clean)}`
-      );
-      onApplyFamilyList(res.record);
-      onNotify(`Joined family list ${res.record.code}!`);
-      onClose();
+      const record = await loadFamilyListFromCloud(clean);
+      if (record) {
+        onApplyFamilyList(record);
+        onNotify(`Joined family list ${record.code}!`);
+        onClose();
+      } else {
+        onNotify(`No family list found for code ${clean}. Check the code or paste a share link.`);
+      }
     } catch {
       onNotify(
-        'Paste the shared family link directly or ensure both phones use the live server for code-only join.'
+        'Could not load that family code right now. Ask your family member to send the WhatsApp share link.'
       );
     } finally {
       setBusy(false);
@@ -319,10 +331,10 @@ export function FamilySyncModal({
                   : 'Sign in with Google or use a Transfer Sync Link'}
               </p>
               <p>
-                When signed in with Google on the live app server, your lists,
-                pantry, watchlist, and monthly savings sync automatically across
-                devices. You can also copy a Transfer Link below to restore
-                everything onto another phone offline or on GitHub Pages.
+                When signed in with Google, your saved lists, loyalty cards,
+                pantry, watchlist, and monthly savings sync automatically to
+                Cloud Firestore across devices. You can also copy a Transfer Link
+                below to move everything onto another phone offline.
               </p>
               <div className="pt-2 flex flex-wrap gap-2">
                 <button

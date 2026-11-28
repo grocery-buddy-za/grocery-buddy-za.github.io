@@ -217,6 +217,45 @@ const HOTLINK_STORE_BLOCKED_UNTIL: Partial<Record<HotlinkStore, number>> = {};
 const HOTLINK_HIT_TTL_MS = 1000 * 60 * 60 * 24;
 const HOTLINK_MISS_TTL_MS = 1000 * 60 * 30;
 const HOTLINK_BLOCK_COOLDOWN_MS = 1000 * 60 * 10;
+const HOTLINK_CACHE_MAX = 10000;
+const HOTLINK_CACHE_DISK_PATH = '/tmp/gbza-hotlink-cache.json';
+let hotlinkCacheSaveTimer: ReturnType<typeof setTimeout> | null = null;
+let hotlinkCacheLoaded = false;
+
+async function ensureHotlinkCacheLoaded() {
+  if (hotlinkCacheLoaded) return;
+  hotlinkCacheLoaded = true;
+  try {
+    const raw = await fs.readFile(HOTLINK_CACHE_DISK_PATH, 'utf8');
+    const parsed = JSON.parse(raw) as Record<string, CachedHotlinkEntry>;
+    const now = Date.now();
+    for (const [k, v] of Object.entries(parsed)) {
+      if (v && typeof v.expiresAt === 'number' && v.expiresAt > now) {
+        HOTLINK_CACHE.set(k, v);
+      }
+    }
+  } catch {
+    // Cache file may not exist yet
+  }
+}
+
+function scheduleHotlinkDiskFlush() {
+  if (hotlinkCacheSaveTimer) return;
+  hotlinkCacheSaveTimer = setTimeout(() => {
+    hotlinkCacheSaveTimer = null;
+    const now = Date.now();
+    const out: Record<string, CachedHotlinkEntry> = {};
+    let count = 0;
+    for (const [k, v] of HOTLINK_CACHE.entries()) {
+      if (v.expiresAt > now) {
+        out[k] = v;
+        count++;
+        if (count >= HOTLINK_CACHE_MAX) break;
+      }
+    }
+    void fs.writeFile(HOTLINK_CACHE_DISK_PATH, JSON.stringify(out)).catch(() => {});
+  }, 1500);
+}
 
 const PRIVATE_BRAND_RE =
   /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|w\.lab|wbeauty|wcollection|medirite|boxer|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
@@ -369,7 +408,7 @@ async function queryPnpHotlink(
           Accept: 'application/json',
           'User-Agent': 'GroceryBuddyZA/1.0',
         },
-        signal: AbortSignal.timeout(4500),
+        signal: AbortSignal.timeout(2200),
       });
       if (!res.ok) continue;
       const data = (await res.json()) as {
@@ -416,7 +455,7 @@ async function tryRetailerEndpointIfUnblocked(
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
           Accept: 'text/html,application/json',
         },
-        signal: AbortSignal.timeout(3500),
+        signal: AbortSignal.timeout(2200),
       }
     );
     if (res.status === 403 || res.status === 429) {
@@ -454,7 +493,7 @@ async function queryTakealotHotlink(
           Accept: 'application/json',
           'User-Agent': 'GroceryBuddyZA/1.0',
         },
-        signal: AbortSignal.timeout(4500),
+        signal: AbortSignal.timeout(2200),
       });
       if (!res.ok) continue;
       const data = (await res.json()) as {
@@ -493,6 +532,7 @@ async function resolveStoreProductHotlink(
   store: HotlinkStore,
   name: string
 ): Promise<string | null> {
+  await ensureHotlinkCacheLoaded();
   const key = `${store}:${name.toLowerCase().trim()}`;
   const now = Date.now();
   const cached = HOTLINK_CACHE.get(key);
@@ -511,23 +551,26 @@ async function resolveStoreProductHotlink(
         resolvedUrl = await queryTakealotHotlink(name, 'pnp');
       }
     } else if (store === 'checkers' || store === 'shoprite') {
-      // Try store's own endpoint first; if CloudFront blocks (403), fall back across SA feeds for national brands
-      resolvedUrl = await tryRetailerEndpointIfUnblocked(store, name);
-      if (!resolvedUrl && !privateBrand) {
-        resolvedUrl = await queryPnpHotlink(name, store);
-        if (!resolvedUrl) {
-          resolvedUrl = await queryTakealotHotlink(name, store);
-        }
+      if (privateBrand) {
+        resolvedUrl = await tryRetailerEndpointIfUnblocked(store, name);
+      } else {
+        const [retailerUrl, pnpUrl, takealotUrl] = await Promise.all([
+          tryRetailerEndpointIfUnblocked(store, name),
+          queryPnpHotlink(name, store),
+          queryTakealotHotlink(name, store),
+        ]);
+        resolvedUrl = retailerUrl || pnpUrl || takealotUrl;
       }
     } else if (!privateBrand) {
-      resolvedUrl = await queryPnpHotlink(name, store);
-      if (!resolvedUrl) {
-        resolvedUrl = await queryTakealotHotlink(name, store);
-      }
+      const [pnpUrl, takealotUrl] = await Promise.all([
+        queryPnpHotlink(name, store),
+        queryTakealotHotlink(name, store),
+      ]);
+      resolvedUrl = pnpUrl || takealotUrl;
     }
   }
 
-  if (HOTLINK_CACHE.size > 4000) {
+  if (HOTLINK_CACHE.size >= HOTLINK_CACHE_MAX) {
     const firstKey = HOTLINK_CACHE.keys().next().value;
     if (firstKey) HOTLINK_CACHE.delete(firstKey);
   }
@@ -535,8 +578,368 @@ async function resolveStoreProductHotlink(
     url: resolvedUrl,
     expiresAt: now + (resolvedUrl ? HOTLINK_HIT_TTL_MS : HOTLINK_MISS_TTL_MS),
   });
+  scheduleHotlinkDiskFlush();
 
   return resolvedUrl;
+}
+
+interface OsmNearbyStoreBranch {
+  store: HotlinkStore;
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  distanceKm?: number;
+  openingHoursRaw?: string;
+  todayHoursLabel?: string;
+  isOpenNow?: boolean | null;
+  statusLabel?: string;
+  directionsUrl: string;
+}
+
+const NOMINATIM_USER_AGENT = 'GroceryBuddyZA/1.0 (https://www.grocerybuddyza.co.za)';
+const NEARBY_STORES_CACHE = new Map<
+  string,
+  {branches: OsmNearbyStoreBranch[]; resolvedArea?: string; expiresAt: number}
+>();
+const NEARBY_STORES_TTL_MS = 1000 * 60 * 15;
+
+const OSM_STORE_META: Record<HotlinkStore, {queryTerm: string; label: string}> = {
+  checkers: {queryTerm: 'Checkers', label: 'Checkers'},
+  pnp: {queryTerm: 'Pick n Pay', label: 'Pick n Pay'},
+  shoprite: {queryTerm: 'Shoprite', label: 'Shoprite'},
+  woolworths: {queryTerm: 'Woolworths', label: 'Woolworths'},
+  boxer: {queryTerm: 'Boxer Superstore', label: 'Boxer'},
+};
+
+const WEEKDAY_TOKENS: Record<string, number> = {
+  su: 0,
+  sun: 0,
+  sunday: 0,
+  mo: 1,
+  mon: 1,
+  monday: 1,
+  tu: 2,
+  tue: 2,
+  tues: 2,
+  tuesday: 2,
+  we: 3,
+  wed: 3,
+  wednesday: 3,
+  th: 4,
+  thu: 4,
+  thur: 4,
+  thursday: 4,
+  fr: 5,
+  fri: 5,
+  friday: 5,
+  sa: 6,
+  sat: 6,
+  saturday: 6,
+};
+
+function getJhbWeekdayAndMinutes(): {dayIndex: number; minutesOfDay: number} {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Africa/Johannesburg',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(now);
+  const byType = new Map(parts.map((p) => [p.type, p.value]));
+  const wk = (byType.get('weekday') || 'mon').toLowerCase().slice(0, 2);
+  const dayIndex = WEEKDAY_TOKENS[wk] ?? now.getDay();
+  const hourRaw = Number(byType.get('hour') || 0);
+  const hour = hourRaw === 24 ? 0 : hourRaw;
+  const minute = Number(byType.get('minute') || 0);
+  return {dayIndex, minutesOfDay: hour * 60 + minute};
+}
+
+function expandDaySelector(selector: string): Set<number> {
+  const days = new Set<number>();
+  const cleaned = selector.trim();
+  if (!cleaned) {
+    for (let d = 0; d < 7; d++) days.add(d);
+    return days;
+  }
+  const parts = cleaned.split(',').map((p) => p.trim()).filter(Boolean);
+  for (const part of parts) {
+    if (/^ph$/i.test(part)) continue;
+    const range = part.match(/^([A-Za-z]+)\s*[-–]\s*([A-Za-z]+)$/);
+    if (range) {
+      const start = WEEKDAY_TOKENS[range[1].toLowerCase()];
+      const end = WEEKDAY_TOKENS[range[2].toLowerCase()];
+      if (start !== undefined && end !== undefined) {
+        let cur = start;
+        for (let guard = 0; guard < 7; guard++) {
+          days.add(cur);
+          if (cur === end) break;
+          cur = (cur + 1) % 7;
+        }
+      }
+    } else {
+      const single = WEEKDAY_TOKENS[part.toLowerCase()];
+      if (single !== undefined) days.add(single);
+    }
+  }
+  return days;
+}
+
+function parseOsmOpeningHours(rawHours?: string): {
+  openingHoursRaw?: string;
+  todayHoursLabel?: string;
+  isOpenNow?: boolean | null;
+  statusLabel?: string;
+} {
+  const raw = rawHours?.trim();
+  if (!raw) return {};
+
+  if (/^24\/7$/i.test(raw)) {
+    return {
+      openingHoursRaw: raw,
+      todayHoursLabel: 'Open 24 hours',
+      isOpenNow: true,
+      statusLabel: 'Open 24 hours',
+    };
+  }
+
+  const {dayIndex, minutesOfDay} = getJhbWeekdayAndMinutes();
+  const segments = raw
+    .split(';')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  let matchedIntervals: Array<{openMin: number; closeMin: number; label: string}> = [];
+  let explicitlyClosedToday = false;
+
+  for (const seg of segments) {
+    const isOff = /\boff\b|\bclosed\b/i.test(seg);
+    const timeMatches = [...seg.matchAll(/(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})/g)];
+    const firstTimeIdx = timeMatches.length
+      ? seg.search(/\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2}/)
+      : seg.search(/\boff\b|\bclosed\b/i);
+    const dayPrefix = firstTimeIdx > 0 ? seg.slice(0, firstTimeIdx).trim() : '';
+    const days = expandDaySelector(dayPrefix);
+    if (!days.has(dayIndex)) continue;
+
+    if (isOff) {
+      explicitlyClosedToday = true;
+      matchedIntervals = [];
+      continue;
+    }
+
+    if (timeMatches.length > 0) {
+      explicitlyClosedToday = false;
+      matchedIntervals = timeMatches.map((m) => {
+        const oh = Number(m[1]);
+        const om = Number(m[2]);
+        const ch = Number(m[3]);
+        const cm = Number(m[4]);
+        const openMin = oh * 60 + om;
+        let closeMin = ch * 60 + cm;
+        if (closeMin <= openMin) closeMin += 24 * 60;
+        const pad = (n: number) => String(n).padStart(2, '0');
+        return {
+          openMin,
+          closeMin,
+          label: `${pad(oh)}:${pad(om)} – ${pad(ch === 24 ? 0 : ch)}:${pad(cm)}`,
+        };
+      });
+    }
+  }
+
+  if (explicitlyClosedToday) {
+    return {
+      openingHoursRaw: raw,
+      todayHoursLabel: 'Closed today',
+      isOpenNow: false,
+      statusLabel: 'Closed today',
+    };
+  }
+
+  if (matchedIntervals.length === 0) {
+    return {
+      openingHoursRaw: raw,
+      todayHoursLabel: raw,
+      isOpenNow: null,
+      statusLabel: raw,
+    };
+  }
+
+  const todayHoursLabel = matchedIntervals.map((i) => i.label).join(', ');
+  const active = matchedIntervals.find(
+    (i) => minutesOfDay >= i.openMin && minutesOfDay < i.closeMin
+  );
+  if (active) {
+    const closeTime = active.label.split('–')[1]?.trim() || '';
+    return {
+      openingHoursRaw: raw,
+      todayHoursLabel,
+      isOpenNow: true,
+      statusLabel: closeTime ? `Open · Closes ${closeTime}` : 'Open now',
+    };
+  }
+
+  const nextOpen = matchedIntervals.find((i) => minutesOfDay < i.openMin);
+  if (nextOpen) {
+    const openTime = nextOpen.label.split('–')[0]?.trim() || '';
+    return {
+      openingHoursRaw: raw,
+      todayHoursLabel,
+      isOpenNow: false,
+      statusLabel: openTime ? `Closed · Opens ${openTime}` : 'Closed',
+    };
+  }
+
+  return {
+    openingHoursRaw: raw,
+    todayHoursLabel,
+    isOpenNow: false,
+    statusLabel: `Closed · Hours ${todayHoursLabel}`,
+  };
+}
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+async function reverseGeocodeAreaZa(lat: number, lng: number): Promise<string | null> {
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?lat=${encodeURIComponent(
+      lat.toFixed(5)
+    )}&lon=${encodeURIComponent(lng.toFixed(5))}&format=jsonv2&addressdetails=1`;
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': NOMINATIM_USER_AGENT,
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      address?: {
+        suburb?: string;
+        town?: string;
+        city?: string;
+        municipality?: string;
+      };
+    };
+    const a = data.address;
+    return a?.suburb || a?.town || a?.city || a?.municipality || null;
+  } catch {
+    return null;
+  }
+}
+
+async function searchNominatimStoreBranch(
+  store: HotlinkStore,
+  coords: {lat: number; lng: number} | null,
+  area: string
+): Promise<OsmNearbyStoreBranch | null> {
+  const meta = OSM_STORE_META[store];
+  const q = area ? `${meta.queryTerm}, ${area}, South Africa` : `${meta.queryTerm}, South Africa`;
+  const params = new URLSearchParams({
+    q,
+    format: 'jsonv2',
+    addressdetails: '1',
+    extratags: '1',
+    countrycodes: 'za',
+    limit: '5',
+  });
+  if (coords) {
+    const delta = 0.25;
+    params.set(
+      'viewbox',
+      `${(coords.lng - delta).toFixed(4)},${(coords.lat + delta).toFixed(4)},${(
+        coords.lng + delta
+      ).toFixed(4)},${(coords.lat - delta).toFixed(4)}`
+    );
+  }
+
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
+      headers: {
+        'User-Agent': NOMINATIM_USER_AGENT,
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    const hits = (await res.json()) as Array<{
+      lat?: string;
+      lon?: string;
+      name?: string;
+      display_name?: string;
+      class?: string;
+      type?: string;
+      extratags?: {
+        opening_hours?: string;
+        brand?: string;
+      };
+      address?: {
+        road?: string;
+        suburb?: string;
+        city?: string;
+        town?: string;
+      };
+    }>;
+    if (!Array.isArray(hits) || hits.length === 0) return null;
+
+    const scored = hits
+      .map((h) => {
+        const hLat = Number(h.lat);
+        const hLng = Number(h.lon);
+        if (!Number.isFinite(hLat) || !Number.isFinite(hLng)) return null;
+        const dist = coords ? haversineKm(coords.lat, coords.lng, hLat, hLng) : undefined;
+        const isSupermarket =
+          h.class === 'shop' ||
+          h.type === 'supermarket' ||
+          /supermarket|convenience|department_store/i.test(h.type || '');
+        const hasHours = Boolean(h.extratags?.opening_hours);
+        const score =
+          (isSupermarket ? 50 : 0) +
+          (hasHours ? 15 : 0) -
+          (dist !== undefined ? Math.min(dist, 50) : 0);
+        return {h, hLat, hLng, dist, score};
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x))
+      .sort((a, b) => b.score - a.score);
+
+    const best = scored[0];
+    if (!best) return null;
+    const {h, hLat, hLng, dist} = best;
+    const parsedHours = parseOsmOpeningHours(h.extratags?.opening_hours);
+    const addrParts = [
+      h.address?.road,
+      h.address?.suburb,
+      h.address?.city || h.address?.town,
+    ].filter(Boolean);
+    const address =
+      addrParts.join(', ') ||
+      (h.display_name ? h.display_name.split(',').slice(0, 3).join(',').trim() : area || 'South Africa');
+
+    return {
+      store,
+      name: h.name?.trim() || `${meta.label}${area ? ` ${area}` : ''}`,
+      address,
+      lat: hLat,
+      lng: hLng,
+      distanceKm: dist !== undefined ? Number(dist.toFixed(1)) : undefined,
+      ...parsedHours,
+      directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${hLat},${hLng}`,
+    };
+  } catch {
+    return null;
+  }
 }
 
 interface LiveStoreCatalogue {
@@ -1223,8 +1626,9 @@ async function startServer() {
 
   app.use('/api/meal-plan', rateLimit(8, 60_000)); // 8 AI calls/min per IP
   app.use('/api/feedback', rateLimit(5, 60_000));
-  app.use('/api/product-images', rateLimit(90, 60_000));
+  app.use('/api/product-images', rateLimit(120, 60_000));
   app.use('/api/store-catalogues', rateLimit(30, 60_000));
+  app.use('/api/nearby-stores', rateLimit(30, 60_000));
 
   app.get('/api/health', (_req, res) => {
     res.json({ok: true});
@@ -1233,6 +1637,78 @@ async function startServer() {
   app.get('/api/store-catalogues', async (_req, res) => {
     const catalogues = await getLiveStoreCatalogues();
     return res.json({catalogues});
+  });
+
+  app.get('/api/nearby-stores', async (req, res) => {
+    const rawLat = Number(req.query.lat);
+    const rawLng = Number(req.query.lng);
+    const hasCoords = Number.isFinite(rawLat) && Number.isFinite(rawLng);
+    const coords = hasCoords ? {lat: rawLat, lng: rawLng} : null;
+    let area = String(req.query.area || '').trim().slice(0, 80);
+
+    const requestedStores = String(
+      req.query.stores || 'checkers,pnp,shoprite,woolworths,boxer'
+    )
+      .split(',')
+      .map((s) => s.trim() as HotlinkStore)
+      .filter((s): s is HotlinkStore =>
+        ['checkers', 'pnp', 'shoprite', 'woolworths', 'boxer'].includes(s)
+      );
+
+    const stores = requestedStores.length
+      ? Array.from(new Set(requestedStores))
+      : (['checkers', 'pnp', 'shoprite', 'woolworths', 'boxer'] as HotlinkStore[]);
+
+    if (!coords && !area) {
+      return res.status(400).json({error: 'Location coordinates or suburb/area name required.'});
+    }
+
+    const cacheKey = `${
+      coords ? `${coords.lat.toFixed(2)},${coords.lng.toFixed(2)}` : ''
+    }|${area.toLowerCase()}|${stores.join(',')}`;
+    const now = Date.now();
+    const cached = NEARBY_STORES_CACHE.get(cacheKey);
+    if (cached && cached.expiresAt > now) {
+      return res.json({
+        branches: cached.branches,
+        area: cached.resolvedArea || area,
+        source: 'osm-nominatim',
+      });
+    }
+
+    if (coords && !area) {
+      area = (await reverseGeocodeAreaZa(coords.lat, coords.lng)) || '';
+    }
+
+    const branches: OsmNearbyStoreBranch[] = [];
+    // Respect Nominatim rate limits: run 2 queries at a time
+    for (let i = 0; i < stores.length; i += 2) {
+      const slice = stores.slice(i, i + 2);
+      const found = await Promise.all(
+        slice.map((store) => searchNominatimStoreBranch(store, coords, area))
+      );
+      for (const b of found) {
+        if (b) branches.push(b);
+      }
+    }
+
+    branches.sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999));
+
+    if (NEARBY_STORES_CACHE.size > 400) {
+      const oldest = NEARBY_STORES_CACHE.keys().next().value;
+      if (oldest) NEARBY_STORES_CACHE.delete(oldest);
+    }
+    NEARBY_STORES_CACHE.set(cacheKey, {
+      branches,
+      resolvedArea: area || undefined,
+      expiresAt: now + NEARBY_STORES_TTL_MS,
+    });
+
+    return res.json({
+      branches,
+      area: area || undefined,
+      source: 'osm-nominatim',
+    });
   });
 
   app.get('/api/maps-config', (_req, res) => {
@@ -1259,7 +1735,7 @@ async function startServer() {
       ? (req.body.items as unknown[])
       : [];
     const items = rawItems
-      .slice(0, 20)
+      .slice(0, 30)
       .filter(
         (x): x is {key?: string; store: HotlinkStore; name: string} =>
           Boolean(
@@ -1272,7 +1748,7 @@ async function startServer() {
       );
 
     const results: Record<string, string | null> = {};
-    const CONCURRENCY = 4;
+    const CONCURRENCY = 10;
     for (let i = 0; i < items.length; i += CONCURRENCY) {
       const slice = items.slice(i, i + CONCURRENCY);
       await Promise.all(

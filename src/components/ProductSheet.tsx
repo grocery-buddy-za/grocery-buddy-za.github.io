@@ -17,9 +17,14 @@ import {
   getStoreLoyaltyProgram,
 } from '../lib/format';
 import {getProductPriceHistory} from '../lib/insights';
-import {getRelatedProducts} from '../lib/matcher';
+import {
+  ALL_LOYALTY_CARDS,
+  getEffectivePrice,
+  getRelatedProducts,
+} from '../lib/matcher';
 import type {
   IndexedProduct,
+  LoyaltyCardKey,
   PriceHistorySnapshot,
   ShopMeta,
 } from '../types/grocery';
@@ -30,6 +35,7 @@ interface ProductSheetProps {
   product: IndexedProduct | null;
   catalogue: IndexedProduct[];
   shopMeta?: ShopMeta;
+  ownedCards?: LoyaltyCardKey[];
   priceSnapshots: PriceHistorySnapshot[];
   isWatched: boolean;
   orderQty: number;
@@ -45,6 +51,7 @@ export function ProductSheet({
   product,
   catalogue,
   shopMeta,
+  ownedCards = ALL_LOYALTY_CARDS,
   priceSnapshots,
   isWatched,
   orderQty,
@@ -144,6 +151,7 @@ export function ProductSheet({
             store={product.store}
             image={product.image}
             size="xl"
+            priority
           />
           <div className="min-w-0 flex-1">
             <h2
@@ -154,14 +162,30 @@ export function ProductSheet({
             </h2>
             <div className="mt-1.5 flex flex-wrap items-baseline gap-2.5 tabular-nums">
               <span className="font-mono text-2xl font-bold text-zinc-900 dark:text-zinc-100">
-                {formatZar(product.price)}
+                {formatZar(getEffectivePrice(product, ownedCards))}
               </span>
+              {product.card && product.cardPrice < product.price && (
+                <span className="rounded-md bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-900 px-2 py-0.5 text-[11px] font-semibold text-teal-800 dark:text-teal-300">
+                  {loyalty.name}: {formatZar(product.cardPrice)} · Shelf:{' '}
+                  {formatZar(product.price)}
+                </span>
+              )}
               {product.unitDisplay && (
                 <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                   {product.unitDisplay}
                 </span>
               )}
             </div>
+            {product.multiBuy && (
+              <p className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                Multi-buy: {product.multiBuy.qty} for{' '}
+                {formatZar(product.multiBuy.bundlePrice)} (
+                {formatZar(product.multiBuy.singlePrice)} each)
+              </p>
+            )}
+            <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+              Updated {shopMeta?.validUntil || fresh.label} · Prices may differ in store
+            </p>
           </div>
         </div>
 

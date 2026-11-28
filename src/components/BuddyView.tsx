@@ -7,6 +7,7 @@ import {
   Circle,
   ExternalLink,
   ListChecks,
+  Pencil,
   Plus,
   RotateCcw,
   Search,
@@ -29,13 +30,19 @@ import {
 } from '../lib/format';
 import {t} from '../lib/i18n';
 import {computeBasketSplit, findWatchlistMatches} from '../lib/insights';
-import {searchSingleItemComparison} from '../lib/matcher';
+import {
+  computeProductCostForQty,
+  getEffectivePrice,
+  searchSingleItemComparison,
+} from '../lib/matcher';
 import type {
   AppView,
   CatalogueMeta,
   IndexedProduct,
   LanguageCode,
   ListNeed,
+  LoyaltyCardKey,
+  SavedList,
   ShopComparisonRow,
   ShopMode,
   WatchedItem,
@@ -52,6 +59,17 @@ interface BuddyViewProps {
   needs: ListNeed[];
   mode: ShopMode;
   order: Record<string, number>;
+  ownedCards: LoyaltyCardKey[];
+  onToggleCard: (card: LoyaltyCardKey) => void;
+  costPerExtraStore: number;
+  onCostPerExtraStoreChange: (next: number) => void;
+  savedLists: SavedList[];
+  activeListId: string;
+  onSelectSavedList: (id: string) => void;
+  onCreateSavedList: (name: string) => void;
+  onRenameSavedList: (id: string, name: string) => void;
+  onDeleteSavedList: (id: string) => void;
+  onApplySubstitute: (needId: string, substituteProduct: IndexedProduct) => void;
   mapsApiKey: string;
   mapsQuotaExceeded: boolean;
   onSelectMode: (mode: ShopMode) => void;
@@ -81,6 +99,44 @@ interface BuddyViewProps {
   quickSearchNonce: number;
 }
 
+const LOYALTY_CARDS: Array<{
+  key: LoyaltyCardKey;
+  label: string;
+  storeHint: string;
+  activeClass: string;
+}> = [
+  {
+    key: 'xtra',
+    label: 'Xtra Savings',
+    storeHint: 'Checkers & Shoprite',
+    activeClass:
+      'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300',
+  },
+  {
+    key: 'smart_shopper',
+    label: 'Smart Shopper',
+    storeHint: 'Pick n Pay',
+    activeClass:
+      'border-blue-600 bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300',
+  },
+  {
+    key: 'wrewards',
+    label: 'WRewards',
+    storeHint: 'Woolworths',
+    activeClass:
+      'border-zinc-700 bg-zinc-200/80 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100',
+  },
+  {
+    key: 'boxer',
+    label: 'Boxer Specials',
+    storeHint: 'Boxer',
+    activeClass:
+      'border-rose-600 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300',
+  },
+];
+
+const EXTRA_STOP_PRESETS = [0, 20, 40, 60] as const;
+
 const BUDGET_TIERS = [
   {amount: 500, tag: 'Tight', label: 'R500'},
   {amount: 1000, tag: 'Mid', label: 'R1,000'},
@@ -105,6 +161,17 @@ export function BuddyView({
   needs,
   mode,
   order,
+  ownedCards,
+  onToggleCard,
+  costPerExtraStore,
+  onCostPerExtraStoreChange,
+  savedLists,
+  activeListId,
+  onSelectSavedList,
+  onCreateSavedList,
+  onRenameSavedList,
+  onDeleteSavedList,
+  onApplySubstitute,
   mapsApiKey,
   mapsQuotaExceeded,
   onSelectMode,
@@ -139,6 +206,10 @@ export function BuddyView({
   });
   const [watchQuery, setWatchQuery] = useState('');
   const [watchTarget, setWatchTarget] = useState('');
+  const [showNewListForm, setShowNewListForm] = useState(false);
+  const [newListName, setNewListName] = useState('');
+  const [editingListId, setEditingListId] = useState<string | null>(null);
+  const [editingListName, setEditingListName] = useState('');
   const [justUpdatedOrder, setJustUpdatedOrder] = useState(false);
   const [lastSummary, setLastSummary] = useState<{
     matched: number;
@@ -173,8 +244,8 @@ export function BuddyView({
   const overBudget = remaining < 0;
 
   const singleResult = useMemo(
-    () => searchSingleItemComparison(singleQuery, catalogue),
-    [singleQuery, catalogue]
+    () => searchSingleItemComparison(singleQuery, catalogue, ownedCards),
+    [singleQuery, catalogue, ownedCards]
   );
 
   const bestSingleShop = useMemo(() => {
@@ -182,8 +253,8 @@ export function BuddyView({
   }, [comparison.rows]);
 
   const basketSplit = useMemo(
-    () => computeBasketSplit(needs, byId),
-    [needs, byId]
+    () => computeBasketSplit(needs, byId, ownedCards, costPerExtraStore),
+    [needs, byId, ownedCards, costPerExtraStore]
   );
 
   const watchlistMatches = useMemo(
@@ -469,6 +540,9 @@ export function BuddyView({
                   {bestSingleShop.label} is cheapest right now at{' '}
                   {formatZar(bestSingleShop.total)}
                 </p>
+                <p className="mt-0.5 text-[11px] text-zinc-400">
+                  Prices updated {catalogueMeta?.updated || 'recently'} · May differ in store
+                </p>
                 <button
                   type="button"
                   onClick={scrollToWhereToShop}
@@ -513,6 +587,132 @@ export function BuddyView({
             <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
               {t(language, 'build_list_hint')}
             </p>
+
+            {/* Saved Lists Switcher */}
+            <div className="mt-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                  Saved lists ({savedLists.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowNewListForm((v) => !v)}
+                  className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 text-[11px] font-semibold text-orange-700 dark:text-orange-300 hover:border-orange-500"
+                >
+                  <Plus className="h-3 w-3" aria-hidden="true" />
+                  <span>New list</span>
+                </button>
+              </div>
+
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {savedLists.map((lst) => {
+                  const active = lst.id === activeListId;
+                  const isEditing = editingListId === lst.id;
+                  if (isEditing) {
+                    return (
+                      <form
+                        key={lst.id}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const clean = editingListName.trim();
+                          if (clean) onRenameSavedList(lst.id, clean);
+                          setEditingListId(null);
+                        }}
+                        className="inline-flex items-center gap-1"
+                      >
+                        <input
+                          type="text"
+                          value={editingListName}
+                          onChange={(e) => setEditingListName(e.target.value)}
+                          autoFocus
+                          aria-label="Rename list"
+                          className="h-7 w-28 rounded-lg border border-orange-500 bg-white dark:bg-zinc-900 px-2 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          aria-label="Save list name"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-700 text-white"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                        </button>
+                      </form>
+                    );
+                  }
+                  return (
+                    <div
+                      key={lst.id}
+                      className={`inline-flex items-center rounded-lg border text-xs transition-colors ${
+                        active
+                          ? 'border-orange-600 bg-orange-50 dark:bg-orange-950/40 text-orange-800 dark:text-orange-200 font-semibold'
+                          : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onSelectSavedList(lst.id)}
+                        className="px-2.5 py-1 text-left truncate max-w-[140px]"
+                      >
+                        {lst.name}
+                      </button>
+                      {active && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingListId(lst.id);
+                              setEditingListName(lst.name);
+                            }}
+                            aria-label={`Rename ${lst.name}`}
+                            className="pr-1.5 text-zinc-500 hover:text-orange-700 dark:hover:text-orange-300"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                          {savedLists.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteSavedList(lst.id)}
+                              aria-label={`Delete ${lst.name}`}
+                              className="pr-2 text-zinc-400 hover:text-red-600"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {showNewListForm && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const clean = newListName.trim();
+                    if (!clean) return;
+                    onCreateSavedList(clean);
+                    setNewListName('');
+                    setShowNewListForm(false);
+                  }}
+                  className="mt-2 flex items-center gap-1.5"
+                >
+                  <input
+                    type="text"
+                    value={newListName}
+                    onChange={(e) => setNewListName(e.target.value)}
+                    placeholder="List name (e.g. Monthly Bulk)"
+                    aria-label="New saved list name"
+                    className="h-8 flex-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="h-8 rounded-lg bg-orange-700 px-3 text-xs font-semibold text-white hover:bg-orange-800"
+                  >
+                    Create
+                  </button>
+                </form>
+              )}
+            </div>
 
             <div className="mt-3 flex flex-wrap gap-2">
               {QUICK_PRESETS.map((p) => (
@@ -581,6 +781,12 @@ export function BuddyView({
                   type="button"
                   onClick={() => {
                     onClearList();
+                    setInputText('');
+                    try {
+                      window.sessionStorage.removeItem(BUDDY_INPUT_STORAGE_KEY);
+                    } catch {
+                      // ignore storage errors
+                    }
                     setLastSummary(null);
                     setJustUpdatedOrder(false);
                   }}
@@ -681,8 +887,95 @@ export function BuddyView({
               </div>
             )}
 
+            {/* Loyalty Cards & Extra-Store Stop Cost */}
+            <div className="mt-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-3.5 space-y-3">
+              <div>
+                <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                  Your loyalty cards (basket uses prices you qualify for)
+                </p>
+                <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  {LOYALTY_CARDS.map((card) => {
+                    const checked = ownedCards.includes(card.key);
+                    return (
+                      <button
+                        key={card.key}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={checked}
+                        onClick={() => onToggleCard(card.key)}
+                        className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold transition-colors ${
+                          checked
+                            ? card.activeClass
+                            : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400'
+                        }`}
+                      >
+                        <span
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                            checked
+                              ? 'border-current bg-current/15'
+                              : 'border-zinc-300 dark:border-zinc-600'
+                          }`}
+                        >
+                          {checked && <Check className="h-3 w-3" aria-hidden="true" />}
+                        </span>
+                        <span className="min-w-0 truncate">{card.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200/70 dark:border-zinc-800 pt-2.5">
+                <div>
+                  <label
+                    htmlFor="extra-store-cost-input"
+                    className="text-xs font-bold text-zinc-800 dark:text-zinc-200"
+                  >
+                    Extra store stop cost
+                  </label>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Only split baskets when savings beat this petrol &amp; time allowance
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {EXTRA_STOP_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => onCostPerExtraStoreChange(preset)}
+                      className={`h-8 rounded-lg border px-2.5 font-mono text-xs font-semibold tabular-nums transition-colors ${
+                        costPerExtraStore === preset
+                          ? 'border-orange-600 bg-orange-50 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300'
+                          : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-orange-400'
+                      }`}
+                    >
+                      R{preset}
+                    </button>
+                  ))}
+                  <div className="inline-flex h-8 items-center rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2">
+                    <span className="font-mono text-xs text-zinc-500 mr-0.5">R</span>
+                    <input
+                      id="extra-store-cost-input"
+                      type="number"
+                      min={0}
+                      max={500}
+                      step={5}
+                      value={costPerExtraStore}
+                      onChange={(e) =>
+                        onCostPerExtraStoreChange(
+                          Math.max(0, Math.min(500, Math.round(Number(e.target.value) || 0)))
+                        )
+                      }
+                      aria-label="Custom extra store stop cost in Rand"
+                      className="w-12 bg-transparent font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none tabular-nums"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {needs.length === 0 ? (
-              <div className="mt-5 rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 p-6 text-center">
+              <div className="mt-4 rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 p-6 text-center">
                 <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
                   No items compared yet
                 </p>
@@ -693,7 +986,7 @@ export function BuddyView({
               </div>
             ) : (
               <div className="mt-4 space-y-3">
-                {/* Cheapest Basket Split Across Shops Breakdown */}
+                {/* Exact Basket Optimiser Across Store Combinations */}
                 <div className="rounded-xl border border-orange-200 dark:border-orange-900/50 bg-orange-50/70 dark:bg-orange-950/20 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -711,9 +1004,11 @@ export function BuddyView({
                   </div>
 
                   <p className="mt-1 text-xs text-zinc-700 dark:text-zinc-300">
-                    {basketSplit.hasSplitBenefit
-                      ? `Saves ${formatZar(basketSplit.savedVsBestSingle)} compared to buying everything at ${basketSplit.bestSingleLabel} (${formatZar(basketSplit.bestSingleTotal)}).`
-                      : `Cheapest prices across ${basketSplit.storeCountUsed} ${basketSplit.storeCountUsed === 1 ? 'store' : 'stores'}.`}
+                    {basketSplit.recommendedIsSplit
+                      ? `Split saves ${formatZar(basketSplit.savedVsBestSingle)} vs ${basketSplit.bestSingleLabel} (${formatZar(basketSplit.bestSingleTotal)}) — net saving ${formatZar(basketSplit.netSavingVsBestSingle)} after R${costPerExtraStore} extra-stop allowance.`
+                      : basketSplit.rawSavedVsBestSingle > 0 && needs.length > 1
+                        ? `1-stop at ${basketSplit.bestSingleLabel} wins: multi-store raw saving is only ${formatZar(basketSplit.rawSavedVsBestSingle)}, below your R${costPerExtraStore} extra store stop cost.`
+                        : `Best total across ${basketSplit.storeCountUsed} ${basketSplit.storeCountUsed === 1 ? 'store' : 'stores'}.`}
                   </p>
 
                   <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -987,11 +1282,67 @@ export function BuddyView({
                           </p>
                         )}
 
+                        {row.potentialCardSavings > 0 && row.requiredCard && (
+                          <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-300 tabular-nums">
+                            Tick {row.loyaltyProgram} above to save{' '}
+                            {formatZar(row.potentialCardSavings)}
+                          </p>
+                        )}
+
                         {row.comboWins.length > 0 && (
                           <p className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                            Combo savings available on:{' '}
+                            Multi-buy / combo deals on:{' '}
                             {row.comboWins.slice(0, 3).join(', ')}
                           </p>
+                        )}
+
+                        {row.substitutes.length > 0 && (
+                          <div className="mt-2.5 rounded-xl border border-amber-200/80 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20 p-2.5 space-y-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-amber-900 dark:text-amber-300">
+                              <span>
+                                Suggested unit-price substitutes at {row.label}:
+                              </span>
+                              <span className="font-mono tabular-nums">
+                                Est. with substitutes:{' '}
+                                {formatZar(row.totalWithSubstitutes)}
+                              </span>
+                            </div>
+                            {row.substitutes.slice(0, 3).map((sub) => (
+                              <div
+                                key={`${row.store}-${sub.needId}-${sub.product.id}`}
+                                className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-700 dark:text-zinc-300"
+                              >
+                                <span className="min-w-0 flex-1 truncate">
+                                  <span className="text-zinc-500 dark:text-zinc-400">
+                                    {sub.needName}:
+                                  </span>{' '}
+                                  <strong className="font-medium text-zinc-900 dark:text-zinc-100">
+                                    {sub.product.name}
+                                  </strong>{' '}
+                                  {sub.unitDisplay && (
+                                    <span className="text-[11px] text-zinc-500">
+                                      ({sub.unitDisplay})
+                                    </span>
+                                  )}
+                                </span>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span className="font-mono text-xs font-semibold tabular-nums">
+                                    {formatZar(sub.costForQty)}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onApplySubstitute(sub.needId, sub.product);
+                                    }}
+                                    className="min-h-[28px] rounded-lg bg-orange-700 px-2 text-[11px] font-semibold text-white hover:bg-orange-800"
+                                  >
+                                    Use substitute
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         )}
 
                         <div className="mt-2">
@@ -1013,6 +1364,12 @@ export function BuddyView({
                     </div>
                   );
                 })}
+                <p className="pt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Prices updated {catalogueMeta?.updated || 'recently'} · May
+                  differ in store. Retailer names identify whose price is shown;
+                  rankings follow basket &amp; unit cost (any sponsored items
+                  would be labeled and never alter ranking).
+                </p>
               </div>
             )}
             </div>
@@ -1064,12 +1421,17 @@ export function BuddyView({
 
           <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {needs.map((n) => {
+              const qty = n.qty || 1;
               const chosenId =
                 mode === 'mix'
                   ? Object.values(n.picks)
                       .map((id) => (id ? byId.get(id) : undefined))
                       .filter((p): p is IndexedProduct => Boolean(p))
-                      .sort((a, b) => a.price - b.price)[0]?.id
+                      .sort(
+                        (a, b) =>
+                          computeProductCostForQty(a, qty, ownedCards).cost -
+                          computeProductCostForQty(b, qty, ownedCards).cost
+                      )[0]?.id
                   : n.picks[mode];
               const item = chosenId ? byId.get(chosenId) : undefined;
               if (!item) {
@@ -1079,13 +1441,17 @@ export function BuddyView({
                     className="flex items-center justify-between rounded-xl border border-zinc-200 dark:border-zinc-800 px-3 py-2.5 text-xs text-zinc-500 dark:text-zinc-400"
                   >
                     <span>
-                      {n.qty > 1 ? `${n.qty} × ` : ''}
+                      {qty > 1 ? `${qty} × ` : ''}
                       {n.need}
                     </span>
                     <span>Not stocked in selected shop</span>
                   </div>
                 );
               }
+
+              const calc = computeProductCostForQty(item, qty, ownedCards);
+              const effUnit = getEffectivePrice(item, ownedCards);
+              const hasCardDeal = Boolean(item.card && item.cardPrice < item.price);
 
               return (
                 <button
@@ -1104,17 +1470,43 @@ export function BuddyView({
                     />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                        {n.qty > 1 ? `${n.qty} × ` : ''}
+                        {qty > 1 ? `${qty} × ` : ''}
                         {item.name}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                         <ShopLogo store={item.store} size="sm" />
                         <span>for &ldquo;{n.need}&rdquo;</span>
-                        {item.combo.isCombo && item.combo.saving > 0 && (
+                        {item.unitDisplay && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="font-medium text-emerald-700 dark:text-emerald-400">
-                              {item.combo.badgeText}
+                            <span className="tabular-nums">{item.unitDisplay}</span>
+                          </>
+                        )}
+                        {item.multiBuy ? (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-medium text-emerald-700 dark:text-emerald-400 tabular-nums">
+                              {item.multiBuy.qty} for {formatZar(item.multiBuy.bundlePrice)}
+                            </span>
+                          </>
+                        ) : (
+                          item.combo.isCombo &&
+                          item.combo.saving > 0 && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                                {item.combo.badgeText}
+                              </span>
+                            </>
+                          )
+                        )}
+                        {hasCardDeal && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-medium text-teal-700 dark:text-teal-400">
+                              {ownedCards.includes(item.card!)
+                                ? 'Card price'
+                                : 'Card promo available'}
                             </span>
                           </>
                         )}
@@ -1123,11 +1515,11 @@ export function BuddyView({
                   </div>
                   <div className="text-right shrink-0 tabular-nums">
                     <p className="font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                      {formatZar(item.price * n.qty)}
+                      {formatZar(calc.cost)}
                     </p>
-                    {n.qty > 1 && (
+                    {qty > 1 && (
                       <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {formatZar(item.price)} each
+                        {formatZar(effUnit)} each
                       </p>
                     )}
                   </div>
@@ -1381,9 +1773,16 @@ export function BuddyView({
                             )}
                           </div>
                           {row.best && (
-                            <span className="font-mono text-base font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                              {formatZar(row.best.price)}
-                            </span>
+                            <div className="text-right shrink-0 tabular-nums">
+                              <span className="font-mono text-base font-bold text-zinc-900 dark:text-zinc-100">
+                                {formatZar(getEffectivePrice(row.best, ownedCards))}
+                              </span>
+                              {row.best.unitDisplay && (
+                                <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                                  {row.best.unitDisplay}
+                                </p>
+                              )}
+                            </div>
                           )}
                         </div>
 
@@ -1399,9 +1798,12 @@ export function BuddyView({
                             <div className="min-w-0 flex-1 divide-y divide-zinc-200/70 dark:divide-zinc-800">
                               {offers.map((offer) => {
                                 const inOrderQty = order[offer.id] || 0;
+                                const effPrice = getEffectivePrice(offer, ownedCards);
+                                const hasCardDiscount =
+                                  Boolean(offer.card && offer.cardPrice < offer.price);
                                 const regularEst =
                                   offer.combo.isCombo && offer.combo.saving > 0
-                                    ? offer.price + offer.combo.saving
+                                    ? effPrice + offer.combo.saving
                                     : null;
                                 const offerSavingText =
                                   offer.combo.isCombo && offer.combo.saving > 0
@@ -1409,7 +1811,7 @@ export function BuddyView({
                                     : row.vsDearestSaving > 0 &&
                                         offer.id === row.best?.id
                                       ? `${loyalty.name} saves you ${formatZar(row.vsDearestSaving)} vs dearest`
-                                      : `${loyalty.name} special · Now ${formatZar(offer.price)}`;
+                                      : `${loyalty.name} special · Now ${formatZar(effPrice)}`;
 
                                 return (
                                   <div
@@ -1435,19 +1837,35 @@ export function BuddyView({
                                       >
                                         {offerSavingText}
                                       </p>
-                                      {offer.combo.isCombo && (
-                                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
-                                          {offer.combo.packQty} for{' '}
-                                          {formatZar(offer.price)} (
-                                          {formatZar(offer.combo.unitPrice)}{' '}
-                                          each)
-                                        </p>
-                                      )}
+                                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                                        {offer.unitDisplay && <span>{offer.unitDisplay}</span>}
+                                        {hasCardDiscount && (
+                                          <span>
+                                            Card {formatZar(offer.cardPrice)} · Shelf{' '}
+                                            {formatZar(offer.price)}
+                                          </span>
+                                        )}
+                                        {offer.multiBuy ? (
+                                          <span>
+                                            Multi-buy: {offer.multiBuy.qty} for{' '}
+                                            {formatZar(offer.multiBuy.bundlePrice)} (
+                                            {formatZar(offer.multiBuy.singlePrice)} each)
+                                          </span>
+                                        ) : (
+                                          offer.combo.isCombo && (
+                                            <span>
+                                              {offer.combo.packQty} for{' '}
+                                              {formatZar(offer.price)} (
+                                              {formatZar(offer.combo.unitPrice)} each)
+                                            </span>
+                                          )
+                                        )}
+                                      </div>
                                     </div>
 
                                     <div className="flex items-center justify-between gap-2 sm:justify-end shrink-0">
                                       <span className="font-mono text-sm font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                                        {formatZar(offer.price)}
+                                        {formatZar(effPrice)}
                                       </span>
                                       <button
                                         type="button"
@@ -1501,6 +1919,9 @@ export function BuddyView({
                     );
                   })}
                 </div>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Prices updated {catalogueMeta?.updated || 'recently'} · May differ in store.
+                </p>
               </>
             ) : (
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
