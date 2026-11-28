@@ -84,6 +84,13 @@ function parseValidView(raw: string | null): AppView | null {
   return null;
 }
 
+interface AppHistoryState {
+  view: AppView;
+  productId?: string | null;
+  familySync?: boolean;
+  legalTab?: LegalTab | null;
+}
+
 export default function App() {
   const [user, setUser] = useState<GoogleUser | null>(() => readStoredUser());
   const userKey = user?.sub ?? null;
@@ -159,6 +166,12 @@ export default function App() {
   });
   const [quickSearchNonce, setQuickSearchNonce] = useState(0);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const viewRef = useRef<AppView>(view);
+  viewRef.current = view;
+  const openProductIdRef = useRef<string | null>(openProductId);
+  openProductIdRef.current = openProductId;
+  const familySyncOpenRef = useRef<boolean>(familySyncOpen);
+  familySyncOpenRef.current = familySyncOpen;
 
   useEffect(() => {
     if (!splashVisible) return;
@@ -197,18 +210,28 @@ export default function App() {
   useEffect(() => {
     const url = new URL(window.location.href);
     url.searchParams.set('view', view);
-    window.history.replaceState({view}, '', url.pathname + url.search + url.hash);
+    const initialState: AppHistoryState = {
+      view,
+      ...(legalTab ? {legalTab} : {}),
+    };
+    window.history.replaceState(
+      initialState,
+      '',
+      url.pathname + url.search + url.hash
+    );
 
     const onPopState = (e: PopStateEvent) => {
-      const stateView = parseValidView(
-        (e.state as {view?: string} | null)?.view ?? null
-      );
+      const st = (e.state as AppHistoryState | null) ?? null;
+      const stateView = parseValidView(st?.view ?? null);
       const urlParams = new URLSearchParams(window.location.search);
       const paramView = parseValidView(urlParams.get('view'));
       const nextView = stateView || paramView || 'buddy';
       setView(nextView);
 
-      const nextLegal = urlParams.get('legal');
+      setOpenProductId(st?.productId ?? null);
+      setFamilySyncOpen(Boolean(st?.familySync));
+
+      const nextLegal = st?.legalTab ?? urlParams.get('legal');
       if (
         nextLegal === 'terms' ||
         nextLegal === 'privacy' ||
@@ -334,7 +357,11 @@ export default function App() {
             familyCode: famParam || imported.familyCode || merged.familyCode,
             updatedAt: Date.now(),
           });
-          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          window.history.replaceState(
+            {view: viewRef.current},
+            '',
+            window.location.pathname + window.location.search
+          );
           notify(
             famParam
               ? `Loaded shared family list (${famParam})!`
@@ -726,10 +753,90 @@ export default function App() {
     const url = new URL(window.location.href);
     url.searchParams.set('view', nextView);
     window.history.pushState(
-      {view: nextView},
+      {view: nextView} satisfies AppHistoryState,
       '',
       url.pathname + url.search + url.hash
     );
+  }, []);
+
+  const handleOpenProduct = useCallback((id: string) => {
+    const nextState: AppHistoryState = {
+      view: viewRef.current,
+      productId: id,
+    };
+    if (openProductIdRef.current) {
+      window.history.replaceState(nextState, '', window.location.href);
+    } else {
+      window.history.pushState(nextState, '', window.location.href);
+    }
+    setOpenProductId(id);
+  }, []);
+
+  const handleCloseProduct = useCallback(() => {
+    const st = (window.history.state as AppHistoryState | null) ?? null;
+    if (st?.productId) {
+      window.history.back();
+      return;
+    }
+    setOpenProductId(null);
+  }, []);
+
+  const handleOpenFamilySync = useCallback(() => {
+    const st = (window.history.state as AppHistoryState | null) ?? null;
+    if (!st?.familySync) {
+      window.history.pushState(
+        {view: viewRef.current, familySync: true} satisfies AppHistoryState,
+        '',
+        window.location.href
+      );
+    }
+    setFamilySyncOpen(true);
+  }, []);
+
+  const handleCloseFamilySync = useCallback(() => {
+    const st = (window.history.state as AppHistoryState | null) ?? null;
+    if (st?.familySync) {
+      window.history.back();
+      return;
+    }
+    setFamilySyncOpen(false);
+  }, []);
+
+  const handleOpenLegal = useCallback((tab: LegalTab) => {
+    const st = (window.history.state as AppHistoryState | null) ?? null;
+    const nextState: AppHistoryState = {
+      view: viewRef.current,
+      familySync: familySyncOpenRef.current,
+      legalTab: tab,
+    };
+    if (st?.legalTab) {
+      window.history.replaceState(nextState, '', window.location.href);
+    } else {
+      window.history.pushState(nextState, '', window.location.href);
+    }
+    setLegalTab(tab);
+  }, []);
+
+  const handleCloseLegal = useCallback(() => {
+    const st = (window.history.state as AppHistoryState | null) ?? null;
+    if (st?.legalTab) {
+      window.history.back();
+      return;
+    }
+    setLegalTab(null);
+    const url = new URL(window.location.href);
+    if (
+      url.searchParams.has('legal') ||
+      ['#terms', '#privacy', '#disclaimers'].includes(url.hash.toLowerCase())
+    ) {
+      url.searchParams.delete('legal');
+      url.hash = '';
+      window.history.replaceState(
+        {view: viewRef.current} satisfies AppHistoryState,
+        '',
+        url.pathname + url.search
+      );
+    }
   }, []);
 
   const handleNavigate = (nextView: AppView) => {
@@ -753,6 +860,29 @@ export default function App() {
   );
 
   const openProduct = openProductId ? byId.get(openProductId) || null : null;
+
+  useEffect(() => {
+    const anyModalOpen =
+      openProduct !== null || familySyncOpen || legalTab !== null;
+    if (!anyModalOpen) return;
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevHtmlOverscroll = html.style.overscrollBehavior;
+    const prevBodyOverscroll = body.style.overscrollBehavior;
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    html.style.overscrollBehavior = 'none';
+    body.style.overscrollBehavior = 'none';
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      html.style.overscrollBehavior = prevHtmlOverscroll;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+  }, [openProduct, familySyncOpen, legalTab]);
+
   const openProductInPantry = useMemo(() => {
     if (!openProduct) return false;
     return appState.pantryItems.some(
@@ -973,7 +1103,7 @@ export default function App() {
                 watchedItems: prev.watchedItems.filter((w) => w.id !== id),
               }))
             }
-            onOpenFamilySync={() => setFamilySyncOpen(true)}
+            onOpenFamilySync={handleOpenFamilySync}
             onSearchList={handleSearchList}
             onQuickAddProduct={handleQuickAddProduct}
             onSyncOrderFromNeeds={handleSyncOrderFromNeeds}
@@ -1001,7 +1131,7 @@ export default function App() {
               }))
             }
             onNavigate={handleNavigate}
-            onOpenProduct={setOpenProductId}
+            onOpenProduct={handleOpenProduct}
             onNotify={notify}
             singleQuery={quickItemQuery}
             onSingleQueryChange={setQuickItemQuery}
@@ -1049,7 +1179,7 @@ export default function App() {
             watchedItems={appState.watchedItems}
             onToggleOrder={handleToggleOrder}
             onToggleWatch={handleToggleWatchProduct}
-            onOpenProduct={setOpenProductId}
+            onOpenProduct={handleOpenProduct}
             onQuickItemShortcut={handleQuickItemShortcut}
           />
         )}
@@ -1158,7 +1288,7 @@ export default function App() {
                 customItems: [],
               }))
             }
-            onOpenProduct={setOpenProductId}
+            onOpenProduct={handleOpenProduct}
             onNavigate={handleNavigate}
             onNotify={notify}
           />
@@ -1172,7 +1302,7 @@ export default function App() {
           userEmail={user?.email}
           isExpanded={feedbackExpanded}
           onToggleExpand={setFeedbackExpanded}
-          onOpenLegal={setLegalTab}
+          onOpenLegal={handleOpenLegal}
           onNotify={notify}
         />
       </main>
@@ -1201,7 +1331,7 @@ export default function App() {
           >
             <button
               type="button"
-              onClick={() => setLegalTab('terms')}
+              onClick={() => handleOpenLegal('terms')}
               className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-semibold text-zinc-800 dark:text-zinc-200 underline underline-offset-4 decoration-zinc-300 dark:decoration-zinc-700 hover:text-orange-700 dark:hover:text-orange-300 hover:decoration-orange-600 whitespace-nowrap"
             >
               Terms of Service
@@ -1209,7 +1339,7 @@ export default function App() {
             <span aria-hidden="true">·</span>
             <button
               type="button"
-              onClick={() => setLegalTab('privacy')}
+              onClick={() => handleOpenLegal('privacy')}
               className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-semibold text-zinc-800 dark:text-zinc-200 underline underline-offset-4 decoration-zinc-300 dark:decoration-zinc-700 hover:text-orange-700 dark:hover:text-orange-300 hover:decoration-orange-600 whitespace-nowrap"
             >
               Privacy Policy
@@ -1217,7 +1347,7 @@ export default function App() {
             <span aria-hidden="true">·</span>
             <button
               type="button"
-              onClick={() => setLegalTab('disclaimers')}
+              onClick={() => handleOpenLegal('disclaimers')}
               className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-semibold text-zinc-800 dark:text-zinc-200 underline underline-offset-4 decoration-zinc-300 dark:decoration-zinc-700 hover:text-orange-700 dark:hover:text-orange-300 hover:decoration-orange-600 whitespace-nowrap"
             >
               Disclaimers
@@ -1225,7 +1355,7 @@ export default function App() {
             <span aria-hidden="true">·</span>
             <button
               type="button"
-              onClick={() => setFamilySyncOpen(true)}
+              onClick={handleOpenFamilySync}
               className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-medium text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 hover:underline whitespace-nowrap"
             >
               {t(language, 'family_share_btn')}
@@ -1261,18 +1391,32 @@ export default function App() {
         ].map((item) => {
           const Icon = item.icon;
           const active = view === item.key;
+          const badgeCount = item.key === 'order' ? orderCount : 0;
           return (
             <button
               key={item.key}
               type="button"
               onClick={() => handleNavigate(item.key)}
+              aria-label={
+                badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label
+              }
               className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold ${
                 active
                   ? 'text-orange-700 dark:text-orange-300'
                   : 'text-zinc-600 dark:text-zinc-400'
               }`}
             >
-              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="relative inline-flex items-center justify-center">
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {badgeCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-1.5 -right-2.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-orange-700 dark:bg-orange-500 px-1 font-mono text-[10px] font-bold leading-none text-white dark:text-zinc-950 tabular-nums shadow-xs"
+                  >
+                    {badgeCount > 99 ? '99+' : badgeCount}
+                  </span>
+                )}
+              </span>
               <span className="max-w-full truncate">{item.label}</span>
             </button>
           );
@@ -1290,7 +1434,7 @@ export default function App() {
         isWatched={openProductWatched}
         orderQty={openProduct ? appState.order[openProduct.id] || 0 : 0}
         inPantry={openProductInPantry}
-        onClose={() => setOpenProductId(null)}
+        onClose={handleCloseProduct}
         onToggleOrder={handleToggleOrder}
         onToggleWatch={handleToggleWatchProduct}
         onAddToPantry={(prod) =>
@@ -1304,13 +1448,13 @@ export default function App() {
                 : 'pantry'
           )
         }
-        onSelectProduct={setOpenProductId}
+        onSelectProduct={handleOpenProduct}
       />
 
       {/* SHARED FAMILY LIST & CROSS-PHONE SYNC MODAL */}
       <FamilySyncModal
         open={familySyncOpen}
-        onClose={() => setFamilySyncOpen(false)}
+        onClose={handleCloseFamilySync}
         appState={appState}
         user={user}
         onApplyFamilyList={(rec) =>
@@ -1327,7 +1471,7 @@ export default function App() {
         onImportFullState={(partial) =>
           updateState((prev) => normalizeAppState({...prev, ...partial}))
         }
-        onOpenLegal={setLegalTab}
+        onOpenLegal={handleOpenLegal}
         onNotify={notify}
       />
 
@@ -1335,21 +1479,8 @@ export default function App() {
       <LegalModal
         open={legalTab !== null}
         activeTab={legalTab || 'terms'}
-        onTabChange={(next) => setLegalTab(next)}
-        onClose={() => {
-          setLegalTab(null);
-          const url = new URL(window.location.href);
-          if (
-            url.searchParams.has('legal') ||
-            ['#terms', '#privacy', '#disclaimers'].includes(
-              url.hash.toLowerCase()
-            )
-          ) {
-            url.searchParams.delete('legal');
-            url.hash = '';
-            window.history.replaceState(null, '', url.pathname + url.search);
-          }
-        }}
+        onTabChange={(next) => handleOpenLegal(next)}
+        onClose={handleCloseLegal}
         onOpenFeedback={() => {
           setFeedbackExpanded(true);
           requestAnimationFrame(() => {

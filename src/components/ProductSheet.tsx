@@ -103,7 +103,7 @@ export function ProductSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4 overscroll-contain touch-none"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -115,7 +115,7 @@ export function ProductSheet({
         exit={{opacity: 0, y: 20}}
         transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-xl"
+        className="max-h-[90vh] w-full max-w-xl overflow-y-auto overscroll-contain touch-pan-y rounded-t-2xl sm:rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-xl"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
