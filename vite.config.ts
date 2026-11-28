@@ -70,7 +70,7 @@ export default defineConfig(() => {
                 cacheName: 'catalogue-json-cache',
                 networkTimeoutSeconds: 4,
                 expiration: {
-                  maxEntries: 16,
+                  maxEntries: 32,
                   maxAgeSeconds: 60 * 60 * 24 * 7,
                 },
                 cacheableResponse: {

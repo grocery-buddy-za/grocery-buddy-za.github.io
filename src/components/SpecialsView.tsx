@@ -1012,7 +1012,7 @@ export function SpecialsView({
               </button>
             )}
           </div>
-          <div className="flex gap-2.5 overflow-x-auto scrollbar-none pb-1 lg:grid lg:grid-cols-12 lg:gap-2 lg:overflow-visible">
+          <div className="flex gap-2.5 overflow-x-auto scrollbar-none pb-1 lg:grid lg:grid-cols-11 lg:gap-2 lg:overflow-visible">
             {CATEGORIES.map((cat) => {
               const selected = selectedCategory === cat.key;
               const tile = CATEGORY_FALLBACK_TILES[cat.key];

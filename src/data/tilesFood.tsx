@@ -190,7 +190,7 @@ export const FOOD_TILES: TileDefinition[] = [
   {
     id: 'ice_cream',
     label: 'Ice Cream',
-    category: 'dairy',
+    category: 'frozen',
     palette: TILE_PALETTES.pink,
     keywords: [/\b(ice cream|ola|magnum|gino|gelato|sorbet)\b/i],
     examples: ['Ola Rich n Creamy Vanilla 2L'],
@@ -276,7 +276,7 @@ export const FOOD_TILES: TileDefinition[] = [
   {
     id: 'bacon_rashers',
     label: 'Bacon & Ham',
-    category: 'meat',
+    category: 'deli',
     palette: TILE_PALETTES.pink,
     keywords: [/\b(bacon|rasher|ham|gammon|polony)\b/i],
     examples: ['Eskort Streaky Bacon 200g', 'French Polony 750g'],
@@ -322,7 +322,7 @@ export const FOOD_TILES: TileDefinition[] = [
   {
     id: 'biltong_nuts',
     label: 'Biltong & Dry Meat',
-    category: 'snacks',
+    category: 'deli',
     palette: TILE_PALETTES.amber,
     keywords: [/\b(biltong|droewors|beef jerky|cabana|stokkies)\b/i],
     examples: ['Sliced Beef Biltong 100g'],
@@ -503,7 +503,7 @@ export const FOOD_TILES: TileDefinition[] = [
   {
     id: 'apple_fruit',
     label: 'Fresh Fruit',
-    category: 'pantry',
+    category: 'produce',
     palette: TILE_PALETTES.rose,
     keywords: [/\b(apples?|pears?|grapes?|berries|strawberries|peach|plum)\b/i],
     examples: ['Top Red Apples 1.5kg'],
@@ -518,7 +518,7 @@ export const FOOD_TILES: TileDefinition[] = [
   {
     id: 'banana_fruit',
     label: 'Bananas',
-    category: 'pantry',
+    category: 'produce',
     palette: TILE_PALETTES.yellow,
     keywords: [/\b(bananas?|pineapple|mango)\b/i],
     examples: ['Ripe Bananas per kg'],
@@ -532,7 +532,7 @@ export const FOOD_TILES: TileDefinition[] = [
   {
     id: 'citrus_fruit',
     label: 'Oranges & Citrus',
-    category: 'pantry',
+    category: 'produce',
     palette: TILE_PALETTES.orange,
     keywords: [/\b(oranges?|naartjies?|lemons?|limes?|grapefruit|citrus)\b/i],
     examples: ['Pocket Oranges 7kg', 'Soft Citrus'],
@@ -547,7 +547,7 @@ export const FOOD_TILES: TileDefinition[] = [
   {
     id: 'tomato_veg',
     label: 'Tomatoes',
-    category: 'pantry',
+    category: 'produce',
     palette: TILE_PALETTES.rose,
     keywords: [/\b(tomatoes?|tomato\b|cherry tomato)\b/i],
     examples: ['Fresh Tomatoes 1kg'],
@@ -561,9 +561,9 @@ export const FOOD_TILES: TileDefinition[] = [
   {
     id: 'potato_onion',
     label: 'Potatoes & Onions',
-    category: 'pantry',
+    category: 'produce',
     palette: TILE_PALETTES.amber,
-    keywords: [/\b(potatoes?|potato|onions?|onion|garlic|ginger|butternut|sweet potato)\b/i],
+    keywords: [/\b(potatoes?|potato|onions?|onion|garlic|fresh ginger|butternut|sweet potato)\b/i],
     examples: ['Potatoes Pocket 7kg', 'Brown Onions 2kg'],
     renderArt: () => (
       <g>
@@ -576,7 +576,7 @@ export const FOOD_TILES: TileDefinition[] = [
   {
     id: 'fresh_greens',
     label: 'Carrots & Greens',
-    category: 'pantry',
+    category: 'produce',
     palette: TILE_PALETTES.emerald,
     keywords: [/\b(carrots?|cabbage|spinach|lettuce|broccoli|avocado|avo|cucumber|pepper|veg)\b/i],
     examples: ['Baby Spinach 200g', 'Carrots 1kg'],
@@ -639,7 +639,7 @@ export const FOOD_TILES: TileDefinition[] = [
     label: 'Cooldrinks & Soda',
     category: 'drinks',
     palette: TILE_PALETTES.rose,
-    keywords: [/\b(coca[- ]?cola|coke|fanta|sprite|stoney|sparletta|creme soda|iron brew|pepsi|7up|twist|cooldrink)\b/i],
+    keywords: [/\b(coca[- ]?cola|coke|fanta|sprite|stoney|ginger\s*beer|ginger-?beer|ginger\s*ale|sparletta|creme soda|iron brew|pepsi|7up|twist|cooldrink)\b/i],
     examples: ['Coca-Cola Original 2L', 'Fanta Orange 2L'],
     renderArt: () => (
       <g>
@@ -698,7 +698,7 @@ export const FOOD_TILES: TileDefinition[] = [
     label: 'Beer & Cider',
     category: 'liquor',
     palette: TILE_PALETTES.amber,
-    keywords: [/\b(beer|lager|castle|black label|heineken|stella|amstel|windhoek|flying fish|cider|savanna|hunters|brutal fruit|bernini)\b/i],
+    keywords: [/\b((?<!ginger\s)(?<!ginger-)(?<!root\s)beer|lager|castle|black label|heineken|stella|amstel|windhoek|flying fish|cider|savanna|hunters|brutal fruit|bernini)\b/i],
     examples: ['Savanna Dry 6x330ml', 'Castle Lite 6-Pack'],
     renderArt: () => (
       <g>

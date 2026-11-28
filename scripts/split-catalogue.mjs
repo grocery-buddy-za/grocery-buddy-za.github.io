@@ -15,18 +15,37 @@ const SHOPS = [
 ];
 
 const ALL_CATEGORIES = [
+  'toys',
   'devices',
+  'frozen',
+  'outdoor',
+  'pet',
+  'baby',
+  'household',
+  'appliances',
+  'health',
+  'personal',
   'liquor',
   'hot',
   'drinks',
   'bakery',
   'dairy',
+  'deli',
   'meat',
   'snacks',
-  'household',
   'pantry',
+  'produce',
   'other',
 ];
+
+const NON_ALCOHOLIC_BEV_RE =
+  /\b(?:ginger\s*beer|ginger-?beer|ginger\s*ale|root\s*beer|birch\s*beer|cream\s*soda|creme\s*soda|non[- ]?alcoholic|alcohol[- ]?free|de[- ]?alcoholi[sz]ed|0[.,]0\s*%|zero\s*alcohol|corona\s*cero)\b/i;
+
+const MULTI_ALC_BUNDLE_RE =
+  /\b(?:lager\s*\/\s*(?:silver\s*\/\s*)?non[- ]?alcoholic|corona\s+extra\s+or\s+cero)\b/i;
+
+const NON_LIQUOR_CONTEXT_RE =
+  /\b(?:vinegar|wine\s*gums?|gums?|chocolate|ice\s*cream|yoghurt|yogurt|cake|fruit\s*cake|biscuits?|cookies?|pudding|tart|sauce|glaze|marinade|chutney|mustard|jelly|sweets|candy|toffee|fudge|turkish\s*delight|deodorant|anti-?perspirant|roll[- ]?on|body\s*spray|lotion|soap|shampoo|conditioner|toilet|tissue|bathroom|perfume|eau\s*de|gift\s*set|sushi|salmon|spice|masala|cough\s*syrup|lozenges)\b/i;
 
 function extractCategoryRegexes(categoriesTs) {
   const regexMap = {};
@@ -51,19 +70,14 @@ function extractCategoryRegexes(categoriesTs) {
 }
 
 function classifyProduct(name, regexMap) {
-  const order = [
-    'devices',
-    'liquor',
-    'hot',
-    'drinks',
-    'bakery',
-    'dairy',
-    'meat',
-    'snacks',
-    'household',
-    'pantry',
-  ];
-  for (const key of order) {
+  for (const key of ALL_CATEGORIES) {
+    if (key === 'other') continue;
+    if (key === 'liquor') {
+      if (NON_LIQUOR_CONTEXT_RE.test(name)) continue;
+      if (NON_ALCOHOLIC_BEV_RE.test(name) && !MULTI_ALC_BUNDLE_RE.test(name)) {
+        continue;
+      }
+    }
     if (regexMap[key]?.test(name)) return key;
   }
   return 'other';

@@ -19,16 +19,26 @@ export type LanguageCode =
 
 export type CategoryKey =
   | 'all'
-  | 'devices'
-  | 'meat'
-  | 'dairy'
-  | 'bakery'
+  | 'produce'
   | 'pantry'
-  | 'hot'
-  | 'drinks'
-  | 'liquor'
   | 'snacks'
+  | 'meat'
+  | 'deli'
+  | 'bakery'
+  | 'dairy'
+  | 'frozen'
+  | 'drinks'
+  | 'hot'
+  | 'liquor'
+  | 'baby'
+  | 'health'
+  | 'personal'
   | 'household'
+  | 'pet'
+  | 'appliances'
+  | 'devices'
+  | 'outdoor'
+  | 'toys'
   | 'other';
 
 export interface ComboRaw {

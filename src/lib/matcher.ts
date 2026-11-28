@@ -2,6 +2,9 @@ import {
   AISLE_KEYWORDS,
   CATEGORIES,
   CLASSIFICATION_ORDER,
+  MULTI_ALC_BUNDLE_RE,
+  NON_ALCOHOLIC_BEV_RE,
+  NON_LIQUOR_CONTEXT_RE,
   SHOPS,
 } from '../data/categories';
 import {formatZar} from './format';
@@ -48,6 +51,12 @@ export function storeDefaultCard(store: ShopKey): LoyaltyCardKey | null {
 
 export function classifyProduct(name: string): CategoryKey {
   for (const key of CLASSIFICATION_ORDER) {
+    if (key === 'liquor') {
+      if (NON_LIQUOR_CONTEXT_RE.test(name)) continue;
+      if (NON_ALCOHOLIC_BEV_RE.test(name) && !MULTI_ALC_BUNDLE_RE.test(name)) {
+        continue;
+      }
+    }
     const def = CATEGORIES.find((c) => c.key === key);
     if (def?.regex && def.regex.test(name)) return key;
   }
@@ -1279,14 +1288,19 @@ export function inferAisleForQuery(
   const s = query.toLowerCase().trim();
   if (s.length < 2) return null;
   const hasItems = (k: CategoryKey) => pool.some((c) => c.category === k);
+  const blockLiquor =
+    NON_LIQUOR_CONTEXT_RE.test(s) ||
+    (NON_ALCOHOLIC_BEV_RE.test(s) && !MULTI_ALC_BUNDLE_RE.test(s));
   const searchable = CATEGORIES.filter(
     (c) => c.key !== 'all' && c.key !== 'other'
   );
   for (const c of searchable) {
+    if (c.key === 'liquor' && blockLiquor) continue;
     const kw = AISLE_KEYWORDS[c.key];
     if (kw && kw.test(s) && hasItems(c.key)) return c.key;
   }
   for (const c of searchable) {
+    if (c.key === 'liquor' && blockLiquor) continue;
     if (c.regex && c.regex.test(s) && hasItems(c.key)) return c.key;
   }
   return null;

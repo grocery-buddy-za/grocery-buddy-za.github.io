@@ -78,7 +78,7 @@ export const HOUSEHOLD_AND_TECH_TILES: TileDefinition[] = [
   {
     id: 'soap_wash',
     label: 'Soap & Body Wash',
-    category: 'household',
+    category: 'personal',
     palette: TILE_PALETTES.teal,
     keywords: [/\b(soap|protex|lifebuoy|lux|dove|body wash|shower gel|vaseline|nivea|lotion)\b/i],
     examples: ['Protex Bath Soap 4x150g', 'Vaseline Lotion 400ml'],
@@ -92,7 +92,7 @@ export const HOUSEHOLD_AND_TECH_TILES: TileDefinition[] = [
   {
     id: 'oral_care',
     label: 'Toothpaste & Oral Care',
-    category: 'household',
+    category: 'personal',
     palette: TILE_PALETTES.rose,
     keywords: [/\b(toothpaste|colgate|aquafresh|sensodyne|toothbrush|mouthwash)\b/i],
     examples: ['Colgate Herbal Toothpaste 100ml'],
@@ -106,7 +106,7 @@ export const HOUSEHOLD_AND_TECH_TILES: TileDefinition[] = [
   {
     id: 'hair_deodorant',
     label: 'Shampoo & Deodorant',
-    category: 'household',
+    category: 'personal',
     palette: TILE_PALETTES.violet,
     keywords: [/\b(shampoo|conditioner|deodorant|roll[- ]?on|shield|rexona|axe|sure|razor|gillette|sanitary|always|kotex)\b/i],
     examples: ['Shield Roll-On 50ml', 'Head & Shoulders Shampoo'],
@@ -120,7 +120,7 @@ export const HOUSEHOLD_AND_TECH_TILES: TileDefinition[] = [
   {
     id: 'baby_nappies',
     label: 'Baby Care & Nappies',
-    category: 'household',
+    category: 'baby',
     palette: TILE_PALETTES.sky,
     keywords: [/\b(pampers|huggies|nappy|nappies|baby wipe|purity|baby food)\b/i],
     examples: ['Pampers Active Baby Jumbo Pack'],
@@ -135,7 +135,7 @@ export const HOUSEHOLD_AND_TECH_TILES: TileDefinition[] = [
   {
     id: 'pet_food',
     label: 'Pet Food',
-    category: 'household',
+    category: 'pet',
     palette: TILE_PALETTES.orange,
     keywords: [/\b(pet food|dog|cat|whiskas|pedigree|husky|pamper|bobtail|montego)\b/i],
     examples: ['Husky Dog Food 6x775g', 'Whiskas Cat Pouches'],
@@ -197,7 +197,7 @@ export const HOUSEHOLD_AND_TECH_TILES: TileDefinition[] = [
   {
     id: 'kitchen_appliance',
     label: 'Air Fryers & Microwaves',
-    category: 'devices',
+    category: 'appliances',
     palette: TILE_PALETTES.stone,
     keywords: [/\b(air fryer|microwave|kettle|toaster|blender|mixer|iron|vacuum|fridge|freezer|washing machine|stove|oven|cookware|pot|pan)\b/i],
     examples: ['Hisense 20L Microwave', '6L Digital Air Fryer'],
