@@ -3,6 +3,7 @@ export type ComingSoonShopKey = 'spar';
 export type ShopMode = 'mix' | ShopKey;
 export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'tiles';
 export type SortOption = 'p-asc' | 'p-desc' | 's-asc' | 's-desc' | 'v';
+export type LoyaltyCardKey = 'xtra' | 'smart_shopper' | 'wrewards' | 'boxer';
 export type LanguageCode =
   | 'en'
   | 'af'
@@ -36,10 +37,30 @@ export interface ComboRaw {
   note?: string;
 }
 
+export interface MultiBuyRule {
+  qty: number;
+  bundlePrice: number;
+  singlePrice: number;
+  note?: string;
+}
+
+export interface UnitPriceInfo {
+  unitKind: 'mass' | 'volume' | 'count';
+  unitMetric: '100g' | '100ml' | 'item';
+  totalQuantity: number;
+  unitCost: number;
+  cardUnitCost: number;
+  display: string;
+}
+
 export interface RawCatalogueItem {
   name: string;
   price: number;
+  cardPrice?: number;
+  card?: LoyaltyCardKey;
+  eans?: string[];
   combo?: ComboRaw;
+  multiBuy?: MultiBuyRule;
   image?: string;
   url?: string;
 }
@@ -64,6 +85,38 @@ export interface RawCataloguePayload {
   shops: Record<ShopKey, RawShopCatalogue>;
 }
 
+/** Compact lightweight search index item loaded immediately on startup */
+export interface CompactIndexEntry {
+  id: string;
+  name: string;
+  price: number;
+  cardPrice?: number;
+  card?: LoyaltyCardKey | null;
+  store: ShopKey;
+  category: CategoryKey;
+  eans?: string[];
+  multiBuy?: MultiBuyRule | null;
+  comboNote?: string;
+  image?: string;
+  url?: string;
+}
+
+export interface CatalogueSplitIndexPayload {
+  v: number;
+  updated: string;
+  totalItems: number;
+  shops: Record<ShopKey, ShopMeta>;
+  categoryCounts: Record<CategoryKey, number>;
+  items: CompactIndexEntry[];
+}
+
+export interface CatalogueCategoryChunkPayload {
+  v: number;
+  updated: string;
+  category: CategoryKey;
+  items: CompactIndexEntry[];
+}
+
 export interface ComboInfo {
   isCombo: boolean;
   packQty: number;
@@ -77,6 +130,7 @@ export interface ComboInfo {
 export interface ParsedSize {
   base: number;
   vol: boolean;
+  packCount?: number;
 }
 
 export interface IndexedProduct {
@@ -84,12 +138,20 @@ export interface IndexedProduct {
   name: string;
   lowerName: string;
   normalizedKey: string;
+  /** Standard shelf/single price (without loyalty card) */
   price: number;
+  /** Loyalty card promotional price (equals price when no card promo) */
+  cardPrice: number;
+  /** Required loyalty card to unlock cardPrice/multiBuy, or null if open to all shoppers */
+  card: LoyaltyCardKey | null;
   store: ShopKey;
   category: CategoryKey;
   size: ParsedSize | null;
   combo: ComboInfo;
+  multiBuy: MultiBuyRule | null;
+  unitPrice: UnitPriceInfo | null;
   unitDisplay: string;
+  eans?: string[];
   url: string;
   image?: string;
 }
@@ -135,13 +197,25 @@ export interface SavedList {
   customItems: CustomListItem[];
 }
 
+export interface SubstituteSuggestion {
+  needId: string;
+  needName: string;
+  product: IndexedProduct;
+  costForQty: number;
+  unitDisplay: string;
+}
+
 export interface ShopComparisonRow {
   store: ShopKey;
   label: string;
   loyaltyProgram: 'Xtra Savings' | 'Smart Shopper' | 'WRewards' | 'Boxer Specials';
+  requiredCard: LoyaltyCardKey | null;
   loyaltySaved: number;
+  potentialCardSavings: number;
   total: number;
+  totalWithSubstitutes: number;
   missing: string[];
+  substitutes: SubstituteSuggestion[];
   comboWins: string[];
   matchedCount: number;
   totalNeeds: number;

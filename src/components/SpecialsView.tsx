@@ -16,6 +16,7 @@ import {
   COMING_SOON_SHOPS,
   SHOPS,
 } from '../data/categories';
+import {CATEGORY_FALLBACK_TILES} from '../data/tileFallbacks';
 import {getApiJson} from '../lib/api';
 import {formatZar, getShopFreshness} from '../lib/format';
 import {t} from '../lib/i18n';
@@ -808,7 +809,7 @@ export function SpecialsView({
                           category={activeOffer.category}
                           store={activeOffer.store}
                           image={activeOffer.image}
-                          size="md"
+                          size="lg"
                           className="group-hover:scale-[1.03]"
                         />
                       )}
@@ -984,22 +985,62 @@ export function SpecialsView({
           </div>
         )}
 
-        {/* Category filter tabs */}
-        <div className="mt-2.5 flex gap-1.5 overflow-x-auto scrollbar-none pb-1">
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat.key}
-              type="button"
-              onClick={() => setSelectedCategory(cat.key)}
-              className={`min-h-[36px] rounded-lg px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                selectedCategory === cat.key
-                  ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
-                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
-              }`}
-            >
-              {cat.shortLabel}
-            </button>
-          ))}
+        {/* Shop your favourite aisles (PnP-style illustrated square tiles + labels) */}
+        <div className="mt-4 border-t border-zinc-100 dark:border-zinc-800 pt-3.5">
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <h3 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100">
+              Shop your favourite aisles
+            </h3>
+            {selectedCategory !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('all')}
+                className="text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline whitespace-nowrap"
+              >
+                Show all aisles
+              </button>
+            )}
+          </div>
+          <div className="flex gap-2.5 overflow-x-auto scrollbar-none pb-1 lg:grid lg:grid-cols-12 lg:gap-2 lg:overflow-visible">
+            {CATEGORIES.map((cat) => {
+              const selected = selectedCategory === cat.key;
+              const tile = CATEGORY_FALLBACK_TILES[cat.key];
+              return (
+                <button
+                  key={cat.key}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat.key)}
+                  aria-pressed={selected}
+                  className="group flex w-[74px] sm:w-[82px] lg:w-auto shrink-0 flex-col items-center gap-1.5 text-center focus-visible:outline-2 focus-visible:outline-orange-600 rounded-xl"
+                >
+                  <span
+                    className={`flex h-16 w-16 sm:h-[68px] sm:w-[68px] lg:h-14 lg:w-14 xl:h-[68px] xl:w-[68px] items-center justify-center rounded-2xl border transition-all duration-150 ${
+                      selected
+                        ? 'border-orange-600 bg-orange-50/80 dark:bg-orange-950/40 ring-2 ring-orange-600/20 shadow-xs'
+                        : 'border-zinc-200/90 dark:border-zinc-700/80 bg-white dark:bg-zinc-800/80 shadow-xs group-hover:border-orange-400 group-hover:-translate-y-0.5'
+                    }`}
+                  >
+                    <svg
+                      viewBox="0 0 64 64"
+                      className="h-11 w-11 sm:h-12 sm:w-12 lg:h-10 lg:w-10 xl:h-12 xl:w-12"
+                      aria-hidden="true"
+                    >
+                      {tile.renderArt()}
+                    </svg>
+                  </span>
+                  <span
+                    className={`line-clamp-1 w-full text-[11px] leading-tight transition-colors ${
+                      selected
+                        ? 'font-bold text-orange-700 dark:text-orange-300'
+                        : 'font-medium text-zinc-700 dark:text-zinc-300 group-hover:text-zinc-900 dark:group-hover:text-zinc-100'
+                    }`}
+                  >
+                    {cat.shortLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 
@@ -1043,7 +1084,7 @@ export function SpecialsView({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {visibleProducts.map((item) => {
             const qty = order[item.id] || 0;
             const inOrder = qty > 0;
@@ -1053,7 +1094,7 @@ export function SpecialsView({
             return (
               <article
                 key={item.id}
-                className={`flex flex-col justify-between overflow-hidden rounded-2xl border p-3 sm:p-3.5 transition-colors ${
+                className={`group flex flex-col justify-between overflow-hidden rounded-2xl border p-2.5 sm:p-3 transition-colors ${
                   inOrder
                     ? 'border-emerald-600 bg-emerald-50/40 dark:bg-emerald-950/20'
                     : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700'
@@ -1063,48 +1104,48 @@ export function SpecialsView({
                   <button
                     type="button"
                     onClick={() => onOpenProduct(item.id)}
-                    className="w-full text-left focus-visible:outline-2 focus-visible:outline-orange-600 rounded-lg"
+                    className="w-full text-left focus-visible:outline-2 focus-visible:outline-orange-600 rounded-xl"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <ItemTile
-                        name={item.name}
-                        category={item.category}
-                        store={item.store}
-                        image={item.image}
-                        size="md"
-                      />
+                    <ItemTile
+                      name={item.name}
+                      category={item.category}
+                      store={item.store}
+                      image={item.image}
+                      size="card"
+                      className="group-hover:scale-[1.01]"
+                    />
+                    <div className="mt-2.5 flex items-center justify-between gap-1.5">
                       <ShopLogo store={item.store} size="sm" />
-                    </div>
-                    <h3 className="mt-3 line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug text-zinc-900 dark:text-zinc-100">
-                      {item.name}
-                    </h3>
-                    <div className="mt-2 flex items-baseline justify-between gap-1">
-                      <span className="font-mono text-lg font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                        {formatZar(item.price)}
-                      </span>
                       {item.unitDisplay && (
-                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                        <span className="text-[10px] sm:text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums truncate">
                           {item.unitDisplay}
                         </span>
                       )}
                     </div>
+                    <h3 className="mt-1.5 line-clamp-2 min-h-[2.35rem] text-xs sm:text-sm font-semibold leading-snug text-zinc-900 dark:text-zinc-100">
+                      {item.name}
+                    </h3>
+                    {item.combo.isCombo && (
+                      <p className="mt-1 truncate text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        {item.combo.badgeText}
+                      </p>
+                    )}
+                    <div className="mt-1.5 flex items-baseline justify-between gap-1.5">
+                      <span className="font-mono text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                        {formatZar(item.price)}
+                      </span>
+                      <span className="text-[10px] sm:text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                        {fresh.label}
+                      </span>
+                    </div>
                   </button>
-
-                  {item.combo.isCombo && (
-                    <p className="mt-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                      {item.combo.badgeText}
-                    </p>
-                  )}
-                  <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    {fresh.label}
-                  </p>
                 </div>
 
-                <div className="mt-3 flex items-center gap-1 sm:gap-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                <div className="mt-2.5 flex items-center gap-1 sm:gap-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800">
                   <button
                     type="button"
                     onClick={() => onToggleOrder(item.id)}
-                    className={`flex min-h-[40px] min-w-0 flex-1 items-center justify-center gap-1 rounded-xl px-2 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
+                    className={`flex min-h-[38px] sm:min-h-[40px] min-w-0 flex-1 items-center justify-center gap-1 rounded-xl px-1.5 sm:px-2 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
                       inOrder
                         ? 'bg-emerald-700 text-white hover:bg-emerald-800'
                         : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200'
@@ -1131,7 +1172,7 @@ export function SpecialsView({
                         : `Watch ${item.name} for specials`
                     }
                     title={watched ? 'Watching price' : 'Watch for specials'}
-                    className={`flex min-h-[40px] w-9 sm:w-10 shrink-0 items-center justify-center rounded-xl border transition-colors ${
+                    className={`flex min-h-[38px] sm:min-h-[40px] w-8 sm:w-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${
                       watched
                         ? 'border-orange-300 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300'
                         : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
@@ -1148,7 +1189,7 @@ export function SpecialsView({
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`Open ${item.name} at retailer`}
-                    className="flex min-h-[40px] w-9 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    className="flex min-h-[38px] sm:min-h-[40px] w-8 sm:w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   >
                     <ExternalLink className="h-4 w-4" />
                   </a>

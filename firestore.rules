@@ -1,0 +1,369 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection health check path (auth-gated; offline errors still surface to testConnection)
+    match /test/connection {
+      allow get: if request.auth != null;
+    }
+
+    // Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidFamilyCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 16 && code.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidShopMode(mode) {
+      return mode is string && mode in ['mix', 'checkers', 'pnp', 'shoprite', 'woolworths', 'boxer'];
+    }
+
+    function isValidLanguage(lang) {
+      return lang is string && lang in ['en', 'af', 'zu', 'xh', 'nso', 'tn', 'st', 'ts', 'ss', 've', 'nr'];
+    }
+
+    function isValidCardsList(cards) {
+      return cards is list
+        && cards.size() <= 4
+        && (cards.size() == 0 || (cards[0] is string && cards[0] in ['xtra', 'smart_shopper', 'wrewards', 'boxer']));
+    }
+
+    function isValidStringArray(arr, maxLen, maxItemLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
+    }
+
+    function isValidMapArray(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || arr[0] is map);
+    }
+
+    // Entity Validators
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'ownedCards',
+          'costPerExtraStore',
+          'activeListId',
+          'budget',
+          'language',
+          'theme',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'photoURL',
+          'ownedCards',
+          'costPerExtraStore',
+          'activeListId',
+          'budget',
+          'monthlyBudgetGoal',
+          'language',
+          'theme',
+          'familyCode',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && (!('email' in data) || (data.email is string && data.email.size() <= 254))
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && isValidCardsList(data.ownedCards)
+        && data.costPerExtraStore is number
+        && data.costPerExtraStore >= 0
+        && data.costPerExtraStore <= 500
+        && isValidId(data.activeListId)
+        && data.activeListId.size() <= 64
+        && data.budget is number
+        && data.budget >= 0
+        && data.budget <= 100000
+        && (!('monthlyBudgetGoal' in data) || (data.monthlyBudgetGoal is number && data.monthlyBudgetGoal >= 0 && data.monthlyBudgetGoal <= 500000))
+        && isValidLanguage(data.language)
+        && data.theme is string && data.theme in ['light', 'dark']
+        && (!('familyCode' in data) || data.familyCode == null || isValidFamilyCode(data.familyCode))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShoppingList(data, userId, listId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'name',
+          'budget',
+          'mode',
+          'needs',
+          'order',
+          'checkedIds',
+          'customItems',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'name',
+          'budget',
+          'mode',
+          'needs',
+          'order',
+          'checkedIds',
+          'customItems',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id == listId
+        && isValidId(data.id)
+        && data.id.size() <= 64
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.budget is number
+        && data.budget >= 0
+        && data.budget <= 100000
+        && isValidShopMode(data.mode)
+        && isValidMapArray(data.needs, 80)
+        && data.order is map
+        && data.order.size() <= 120
+        && isValidStringArray(data.checkedIds, 120, 128)
+        && isValidMapArray(data.customItems, 80)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspace(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'pantryItems',
+          'watchedItems',
+          'spendingHistory',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'pantryItems',
+          'watchedItems',
+          'spendingHistory',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && isValidMapArray(data.pantryItems, 120)
+        && isValidMapArray(data.watchedItems, 60)
+        && isValidMapArray(data.spendingHistory, 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFamilyList(data, code) {
+      return data.keys().hasAll([
+          'code',
+          'ownerUid',
+          'name',
+          'budget',
+          'mode',
+          'needs',
+          'order',
+          'customItems',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code',
+          'ownerUid',
+          'name',
+          'budget',
+          'mode',
+          'needs',
+          'order',
+          'customItems',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.code == code
+        && isValidFamilyCode(data.code)
+        && data.ownerUid is string
+        && data.ownerUid.size() >= 1
+        && data.ownerUid.size() <= 128
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.budget is number
+        && data.budget >= 0
+        && data.budget <= 100000
+        && isValidShopMode(data.mode)
+        && isValidMapArray(data.needs, 80)
+        && data.order is map
+        && data.order.size() <= 120
+        && isValidMapArray(data.customItems, 80)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 2. Owner-only User Profiles (PII isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'email',
+            'displayName',
+            'photoURL',
+            'ownedCards',
+            'costPerExtraStore',
+            'activeListId',
+            'budget',
+            'monthlyBudgetGoal',
+            'language',
+            'theme',
+            'familyCode',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // User's Saved Shopping Lists
+      match /lists/{listId} {
+        allow get: if isValidId(userId) && isValidId(listId) && isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(listId)
+          && isOwner(userId)
+          && isValidShoppingList(incoming(), userId, listId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(listId)
+          && isOwner(userId)
+          && isValidShoppingList(incoming(), userId, listId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name',
+              'budget',
+              'mode',
+              'needs',
+              'order',
+              'checkedIds',
+              'customItems',
+              'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(listId) && isOwner(userId) && existing().ownerUid == request.auth.uid;
+      }
+
+      // User's Synced Workspace (Pantry, Watchlist, Spend Log)
+      match /workspace/{docId} {
+        allow get: if isValidId(userId) && docId == 'state' && isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && docId == 'state'
+          && isOwner(userId)
+          && isValidWorkspace(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && docId == 'state'
+          && isOwner(userId)
+          && isValidWorkspace(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'pantryItems',
+              'watchedItems',
+              'spendingHistory',
+              'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && docId == 'state' && isOwner(userId);
+      }
+    }
+
+    // 3. Shared Household Family Lists (non-enumerable, accessed by exact code)
+    match /familyLists/{code} {
+      allow get: if isValidFamilyCode(code) && isSignedIn();
+      allow list: if false;
+      allow create: if isValidFamilyCode(code)
+        && isSignedIn()
+        && isValidFamilyList(incoming(), code)
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidFamilyCode(code)
+        && isSignedIn()
+        && isValidFamilyList(incoming(), code)
+        && incoming().code == existing().code
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'budget',
+            'mode',
+            'needs',
+            'order',
+            'customItems',
+            'updatedAt'
+          ])) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'budget',
+            'mode',
+            'needs',
+            'order',
+            'customItems',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isValidFamilyCode(code) && isSignedIn() && existing().ownerUid == request.auth.uid;
+    }
+  }
+}

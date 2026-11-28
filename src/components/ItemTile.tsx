@@ -9,7 +9,7 @@ interface ItemTileProps {
   store?: ShopKey;
   image?: string;
   tileOverride?: TileDefinition;
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'card';
   className?: string;
 }
 
@@ -19,6 +19,7 @@ const SIZE_MAP = {
   md: 'h-14 w-14 rounded-2xl p-2',
   lg: 'h-16 w-16 rounded-2xl p-2',
   xl: 'h-20 w-20 rounded-2xl p-2.5',
+  card: 'w-full h-36 sm:h-40 lg:h-44 rounded-xl p-2',
 } as const;
 
 export function ItemTile({
@@ -51,6 +52,7 @@ export function ItemTile({
   }, [imageUrl]);
 
   const showPhoto = Boolean(imageUrl) && !imgFailed && !tileOverride;
+  const isCard = size === 'card';
 
   const handleImageError = () => {
     if (imageUrl) {
@@ -77,13 +79,17 @@ export function ItemTile({
       }
       className={`relative overflow-hidden shrink-0 inline-flex items-center justify-center ${
         showPhoto && imgLoaded
-          ? 'bg-white ring-1 ring-inset ring-zinc-200 dark:ring-zinc-700'
+          ? isCard
+            ? 'bg-white ring-1 ring-inset ring-zinc-100 dark:ring-zinc-800'
+            : 'bg-white ring-1 ring-inset ring-zinc-200 dark:ring-zinc-700'
           : 'bg-[var(--tile-bg)] dark:bg-[var(--tile-dark-bg)] ring-1 ring-inset ring-[var(--tile-ring)] dark:ring-white/10'
       } transition-transform duration-150 ${SIZE_MAP[size]} ${className}`}
     >
       <svg
         viewBox="0 0 64 64"
-        className={`h-full w-full overflow-visible transition-opacity duration-150 ${
+        className={`${
+          isCard ? 'h-20 w-20 sm:h-24 sm:w-24' : 'h-full w-full'
+        } overflow-visible transition-opacity duration-150 ${
           showPhoto && imgLoaded ? 'opacity-0' : 'opacity-100'
         }`}
         aria-hidden="true"
@@ -106,7 +112,9 @@ export function ItemTile({
             }
           }}
           onError={handleImageError}
-          className={`absolute inset-0 h-full w-full object-contain p-1 transition-opacity duration-200 ${
+          className={`absolute inset-0 h-full w-full object-contain ${
+            isCard ? 'p-2 sm:p-2.5' : 'p-1'
+          } transition-opacity duration-200 ${
             imgLoaded ? 'opacity-100' : 'opacity-0'
           }`}
         />

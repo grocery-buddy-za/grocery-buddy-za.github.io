@@ -1,0 +1,292 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile, loyalty card ownership, travel penalty threshold, and UI preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email address.",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name.",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Profile avatar URL.",
+          "maxLength": 512
+        },
+        "ownedCards": {
+          "type": "array",
+          "description": "Loyalty cards owned by the user (xtra, smart_shopper, wrewards, boxer)."
+        },
+        "costPerExtraStore": {
+          "type": "number",
+          "description": "Estimated travel/time cost in ZAR per additional supermarket stop (default 40)."
+        },
+        "activeListId": {
+          "type": "string",
+          "description": "ID of the user's currently selected saved shopping list.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "budget": {
+          "type": "number",
+          "description": "Active household grocery budget in ZAR."
+        },
+        "monthlyBudgetGoal": {
+          "type": "number",
+          "description": "Monthly grocery spend target in ZAR."
+        },
+        "language": {
+          "type": "string",
+          "description": "Preferred South African UI language code.",
+          "enum": ["en", "af", "zu", "xh", "nso", "tn", "st", "ts", "ss", "ve", "nr"]
+        },
+        "theme": {
+          "type": "string",
+          "description": "Preferred color scheme.",
+          "enum": ["light", "dark"]
+        },
+        "familyCode": {
+          "type": "string",
+          "description": "Optional active shared household list code.",
+          "maxLength": 24
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "ownedCards",
+        "costPerExtraStore",
+        "activeListId",
+        "budget",
+        "language",
+        "theme",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedShoppingList": {
+      "title": "SavedShoppingList",
+      "description": "A named shopping list synced across the user's devices.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "List identifier matching document ID.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the list owner.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable list name (e.g. Weekly Essentials, Month-End).",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "budget": {
+          "type": "number",
+          "description": "Budget target for this list in ZAR."
+        },
+        "mode": {
+          "type": "string",
+          "description": "Selected shop strategy or store key.",
+          "enum": ["mix", "checkers", "pnp", "shoprite", "woolworths", "boxer"]
+        },
+        "needs": {
+          "type": "array",
+          "description": "Parsed grocery list items and matched store picks."
+        },
+        "order": {
+          "type": "object",
+          "description": "Map of product IDs to selected quantities."
+        },
+        "checkedIds": {
+          "type": "array",
+          "description": "Product IDs ticked off in the trolley."
+        },
+        "customItems": {
+          "type": "array",
+          "description": "Manual non-catalogue items added to this list."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "name",
+        "budget",
+        "mode",
+        "needs",
+        "order",
+        "checkedIds",
+        "customItems",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Synced user pantry inventory, price watchlist alerts, and monthly spending logs.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the workspace owner.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "pantryItems": {
+          "type": "array",
+          "description": "Tracked household pantry, fridge, and freezer items."
+        },
+        "watchedItems": {
+          "type": "array",
+          "description": "Watched product queries and target prices."
+        },
+        "spendingHistory": {
+          "type": "array",
+          "description": "Logged grocery trip totals and savings."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "pantryItems",
+        "watchedItems",
+        "spendingHistory",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FamilyList": {
+      "title": "FamilyList",
+      "description": "Shared household grocery list accessible by exact share code.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Share code matching document ID (e.g. FAM-4A9C).",
+          "pattern": "^[A-Z0-9\\-]{4,16}$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the list creator.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name for the shared household list.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "budget": {
+          "type": "number",
+          "description": "Household list budget in ZAR."
+        },
+        "mode": {
+          "type": "string",
+          "description": "Selected shop strategy.",
+          "enum": ["mix", "checkers", "pnp", "shoprite", "woolworths", "boxer"]
+        },
+        "needs": {
+          "type": "array",
+          "description": "Parsed grocery list items."
+        },
+        "order": {
+          "type": "object",
+          "description": "Map of product IDs to quantities."
+        },
+        "customItems": {
+          "type": "array",
+          "description": "Manual non-catalogue items."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "code",
+        "ownerUid",
+        "name",
+        "budget",
+        "mode",
+        "needs",
+        "order",
+        "customItems",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only profile with PII (email, displayName, photoURL), owned loyalty cards, and split-store travel cost setting."
+    },
+    "/users/{userId}/lists/{listId}": {
+      "schema": { "$ref": "#/entities/SavedShoppingList" },
+      "description": "Saved shopping lists owned by the signed-in user and synced across devices."
+    },
+    "/users/{userId}/workspace/{docId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Synced pantry, price watchlist, and spend log document (docId = 'state')."
+    },
+    "/familyLists/{code}": {
+      "schema": { "$ref": "#/entities/FamilyList" },
+      "description": "Shared household grocery lists accessed strictly by exact share code."
+    }
+  }
+}
