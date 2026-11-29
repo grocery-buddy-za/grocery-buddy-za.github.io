@@ -21,6 +21,11 @@ import {PWAInstallButton} from './components/PWAInstallButton';
 import {SpecialsView} from './components/SpecialsView';
 import {SplashScreen} from './components/SplashScreen';
 import {TileGalleryView} from './components/TileGalleryView';
+import {
+  hasSeenCurrentWelcome,
+  markWelcomeSeen,
+  WelcomeModal,
+} from './components/WelcomeModal';
 import {getApiJson} from './lib/api';
 import {
   auth,
@@ -157,6 +162,7 @@ export default function App() {
     return null;
   });
   const [feedbackExpanded, setFeedbackExpanded] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [splashVisible, setSplashVisible] = useState<boolean>(() => {
     try {
@@ -184,12 +190,21 @@ export default function App() {
   const [quickSearchNonce, setQuickSearchNonce] = useState(0);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadedChunksRef = useRef<Set<CategoryKey>>(new Set());
+  const welcomeCheckedRef = useRef(false);
   const viewRef = useRef<AppView>(view);
   viewRef.current = view;
   const openProductIdRef = useRef<string | null>(openProductId);
   openProductIdRef.current = openProductId;
   const familySyncOpenRef = useRef<boolean>(familySyncOpen);
   familySyncOpenRef.current = familySyncOpen;
+
+  useEffect(() => {
+    if (splashVisible || welcomeCheckedRef.current) return;
+    welcomeCheckedRef.current = true;
+    if (legalTab === null && !hasSeenCurrentWelcome()) {
+      setWelcomeOpen(true);
+    }
+  }, [splashVisible, legalTab]);
 
   useEffect(() => {
     if (!splashVisible) return;
@@ -1131,11 +1146,29 @@ export default function App() {
     [pushViewHistory, view]
   );
 
+  const handleCloseWelcome = useCallback(() => {
+    markWelcomeSeen();
+    setWelcomeOpen(false);
+  }, []);
+
+  const handleStartBuddyFromWelcome = useCallback(() => {
+    markWelcomeSeen();
+    setWelcomeOpen(false);
+    if (viewRef.current !== 'buddy') {
+      pushViewHistory('buddy');
+    }
+    setView('buddy');
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  }, [pushViewHistory]);
+
   const openProduct = openProductId ? byId.get(openProductId) || null : null;
 
   useEffect(() => {
     const anyModalOpen =
-      openProduct !== null || familySyncOpen || legalTab !== null;
+      openProduct !== null ||
+      familySyncOpen ||
+      legalTab !== null ||
+      welcomeOpen;
     if (!anyModalOpen) return;
     const html = document.documentElement;
     const body = document.body;
@@ -1153,7 +1186,7 @@ export default function App() {
       html.style.overscrollBehavior = prevHtmlOverscroll;
       body.style.overscrollBehavior = prevBodyOverscroll;
     };
-  }, [openProduct, familySyncOpen, legalTab]);
+  }, [openProduct, familySyncOpen, legalTab, welcomeOpen]);
 
   const openProductInPantry = useMemo(() => {
     if (!openProduct) return false;
@@ -1642,6 +1675,14 @@ export default function App() {
             <span aria-hidden="true">·</span>
             <button
               type="button"
+              onClick={() => setWelcomeOpen(true)}
+              className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-medium text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 hover:underline whitespace-nowrap"
+            >
+              How it works
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
               onClick={handleOpenFamilySync}
               className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-medium text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 hover:underline whitespace-nowrap"
             >
@@ -1779,6 +1820,13 @@ export default function App() {
         }}
         catalogueCount={catalogue.length}
         lastUpdated={catalogueMeta?.updated}
+      />
+
+      {/* FIRST-VISIT WELCOME & GUIDE POP-UP */}
+      <WelcomeModal
+        open={welcomeOpen}
+        onClose={handleCloseWelcome}
+        onStartBuddy={handleStartBuddyFromWelcome}
       />
 
       {/* OFFLINE STATUS BANNER */}
