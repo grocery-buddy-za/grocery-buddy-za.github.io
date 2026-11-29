@@ -103,105 +103,127 @@ html.dark .gb-hero-card {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
 }
 
-@keyframes gb-dash-across {
+.gb-splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background-color: #FAF9F6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 300ms ease;
+}
+
+.gb-splash-overlay--fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gb-splash-circle {
+  width: 150px;
+  height: 150px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #FF8458, #FFAE4B);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+  animation: gb-splash-circle 3.5s forwards;
+}
+
+.gb-splash-bag {
+  width: 120px;
+  height: 120px;
+  display: block;
+  animation: gb-splash-bag-fade 3.5s ease-out forwards;
+}
+
+.gb-splash-handle {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: gb-splash-handle-draw 3.5s ease-out forwards;
+}
+
+.gb-splash-smile {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: gb-splash-smile-draw 3.5s ease-out forwards;
+}
+
+.gb-splash-title {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #FFFFFF;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  animation: gb-splash-title-in 3.5s ease-out forwards;
+}
+
+@keyframes gb-splash-circle {
   0% {
-    left: -116px;
+    transform: scale(0.2);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  20% {
+    transform: scale(1.07);
+    animation-timing-function: ease-out;
+  }
+  28% {
+    transform: scale(1);
+    animation-timing-function: linear;
+  }
+  70% {
+    transform: scale(1);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
   100% {
-    left: calc(100% + 16px);
+    transform: scale(9);
   }
 }
 
-@keyframes gb-runner-bob {
-  0%, 100% {
-    transform: translateY(0px);
+@keyframes gb-splash-handle-draw {
+  0%, 22% {
+    stroke-dashoffset: 1;
   }
-  50% {
-    transform: translateY(-2.5px);
-  }
-}
-
-@keyframes gb-leg-front {
-  0%, 100% {
-    transform: rotate(-28deg);
-  }
-  50% {
-    transform: rotate(28deg);
+  40%, 100% {
+    stroke-dashoffset: 0;
   }
 }
 
-@keyframes gb-leg-back {
-  0%, 100% {
-    transform: rotate(28deg);
+@keyframes gb-splash-smile-draw {
+  0%, 30.57% {
+    stroke-dashoffset: 1;
   }
-  50% {
-    transform: rotate(-28deg);
-  }
-}
-
-@keyframes gb-wheel-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
+  48.57%, 100% {
+    stroke-dashoffset: 0;
   }
 }
 
-@keyframes gb-road-scroll {
-  from {
-    transform: translateX(0);
+@keyframes gb-splash-bag-fade {
+  0%, 70% {
+    opacity: 1;
   }
-  to {
-    transform: translateX(-32px);
-  }
-}
-
-.gb-runner-carrier {
-  animation: gb-dash-across 8.5s linear infinite;
-}
-
-.gb-splash-runner {
-  animation: gb-dash-across 2.3s linear infinite;
-}
-
-@keyframes gb-splash-fill {
-  0% {
-    width: 12%;
-  }
-  100% {
-    width: 100%;
+  88%, 100% {
+    opacity: 0;
   }
 }
 
-.gb-splash-progress {
-  animation: gb-splash-fill 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.gb-runner-body {
-  animation: gb-runner-bob 0.38s ease-in-out infinite;
-}
-
-.gb-leg-front {
-  transform-box: fill-box;
-  transform-origin: 50% 8%;
-  animation: gb-leg-front 0.38s ease-in-out infinite;
-}
-
-.gb-leg-back {
-  transform-box: fill-box;
-  transform-origin: 50% 8%;
-  animation: gb-leg-back 0.38s ease-in-out infinite;
-}
-
-.gb-wheel {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: gb-wheel-spin 0.45s linear infinite;
-}
-
-.gb-road-dashes {
-  animation: gb-road-scroll 0.6s linear infinite;
+@keyframes gb-splash-title-in {
+  0%, 74% {
+    opacity: 0;
+  }
+  94%, 100% {
+    opacity: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -211,9 +233,24 @@ html.dark .gb-hero-card {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .gb-runner-carrier,
-  .gb-splash-runner {
-    left: calc(50% - 58px);
+  .gb-splash-overlay {
+    transition-duration: 300ms !important;
+  }
+  .gb-splash-circle {
     animation: none !important;
+    transform: scale(1) !important;
+  }
+  .gb-splash-bag {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+  .gb-splash-handle,
+  .gb-splash-smile {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+  .gb-splash-title {
+    animation: none !important;
+    opacity: 0 !important;
   }
 }

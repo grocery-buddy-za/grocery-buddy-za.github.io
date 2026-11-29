@@ -1,66 +1,44 @@
-import {RunningShopperSvg} from './RunningShopperTrack';
-
 interface SplashScreenProps {
   fading: boolean;
-  onDismiss: () => void;
 }
 
-export function SplashScreen({fading, onDismiss}: SplashScreenProps) {
+export function SplashScreen({fading}: SplashScreenProps) {
   return (
     <div
       role="status"
       aria-live="polite"
       aria-label="Loading Grocery Buddy ZA"
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-br from-orange-50 via-[#FAFAF8] to-amber-50 dark:from-[#18121B] dark:via-[#121016] dark:to-[#1D1310] px-6 transition-opacity duration-300 ${
-        fading ? 'opacity-0 pointer-events-none' : 'opacity-100'
-      }`}
+      className={`gb-splash-overlay${fading ? ' gb-splash-overlay--fading' : ''}`}
     >
-      <div className="w-full max-w-md flex flex-col items-center text-center">
-        <div className="flex items-center gap-3">
-          <img
-            src="/favicon.svg"
-            alt="Grocery Buddy ZA logo"
-            className="h-12 w-12 rounded-2xl shadow-md"
-          />
-          <div className="text-left">
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100">
-              Grocery Buddy ZA
-            </h1>
-            <p className="text-xs font-semibold text-orange-700 dark:text-orange-300">
-              Checkers · Pick n Pay · Shoprite · Woolworths
-            </p>
-          </div>
-        </div>
-
-        <div className="relative mt-8 h-20 w-full overflow-hidden rounded-2xl bg-white/90 dark:bg-zinc-900/75 shadow-sm">
-          <div className="gb-splash-runner absolute bottom-1.5 flex items-end">
-            <RunningShopperSvg className="h-16 w-auto" />
-          </div>
-
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0.5 h-0.5 overflow-hidden"
-          >
-            <div className="gb-road-dashes h-full w-[calc(100%+64px)] bg-[repeating-linear-gradient(to_right,#C2410C_0px,#C2410C_16px,transparent_16px,transparent_32px)] opacity-45" />
-          </div>
-        </div>
-
-        <div className="mt-5 w-full max-w-xs overflow-hidden rounded-full bg-orange-100 dark:bg-zinc-800 h-1.5">
-          <div className="gb-splash-progress h-full rounded-full bg-orange-700" />
-        </div>
-
-        <p className="mt-3 text-xs font-medium text-zinc-600 dark:text-zinc-400">
-          Fetching this week&apos;s South African specials &amp; setting up List Buddy...
-        </p>
-
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="mt-5 rounded-lg px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors"
+      <div className="gb-splash-circle">
+        <svg
+          viewBox="0 0 100 100"
+          width="120"
+          height="120"
+          className="gb-splash-bag"
+          aria-hidden="true"
         >
-          Skip intro
-        </button>
+          <path
+            className="gb-splash-handle"
+            pathLength={1}
+            d="M38 42V33a12 12 0 0 1 24 0v9"
+            fill="none"
+            stroke="#fff"
+            strokeWidth={6}
+          />
+          <rect x="22" y="40" width="56" height="42" rx="10" fill="#fff" />
+          <path
+            className="gb-splash-smile"
+            pathLength={1}
+            d="M40 62q10 9 20 0"
+            fill="none"
+            stroke="#FF8458"
+            strokeWidth={5}
+            strokeLinecap="round"
+          />
+        </svg>
       </div>
+      <span className="gb-splash-title">Grocery Buddy ZA</span>
     </div>
   );
 }

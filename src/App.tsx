@@ -91,7 +91,7 @@ import type {
 
 const VIEW_STORAGE_KEY = 'gb_za_active_view';
 const QUICK_QUERY_STORAGE_KEY = 'gb_za_quick_query';
-const SPLASH_SEEN_KEY = 'gb_za_splash_seen';
+const SPLASH_SEEN_KEY = 'splashSeen';
 
 function parseValidView(raw: string | null): AppView | null {
   if (
@@ -208,9 +208,13 @@ export default function App() {
 
   useEffect(() => {
     if (!splashVisible) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const minTimer = setTimeout(() => {
       setSplashFading(true);
-    }, 1500);
+    }, reduced ? 600 : 3500);
     return () => clearTimeout(minTimer);
   }, [splashVisible]);
 
@@ -218,7 +222,7 @@ export default function App() {
     if (!splashFading) return;
     const hideTimer = setTimeout(() => {
       setSplashVisible(false);
-    }, 320);
+    }, 300);
     return () => clearTimeout(hideTimer);
   }, [splashFading]);
 
@@ -1217,12 +1221,7 @@ export default function App() {
 
   return (
     <div className="gb-app-shell min-h-screen flex flex-col text-zinc-900 dark:text-zinc-100">
-      {splashVisible && (
-        <SplashScreen
-          fading={splashFading}
-          onDismiss={() => setSplashVisible(false)}
-        />
-      )}
+      {splashVisible && <SplashScreen fading={splashFading} />}
       {mapsQuotaExceeded && (
         <div className="bg-amber-50 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
