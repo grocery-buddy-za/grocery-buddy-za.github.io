@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   Bell,
   BellRing,
   Check,
@@ -9,7 +10,13 @@ import {
   X,
 } from 'lucide-react';
 import {motion} from 'motion/react';
-import {useEffect, useMemo} from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {CATEGORIES} from '../data/categories';
 import {
   formatZar,
@@ -63,6 +70,34 @@ export function ProductSheet({
   onAddToPantry,
   onSelectProduct,
 }: ProductSheetProps) {
+  const sheetScrollRef = useRef<HTMLDivElement | null>(null);
+  const expectedNextIdRef = useRef<string | null>(null);
+  const [navHistory, setNavHistory] = useState<Array<{id: string; name: string}>>(
+    []
+  );
+
+  useEffect(() => {
+    if (!product) {
+      expectedNextIdRef.current = null;
+      setNavHistory([]);
+      return;
+    }
+    if (
+      expectedNextIdRef.current &&
+      expectedNextIdRef.current !== product.id
+    ) {
+      setNavHistory([]);
+    }
+    expectedNextIdRef.current = null;
+  }, [product]);
+
+  useLayoutEffect(() => {
+    if (!product?.id) return;
+    if (sheetScrollRef.current) {
+      sheetScrollRef.current.scrollTop = 0;
+    }
+  }, [product?.id]);
+
   useEffect(() => {
     if (!product) return;
     const onKey = (e: KeyboardEvent) => {
@@ -120,6 +155,7 @@ export function ProductSheet({
       aria-labelledby="product-sheet-title"
     >
       <motion.div
+        ref={sheetScrollRef}
         initial={{opacity: 0, y: 20}}
         animate={{opacity: 1, y: 0}}
         exit={{opacity: 0, y: 20}}
@@ -127,6 +163,36 @@ export function ProductSheet({
         onClick={(e) => e.stopPropagation()}
         className="max-h-[90vh] w-full max-w-xl overflow-y-auto overscroll-contain touch-pan-y rounded-t-2xl sm:rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-2xl"
       >
+        {navHistory.length > 0 && (
+          <div className="mb-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                const prev = navHistory[navHistory.length - 1];
+                if (!prev) return;
+                expectedNextIdRef.current = prev.id;
+                setNavHistory((stack) => stack.slice(0, -1));
+                if (sheetScrollRef.current) {
+                  sheetScrollRef.current.scrollTop = 0;
+                }
+                onSelectProduct(prev.id);
+              }}
+              className="inline-flex min-h-[36px] max-w-full items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                Back to {navHistory[navHistory.length - 1].name}
+              </span>
+            </button>
+          </div>
+        )}
+
+        <motion.div
+          key={product.id}
+          initial={{opacity: 0.45, y: 8}}
+          animate={{opacity: 1, y: 0}}
+          transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
+        >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
             <ShopLogo store={product.store} size="sm" />
@@ -364,7 +430,17 @@ export function ProductSheet({
                 <button
                   key={rel.id}
                   type="button"
-                  onClick={() => onSelectProduct(rel.id)}
+                  onClick={() => {
+                    expectedNextIdRef.current = rel.id;
+                    setNavHistory((stack) => [
+                      ...stack,
+                      {id: product.id, name: product.name},
+                    ]);
+                    if (sheetScrollRef.current) {
+                      sheetScrollRef.current.scrollTop = 0;
+                    }
+                    onSelectProduct(rel.id);
+                  }}
                   className="flex items-center justify-between gap-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 p-2.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800/70 min-h-[56px] transition-colors"
                 >
                   <ItemTile
@@ -393,6 +469,7 @@ export function ProductSheet({
             </div>
           </div>
         )}
+        </motion.div>
       </motion.div>
     </div>
   );
