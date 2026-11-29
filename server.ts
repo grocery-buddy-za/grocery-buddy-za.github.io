@@ -2025,6 +2025,22 @@ Return the complete updated meal plan JSON and explain what changed in buddyRepl
     }
   });
 
+  app.get('/api/catalogue/download', async (_req, res) => {
+    const prodPath = path.resolve(__dirname, 'dist', 'catalogue.json');
+    const publicPath = path.resolve(__dirname, 'public', 'catalogue.json');
+    try {
+      await fs.access(publicPath);
+      return res.download(publicPath, 'catalogue.json');
+    } catch {
+      try {
+        await fs.access(prodPath);
+        return res.download(prodPath, 'catalogue.json');
+      } catch {
+        return res.status(404).json({error: 'catalogue.json not found.'});
+      }
+    }
+  });
+
   app.use('/api', (_req, res) => {
     res.status(404).json({error: 'API route not found.'});
   });
