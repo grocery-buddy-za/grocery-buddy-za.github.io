@@ -1,4 +1,5 @@
 import {
+  ArrowUpDown,
   Check,
   Minus,
   PackageCheck,
@@ -84,6 +85,7 @@ export function OrderView({
 }: OrderViewProps) {
   const [customName, setCustomName] = useState('');
   const [customPrice, setCustomPrice] = useState('');
+  const [sortByAisle, setSortByAisle] = useState(true);
 
   const checkedSet = useMemo(() => new Set(checkedIds), [checkedIds]);
   const monthSummary = useMemo(
@@ -106,8 +108,17 @@ export function OrderView({
         groups[item.store].push({item, qty});
       }
     }
+    if (sortByAisle) {
+      for (const key of Object.keys(groups) as ShopKey[]) {
+        groups[key].sort(
+          (a, b) =>
+            a.item.aisle.localeCompare(b.item.aisle) ||
+            a.item.name.localeCompare(b.item.name)
+        );
+      }
+    }
     return groups;
-  }, [order, byId]);
+  }, [order, byId, sortByAisle]);
 
   const totalOrderItems = useMemo(
     () =>
@@ -366,6 +377,19 @@ export function OrderView({
                 )}
                 <button
                   type="button"
+                  onClick={() => setSortByAisle((v) => !v)}
+                  aria-pressed={sortByAisle}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    sortByAisle
+                      ? 'border-orange-300 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300'
+                      : 'border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                  }`}
+                >
+                  <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{sortByAisle ? 'Sorted by aisle' : 'Sort by aisle'}</span>
+                </button>
+                <button
+                  type="button"
                   onClick={handleShare}
                   className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 whitespace-nowrap"
                 >
@@ -464,7 +488,10 @@ export function OrderView({
                               {item.name}
                             </p>
                             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
-                              <span>{formatZar(effEach)} each</span>
+                              <span className="font-medium text-orange-700 dark:text-orange-300">
+                                {item.aisle}
+                              </span>
+                              <span>· {formatZar(effEach)} each</span>
                               {item.unitDisplay && <span>· {item.unitDisplay}</span>}
                               {item.multiBuy && (
                                 <span className="font-medium text-emerald-700 dark:text-emerald-400">

@@ -104,6 +104,8 @@ export interface CompactIndexEntry {
   card?: LoyaltyCardKey | null;
   store: ShopKey;
   category: CategoryKey;
+  aisleKey?: string;
+  aisle?: string;
   eans?: string[];
   multiBuy?: MultiBuyRule | null;
   comboNote?: string;
@@ -156,6 +158,8 @@ export interface IndexedProduct {
   card: LoyaltyCardKey | null;
   store: ShopKey;
   category: CategoryKey;
+  aisleKey: string;
+  aisle: string;
   size: ParsedSize | null;
   combo: ComboInfo;
   multiBuy: MultiBuyRule | null;

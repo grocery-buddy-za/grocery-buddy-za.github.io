@@ -1476,6 +1476,10 @@ export function BuddyView({
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                         <ShopLogo store={item.store} size="sm" />
                         <span>for &ldquo;{n.need}&rdquo;</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-medium text-orange-700 dark:text-orange-300">
+                          {item.aisle}
+                        </span>
                         {item.unitDisplay && (
                           <>
                             <span aria-hidden="true">·</span>
@@ -1838,6 +1842,9 @@ export function BuddyView({
                                         {offerSavingText}
                                       </p>
                                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                                        <span className="font-medium text-orange-700 dark:text-orange-300">
+                                          {offer.aisle}
+                                        </span>
                                         {offer.unitDisplay && <span>{offer.unitDisplay}</span>}
                                         {hasCardDiscount && (
                                           <span>

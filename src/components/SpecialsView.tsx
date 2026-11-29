@@ -22,7 +22,9 @@ import {formatZar, getShopFreshness} from '../lib/format';
 import {t} from '../lib/i18n';
 import {
   ALL_LOYALTY_CARDS,
+  CATEGORY_AISLE_MAP,
   getEffectivePrice,
+  getGranularAislesForCategory,
   inferAisleForQuery,
   searchSingleItemComparison,
 } from '../lib/matcher';
@@ -305,6 +307,7 @@ const SPECIALS_SCROLL_KEY = 'gb_za_specials_scroll_y';
 interface SavedSpecialsFilters {
   searchQuery: string;
   selectedCategory: CategoryKey;
+  selectedAisle: string;
   selectedShop: 'all' | ShopKey;
   sortBy: SortOption;
   combosOnly: boolean;
@@ -315,6 +318,7 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
   const defaults: SavedSpecialsFilters = {
     searchQuery: '',
     selectedCategory: 'all',
+    selectedAisle: 'all',
     selectedShop: 'all',
     sortBy: 'p-asc',
     combosOnly: false,
@@ -342,6 +346,13 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
     return {
       searchQuery: typeof parsed.searchQuery === 'string' ? parsed.searchQuery : '',
       selectedCategory: validCat ? parsed.selectedCategory! : 'all',
+      selectedAisle:
+        validCat &&
+        parsed.selectedCategory !== 'all' &&
+        typeof parsed.selectedAisle === 'string' &&
+        parsed.selectedAisle.trim()
+          ? parsed.selectedAisle
+          : 'all',
       selectedShop: validShop ? parsed.selectedShop! : 'all',
       sortBy: validSort ? parsed.sortBy! : 'p-asc',
       combosOnly: Boolean(parsed.combosOnly),
@@ -375,6 +386,9 @@ export function SpecialsView({
   const [selectedCategory, setSelectedCategory] = useState<CategoryKey>(
     initialFilters.selectedCategory
   );
+  const [selectedAisle, setSelectedAisle] = useState<string>(
+    initialFilters.selectedAisle
+  );
   const [selectedShop, setSelectedShop] = useState<'all' | ShopKey>(
     initialFilters.selectedShop
   );
@@ -399,6 +413,7 @@ export function SpecialsView({
         JSON.stringify({
           searchQuery,
           selectedCategory,
+          selectedAisle,
           selectedShop,
           sortBy,
           combosOnly,
@@ -408,7 +423,15 @@ export function SpecialsView({
     } catch {
       // ignore storage quota
     }
-  }, [searchQuery, selectedCategory, selectedShop, sortBy, combosOnly, visibleLimit]);
+  }, [
+    searchQuery,
+    selectedCategory,
+    selectedAisle,
+    selectedShop,
+    sortBy,
+    combosOnly,
+    visibleLimit,
+  ]);
 
   useEffect(() => {
     let restored = false;
@@ -589,6 +612,43 @@ export function SpecialsView({
     );
   }, [inferredAisle]);
 
+  const granularAisleOptions = useMemo(() => {
+    if (selectedCategory === 'all') return [];
+    const q = searchQuery.trim().toLowerCase();
+    const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+    const counts = new Map<string, number>();
+
+    for (const item of catalogue) {
+      if (item.category !== selectedCategory) continue;
+      if (selectedShop !== 'all' && item.store !== selectedShop) continue;
+      if (combosOnly && !item.combo.isCombo) continue;
+      if (tokens.length > 0 && !tokens.every((t) => item.lowerName.includes(t))) {
+        continue;
+      }
+      counts.set(item.aisleKey, (counts.get(item.aisleKey) || 0) + 1);
+    }
+
+    const defined = getGranularAislesForCategory(selectedCategory);
+    const config = CATEGORY_AISLE_MAP[selectedCategory];
+    const options: Array<{key: string; label: string; count: number}> = [];
+
+    for (const sub of defined) {
+      const count = counts.get(sub.key) || 0;
+      if (count > 0) options.push({key: sub.key, label: sub.label, count});
+    }
+    if (config) {
+      const defCount = counts.get(config.defaultAisleKey) || 0;
+      if (defCount > 0) {
+        options.push({
+          key: config.defaultAisleKey,
+          label: `Other ${config.defaultAisleLabel}`,
+          count: defCount,
+        });
+      }
+    }
+    return options;
+  }, [catalogue, selectedCategory, selectedShop, combosOnly, searchQuery]);
+
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
@@ -596,6 +656,13 @@ export function SpecialsView({
     const filtered = catalogue.filter((item) => {
       if (selectedShop !== 'all' && item.store !== selectedShop) return false;
       if (selectedCategory !== 'all' && item.category !== selectedCategory) {
+        return false;
+      }
+      if (
+        selectedCategory !== 'all' &&
+        selectedAisle !== 'all' &&
+        item.aisleKey !== selectedAisle
+      ) {
         return false;
       }
       if (combosOnly && !item.combo.isCombo) return false;
@@ -616,7 +683,15 @@ export function SpecialsView({
       sorted.sort((a, b) => b.combo.saving - a.combo.saving || a.price - b.price);
     }
     return sorted;
-  }, [catalogue, searchQuery, selectedCategory, selectedShop, combosOnly, sortBy]);
+  }, [
+    catalogue,
+    searchQuery,
+    selectedCategory,
+    selectedAisle,
+    selectedShop,
+    combosOnly,
+    sortBy,
+  ]);
 
   useEffect(() => {
     if (!filterDidMountRef.current) {
@@ -624,7 +699,14 @@ export function SpecialsView({
       return;
     }
     setVisibleLimit(PAGE_SIZE);
-  }, [searchQuery, selectedCategory, selectedShop, combosOnly, sortBy]);
+  }, [
+    searchQuery,
+    selectedCategory,
+    selectedAisle,
+    selectedShop,
+    combosOnly,
+    sortBy,
+  ]);
 
   const visibleProducts = useMemo(
     () => filteredProducts.slice(0, visibleLimit),
@@ -1003,7 +1085,10 @@ export function SpecialsView({
             {selectedCategory !== 'all' && (
               <button
                 type="button"
-                onClick={() => setSelectedCategory('all')}
+                onClick={() => {
+                  setSelectedCategory('all');
+                  setSelectedAisle('all');
+                }}
                 className="text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline whitespace-nowrap"
               >
                 Show all aisles
@@ -1020,6 +1105,7 @@ export function SpecialsView({
                   type="button"
                   onClick={() => {
                     setSelectedCategory(cat.key);
+                    setSelectedAisle('all');
                     onSelectCategoryChunk?.(cat.key);
                   }}
                   aria-pressed={selected}
@@ -1053,6 +1139,51 @@ export function SpecialsView({
               );
             })}
           </div>
+
+          {selectedCategory !== 'all' && granularAisleOptions.length > 0 && (
+            <div className="mt-3 flex items-center gap-1.5 overflow-x-auto scrollbar-none border-t border-zinc-100 dark:border-zinc-800 pt-3">
+              <button
+                type="button"
+                onClick={() => setSelectedAisle('all')}
+                className={`min-h-[34px] shrink-0 rounded-lg px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  selectedAisle === 'all'
+                    ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                    : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+                }`}
+              >
+                All in{' '}
+                {CATEGORIES.find((c) => c.key === selectedCategory)?.shortLabel ||
+                  'aisle'}
+              </button>
+              {granularAisleOptions.map((sub) => (
+                <button
+                  key={sub.key}
+                  type="button"
+                  onClick={() =>
+                    setSelectedAisle((prev) =>
+                      prev === sub.key ? 'all' : sub.key
+                    )
+                  }
+                  className={`min-h-[34px] shrink-0 rounded-lg px-2.5 text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
+                    selectedAisle === sub.key
+                      ? 'bg-orange-700 text-white'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+                  }`}
+                >
+                  {sub.label}{' '}
+                  <span
+                    className={
+                      selectedAisle === sub.key
+                        ? 'text-orange-100'
+                        : 'text-zinc-500 dark:text-zinc-400'
+                    }
+                  >
+                    ({sub.count})
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -1074,6 +1205,7 @@ export function SpecialsView({
             onClick={() => {
               if (!inferredAisle) return;
               setSelectedCategory(inferredAisle);
+              setSelectedAisle('all');
               onSelectCategoryChunk?.(inferredAisle);
             }}
             className="font-semibold text-orange-700 dark:text-orange-300 hover:underline"
@@ -1097,6 +1229,7 @@ export function SpecialsView({
             onClick={() => {
               setSearchQuery('');
               setSelectedCategory('all');
+              setSelectedAisle('all');
               setSelectedShop('all');
               setCombosOnly(false);
             }}
@@ -1144,7 +1277,10 @@ export function SpecialsView({
                         </span>
                       )}
                     </div>
-                    <h3 className="mt-1.5 line-clamp-2 min-h-[2.35rem] text-xs sm:text-sm font-semibold leading-snug text-zinc-900 dark:text-zinc-100">
+                    <p className="mt-1 truncate text-[10px] sm:text-[11px] font-medium text-orange-700/90 dark:text-orange-300/90">
+                      {item.aisle}
+                    </p>
+                    <h3 className="mt-0.5 line-clamp-2 min-h-[2.35rem] text-xs sm:text-sm font-semibold leading-snug text-zinc-900 dark:text-zinc-100">
                       {item.name}
                     </h3>
                     {item.multiBuy ? (

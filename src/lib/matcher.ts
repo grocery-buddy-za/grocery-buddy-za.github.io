@@ -49,7 +49,588 @@ export function storeDefaultCard(store: ShopKey): LoyaltyCardKey | null {
   return null;
 }
 
-export function classifyProduct(name: string): CategoryKey {
+export interface GranularAisleRule {
+  key: string;
+  label: string;
+  regex: RegExp;
+}
+
+export interface CategoryAisleConfig {
+  defaultAisleKey: string;
+  defaultAisleLabel: string;
+  subAisles: GranularAisleRule[];
+}
+
+export interface ProductClassification {
+  category: CategoryKey;
+  aisleKey: string;
+  aisle: string;
+}
+
+export const CATEGORY_AISLE_MAP: Record<CategoryKey, CategoryAisleConfig> = {
+  all: {
+    defaultAisleKey: 'all',
+    defaultAisleLabel: 'All Aisles',
+    subAisles: [],
+  },
+  produce: {
+    defaultAisleKey: 'produce-general',
+    defaultAisleLabel: 'Fresh Fruit & Veg',
+    subAisles: [
+      {
+        key: 'produce-fruit',
+        label: 'Fresh Fruit',
+        regex:
+          /\b(apples?|bananas?|oranges?|naartjies?|mandarins?|grapes?|pears?|peaches?|plums?|nectarines?|apricots?|mangoes?|mango|pineapples?|watermelons?|melons?|pawpaws?|papayas?|avocados?|avos?|strawberr|blueberr|raspberr|blackberr|kiwis?|figs?|lemons?|limes?|grapefruit|fruit)\b/i,
+      },
+      {
+        key: 'produce-veg',
+        label: 'Vegetables & Salad',
+        regex:
+          /\b(potatoes?|sweet\s*potato|onions?|tomatoes?|carrots?|spinach|lettuce|cabbage|broccoli|cauliflower|cucumber|courgette|peppers?|mushrooms?|pumpkin|butternut|gem\s*squash|sweetcorn|garlic|beetroot|celery|green\s*beans|chillies|coriander|parsley|salad|veg|vegetables)\b/i,
+      },
+    ],
+  },
+  pantry: {
+    defaultAisleKey: 'pantry-cupboard',
+    defaultAisleLabel: 'Food Cupboard',
+    subAisles: [
+      {
+        key: 'pantry-staples',
+        label: 'Maize, Rice & Pasta',
+        regex:
+          /\b(maize|ace|iwisa|shibobo|itau|white\s*star|super\s*sun|nyala|pap|samp|rice|tastic|spekko|golden\s*delight|pasta|spaghetti|macaroni|penne|linguine|fusilli|tagliatelle|gnocchi|lasagne|noodles?|2\s*min|indomie|flour|mash\s*potato)\b/i,
+      },
+      {
+        key: 'pantry-oils-sauces',
+        label: 'Oils, Vinegars & Sauces',
+        regex:
+          /\b(oil|sunfoil|excella|b-?well|vinegar|balsamic|mayo|mayonnaise|nola|crosse|chutney|mrs\s*balls|sauce|ketchup|pesto|dressing|relish|bredie|bobotie)\b/i,
+      },
+      {
+        key: 'pantry-spices-soup',
+        label: 'Spices, Stocks & Soup',
+        regex:
+          /\b(spice|masala|robertson|raja|rajah|curry|aromat|knorr|knorrox|benny|royco|stock|soup|salt|cerebos|seasoning|peppercorns?)\b/i,
+      },
+      {
+        key: 'pantry-tinned',
+        label: 'Canned & Tinned Food',
+        regex:
+          /\b(beans|koo|chakalaka|all\s*gold|rhodes|gherkins?|pickled|miami|buffet|lentil|chickpea|syrup)\b/i,
+      },
+      {
+        key: 'pantry-cereal',
+        label: 'Cereals & Porridge',
+        regex:
+          /\b(oats|jungle|weet-?bix|corn\s*flakes|cornflakes|all-?bran|bran\s*flakes|otees|bokomo|kellogg|morvite|futurelife|nutrific|muesli|granola|porridge|mabel[ae]|king\s*korn|monati)\b/i,
+      },
+      {
+        key: 'pantry-baking-spreads',
+        label: 'Baking, Sugar & Spreads',
+        regex:
+          /\b(sugar|huletts|selati|illovo|sweetener|canderel|xylitol|erythritol|honey|jam|peanut\s*butter|black\s*cat|yum\s*yum|thokoman|marmite|bovril|yeast|premix|baking|gelatine|food\s*colouring|custard\s*powder|instant\s*dessert|panna\s*cotta|malva\s*pudding)\b/i,
+      },
+    ],
+  },
+  snacks: {
+    defaultAisleKey: 'snacks-treats',
+    defaultAisleLabel: 'Snacks & Treats',
+    subAisles: [
+      {
+        key: 'snacks-chocolate-sweets',
+        label: 'Chocolates & Sweets',
+        regex:
+          /\b(choc|chocolate|cadbury|dairy\s*milk|lunch\s*bar|tex|kit\s*kat|lindt|ferrero|bar[- ]?one|smarties|quality\s*street|celebrations|merci|toffifee|werther|sweets|candy|jelly|gummy|gums?|wine\s*gums?|beacon|maynards|gingerbon|rowntree|pastilles|turkish\s*delight|nougat|liquorice|drop\b|mints?|chewing\s*gum)\b/i,
+      },
+      {
+        key: 'snacks-chips',
+        label: 'Chips, Crisps & Popcorn',
+        regex:
+          /\b(chips?|crisps|simba|lay'?s|doritos|niknaks|fritos|pringles|stylos|popcorn|pretzel|crispy\s*rings)\b/i,
+      },
+      {
+        key: 'snacks-biscuits',
+        label: 'Biscuits & Crackers',
+        regex:
+          /\b(biscuits?|cookies?|wafers?|loacker|shortbread|bakers|tenn[ai]s|marie|oreo|romany|chelsea|de\s*vries|henro|cracker|provita|tuc)\b/i,
+      },
+      {
+        key: 'snacks-nuts',
+        label: 'Nuts & Dried Fruit',
+        regex:
+          /\b(nuts?|peanuts?|cashews?|almonds?|walnuts?|pistachio|macadamia|pecan|raisins?|dried\s*fruit)\b/i,
+      },
+    ],
+  },
+  meat: {
+    defaultAisleKey: 'meat-butchery',
+    defaultAisleLabel: 'Butchery & Seafood',
+    subAisles: [
+      {
+        key: 'meat-poultry',
+        label: 'Chicken & Poultry',
+        regex:
+          /\b(chicken|breast|thigh|wing|drumstick|leg\s*quarter|soup\s*pack|heads?\s*&\s*feet|liver|gizzard|sizzlers|flatties|duck|turkey)\b/i,
+      },
+      {
+        key: 'meat-wors',
+        label: 'Boerewors & Sausages',
+        regex: /\b(boerewors|boer\s*worse?|wors|braaiwors|bangers|sausage)\b/i,
+      },
+      {
+        key: 'meat-seafood',
+        label: 'Fish & Seafood',
+        regex:
+          /\b(fish|hake|haddock|salmon|trout|tuna|pilchard|lucky\s*star|sardine|prawns?|calamari|mussels?|seafood|swordfish)\b/i,
+      },
+      {
+        key: 'meat-red',
+        label: 'Beef, Lamb & Pork',
+        regex:
+          /\b(beef|steak|chuck|blade|short\s*rib|t-?bone|rump|fillet|mince|pork|chop|rib|lamb|mutton|venison|ostrich|burgers?|patty|patties|corned\s*(?:meat|beef)|cow\s*heels|luncheon|loaves)\b/i,
+      },
+    ],
+  },
+  deli: {
+    defaultAisleKey: 'deli-party',
+    defaultAisleLabel: 'Deli & Party',
+    subAisles: [
+      {
+        key: 'deli-biltong',
+        label: 'Biltong & Droëwors',
+        regex: /\b(biltong|dro[eë]wors|dorswors|drywors)\b/i,
+      },
+      {
+        key: 'deli-cold-meats',
+        label: 'Cold Meats & Bacon',
+        regex:
+          /\b(polony|viennas?|russians?|frankfurters?|salami|chorizo|pastrami|pepperoni|ham\b|gammon|bacon|rasher|eskort)\b/i,
+      },
+      {
+        key: 'deli-dips-platters',
+        label: 'Dips, Olives & Platters',
+        regex:
+          /\b(hummus|houmous|tzatziki|guacamole|dip|olives|antipasti|pate|paté|sushi|platter|rotisserie|salad|party)\b/i,
+      },
+    ],
+  },
+  bakery: {
+    defaultAisleKey: 'bakery-fresh',
+    defaultAisleLabel: 'Bakery',
+    subAisles: [
+      {
+        key: 'bakery-bread',
+        label: 'Bread, Rolls & Wraps',
+        regex:
+          /\b(bread|loaf|albany|sasko|blue\s*ribbon|sunbake|rolls?|buns?|bao|brioche|ciabatta|sourdough|focaccia|bagel|wraps?|pita|tortilla|roti|vetkoek)\b/i,
+      },
+      {
+        key: 'bakery-pastries',
+        label: 'Rusks, Croissants & Muffins',
+        regex:
+          /\b(rusks?|ouma|croissants?|muffins?|scones?|donut|doughnut|crumpet|waffle|snowballs?)\b/i,
+      },
+      {
+        key: 'bakery-cakes',
+        label: 'Cakes, Pies & Tarts',
+        regex:
+          /\b(cake|cheesecake|lamington|milk\s*tart|pie|quiche|tart|stollen|gingerbread)\b/i,
+      },
+    ],
+  },
+  dairy: {
+    defaultAisleKey: 'dairy-chilled',
+    defaultAisleLabel: 'Milk, Dairy & Eggs',
+    subAisles: [
+      {
+        key: 'dairy-eggs',
+        label: 'Eggs',
+        regex: /\beggs?\b/i,
+      },
+      {
+        key: 'dairy-milk',
+        label: 'Milk, Amasi & Cream',
+        regex:
+          /\b(milk|clover|parmalat|uht|full\s*cream|low\s*fat|skim|amasi|maas|cream)\b/i,
+      },
+      {
+        key: 'dairy-cheese',
+        label: 'Cheese',
+        regex:
+          /\b(cheese|cheddar|gouda|mozzarella|feta|cottage|halloumi|haloumi|brie|camembert|ricotta|parmesan|wensleydale)\b/i,
+      },
+      {
+        key: 'dairy-butter',
+        label: 'Butter & Margarine',
+        regex: /\b(butter|margarine|fat\s*spread|rama|stork|lurpak)\b/i,
+      },
+      {
+        key: 'dairy-yoghurt',
+        label: 'Yoghurt & Custard',
+        regex:
+          /\b(yoghurt|yogurt|dairy\s*(?:snack|blend)|danone|nutriday|custard|ultramel|ultra\s*mel)\b/i,
+      },
+    ],
+  },
+  frozen: {
+    defaultAisleKey: 'frozen-aisle',
+    defaultAisleLabel: 'Frozen Food',
+    subAisles: [
+      {
+        key: 'frozen-ice-cream',
+        label: 'Ice Cream & Lollies',
+        regex:
+          /\b(ice\s*cream|magnum|cornetto|king\s*cone|ola\b|country\s*fresh|dairymaid|gino\s*ginelli|sorbet|gelato|ice\s*loll|ice\s*pops?|fruti\s*flow)\b/i,
+      },
+      {
+        key: 'frozen-veg-chips',
+        label: 'Frozen Veg & Chips',
+        regex: /\b(mccain|nature'?s\s*garden|harvestime|veg|peas|corn|chips|ice\s*cubes)\b/i,
+      },
+      {
+        key: 'frozen-meals',
+        label: 'Pizza, Crumbed & Savoury',
+        regex:
+          /\b(pizza|dr\.?\s*oetker|fish\s*fingers|fish\s*cakes|pastry|samosas?|samoosas?|spring\s*rolls?|crumbed|strips|pops|nuggets?|plant-?based)\b/i,
+      },
+    ],
+  },
+  drinks: {
+    defaultAisleKey: 'drinks-cold',
+    defaultAisleLabel: 'Beverages',
+    subAisles: [
+      {
+        key: 'drinks-soda',
+        label: 'Soft Drinks & Mixers',
+        regex:
+          /\b(coca[- ]?cola|coke|fanta|sprite|stoney|ginger\s*beer|ginger\s*ale|creme?\s*soda|spar-?letta|iron\s*brew|pepsi|7up|mirinda|twist|soft\s*drink|tonic|schweppes|soda\s*water|fitch|non[- ]?alcoholic|alcohol[- ]?free|0[.,]0\s*%|corona\s*cero)\b/i,
+      },
+      {
+        key: 'drinks-juice',
+        label: 'Juice, Squash & Ice Tea',
+        regex:
+          /\b(juice|nectar|smoothie|ceres|liquifruit|rhodes|tropika|oros|brookes|wild\s*island|squash|concentrate|drink-?o-?pop|powdered\s*drink|appletiser|grapetiser|ice\s*tea|bos\b|kombucha|mageu|mague|dairy\s*blend)\b/i,
+      },
+      {
+        key: 'drinks-water',
+        label: 'Still & Sparkling Water',
+        regex: /\b(water|valpre|bona?qua|aquell?[eé]|sparkling)\b/i,
+      },
+      {
+        key: 'drinks-energy',
+        label: 'Energy & Sports Drinks',
+        regex:
+          /\b(energy|red\s*bull|monster|switch|score|reboost|dragon|power\s*play|powerade|energade)\b/i,
+      },
+    ],
+  },
+  hot: {
+    defaultAisleKey: 'hot-drinks',
+    defaultAisleLabel: 'Coffee, Tea & Hot Drinks',
+    subAisles: [
+      {
+        key: 'hot-coffee',
+        label: 'Coffee & Creamers',
+        regex:
+          /\b(coffee|nescaf[eé]|rico?ffy|jacobs|frisco|douwe|espresso|cappuccino|latte|creamer|cremora|ellis\s*brown)\b/i,
+      },
+      {
+        key: 'hot-tea',
+        label: 'Tea & Rooibos',
+        regex: /\b(tea|five\s*roses|joko|glen|rooibos|freshpak|laager|lipton)\b/i,
+      },
+      {
+        key: 'hot-cocoa',
+        label: 'Hot Chocolate & Malt',
+        regex: /\b(cocoa|hot\s*chocolate|milo|horlicks|ovaltine)\b/i,
+      },
+    ],
+  },
+  liquor: {
+    defaultAisleKey: 'liquor-store',
+    defaultAisleLabel: 'Liquor Store',
+    subAisles: [
+      {
+        key: 'liquor-beer-cider',
+        label: 'Beer, Cider & Coolers',
+        regex:
+          /\b(beer|lager|pilsener|draught|ipa|stout|milkstout|cider|savanna|hunters|flying\s*fish|brutal\s*fruit|spritzer|kix|breezer|castle|black\s*label|carling|heineken|stella|corona|amstel|windhoek|strongbow)\b/i,
+      },
+      {
+        key: 'liquor-wine',
+        label: 'Wine & Cap Classique',
+        regex:
+          /\b(wine|cuv[eé]e|cinsault|grenache|red\s*blend|steen|old\s*vines|sauvignon|cabernet|merlot|shiraz|syrah|pinotage|chenin|chardonnay|pinot|moscato|prosecco|champagne|mcc|cap\s*classique|krone|le\s*roux|pongr|graham\s*beck|drostdy|kanonkop|robertson|spier|boschendal|nederburg|four\s*cousins|namaqua|tassenberg|two\s*oceans|tall\s*horse|bernini|ice\s*tropez)\b/i,
+      },
+      {
+        key: 'liquor-spirits',
+        label: 'Spirits & Liqueurs',
+        regex:
+          /\b(gin|vodka|whisky|whiskey|rum|brandy|cognac|tequila|liqueur|klipdrift|richelieu|viceroy|kwv|olof|captain\s*morgan|bacardi|smirnoff|absolut|russian\s*bear|skyy|gordon|tanqueray|hendrick|jameson|johnnie|jack\s*daniel|glenfiddich|glenlivet|chivas|amarula|j[äa]germeister|aperol|campari)\b/i,
+      },
+    ],
+  },
+  baby: {
+    defaultAisleKey: 'baby-aisle',
+    defaultAisleLabel: 'Baby Care',
+    subAisles: [
+      {
+        key: 'baby-nappies',
+        label: 'Nappies & Wipes',
+        regex:
+          /\b(pampers|huggies|cuddle\s*dry|nappy|nappies|diapers?|baby\s*pants|tiny\s*tots|wipes)\b/i,
+      },
+      {
+        key: 'baby-feeding',
+        label: 'Formula & Baby Food',
+        regex:
+          /\b(purity|cerelac|nan\s*|nankid|nido|lactogen|infacare|s-?26|similac|kiddylicious|hey\s*baby|holle|baby\s*food|baby\s*snack|baby\s*cereal)\b/i,
+      },
+      {
+        key: 'baby-care',
+        label: 'Baby Bath, Gear & Skin',
+        regex:
+          /\b(baby\s*wash|baby\s*lotion|baby\s*oil|baby\s*powder|baby\s*shampoo|aveeno|himalaya|bum\s*cream|bepanthen|sudocrem|teething|dummy|pacifier|snuggle\s*time|snuggletime|little\s*me|burp\s*cloth|baby\s*bag)\b/i,
+      },
+    ],
+  },
+  health: {
+    defaultAisleKey: 'health-pharmacy',
+    defaultAisleLabel: 'Health & Wellness',
+    subAisles: [
+      {
+        key: 'health-meds',
+        label: 'Pain, Cold & Relief',
+        regex:
+          /\b(medirite|panado|disprin|nurofen|ibuprofen|paracetamol|sinulex|linctagon|calpol|benylin|vicks|compral|grand-?pa|allergex|allerway|gaviscon|eno|rennie|cough|lozenges|strepsils|lennon|deep\s*heat|transact)\b/i,
+      },
+      {
+        key: 'health-vitamins',
+        label: 'Vitamins & Supplements',
+        regex:
+          /\b(berocca|slow[- ]?mag|centrum|vitamin|multivitamin|probiotic|omega|supplement|whey|creatine|protein|usn|gloot|electrolytes?|rehidrat|bioplus|turbovite|antagolin|rychol|zoie\s*health)\b/i,
+      },
+      {
+        key: 'health-firstaid',
+        label: 'First Aid & Suncare',
+        regex:
+          /\b(savlon|dettol|plasters|elastoplast|bandage|antiseptic|zam-?buk|sunscreen|spf|everysun|condoms?|durex|lovers\+|mighty\s*patch)\b/i,
+      },
+    ],
+  },
+  personal: {
+    defaultAisleKey: 'personal-care',
+    defaultAisleLabel: 'Personal Care & Beauty',
+    subAisles: [
+      {
+        key: 'personal-hair',
+        label: 'Hair Care & Styling',
+        regex:
+          /\b(shampoo|conditioner|hair|pantene|inecto|dark\s*and\s*lovely|ors\b|setting\s*mousse|detangling|hairdryer|straightener|hot\s*comb|frula|aunt\s*jackie)\b/i,
+      },
+      {
+        key: 'personal-oral',
+        label: 'Oral Care',
+        regex:
+          /\b(toothpaste|colgate|aquafresh|sensodyne|oral[- ]?b|toothbrush|dental|curaprox|mouthwash|listerine)\b/i,
+      },
+      {
+        key: 'personal-deodorant',
+        label: 'Deodorants & Fragrances',
+        regex:
+          /\b(roll[- ]?on|deodorant|anti-?perspirant|body\s*spray|body\s*mist|perfume|eau\s*de|\bedp\b|\bedt\b|fragrance|rexona|shield|axe\b|old\s*spice|mitchum|brut\b|mood\s*|chanson)\b/i,
+      },
+      {
+        key: 'personal-skincare',
+        label: 'Bath, Skincare & Makeup',
+        regex:
+          /\b(body\s*wash|shower\s*gel|shower\s*cr[eè]me|foam\s*bath|bubble\s*bath|soap|hand\s*wash|handwash|lifebuoy|protex|lux\b|vinolia|satiskin|nivea|dove|vaseline|dawn|aqueous|lotion|moistur|face|facial|cleanser|serum|toner|mascara|lipstick|blush|highlighter|eyeshadow|lip\s*balm|lip\s*mask|cuticle|nail|skoon|elim)\b/i,
+      },
+      {
+        key: 'personal-shaving-sanitary',
+        label: 'Shaving & Sanitary',
+        regex:
+          /\b(sanitary|pads|pantyliner|tampons?|always|kotex|libresse|lil-?lets|razor|blades|schick|shave|shaving|gillette|hair\s*removal)\b/i,
+      },
+    ],
+  },
+  household: {
+    defaultAisleKey: 'household-cleaning',
+    defaultAisleLabel: 'Household & Cleaning',
+    subAisles: [
+      {
+        key: 'household-laundry',
+        label: 'Laundry & Stain Care',
+        regex:
+          /\b(omo|skip|surf|maq|ariel|sta[- ]?soft|comfort|softener|washing\s*powder|liquid\s*detergent|vanish|dr\.?\s*beckmann|stain\s*remover|laundry|clothes\s*horse)\b/i,
+      },
+      {
+        key: 'household-cleaners',
+        label: 'Dishwashing & Cleaners',
+        regex:
+          /\b(sunlight|dishwash|finish|fairy|handy\s*andy|vim\b|jik|bleach|domestos|harpic|mr\s*muscle|mr\.?\s*min|pine\s*gel|floor\s*polish|cleaner|glade|airwick|air\s*freshener|room\s*spray)\b/i,
+      },
+      {
+        key: 'household-paper-wrap',
+        label: 'Toilet Paper, Foil & Bags',
+        regex:
+          /\b(toilet|bathroom\s*tissue|twinsaver|baby\s*soft|dinu|snow\s*soft|tissue|paper\s*towel|roller\s*towel|serviette|foil|cling\s*wrap|glad\b|bin\s*bag|refuse)\b/i,
+      },
+      {
+        key: 'household-pest-utility',
+        label: 'Pest Control & Batteries',
+        regex:
+          /\b(doom|raid|mortein|peaceful\s*sleep|insect|cockroach|dyroach|candles?|match|batter|duracell|energizer|bulb|sponge|scourer|mop|broom)\b/i,
+      },
+    ],
+  },
+  pet: {
+    defaultAisleKey: 'pet-care',
+    defaultAisleLabel: 'Pet Care',
+    subAisles: [
+      {
+        key: 'pet-dog',
+        label: 'Dog Food & Care',
+        regex:
+          /\b(dog|puppy|bobtail|montego|husky|pedigree|alpo|jock|optiwoof|dogmor)\b/i,
+      },
+      {
+        key: 'pet-cat',
+        label: 'Cat Food & Litter',
+        regex:
+          /\b(cat|kitten|kitty|whiskas|felix|pamper|friskies|dreamies|cat\s*litter)\b/i,
+      },
+      {
+        key: 'pet-small',
+        label: 'Birds, Fish & Small Pets',
+        regex: /\b(bird|rabbit|aquarium|pellets|seed)\b/i,
+      },
+    ],
+  },
+  appliances: {
+    defaultAisleKey: 'appliances-home',
+    defaultAisleLabel: 'Home & Appliances',
+    subAisles: [
+      {
+        key: 'appliances-kitchen',
+        label: 'Kitchen Appliances',
+        regex:
+          /\b(air\s*fryer|airfryer|microwave|defy|kelvinator|russell\s*hobbs|philips|kenwood|nutribullet|soda\s*stream|fridge|freezer|washing\s*machine|tumble\s*dryer|oven|stove|kettle|toaster|blender|mixer|pressure\s*cooker|ice\s*maker)\b/i,
+      },
+      {
+        key: 'appliances-cookware',
+        label: 'Cookware, Mugs & Dining',
+        regex:
+          /\b(pot\s*set|cookware|bakeware|pan\b|casserole|roaster|dinner|plate|crockery|glassware|bowl|mugs?|knife|knives|spoon|ladle|spatula|masher|skimmer|measuring|trivet|jar|foodsavers|tumbler|flask|bottle)\b/i,
+      },
+      {
+        key: 'appliances-home-linen',
+        label: 'Towels, Bedding & Home',
+        regex:
+          /\b(comforter|duvet|pillow|blanket|cushion|towel|bath\s*sheet|face\s*cloth|iron\b|vacuum|fan\b|christmas)\b/i,
+      },
+    ],
+  },
+  devices: {
+    defaultAisleKey: 'devices-tech',
+    defaultAisleLabel: 'Electronics & Office',
+    subAisles: [
+      {
+        key: 'devices-tv-audio',
+        label: 'TVs, Audio & Gaming',
+        regex:
+          /\b(tv|qled|uhd|oled|hisense|samsung|lg\b|tcl|jvc|skyworth|sinotec|telefunken|sansui|soundbar|speaker|earbuds|headphones|playstation)\b/i,
+      },
+      {
+        key: 'devices-mobile-power',
+        label: 'Phones, Tablets & Power',
+        regex:
+          /\b(honor|mobicel|itel|huawei|xiaomi|redmi|nokia|vivo|oppo|iphone|galaxy|smartphone|tablet|laptop|router|wi-?fi|lte|vodacom|telkom|mtn|sim|power\s*bank|powerbank|adaptor|charger|camera)\b/i,
+      },
+      {
+        key: 'devices-stationery',
+        label: 'Paper & Stationery',
+        regex:
+          /\b(rotatrim|a4|copy\s*paper|photocopy|folder|glue|staedtler|bostik|marker|tape|stationery)\b/i,
+      },
+    ],
+  },
+  outdoor: {
+    defaultAisleKey: 'outdoor-diy',
+    defaultAisleLabel: 'Outdoor & DIY',
+    subAisles: [
+      {
+        key: 'outdoor-braai',
+        label: 'Braai & Charcoal',
+        regex:
+          /\b(braai|charcoal|briquettes|triquettes|firelighter|ignite|weber|lk'?s)\b/i,
+      },
+      {
+        key: 'outdoor-garden-pool',
+        label: 'Camping, Garden & Pool',
+        regex:
+          /\b(gazebo|camping|cooler|chair|hose|lawnmower|trimmer|pool|chlorine|hth|blu52|luggage|suitcase|motor\s*oil)\b/i,
+      },
+    ],
+  },
+  toys: {
+    defaultAisleKey: 'toys-games',
+    defaultAisleLabel: 'Toys & Games',
+    subAisles: [
+      {
+        key: 'toys-dolls-playsets',
+        label: 'Dolls, Plush & Playsets',
+        regex: /\b(doll|barbie|lego|plush|nerf|hot\s*wheels|playset|rattle)\b/i,
+      },
+      {
+        key: 'toys-games-rc',
+        label: 'Board Games & RC Toys',
+        regex: /\b(board\s*game|rummikub|jenga|play-?doh|remote\s*control|drone)\b/i,
+      },
+    ],
+  },
+  other: {
+    defaultAisleKey: 'other-general',
+    defaultAisleLabel: 'General Specials',
+    subAisles: [],
+  },
+};
+
+export function getAisleForCategory(
+  name: string,
+  category: CategoryKey
+): {aisleKey: string; aisle: string} {
+  const config = CATEGORY_AISLE_MAP[category] || CATEGORY_AISLE_MAP.other;
+  for (const sub of config.subAisles) {
+    if (sub.regex.test(name)) {
+      return {aisleKey: sub.key, aisle: sub.label};
+    }
+  }
+  return {
+    aisleKey: config.defaultAisleKey,
+    aisle: config.defaultAisleLabel,
+  };
+}
+
+export function getGranularAislesForCategory(
+  category: CategoryKey
+): Array<{key: string; label: string}> {
+  const config = CATEGORY_AISLE_MAP[category];
+  if (!config || config.subAisles.length === 0) return [];
+  return config.subAisles.map((s) => ({key: s.key, label: s.label}));
+}
+
+export function classifyProduct(name: string): CategoryKey;
+export function classifyProduct(
+  name: string,
+  options: {includeAisle: true}
+): ProductClassification;
+export function classifyProduct(
+  name: string,
+  options?: {includeAisle?: boolean}
+): CategoryKey | ProductClassification {
+  let detected: CategoryKey = 'other';
   for (const key of CLASSIFICATION_ORDER) {
     if (key === 'liquor') {
       if (NON_LIQUOR_CONTEXT_RE.test(name)) continue;
@@ -58,9 +639,22 @@ export function classifyProduct(name: string): CategoryKey {
       }
     }
     const def = CATEGORIES.find((c) => c.key === key);
-    if (def?.regex && def.regex.test(name)) return key;
+    if (def?.regex && def.regex.test(name)) {
+      detected = key;
+      break;
+    }
   }
-  return 'other';
+
+  if (options?.includeAisle) {
+    const {aisleKey, aisle} = getAisleForCategory(name, detected);
+    return {
+      category: detected,
+      aisleKey,
+      aisle,
+    };
+  }
+
+  return detected;
 }
 
 export function normalizeProductKey(name: string): string {
@@ -415,6 +1009,7 @@ export function indexCatalogue(
         packCount
       );
       const unitDisplay = unitPrice?.display || '';
+      const classified = classifyProduct(item.name, {includeAisle: true});
       products.push({
         id: `${shop.key}-${idx}`,
         name: item.name,
@@ -424,7 +1019,9 @@ export function indexCatalogue(
         cardPrice,
         card,
         store: shop.key,
-        category: classifyProduct(item.name),
+        category: classified.category,
+        aisleKey: classified.aisleKey,
+        aisle: classified.aisle,
         size,
         combo,
         multiBuy,
@@ -480,6 +1077,14 @@ function hydrateCompactEntry(entry: CompactIndexEntry): IndexedProduct {
     multiBuy,
     packCount
   );
+  const classified = classifyProduct(entry.name, {includeAisle: true});
+  const resolvedCategory =
+    classified.category !== 'other' ? classified.category : entry.category;
+  const resolvedAisle =
+    classified.category === resolvedCategory
+      ? {aisleKey: classified.aisleKey, aisle: classified.aisle}
+      : getAisleForCategory(entry.name, resolvedCategory);
+
   return {
     id: entry.id,
     name: entry.name,
@@ -489,7 +1094,9 @@ function hydrateCompactEntry(entry: CompactIndexEntry): IndexedProduct {
     cardPrice,
     card,
     store: entry.store,
-    category: entry.category,
+    category: resolvedCategory,
+    aisleKey: entry.aisleKey || resolvedAisle.aisleKey,
+    aisle: entry.aisle || resolvedAisle.aisle,
     size,
     combo,
     multiBuy,
@@ -536,6 +1143,8 @@ export function mergeCategoryChunk(
     if (!rich) return item;
     return {
       ...item,
+      aisleKey: rich.aisleKey || item.aisleKey,
+      aisle: rich.aisle || item.aisle,
       image: rich.image || item.image,
       url: rich.url || item.url,
       multiBuy: rich.multiBuy ?? item.multiBuy,

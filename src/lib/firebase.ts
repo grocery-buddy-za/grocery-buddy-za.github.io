@@ -31,7 +31,25 @@ import type {
   SavedList,
 } from '../types/grocery';
 
-export const app = initializeApp(firebaseConfig);
+const CUSTOM_AUTH_HOSTS = new Set([
+  'www.grocerybuddyza.co.za',
+  'grocerybuddyza.co.za',
+]);
+
+export function resolveAuthDomain(): string {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    if (CUSTOM_AUTH_HOSTS.has(host)) {
+      return host;
+    }
+  }
+  return firebaseConfig.authDomain;
+}
+
+export const app = initializeApp({
+  ...firebaseConfig,
+  authDomain: resolveAuthDomain(),
+});
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 

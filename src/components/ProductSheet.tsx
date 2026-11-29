@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {motion} from 'motion/react';
 import {useEffect, useMemo} from 'react';
+import {CATEGORIES} from '../data/categories';
 import {
   formatZar,
   getShopFreshness,
@@ -87,6 +88,8 @@ export function ProductSheet({
   const loyalty = getStoreLoyaltyProgram(product.store);
   const fresh = getShopFreshness(shopMeta);
   const inOrder = orderQty > 0;
+  const categoryLabel =
+    CATEGORIES.find((c) => c.key === product.category)?.label || 'Specials';
 
   // Build crisp SVG polyline points for price history sparkline
   const sparkline = (() => {
@@ -160,6 +163,13 @@ export function ProductSheet({
             >
               {product.name}
             </h2>
+            <p className="mt-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              <span>{categoryLabel}</span>
+              <span aria-hidden="true"> · </span>
+              <span className="font-semibold text-orange-700 dark:text-orange-300">
+                {product.aisle}
+              </span>
+            </p>
             <div className="mt-1.5 flex flex-wrap items-baseline gap-2.5 tabular-nums">
               <span className="font-mono text-2xl font-bold text-zinc-900 dark:text-zinc-100">
                 {formatZar(getEffectivePrice(product, ownedCards))}
@@ -368,8 +378,11 @@ export function ProductSheet({
                     <p className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
                       {rel.name}
                     </p>
-                    <div className="mt-1 flex items-center gap-2">
+                    <div className="mt-1 flex items-center gap-2 min-w-0">
                       <ShopLogo store={rel.store} size="sm" />
+                      <span className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
+                        {rel.aisle}
+                      </span>
                     </div>
                   </div>
                   <span className="font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums shrink-0">
