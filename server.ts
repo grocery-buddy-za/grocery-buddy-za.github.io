@@ -4,6 +4,7 @@ import path from 'path';
 import {fileURLToPath} from 'url';
 import dotenv from 'dotenv';
 import {GoogleGenAI, Type} from '@google/genai';
+import {createProxyMiddleware} from 'http-proxy-middleware';
 
 dotenv.config();
 
@@ -1579,6 +1580,17 @@ async function startServer() {
   const app = express();
   app.set('trust proxy', 1); // Render sits behind a proxy; needed for correct client IPs
 
+  app.use(
+    createProxyMiddleware({
+      target: 'https://gen-lang-client-0582290167.firebaseapp.com',
+      changeOrigin: true,
+      pathFilter: (pathname) =>
+        pathname === '/__/auth' ||
+        pathname.startsWith('/__/auth/') ||
+        pathname === '/__/firebase/init.json',
+    })
+  );
+
   // Allowed browser origins. Set ALLOWED_ORIGINS="https://your-site.com,https://you.github.io"
   const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
     .split(',')
@@ -2024,7 +2036,12 @@ Return the complete updated meal plan JSON and explain what changed in buddyRepl
       server: {middlewareMode: true, hmr: false, ws: false},
       appType: 'spa',
     });
-    app.use(vite.middlewares);
+    app.use((req, res, next) => {
+      if (req.path.startsWith('/__/')) {
+        return res.sendStatus(404);
+      }
+      return vite.middlewares(req, res, next);
+    });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(
@@ -2039,8 +2056,11 @@ Return the complete updated meal plan JSON and explain what changed in buddyRepl
         },
       })
     );
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/__/')) {
+        return next();
+      }
+      return res.sendFile(path.join(distDir, 'index.html'));
     });
   }
 

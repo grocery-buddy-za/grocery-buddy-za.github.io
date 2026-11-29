@@ -267,7 +267,7 @@ service cloud.firestore {
 
       // User's Saved Shopping Lists
       match /lists/{listId} {
-        allow get: if isValidId(userId) && isValidId(listId) && isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow get: if isValidId(userId) && isValidId(listId) && isOwner(userId) && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerUid == request.auth.uid;
         allow create: if isValidId(userId)
           && isValidId(listId)
@@ -295,12 +295,12 @@ service cloud.firestore {
               'updatedAt'
             ])
           );
-        allow delete: if isValidId(userId) && isValidId(listId) && isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow delete: if isValidId(userId) && isValidId(listId) && isOwner(userId) && (resource == null || existing().ownerUid == request.auth.uid);
       }
 
       // User's Synced Workspace (Pantry, Watchlist, Spend Log)
       match /workspace/{docId} {
-        allow get: if isValidId(userId) && docId == 'state' && isOwner(userId) && existing().ownerUid == request.auth.uid;
+        allow get: if isValidId(userId) && docId == 'state' && isOwner(userId) && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if false;
         allow create: if isValidId(userId)
           && docId == 'state'
