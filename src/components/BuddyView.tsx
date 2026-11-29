@@ -110,28 +110,28 @@ const LOYALTY_CARDS: Array<{
     label: 'Xtra Savings',
     storeHint: 'Checkers & Shoprite',
     activeClass:
-      'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300',
+      'bg-teal-100/80 dark:bg-teal-950/50 text-teal-800 dark:text-teal-300',
   },
   {
     key: 'smart_shopper',
     label: 'Smart Shopper',
     storeHint: 'Pick n Pay',
     activeClass:
-      'border-blue-600 bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300',
+      'bg-blue-100/80 dark:bg-blue-950/50 text-blue-800 dark:text-blue-300',
   },
   {
     key: 'wrewards',
     label: 'WRewards',
     storeHint: 'Woolworths',
     activeClass:
-      'border-zinc-700 bg-zinc-200/80 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100',
+      'bg-zinc-200/90 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100',
   },
   {
     key: 'boxer',
     label: 'Boxer Specials',
     storeHint: 'Boxer',
     activeClass:
-      'border-rose-600 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300',
+      'bg-rose-100/80 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300',
   },
 ];
 
@@ -364,47 +364,47 @@ export function BuddyView({
       {/* Attention-Grabbing Budget & Deal Finder Hero */}
       <section
         aria-labelledby="budget-hero-title"
-        className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 dark:bg-zinc-950 text-white p-4 sm:p-6 shadow-sm"
+        className="gb-hero-card relative overflow-hidden rounded-2xl bg-white dark:bg-zinc-900 p-4 sm:p-6 text-zinc-900 dark:text-zinc-100 shadow-[0_2px_14px_rgba(15,23,42,0.06)] dark:shadow-none"
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-orange-600 via-amber-500 to-emerald-500"
+          className="gb-hero-stripe pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-orange-600 via-amber-500 to-emerald-500"
         />
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6 lg:items-center">
           {/* Step 1: Set Budget */}
           <div className="lg:col-span-7 space-y-3 sm:space-y-4">
             <div>
-              <p className="text-[11px] sm:text-xs font-medium text-orange-300">
+              <p className="text-[11px] sm:text-xs font-semibold text-[#005AA9] dark:text-sky-300">
                 {catalogue.length.toLocaleString('en-ZA')} SA specials live ·
                 Checkers · Pick n Pay · Shoprite · Woolworths · Boxer (limited items)
               </p>
               <h1
                 id="budget-hero-title"
-                className="mt-1 font-display text-lg sm:text-2xl font-bold tracking-tight text-white text-balance"
+                className="mt-1 font-display text-lg sm:text-2xl font-bold tracking-tight text-balance text-zinc-900 dark:text-white"
               >
                 How much is your grocery budget?
               </h1>
-              <p className="mt-1 text-xs sm:text-sm text-zinc-300 max-w-xl">
+              <p className="mt-1 text-xs sm:text-sm max-w-xl text-zinc-600 dark:text-zinc-300">
                 Set your Rand limit and list to see which supermarket stretches
                 your money furthest.
               </p>
             </div>
 
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-3 sm:p-4">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/70 px-3.5 py-3 sm:p-4">
               <div className="min-w-0">
                 <label
                   htmlFor="hero-budget-input"
-                  className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300"
                 >
                   <Wallet
-                    className="h-3.5 w-3.5 text-orange-400 shrink-0"
+                    className="h-3.5 w-3.5 shrink-0 text-orange-600 dark:text-orange-400"
                     aria-hidden="true"
                   />
                   <span className="truncate">{t(language, 'budget_title')}</span>
                 </label>
-                <div className="mt-1.5 inline-flex items-center gap-1 rounded-lg bg-zinc-900/90 px-2.5 py-1 ring-1 ring-zinc-700/80 focus-within:ring-orange-500">
-                  <span className="font-mono text-2xl sm:text-3xl font-bold text-orange-400 select-none">
+                <div className="mt-1.5 inline-flex items-center gap-1 rounded-lg bg-white dark:bg-zinc-900 px-2.5 py-1 shadow-[0_1px_4px_rgba(15,23,42,0.06)] dark:shadow-none focus-within:ring-2 focus-within:ring-orange-600">
+                  <span className="font-mono text-2xl sm:text-3xl font-bold select-none text-orange-600 dark:text-orange-400">
                     R
                   </span>
                   <input
@@ -418,21 +418,23 @@ export function BuddyView({
                     onChange={(e) =>
                       onBudgetChange(Math.max(0, Number(e.target.value) || 0))
                     }
-                    className="w-20 sm:w-28 border-0 bg-transparent p-0 font-mono text-2xl sm:text-3xl font-bold text-white focus:outline-none focus:ring-0 tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    className="w-20 sm:w-28 border-0 bg-transparent p-0 font-mono text-2xl sm:text-3xl font-bold focus:outline-none focus:ring-0 tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none text-zinc-900 dark:text-white"
                   />
                 </div>
               </div>
 
               <div className="shrink-0 text-right tabular-nums">
-                <p className="text-[11px] sm:text-xs text-zinc-400">
+                <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400">
                   {t(language, 'order_total')}
                 </p>
-                <p className="mt-0.5 font-mono text-lg sm:text-xl font-bold text-white">
+                <p className="mt-0.5 font-mono text-lg sm:text-xl font-bold text-zinc-900 dark:text-white">
                   {formatZar(spent)}
                 </p>
                 <p
                   className={`text-[11px] sm:text-xs font-semibold ${
-                    overBudget ? 'text-amber-400' : 'text-emerald-400'
+                    overBudget
+                      ? 'text-amber-700 dark:text-amber-400'
+                      : 'text-emerald-700 dark:text-emerald-400'
                   }`}
                 >
                   {overBudget
@@ -453,7 +455,7 @@ export function BuddyView({
                     className={`min-h-[42px] rounded-xl px-2.5 py-2 text-xs font-semibold tabular-nums transition-colors whitespace-nowrap text-center ${
                       active
                         ? 'bg-orange-600 text-white shadow-xs'
-                        : 'border border-zinc-700 bg-zinc-800/80 text-zinc-200 hover:border-orange-500 hover:text-white'
+                        : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
                     }`}
                   >
                     {tier.tag} · {tier.label}
@@ -464,17 +466,17 @@ export function BuddyView({
 
             <div>
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-medium tabular-nums">
-                <span className="text-zinc-400">
+                <span className="text-zinc-600 dark:text-zinc-400">
                   {pct}% {t(language, 'allocated')}
                 </span>
                 {comparison.rows.length > 1 && bestSingleShop && (
-                  <span className="font-semibold text-emerald-400">
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                     Cheapest: {bestSingleShop.label} (
                     {formatZar(bestSingleShop.total)})
                   </span>
                 )}
               </div>
-              <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+              <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
                     overBudget ? 'bg-amber-500' : 'bg-emerald-500'
@@ -486,15 +488,15 @@ export function BuddyView({
           </div>
 
           {/* Step 2: Tell Us What You Need / R500 Quick Stretch */}
-          <div className="lg:col-span-5 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3.5 sm:p-5 space-y-3">
+          <div className="lg:col-span-5 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 p-3.5 sm:p-5 space-y-3">
             <div>
-              <p className="text-xs font-semibold text-orange-300">
+              <p className="text-xs font-semibold text-orange-600 dark:text-orange-300">
                 Quick budget check
               </p>
-              <h2 className="mt-0.5 text-base font-bold text-white">
+              <h2 className="mt-0.5 text-base font-bold text-zinc-900 dark:text-white">
                 Tell us what you need
               </h2>
-              <p className="mt-1 text-xs text-zinc-300">
+              <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-300">
                 Living on R500 for the month or shopping for a family? Load our
                 13-item monthly essentials or type your items below.
               </p>
@@ -504,7 +506,7 @@ export function BuddyView({
               <button
                 type="button"
                 onClick={handleLoadR500Month}
-                className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl bg-orange-600 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-orange-500 transition-colors"
+                className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl bg-orange-600 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-orange-700 transition-colors shadow-xs"
               >
                 <span>Try R500 Month Essentials</span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -518,35 +520,41 @@ export function BuddyView({
                       .getElementById('list-composer-input')
                       ?.focus()
                   }
-                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/80 px-2.5 text-xs font-semibold text-zinc-100 hover:border-orange-500 transition-colors whitespace-nowrap"
+                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-zinc-800 px-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 shadow-[0_1px_4px_rgba(15,23,42,0.06)] dark:shadow-none hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors whitespace-nowrap"
                 >
-                  <ListChecks className="h-3.5 w-3.5 text-orange-400 shrink-0" aria-hidden="true" />
+                  <ListChecks
+                    className="h-3.5 w-3.5 shrink-0 text-orange-600 dark:text-orange-300"
+                    aria-hidden="true"
+                  />
                   <span>Type my items</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('specials')}
-                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/80 px-2.5 text-xs font-semibold text-zinc-100 hover:border-orange-500 transition-colors whitespace-nowrap"
+                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-zinc-800 px-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 shadow-[0_1px_4px_rgba(15,23,42,0.06)] dark:shadow-none hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors whitespace-nowrap"
                 >
-                  <Search className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                  <Search
+                    className="h-3.5 w-3.5 shrink-0 text-[#005AA9] dark:text-sky-300"
+                    aria-hidden="true"
+                  />
                   <span>Browse specials</span>
                 </button>
               </div>
             </div>
 
             {bestSingleShop && comparison.rows.length > 1 && (
-              <div className="rounded-lg border border-emerald-800/60 bg-emerald-950/40 px-3 py-2 text-xs">
-                <p className="font-semibold text-emerald-300 tabular-nums">
+              <div className="rounded-lg bg-[#EEF5FC] dark:bg-sky-950/40 px-3 py-2 text-xs">
+                <p className="font-semibold tabular-nums text-[#004B93] dark:text-sky-300">
                   {bestSingleShop.label} is cheapest right now at{' '}
                   {formatZar(bestSingleShop.total)}
                 </p>
-                <p className="mt-0.5 text-[11px] text-zinc-400">
+                <p className="mt-0.5 text-[11px] text-zinc-600 dark:text-zinc-400">
                   Prices updated {catalogueMeta?.updated || 'recently'} · May differ in store
                 </p>
                 <button
                   type="button"
                   onClick={scrollToWhereToShop}
-                  className="mt-1 font-semibold text-white underline underline-offset-2 hover:text-orange-300"
+                  className="mt-1 font-semibold underline underline-offset-2 text-[#005AA9] dark:text-sky-200 hover:text-orange-700"
                 >
                   Compare all 5 supermarkets below →
                 </button>
@@ -560,7 +568,7 @@ export function BuddyView({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
         <div className="lg:col-span-5">
           {/* List Composer */}
-          <section className="h-full flex flex-col rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+          <section className="h-full flex flex-col rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
                 <ListChecks
@@ -573,7 +581,7 @@ export function BuddyView({
               <button
                 type="button"
                 onClick={onOpenFamilySync}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/70 px-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:border-orange-500 whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800/90 px-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap shrink-0 transition-colors"
               >
                 <Users
                   className="h-3.5 w-3.5 text-orange-700 dark:text-orange-300"
@@ -589,7 +597,7 @@ export function BuddyView({
             </p>
 
             {/* Saved Lists Switcher */}
-            <div className="mt-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-2.5">
+            <div className="mt-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/50 p-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
                   Saved lists ({savedLists.length})
@@ -597,7 +605,7 @@ export function BuddyView({
                 <button
                   type="button"
                   onClick={() => setShowNewListForm((v) => !v)}
-                  className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 text-[11px] font-semibold text-orange-700 dark:text-orange-300 hover:border-orange-500"
+                  className="inline-flex min-h-[28px] items-center gap-1 rounded-lg bg-white dark:bg-zinc-900 px-2 text-[11px] font-semibold text-orange-700 dark:text-orange-300 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-none hover:bg-orange-50 dark:hover:bg-zinc-800"
                 >
                   <Plus className="h-3 w-3" aria-hidden="true" />
                   <span>New list</span>
@@ -626,7 +634,7 @@ export function BuddyView({
                           onChange={(e) => setEditingListName(e.target.value)}
                           autoFocus
                           aria-label="Rename list"
-                          className="h-7 w-28 rounded-lg border border-orange-500 bg-white dark:bg-zinc-900 px-2 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none"
+                          className="h-7 w-28 rounded-lg bg-white dark:bg-zinc-900 px-2 text-xs text-zinc-900 dark:text-zinc-100 ring-2 ring-orange-500 focus:outline-none"
                         />
                         <button
                           type="submit"
@@ -641,10 +649,10 @@ export function BuddyView({
                   return (
                     <div
                       key={lst.id}
-                      className={`inline-flex items-center rounded-lg border text-xs transition-colors ${
+                      className={`inline-flex items-center rounded-lg text-xs transition-colors ${
                         active
-                          ? 'border-orange-600 bg-orange-50 dark:bg-orange-950/40 text-orange-800 dark:text-orange-200 font-semibold'
-                          : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300'
+                          ? 'bg-orange-100/90 dark:bg-orange-950/50 text-orange-800 dark:text-orange-200 font-semibold'
+                          : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:shadow-none hover:bg-zinc-100 dark:hover:bg-zinc-800'
                       }`}
                     >
                       <button
@@ -702,7 +710,7 @@ export function BuddyView({
                     onChange={(e) => setNewListName(e.target.value)}
                     placeholder="List name (e.g. Monthly Bulk)"
                     aria-label="New saved list name"
-                    className="h-8 flex-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+                    className="h-8 flex-1 rounded-lg bg-white dark:bg-zinc-900 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600 focus:outline-none"
                   />
                   <button
                     type="submit"
@@ -720,7 +728,7 @@ export function BuddyView({
                   key={p.id}
                   type="button"
                   onClick={() => handlePreset(p.text)}
-                  className="min-h-[44px] rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 px-3 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:border-orange-500 transition-colors"
+                  className="min-h-[44px] rounded-xl bg-zinc-100 dark:bg-zinc-800/80 px-3 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
                 >
                   {p.label}
                 </button>
@@ -740,7 +748,7 @@ export function BuddyView({
               rows={3}
               placeholder="e.g. 30 eggs, maize meal 5kg, milk 2L, cooking oil 2L, bread"
               aria-label="Grocery list items"
-              className="mt-4 w-full resize-none rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 p-3.5 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20"
+              className="mt-4 w-full resize-none rounded-xl bg-zinc-100/90 dark:bg-zinc-950 p-3.5 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/40"
             />
 
             <div className="mt-3 flex flex-col gap-2">
@@ -757,7 +765,7 @@ export function BuddyView({
                   <button
                     type="button"
                     onClick={() => handleRunSearch(true)}
-                    className="flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-orange-600 bg-orange-50 dark:bg-orange-950/30 px-3.5 text-xs font-semibold text-orange-800 dark:text-orange-300 hover:bg-orange-100"
+                    className="flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-100 dark:bg-orange-950/40 px-3.5 text-xs font-semibold text-orange-800 dark:text-orange-300 hover:bg-orange-200/80"
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     <span>Add to list</span>
@@ -769,7 +777,7 @@ export function BuddyView({
                 <button
                   type="button"
                   onClick={handleSmartFillClick}
-                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800/80 px-3 py-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 px-3 py-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
                 >
                   <Sparkles
                     className="h-4 w-4 text-orange-700 dark:text-orange-300"
@@ -790,7 +798,7 @@ export function BuddyView({
                     setLastSummary(null);
                     setJustUpdatedOrder(false);
                   }}
-                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800/80 px-3 py-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 px-3 py-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   <span>{t(language, 'clear_list')}</span>
@@ -799,7 +807,7 @@ export function BuddyView({
             </div>
 
             {lastSummary && (
-              <div className="mt-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 p-3 text-xs text-zinc-700 dark:text-zinc-300">
+              <div className="mt-4 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 p-3 text-xs text-zinc-700 dark:text-zinc-300">
                 {lastSummary.note ? (
                   <p className="font-medium">{lastSummary.note}</p>
                 ) : (
@@ -824,7 +832,7 @@ export function BuddyView({
           <section
             id="where-to-shop-section"
             ref={whereToShopRef}
-            className="h-full flex flex-col justify-between scroll-mt-20 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5"
+            className="h-full flex flex-col justify-between scroll-mt-20 rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none"
           >
             <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -855,7 +863,7 @@ export function BuddyView({
             </div>
 
             {justUpdatedOrder && orderCount > 0 && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 px-3.5 py-2.5 text-xs">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/35 px-3.5 py-2.5 text-xs">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
                   <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
@@ -888,7 +896,7 @@ export function BuddyView({
             )}
 
             {/* Loyalty Cards & Extra-Store Stop Cost */}
-            <div className="mt-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 p-3.5 space-y-3">
+            <div className="mt-4 rounded-xl bg-zinc-50 dark:bg-zinc-950/50 p-3.5 space-y-3">
               <div>
                 <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
                   Your loyalty cards (basket uses prices you qualify for)
@@ -903,17 +911,17 @@ export function BuddyView({
                         role="checkbox"
                         aria-checked={checked}
                         onClick={() => onToggleCard(card.key)}
-                        className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold transition-colors ${
+                        className={`flex items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[11px] font-semibold transition-colors ${
                           checked
                             ? card.activeClass
-                            : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400'
+                            : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:shadow-none'
                         }`}
                       >
                         <span
-                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded ${
                             checked
-                              ? 'border-current bg-current/15'
-                              : 'border-zinc-300 dark:border-zinc-600'
+                              ? 'bg-current/15'
+                              : 'bg-zinc-200/80 dark:bg-zinc-800'
                           }`}
                         >
                           {checked && <Check className="h-3 w-3" aria-hidden="true" />}
@@ -925,7 +933,7 @@ export function BuddyView({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200/70 dark:border-zinc-800 pt-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                 <div>
                   <label
                     htmlFor="extra-store-cost-input"
@@ -943,16 +951,16 @@ export function BuddyView({
                       key={preset}
                       type="button"
                       onClick={() => onCostPerExtraStoreChange(preset)}
-                      className={`h-8 rounded-lg border px-2.5 font-mono text-xs font-semibold tabular-nums transition-colors ${
+                      className={`h-8 rounded-lg px-2.5 font-mono text-xs font-semibold tabular-nums transition-colors ${
                         costPerExtraStore === preset
-                          ? 'border-orange-600 bg-orange-50 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300'
-                          : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-orange-400'
+                          ? 'bg-orange-100 dark:bg-orange-950/50 text-orange-800 dark:text-orange-300'
+                          : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:shadow-none hover:bg-zinc-100'
                       }`}
                     >
                       R{preset}
                     </button>
                   ))}
-                  <div className="inline-flex h-8 items-center rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2">
+                  <div className="inline-flex h-8 items-center rounded-lg bg-white dark:bg-zinc-900 px-2 shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:shadow-none focus-within:ring-2 focus-within:ring-orange-600">
                     <span className="font-mono text-xs text-zinc-500 mr-0.5">R</span>
                     <input
                       id="extra-store-cost-input"
@@ -975,7 +983,7 @@ export function BuddyView({
             </div>
 
             {needs.length === 0 ? (
-              <div className="mt-4 rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 p-6 text-center">
+              <div className="mt-4 rounded-xl bg-zinc-50 dark:bg-zinc-950/50 p-6 text-center">
                 <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
                   No items compared yet
                 </p>
@@ -987,7 +995,7 @@ export function BuddyView({
             ) : (
               <div className="mt-4 space-y-3">
                 {/* Exact Basket Optimiser Across Store Combinations */}
-                <div className="rounded-xl border border-orange-200 dark:border-orange-900/50 bg-orange-50/70 dark:bg-orange-950/20 p-4">
+                <div className="rounded-xl bg-orange-50/80 dark:bg-orange-950/25 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Split
@@ -1015,7 +1023,7 @@ export function BuddyView({
                     {basketSplit.buckets.map((b) => (
                       <div
                         key={b.store}
-                        className="rounded-xl border border-orange-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3"
+                        className="rounded-xl bg-white dark:bg-zinc-900 p-3 shadow-[0_1px_4px_rgba(15,23,42,0.05)] dark:shadow-none"
                       >
                         <div className="flex items-center justify-between gap-1">
                           <ShopLogo store={b.store} size="sm" />
@@ -1079,7 +1087,7 @@ export function BuddyView({
                   );
                   return (
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <div className="flex items-center justify-between gap-3 rounded-xl border border-teal-200 dark:border-teal-900/60 bg-teal-50/60 dark:bg-teal-950/25 px-3.5 py-2.5">
+                      <div className="flex items-center justify-between gap-3 rounded-xl bg-teal-50/80 dark:bg-teal-950/30 px-3.5 py-2.5">
                         <div>
                           <p className="text-[11px] font-bold text-teal-800 dark:text-teal-300">
                             Xtra Savings
@@ -1094,7 +1102,7 @@ export function BuddyView({
                             : 'Active on specials'}
                         </p>
                       </div>
-                      <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/60 dark:bg-blue-950/25 px-3.5 py-2.5">
+                      <div className="flex items-center justify-between gap-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/30 px-3.5 py-2.5">
                         <div>
                           <p className="text-[11px] font-bold text-blue-800 dark:text-blue-300">
                             Smart Shopper
@@ -1109,7 +1117,7 @@ export function BuddyView({
                             : 'Active on specials'}
                         </p>
                       </div>
-                      <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-100/80 dark:bg-zinc-800/50 px-3.5 py-2.5">
+                      <div className="flex items-center justify-between gap-3 rounded-xl bg-zinc-100/90 dark:bg-zinc-800/60 px-3.5 py-2.5">
                         <div>
                           <p className="text-[11px] font-bold text-zinc-800 dark:text-zinc-200">
                             WRewards
@@ -1124,7 +1132,7 @@ export function BuddyView({
                             : 'Active on specials'}
                         </p>
                       </div>
-                      <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/25 px-3.5 py-2.5">
+                      <div className="flex items-center justify-between gap-3 rounded-xl bg-rose-50/80 dark:bg-rose-950/30 px-3.5 py-2.5">
                         <div>
                           <p className="text-[11px] font-bold text-rose-800 dark:text-rose-300">
                             Boxer Specials
@@ -1152,10 +1160,10 @@ export function BuddyView({
                     onNotify('Cheapest mix-and-match basket loaded in My Order');
                     onNavigate('order');
                   }}
-                  className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition-colors ${
+                  className={`flex w-full items-start gap-3.5 rounded-xl p-4 text-left transition-colors ${
                     mode === 'mix'
-                      ? 'border-emerald-700 dark:border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30'
-                      : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800/50'
+                      ? 'bg-emerald-50/90 dark:bg-emerald-950/35'
+                      : 'bg-zinc-50 dark:bg-zinc-950/50 hover:bg-zinc-100/90 dark:hover:bg-zinc-800/60'
                   }`}
                 >
                   <div className="mt-0.5 shrink-0">
@@ -1214,10 +1222,10 @@ export function BuddyView({
                           onNavigate('order');
                         }
                       }}
-                      className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition-colors cursor-pointer ${
+                      className={`flex w-full items-start gap-3.5 rounded-xl p-4 text-left transition-colors cursor-pointer ${
                         selected
-                          ? 'border-emerald-700 dark:border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30'
-                          : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800/50'
+                          ? 'bg-emerald-50/90 dark:bg-emerald-950/35'
+                          : 'bg-zinc-50 dark:bg-zinc-950/50 hover:bg-zinc-100/90 dark:hover:bg-zinc-800/60'
                       }`}
                     >
                       <div className="mt-0.5 shrink-0">
@@ -1235,7 +1243,7 @@ export function BuddyView({
                               Only {row.label}
                             </span>
                             {info.limitedSelection && (
-                              <span className="rounded-md border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300 whitespace-nowrap">
+                              <span className="rounded-md bg-amber-100/80 dark:bg-amber-950/40 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300 whitespace-nowrap">
                                 Limited items · more soon
                               </span>
                             )}
@@ -1310,7 +1318,7 @@ export function BuddyView({
                         )}
 
                         {row.substitutes.length > 0 && (
-                          <div className="mt-2.5 rounded-xl border border-amber-200/80 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20 p-2.5 space-y-1.5">
+                          <div className="mt-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/25 p-2.5 space-y-1.5">
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-amber-900 dark:text-amber-300">
                               <span>
                                 Suggested unit-price substitutes at {row.label}:
@@ -1392,7 +1400,7 @@ export function BuddyView({
             </div>
 
             {/* SPAR Coming Soon Teaser */}
-            <div className="mt-5 border-t border-zinc-100 dark:border-zinc-800 pt-4">
+            <div className="mt-5 pt-4">
               <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
                 {t(language, 'coming_soon_retailers')}
               </p>
@@ -1400,7 +1408,7 @@ export function BuddyView({
                 {COMING_SOON_SHOPS.map((shop) => (
                   <div
                     key={shop.key}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-zinc-200 dark:border-zinc-700 px-3.5 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/50 px-3.5 py-2.5 text-xs"
                   >
                     <div className="flex items-center gap-2.5">
                       <span
@@ -1426,7 +1434,7 @@ export function BuddyView({
 
       {/* Matched Items Preview (Full width on desktop) */}
       {needs.length > 0 && (
-        <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+        <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
               Matched specials ({needs.length})
@@ -1455,7 +1463,7 @@ export function BuddyView({
                 return (
                   <div
                     key={n.id}
-                    className="flex items-center justify-between rounded-xl border border-zinc-200 dark:border-zinc-800 px-3 py-2.5 text-xs text-zinc-500 dark:text-zinc-400"
+                    className="flex items-center justify-between rounded-xl bg-zinc-50 dark:bg-zinc-950/50 px-3 py-2.5 text-xs text-zinc-500 dark:text-zinc-400"
                   >
                     <span>
                       {qty > 1 ? `${qty} × ` : ''}
@@ -1475,7 +1483,7 @@ export function BuddyView({
                   key={n.id}
                   type="button"
                   onClick={() => onOpenProduct(item.id)}
-                  className="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 px-3 py-2.5 text-left hover:border-orange-500 dark:hover:border-orange-500 transition-colors"
+                  className="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-xl bg-zinc-50/80 dark:bg-zinc-950/50 px-3 py-2.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition-colors"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <ItemTile
@@ -1554,7 +1562,7 @@ export function BuddyView({
       {/* Quick Single-Item Price Checker (Full width on desktop) */}
       <section
         ref={quickItemRef}
-        className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 scroll-mt-16"
+        className="rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none scroll-mt-16"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -1575,10 +1583,10 @@ export function BuddyView({
                 key={example}
                 type="button"
                 onClick={() => onSingleQueryChange(example)}
-                className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
                   singleQuery.toLowerCase() === example.toLowerCase()
-                    ? 'border-orange-600 bg-orange-50 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300'
-                    : 'border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/70 text-zinc-700 dark:text-zinc-300 hover:border-orange-500'
+                    ? 'bg-orange-100 dark:bg-orange-950/50 text-orange-800 dark:text-orange-300'
+                    : 'bg-zinc-100 dark:bg-zinc-800/70 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
                 }`}
               >
                 {example}
@@ -1604,7 +1612,7 @@ export function BuddyView({
               onChange={(e) => onSingleQueryChange(e.target.value)}
               placeholder="Search one item (e.g. 30 eggs, boerewors, Albany bread, chakalaka)"
               aria-label="Quick single-item price search"
-              className="min-h-[44px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 pl-10 pr-10 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20"
+              className="min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 pl-10 pr-10 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-600/40"
             />
             {singleQuery && (
               <button
@@ -1624,7 +1632,7 @@ export function BuddyView({
             {singleResult.cheapestProduct ? (
               <>
                 {/* Top Cheapest Summary Banner */}
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/35 px-4 py-3">
                   <div className="flex items-center gap-3">
                     <ShopLogo
                       store={singleResult.cheapestProduct.store}
@@ -1663,7 +1671,7 @@ export function BuddyView({
                         setJustUpdatedOrder(true);
                         scrollToWhereToShop();
                       }}
-                      className="min-h-[40px] rounded-lg border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                      className="min-h-[40px] rounded-lg bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-none hover:bg-emerald-100/70 dark:hover:bg-emerald-950/50"
                     >
                       Compare on list
                     </button>
@@ -1682,7 +1690,7 @@ export function BuddyView({
 
                 {/* Xtra Savings vs Smart Shopper vs WRewards vs Boxer Specials Comparison Strip */}
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-teal-200 dark:border-teal-900/60 bg-teal-50/60 dark:bg-teal-950/25 px-3.5 py-2.5">
+                  <div className="flex items-center justify-between gap-3 rounded-xl bg-teal-50/80 dark:bg-teal-950/30 px-3.5 py-2.5">
                     <div>
                       <p className="text-[11px] font-bold text-teal-800 dark:text-teal-300">
                         Xtra Savings
@@ -1697,7 +1705,7 @@ export function BuddyView({
                         : 'No extra card discount'}
                     </p>
                   </div>
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/60 dark:bg-blue-950/25 px-3.5 py-2.5">
+                  <div className="flex items-center justify-between gap-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/30 px-3.5 py-2.5">
                     <div>
                       <p className="text-[11px] font-bold text-blue-800 dark:text-blue-300">
                         Smart Shopper
@@ -1712,7 +1720,7 @@ export function BuddyView({
                         : 'No extra card discount'}
                     </p>
                   </div>
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-100/80 dark:bg-zinc-800/50 px-3.5 py-2.5">
+                  <div className="flex items-center justify-between gap-3 rounded-xl bg-zinc-100/90 dark:bg-zinc-800/60 px-3.5 py-2.5">
                     <div>
                       <p className="text-[11px] font-bold text-zinc-800 dark:text-zinc-200">
                         WRewards
@@ -1727,7 +1735,7 @@ export function BuddyView({
                         : 'No extra card discount'}
                     </p>
                   </div>
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/25 px-3.5 py-2.5">
+                  <div className="flex items-center justify-between gap-3 rounded-xl bg-rose-50/80 dark:bg-rose-950/30 px-3.5 py-2.5">
                     <div>
                       <p className="text-[11px] font-bold text-rose-800 dark:text-rose-300">
                         Boxer Specials
@@ -1760,13 +1768,13 @@ export function BuddyView({
                     return (
                       <div
                         key={row.store}
-                        className={`rounded-xl border p-3.5 sm:p-4 ${
+                        className={`rounded-xl p-3.5 sm:p-4 ${
                           isCheapest
-                            ? 'border-emerald-600 dark:border-emerald-500 bg-emerald-50/35 dark:bg-emerald-950/20'
-                            : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/50'
+                            ? 'bg-emerald-50/75 dark:bg-emerald-950/25'
+                            : 'bg-zinc-50 dark:bg-zinc-950/50'
                         }`}
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-zinc-200/70 dark:border-zinc-800">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
                           <div className="flex flex-wrap items-center gap-2">
                             <ShopLogo store={row.store} size="sm" />
                             <span
@@ -1775,7 +1783,7 @@ export function BuddyView({
                               {loyalty.name}
                             </span>
                             {shopInfo.limitedSelection && (
-                              <span className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                              <span className="rounded-md bg-amber-100/80 dark:bg-amber-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
                                 Limited items · more soon
                               </span>
                             )}
@@ -1808,7 +1816,7 @@ export function BuddyView({
                         </div>
 
                         {offers.length > 0 ? (
-                          <div className="mt-3 flex items-start gap-3.5">
+                          <div className="mt-2 flex items-start gap-3.5">
                             <ItemTile
                               name={offers[0].name}
                               category={offers[0].category}
@@ -1816,7 +1824,7 @@ export function BuddyView({
                               image={offers[0].image}
                               size="md"
                             />
-                            <div className="min-w-0 flex-1 divide-y divide-zinc-200/70 dark:divide-zinc-800">
+                            <div className="min-w-0 flex-1 space-y-2.5">
                               {offers.map((offer) => {
                                 const inOrderQty = order[offer.id] || 0;
                                 const effPrice = getEffectivePrice(offer, ownedCards);
@@ -1837,7 +1845,7 @@ export function BuddyView({
                                 return (
                                   <div
                                     key={offer.id}
-                                    className="flex flex-col gap-2 py-2 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                                    className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
                                   >
                                     <div className="min-w-0 flex-1">
                                       <button
@@ -1894,7 +1902,7 @@ export function BuddyView({
                                       <button
                                         type="button"
                                         onClick={() => onOpenProduct(offer.id)}
-                                        className="min-h-[36px] rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                                        className="min-h-[36px] rounded-lg bg-white dark:bg-zinc-900 px-2.5 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:shadow-none hover:bg-zinc-100 dark:hover:bg-zinc-800"
                                       >
                                         View
                                       </button>
@@ -1961,7 +1969,7 @@ export function BuddyView({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
         <div className="lg:col-span-6">
           {/* Price Watchlist & Alerts */}
-          <section className="h-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+          <section className="h-full rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
                 <BellRing
@@ -2000,7 +2008,7 @@ export function BuddyView({
                 onChange={(e) => setWatchQuery(e.target.value)}
                 placeholder="e.g. cooking oil, coffee, nappies"
                 aria-label="Item to watch for specials"
-                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20"
+                className="min-h-[44px] min-w-0 flex-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-600/40"
               />
               <input
                 type="number"
@@ -2010,7 +2018,7 @@ export function BuddyView({
                 onChange={(e) => setWatchTarget(e.target.value)}
                 placeholder="Max R"
                 aria-label="Target max price in Rand"
-                className="min-h-[44px] w-20 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20 tabular-nums"
+                className="min-h-[44px] w-20 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-600/40 tabular-nums"
               />
               <button
                 type="submit"
@@ -2021,7 +2029,7 @@ export function BuddyView({
             </form>
 
             {watchedItems.length > 0 && (
-              <div className="mt-4 divide-y divide-zinc-200/80 dark:divide-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/50">
+              <div className="mt-4 space-y-1.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/50 p-1.5">
                 {watchedItems.map((watched) => {
                   const match = watchlistMatches.find(
                     (m) => m.watch.id === watched.id
@@ -2032,7 +2040,7 @@ export function BuddyView({
                   return (
                     <div
                       key={watched.id}
-                      className="flex items-center justify-between gap-3 p-3"
+                      className="flex items-center justify-between gap-3 rounded-lg bg-white dark:bg-zinc-900/70 p-3 shadow-[0_1px_3px_rgba(15,23,42,0.03)] dark:shadow-none"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -2072,7 +2080,7 @@ export function BuddyView({
                         type="button"
                         onClick={() => onRemoveWatchId(watched.id)}
                         aria-label={`Remove ${watched.query} from watchlist`}
-                        className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 hover:text-zinc-700 dark:hover:text-zinc-200"
+                        className="flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-700 dark:hover:text-zinc-200"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>

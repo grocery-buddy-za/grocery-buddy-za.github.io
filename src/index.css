@@ -2,9 +2,40 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --radius-lg: 0.75rem;
+  --radius-xl: 0.95rem;
+  --radius-2xl: 1.25rem;
+  --color-orange-50: #FFF1F4;
+  --color-orange-100: #FFE4EA;
+  --color-orange-200: #FECDD8;
+  --color-orange-300: #FDA4AF;
+  --color-orange-400: #FB7185;
+  --color-orange-500: #D61F56;
+  --color-orange-600: #9E0B38;
+  --color-orange-700: #87092F;
+  --color-orange-800: #6F0727;
+  --color-orange-900: #4C0519;
+  --color-orange-950: #330310;
+  --color-zinc-50: #F7F7F8;
+  --color-zinc-100: #EFEFF2;
+  --color-zinc-200: #E4E4E9;
+  --color-zinc-800: #222630;
+  --color-zinc-900: #161920;
+  --color-zinc-950: #0D1117;
+}
+
+:root {
+  --gb-canvas: #F7F7F8;
+  --gb-canvas-dark: #0D1117;
+  --gb-header-bg: rgba(255, 255, 255, 0.96);
+  --gb-header-bg-dark: rgba(13, 17, 23, 0.95);
+  --gb-hero-bg: #FFFFFF;
+  --gb-hero-bg-dark: #141923;
+  --gb-hero-border: transparent;
+  --gb-hero-stripe: linear-gradient(90deg, #9E0B38, #005AA9);
 }
 
 @layer base {
@@ -16,20 +47,49 @@
     max-width: 100%;
   }
   body {
-    background-color: #FAFAF8;
+    background-color: var(--gb-canvas);
     color: #18181B;
     overflow-x: clip;
     max-width: 100%;
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   html.dark body {
-    background-color: #121016;
+    background-color: var(--gb-canvas-dark);
     color: #F4F4F5;
   }
   h1, h2, h3 {
     font-family: var(--font-display);
     text-wrap: balance;
   }
+}
+
+.gb-app-shell {
+  background-color: var(--gb-canvas);
+}
+
+html.dark .gb-app-shell {
+  background-color: var(--gb-canvas-dark);
+}
+
+.gb-header {
+  background-color: var(--gb-header-bg);
+}
+
+html.dark .gb-header {
+  background-color: var(--gb-header-bg-dark);
+}
+
+.gb-hero-card {
+  background-color: var(--gb-hero-bg);
+  border-color: var(--gb-hero-border);
+}
+
+html.dark .gb-hero-card {
+  background-color: var(--gb-hero-bg-dark);
+}
+
+.gb-hero-stripe {
+  background-image: var(--gb-hero-stripe);
 }
 
 .scrollbar-none::-webkit-scrollbar {

@@ -325,7 +325,7 @@ export function BarcodeScannerModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-xl"
+        className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-2xl"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -355,7 +355,7 @@ export function BarcodeScannerModal({
         </div>
 
         {/* Camera viewport */}
-        <div className="mt-4 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-950">
+        <div className="mt-4 overflow-hidden rounded-xl bg-zinc-950">
           {cameraActive ? (
             <div className="relative aspect-video w-full">
               <video
@@ -419,7 +419,7 @@ export function BarcodeScannerModal({
             onChange={(e) => setManualBarcode(e.target.value)}
             placeholder="Enter barcode digits (e.g. 6001087358125)"
             aria-label="Manual barcode number"
-            className="min-h-[44px] flex-1 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3.5 font-mono text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+            className="min-h-[44px] flex-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3.5 font-mono text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
           />
           <button
             type="submit"
@@ -452,14 +452,14 @@ export function BarcodeScannerModal({
         </div>
 
         {cameraError && (
-          <p className="mt-3 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+          <p className="mt-3 rounded-xl bg-amber-50 dark:bg-amber-950/35 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
             {cameraError}
           </p>
         )}
 
         {/* Scanned Result Editor */}
         {result && (
-          <div className="mt-4 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 space-y-3">
+          <div className="mt-4 rounded-xl bg-emerald-50/75 dark:bg-emerald-950/25 p-4 space-y-3">
             <div className="flex items-center gap-3">
               <ItemTile
                 name={customName || 'Grocery item'}
@@ -494,7 +494,7 @@ export function BarcodeScannerModal({
                   onChange={(e) => setCustomName(e.target.value)}
                   placeholder="Product name"
                   aria-label="Scanned product name"
-                  className="mt-1 min-h-[38px] w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+                  className="mt-1 min-h-[38px] w-full rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
                 />
               </div>
             </div>
@@ -506,7 +506,7 @@ export function BarcodeScannerModal({
                 onChange={(e) => setCustomQty(e.target.value)}
                 placeholder="Qty (e.g. 2 L)"
                 aria-label="Scanned quantity"
-                className="min-h-[38px] rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-zinc-100"
+                className="min-h-[38px] rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
               />
               <select
                 value={customStorage}
@@ -514,7 +514,7 @@ export function BarcodeScannerModal({
                   setCustomStorage(e.target.value as PantryStorage)
                 }
                 aria-label="Scanned item storage"
-                className="min-h-[38px] rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200"
+                className="min-h-[38px] rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
               >
                 <option value="pantry">Pantry</option>
                 <option value="fridge">Fridge</option>
@@ -549,7 +549,7 @@ export function BarcodeScannerModal({
                       onClose();
                     }
                   }}
-                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-orange-300 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/40 px-4 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/60"
+                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-4 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/65"
                 >
                   <span>Add to Order</span>
                 </button>

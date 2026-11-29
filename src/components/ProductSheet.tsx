@@ -125,7 +125,7 @@ export function ProductSheet({
         exit={{opacity: 0, y: 20}}
         transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-xl overflow-y-auto overscroll-contain touch-pan-y rounded-t-2xl sm:rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-xl"
+        className="max-h-[90vh] w-full max-w-xl overflow-y-auto overscroll-contain touch-pan-y rounded-t-2xl sm:rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-2xl"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
@@ -175,7 +175,7 @@ export function ProductSheet({
                 {formatZar(getEffectivePrice(product, ownedCards))}
               </span>
               {product.card && product.cardPrice < product.price && (
-                <span className="rounded-md bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-900 px-2 py-0.5 text-[11px] font-semibold text-teal-800 dark:text-teal-300">
+                <span className="rounded-md bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 text-[11px] font-semibold text-teal-800 dark:text-teal-300">
                   {loyalty.name}: {formatZar(product.cardPrice)} · Shelf:{' '}
                   {formatZar(product.price)}
                 </span>
@@ -200,7 +200,7 @@ export function ProductSheet({
         </div>
 
         {shopInfo.limitedSelection && (
-          <div className="mt-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+          <div className="mt-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/35 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
             <span className="font-semibold">{shopInfo.label}:</span>{' '}
             {shopInfo.limitedNote || 'Limited items available right now — more deals will be added soon.'}
           </div>
@@ -208,7 +208,7 @@ export function ProductSheet({
 
         {/* Price History & Real Special Check */}
         {history && (
-          <div className="mt-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 p-3.5">
+          <div className="mt-4 rounded-xl bg-zinc-50 dark:bg-zinc-950/70 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold">
                 <TrendingDown
@@ -278,7 +278,7 @@ export function ProductSheet({
         )}
 
         {product.combo.isCombo && (
-          <div className="mt-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 p-3 text-xs">
+          <div className="mt-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 p-3 text-xs">
             <p className="font-semibold text-emerald-800 dark:text-emerald-300">
               {product.combo.saving > 0
                 ? `${loyalty.name} saves you ${formatZar(product.combo.saving)}`
@@ -316,10 +316,10 @@ export function ProductSheet({
           <button
             type="button"
             onClick={() => onAddToPantry(product)}
-            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
               inPantry
-                ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
-                : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-800 dark:text-emerald-300'
+                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
             }`}
           >
             <PackagePlus className="h-4 w-4" aria-hidden="true" />
@@ -329,10 +329,10 @@ export function ProductSheet({
           <button
             type="button"
             onClick={() => onToggleWatch(product)}
-            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
               isWatched
-                ? 'border-orange-300 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300'
-                : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                ? 'bg-orange-50 dark:bg-orange-950/45 text-orange-800 dark:text-orange-300'
+                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
             }`}
           >
             {isWatched ? (
@@ -347,7 +347,7 @@ export function ProductSheet({
             href={product.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 whitespace-nowrap"
+            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
           >
             <span>{shopInfo.label}</span>
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -355,7 +355,7 @@ export function ProductSheet({
         </div>
 
         {related.length > 0 && (
-          <div className="mt-6 border-t border-zinc-100 dark:border-zinc-800 pt-4">
+          <div className="mt-6 pt-2">
             <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
               Similar specials across stores
             </h3>
@@ -365,7 +365,7 @@ export function ProductSheet({
                   key={rel.id}
                   type="button"
                   onClick={() => onSelectProduct(rel.id)}
-                  className="flex items-center justify-between gap-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 p-2.5 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800/60 min-h-[56px]"
+                  className="flex items-center justify-between gap-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 p-2.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800/70 min-h-[56px] transition-colors"
                 >
                   <ItemTile
                     name={rel.name}

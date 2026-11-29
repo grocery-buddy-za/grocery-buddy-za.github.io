@@ -196,7 +196,7 @@ export function FeedbackSection({
     <section
       id="feedback-section"
       aria-labelledby="feedback-heading"
-      className="mt-8 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6"
+      className="mt-8 rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
@@ -220,7 +220,7 @@ export function FeedbackSection({
           type="button"
           onClick={() => onToggleExpand(!isExpanded)}
           aria-expanded={isExpanded}
-          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/70 px-4 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:border-orange-500 dark:hover:border-orange-400 transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-4 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors whitespace-nowrap shrink-0"
         >
           <MessageSquarePlus
             className="h-4 w-4 text-orange-700 dark:text-orange-300"
@@ -240,9 +240,9 @@ export function FeedbackSection({
       </div>
 
       {isExpanded && (
-        <div className="mt-5 border-t border-zinc-100 dark:border-zinc-800 pt-5">
+        <div className="mt-5 pt-2">
           {lastSubmitted && (
-            <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 p-3.5 text-xs text-emerald-900 dark:text-emerald-200">
+            <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between rounded-xl bg-emerald-50 dark:bg-emerald-950/35 p-3.5 text-xs text-emerald-900 dark:text-emerald-200">
               <div className="flex items-start gap-2.5">
                 <CheckCircle2
                   className="h-4 w-4 mt-0.5 shrink-0"
@@ -286,7 +286,7 @@ export function FeedbackSection({
                     className={`min-h-[38px] rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                       category === opt.key
                         ? 'bg-orange-700 text-white'
-                        : 'border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                        : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
                     }`}
                   >
                     {opt.label}
@@ -309,7 +309,7 @@ export function FeedbackSection({
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
                   placeholder={activeCategoryMeta.placeholder}
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-600 focus:outline-none"
+                  className="mt-1 min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
                 />
               </div>
 
@@ -324,7 +324,7 @@ export function FeedbackSection({
                   id="feedback-page"
                   value={page}
                   onChange={(e) => setPage(e.target.value as AppView)}
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+                  className="mt-1 min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
                 >
                   {(Object.keys(VIEW_LABELS) as AppView[]).map((k) => (
                     <option key={k} value={k}>
@@ -348,7 +348,7 @@ export function FeedbackSection({
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
                 placeholder="Share steps to reproduce, the exact product name, or what you expected to see..."
-                className="mt-1 w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 p-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-600 focus:outline-none"
+                className="mt-1 w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 p-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
               />
             </div>
 
@@ -366,7 +366,7 @@ export function FeedbackSection({
                   value={contact}
                   onChange={(e) => setContact(e.target.value)}
                   placeholder="you@example.co.za"
-                  className="mt-1 min-h-[42px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+                  className="mt-1 min-h-[42px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
                 />
               </div>
 
@@ -410,15 +410,15 @@ export function FeedbackSection({
           </form>
 
           {history.length > 0 && (
-            <div className="mt-6 border-t border-zinc-100 dark:border-zinc-800 pt-4">
+            <div className="mt-6 pt-2">
               <h3 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
                 Your recent reports ({history.length})
               </h3>
-              <div className="mt-2 divide-y divide-zinc-100 dark:divide-zinc-800">
+              <div className="mt-2 space-y-1.5">
                 {history.slice(0, 4).map((item) => (
                   <div
                     key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 px-3 py-2 text-xs"
                   >
                     <div className="min-w-0 flex-1">
                       <span className="font-semibold text-zinc-900 dark:text-zinc-100">

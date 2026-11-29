@@ -194,7 +194,7 @@ export function RunningShopperTrack({itemCount = 0}: RunningShopperTrackProps) {
   return (
     <section
       aria-label="Grocery Buddy SA specials runner"
-      className="relative overflow-hidden rounded-2xl border border-orange-200/80 dark:border-orange-900/50 bg-gradient-to-r from-orange-50 via-amber-50/70 to-orange-50 dark:from-orange-950/35 dark:via-zinc-900 dark:to-orange-950/25 px-4 py-2.5"
+      className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-orange-50 via-amber-50/70 to-orange-50 dark:from-orange-950/35 dark:via-zinc-900 dark:to-orange-950/25 px-4 py-2.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] dark:shadow-none"
     >
       <div className="relative h-14 w-full overflow-hidden">
         {/* Moving runner & shopping cart */}
@@ -212,7 +212,7 @@ export function RunningShopperTrack({itemCount = 0}: RunningShopperTrackProps) {
 
         {/* Quiet status caption pinned top-right */}
         <div className="pointer-events-none relative z-10 flex h-full items-start justify-end">
-          <span className="rounded-lg bg-white/85 dark:bg-zinc-900/85 px-2.5 py-1 text-[11px] font-semibold text-orange-700 dark:text-orange-300 ring-1 ring-orange-200/70 dark:ring-orange-800/50 backdrop-blur-xs">
+          <span className="rounded-lg bg-white/90 dark:bg-zinc-900/90 px-2.5 py-1 text-[11px] font-semibold text-orange-700 dark:text-orange-300 shadow-xs backdrop-blur-xs">
             {itemCount > 0
               ? `Chasing best prices for ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`
               : 'Dashing across Checkers, PnP, Shoprite, Woolworths & Boxer'}

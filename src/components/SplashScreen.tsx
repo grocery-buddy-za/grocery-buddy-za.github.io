@@ -32,7 +32,7 @@ export function SplashScreen({fading, onDismiss}: SplashScreenProps) {
           </div>
         </div>
 
-        <div className="relative mt-8 h-20 w-full overflow-hidden rounded-2xl border border-orange-200/80 dark:border-orange-900/50 bg-white/80 dark:bg-zinc-900/70 shadow-sm">
+        <div className="relative mt-8 h-20 w-full overflow-hidden rounded-2xl bg-white/90 dark:bg-zinc-900/75 shadow-sm">
           <div className="gb-splash-runner absolute bottom-1.5 flex items-end">
             <RunningShopperSvg className="h-16 w-auto" />
           </div>

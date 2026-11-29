@@ -42,7 +42,7 @@ export function PWAInstallButton({onInstalled}: PWAInstallButtonProps) {
           onClick={() => setShowIOSGuide(true)}
           aria-label="Install app"
           title="Install app"
-          className="inline-flex h-10 w-10 sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-orange-200 dark:border-orange-900/60 bg-orange-50 dark:bg-orange-950/40 sm:px-3 text-xs font-semibold text-orange-800 dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-950/70 transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex h-10 w-10 sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 sm:px-3 text-xs font-semibold text-orange-800 dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-950/70 transition-colors whitespace-nowrap shrink-0"
         >
           <Download className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
           <span className="hidden sm:inline">Install</span>
@@ -57,7 +57,7 @@ export function PWAInstallButton({onInstalled}: PWAInstallButtonProps) {
             onClick={() => setShowIOSGuide(false)}
           >
             <div
-              className="w-full max-w-sm rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-xl"
+              className="w-full max-w-sm rounded-2xl bg-white dark:bg-zinc-900 p-6 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-start justify-between gap-3">

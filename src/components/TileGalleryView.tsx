@@ -56,7 +56,7 @@ export function TileGalleryView() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6">
+      <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
@@ -68,7 +68,7 @@ export function TileGalleryView() {
               external image requests.
             </p>
           </div>
-          <div className="flex items-center gap-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-3">
+          <div className="flex items-center gap-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 p-3">
             <ItemTile
               name={testQuery}
               tileOverride={liveMatch.tile}
@@ -110,7 +110,7 @@ export function TileGalleryView() {
                 value={testQuery}
                 onChange={(e) => setTestQuery(e.target.value)}
                 placeholder="Type any product name, e.g. Sasko Brown Bread"
-                className="min-h-[44px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 pl-10 pr-4 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-500 focus:outline-none"
+                className="min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 pl-10 pr-4 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-500/40 focus:outline-none"
               />
             </div>
           </div>
@@ -134,7 +134,7 @@ export function TileGalleryView() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6">
+      <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
             Food &amp; Household Tiles ({filteredSpecific.length})
@@ -145,7 +145,7 @@ export function TileGalleryView() {
             onChange={(e) => setTileSearch(e.target.value)}
             placeholder="Filter tiles..."
             aria-label="Filter illustrated tiles"
-            className="min-h-[40px] w-full sm:w-64 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 text-xs text-zinc-900 dark:text-zinc-100 focus:border-orange-500 focus:outline-none"
+            className="min-h-[40px] w-full sm:w-64 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-xs text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-500/40 focus:outline-none"
           />
         </div>
 
@@ -172,7 +172,7 @@ export function TileGalleryView() {
               key={tile.id}
               type="button"
               onClick={() => setTestQuery(tile.examples[0] || tile.label)}
-              className="flex flex-col items-start gap-2 rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 text-left hover:border-orange-400 dark:hover:border-orange-600 transition-colors"
+              className="flex flex-col items-start gap-2 rounded-xl bg-zinc-50/90 dark:bg-zinc-950/60 p-3 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors"
             >
               <ItemTile name={tile.label} tileOverride={tile} size="md" />
               <div className="w-full min-w-0">
@@ -188,7 +188,7 @@ export function TileGalleryView() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6">
+      <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
         <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
           Category Fallback Tiles ({fallbackTiles.length})
         </h2>
@@ -201,7 +201,7 @@ export function TileGalleryView() {
           {fallbackTiles.map((tile) => (
             <div
               key={tile.id}
-              className="flex flex-col items-start gap-2 rounded-xl border border-zinc-200 dark:border-zinc-800 p-3"
+              className="flex flex-col items-start gap-2 rounded-xl bg-zinc-50/90 dark:bg-zinc-950/60 p-3"
             >
               <ItemTile name={tile.label} tileOverride={tile} size="md" />
               <div className="w-full min-w-0">

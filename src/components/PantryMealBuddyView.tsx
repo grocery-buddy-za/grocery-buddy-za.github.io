@@ -231,7 +231,7 @@ export function PantryMealBuddyView({
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[400px_minmax(0,1fr)] items-start">
       {/* LEFT COLUMN: PANTRY INVENTORY */}
-      <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+      <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
@@ -286,7 +286,7 @@ export function PantryMealBuddyView({
               onChange={(e) => setItemName(e.target.value)}
               placeholder="e.g. Albany White Bread 700g"
               aria-label="Pantry item name"
-              className="min-h-[44px] flex-1 min-w-0 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+              className="min-h-[44px] flex-1 min-w-0 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
             />
           </div>
 
@@ -297,13 +297,13 @@ export function PantryMealBuddyView({
               onChange={(e) => setItemQty(e.target.value)}
               placeholder="Qty (e.g. 1 loaf)"
               aria-label="Item quantity"
-              className="min-h-[40px] min-w-0 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 text-xs text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+              className="min-h-[40px] min-w-0 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-xs text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
             />
             <select
               value={itemStorage}
               onChange={(e) => setItemStorage(e.target.value as PantryStorage)}
               aria-label="Storage location"
-              className="min-h-[40px] rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 focus:border-orange-600 focus:outline-none"
+              className="min-h-[40px] rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-2.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
             >
               <option value="pantry">Pantry</option>
               <option value="fridge">Fridge</option>
@@ -320,7 +320,7 @@ export function PantryMealBuddyView({
         </form>
 
         {/* Quick add staples */}
-        <div className="mt-4 border-t border-zinc-100 dark:border-zinc-800 pt-3">
+        <div className="mt-4 pt-3">
           <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
             Quick add SA staples
           </p>
@@ -371,7 +371,7 @@ export function PantryMealBuddyView({
         </div>
 
         {/* Pantry items list */}
-        <div className="mt-3 divide-y divide-zinc-100 dark:divide-zinc-800 max-h-[460px] overflow-y-auto pr-1">
+        <div className="mt-3 space-y-1.5 max-h-[460px] overflow-y-auto pr-1">
           {filteredPantry.length === 0 ? (
             <div className="py-8 text-center">
               <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
@@ -385,7 +385,7 @@ export function PantryMealBuddyView({
             filteredPantry.map((item) => (
               <div
                 key={item.id}
-                className="flex items-center justify-between gap-3 py-2.5"
+                className="flex items-center justify-between gap-3 rounded-xl bg-zinc-50/80 dark:bg-zinc-950/40 px-2.5 py-2"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <ItemTile
@@ -420,7 +420,7 @@ export function PantryMealBuddyView({
 
       {/* RIGHT COLUMN: AI MEAL PLAN BUDDY */}
       <div className="space-y-5">
-        <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6">
+        <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
@@ -469,7 +469,7 @@ export function PantryMealBuddyView({
                 id="plan-days"
                 value={days}
                 onChange={(e) => setDays(Number(e.target.value))}
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+                className="mt-1 min-h-[42px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
               >
                 <option value={1}>1 Day (Today)</option>
                 <option value={3}>3 Days</option>
@@ -489,7 +489,7 @@ export function PantryMealBuddyView({
                 id="plan-servings"
                 value={servings}
                 onChange={(e) => setServings(Number(e.target.value))}
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+                className="mt-1 min-h-[42px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
               >
                 {[1, 2, 3, 4, 5, 6].map((n) => (
                   <option key={n} value={n}>
@@ -510,7 +510,7 @@ export function PantryMealBuddyView({
                 id="plan-style"
                 value={dietaryFocus}
                 onChange={(e) => setDietaryFocus(e.target.value)}
-                className="mt-1 min-h-[42px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+                className="mt-1 min-h-[42px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
               >
                 {DIETARY_STYLES.map((style) => (
                   <option key={style} value={style}>
@@ -528,12 +528,12 @@ export function PantryMealBuddyView({
               onChange={(e) => setPreferences(e.target.value)}
               placeholder="Optional note (e.g. use chicken first, no spicy food for kids, packable lunches)"
               aria-label="Extra meal plan notes"
-              className="min-h-[42px] w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+              className="min-h-[42px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3.5 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
             />
           </div>
 
           {errorMessage && (
-            <div className="mt-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 p-3.5 text-sm text-red-700 dark:text-red-300">
+            <div className="mt-4 rounded-xl bg-red-50 dark:bg-red-950/30 p-3.5 text-sm text-red-700 dark:text-red-300">
               <p className="font-semibold">Could not create meal plan</p>
               <p className="mt-0.5 text-xs">{errorMessage}</p>
             </div>
@@ -541,14 +541,14 @@ export function PantryMealBuddyView({
         </section>
 
         {isGenerating && (
-          <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-4">
+          <section className="rounded-2xl bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
             <div className="h-6 w-2/5 rounded-lg bg-zinc-100 dark:bg-zinc-800 animate-pulse" />
             <div className="h-4 w-4/5 rounded-lg bg-zinc-100 dark:bg-zinc-800 animate-pulse" />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 pt-2">
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
-                  className="h-40 rounded-xl border border-zinc-100 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 animate-pulse"
+                  className="h-40 rounded-xl bg-zinc-50 dark:bg-zinc-950 animate-pulse"
                 />
               ))}
             </div>
@@ -556,7 +556,7 @@ export function PantryMealBuddyView({
         )}
 
         {!isGenerating && !mealPlan && (
-          <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center">
+          <section className="rounded-2xl bg-white dark:bg-zinc-900 p-8 text-center shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300">
               <ChefHat className="h-7 w-7" aria-hidden="true" />
             </div>
@@ -583,7 +583,7 @@ export function PantryMealBuddyView({
 
         {!isGenerating && mealPlan && (
           <>
-            <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6">
+            <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
@@ -636,7 +636,7 @@ export function PantryMealBuddyView({
                     return (
                       <article
                         key={mealKey}
-                        className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4"
+                        className="rounded-xl bg-zinc-50/80 dark:bg-zinc-950/50 p-4"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
@@ -666,7 +666,7 @@ export function PantryMealBuddyView({
                                 [mealKey]: !prev[mealKey],
                               }))
                             }
-                            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-700 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 whitespace-nowrap"
+                            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-300 shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:shadow-none hover:bg-zinc-100 dark:hover:bg-zinc-800 whitespace-nowrap"
                           >
                             <span>{showSteps ? 'Hide steps' : 'Cook steps'}</span>
                             {showSteps ? (
@@ -677,7 +677,7 @@ export function PantryMealBuddyView({
                           </button>
                         </div>
 
-                        <div className="mt-3 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+                        <div className="mt-3 pt-2">
                           <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-400">
                             From your pantry ({meal.pantryIngredientsUsed.length})
                           </p>
@@ -685,7 +685,7 @@ export function PantryMealBuddyView({
                             {meal.pantryIngredientsUsed.map((ing) => (
                               <div
                                 key={ing}
-                                className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 pr-2.5 pl-1 py-1"
+                                className="inline-flex items-center gap-2 rounded-lg bg-white dark:bg-zinc-900 pr-2.5 pl-1 py-1 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
                               >
                                 <ItemTile name={ing} size="xs" />
                                 <span className="text-xs font-medium text-zinc-800 dark:text-zinc-200">
@@ -697,7 +697,7 @@ export function PantryMealBuddyView({
                         </div>
 
                         {meal.missingIngredients.length > 0 && (
-                          <div className="mt-3 pt-3 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+                          <div className="mt-3 pt-2 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-xs font-semibold text-amber-800 dark:text-amber-400">
                                 Top-up needed:
@@ -705,7 +705,7 @@ export function PantryMealBuddyView({
                               {meal.missingIngredients.map((miss) => (
                                 <div
                                   key={miss}
-                                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/30 pr-2.5 pl-1 py-0.5"
+                                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-100/75 dark:bg-amber-950/35 pr-2.5 pl-1 py-0.5"
                                 >
                                   <ItemTile name={miss} size="xs" />
                                   <span className="text-xs font-medium text-zinc-800 dark:text-zinc-200">
@@ -727,7 +727,7 @@ export function PantryMealBuddyView({
                         )}
 
                         {showSteps && meal.steps.length > 0 && (
-                          <ol className="mt-3 pt-3 border-t border-zinc-100 dark:border-zinc-800 space-y-1.5 text-xs text-zinc-700 dark:text-zinc-300 list-decimal list-inside">
+                          <ol className="mt-3 pt-2 space-y-1.5 text-xs text-zinc-700 dark:text-zinc-300 list-decimal list-inside">
                             {meal.steps.map((step, sIdx) => (
                               <li key={sIdx} className="leading-relaxed">
                                 {step}
@@ -743,7 +743,7 @@ export function PantryMealBuddyView({
             </section>
 
             {/* Consolidated Top-up Shopping List */}
-            <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6">
+            <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
@@ -775,13 +775,13 @@ export function PantryMealBuddyView({
                   Zero extra groceries needed — your pantry covers every meal in this plan!
                 </p>
               ) : (
-                <div className="mt-3 divide-y divide-zinc-100 dark:divide-zinc-800">
+                <div className="mt-3 space-y-1.5">
                   {mealPlan.consolidatedShoppingList.map((entry) => {
                     const match = missingSpecialsMap.get(entry.item.toLowerCase());
                     return (
                       <div
                         key={entry.item}
-                        className="flex items-center justify-between gap-3 py-2.5"
+                        className="flex items-center justify-between gap-3 rounded-xl bg-zinc-50/80 dark:bg-zinc-950/40 p-2.5"
                       >
                         <div className="flex min-w-0 flex-1 items-center gap-3">
                           <ItemTile
@@ -814,7 +814,7 @@ export function PantryMealBuddyView({
                           <button
                             type="button"
                             onClick={() => onAddMissingToShoppingList([entry.item])}
-                            className="min-h-[36px] rounded-lg border border-zinc-200 dark:border-zinc-700 px-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 whitespace-nowrap"
+                            className="min-h-[36px] rounded-lg bg-white dark:bg-zinc-900 px-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:shadow-none hover:bg-zinc-100 dark:hover:bg-zinc-800 whitespace-nowrap"
                           >
                             + Add
                           </button>
@@ -827,7 +827,7 @@ export function PantryMealBuddyView({
             </section>
 
             {/* Refine Meal Plan */}
-            <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6">
+            <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
               <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
                 Tweak this plan with your Meal Buddy
               </h3>
@@ -862,7 +862,7 @@ export function PantryMealBuddyView({
                   onChange={(e) => setRefineText(e.target.value)}
                   placeholder="e.g. Swap Day 2 dinner to something vegetarian"
                   aria-label="Meal plan refinement request"
-                  className="min-h-[44px] flex-1 min-w-0 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+                  className="min-h-[44px] flex-1 min-w-0 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3.5 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
                 />
                 <button
                   type="submit"

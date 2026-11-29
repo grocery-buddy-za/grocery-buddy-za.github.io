@@ -83,7 +83,7 @@ export function WelcomeModal({
         aria-modal="true"
         aria-labelledby="welcome-modal-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-xl max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden"
+        className="w-full sm:max-w-xl max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden"
       >
         {/* Mobile grab handle */}
         <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0">
@@ -94,7 +94,7 @@ export function WelcomeModal({
         </div>
 
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 px-5 pt-3 sm:pt-5 pb-4 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
+        <div className="flex items-start justify-between gap-3 px-5 pt-3 sm:pt-5 pb-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <img
               src="/favicon.svg"
@@ -118,7 +118,7 @@ export function WelcomeModal({
             type="button"
             onClick={onClose}
             aria-label="Close welcome guide"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -129,7 +129,7 @@ export function WelcomeModal({
           {/* Primary Focus: List Buddy & Budget List */}
           <section
             aria-labelledby="welcome-buddy-heading"
-            className="rounded-2xl border border-orange-200 dark:border-orange-900/60 bg-orange-50/75 dark:bg-orange-950/25 p-4 sm:p-5 space-y-3"
+            className="rounded-2xl bg-orange-50/85 dark:bg-orange-950/30 p-4 sm:p-5 space-y-3"
           >
             <div className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-700 text-white shadow-xs">
@@ -209,15 +209,15 @@ export function WelcomeModal({
             >
               Everything else in the app
             </h3>
-            <div className="divide-y divide-zinc-200 dark:divide-zinc-800 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/40">
+            <div className="space-y-2 rounded-2xl bg-zinc-50/80 dark:bg-zinc-950/40 p-2">
               {OTHER_FEATURES.map((feat) => {
                 const Icon = feat.icon;
                 return (
                   <div
                     key={feat.title}
-                    className="flex items-start gap-3 px-4 py-3"
+                    className="flex items-start gap-3 rounded-xl px-3 py-2.5"
                   >
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
@@ -236,7 +236,7 @@ export function WelcomeModal({
         </div>
 
         {/* Footer CTA */}
-        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 px-5 py-3.5 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 shrink-0">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 px-5 py-3.5 bg-zinc-50 dark:bg-zinc-950/60 shrink-0">
           <p className="text-[11px] text-zinc-500 dark:text-zinc-400 text-center sm:text-left">
             Shown once on your first visit unless updated later.
           </p>

@@ -213,7 +213,7 @@ export function OrderView({
   return (
     <div className="space-y-5">
       {/* Monthly Spending & Savings Tracker */}
-      <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+      <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400">
@@ -269,7 +269,7 @@ export function OrderView({
         </div>
 
         {spendingHistory.length > 0 && (
-          <div className="mt-4 border-t border-zinc-100 dark:border-zinc-800 pt-3 divide-y divide-zinc-100 dark:divide-zinc-800">
+          <div className="mt-4 pt-3 space-y-1.5">
             {spendingHistory.slice(0, 4).map((entry) => (
               <div
                 key={entry.id}
@@ -306,7 +306,7 @@ export function OrderView({
       </section>
 
       {totalOrderItems === 0 ? (
-        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-10 text-center">
+        <div className="rounded-2xl bg-white dark:bg-zinc-900 p-10 text-center shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-500">
             <ShoppingCart className="h-7 w-7" aria-hidden="true" />
           </div>
@@ -328,7 +328,7 @@ export function OrderView({
             <button
               type="button"
               onClick={() => onNavigate('pantry')}
-              className="min-h-[44px] rounded-xl border border-zinc-200 dark:border-zinc-700 px-5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+              className="min-h-[44px] rounded-xl bg-zinc-100 dark:bg-zinc-800 px-5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
             >
               Open Pantry &amp; AI Planner
             </button>
@@ -337,7 +337,7 @@ export function OrderView({
       ) : (
         <>
           {/* Top summary bar */}
-          <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+          <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
@@ -369,7 +369,7 @@ export function OrderView({
                     <button
                       type="button"
                       onClick={onClearChecked}
-                      className="min-h-[40px] rounded-xl border border-zinc-200 dark:border-zinc-700 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 whitespace-nowrap"
+                      className="min-h-[40px] rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
                     >
                       Clear checked
                     </button>
@@ -379,10 +379,10 @@ export function OrderView({
                   type="button"
                   onClick={() => setSortByAisle((v) => !v)}
                   aria-pressed={sortByAisle}
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                     sortByAisle
-                      ? 'border-orange-300 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300'
-                      : 'border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                      ? 'bg-orange-100/90 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
                   }`}
                 >
                   <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -391,14 +391,14 @@ export function OrderView({
                 <button
                   type="button"
                   onClick={() => onNavigate('buddy')}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 whitespace-nowrap"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
                 >
                   <span>Compare shops</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleShare}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 whitespace-nowrap"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
                 >
                   <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Share</span>
@@ -427,16 +427,16 @@ export function OrderView({
             return (
               <section
                 key={shop.key}
-                className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5"
+                className="rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none"
               >
-                <div className="flex items-center justify-between gap-2 pb-3 border-b border-zinc-100 dark:border-zinc-800">
+                <div className="flex items-center justify-between gap-2 pb-3">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <ShopLogo store={shop.key} size="md" />
                     <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
                       {getShopInfo(shop.key).label} ({rows.length})
                     </span>
                     {getShopInfo(shop.key).limitedSelection && (
-                      <span className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                      <span className="rounded-md bg-amber-100/80 dark:bg-amber-950/40 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
                         Limited range · more soon
                       </span>
                     )}
@@ -446,7 +446,7 @@ export function OrderView({
                   </span>
                 </div>
 
-                <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                <div className="space-y-2">
                   {rows.map(({item, qty}) => {
                     const isChecked = checkedSet.has(item.id);
                     const calc = computeProductCostForQty(item, qty, ownedCards);
@@ -454,7 +454,7 @@ export function OrderView({
                     return (
                       <div
                         key={item.id}
-                        className="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                        className="flex flex-col gap-2.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-950/40 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                       >
                         <div className="flex min-w-0 flex-1 items-center gap-3">
                           <button
@@ -463,10 +463,10 @@ export function OrderView({
                             aria-label={`Mark ${item.name} as ${
                               isChecked ? 'unchecked' : 'in trolley'
                             }`}
-                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors ${
                               isChecked
-                                ? 'border-emerald-700 bg-emerald-700 text-white'
-                                : 'border-zinc-300 dark:border-zinc-700 hover:border-zinc-400'
+                                ? 'bg-emerald-700 text-white'
+                                : 'bg-zinc-200/80 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700'
                             }`}
                           >
                             {isChecked && <Check className="h-3.5 w-3.5" />}
@@ -517,7 +517,7 @@ export function OrderView({
                         </div>
 
                         <div className="flex items-center justify-between sm:justify-end gap-2 pl-9 sm:pl-0 shrink-0">
-                          <div className="flex items-center rounded-lg border border-zinc-200 dark:border-zinc-700">
+                          <div className="flex items-center rounded-lg bg-white dark:bg-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none overflow-hidden">
                             <button
                               type="button"
                               onClick={() => onUpdateQty(item.id, -1)}
@@ -563,7 +563,7 @@ export function OrderView({
           })}
 
           {/* Custom items */}
-          <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+          <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
             <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
               Extra / Non-special items
             </h3>
@@ -584,7 +584,7 @@ export function OrderView({
                 value={customName}
                 onChange={(e) => setCustomName(e.target.value)}
                 placeholder="Add extra item (e.g. Fresh coriander)"
-                className="min-h-[42px] flex-1 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+                className="min-h-[42px] flex-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
               />
               <input
                 type="number"
@@ -593,7 +593,7 @@ export function OrderView({
                 value={customPrice}
                 onChange={(e) => setCustomPrice(e.target.value)}
                 placeholder="Est. R"
-                className="min-h-[42px] w-full sm:w-28 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 font-mono text-sm text-zinc-900 dark:text-zinc-100 focus:border-orange-600 focus:outline-none"
+                className="min-h-[42px] w-full sm:w-28 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 font-mono text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
               />
               <button
                 type="submit"
@@ -604,20 +604,20 @@ export function OrderView({
             </form>
 
             {customItems.length > 0 && (
-              <div className="mt-3 divide-y divide-zinc-100 dark:divide-zinc-800">
+              <div className="mt-3 space-y-1.5">
                 {customItems.map((c) => (
                   <div
                     key={c.id}
-                    className="flex items-center justify-between gap-3 py-2.5"
+                    className="flex items-center justify-between gap-3 rounded-xl bg-zinc-50/80 dark:bg-zinc-950/40 p-2.5"
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <button
                         type="button"
                         onClick={() => onToggleCustomChecked(c.id)}
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border ${
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors ${
                           c.checked
-                            ? 'border-emerald-700 bg-emerald-700 text-white'
-                            : 'border-zinc-300 dark:border-zinc-700'
+                            ? 'bg-emerald-700 text-white'
+                            : 'bg-zinc-200/80 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700'
                         }`}
                       >
                         {c.checked && <Check className="h-3.5 w-3.5" />}

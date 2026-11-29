@@ -57,7 +57,7 @@ export class ErrorBoundary extends Component<
 
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#FAFAF8] dark:bg-[#121016] px-4 py-10">
-        <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-lg text-center space-y-4">
+        <div className="w-full max-w-md rounded-2xl bg-white dark:bg-zinc-900 p-6 shadow-xl text-center space-y-4">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">
             <AlertTriangle className="h-6 w-6" aria-hidden="true" />
           </div>
@@ -81,7 +81,7 @@ export class ErrorBoundary extends Component<
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex min-h-[42px] items-center rounded-xl border border-zinc-200 dark:border-zinc-700 px-4 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+              className="inline-flex min-h-[42px] items-center rounded-xl bg-zinc-100 dark:bg-zinc-800 px-4 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
             >
               Reload app
             </button>

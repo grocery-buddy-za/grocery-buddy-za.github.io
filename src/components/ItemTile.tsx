@@ -94,10 +94,8 @@ export function ItemTile({
       }
       className={`relative overflow-hidden shrink-0 inline-flex items-center justify-center ${
         showPhoto && imgLoaded
-          ? isCard
-            ? 'bg-white ring-1 ring-inset ring-zinc-100 dark:ring-zinc-800'
-            : 'bg-white ring-1 ring-inset ring-zinc-200 dark:ring-zinc-700'
-          : 'bg-[var(--tile-bg)] dark:bg-[var(--tile-dark-bg)] ring-1 ring-inset ring-[var(--tile-ring)] dark:ring-white/10'
+          ? 'bg-white'
+          : 'bg-[var(--tile-bg)] dark:bg-[var(--tile-dark-bg)]'
       } transition-transform duration-150 ${SIZE_MAP[size]} ${className}`}
     >
       {inView && (

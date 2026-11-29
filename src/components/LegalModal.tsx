@@ -59,7 +59,7 @@ export function LegalModal({
         aria-modal="true"
         aria-labelledby="legal-modal-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-2xl max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl overflow-hidden"
+        className="w-full sm:max-w-2xl max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden"
       >
         {/* Mobile grab handle */}
         <div className="sm:hidden pt-2.5 pb-1 flex justify-center">
@@ -70,7 +70,7 @@ export function LegalModal({
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-5 pt-3 sm:pt-5 pb-3 border-b border-zinc-200 dark:border-zinc-800">
+        <div className="flex items-center justify-between gap-3 px-5 pt-3 sm:pt-5 pb-3">
           <div className="min-w-0">
             <h2
               id="legal-modal-title"
@@ -86,14 +86,14 @@ export function LegalModal({
             type="button"
             onClick={onClose}
             aria-label="Close legal and privacy details"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Segmented Tab Bar */}
-        <div className="px-5 py-3 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40">
+        <div className="px-5 py-3 bg-zinc-50/80 dark:bg-zinc-950/40">
           <div
             role="tablist"
             aria-label="Legal sections"
@@ -332,7 +332,7 @@ export function LegalModal({
                 </p>
               </section>
 
-              <section className="space-y-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 p-4">
+              <section className="space-y-2 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 p-4">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
                   Questions, Takedowns or Data Requests
                 </h3>
@@ -357,7 +357,7 @@ export function LegalModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50">
+        <div className="flex items-center justify-between gap-3 px-5 py-3.5 bg-zinc-50 dark:bg-zinc-950/50">
           <span className="text-xs text-zinc-500 dark:text-zinc-400">
             Grocery Buddy ZA
           </span>

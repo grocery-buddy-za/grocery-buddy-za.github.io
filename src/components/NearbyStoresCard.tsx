@@ -310,7 +310,7 @@ function MapsStoreFinderInner({
   ]);
 
   return (
-    <div className="h-[260px] sm:h-[300px] w-full overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800">
+    <div className="h-[260px] sm:h-[300px] w-full overflow-hidden rounded-xl">
       <GoogleMap
         defaultCenter={userCoords || DEFAULT_SA_CENTER}
         defaultZoom={12}
@@ -520,7 +520,7 @@ export function NearbyStoresCard({
   return (
     <section
       id="nearest-shops-section"
-      className="h-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5"
+      className="h-full rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -542,7 +542,7 @@ export function NearbyStoresCard({
         <button
           type="button"
           onClick={() => setShowAllChains((v) => !v)}
-          className="min-h-[34px] rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/70 px-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:border-orange-500"
+          className="min-h-[34px] rounded-lg bg-zinc-100 dark:bg-zinc-800/80 px-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
         >
           {showAllChains ? 'Match selected shop' : 'Show all 5 chains'}
         </button>
@@ -575,11 +575,11 @@ export function NearbyStoresCard({
             onChange={(e) => setAreaInput(e.target.value)}
             placeholder="Or enter suburb / city (e.g. Sandton, Bellville)"
             aria-label="Suburb or city for nearest stores"
-            className="min-h-[42px] flex-1 min-w-0 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-orange-600 focus:outline-none"
+            className="min-h-[42px] flex-1 min-w-0 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
           />
           <button
             type="submit"
-            className="inline-flex min-h-[42px] shrink-0 items-center gap-1 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:border-orange-500"
+            className="inline-flex min-h-[42px] shrink-0 items-center gap-1 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
           >
             <Search className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Find</span>
@@ -598,7 +598,7 @@ export function NearbyStoresCard({
               key={area}
               type="button"
               onClick={() => handleAreaSearch(area)}
-              className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 px-2.5 py-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:border-orange-500"
+              className="rounded-lg bg-zinc-100 dark:bg-zinc-800/70 px-2.5 py-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
             >
               {area}
             </button>
@@ -643,7 +643,7 @@ export function NearbyStoresCard({
               {branches.map((b) => (
                 <div
                   key={b.placeId}
-                  className="flex flex-col justify-between rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-3"
+                  className="flex flex-col justify-between rounded-xl bg-zinc-50/90 dark:bg-zinc-950/60 p-3"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
@@ -700,7 +700,7 @@ export function NearbyStoresCard({
               {osmBranches.map((b) => (
                 <div
                   key={b.placeId}
-                  className="flex flex-col justify-between rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-3"
+                  className="flex flex-col justify-between rounded-xl bg-zinc-50/90 dark:bg-zinc-950/60 p-3"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
@@ -784,7 +784,7 @@ export function NearbyStoresCard({
                       href={buildExternalMapsSearchUrl(shop.label)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 p-3 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:border-orange-500"
+                      className="flex items-center justify-between gap-2 rounded-xl bg-zinc-100/80 dark:bg-zinc-800/60 p-3 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
                     >
                       <ShopLogo store={shop.key} size="sm" />
                       <span className="inline-flex items-center gap-1 text-orange-700 dark:text-orange-300">

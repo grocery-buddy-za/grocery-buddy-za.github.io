@@ -1216,7 +1216,7 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAF8] dark:bg-[#121016] text-zinc-900 dark:text-zinc-100">
+    <div className="gb-app-shell min-h-screen flex flex-col text-zinc-900 dark:text-zinc-100">
       {splashVisible && (
         <SplashScreen
           fading={splashFading}
@@ -1224,7 +1224,7 @@ export default function App() {
         />
       )}
       {mapsQuotaExceeded && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+        <div className="bg-amber-50 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
             Google Maps Platform quota reached. If you are the app owner, visit{' '}
             <a
@@ -1240,7 +1240,7 @@ export default function App() {
         </div>
       )}
       {/* Three-Zone Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#121016]/95 backdrop-blur-md">
+      <header className="gb-header sticky top-0 z-30 shadow-[0_1px_8px_rgba(15,23,42,0.06)] dark:shadow-none backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 sm:gap-6 px-3 sm:px-6 overflow-hidden">
           {/* Zone 1: Brand Wordmark */}
           <button
@@ -1298,7 +1298,7 @@ export default function App() {
                 }))
               }
               aria-label="Choose language"
-              className="h-9 sm:h-10 w-[48px] sm:w-[122px] rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-1 sm:px-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:border-orange-600 focus:outline-none"
+              className="h-9 sm:h-10 w-[48px] sm:w-[122px] rounded-xl bg-zinc-100 dark:bg-zinc-800/90 px-1 sm:px-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:ring-2 focus:ring-orange-600 focus:outline-none"
             >
               {LANGUAGE_OPTIONS.map((opt) => (
                 <option key={opt.code} value={opt.code}>
@@ -1337,7 +1337,7 @@ export default function App() {
                   ? 'Switch to light mode'
                   : 'Switch to dark mode'
               }
-              className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+              className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800/90 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
             >
               {appState.theme === 'dark' ? (
                 <Sun className="h-4 w-4" aria-hidden="true" />
@@ -1628,7 +1628,7 @@ export default function App() {
       </main>
 
       {/* QUIET FOOTER (MOBILE & DESKTOP) */}
-      <footer className="border-t border-zinc-200 dark:border-zinc-800 bg-white/70 dark:bg-zinc-950/60 py-5 pb-24 md:py-5">
+      <footer className="bg-white/80 dark:bg-zinc-950/60 py-5 pb-24 md:py-5">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between text-xs text-zinc-600 dark:text-zinc-400">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>
@@ -1708,7 +1708,7 @@ export default function App() {
       {/* MOBILE BOTTOM NAV */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-30 flex md:hidden items-center justify-around border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md pb-safe"
+        className="fixed bottom-0 inset-x-0 z-30 flex md:hidden items-center justify-around shadow-[0_-2px_10px_rgba(15,23,42,0.06)] dark:shadow-none bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md pb-safe"
       >
         {[
           {key: 'buddy' as const, label: t(language, 'nav_buddy_short'), icon: ListChecks},

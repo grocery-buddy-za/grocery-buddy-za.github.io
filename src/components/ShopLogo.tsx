@@ -21,8 +21,8 @@ export function ShopLogo({store, size = 'sm'}: ShopLogoProps) {
 
   return (
     <span
-      className={`inline-flex items-center justify-center rounded-md bg-white px-1.5 ring-1 ring-zinc-200/80 dark:ring-zinc-700/60 ${
-        size === 'md' ? 'h-7 px-2.5' : 'h-5'
+      className={`inline-flex items-center justify-center rounded-md bg-white px-1 ${
+        size === 'md' ? 'h-7 px-2' : 'h-5'
       }`}
     >
       <img
