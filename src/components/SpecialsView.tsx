@@ -37,6 +37,7 @@ import type {
   WatchedItem,
 } from '../types/grocery';
 import {ItemTile} from './ItemTile';
+import {LazyImage} from './LazyImage';
 import {ShopLogo} from './ShopLogo';
 
 export interface StoreCatalogueCard {
@@ -664,22 +665,19 @@ export function SpecialsView({
                 className="group snap-start shrink-0 w-[47%] min-w-[160px] sm:w-[205px] lg:w-[220px] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden hover:border-orange-500 dark:hover:border-orange-500 transition-colors flex flex-col justify-between"
               >
                 {showCover && cat.image && (
-                  <div className="h-40 sm:h-44 w-full bg-white p-1.5 border-b border-zinc-100 dark:border-zinc-800 overflow-hidden">
-                    <img
-                      src={cat.image}
-                      alt={`${cat.store} ${cat.title} flyer`}
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                      onError={() => {
-                        const badUrl = cat.image;
-                        if (!badUrl) return;
-                        setFailedCoverUrls((prev) =>
-                          prev[badUrl] ? prev : {...prev, [badUrl]: true}
-                        );
-                      }}
-                      className="h-full w-full object-contain rounded-lg transition-transform duration-200 group-hover:scale-[1.02]"
-                    />
-                  </div>
+                  <LazyImage
+                    src={cat.image}
+                    alt={`${cat.store} ${cat.title} flyer`}
+                    containerClassName="h-40 sm:h-44 w-full bg-white p-1.5 border-b border-zinc-100 dark:border-zinc-800"
+                    className="h-full w-full object-contain rounded-lg transition-transform duration-200 group-hover:scale-[1.02]"
+                    onError={() => {
+                      const badUrl = cat.image;
+                      if (!badUrl) return;
+                      setFailedCoverUrls((prev) =>
+                        prev[badUrl] ? prev : {...prev, [badUrl]: true}
+                      );
+                    }}
+                  />
                 )}
                 <div className="p-2.5 sm:p-3 space-y-2">
                   <div className="flex items-start gap-2 min-w-0">

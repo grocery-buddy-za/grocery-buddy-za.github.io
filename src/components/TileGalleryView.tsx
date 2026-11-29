@@ -73,6 +73,7 @@ export function TileGalleryView() {
               name={testQuery}
               tileOverride={liveMatch.tile}
               size="lg"
+              priority
             />
             <div className="min-w-0">
               <p className="text-xs text-zinc-500 dark:text-zinc-400">

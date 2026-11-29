@@ -1,5 +1,6 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {matchItemTile, type TileDefinition} from '../data/tileLibrary';
+import {useInView} from '../hooks/useIntersectionObserver';
 import {markHotlinkFailed, useProductImage} from '../lib/productImages';
 import type {CategoryKey, ShopKey} from '../types/grocery';
 
@@ -38,29 +39,10 @@ export function ItemTile({
     return matchItemTile(name, category);
   }, [name, category, tileOverride]);
 
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const [inView, setInView] = useState(
-    () => priority || Boolean(image) || typeof IntersectionObserver === 'undefined'
-  );
-
-  useEffect(() => {
-    if (priority || image || inView || typeof IntersectionObserver === 'undefined') {
-      return;
-    }
-    const el = containerRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setInView(true);
-          observer.disconnect();
-        }
-      },
-      {rootMargin: '250px'}
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [priority, image, inView]);
+  const [containerRef, inView] = useInView<HTMLDivElement>({
+    rootMargin: '250px',
+    disabled: priority,
+  });
 
   const {imageUrl, cacheKey} = useProductImage(
     name,
@@ -69,15 +51,21 @@ export function ItemTile({
     Boolean(tileOverride) || !inView
   );
 
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const [imgLoaded, setImgLoaded] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
-    setImgLoaded(false);
     setImgFailed(false);
-  }, [imageUrl]);
+    const img = imgRef.current;
+    if (inView && imageUrl && img && img.complete && img.naturalWidth > 0) {
+      setImgLoaded(true);
+    } else {
+      setImgLoaded(false);
+    }
+  }, [imageUrl, inView]);
 
-  const showPhoto = Boolean(imageUrl) && !imgFailed && !tileOverride;
+  const showPhoto = inView && Boolean(imageUrl) && !imgFailed && !tileOverride;
   const isCard = size === 'card';
 
   const handleImageError = () => {
@@ -112,24 +100,28 @@ export function ItemTile({
           : 'bg-[var(--tile-bg)] dark:bg-[var(--tile-dark-bg)] ring-1 ring-inset ring-[var(--tile-ring)] dark:ring-white/10'
       } transition-transform duration-150 ${SIZE_MAP[size]} ${className}`}
     >
-      <svg
-        viewBox="0 0 64 64"
-        className={`${
-          isCard ? 'h-20 w-20 sm:h-24 sm:w-24' : 'h-full w-full'
-        } overflow-visible transition-opacity duration-150 ${
-          showPhoto && imgLoaded ? 'opacity-0' : 'opacity-100'
-        }`}
-        aria-hidden="true"
-      >
-        {tile.renderArt()}
-      </svg>
+      {inView && (
+        <svg
+          viewBox="0 0 64 64"
+          className={`${
+            isCard ? 'h-20 w-20 sm:h-24 sm:w-24' : 'h-full w-full'
+          } overflow-visible transition-opacity duration-150 ${
+            showPhoto && imgLoaded ? 'opacity-0' : 'opacity-100'
+          }`}
+          aria-hidden="true"
+        >
+          {tile.renderArt()}
+        </svg>
+      )}
 
       {showPhoto && imageUrl && (
         <img
+          ref={imgRef}
           src={imageUrl}
           alt={name}
-          loading="eager"
+          loading={priority ? 'eager' : 'lazy'}
           decoding="async"
+          fetchPriority={priority ? 'high' : 'low'}
           referrerPolicy="no-referrer"
           onLoad={(e) => {
             if (e.currentTarget.naturalWidth === 0) {

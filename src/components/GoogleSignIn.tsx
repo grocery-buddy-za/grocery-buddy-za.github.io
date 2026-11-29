@@ -51,7 +51,16 @@ export function GoogleSignIn({user, onSignIn, onSignOut, onError}: Props) {
       const fbUser = await signInWithGooglePopup();
       onSignIn(fbUser);
     } catch (err) {
-      console.error('[GoogleSignIn]', err);
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as {code?: unknown}).code || '')
+          : '';
+      const isCancelled =
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request';
+      if (!isCancelled) {
+        console.error('[GoogleSignIn]', err);
+      }
       onError(formatGoogleSignInError(err));
     } finally {
       setSigningIn(false);

@@ -466,6 +466,7 @@ export function BarcodeScannerModal({
                 store={result.matchedProduct?.store}
                 image={result.matchedProduct?.image}
                 size="sm"
+                priority
               />
               <div className="min-w-0 flex-1">
                 <p className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
