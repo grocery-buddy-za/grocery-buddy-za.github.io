@@ -1579,16 +1579,18 @@ async function startServer() {
   const app = express();
   app.set('trust proxy', 1); // Render sits behind a proxy; needed for correct client IPs
 
-  app.use(express.json({limit: '100kb'}));
-
   // Allowed browser origins. Set ALLOWED_ORIGINS="https://your-site.com,https://you.github.io"
   const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
     .split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
   app.use('/api', (req, res, next) => {
-    const origin = req.headers.origin;
+    const rawOrigin = req.headers.origin;
+    const origin =
+      typeof rawOrigin === 'string'
+        ? rawOrigin.trim().replace(/\/+$/, '')
+        : '';
     if (origin && (allowedOrigins.length === 0 || allowedOrigins.includes(origin))) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
@@ -1604,9 +1606,13 @@ async function startServer() {
   // Simple in-memory rate limiter (no extra dependency).
   const hits = new Map<string, {count: number; reset: number}>();
   const rateLimit =
-    (max: number, windowMs: number) =>
+    (
+      max: number,
+      windowMs: number,
+      options?: {bucket?: string; message?: string}
+    ) =>
     (req: express.Request, res: express.Response, next: express.NextFunction) => {
-      const key = `${req.ip}:${req.path}`;
+      const key = `${req.ip}:${options?.bucket ?? req.path}`;
       const now = Date.now();
       const entry = hits.get(key);
       if (!entry || entry.reset < now) {
@@ -1616,7 +1622,11 @@ async function startServer() {
       entry.count += 1;
       if (entry.count > max) {
         res.setHeader('Retry-After', String(Math.ceil((entry.reset - now) / 1000)));
-        return res.status(429).json({error: 'Too many requests. Please wait a minute and try again.'});
+        return res.status(429).json({
+          error:
+            options?.message ||
+            'Too many requests. Please wait a minute and try again.',
+        });
       }
       return next();
     };
@@ -1625,7 +1635,48 @@ async function startServer() {
     for (const [k, v] of hits) if (v.reset < now) hits.delete(k);
   }, 60_000).unref();
 
-  app.use('/api/meal-plan', rateLimit(8, 60_000)); // 8 AI calls/min per IP
+  const requireMealPlanOrigin: express.RequestHandler = (req, res, next) => {
+    const rawOrigin = req.headers.origin;
+    const origin =
+      typeof rawOrigin === 'string'
+        ? rawOrigin.trim().replace(/\/+$/, '')
+        : '';
+    const host = req.get('host');
+    const sameOrigin = host ? `${req.protocol}://${host}` : '';
+    const isAllowed =
+      allowedOrigins.length > 0
+        ? Boolean(origin && allowedOrigins.includes(origin))
+        : Boolean(origin && sameOrigin && origin === sameOrigin);
+
+    if (!isAllowed) {
+      return res.status(403).json({error: 'Origin not allowed.'});
+    }
+    return next();
+  };
+
+  app.use(
+    ['/api/meal-plan', '/api/meal-plan/refine'],
+    requireMealPlanOrigin,
+    rateLimit(10, 60 * 60_000, {
+      bucket: 'meal-plan',
+      message: 'Too many meal plan requests. Please try again later.',
+    }),
+    express.json({limit: '48kb'}),
+    (
+      err: {status?: number; type?: string},
+      _req: express.Request,
+      res: express.Response,
+      next: express.NextFunction
+    ) => {
+      if (err?.type === 'entity.too.large' || err?.status === 413) {
+        return res.status(413).json({error: 'Request body too large.'});
+      }
+      return next(err);
+    }
+  );
+
+  app.use(express.json({limit: '100kb'}));
+
   app.use('/api/feedback', rateLimit(5, 60_000));
   app.use('/api/product-images', rateLimit(120, 60_000));
   app.use('/api/store-catalogues', rateLimit(30, 60_000));
