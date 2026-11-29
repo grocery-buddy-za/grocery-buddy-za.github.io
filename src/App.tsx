@@ -1289,7 +1289,7 @@ export default function App() {
                 setUser(null);
                 notify('Signed out');
               }}
-              onError={() => notify('Sign-in failed')}
+              onError={(msg) => notify(msg || 'Sign-in failed')}
             />
             <button
               type="button"

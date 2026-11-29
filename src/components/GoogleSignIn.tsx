@@ -7,7 +7,32 @@ interface Props {
   user: GoogleUser | null;
   onSignIn: (user: GoogleUser) => void;
   onSignOut: () => void;
-  onError: () => void;
+  onError: (message?: string) => void;
+}
+
+function formatGoogleSignInError(err: unknown): string {
+  const code =
+    err && typeof err === 'object' && 'code' in err
+      ? String((err as {code?: unknown}).code || '')
+      : '';
+  const host =
+    typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return `Sign-in blocked: ${host} is not in Firebase Authorized Domains.`;
+    case 'auth/popup-blocked':
+      return 'Pop-up was blocked by your browser. Allow pop-ups and try again.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Sign-in window was closed before completing.';
+    case 'auth/operation-not-allowed':
+      return 'Google Sign-In is not enabled in the Firebase project.';
+    case 'auth/network-request-failed':
+      return 'Network error during Google Sign-In. Check your connection.';
+    default:
+      return code ? `Sign-in failed (${code})` : 'Sign-in failed';
+  }
 }
 
 function initialOf(user: GoogleUser): string {
@@ -25,8 +50,9 @@ export function GoogleSignIn({user, onSignIn, onSignOut, onError}: Props) {
     try {
       const fbUser = await signInWithGooglePopup();
       onSignIn(fbUser);
-    } catch {
-      onError();
+    } catch (err) {
+      console.error('[GoogleSignIn]', err);
+      onError(formatGoogleSignInError(err));
     } finally {
       setSigningIn(false);
     }
