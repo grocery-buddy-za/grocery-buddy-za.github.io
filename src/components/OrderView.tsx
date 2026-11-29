@@ -390,6 +390,13 @@ export function OrderView({
                 </button>
                 <button
                   type="button"
+                  onClick={() => onNavigate('buddy')}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 whitespace-nowrap"
+                >
+                  <span>Compare shops</span>
+                </button>
+                <button
+                  type="button"
                   onClick={handleShare}
                   className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 whitespace-nowrap"
                 >

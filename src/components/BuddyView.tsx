@@ -1042,6 +1042,7 @@ export function BuddyView({
                         onSelectMode('mix');
                         setJustUpdatedOrder(true);
                         onNotify('Split basket applied to My Order!');
+                        onNavigate('order');
                       }}
                       className="min-h-[38px] rounded-xl bg-orange-700 px-3.5 text-xs font-semibold text-white hover:bg-orange-800 transition-colors"
                     >
@@ -1148,6 +1149,8 @@ export function BuddyView({
                   onClick={() => {
                     onSelectMode('mix');
                     setJustUpdatedOrder(true);
+                    onNotify('Cheapest mix-and-match basket loaded in My Order');
+                    onNavigate('order');
                   }}
                   className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition-colors ${
                     mode === 'mix'
@@ -1171,9 +1174,15 @@ export function BuddyView({
                         {formatZar(comparison.mixTotal)}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
-                      {t(language, 'mix_match_hint')}
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                        {t(language, 'mix_match_hint')}
+                      </p>
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-orange-700 dark:text-orange-300 whitespace-nowrap">
+                        <span>Open order</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                    </div>
                   </div>
                 </button>
 
@@ -1191,6 +1200,8 @@ export function BuddyView({
                       onClick={() => {
                         onSelectMode(row.store);
                         setJustUpdatedOrder(true);
+                        onNotify(`Loaded ${row.label} items in My Order`);
+                        onNavigate('order');
                       }}
                       role="button"
                       tabIndex={0}
@@ -1199,6 +1210,8 @@ export function BuddyView({
                           e.preventDefault();
                           onSelectMode(row.store);
                           setJustUpdatedOrder(true);
+                          onNotify(`Loaded ${row.label} items in My Order`);
+                          onNavigate('order');
                         }
                       }}
                       className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition-colors cursor-pointer ${
@@ -1345,7 +1358,7 @@ export function BuddyView({
                           </div>
                         )}
 
-                        <div className="mt-2">
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                           <a
                             href={info.url}
                             target="_blank"
@@ -1359,6 +1372,10 @@ export function BuddyView({
                               aria-hidden="true"
                             />
                           </a>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-orange-700 dark:text-orange-300 whitespace-nowrap">
+                            <span>Open {row.label} order</span>
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </span>
                         </div>
                       </div>
                     </div>
