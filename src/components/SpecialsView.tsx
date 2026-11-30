@@ -814,7 +814,7 @@ export function SpecialsView({
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
               aria-label="Sort specials"
-              className="min-h-[44px] min-w-0 flex-1 sm:flex-initial rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:ring-2 focus:ring-orange-600 focus:outline-none"
+              className="min-h-[44px] w-full sm:w-auto sm:min-w-[175px] shrink-0 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:ring-2 focus:ring-orange-600 focus:outline-none"
             >
               <option value="p-asc">Price: Low to High</option>
               <option value="p-desc">Price: High to Low</option>
