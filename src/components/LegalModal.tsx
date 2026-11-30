@@ -404,7 +404,7 @@ export function LegalModal({
                   </div>
                 ) : (
                   <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    Sign in with Google in the top bar if you want to manage or permanently delete synced cloud data from this device.
+                    Sign in with Google under Profile in the top bar if you want to manage or permanently delete synced cloud data from this device.
                   </p>
                 )}
               </section>

@@ -1,22 +1,22 @@
 import {
   ChefHat,
+  CircleUserRound,
   ListChecks,
-  Moon,
   ShoppingCart,
-  Sun,
   Tag,
 } from 'lucide-react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {BarcodeScannerModal} from './components/BarcodeScannerModal';
 import {BuddyView} from './components/BuddyView';
 import {FamilySyncModal} from './components/FamilySyncModal';
 import {FeedbackSection} from './components/FeedbackSection';
-import {GoogleSignIn} from './components/GoogleSignIn';
+import {getUserInitial} from './components/GoogleSignIn';
 import {LegalModal, type LegalTab} from './components/LegalModal';
 import {OfflineBanner} from './components/OfflineBanner';
 import {OrderView} from './components/OrderView';
 import {PantryMealBuddyView} from './components/PantryMealBuddyView';
 import {ProductSheet} from './components/ProductSheet';
-import {PWAInstallButton} from './components/PWAInstallButton';
+import {ProfileModal} from './components/ProfileModal';
 import {SpecialsView} from './components/SpecialsView';
 import {
   hasSeenCurrentWelcome,
@@ -36,7 +36,7 @@ import {
 } from './lib/firebase';
 import {formatZar} from './lib/format';
 import {type GoogleUser, readStoredUser, storeUser} from './lib/google';
-import {LANGUAGE_OPTIONS, t} from './lib/i18n';
+import {t} from './lib/i18n';
 import {recordCatalogueSnapshot} from './lib/insights';
 import {
   ALL_LOYALTY_CARDS,
@@ -45,6 +45,7 @@ import {
   compareShopsForNeeds,
   computeProductCostForQty,
   getEffectivePrice,
+  getSingleUnitPrice,
   indexCatalogue,
   indexSplitCatalogue,
   matchShoppingList,
@@ -85,8 +86,10 @@ import type {
   PantryStorage,
   RawCataloguePayload,
   SavedList,
+  ShopKey,
   ShopMode,
   SpendLogEntry,
+  SubstituteSuggestion,
 } from './types/grocery';
 
 const VIEW_STORAGE_KEY = 'gb_za_active_view';
@@ -229,6 +232,8 @@ export default function App() {
     return null;
   });
   const [feedbackExpanded, setFeedbackExpanded] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [priceCheckScannerOpen, setPriceCheckScannerOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [splashDone, setSplashDone] = useState<boolean>(() =>
@@ -848,7 +853,7 @@ export default function App() {
             {
               id: `watch-${Date.now().toString(36)}`,
               query: targetQuery || prod.lowerName,
-              targetPrice: Math.round(prod.price),
+              targetPrice: Math.round(getSingleUnitPrice(prod, ownedCards)),
               createdAt: Date.now(),
             },
             ...prev.watchedItems,
@@ -857,14 +862,15 @@ export default function App() {
         notify(`Watching "${targetQuery}" for specials!`);
       }
     },
-    [appState.watchedItems, notify, updateState]
+    [appState.watchedItems, notify, ownedCards, updateState]
   );
 
   const handleSearchList = useCallback(
     (rawText: string, append: boolean) => {
       const {needs: matchedNeeds, missed} = matchShoppingList(
         rawText,
-        catalogue
+        catalogue,
+        ownedCards
       );
       updateState((prev) => {
         const nextNeeds = append
@@ -883,7 +889,7 @@ export default function App() {
       });
       return {matched: matchedNeeds.length, missed};
     },
-    [catalogue, byId, updateState]
+    [catalogue, byId, ownedCards, updateState]
   );
 
   const handleQuickAddProduct = useCallback(
@@ -919,7 +925,8 @@ export default function App() {
       const rawText = items.join(', ');
       const {needs: matchedNeeds, missed} = matchShoppingList(
         rawText,
-        catalogue
+        catalogue,
+        ownedCards
       );
       updateState((prev) => {
         const nextNeeds = [...prev.needs, ...matchedNeeds];
@@ -1000,6 +1007,60 @@ export default function App() {
       notify(`Substituted ${substituteProduct.name}`);
     },
     [byId, notify, updateState]
+  );
+
+  const handleApplyStoreWithSubstitutes = useCallback(
+    (store: ShopKey, substitutes: SubstituteSuggestion[]) => {
+      updateState((prev) => {
+        const subMap = new Map(
+          substitutes.map((s) => [s.needId, s.product.id])
+        );
+        const nextNeeds = prev.needs.map((n) => {
+          const subId = subMap.get(n.id);
+          return subId
+            ? {
+                ...n,
+                picks: {
+                  ...n.picks,
+                  [store]: subId,
+                },
+              }
+            : n;
+        });
+        const cards = prev.ownedCards ?? ALL_LOYALTY_CARDS;
+        return {
+          ...prev,
+          needs: nextNeeds,
+          mode: store,
+          order: buildOrderFromMode(nextNeeds, store, byId, cards),
+        };
+      });
+      notify(
+        substitutes.length > 0
+          ? `Applied store basket with ${substitutes.length} compatible swap${substitutes.length === 1 ? '' : 's'}`
+          : 'Applied single-store basket'
+      );
+    },
+    [byId, notify, updateState]
+  );
+
+  const handleUpdateNeedQty = useCallback(
+    (needId: string, delta: number) => {
+      updateState((prev) => {
+        const nextNeeds = prev.needs.map((n) =>
+          n.id === needId
+            ? {...n, qty: Math.max(1, (n.qty || 1) + delta)}
+            : n
+        );
+        const cards = prev.ownedCards ?? ALL_LOYALTY_CARDS;
+        return {
+          ...prev,
+          needs: nextNeeds,
+          order: buildOrderFromMode(nextNeeds, prev.mode, byId, cards),
+        };
+      });
+    },
+    [byId, updateState]
   );
 
   const handleSelectSavedList = useCallback(
@@ -1263,6 +1324,16 @@ export default function App() {
     window.scrollTo({top: 0, behavior: 'smooth'});
   };
 
+  const handleGoHome = () => {
+    setProfileOpen(false);
+    setFeedbackExpanded(false);
+    setPriceCheckScannerOpen(false);
+    if (openProductId) setOpenProductId(null);
+    if (familySyncOpen) setFamilySyncOpen(false);
+    if (legalTab !== null) setLegalTab(null);
+    handleNavigate('buddy');
+  };
+
   const handleQuickItemShortcut = useCallback(
     (query: string) => {
       setQuickItemQuery(query);
@@ -1297,7 +1368,10 @@ export default function App() {
       openProduct !== null ||
       familySyncOpen ||
       legalTab !== null ||
-      welcomeOpen;
+      welcomeOpen ||
+      profileOpen ||
+      feedbackExpanded ||
+      priceCheckScannerOpen;
     if (!anyModalOpen) return;
     const html = document.documentElement;
     const body = document.body;
@@ -1315,7 +1389,15 @@ export default function App() {
       html.style.overscrollBehavior = prevHtmlOverscroll;
       body.style.overscrollBehavior = prevBodyOverscroll;
     };
-  }, [openProduct, familySyncOpen, legalTab, welcomeOpen]);
+  }, [
+    openProduct,
+    familySyncOpen,
+    legalTab,
+    welcomeOpen,
+    profileOpen,
+    feedbackExpanded,
+    priceCheckScannerOpen,
+  ]);
 
   const openProductInPantry = useMemo(() => {
     if (!openProduct) return false;
@@ -1363,26 +1445,27 @@ export default function App() {
       )}
       {/* Three-Zone Top Bar */}
       <header className="gb-header sticky top-0 z-30 shadow-[0_1px_8px_rgba(15,23,42,0.06)] dark:shadow-none backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 sm:gap-6 px-3 sm:px-6 overflow-hidden">
-          {/* Zone 1: Brand Wordmark */}
+        <div className="mx-auto flex h-15 sm:h-16 max-w-7xl items-center justify-between gap-3 sm:gap-6 px-3 sm:px-6">
+          {/* Zone 1: Clickable Brand Wordmark */}
           <button
             type="button"
-            onClick={() => handleNavigate('buddy')}
-            className="flex min-w-0 items-center gap-1.5 sm:gap-2.5 font-display text-[13px] min-[400px]:text-base sm:text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100 whitespace-nowrap"
+            onClick={handleGoHome}
+            aria-label="Grocery Buddy ZA home"
+            className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 -ml-2 min-h-[44px] font-display text-base sm:text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/70 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
             <img
               src="/favicon.svg"
               alt="Grocery Buddy ZA logo"
               referrerPolicy="no-referrer"
-              className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg shrink-0 shadow-xs"
+              className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg shrink-0 shadow-xs"
             />
-            <span className="truncate">Grocery Buddy ZA</span>
+            <span>Grocery Buddy ZA</span>
           </button>
 
-          {/* Zone 2: Desktop Single-Line Navigation */}
+          {/* Zone 2: Spacious Desktop Single-Line Navigation */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-6"
+            className="hidden md:flex items-center gap-2 lg:gap-3"
           >
             {navItems.map((item) => {
               const active = view === item.key;
@@ -1391,81 +1474,54 @@ export default function App() {
                   key={item.key}
                   type="button"
                   onClick={() => handleNavigate(item.key)}
-                  className={`relative py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  className={`relative min-h-[44px] rounded-xl px-4 py-2 text-[15px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
-                      ? 'text-orange-700 dark:text-orange-300 font-semibold'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                      ? 'bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100/90 dark:hover:bg-zinc-800/70 hover:text-zinc-900 dark:hover:text-zinc-100'
                   }`}
                 >
                   {item.label}
-                  {active && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-0 -bottom-[11px] h-0.5 bg-orange-700 dark:bg-orange-400"
-                    />
-                  )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Zone 3: Language Switcher, Install, Google Sign-In & Theme */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-            <select
-              value={language}
-              onChange={(e) =>
-                updateState((prev) => ({
-                  ...prev,
-                  language: e.target.value as LanguageCode,
-                }))
-              }
-              aria-label="Choose language"
-              className="h-9 sm:h-10 w-[48px] sm:w-[122px] rounded-xl bg-zinc-100 dark:bg-zinc-800/90 px-1 sm:px-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:ring-2 focus:ring-orange-600 focus:outline-none"
-            >
-              {LANGUAGE_OPTIONS.map((opt) => (
-                <option key={opt.code} value={opt.code}>
-                  {opt.shortLabel} · {opt.label}
-                </option>
-              ))}
-            </select>
-
-            <PWAInstallButton
-              onInstalled={() => notify('Grocery Buddy ZA installed!')}
-            />
-            <GoogleSignIn
-              user={user}
-              onSignIn={(u) => {
-                storeUser(u);
-                setUser(u);
-                notify(`Signed in as ${u.name || u.email || 'your account'}`);
-              }}
-              onSignOut={() => {
-                storeUser(null);
-                setUser(null);
-                notify('Signed out');
-              }}
-              onError={(msg) => notify(msg || 'Sign-in failed')}
-            />
+          {/* Zone 3: Unified Profile Trigger (Account, Language, Theme & Report Bug) */}
+          <div className="flex items-center shrink-0">
             <button
               type="button"
-              onClick={() =>
-                updateState((prev) => ({
-                  ...prev,
-                  theme: prev.theme === 'dark' ? 'light' : 'dark',
-                }))
-              }
+              onClick={() => setProfileOpen(true)}
               aria-label={
-                appState.theme === 'dark'
-                  ? 'Switch to light mode'
-                  : 'Switch to dark mode'
+                user
+                  ? `Open profile for ${user.name || user.email || 'your account'}`
+                  : 'Open profile, language, theme and report bug menu'
               }
-              className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800/90 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
+              className="flex min-h-[44px] items-center gap-2 rounded-full bg-zinc-100 dark:bg-zinc-800/90 pl-1.5 pr-3 sm:px-3.5 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              {appState.theme === 'dark' ? (
-                <Sun className="h-4 w-4" aria-hidden="true" />
+              {user ? (
+                user.picture ? (
+                  <img
+                    src={user.picture}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="h-8 w-8 rounded-full object-cover shrink-0"
+                  />
+                ) : (
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-600 to-amber-500 text-xs font-bold text-white">
+                    {getUserInitial(user)}
+                  </span>
+                )
               ) : (
-                <Moon className="h-4 w-4" aria-hidden="true" />
+                <CircleUserRound
+                  className="h-6 w-6 shrink-0 text-orange-700 dark:text-orange-300"
+                  aria-hidden="true"
+                />
               )}
+              <span className="hidden min-[360px]:inline truncate max-w-[96px] sm:max-w-[140px]">
+                {user
+                  ? (user.name || user.email || 'Profile').split(/\s+/)[0]
+                  : 'Profile'}
+              </span>
             </button>
           </div>
         </div>
@@ -1498,6 +1554,9 @@ export default function App() {
             onRenameSavedList={handleRenameSavedList}
             onDeleteSavedList={handleDeleteSavedList}
             onApplySubstitute={handleApplySubstitute}
+            onApplyStoreWithSubstitutes={handleApplyStoreWithSubstitutes}
+            onUpdateNeedQty={handleUpdateNeedQty}
+            onOpenBarcodeScanner={() => setPriceCheckScannerOpen(true)}
             mapsApiKey={mapsApiKey}
             mapsQuotaExceeded={mapsQuotaExceeded}
             onSelectMode={(mode: ShopMode) =>
@@ -1549,15 +1608,30 @@ export default function App() {
                 appState.needs,
                 appState.budget,
                 byId,
-                ownedCards
+                ownedCards,
+                catalogue,
+                costPerExtraStore
               );
               updateState((prev) => ({
                 ...prev,
                 mode: 'mix',
                 order: res.order,
               }));
-              notify('Order adjusted to fit budget');
-              return {total: res.total, dropped: res.droppedCount};
+              const changes: string[] = [];
+              if (res.downsizedCount) changes.push(`${res.downsizedCount} trimmed`);
+              if (res.swappedCount) changes.push(`${res.swappedCount} swapped`);
+              if (res.droppedCount) changes.push(`${res.droppedCount} dropped`);
+              notify(
+                changes.length
+                  ? `Order adjusted (${changes.join(', ')})`
+                  : 'Order adjusted to fit budget'
+              );
+              return {
+                total: res.total,
+                dropped: res.droppedCount,
+                downsized: res.downsizedCount,
+                swapped: res.swappedCount,
+              };
             }}
             onClearList={() =>
               updateState((prev) => ({
@@ -1624,6 +1698,7 @@ export default function App() {
             onToggleWatch={handleToggleWatchProduct}
             onOpenProduct={handleOpenProduct}
             onQuickItemShortcut={handleQuickItemShortcut}
+            onOpenBarcodeScanner={() => setPriceCheckScannerOpen(true)}
           />
         )}
 
@@ -1741,15 +1816,6 @@ export default function App() {
           />
         )}
 
-        <FeedbackSection
-          currentView={view}
-          language={language}
-          userEmail={user?.email}
-          isExpanded={feedbackExpanded}
-          onToggleExpand={setFeedbackExpanded}
-          onOpenLegal={handleOpenLegal}
-          onNotify={notify}
-        />
       </main>
 
       {/* QUIET FOOTER (MOBILE & DESKTOP) */}
@@ -1816,12 +1882,7 @@ export default function App() {
             <span aria-hidden="true">·</span>
             <button
               type="button"
-              onClick={() => {
-                setFeedbackExpanded(true);
-                document
-                  .getElementById('feedback-section')
-                  ?.scrollIntoView({behavior: 'smooth'});
-              }}
+              onClick={() => setFeedbackExpanded(true)}
               className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-medium text-orange-700 dark:text-orange-300 hover:underline whitespace-nowrap"
             >
               {t(language, 'report_btn')}
@@ -1890,10 +1951,10 @@ export default function App() {
         </div>
       </footer>
 
-      {/* MOBILE BOTTOM NAV */}
+      {/* MOBILE BOTTOM NAV (BIGGER THUMB TARGETS) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-30 flex md:hidden items-center justify-around shadow-[0_-2px_10px_rgba(15,23,42,0.06)] dark:shadow-none bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md pb-safe"
+        className="fixed bottom-0 inset-x-0 z-30 flex md:hidden items-center justify-around gap-1 px-2 shadow-[0_-2px_10px_rgba(15,23,42,0.06)] dark:shadow-none bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md pb-safe"
       >
         {[
           {key: 'buddy' as const, label: t(language, 'nav_buddy_short'), icon: ListChecks},
@@ -1912,14 +1973,14 @@ export default function App() {
               aria-label={
                 badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label
               }
-              className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold ${
+              className={`my-1 flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1.5 text-xs font-semibold transition-colors ${
                 active
-                  ? 'text-orange-700 dark:text-orange-300'
-                  : 'text-zinc-600 dark:text-zinc-400'
+                  ? 'bg-orange-50/90 dark:bg-orange-950/45 text-orange-700 dark:text-orange-300'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50'
               }`}
             >
               <span className="relative inline-flex items-center justify-center">
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
                 {badgeCount > 0 && (
                   <span
                     aria-hidden="true"
@@ -1994,14 +2055,7 @@ export default function App() {
         activeTab={legalTab || 'terms'}
         onTabChange={(next) => handleOpenLegal(next)}
         onClose={handleCloseLegal}
-        onOpenFeedback={() => {
-          setFeedbackExpanded(true);
-          requestAnimationFrame(() => {
-            document
-              .getElementById('feedback-section')
-              ?.scrollIntoView({behavior: 'smooth'});
-          });
-        }}
+        onOpenFeedback={() => setFeedbackExpanded(true)}
         catalogueCount={catalogue.length}
         lastUpdated={catalogueMeta?.updated}
         user={user}
@@ -2014,6 +2068,71 @@ export default function App() {
           updateState((prev) => ({...prev, familyCode: null}));
           handleCloseLegal();
           notify('Account and cloud data permanently deleted');
+        }}
+      />
+
+      {/* PROFILE, ACCOUNT, LANGUAGE, THEME & REPORT BUG MENU */}
+      <ProfileModal
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        user={user}
+        onSignIn={(u) => {
+          storeUser(u);
+          setUser(u);
+          notify(`Signed in as ${u.name || u.email || 'your account'}`);
+        }}
+        onSignOut={() => {
+          storeUser(null);
+          setUser(null);
+          notify('Signed out');
+        }}
+        onAuthError={(msg) => notify(msg || 'Sign-in failed')}
+        language={language}
+        onLanguageChange={(nextLang) =>
+          updateState((prev) => ({...prev, language: nextLang}))
+        }
+        theme={appState.theme}
+        onThemeChange={(nextTheme) =>
+          updateState((prev) => ({...prev, theme: nextTheme}))
+        }
+        onOpenReportBug={() => setFeedbackExpanded(true)}
+        onOpenFamilySync={handleOpenFamilySync}
+        onOpenWelcome={() => setWelcomeOpen(true)}
+        onOpenLegal={handleOpenLegal}
+        onInstalled={() => notify('Grocery Buddy ZA installed!')}
+      />
+
+      {/* REPORT BUG & FEEDBACK MODAL */}
+      <FeedbackSection
+        asModal
+        currentView={view}
+        language={language}
+        userEmail={user?.email}
+        isExpanded={feedbackExpanded}
+        onToggleExpand={setFeedbackExpanded}
+        onCloseModal={() => setFeedbackExpanded(false)}
+        onOpenLegal={(tab) => {
+          setFeedbackExpanded(false);
+          handleOpenLegal(tab);
+        }}
+        onNotify={notify}
+      />
+
+      {/* GLOBAL BARCODE PRICE CHECK MODAL */}
+      <BarcodeScannerModal
+        open={priceCheckScannerOpen}
+        onClose={() => setPriceCheckScannerOpen(false)}
+        catalogue={catalogue}
+        mode="price-check"
+        ownedCards={ownedCards}
+        onAddScannedToOrder={handleQuickAddProduct}
+        onCompareInBuddy={(q) => {
+          setPriceCheckScannerOpen(false);
+          handleQuickItemShortcut(q);
+        }}
+        onOpenProduct={(id) => {
+          setPriceCheckScannerOpen(false);
+          handleOpenProduct(id);
         }}
       />
 

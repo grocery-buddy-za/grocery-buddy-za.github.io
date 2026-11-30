@@ -6,6 +6,7 @@ import {
   ExternalLink,
   MessageSquarePlus,
   Send,
+  X,
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {postApiJson} from '../lib/api';
@@ -26,6 +27,8 @@ interface FeedbackSectionProps {
   onToggleExpand: (open: boolean) => void;
   onOpenLegal?: (tab: LegalTab) => void;
   onNotify: (msg: string) => void;
+  asModal?: boolean;
+  onCloseModal?: () => void;
 }
 
 const GITHUB_ISSUES_URL =
@@ -105,6 +108,8 @@ export function FeedbackSection({
   onToggleExpand,
   onOpenLegal,
   onNotify,
+  asModal = false,
+  onCloseModal,
 }: FeedbackSectionProps) {
   const [category, setCategory] = useState<FeedbackCategory>('bug');
   const [page, setPage] = useState<AppView>(currentView);
@@ -191,55 +196,23 @@ export function FeedbackSection({
     }
   };
 
-  return (
-    <section
-      id="feedback-section"
-      aria-labelledby="feedback-heading"
-      className="mt-8 rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none"
-    >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300">
-            <Bug className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <h2
-              id="feedback-heading"
-              className="text-base font-bold text-zinc-900 dark:text-zinc-100"
-            >
-              {t(language, 'feedback_title')}
-            </h2>
-            <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
-              {t(language, 'feedback_sub')}
-            </p>
-          </div>
-        </div>
+  useEffect(() => {
+    if (!asModal || !isExpanded) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCloseModal?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [asModal, isExpanded, onCloseModal]);
 
-        <button
-          type="button"
-          onClick={() => onToggleExpand(!isExpanded)}
-          aria-expanded={isExpanded}
-          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-4 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors whitespace-nowrap shrink-0"
-        >
-          <MessageSquarePlus
-            className="h-4 w-4 text-orange-700 dark:text-orange-300"
-            aria-hidden="true"
-          />
-          <span>
-            {isExpanded
-              ? t(language, 'hide_feedback')
-              : t(language, 'report_btn')}
-          </span>
-          {isExpanded ? (
-            <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-        </button>
-      </div>
+  if (asModal && !isExpanded) {
+    return null;
+  }
 
-      {isExpanded && (
-        <div className="mt-5 pt-2">
+  const formContent = (
+    <div className={asModal ? 'space-y-4' : 'mt-5 pt-2'}>
           {lastSubmitted && (
             <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between rounded-xl bg-emerald-50 dark:bg-emerald-950/35 p-3.5 text-xs text-emerald-900 dark:text-emerald-200">
               <div className="flex items-start gap-2.5">
@@ -445,7 +418,110 @@ export function FeedbackSection({
             </div>
           )}
         </div>
-      )}
+  );
+
+  if (asModal) {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-4"
+        onClick={onCloseModal}
+        role="presentation"
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="feedback-heading"
+          onClick={(e) => e.stopPropagation()}
+          className="w-full sm:max-w-xl max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden"
+        >
+          <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0">
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700"
+            />
+          </div>
+          <div className="flex items-center justify-between gap-3 px-5 pt-3 sm:pt-5 pb-3 shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300">
+                <Bug className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h2
+                  id="feedback-heading"
+                  className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 truncate"
+                >
+                  {t(language, 'feedback_title')}
+                </h2>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400 truncate">
+                  {t(language, 'feedback_sub')}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onCloseModal}
+              aria-label="Close report bug dialog"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto px-5 pb-6 pt-1">
+            {formContent}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <section
+      id="feedback-section"
+      aria-labelledby="feedback-heading"
+      className="mt-8 rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300">
+            <Bug className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h2
+              id="feedback-heading"
+              className="text-base font-bold text-zinc-900 dark:text-zinc-100"
+            >
+              {t(language, 'feedback_title')}
+            </h2>
+            <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+              {t(language, 'feedback_sub')}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onToggleExpand(!isExpanded)}
+          aria-expanded={isExpanded}
+          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-4 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors whitespace-nowrap shrink-0"
+        >
+          <MessageSquarePlus
+            className="h-4 w-4 text-orange-700 dark:text-orange-300"
+            aria-hidden="true"
+          />
+          <span>
+            {isExpanded
+              ? t(language, 'hide_feedback')
+              : t(language, 'report_btn')}
+          </span>
+          {isExpanded ? (
+            <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+        </button>
+      </div>
+
+      {isExpanded && formContent}
     </section>
   );
 }
