@@ -1319,22 +1319,17 @@ export function SpecialsView({
                     </div>
 
                     {/* Prominent tabular price matching screenshot */}
-                    <div className="mt-1.5 flex items-baseline justify-between gap-1.5">
-                      <div className="flex items-baseline gap-1.5 min-w-0">
-                        <span className="font-mono text-lg sm:text-xl font-extrabold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                          {formatZar(getEffectivePrice(item, ownedCards))}
-                        </span>
-                        {item.card && item.cardPrice < item.price && (
-                          <span className="text-[10px] font-semibold text-[#005AA9] dark:text-sky-300 truncate">
-                            {ownedCards.includes(item.card)
-                              ? `Was ${formatZar(item.price)}`
-                              : `Card ${formatZar(item.cardPrice)}`}
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[10px] text-zinc-400 dark:text-zinc-500 truncate shrink-0">
-                        {fresh.label}
+                    <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                      <span className="font-mono text-lg sm:text-xl font-extrabold text-zinc-900 dark:text-zinc-100 tabular-nums shrink-0">
+                        {formatZar(getEffectivePrice(item, ownedCards))}
                       </span>
+                      {item.card && item.cardPrice < item.price && (
+                        <span className="text-[10px] font-semibold text-[#005AA9] dark:text-sky-300 whitespace-nowrap">
+                          {ownedCards.includes(item.card)
+                            ? `Was ${formatZar(item.price)}`
+                            : `Card ${formatZar(item.cardPrice)}`}
+                        </span>
+                      )}
                     </div>
 
                     {/* Multi-buy / Combo promo strip matching screenshot */}
@@ -1354,7 +1349,11 @@ export function SpecialsView({
                       )
                     )}
 
-                    <h3 className="mt-1.5 line-clamp-2 min-h-[2.35rem] text-xs sm:text-sm font-medium leading-snug text-zinc-800 dark:text-zinc-200">
+                    <p className="mt-1 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                      {fresh.label}
+                    </p>
+
+                    <h3 className="mt-1 line-clamp-2 min-h-[2.35rem] text-xs sm:text-sm font-medium leading-snug text-zinc-800 dark:text-zinc-200">
                       {item.name}
                     </h3>
                   </button>
