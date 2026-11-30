@@ -78,18 +78,18 @@ define(['./workbox-8d0d8005'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "index.html",
-    "revision": "0.do0rekc7mjo"
+    "revision": "0.cunorfa8i1g"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
     allowlist: [/^\/$/],
-    denylist: [/^\/api\//]
+    denylist: [/^\/api\//, /^\/__\//]
   }));
-  workbox.registerRoute(/\/catalogue\.json$/i, new workbox.NetworkFirst({
+  workbox.registerRoute(/\/catalogue(?:-index|-cat-[a-z]+)?\.json$/i, new workbox.NetworkFirst({
     "cacheName": "catalogue-json-cache",
     "networkTimeoutSeconds": 4,
     plugins: [new workbox.ExpirationPlugin({
-      maxEntries: 2,
+      maxEntries: 32,
       maxAgeSeconds: 604800
     }), new workbox.CacheableResponsePlugin({
       statuses: [0, 200]

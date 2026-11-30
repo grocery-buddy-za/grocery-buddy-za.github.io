@@ -1,7 +1,11 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {matchItemTile, type TileDefinition} from '../data/tileLibrary';
 import {useInView} from '../hooks/useIntersectionObserver';
-import {markHotlinkFailed, useProductImage} from '../lib/productImages';
+import {
+  getProxyImageUrl,
+  markHotlinkFailed,
+  useProductImage,
+} from '../lib/productImages';
 import type {CategoryKey, ShopKey} from '../types/grocery';
 
 interface ItemTileProps {
@@ -54,9 +58,19 @@ export function ItemTile({
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [imgLoaded, setImgLoaded] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+  const [triedProxy, setTriedProxy] = useState(false);
+
+  const activeImageSrc = useMemo(() => {
+    if (!imageUrl) return null;
+    if (triedProxy) {
+      return getProxyImageUrl(imageUrl);
+    }
+    return imageUrl;
+  }, [imageUrl, triedProxy]);
 
   useEffect(() => {
     setImgFailed(false);
+    setTriedProxy(false);
     const img = imgRef.current;
     if (inView && imageUrl && img && img.complete && img.naturalWidth > 0) {
       setImgLoaded(true);
@@ -65,10 +79,21 @@ export function ItemTile({
     }
   }, [imageUrl, inView]);
 
-  const showPhoto = inView && Boolean(imageUrl) && !imgFailed && !tileOverride;
+  const showPhoto = inView && Boolean(activeImageSrc) && !imgFailed && !tileOverride;
   const isCard = size === 'card';
 
   const handleImageError = () => {
+    if (imageUrl && !triedProxy) {
+      const proxyUrl = getProxyImageUrl(imageUrl);
+      if (proxyUrl) {
+        setTriedProxy(true);
+        setImgLoaded(false);
+        return;
+      }
+    }
+    if (activeImageSrc) {
+      markHotlinkFailed(activeImageSrc, undefined);
+    }
     if (imageUrl) {
       markHotlinkFailed(imageUrl, cacheKey);
     }
@@ -112,10 +137,10 @@ export function ItemTile({
         </svg>
       )}
 
-      {showPhoto && imageUrl && (
+      {showPhoto && activeImageSrc && (
         <img
           ref={imgRef}
-          src={imageUrl}
+          src={activeImageSrc}
           alt={name}
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
