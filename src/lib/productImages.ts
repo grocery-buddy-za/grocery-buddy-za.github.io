@@ -24,6 +24,9 @@ const PROXY_ALLOWLIST_HOSTS = new Set([
   'www.shoprite.co.za',
   'assets.woolworthsstatic.co.za',
   'www.woolworths.co.za',
+  'media.guzzle.co.za',
+  'my-catalogue.co.za',
+  'eu.kimbicdn.com',
 ]);
 
 const PRIVATE_BRAND_RE =

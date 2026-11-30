@@ -22,6 +22,7 @@ import {CATEGORY_FALLBACK_TILES} from '../data/tileFallbacks';
 import {getApiJson} from '../lib/api';
 import {formatZar, getShopFreshness} from '../lib/format';
 import {t} from '../lib/i18n';
+import {getProxyImageUrl, isImageBackendUnavailable} from '../lib/productImages';
 import {
   ALL_LOYALTY_CARDS,
   CATEGORY_AISLE_MAP,
@@ -62,35 +63,32 @@ export const CATALOGUES: StoreCatalogueCard[] = [
   {
     storeKey: 'pnp',
     store: 'Pick n Pay',
-    title: 'Weekly specials',
-    validLabel: '26 – 29 Nov 2026',
+    title: 'Pick n Pay Weekly Specials',
+    validLabel: '30 Nov – 6 Dec 2026',
     url: 'https://www.pnp.co.za',
     color: '#003876',
-    image:
-      '/assets/aistudio/Screenshot_20261126_192754_com_brave_browser_ChromeTabbedActivity_edit_1149522662659823_70fc75ef.jpg',
-    expiresOn: '2026-11-29',
+    image: '/catalogue-pnp.jpg',
+    expiresOn: '2026-12-06',
   },
   {
     storeKey: 'shoprite',
     store: 'Shoprite',
-    title: 'Weekly specials',
-    validLabel: '26 – 29 Nov 2026',
+    title: 'Christmas Guaranteed With Our Low Prices',
+    validLabel: '23 Nov – 6 Dec 2026',
     url: 'https://www.shoprite.co.za',
     color: '#D9261C',
-    image:
-      '/assets/aistudio/Screenshot_20261126_192635_com_brave_browser_ChromeTabbedActivity_edit_1149559316235694_8980b5de.jpg',
-    expiresOn: '2026-11-29',
+    image: '/catalogue-shoprite.webp',
+    expiresOn: '2026-12-06',
   },
   {
     storeKey: 'checkers',
     store: 'Checkers',
-    title: 'Weekly specials',
-    validLabel: '26 – 29 Nov 2026',
+    title: 'Month End Promotion',
+    validLabel: '23 Nov – 6 Dec 2026',
     url: 'https://www.checkers.co.za',
     color: '#007B7F',
-    image:
-      '/assets/aistudio/Screenshot_20261126_192557_com_brave_browser_ChromeTabbedActivity_edit_1149613873978330_6d512f95.jpg',
-    expiresOn: '2026-11-29',
+    image: '/catalogue-checkers.webp',
+    expiresOn: '2026-12-06',
   },
   {
     storeKey: 'woolworths',
@@ -105,11 +103,12 @@ export const CATALOGUES: StoreCatalogueCard[] = [
   {
     storeKey: 'makro',
     store: 'Makro',
-    title: 'Weekly specials',
-    validLabel: '29 Nov – 6 Dec 2026',
+    title: 'Makro catalogue',
+    validLabel: '23 – 30 Nov 2026',
     url: 'https://www.makro.co.za',
     color: '#004B93',
-    expiresOn: '2026-12-06',
+    image: '/catalogue-makro.jpg',
+    expiresOn: '2026-11-30',
   },
 ];
 
@@ -414,6 +413,7 @@ export function SpecialsView({
     Partial<Record<ShopKey, StoreCatalogueCard>>
   >({});
   const [failedCoverUrls, setFailedCoverUrls] = useState<Record<string, true>>({});
+  const [proxiedCoverUrls, setProxiedCoverUrls] = useState<Record<string, string>>({});
   const [seasonalCycleTick, setSeasonalCycleTick] = useState(0);
   const [seasonalPaused, setSeasonalPaused] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
@@ -525,9 +525,11 @@ export function SpecialsView({
           !failedCoverUrls[liveCat.image] &&
           isCatalogueCoverActive(liveCat, now)
         ) {
+          const resolvedSrc = proxiedCoverUrls[liveCat.image] || liveCat.image;
           return {
             ...baseCat,
             ...liveCat,
+            image: resolvedSrc,
             store: baseCat.store,
             url: baseCat.url,
             color: baseCat.color,
@@ -535,7 +537,7 @@ export function SpecialsView({
         }
         return baseCat;
       }),
-    [liveByStore, failedCoverUrls, now]
+    [liveByStore, failedCoverUrls, proxiedCoverUrls, now]
   );
 
   const activeSeasonalRows = useMemo(() => getActiveRows(now), [now]);
@@ -1212,13 +1214,38 @@ export function SpecialsView({
                   <LazyImage
                     src={cat.image}
                     alt={`${cat.store} ${cat.title} flyer`}
+                    priority
                     containerClassName="h-40 sm:h-44 w-full bg-white p-1.5"
                     className="h-full w-full object-contain rounded-lg transition-transform duration-200 group-hover:scale-[1.02]"
                     onError={() => {
-                      const badUrl = cat.image;
-                      if (!badUrl) return;
+                      const currentUrl = cat.image;
+                      if (!currentUrl) return;
+                      const liveUrl = cat.storeKey
+                        ? liveByStore[cat.storeKey]?.image
+                        : undefined;
+                      if (
+                        liveUrl &&
+                        currentUrl === liveUrl &&
+                        !isImageBackendUnavailable() &&
+                        !proxiedCoverUrls[liveUrl]
+                      ) {
+                        const proxyUrl = getProxyImageUrl(liveUrl);
+                        if (proxyUrl) {
+                          setProxiedCoverUrls((prev) => ({
+                            ...prev,
+                            [liveUrl]: proxyUrl,
+                          }));
+                          return;
+                        }
+                      }
+                      if (liveUrl && (currentUrl === liveUrl || currentUrl === proxiedCoverUrls[liveUrl])) {
+                        setFailedCoverUrls((prev) =>
+                          prev[liveUrl] ? prev : {...prev, [liveUrl]: true}
+                        );
+                        return;
+                      }
                       setFailedCoverUrls((prev) =>
-                        prev[badUrl] ? prev : {...prev, [badUrl]: true}
+                        prev[currentUrl] ? prev : {...prev, [currentUrl]: true}
                       );
                     }}
                   />

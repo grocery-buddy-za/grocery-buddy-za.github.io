@@ -239,6 +239,9 @@ const ALLOWED_IMAGE_PROXY_HOSTS = new Set([
   'www.shoprite.co.za',
   'assets.woolworthsstatic.co.za',
   'www.woolworths.co.za',
+  'media.guzzle.co.za',
+  'my-catalogue.co.za',
+  'eu.kimbicdn.com',
 ]);
 
 async function ensureHotlinkCacheLoaded() {
@@ -1900,18 +1903,144 @@ async function fetchLiveKimbinoMakro(
   }
 }
 
+async function fetchLiveMyCatalogueFallback(
+  storeKey: 'pnp' | 'shoprite' | 'checkers',
+  todayInfo: {year: number; isoDate: string}
+): Promise<LiveStoreCatalogue | null> {
+  const meta: Record<
+    'pnp' | 'shoprite' | 'checkers',
+    {slug: string; store: string; url: string; color: string; stripPrefix: RegExp}
+  > = {
+    pnp: {
+      slug: 'pick-n-pay',
+      store: 'Pick n Pay',
+      url: 'https://www.pnp.co.za',
+      color: '#003876',
+      stripPrefix: /^Pick\s*n\s*Pay\s+catalogue\s*[-–:]\s*/i,
+    },
+    shoprite: {
+      slug: 'shoprite',
+      store: 'Shoprite',
+      url: 'https://www.shoprite.co.za',
+      color: '#D9261C',
+      stripPrefix: /^Shoprite\s+catalogue\s*[-–:]\s*/i,
+    },
+    checkers: {
+      slug: 'checkers',
+      store: 'Checkers',
+      url: 'https://www.checkers.co.za',
+      color: '#007B7F',
+      stripPrefix: /^Checkers\s+catalogue\s*[-–:]\s*/i,
+    },
+  };
+  const cfg = meta[storeKey];
+  try {
+    const res = await fetch(`https://my-catalogue.co.za/${cfg.slug}`, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+        Accept: 'text/html',
+      },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const blocks = html.split(/<div[^>]+class=["']leaflet-detail["'][^>]*>/i).slice(1);
+    const candidates: Array<LiveStoreCatalogue & {score: number}> = [];
+
+    for (const block of blocks) {
+      const chunk = block.slice(0, 2400);
+      const rawImg = chunk.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1] || '';
+      if (!rawImg || /logo/i.test(rawImg)) continue;
+      const image = rawImg.startsWith('/')
+        ? `https://my-catalogue.co.za${rawImg}`
+        : rawImg;
+      if (!/^https:\/\/my-catalogue\.co\.za\/public\/gimg\//i.test(image)) {
+        continue;
+      }
+
+      const rawName = decodeHtmlEntities(
+        chunk.match(/leaflet-title-2-lines[^>]*>([\s\S]*?)<\/div>/i)?.[1] || ''
+      )
+        .replace(cfg.stripPrefix, '')
+        .trim();
+      const title = rawName || 'Weekly specials';
+
+      const smallDate = decodeHtmlEntities(
+        chunk.match(/<small>([\s\S]*?)<\/small>/i)?.[1] || ''
+      );
+      const titleAttrDate = decodeHtmlEntities(
+        chunk.match(/title=["']([^"']+)["']/i)?.[1] || ''
+      );
+      const dateSource = /\d{1,2}\/\d{1,2}/.test(smallDate)
+        ? smallDate
+        : titleAttrDate;
+
+      const {validLabel, expiresOn} = parseCatalogueDateRange(
+        dateSource,
+        todayInfo.year
+      );
+      if (expiresOn && expiresOn < todayInfo.isoDate) continue;
+
+      let score = 0;
+      if (/weekly|grocery|savings|month|specials|gauteng|festive/i.test(title)) {
+        score += 20;
+      }
+      if (!/liquor|outdoor|petshop|medirite|cellular|chanukah/i.test(title)) {
+        score += 12;
+      }
+      if (/-600-100000\./i.test(image)) score += 10;
+      if (expiresOn) score += 10;
+
+      candidates.push({
+        storeKey,
+        store: cfg.store,
+        title,
+        validLabel: validLabel || 'Weekly specials',
+        url: cfg.url,
+        color: cfg.color,
+        image,
+        expiresOn,
+        source: 'live',
+        score,
+      });
+    }
+
+    candidates.sort((a, b) => b.score - a.score);
+    if (!candidates.length) return null;
+    const {score: _score, ...best} = candidates[0];
+    return best;
+  } catch {
+    return null;
+  }
+}
+
 async function getLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
   const now = Date.now();
   if (liveCatalogueCache && liveCatalogueCache.expiresAt > now) {
     return liveCatalogueCache.data;
   }
   const todayInfo = getJhbNowInfo();
-  const [pnp, guzzleMap, myCatWoolworths, myCatMakro] = await Promise.all([
+  const [pnpDirect, guzzleMap, myCatWoolworths, myCatMakro] = await Promise.all([
     fetchLivePnpCatalogue(todayInfo),
     fetchLiveGuzzleCatalogues(todayInfo),
     fetchLiveMyCatalogueWoolworths(todayInfo),
     fetchLiveMyCatalogueMakro(todayInfo),
   ]);
+
+  const [pnpFallback, shopriteFallback, checkersFallback] = await Promise.all([
+    pnpDirect ? Promise.resolve(null) : fetchLiveMyCatalogueFallback('pnp', todayInfo),
+    guzzleMap.shoprite
+      ? Promise.resolve(null)
+      : fetchLiveMyCatalogueFallback('shoprite', todayInfo),
+    guzzleMap.checkers
+      ? Promise.resolve(null)
+      : fetchLiveMyCatalogueFallback('checkers', todayInfo),
+  ]);
+
+  const pnp = pnpDirect || pnpFallback;
+  const shoprite = guzzleMap.shoprite || shopriteFallback;
+  const checkers = guzzleMap.checkers || checkersFallback;
 
   const woolworths =
     myCatWoolworths ||
@@ -1922,8 +2051,8 @@ async function getLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
 
   const ordered: LiveStoreCatalogue[] = [];
   if (pnp) ordered.push(pnp);
-  if (guzzleMap.shoprite) ordered.push(guzzleMap.shoprite);
-  if (guzzleMap.checkers) ordered.push(guzzleMap.checkers);
+  if (shoprite) ordered.push(shoprite);
+  if (checkers) ordered.push(checkers);
   if (woolworths) ordered.push(woolworths);
   if (makro) ordered.push(makro);
 

@@ -22,7 +22,11 @@ export default defineConfig(() => {
           'store-pnp.png',
           'store-shoprite.png',
           'store-woolworths.svg',
+          'catalogue-pnp.jpg',
+          'catalogue-shoprite.webp',
+          'catalogue-checkers.webp',
           'catalogue-woolworths.jpg',
+          'catalogue-makro.jpg',
           'store-makro.svg',
         ],
         manifest: {
