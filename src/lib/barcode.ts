@@ -1,5 +1,11 @@
-import {classifyProduct, searchSingleItemComparison} from './matcher';
-import type {IndexedProduct, PantryStorage} from '../types/grocery';
+import {
+  ALL_LOYALTY_CARDS,
+  classifyProduct,
+  getSingleUnitPrice,
+  searchSingleItemComparison,
+  type SingleItemSearchResult,
+} from './matcher';
+import type {IndexedProduct, LoyaltyCardKey, PantryStorage} from '../types/grocery';
 
 export interface BarcodeLookupResult {
   barcode: string;
@@ -8,6 +14,7 @@ export interface BarcodeLookupResult {
   storage: PantryStorage;
   source: 'catalogue' | 'sa-local' | 'openfoodfacts' | 'manual';
   matchedProduct?: IndexedProduct;
+  comparison?: SingleItemSearchResult | null;
 }
 
 // Common South African supermarket EAN-13 barcodes for instant offline recognition
@@ -51,7 +58,8 @@ function inferQuantityLabel(name: string): string {
 
 export async function lookupBarcodeProduct(
   rawCode: string,
-  catalogue: IndexedProduct[] = []
+  catalogue: IndexedProduct[] = [],
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
 ): Promise<BarcodeLookupResult | null> {
   const code = rawCode.replace(/\D/g, '').trim();
   if (!code) return null;
@@ -60,37 +68,48 @@ export async function lookupBarcodeProduct(
   if (catalogue.length > 0) {
     const catalogueHits = catalogue
       .filter((p) => p.eans?.includes(code))
-      .sort((a, b) => a.price - b.price);
+      .sort(
+        (a, b) =>
+          getSingleUnitPrice(a, ownedCards) -
+          getSingleUnitPrice(b, ownedCards)
+      );
     if (catalogueHits.length > 0) {
       const best = catalogueHits[0];
+      const comparison = searchSingleItemComparison(
+        best.name,
+        catalogue,
+        ownedCards
+      );
       return {
         barcode: code,
         name: best.name,
         quantity: inferQuantityLabel(best.name),
         storage: inferStorage(best.name),
         source: 'catalogue',
-        matchedProduct: best,
+        matchedProduct: comparison?.cheapestProduct || best,
+        comparison,
       };
     }
   }
 
-  // 2. SA Staple offline EAN directory + match to live specials price
+  // 2. SA Staple offline EAN directory + match to live 5-store specials
   const localHit = SA_BARCODE_DIRECTORY[code];
   if (localHit) {
-    const liveMatch =
+    const comparison =
       catalogue.length > 0
-        ? searchSingleItemComparison(localHit.name, catalogue)?.cheapestProduct ||
-          undefined
-        : undefined;
+        ? searchSingleItemComparison(localHit.name, catalogue, ownedCards)
+        : null;
+    const liveMatch = comparison?.cheapestProduct || undefined;
     return {
       barcode: code,
       ...localHit,
       source: 'sa-local',
       matchedProduct: liveMatch,
+      comparison,
     };
   }
 
-  // 3. Open Food Facts lookup + cross-match to SA specials catalogue
+  // 3. Open Food Facts lookup + cross-match to 5-store SA specials
   try {
     const res = await fetch(
       `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`,
@@ -121,11 +140,11 @@ export async function lookupBarcodeProduct(
         const qty = (prod?.quantity || '1 pack').trim();
         const displayName =
           qty && !fullName.includes(qty) ? `${fullName} ${qty}` : fullName;
-        const liveMatch =
+        const comparison =
           catalogue.length > 0
-            ? searchSingleItemComparison(displayName, catalogue)
-                ?.cheapestProduct || undefined
-            : undefined;
+            ? searchSingleItemComparison(displayName, catalogue, ownedCards)
+            : null;
+        const liveMatch = comparison?.cheapestProduct || undefined;
         return {
           barcode: code,
           name: displayName,
@@ -133,6 +152,7 @@ export async function lookupBarcodeProduct(
           storage: inferStorage(fullName),
           source: 'openfoodfacts',
           matchedProduct: liveMatch,
+          comparison,
         };
       }
     }

@@ -668,18 +668,63 @@ export function normalizeProductKey(name: string): string {
     .join('-');
 }
 
+const SIZE_UNIT_RE_SRC =
+  '(kgs?|kilos?|gr|gms?|grams?|g|ml|ltrs?|lt|litres?|l|ℓ)';
+const SIZE_BEFORE_RE = new RegExp(
+  `\\b(\\d+)\\s*[x×]\\s*(\\d+(?:[.,]\\d+)?)\\s*${SIZE_UNIT_RE_SRC}\\b`,
+  'i'
+);
+const SIZE_AFTER_RE = new RegExp(
+  `\\b(\\d+(?:[.,]\\d+)?)\\s*${SIZE_UNIT_RE_SRC}\\s*[x×]\\s*(\\d+)\\b`,
+  'i'
+);
+const SIZE_PLAIN_RE = new RegExp(
+  `\\b(\\d+(?:[.,]\\d+)?)\\s*${SIZE_UNIT_RE_SRC}\\b`,
+  'i'
+);
+
+function normalizeSizeUnit(rawUnit: string): 'kg' | 'g' | 'ml' | 'l' {
+  const u = rawUnit.toLowerCase().replace('ℓ', 'l');
+  if (u.startsWith('kg') || u.startsWith('kilo')) return 'kg';
+  if (u === 'ml') return 'ml';
+  if (u === 'g' || u.startsWith('gr') || u.startsWith('gm')) return 'g';
+  return 'l';
+}
+
 export function parseSize(name: string): ParsedSize | null {
-  const m = name.match(
-    /(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|ℓ)\b/i
-  );
-  if (!m) return null;
-  const packCount = m[1] ? Number(m[1]) : undefined;
-  const v = parseFloat(m[2].replace(',', '.')) * (packCount || 1);
-  const u = m[3].toLowerCase().replace('ℓ', 'l');
+  let rawNum = '';
+  let rawUnit = '';
+  let packCount: number | undefined;
+
+  const before = name.match(SIZE_BEFORE_RE);
+  if (before) {
+    packCount = Number(before[1]);
+    rawNum = before[2];
+    rawUnit = before[3];
+  } else {
+    const after = name.match(SIZE_AFTER_RE);
+    if (after) {
+      rawNum = after[1];
+      rawUnit = after[2];
+      packCount = Number(after[3]);
+    } else {
+      const plain = name.match(SIZE_PLAIN_RE);
+      if (plain) {
+        rawNum = plain[1];
+        rawUnit = plain[2];
+      }
+    }
+  }
+
+  if (!rawNum || !rawUnit) return null;
+  const mult = packCount && packCount > 1 && packCount <= 100 ? packCount : 1;
+  const v = parseFloat(rawNum.replace(',', '.')) * mult;
+  if (!Number.isFinite(v) || v <= 0) return null;
+  const u = normalizeSizeUnit(rawUnit);
   return {
     base: u === 'kg' || u === 'l' ? v * 1000 : v,
     vol: u === 'ml' || u === 'l',
-    ...(packCount && packCount > 1 ? {packCount} : {}),
+    ...(mult > 1 ? {packCount: mult} : {}),
   };
 }
 
@@ -839,17 +884,42 @@ export function getEffectivePrice(
   return product.price;
 }
 
+/** Single-unit (qty = 1) effective price — strips multi-buy bundle totals so single items compare fairly */
+export function getSingleUnitPrice(
+  product: IndexedProduct,
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+): number {
+  return computeProductCostForQty(product, 1, ownedCards).cost;
+}
+
 export function getEffectiveUnitCost(
   product: IndexedProduct,
   ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
 ): number {
+  const qualifies = !product.card || ownedCards.includes(product.card);
   if (product.unitPrice) {
-    const qualifies = !product.card || ownedCards.includes(product.card);
+    if (!qualifies && product.multiBuy && product.multiBuy.qty > 1) {
+      const singleP =
+        product.multiBuy.singlePrice > 0
+          ? product.multiBuy.singlePrice
+          : product.price;
+      if (product.unitPrice.unitKind === 'count') {
+        const singlePack =
+          product.packCount && product.packCount > 1 ? product.packCount : 1;
+        return round2(singleP / singlePack);
+      }
+      const singleBase =
+        product.size?.base ||
+        product.unitPrice.totalQuantity / product.multiBuy.qty;
+      if (singleBase > 0) {
+        return round2(singleP / (singleBase / 100));
+      }
+    }
     return qualifies
       ? product.unitPrice.cardUnitCost
       : product.unitPrice.unitCost;
   }
-  return getEffectivePrice(product, ownedCards);
+  return getSingleUnitPrice(product, ownedCards);
 }
 
 export function formatEffectiveUnitPrice(
@@ -861,6 +931,58 @@ export function formatEffectiveUnitPrice(
     return `${formatZar(unitCost)} / ${product.unitPrice.unitMetric}`;
   }
   return product.unitDisplay || '';
+}
+
+export interface MultiBuyNudge {
+  addQty: number;
+  targetQty: number;
+  bundlePrice: number;
+  singlePrice: number;
+  savingVsSingles: number;
+  extraCost: number;
+  label: string;
+}
+
+export function getMultiBuyNudge(
+  product: IndexedProduct,
+  qty: number,
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+): MultiBuyNudge | null {
+  const rule = product.multiBuy;
+  if (!rule || rule.qty <= 1 || qty <= 0) return null;
+  const qualifies = !product.card || ownedCards.includes(product.card);
+  if (!qualifies) return null;
+
+  const rem = qty % rule.qty;
+  if (rem === 0) return null;
+  const addQty = rule.qty - rem;
+  if (addQty > 2) return null;
+
+  const bundlePrice =
+    product.cardPrice > 0 && product.cardPrice < rule.bundlePrice
+      ? product.cardPrice
+      : rule.bundlePrice;
+  const singlePrice = rule.singlePrice > 0 ? rule.singlePrice : product.price;
+  const savingVsSingles = round2(rule.qty * singlePrice - bundlePrice);
+  if (savingVsSingles < 1) return null;
+
+  const curCost = computeProductCostForQty(product, qty, ownedCards).cost;
+  const nextCost = computeProductCostForQty(
+    product,
+    qty + addQty,
+    ownedCards
+  ).cost;
+  const extraCost = round2(nextCost - curCost);
+
+  return {
+    addQty,
+    targetQty: rule.qty,
+    bundlePrice,
+    singlePrice,
+    savingVsSingles,
+    extraCost,
+    label: `+${addQty} to save ${formatZar(savingVsSingles)} (${rule.qty} for ${formatZar(bundlePrice)})`,
+  };
 }
 
 export function computeProductCostForQty(
@@ -1021,6 +1143,7 @@ export function indexCatalogue(
       );
       const unitDisplay = unitPrice?.display || '';
       const classified = classifyProduct(item.name, {includeAisle: true});
+      const searchTokenSet = buildProductTokenSet(item.name);
       products.push({
         id: `${shop.key}-${idx}`,
         name: item.name,
@@ -1034,6 +1157,8 @@ export function indexCatalogue(
         aisleKey: classified.aisleKey,
         aisle: classified.aisle,
         size,
+        packCount,
+        searchTokenSet,
         combo,
         multiBuy,
         unitPrice,
@@ -1109,6 +1234,8 @@ function hydrateCompactEntry(entry: CompactIndexEntry): IndexedProduct {
     aisleKey: entry.aisleKey || resolvedAisle.aisleKey,
     aisle: entry.aisle || resolvedAisle.aisle,
     size,
+    packCount,
+    searchTokenSet: buildProductTokenSet(entry.name),
     combo,
     multiBuy,
     unitPrice,
@@ -1161,37 +1288,120 @@ export function mergeCategoryChunk(
       multiBuy: rich.multiBuy ?? item.multiBuy,
       combo: rich.combo.isCombo ? rich.combo : item.combo,
       eans: rich.eans || item.eans,
+      packCount: rich.packCount ?? item.packCount,
+      searchTokenSet: rich.searchTokenSet ?? item.searchTokenSet,
     };
   });
 }
 
 const TOKEN_SYNONYMS: Record<string, string[]> = {
-  boerewors: ['boerewors', 'boerwors', 'boer wors', 'braaiwors'],
+  boerewors: ['boerewors', 'boerwors', 'braaiwors'],
   wors: ['wors', 'boerewors', 'braaiwors'],
-  droewors: ['droewors', 'droëwors', 'droe wors', 'dorswors'],
-  chakalaka: ['chakalaka', 'chaka laka'],
+  droewors: ['droewors', 'drywors', 'dorswors'],
+  chakalaka: ['chakalaka'],
+  maize: ['maize', 'mielie', 'mealie', 'pap'],
+  mielie: ['mielie', 'mealie', 'maize', 'pap'],
+  mealie: ['mealie', 'mielie', 'maize', 'pap'],
+  pap: ['pap', 'maize', 'mielie', 'mealie'],
+  maas: ['maas', 'amasi'],
+  amasi: ['amasi', 'maas'],
+  cooldrink: ['cooldrink', 'soda'],
+  soda: ['soda', 'cooldrink'],
+  bikkies: ['bikkies', 'bikky', 'biscuit', 'biscuits', 'cookie', 'cookies'],
+  bikky: ['bikky', 'bikkies', 'biscuit', 'biscuits', 'cookie', 'cookies'],
+  biscuit: ['biscuit', 'biscuits', 'bikkies', 'cookie', 'cookies'],
+  biscuits: ['biscuits', 'biscuit', 'bikkies', 'cookie', 'cookies'],
+  diapers: ['diapers', 'diaper', 'nappies', 'nappy'],
+  diaper: ['diaper', 'diapers', 'nappy', 'nappies'],
+  nappies: ['nappies', 'nappy', 'diapers', 'diaper'],
+  nappy: ['nappy', 'nappies', 'diaper', 'diapers'],
+  mince: ['mince', 'minced'],
+  ketchup: ['ketchup'],
+  toilet: ['toilet', 'bathroom', 'bath'],
+  tissue: ['tissue', 'paper', 'roll', 'rolls'],
+  paper: ['paper', 'tissue'],
 };
 
-const wordReCache = new Map<string, RegExp>();
-function wordRe(token: string): RegExp {
-  let cached = wordReCache.get(token);
-  if (!cached) {
-    const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const extra = TOKEN_SYNONYMS[token] || [];
-    const variants = [
-      ...new Set(
-        [token, token.replace(/es$/, ''), token.replace(/s$/, ''), ...extra].filter(
-          (v) => v.length > 1
-        )
-      ),
-    ].map(esc);
-    cached = new RegExp(
-      `(?:^|[^a-z0-9])(?:${variants.join('|')})(?:s|es)?(?![a-z0-9])`,
-      'i'
-    );
-    wordReCache.set(token, cached);
+const EXTRA_NON_FOOD_STOP = new Set([
+  'bicarbonate',
+  'baking',
+  'laundry',
+  'stain',
+  'fabric',
+  'softener',
+]);
+
+export function normalizeSaText(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[ëéèê]/g, 'e')
+    .replace(/[áàâ]/g, 'a')
+    .replace(/[ïíî]/g, 'i')
+    .replace(/[óòôö]/g, 'o')
+    .replace(/\bboer\s*worse?\b/g, 'boerewors')
+    .replace(/\bboerie\b/g, 'boerewors')
+    .replace(/\bdro[e]?\s*wors\b|\bdorswors\b|\bdrywors\b/g, 'droewors')
+    .replace(/\bchaka\s*laka\b/g, 'chakalaka')
+    .replace(/\bm[ie]+lie\s*meal\b/g, 'maize meal')
+    .replace(/\b(?:loo\s*rolls?|toilet\s*rolls?|toilet\s*paper|toilet\s*tissues?|bath(?:room)?\s*tissues?)\b/g, 'toilet tissue')
+    .replace(/\bcool\s*drinks?\b|\bcold\s*drinks?\b|\bcooldrinks?\b/g, 'cooldrink')
+    .replace(/\bground\s+beef\b/g, 'beef mince');
+}
+
+function addWordWithStems(set: Set<string>, word: string) {
+  if (!word) return;
+  set.add(word);
+  if (word.length > 4 && word.endsWith('ies')) {
+    set.add(word.slice(0, -3) + 'y');
   }
-  return cached;
+  if (word.length > 4 && word.endsWith('es')) {
+    set.add(word.slice(0, -2));
+  }
+  if (word.length > 3 && word.endsWith('s')) {
+    set.add(word.slice(0, -1));
+  }
+}
+
+export function buildProductTokenSet(name: string): Set<string> {
+  const normalized = normalizeSaText(name);
+  const words = normalized.replace(/[^\w\s]/g, ' ').split(/\s+/).filter(Boolean);
+  const set = new Set<string>();
+  for (const w of words) {
+    addWordWithStems(set, w);
+  }
+  // Compound phrase enrichments for accurate SA query bridging without false positives
+  if (/\btomato\s+sauce\b/.test(normalized)) {
+    set.add('ketchup');
+  }
+  if (/\bketchup\b/.test(normalized)) {
+    set.add('tomato');
+    set.add('sauce');
+  }
+  if (
+    /\b(?:soft\s*drink|cooldrink|coca[- ]?cola|coke|fanta|sprite|stoney|spar-?letta|creme?\s*soda|pepsi|7up|mirinda|twist|iron\s*brew)\b/.test(
+      normalized
+    ) &&
+    !words.some((w) => EXTRA_NON_FOOD_STOP.has(w))
+  ) {
+    set.add('cooldrink');
+    set.add('soda');
+  }
+  if (/\b(?:mince|minced)\b/.test(normalized)) {
+    set.add('mince');
+  }
+  return set;
+}
+
+export function getTokenVariants(token: string): string[] {
+  const extra = TOKEN_SYNONYMS[token] || [];
+  const base = [
+    token,
+    token.length > 4 && token.endsWith('ies') ? token.slice(0, -3) + 'y' : '',
+    token.length > 4 && token.endsWith('es') ? token.slice(0, -2) : '',
+    token.length > 3 && token.endsWith('s') ? token.slice(0, -1) : '',
+    ...extra,
+  ].filter((v) => v.length > 1);
+  return [...new Set(base)];
 }
 
 const OFFTOPIC_RE =
@@ -1233,19 +1443,41 @@ const STOP_WORDS = new Set([
 ]);
 
 const PACK_COUNT_NOUN_RE =
-  /\b(eggs?|rolls?|toilet\s+(?:rolls?|paper)|tea\s*bags?|teabags?|pods?|slices?|pieces?|wipes?|napp(?:y|ies)|pads?|sachets?|capsules?|tablets?)\b/i;
+  /\b(eggs?|rolls?|toilet\s+(?:rolls?|paper|tissues?)|loo\s+rolls?|tea\s*bags?|teabags?|pods?|slices?|pieces?|wipes?|napp(?:y|ies)|diapers?|pads?|sachets?|capsules?|tablets?)\b/i;
 
 export function parsePackCount(name: string): number | null {
   const multiBox = name.match(/\b(\d+)\s*[x×]\s*(\d+)\s*(?:pack|pk|s)?\b/i);
   if (multiBox) {
     const a = Number(multiBox[1]);
     const b = Number(multiBox[2]);
-    if (a > 1 && b > 1 && !/\b(?:ml|l|g|kg)\b/i.test(name.slice(multiBox.index || 0, (multiBox.index || 0) + multiBox[0].length + 6))) {
+    if (
+      a > 1 &&
+      b > 1 &&
+      !/\b(?:ml|ltrs?|lt|litres?|l|g|gr|gms?|kgs?)\b/i.test(
+        name.slice(
+          multiBox.index || 0,
+          (multiBox.index || 0) + multiBox[0].length + 8
+        )
+      )
+    ) {
       return a * b;
     }
   }
+  if (/\bhalf\s*(?:a\s*)?dozen\b/i.test(name)) return 6;
+  const dozenM = name.match(/\b(?:(\d+)\s*)?dozen\b/i);
+  if (dozenM) {
+    const mult = dozenM[1] ? Number(dozenM[1]) : 1;
+    if (mult >= 1 && mult <= 12) return mult * 12;
+  }
+  const trayM =
+    name.match(/\btray\s*(?:of\s*)?(\d+)\b/i) ||
+    name.match(/\b(\d+)\s*[-\s]?tray\b/i);
+  if (trayM) {
+    const n = Number(trayM[1]);
+    if (n >= 2 && n <= 200) return n;
+  }
   const direct = name.match(
-    /\b(\d+)\s*(?:-?\s*pack|pk|per\s+pack|'?s\b|eggs\b|rolls\b)/i
+    /\b(\d+)\s*(?:-?\s*(?:pack|pk|pck|pcs|pieces|per\s+pack|rolls?|eggs?|tea\s*bags?|teabags?|pods?|sachets?|capsules?|tablets?|pads?|wipes?)|'?s\b)/i
   );
   if (direct) {
     const n = Number(direct[1]);
@@ -1254,7 +1486,20 @@ export function parsePackCount(name: string): number | null {
   return null;
 }
 
-function parseSingleQuery(raw: string) {
+interface ParsedQuery {
+  qty: number;
+  rest: string;
+  normalizedRest: string;
+  tokens: string[];
+  wantSize: ParsedSize | null;
+  wantPackCount: number | null;
+  wantsCookingOil: boolean;
+  wantsKetchupOrTomatoSauce: boolean;
+  wantsPlainBread: boolean;
+  breadColorWant: 'white' | 'brown' | null;
+}
+
+function parseSingleQuery(raw: string): ParsedQuery {
   let qty = 1;
   let rest = raw.trim();
   let wantPackCount: number | null = null;
@@ -1272,15 +1517,45 @@ function parseSingleQuery(raw: string) {
     }
   }
 
+  // Handle "half dozen eggs", "dozen eggs", "tray of 30 eggs"
+  if (/\bhalf\s*(?:a\s*)?dozen\b/i.test(rest)) {
+    wantPackCount = 6;
+    rest = rest.replace(/\bhalf\s*(?:a\s*)?dozen\b/gi, ' ').trim();
+  } else {
+    const dozenMatch = rest.match(/\b(?:(\d+)\s*)?dozen\b/i);
+    if (dozenMatch) {
+      const mult = dozenMatch[1] ? Number(dozenMatch[1]) : 1;
+      if (mult >= 1 && mult <= 12) {
+        wantPackCount = mult * 12;
+        rest = rest.replace(dozenMatch[0], ' ').trim();
+      }
+    }
+  }
+  if (!wantPackCount) {
+    const trayMatch =
+      rest.match(/\btray\s*(?:of\s*)?(\d+)\b/i) ||
+      rest.match(/\b(\d+)\s*[-\s]?tray\b/i);
+    if (trayMatch) {
+      const n = Number(trayMatch[1]);
+      if (n >= 2 && n <= 200) {
+        wantPackCount = n;
+        rest = rest.replace(trayMatch[0], ' ').trim();
+      }
+    }
+  }
+
   // Detect leading pack-count queries like "30 eggs", "18 toilet rolls", "6 eggs"
   const packPrefix = rest.match(/^(\d+)\s+(?![x×]\b)(.+)$/i);
   if (packPrefix) {
     const leadingNum = Number(packPrefix[1]);
     const afterNum = packPrefix[2].trim();
-    const startsWithUnit = /^(kg|g|ml|l|ℓ)\b/i.test(afterNum);
+    const startsWithUnit =
+      /^(?:kgs?|kilos?|gr|gms?|grams?|g|ml|ltrs?|lt|litres?|l|ℓ)\b/i.test(
+        afterNum
+      );
     if (!startsWithUnit) {
       if (PACK_COUNT_NOUN_RE.test(afterNum) || leadingNum >= 6) {
-        wantPackCount = leadingNum;
+        wantPackCount = wantPackCount ?? leadingNum;
         rest = afterNum;
       } else if (!explicitMult) {
         qty = Math.min(99, leadingNum || 1);
@@ -1289,38 +1564,56 @@ function parseSingleQuery(raw: string) {
     }
   }
 
-  // Also detect trailing or inline pack count like "eggs 30" or "eggs 30 pack"
+  // Also detect trailing or inline pack count like "eggs 30", "18pk toilet paper"
   if (!wantPackCount) {
-    const inlinePack = rest.match(/\b(\d+)\s*(?:pack|pk|s|eggs|rolls)?\b/i);
+    const inlinePack = rest.match(
+      /\b(\d+)\s*(?:-?\s*(?:pack|pk|pck|eggs|rolls|s)\b)/i
+    );
     if (
       inlinePack &&
-      !/\d+\s*(?:kg|g|ml|l|ℓ)\b/i.test(inlinePack[0]) &&
-      PACK_COUNT_NOUN_RE.test(rest)
+      !/\d+\s*(?:kgs?|gr|gms?|g|ml|ltrs?|lt|l|ℓ)\b/i.test(inlinePack[0])
     ) {
       const n = Number(inlinePack[1]);
       if (n >= 2 && n <= 200) {
         wantPackCount = n;
+        rest = rest.replace(inlinePack[0], ' ').trim();
+      }
+    } else {
+      const bareNum = rest.match(/\b(\d+)\b/);
+      if (
+        bareNum &&
+        !/\d+\s*(?:kgs?|gr|gms?|g|ml|ltrs?|lt|l|ℓ)\b/i.test(rest) &&
+        PACK_COUNT_NOUN_RE.test(rest)
+      ) {
+        const n = Number(bareNum[1]);
+        if (n >= 2 && n <= 200) wantPackCount = n;
       }
     }
   }
 
-  const sizeM = rest.match(/(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|ℓ)\b/i);
-  let wantSize: ParsedSize | null = null;
-  if (sizeM) {
-    const v = parseFloat(sizeM[1].replace(',', '.'));
-    const u = sizeM[2].toLowerCase().replace('ℓ', 'l');
-    wantSize = {
-      base: u === 'kg' || u === 'l' ? v * 1000 : v,
-      vol: u === 'ml' || u === 'l',
-    };
-  }
+  const wantSize = parseSize(rest);
+  const rawLower = rest.toLowerCase();
+  const normalizedRest = normalizeSaText(rest);
 
-  const normalizedRest = rest
-    .toLowerCase()
-    .replace(/\bboer\s*worse?\b/g, 'boerewors')
-    .replace(/\bboerie\b/g, 'boerewors')
-    .replace(/\bdro[eë]\s*wors\b|\bdorswors\b/g, 'droewors')
-    .replace(/\bchaka\s*laka\b/g, 'chakalaka');
+  const wantsCookingOil =
+    /\boil\b/i.test(normalizedRest) &&
+    !/\b(?:olive|avocado|avo|coconut|sesame|truffle|massage|essential|baby|hair|motor|engine|bio)\b/i.test(
+      normalizedRest
+    );
+  const wantsKetchupOrTomatoSauce =
+    /\btomato\s+sauce\b|\bketchup\b/i.test(normalizedRest);
+  const wantsPlainBread =
+    /\b(?:bread|loaf)\b/i.test(normalizedRest) &&
+    !/\b(?:garlic|crumbs?|breadcrumbs?|banana|ginger|premix|mix|maker|toaster|bin|board|knife)\b/i.test(
+      normalizedRest
+    );
+  const breadColorWant: 'white' | 'brown' | null = wantsPlainBread
+    ? /\bwhite\b/i.test(rawLower)
+      ? 'white'
+      : /\bbrown\b/i.test(rawLower)
+        ? 'brown'
+        : null
+    : null;
 
   const tokens = normalizedRest
     .replace(/[^\w\s]/g, ' ')
@@ -1330,11 +1623,24 @@ function parseSingleQuery(raw: string) {
         t &&
         !STOP_WORDS.has(t) &&
         !/^\d+$/.test(t) &&
-        !/^\d+(kg|g|ml|l)$/.test(t)
+        !/^\d+(?:[.,]\d+)?(?:kgs?|kilos?|gr|gms?|grams?|g|ml|ltrs?|lt|litres?|l)$/.test(
+          t
+        )
     )
     .slice(0, 8);
 
-  return {qty, rest, normalizedRest, tokens, wantSize, wantPackCount};
+  return {
+    qty,
+    rest,
+    normalizedRest,
+    tokens,
+    wantSize,
+    wantPackCount,
+    wantsCookingOil,
+    wantsKetchupOrTomatoSauce,
+    wantsPlainBread,
+    breadColorWant,
+  };
 }
 
 function offTopicPenalty(name: string, tokens: string[]): number {
@@ -1352,72 +1658,338 @@ function offTopicPenalty(name: string, tokens: string[]): number {
   return count ? -7 * Math.min(count, 2) : 0;
 }
 
+const COOKING_OIL_EXCLUDE_RE =
+  /\b(?:olive|avocado|avo|coconut|sesame|truffle|flax|macadamia|grapeseed|essential|massage|spray|cook\s*'n\s*bake|spray\s*&\s*cook|baby\s*oil|hair\s*oil|bio-?oil|motor\s*oil)\b/i;
+const COOKING_OIL_BOOST_RE =
+  /\b(?:sunflower|canola|vegetable|cooking|sunfoil|excella|b-?well|nola|d'?lite)\b/i;
+const SPECIALTY_BREAD_EXCLUDE_RE =
+  /\b(?:garlic|breadcrumbs?|crumbs?|croutons?|banana\s*bread|ginger\s*bread|premix|bread\s*mix|bread\s*maker|toaster|bread\s*bin|bread\s*board)\b/i;
+
 function scoreCandidatesForQuery(
-  parsed: ReturnType<typeof parseSingleQuery>,
+  parsed: ParsedQuery,
   catalogue: IndexedProduct[],
-  strict: boolean
+  strict: boolean,
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
 ) {
-  const {tokens, wantSize, wantPackCount} = parsed;
+  const {
+    tokens,
+    wantSize,
+    wantPackCount,
+    wantsCookingOil,
+    wantsKetchupOrTomatoSauce,
+    wantsPlainBread,
+    breadColorWant,
+  } = parsed;
   const queryAisle = classifyProduct(tokens.join(' '));
   const core = tokens.filter((t) => !GENERIC_TOKENS.has(t));
   const mustHave = core.length ? core : tokens;
+  const headToken = mustHave[mustHave.length - 1];
+  const tokenVariants = tokens.map((t) => ({
+    token: t,
+    isCore: mustHave.includes(t),
+    isHead: t === headToken,
+    variants: getTokenVariants(t),
+  }));
 
-  return catalogue
-    .map((c) => {
-      let score = 0;
-      let hits = 0;
-      let coreHits = 0;
-      for (const t of tokens) {
-        const hit = strict
-          ? wordRe(t).test(c.lowerName)
-          : c.lowerName.includes(t);
-        if (hit) {
-          hits++;
-          if (mustHave.includes(t)) coreHits++;
-          score += GENERIC_TOKENS.has(t) ? 1 : t.length > 3 ? 3 : 2;
+  const results: Array<{
+    c: IndexedProduct;
+    score: number;
+    hits: number;
+    coreHits: number;
+    offTopic: number;
+    unitCost: number;
+    singlePrice: number;
+  }> = [];
+
+  for (let i = 0; i < catalogue.length; i++) {
+    const c = catalogue[i];
+    const tokenSet = c.searchTokenSet;
+    let score = 0;
+    let hits = 0;
+    let coreHits = 0;
+    let headHit = false;
+
+    for (let j = 0; j < tokenVariants.length; j++) {
+      const tv = tokenVariants[j];
+      let hit = false;
+      if (strict && tokenSet) {
+        for (let k = 0; k < tv.variants.length; k++) {
+          if (tokenSet.has(tv.variants[k])) {
+            hit = true;
+            break;
+          }
+        }
+      } else {
+        for (let k = 0; k < tv.variants.length; k++) {
+          if (c.lowerName.includes(tv.variants[k])) {
+            hit = true;
+            break;
+          }
         }
       }
-      if (hits === 0) return {c, score: 0, hits: 0, coreHits: 0, offTopic: 0};
-      if (hits === tokens.length) score += 8;
-      else if (hits >= Math.ceil(tokens.length * 0.6)) score += 3;
-      let offTopic = 0;
-      if (strict) {
-        offTopic = offTopicPenalty(c.lowerName, tokens);
-        score += offTopic;
-        if (queryAisle !== 'other') {
-          score += c.category === queryAisle ? 4 : -5;
+      if (hit) {
+        hits++;
+        if (tv.isCore) coreHits++;
+        if (tv.isHead) headHit = true;
+        score += GENERIC_TOKENS.has(tv.token)
+          ? 1
+          : tv.token.length > 3
+            ? 3
+            : 2;
+      }
+    }
+
+    if (hits === 0) continue;
+
+    // Multi-word query guard: prevent 1-word adjective hit like "white" matching "white wine" for "white bread"
+    if (strict && mustHave.length >= 2 && !headHit && hits < mustHave.length) {
+      continue;
+    }
+
+    if (hits === tokens.length) score += 8;
+    else if (hits >= Math.ceil(tokens.length * 0.6)) score += 3;
+
+    let offTopic = 0;
+    if (strict) {
+      offTopic = offTopicPenalty(c.lowerName, tokens);
+      score += offTopic;
+      if (queryAisle !== 'other') {
+        score += c.category === queryAisle ? 4 : -5;
+      }
+    }
+
+    if (wantsCookingOil) {
+      if (c.category !== 'pantry') {
+        if (strict) continue;
+        score -= 18;
+      }
+      if (COOKING_OIL_EXCLUDE_RE.test(c.lowerName)) {
+        score -= 25;
+      } else if (COOKING_OIL_BOOST_RE.test(c.lowerName)) {
+        score += 6;
+      }
+    }
+
+    if (wantsPlainBread) {
+      if (SPECIALTY_BREAD_EXCLUDE_RE.test(c.lowerName)) {
+        score -= 25;
+      }
+      if (c.category !== 'bakery' && strict) {
+        score -= 12;
+      }
+      if (breadColorWant === 'white') {
+        if (tokenSet?.has('white') || /\bwhite\b/i.test(c.lowerName)) {
+          score += 8;
+        } else if (
+          /\b(?:brown|wholewheat|whole\s*wheat|rye|seeded|high\s*fibre|low\s*gi)\b/i.test(
+            c.lowerName
+          )
+        ) {
+          score -= 18;
+        }
+      } else if (breadColorWant === 'brown') {
+        if (tokenSet?.has('brown') || /\bbrown\b/i.test(c.lowerName)) {
+          score += 8;
+        } else if (/\bwhite\b/i.test(c.lowerName)) {
+          score -= 18;
         }
       }
-      if (wantSize && c.size) {
-        const diff =
-          Math.abs(c.size.base - wantSize.base) / Math.max(wantSize.base, 1);
-        if (diff < 0.05) score += 12;
-        else if (diff < 0.25) score += 6;
-        else if (diff < 0.6) score += 2;
-        else score -= 4;
-        if (c.size.vol === wantSize.vol) score += 2;
+    }
+
+    if (wantsKetchupOrTomatoSauce) {
+      if (c.aisleKey === 'pantry-oils-sauces') score += 5;
+      if (/\b(?:pilchards|sardines|tuna|baked\s*beans|pasta|spaghetti)\b/i.test(c.lowerName)) {
+        score -= 14;
       }
-      if (wantPackCount) {
-        const cPack = parsePackCount(c.name);
-        if (cPack === wantPackCount) {
-          score += 18;
-        } else if (cPack !== null) {
-          const ratio = Math.abs(cPack - wantPackCount) / wantPackCount;
-          if (ratio <= 0.25) score += 4;
-          else score -= 9;
+    }
+
+    if (wantSize && c.size) {
+      const diff =
+        Math.abs(c.size.base - wantSize.base) / Math.max(wantSize.base, 1);
+      if (diff < 0.05) score += 14;
+      else if (diff < 0.25) score += 7;
+      else if (diff < 0.6) score += 2;
+      else score -= 4;
+      if (c.size.vol === wantSize.vol) score += 2;
+    }
+
+    if (wantPackCount) {
+      const cPack = c.packCount ?? parsePackCount(c.name);
+      if (cPack === wantPackCount) {
+        score += 18;
+      } else if (cPack !== null) {
+        const ratio = Math.abs(cPack - wantPackCount) / wantPackCount;
+        if (ratio <= 0.25) score += 4;
+        else score -= 9;
+      } else {
+        score -= 4;
+      }
+    }
+
+    if (score <= 0) continue;
+    if (strict && coreHits <= 0) continue;
+
+    results.push({
+      c,
+      score,
+      hits,
+      coreHits,
+      offTopic,
+      unitCost: getEffectiveUnitCost(c, ownedCards),
+      singlePrice: getSingleUnitPrice(c, ownedCards),
+    });
+  }
+
+  return results.sort(
+    (a, b) =>
+      b.score - a.score ||
+      a.unitCost - b.unitCost ||
+      a.singlePrice - b.singlePrice
+  );
+}
+
+function formatSizeShort(size: ParsedSize | null, packCount?: number | null): string {
+  if (size && size.base > 0) {
+    if (size.vol) {
+      return size.base >= 1000
+        ? `${Number((size.base / 1000).toFixed(2))}L`
+        : `${Math.round(size.base)}ml`;
+    }
+    return size.base >= 1000
+      ? `${Number((size.base / 1000).toFixed(2))}kg`
+      : `${Math.round(size.base)}g`;
+  }
+  if (packCount && packCount > 1) return `${packCount}pk`;
+  return '';
+}
+
+function computeMedianSize(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+function pickSizeAlignedStoreMatches(
+  pool: ReturnType<typeof scoreCandidatesForQuery>,
+  parsed: ParsedQuery
+): Partial<Record<ShopKey, string>> {
+  const picks: Partial<Record<ShopKey, string>> = {};
+  if (!pool.length) return picks;
+
+  const topScore = pool[0].score;
+  // When user didn't request a specific size or pack count, align around a comparable retail size
+  if (!parsed.wantSize && !parsed.wantPackCount) {
+    const initialSized: ParsedSize[] = [];
+    let volVotes = 0;
+    let massVotes = 0;
+    for (const shop of SHOPS) {
+      const topForShop = pool.find((x) => x.c.store === shop.key);
+      if (topForShop && topForShop.score >= topScore - 4 && topForShop.c.size) {
+        initialSized.push(topForShop.c.size);
+        if (topForShop.c.size.vol) volVotes++;
+        else massVotes++;
+      }
+    }
+
+    if (initialSized.length >= 2) {
+      const targetVol = volVotes >= massVotes;
+      const alignedPoolSizes = initialSized
+        .filter((s) => s.vol === targetVol)
+        .map((s) => s.base);
+      const anchor = computeMedianSize(
+        alignedPoolSizes.length ? alignedPoolSizes : initialSized.map((s) => s.base)
+      );
+
+      for (const shop of SHOPS) {
+        const shopCandidates = pool.filter(
+          (x) => x.c.store === shop.key && x.score >= topScore - 4
+        );
+        const comparable = shopCandidates
+          .filter((x) => {
+            if (!x.c.size || x.c.size.vol !== targetVol) return false;
+            const ratio = x.c.size.base / Math.max(anchor, 1);
+            return ratio >= 0.68 && ratio <= 1.45;
+          })
+          .sort(
+            (a, b) =>
+              a.unitCost - b.unitCost ||
+              a.singlePrice - b.singlePrice ||
+              b.score - a.score
+          );
+        if (comparable[0]) {
+          picks[shop.key] = comparable[0].c.id;
         } else {
-          score -= 4;
+          const fallback = pool.find((x) => x.c.store === shop.key);
+          if (fallback) picks[shop.key] = fallback.c.id;
         }
       }
-      return {c, score, hits, coreHits, offTopic};
-    })
-    .filter((x) => x.score > 0 && x.hits > 0 && (x.coreHits > 0 || !strict))
-    .sort((a, b) => b.score - a.score || a.c.price - b.c.price);
+      return picks;
+    }
+  }
+
+  for (const shop of SHOPS) {
+    const best = pool.find((x) => x.c.store === shop.key);
+    if (best) picks[shop.key] = best.c.id;
+  }
+  return picks;
+}
+
+export function getNeedSizeMismatches(
+  need: ListNeed,
+  byId: Map<string, IndexedProduct>
+): Partial<Record<ShopKey, string>> {
+  const entries = (Object.entries(need.picks) as Array<[ShopKey, string]>)
+    .map(([store, id]) => ({store, product: id ? byId.get(id) : undefined}))
+    .filter((x): x is {store: ShopKey; product: IndexedProduct} =>
+      Boolean(x.product)
+    );
+  if (entries.length < 2) return {};
+
+  const sized = entries.filter((x) => x.product.size && x.product.size.base > 0);
+  const out: Partial<Record<ShopKey, string>> = {};
+
+  if (sized.length >= 2) {
+    let volCount = 0;
+    for (const s of sized) if (s.product.size!.vol) volCount++;
+    const majorityVol = volCount >= sized.length / 2;
+    const bases = sized
+      .filter((s) => s.product.size!.vol === majorityVol)
+      .map((s) => s.product.size!.base);
+    const anchor = computeMedianSize(bases.length ? bases : sized.map((s) => s.product.size!.base));
+    const anchorLabel = formatSizeShort({base: anchor, vol: majorityVol});
+    for (const e of sized) {
+      const sz = e.product.size!;
+      const ratio = sz.base / Math.max(anchor, 1);
+      if (sz.vol !== majorityVol || ratio > 1.45 || ratio < 0.68) {
+        const curLabel = formatSizeShort(sz);
+        out[e.store] = curLabel && anchorLabel ? `Different size (${curLabel} vs ${anchorLabel})` : 'Different size';
+      }
+    }
+    return out;
+  }
+
+  const counted = entries.filter(
+    (x) => (x.product.packCount ?? parsePackCount(x.product.name) ?? 0) > 1
+  );
+  if (counted.length >= 2) {
+    const counts = counted.map(
+      (c) => c.product.packCount ?? parsePackCount(c.product.name)!
+    );
+    const anchorPack = computeMedianSize(counts);
+    for (const c of counted) {
+      const cnt = c.product.packCount ?? parsePackCount(c.product.name)!;
+      const ratio = cnt / Math.max(anchorPack, 1);
+      if (ratio > 1.45 || ratio < 0.68) {
+        out[c.store] = `Different pack (${cnt} vs ${anchorPack})`;
+      }
+    }
+  }
+  return out;
 }
 
 export function matchShoppingList(
   inputText: string,
-  catalogue: IndexedProduct[]
+  catalogue: IndexedProduct[],
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
 ): {needs: ListNeed[]; missed: string[]} {
   const parts = inputText
     .split(/[,\n;]+|\s+and\s+/i)
@@ -1432,8 +2004,10 @@ export function matchShoppingList(
     const parsed = parseSingleQuery(raw);
     if (!parsed.tokens.length) return;
 
-    let scored = scoreCandidatesForQuery(parsed, catalogue, true);
-    if (!scored.length) scored = scoreCandidatesForQuery(parsed, catalogue, false);
+    let scored = scoreCandidatesForQuery(parsed, catalogue, true, ownedCards);
+    if (!scored.length) {
+      scored = scoreCandidatesForQuery(parsed, catalogue, false, ownedCards);
+    }
     if (!scored.length) {
       missed.push(raw);
       return;
@@ -1441,12 +2015,8 @@ export function matchShoppingList(
 
     const cleanMatches = scored.filter((x) => x.offTopic === 0);
     const pool = cleanMatches.length ? cleanMatches : scored;
+    const picks = pickSizeAlignedStoreMatches(pool, parsed);
 
-    const picks: Partial<Record<ShopKey, string>> = {};
-    for (const shop of SHOPS) {
-      const best = pool.find((x) => x.c.store === shop.key);
-      if (best) picks[shop.key] = best.c.id;
-    }
     if (!Object.keys(picks).length) {
       missed.push(raw);
       return;
@@ -1474,6 +2044,7 @@ export interface SingleItemStoreResult {
   alternatives: IndexedProduct[];
   bestSaving: number;
   vsDearestSaving: number;
+  sizeNote?: string;
 }
 
 export interface SingleItemSearchResult {
@@ -1500,14 +2071,15 @@ export function searchSingleItemComparison(
   const parsed = parseSingleQuery(trimmed);
   if (!parsed.tokens.length) return null;
 
-  let scored = scoreCandidatesForQuery(parsed, catalogue, true);
-  if (!scored.length) scored = scoreCandidatesForQuery(parsed, catalogue, false);
+  let scored = scoreCandidatesForQuery(parsed, catalogue, true, ownedCards);
+  if (!scored.length) {
+    scored = scoreCandidatesForQuery(parsed, catalogue, false, ownedCards);
+  }
 
   const cleanMatches = scored.filter((x) => x.offTopic === 0);
   const pool = cleanMatches.length ? cleanMatches : scored;
 
   const topScore = pool[0]?.score ?? 0;
-  // Keep close relevance tier so unrelated multi-item hampers don't dilute store cards
   const threshold = parsed.wantPackCount
     ? Math.max(4, topScore - 8)
     : Math.max(2, topScore - 9);
@@ -1519,19 +2091,57 @@ export function searchSingleItemComparison(
         : true)
   );
 
+  // Determine comparable anchor size across top-tier per-store offers when user omitted size
+  let anchorSize: {base: number; vol: boolean} | null = null;
+  if (!parsed.wantSize && !parsed.wantPackCount && relevant.length > 1) {
+    const sizeSamples: ParsedSize[] = [];
+    for (const shop of SHOPS) {
+      const top = relevant.find(
+        (x) => x.c.store === shop.key && x.score >= topScore - 4 && x.c.size
+      );
+      if (top?.c.size) sizeSamples.push(top.c.size);
+    }
+    if (sizeSamples.length >= 2) {
+      let volCount = 0;
+      for (const s of sizeSamples) if (s.vol) volCount++;
+      const majVol = volCount >= sizeSamples.length / 2;
+      const bases = sizeSamples
+        .filter((s) => s.vol === majVol)
+        .map((s) => s.base);
+      anchorSize = {
+        base: computeMedianSize(bases.length ? bases : sizeSamples.map((s) => s.base)),
+        vol: majVol,
+      };
+    }
+  }
+
   const perStoreRaw = SHOPS.map((shop) => {
     const storeHits = relevant
       .filter((x) => x.c.store === shop.key)
-      .sort(
-        (a, b) =>
+      .sort((a, b) => {
+        if (anchorSize) {
+          const aAligned =
+            a.c.size &&
+            a.c.size.vol === anchorSize.vol &&
+            a.c.size.base / Math.max(anchorSize.base, 1) >= 0.68 &&
+            a.c.size.base / Math.max(anchorSize.base, 1) <= 1.45 &&
+            a.score >= topScore - 4;
+          const bAligned =
+            b.c.size &&
+            b.c.size.vol === anchorSize.vol &&
+            b.c.size.base / Math.max(anchorSize.base, 1) >= 0.68 &&
+            b.c.size.base / Math.max(anchorSize.base, 1) <= 1.45 &&
+            b.score >= topScore - 4;
+          if (aAligned !== bAligned) return aAligned ? -1 : 1;
+        }
+        return (
           b.score - a.score ||
-          getEffectiveUnitCost(a.c, ownedCards) -
-            getEffectiveUnitCost(b.c, ownedCards) ||
-          getEffectivePrice(a.c, ownedCards) -
-            getEffectivePrice(b.c, ownedCards)
-      )
+          a.unitCost - b.unitCost ||
+          a.singlePrice - b.singlePrice
+        );
+      })
       .map((x) => x.c);
-    // Deduplicate identical names within the same store
+
     const seenNames = new Set<string>();
     const uniqueHits: IndexedProduct[] = [];
     for (const item of storeHits) {
@@ -1552,6 +2162,18 @@ export function searchSingleItemComparison(
             ? 'Makro mCard'
             : 'Xtra Savings';
     const topOffers = uniqueHits.slice(0, 4);
+    const best = topOffers[0] || null;
+    let sizeNote: string | undefined;
+    if (best?.size && anchorSize) {
+      const ratio = best.size.base / Math.max(anchorSize.base, 1);
+      if (best.size.vol !== anchorSize.vol || ratio > 1.45 || ratio < 0.68) {
+        const curLbl = formatSizeShort(best.size);
+        const ancLbl = formatSizeShort(anchorSize);
+        if (curLbl && ancLbl && curLbl !== ancLbl) {
+          sizeNote = `Different size (${curLbl} vs ${ancLbl})`;
+        }
+      }
+    }
     const maxComboSave = topOffers.reduce(
       (max, item) => Math.max(max, item.combo.saving > 0 ? item.combo.saving : 0),
       0
@@ -1560,26 +2182,32 @@ export function searchSingleItemComparison(
       store: shop.key,
       label: shop.label,
       loyaltyProgram,
-      best: topOffers[0] || null,
+      best,
       alternatives: topOffers.slice(1, 4),
       bestSaving: round2(maxComboSave),
       vsDearestSaving: 0,
+      ...(sizeNote ? {sizeNote} : {}),
     };
   });
 
-  const bestEffPrices = perStoreRaw
+  // Use single-unit (qty = 1) price so multi-buy bundles don't masquerade as dearest single items
+  const bestSinglePrices = perStoreRaw
     .map((r) => r.best)
     .filter((p): p is IndexedProduct => Boolean(p))
-    .map((p) => getEffectivePrice(p, ownedCards));
-  const dearestPriceEff = bestEffPrices.length ? Math.max(...bestEffPrices) : 0;
-  const cheapestPriceEff = bestEffPrices.length ? Math.min(...bestEffPrices) : 0;
+    .map((p) => getSingleUnitPrice(p, ownedCards));
+  const dearestPriceEff = bestSinglePrices.length
+    ? Math.max(...bestSinglePrices)
+    : 0;
+  const cheapestPriceEff = bestSinglePrices.length
+    ? Math.min(...bestSinglePrices)
+    : 0;
 
   const perStore: SingleItemStoreResult[] = perStoreRaw
     .map((row) => {
-      const effP = row.best ? getEffectivePrice(row.best, ownedCards) : 0;
+      const singleP = row.best ? getSingleUnitPrice(row.best, ownedCards) : 0;
       const vsDearest =
-        row.best && dearestPriceEff > effP + 0.01
-          ? round2(dearestPriceEff - effP)
+        row.best && dearestPriceEff > singleP + 0.01
+          ? round2(dearestPriceEff - singleP)
           : 0;
       const bestSaving = Math.max(row.bestSaving, vsDearest);
       return {
@@ -1593,8 +2221,8 @@ export function searchSingleItemComparison(
         return (
           getEffectiveUnitCost(a.best, ownedCards) -
             getEffectiveUnitCost(b.best, ownedCards) ||
-          getEffectivePrice(a.best, ownedCards) -
-            getEffectivePrice(b.best, ownedCards)
+          getSingleUnitPrice(a.best, ownedCards) -
+            getSingleUnitPrice(b.best, ownedCards)
         );
       }
       if (a.best) return -1;
@@ -1609,7 +2237,8 @@ export function searchSingleItemComparison(
       (a, b) =>
         getEffectiveUnitCost(a, ownedCards) -
           getEffectiveUnitCost(b, ownedCards) ||
-        getEffectivePrice(a, ownedCards) - getEffectivePrice(b, ownedCards)
+        getSingleUnitPrice(a, ownedCards) -
+          getSingleUnitPrice(b, ownedCards)
     );
 
   const cheapestProduct = bestPrices[0] || null;
@@ -1755,6 +2384,7 @@ export function compareShopsForNeeds(
 ): {mixTotal: number; rows: ShopComparisonRow[]} {
   let mixTotal = 0;
   const maxCostByNeed = new Map<string, number>();
+  const sizeMismatchByNeed = new Map<string, Partial<Record<ShopKey, string>>>();
 
   for (const n of needs) {
     const qty = n.qty || 1;
@@ -1770,6 +2400,7 @@ export function compareShopsForNeeds(
       mixTotal += minCost;
       maxCostByNeed.set(n.id, maxCost);
     }
+    sizeMismatchByNeed.set(n.id, getNeedSizeMismatches(n, byId));
   }
   mixTotal = round2(mixTotal);
 
@@ -1782,6 +2413,7 @@ export function compareShopsForNeeds(
     const substitutes: SubstituteSuggestion[] = [];
     const comboWins: string[] = [];
     let matchedCount = 0;
+    let sizeMismatchCount = 0;
 
     for (const n of needs) {
       const id = n.picks[shop.key];
@@ -1802,6 +2434,9 @@ export function compareShopsForNeeds(
         }
       } else {
         matchedCount++;
+        if (sizeMismatchByNeed.get(n.id)?.[shop.key]) {
+          sizeMismatchCount++;
+        }
         const calc = computeProductCostForQty(item, qty, ownedCards);
         total += calc.cost;
         totalWithSubstitutes += calc.cost;
@@ -1843,21 +2478,49 @@ export function compareShopsForNeeds(
       comboWins,
       matchedCount,
       totalNeeds: needs.length,
+      sizeMismatchCount,
     };
   }).sort((a, b) => a.missing.length - b.missing.length || a.total - b.total);
 
   return {mixTotal, rows};
 }
 
+const CORE_STAPLE_RE =
+  /\b(?:bread|loaf|milk|maize|mielie|mealie|pap|oil|sunfoil|excella|eggs?|rice|tastic|spekko|flour|sugar|tea|coffee|ricoffy|beans|napp(?:y|ies)|diapers?|formula|chicken|beef|mince|boerewors|wors|amasi|maas)\b/i;
+const DISCRETIONARY_TREAT_RE =
+  /\b(?:chips?|crisps?|simba|lay'?s|doritos|choc|chocolate|cadbury|candy|sweets|biscuits?|bikkies|cookies?|cake|ice\s*cream|soda|cooldrink|coca|coke|fanta|sprite|energy|red\s*bull|monster|beer|cider|wine|gin|vodka|whisky|brandy|rum|liquor|platter|party|bavarian)\b/i;
+
+function getItemEssentialPriority(need: ListNeed, prod: IndexedProduct): 1 | 2 | 3 {
+  const combined = `${need.need} ${prod.name}`;
+  if (CORE_STAPLE_RE.test(combined)) return 3;
+  if (
+    prod.category === 'snacks' ||
+    prod.category === 'liquor' ||
+    prod.category === 'drinks' ||
+    DISCRETIONARY_TREAT_RE.test(combined)
+  ) {
+    return 1;
+  }
+  return 2;
+}
+
 export function smartFillUnderBudget(
   needs: ListNeed[],
   budget: number,
   byId: Map<string, IndexedProduct>,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
-): {order: Record<string, number>; total: number; droppedCount: number} {
-  const candidates = needs
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS,
+  catalogue: IndexedProduct[] = [],
+  costPerExtraStore = 0
+): {
+  order: Record<string, number>;
+  total: number;
+  droppedCount: number;
+  downsizedCount: number;
+  swappedCount: number;
+} {
+  const rows = needs
     .map((n) => {
-      const qty = n.qty || 1;
+      const qty = Math.max(1, n.qty || 1);
       const options = Object.values(n.picks)
         .map((id) => (id ? byId.get(id) : undefined))
         .filter((p): p is IndexedProduct => Boolean(p))
@@ -1866,39 +2529,207 @@ export function smartFillUnderBudget(
             computeProductCostForQty(a, qty, ownedCards).cost -
             computeProductCostForQty(b, qty, ownedCards).cost
         );
-      return {n, chosen: options[0] || null};
+      if (!options[0]) return null;
+      return {
+        n,
+        chosen: options[0],
+        qty,
+        priority: getItemEssentialPriority(n, options[0]),
+      };
     })
     .filter(
-      (x): x is {n: ListNeed; chosen: IndexedProduct} => x.chosen !== null
+      (x): x is {n: ListNeed; chosen: IndexedProduct; qty: number; priority: 1 | 2 | 3} =>
+        x !== null
     );
 
-  let total = candidates.reduce(
-    (sum, x) =>
-      sum + computeProductCostForQty(x.chosen, x.n.qty || 1, ownedCards).cost,
-    0
-  );
+  const rowCost = (r: {chosen: IndexedProduct; qty: number}) =>
+    computeProductCostForQty(r.chosen, r.qty, ownedCards).cost;
+
+  let total = round2(rows.reduce((sum, x) => sum + rowCost(x), 0));
+  let downsizedCount = 0;
+  let swappedCount = 0;
   let droppedCount = 0;
-  while (total > budget && candidates.length > 1) {
-    candidates.sort(
+
+  // Step 1: Reduce quantities (e.g. 2 -> 1) starting with lowest-priority items
+  while (total > budget) {
+    let bestIdx = -1;
+    let bestPriority = 99;
+    let bestSaving = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (r.qty <= 1) continue;
+      const cur = rowCost(r);
+      const next = computeProductCostForQty(r.chosen, r.qty - 1, ownedCards).cost;
+      const saving = round2(cur - next);
+      if (saving <= 0.01) continue;
+      if (
+        r.priority < bestPriority ||
+        (r.priority === bestPriority && saving > bestSaving)
+      ) {
+        bestPriority = r.priority;
+        bestSaving = saving;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx === -1) break;
+    rows[bestIdx].qty -= 1;
+    total = round2(total - bestSaving);
+    downsizedCount++;
+  }
+
+  // Step 2: Downsize pack sizes or swap to cheaper compatible substitutes / stores
+  if (total > budget && catalogue.length > 0) {
+    const storeCounts = new Map<ShopKey, number>();
+    for (const r of rows) {
+      storeCounts.set(r.chosen.store, (storeCounts.get(r.chosen.store) || 0) + 1);
+    }
+    const extraStopCost = Math.max(0, Number(costPerExtraStore) || 0);
+
+    // Try up to rows.length * 2 passes of greedy best step-down swap
+    for (let pass = 0; pass < rows.length * 2 && total > budget; pass++) {
+      let bestSwap: {
+        idx: number;
+        alt: IndexedProduct;
+        merchSaving: number;
+        score: number;
+        isSmallerPack: boolean;
+      } | null = null;
+
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        const curCost = rowCost(r);
+        const parsed = parseSingleQuery(r.n.need);
+        if (!parsed.tokens.length) continue;
+
+        // Gather strict relaxed substitutes without locking to the large pack size
+        const relaxedParsed: ParsedQuery = {...parsed, wantSize: null, wantPackCount: null};
+        const cands = scoreCandidatesForQuery(
+          relaxedParsed,
+          catalogue,
+          true,
+          ownedCards
+        );
+
+        const topScore = cands[0]?.score ?? 0;
+        const curSize = r.chosen.size?.base || 0;
+        for (let k = 0; k < Math.min(cands.length, 30); k++) {
+          const cand = cands[k];
+          if (cand.c.id === r.chosen.id) continue;
+          if (cand.offTopic !== 0 || cand.score < Math.max(2, topScore - 6)) continue;
+          const nextCost = computeProductCostForQty(cand.c, r.qty, ownedCards).cost;
+          const merchSaving = round2(curCost - nextCost);
+          if (merchSaving < 1) continue;
+
+          // Account for extra-store travel cost impact when picking substitutes
+          const curStoreCount = storeCounts.get(r.chosen.store) || 0;
+          const altStoreCount = storeCounts.get(cand.c.store) || 0;
+          let travelDelta = 0;
+          if (cand.c.store !== r.chosen.store) {
+            if (curStoreCount === 1) travelDelta -= extraStopCost;
+            if (altStoreCount === 0) travelDelta += extraStopCost;
+          }
+          const netBenefit = merchSaving - travelDelta;
+          const isSmallerPack =
+            Boolean(cand.c.size && curSize > 0 && cand.c.size.base < curSize);
+
+          if (
+            !bestSwap ||
+            netBenefit > bestSwap.score ||
+            (Math.abs(netBenefit - bestSwap.score) < 0.01 &&
+              merchSaving > bestSwap.merchSaving)
+          ) {
+            bestSwap = {
+              idx: i,
+              alt: cand.c,
+              merchSaving,
+              score: netBenefit,
+              isSmallerPack,
+            };
+          }
+        }
+      }
+
+      if (!bestSwap) break;
+      const oldStore = rows[bestSwap.idx].chosen.store;
+      const newStore = bestSwap.alt.store;
+      storeCounts.set(oldStore, Math.max(0, (storeCounts.get(oldStore) || 1) - 1));
+      storeCounts.set(newStore, (storeCounts.get(newStore) || 0) + 1);
+      rows[bestSwap.idx].chosen = bestSwap.alt;
+      total = round2(total - bestSwap.merchSaving);
+      if (bestSwap.isSmallerPack) downsizedCount++;
+      else swappedCount++;
+    }
+  }
+
+  // Step 3: Consolidate 1-item extra stores if travel penalty exceeds price difference and keeps us in budget
+  if (costPerExtraStore > 0 && rows.length > 1) {
+    const storeCounts = new Map<ShopKey, number>();
+    for (const r of rows) {
+      storeCounts.set(r.chosen.store, (storeCounts.get(r.chosen.store) || 0) + 1);
+    }
+    const activeStores = [...storeCounts.entries()]
+      .filter(([, cnt]) => cnt > 0)
+      .sort((a, b) => b[1] - a[1])
+      .map(([s]) => s);
+
+    if (activeStores.length > 1) {
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if ((storeCounts.get(r.chosen.store) || 0) !== 1) continue;
+        const curCost = rowCost(r);
+        let bestMerge: {store: ShopKey; prod: IndexedProduct; delta: number} | null =
+          null;
+        for (const targetStore of activeStores) {
+          if (targetStore === r.chosen.store) continue;
+          const pickId = r.n.picks[targetStore];
+          const altProd = pickId ? byId.get(pickId) : undefined;
+          if (!altProd) continue;
+          const nextCost = computeProductCostForQty(altProd, r.qty, ownedCards).cost;
+          const delta = round2(nextCost - curCost);
+          if (delta < costPerExtraStore && total + delta <= budget) {
+            if (!bestMerge || delta < bestMerge.delta) {
+              bestMerge = {store: targetStore, prod: altProd, delta};
+            }
+          }
+        }
+        if (bestMerge) {
+          storeCounts.set(r.chosen.store, 0);
+          storeCounts.set(
+            bestMerge.store,
+            (storeCounts.get(bestMerge.store) || 0) + 1
+          );
+          r.chosen = bestMerge.prod;
+          total = round2(total + bestMerge.delta);
+          swappedCount++;
+        }
+      }
+    }
+  }
+
+  // Step 4: Last resort — drop discretionary items (priority 1) before everyday (2), protecting core staples (3)
+  while (total > budget && rows.length > 1) {
+    rows.sort(
       (a, b) =>
-        computeProductCostForQty(b.chosen, b.n.qty || 1, ownedCards).cost -
-        computeProductCostForQty(a.chosen, a.n.qty || 1, ownedCards).cost
+        a.priority - b.priority || rowCost(b) - rowCost(a)
     );
-    const dropped = candidates.shift();
+    const dropped = rows.shift();
     if (dropped) {
-      total -= computeProductCostForQty(
-        dropped.chosen,
-        dropped.n.qty || 1,
-        ownedCards
-      ).cost;
+      total = round2(total - rowCost(dropped));
       droppedCount++;
     }
   }
+
   const order: Record<string, number> = {};
-  for (const x of candidates) {
-    order[x.chosen.id] = (order[x.chosen.id] || 0) + (x.n.qty || 1);
+  for (const x of rows) {
+    order[x.chosen.id] = (order[x.chosen.id] || 0) + x.qty;
   }
-  return {order, total: round2(total), droppedCount};
+  return {
+    order,
+    total: round2(total),
+    droppedCount,
+    downsizedCount,
+    swappedCount,
+  };
 }
 
 export function inferAisleForQuery(

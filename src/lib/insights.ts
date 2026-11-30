@@ -1,10 +1,14 @@
 import {SHOPS} from '../data/categories';
-import {formatZar} from './format';
+import {formatZar, getShopFreshness} from './format';
 import {
   ALL_LOYALTY_CARDS,
   computeProductCostForQty,
+  getSingleUnitPrice,
+  getTokenVariants,
+  normalizeSaText,
 } from './matcher';
 import type {
+  CatalogueMeta,
   IndexedProduct,
   ListNeed,
   LoyaltyCardKey,
@@ -360,38 +364,69 @@ export interface WatchlistMatch {
   bestProduct: IndexedProduct;
   matchCount: number;
   underTarget: boolean;
+  effectivePrice: number;
+  freshness: ReturnType<typeof getShopFreshness>;
 }
 
 export function findWatchlistMatches(
   watchedItems: WatchedItem[],
-  catalogue: IndexedProduct[]
+  catalogue: IndexedProduct[],
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS,
+  catalogueMeta: CatalogueMeta | null = null
 ): WatchlistMatch[] {
   const results: WatchlistMatch[] = [];
   for (const watch of watchedItems) {
-    const tokens = watch.query
-      .toLowerCase()
+    const normalized = normalizeSaText(watch.query);
+    const tokens = normalized
+      .replace(/[^\w\s]/g, ' ')
       .split(/\s+/)
       .filter((tok) => tok.length > 1);
     if (!tokens.length) continue;
 
     const hits = catalogue
-      .filter((prod) => tokens.every((tok) => prod.lowerName.includes(tok)))
-      .sort((a, b) => a.price - b.price);
+      .filter((prod) =>
+        tokens.every((tok) => {
+          const variants = getTokenVariants(tok);
+          if (prod.searchTokenSet) {
+            return variants.some((v) => prod.searchTokenSet!.has(v));
+          }
+          return variants.some((v) => prod.lowerName.includes(v));
+        })
+      )
+      .sort((a, b) => {
+        const aEnded = catalogueMeta
+          ? getShopFreshness(catalogueMeta.shops[a.store]).ended
+          : false;
+        const bEnded = catalogueMeta
+          ? getShopFreshness(catalogueMeta.shops[b.store]).ended
+          : false;
+        if (aEnded !== bEnded) return aEnded ? 1 : -1;
+        return (
+          getSingleUnitPrice(a, ownedCards) -
+            getSingleUnitPrice(b, ownedCards) || a.price - b.price
+        );
+      });
 
     if (hits.length > 0) {
       const best = hits[0];
+      const effectivePrice = getSingleUnitPrice(best, ownedCards);
       const underTarget =
-        !watch.targetPrice || best.price <= watch.targetPrice;
+        !watch.targetPrice || effectivePrice <= watch.targetPrice;
+      const freshness = getShopFreshness(catalogueMeta?.shops[best.store]);
       results.push({
         watch,
         bestProduct: best,
         matchCount: hits.length,
         underTarget,
+        effectivePrice,
+        freshness,
       });
     }
   }
   return results.sort(
-    (a, b) => Number(b.underTarget) - Number(a.underTarget) || a.bestProduct.price - b.bestProduct.price
+    (a, b) =>
+      Number(b.underTarget) - Number(a.underTarget) ||
+      a.effectivePrice - b.effectivePrice
   );
 }
 

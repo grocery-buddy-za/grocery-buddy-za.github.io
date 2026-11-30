@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Plus,
   Scale,
+  ScanBarcode,
   Search,
   ShieldCheck,
   Store,
@@ -302,6 +303,7 @@ interface SpecialsViewProps {
   onToggleWatch: (product: IndexedProduct) => void;
   onOpenProduct: (id: string) => void;
   onQuickItemShortcut: (query: string) => void;
+  onOpenBarcodeScanner?: () => void;
 }
 
 const PAGE_SIZE = 48;
@@ -385,6 +387,7 @@ export function SpecialsView({
   onToggleWatch,
   onOpenProduct,
   onQuickItemShortcut,
+  onOpenBarcodeScanner,
 }: SpecialsViewProps) {
   const [localShowUnitPrices, setLocalShowUnitPrices] = useState(true);
   const unitPricesEnabled = showUnitPrices ?? localShowUnitPrices;
@@ -848,6 +851,18 @@ export function SpecialsView({
             >
               {t(language, 'combos_only')}
             </button>
+
+            {onOpenBarcodeScanner && (
+              <button
+                type="button"
+                onClick={onOpenBarcodeScanner}
+                aria-label="Scan barcode for 5-store price check"
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3.5 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/65 transition-colors whitespace-nowrap"
+              >
+                <ScanBarcode className="h-4 w-4" aria-hidden="true" />
+                <span>Scan</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -1473,7 +1488,15 @@ export function SpecialsView({
                       )
                     )}
 
-                    <p className="mt-1 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                    <p
+                      className={`mt-1 text-[10px] font-medium ${
+                        fresh.ended
+                          ? 'text-red-700 dark:text-red-400 font-semibold'
+                          : fresh.expiringSoon
+                            ? 'text-amber-700 dark:text-amber-300 font-semibold'
+                            : 'text-zinc-500 dark:text-zinc-400'
+                      }`}
+                    >
                       {fresh.label}
                     </p>
 

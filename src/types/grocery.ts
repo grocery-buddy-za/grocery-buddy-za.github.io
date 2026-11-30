@@ -165,6 +165,10 @@ export interface IndexedProduct {
   multiBuy: MultiBuyRule | null;
   unitPrice: UnitPriceInfo | null;
   unitDisplay: string;
+  /** Precomputed pack count for fast matching on Android */
+  packCount?: number | null;
+  /** Precomputed normalized word set for fast O(1) matching (memory-only, never persisted) */
+  searchTokenSet?: Set<string>;
   eans?: string[];
   url: string;
   image?: string;
@@ -233,6 +237,7 @@ export interface ShopComparisonRow {
   comboWins: string[];
   matchedCount: number;
   totalNeeds: number;
+  sizeMismatchCount?: number;
 }
 
 export type PantryStorage = 'pantry' | 'fridge' | 'freezer';

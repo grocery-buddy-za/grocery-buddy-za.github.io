@@ -1,4 +1,13 @@
-import {Camera, Check, Loader2, ScanBarcode, X} from 'lucide-react';
+import {
+  Camera,
+  Check,
+  Loader2,
+  PackagePlus,
+  Plus,
+  ScanBarcode,
+  Search,
+  X,
+} from 'lucide-react';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {
   type BarcodeLookupResult,
@@ -6,20 +15,33 @@ import {
   SAMPLE_BARCODES,
 } from '../lib/barcode';
 import {formatZar, getShopInfo} from '../lib/format';
-import type {IndexedProduct, PantryStorage} from '../types/grocery';
+import {
+  ALL_LOYALTY_CARDS,
+  getSingleUnitPrice,
+} from '../lib/matcher';
+import type {
+  IndexedProduct,
+  LoyaltyCardKey,
+  PantryStorage,
+} from '../types/grocery';
 import {ItemTile} from './ItemTile';
+import {ShopLogo} from './ShopLogo';
 
 interface BarcodeScannerModalProps {
   open: boolean;
   onClose: () => void;
   catalogue?: IndexedProduct[];
-  onAddScannedItem: (
+  mode?: 'pantry' | 'price-check';
+  ownedCards?: LoyaltyCardKey[];
+  onAddScannedItem?: (
     name: string,
     quantity: string,
     storage: PantryStorage,
     barcode?: string
   ) => void;
   onAddScannedToOrder?: (product: IndexedProduct) => void;
+  onCompareInBuddy?: (query: string) => void;
+  onOpenProduct?: (id: string) => void;
 }
 
 interface DetectedBarcode {
@@ -38,8 +60,12 @@ export function BarcodeScannerModal({
   open,
   onClose,
   catalogue = [],
+  mode = 'pantry',
+  ownedCards = ALL_LOYALTY_CARDS,
   onAddScannedItem,
   onAddScannedToOrder,
+  onCompareInBuddy,
+  onOpenProduct,
 }: BarcodeScannerModalProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -89,7 +115,7 @@ export function BarcodeScannerModal({
       stopCamera();
       setLookingUp(true);
       setCameraError(null);
-      const hit = await lookupBarcodeProduct(clean, catalogue);
+      const hit = await lookupBarcodeProduct(clean, catalogue, ownedCards);
       setLookingUp(false);
       if (hit) {
         setResult(hit);
@@ -108,11 +134,13 @@ export function BarcodeScannerModal({
         setCustomQty('1 pack');
         setCustomStorage('pantry');
         setCameraError(
-          `Barcode ${clean} scanned — enter a product name below to save it to your pantry.`
+          mode === 'price-check'
+            ? `Barcode ${clean} scanned — enter a product name below to check prices across stores.`
+            : `Barcode ${clean} scanned — enter a product name below to save it to your pantry.`
         );
       }
     },
-    [stopCamera, catalogue]
+    [stopCamera, catalogue, ownedCards, mode]
   );
 
   // Bind MediaStream to the mounted <video> element and start barcode decoding
@@ -337,10 +365,14 @@ export function BarcodeScannerModal({
                 id="barcode-modal-title"
                 className="text-base font-bold text-zinc-900 dark:text-zinc-100"
               >
-                Scan Grocery Barcode
+                {mode === 'price-check'
+                  ? 'Scan for 5-Store Price Check'
+                  : 'Scan Grocery Barcode'}
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Scan EAN-13 camera barcode or enter digits for Pantry
+                {mode === 'price-check'
+                  ? 'Scan a product barcode to compare live SA specials across 5 stores'
+                  : 'Scan EAN-13 camera barcode or enter digits for Pantry & prices'}
               </p>
             </div>
           </div>
@@ -457,7 +489,7 @@ export function BarcodeScannerModal({
           </p>
         )}
 
-        {/* Scanned Result Editor */}
+        {/* Scanned Result Editor & 5-Store Price Breakdown */}
         {result && (
           <div className="mt-4 rounded-xl bg-emerald-50/75 dark:bg-emerald-950/25 p-4 space-y-3">
             <div className="flex items-center gap-3">
@@ -480,11 +512,16 @@ export function BarcodeScannerModal({
                         : 'Custom entry'}
                 </p>
                 {result.matchedProduct && (
-                  <p className="mt-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                    {getShopInfo(result.matchedProduct.store).label} ·{' '}
-                    {formatZar(result.matchedProduct.price)}
+                  <p className="mt-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    Cheapest: {getShopInfo(result.matchedProduct.store).label} ·{' '}
+                    {formatZar(
+                      getSingleUnitPrice(result.matchedProduct, ownedCards)
+                    )}
                     {result.matchedProduct.unitDisplay
                       ? ` (${result.matchedProduct.unitDisplay})`
+                      : ''}
+                    {result.comparison && result.comparison.saveVsDearest > 0
+                      ? ` · Save ${formatZar(result.comparison.saveVsDearest)}`
                       : ''}
                   </p>
                 )}
@@ -499,60 +536,228 @@ export function BarcodeScannerModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                value={customQty}
-                onChange={(e) => setCustomQty(e.target.value)}
-                placeholder="Qty (e.g. 2 L)"
-                aria-label="Scanned quantity"
-                className="min-h-[38px] rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
-              />
-              <select
-                value={customStorage}
-                onChange={(e) =>
-                  setCustomStorage(e.target.value as PantryStorage)
-                }
-                aria-label="Scanned item storage"
-                className="min-h-[38px] rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
-              >
-                <option value="pantry">Pantry</option>
-                <option value="fridge">Fridge</option>
-                <option value="freezer">Freezer</option>
-              </select>
-            </div>
+            {result.comparison &&
+              result.comparison.perStore.some((row) => Boolean(row.best)) && (
+                <div className="rounded-xl bg-white/90 dark:bg-zinc-950/60 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-bold text-zinc-800 dark:text-zinc-200">
+                      5-Store Price Check
+                    </p>
+                    {result.comparison.saveVsDearest > 0 && (
+                      <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        Save {formatZar(result.comparison.saveVsDearest)} vs dearest
+                      </span>
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    {result.comparison.perStore.map((row) => {
+                      const best = row.best;
+                      if (!best) {
+                        return (
+                          <div
+                            key={row.store}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-zinc-50/80 dark:bg-zinc-900/50 px-2.5 py-1.5 text-[11px] text-zinc-400 dark:text-zinc-500"
+                          >
+                            <ShopLogo store={row.store} size="sm" />
+                            <span>No active special</span>
+                          </div>
+                        );
+                      }
+                      const isCheapest =
+                        result.matchedProduct?.id === best.id;
+                      const singleP = getSingleUnitPrice(best, ownedCards);
+                      return (
+                        <div
+                          key={row.store}
+                          className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 ${
+                            isCheapest
+                              ? 'bg-emerald-50/90 dark:bg-emerald-950/40'
+                              : 'bg-zinc-50/90 dark:bg-zinc-900/60'
+                          }`}
+                        >
+                          <div className="flex min-w-0 flex-1 items-center gap-2">
+                            <ShopLogo store={row.store} size="sm" />
+                            <div className="min-w-0 flex-1">
+                              {onOpenProduct ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onOpenProduct(best.id);
+                                    onClose();
+                                  }}
+                                  className="block max-w-full truncate text-left text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:text-orange-700 dark:hover:text-orange-300"
+                                >
+                                  {best.name}
+                                </button>
+                              ) : (
+                                <p className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                                  {best.name}
+                                </p>
+                              )}
+                              <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate tabular-nums">
+                                {best.unitDisplay || row.label}
+                                {best.multiBuy
+                                  ? ` · ${best.multiBuy.qty} for ${formatZar(best.multiBuy.bundlePrice)}`
+                                  : ''}
+                                {row.sizeNote ? ` · ${row.sizeNote}` : ''}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span
+                              className={`font-mono text-xs font-bold tabular-nums ${
+                                isCheapest
+                                  ? 'text-emerald-700 dark:text-emerald-400'
+                                  : 'text-zinc-900 dark:text-zinc-100'
+                              }`}
+                            >
+                              {formatZar(singleP)}
+                            </span>
+                            {onAddScannedToOrder && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onAddScannedToOrder(best);
+                                  onClose();
+                                }}
+                                className="inline-flex min-h-[30px] items-center gap-0.5 rounded-lg bg-orange-700 px-2 text-[11px] font-semibold text-white hover:bg-orange-800 whitespace-nowrap"
+                              >
+                                <Plus className="h-3 w-3" aria-hidden="true" />
+                                <span>Add</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
-            <div className="flex flex-col sm:flex-row gap-2">
-              <button
-                type="button"
-                disabled={!customName.trim()}
-                onClick={() => {
-                  onAddScannedItem(
-                    customName.trim(),
-                    customQty.trim() || '1 pack',
-                    customStorage,
-                    result.barcode
-                  );
-                  onClose();
-                }}
-                className="flex flex-1 min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
-              >
-                <Check className="h-4 w-4" aria-hidden="true" />
-                <span>Save scanned item to Pantry</span>
-              </button>
-              {result.matchedProduct && onAddScannedToOrder && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (result.matchedProduct) {
-                      onAddScannedToOrder(result.matchedProduct);
-                      onClose();
-                    }
-                  }}
-                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-4 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/65"
+            {mode === 'pantry' && (
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={customQty}
+                  onChange={(e) => setCustomQty(e.target.value)}
+                  placeholder="Qty (e.g. 2 L)"
+                  aria-label="Scanned quantity"
+                  className="min-h-[38px] rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                />
+                <select
+                  value={customStorage}
+                  onChange={(e) =>
+                    setCustomStorage(e.target.value as PantryStorage)
+                  }
+                  aria-label="Scanned item storage"
+                  className="min-h-[38px] rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
                 >
-                  <span>Add to Order</span>
-                </button>
+                  <option value="pantry">Pantry</option>
+                  <option value="fridge">Fridge</option>
+                  <option value="freezer">Freezer</option>
+                </select>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row flex-wrap gap-2">
+              {mode === 'price-check' ? (
+                <>
+                  {result.matchedProduct && onAddScannedToOrder && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (result.matchedProduct) {
+                          onAddScannedToOrder(result.matchedProduct);
+                          onClose();
+                        }
+                      }}
+                      className="flex flex-1 min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-orange-700 px-4 text-xs font-semibold text-white hover:bg-orange-800 whitespace-nowrap"
+                    >
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                      <span>Add cheapest to Order</span>
+                    </button>
+                  )}
+                  {onCompareInBuddy && customName.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCompareInBuddy(customName.trim());
+                        onClose();
+                      }}
+                      className="flex flex-1 min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 whitespace-nowrap"
+                    >
+                      <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Compare in List Buddy</span>
+                    </button>
+                  )}
+                  {onAddScannedItem && customName.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onAddScannedItem(
+                          customName.trim(),
+                          customQty.trim() || '1 pack',
+                          customStorage,
+                          result.barcode
+                        );
+                        onClose();
+                      }}
+                      className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 shadow-[0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none hover:bg-emerald-50 whitespace-nowrap"
+                    >
+                      <PackagePlus className="h-4 w-4" aria-hidden="true" />
+                      <span>Save to Pantry</span>
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  {onAddScannedItem && (
+                    <button
+                      type="button"
+                      disabled={!customName.trim()}
+                      onClick={() => {
+                        onAddScannedItem(
+                          customName.trim(),
+                          customQty.trim() || '1 pack',
+                          customStorage,
+                          result.barcode
+                        );
+                        onClose();
+                      }}
+                      className="flex flex-1 min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 whitespace-nowrap"
+                    >
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                      <span>Save scanned item to Pantry</span>
+                    </button>
+                  )}
+                  {result.matchedProduct && onAddScannedToOrder && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (result.matchedProduct) {
+                          onAddScannedToOrder(result.matchedProduct);
+                          onClose();
+                        }
+                      }}
+                      className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-4 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/65 whitespace-nowrap"
+                    >
+                      <span>Add to Order</span>
+                    </button>
+                  )}
+                  {onCompareInBuddy && customName.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCompareInBuddy(customName.trim());
+                        onClose();
+                      }}
+                      className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none hover:bg-zinc-100 whitespace-nowrap"
+                    >
+                      <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>5-Store Compare</span>
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>

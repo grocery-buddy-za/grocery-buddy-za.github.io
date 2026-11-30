@@ -20,7 +20,8 @@ import {
   ALL_LOYALTY_CARDS,
   computeProductCostForQty,
   formatEffectiveUnitPrice,
-  getEffectivePrice,
+  getMultiBuyNudge,
+  getSingleUnitPrice,
 } from '../lib/matcher';
 import type {
   AppView,
@@ -476,7 +477,8 @@ export function OrderView({
                   {rows.map(({item, qty}) => {
                     const isChecked = checkedSet.has(item.id);
                     const calc = computeProductCostForQty(item, qty, ownedCards);
-                    const effEach = getEffectivePrice(item, ownedCards);
+                    const effEach = getSingleUnitPrice(item, ownedCards);
+                    const nudge = getMultiBuyNudge(item, qty, ownedCards);
                     const unitText = unitPricesEnabled
                       ? formatEffectiveUnitPrice(item, ownedCards)
                       : '';
@@ -509,44 +511,55 @@ export function OrderView({
                             size="sm"
                           />
 
-                          <button
-                            type="button"
-                            onClick={() => onOpenProduct(item.id)}
-                            className="min-w-0 flex-1 text-left"
-                          >
-                            <p
-                              className={`line-clamp-2 sm:truncate text-sm font-semibold leading-snug ${
-                                isChecked
-                                  ? 'line-through text-zinc-400 dark:text-zinc-500'
-                                  : 'text-zinc-900 dark:text-zinc-100'
-                              }`}
+                          <div className="min-w-0 flex-1">
+                            <button
+                              type="button"
+                              onClick={() => onOpenProduct(item.id)}
+                              className="w-full text-left"
                             >
-                              {item.name}
-                            </p>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
-                              <span className="font-medium text-orange-700 dark:text-orange-300">
-                                {item.aisle}
-                              </span>
-                              <span>· {formatZar(effEach)} each</span>
-                              {unitText && (
-                                <span className="font-medium text-zinc-600 dark:text-zinc-300">
-                                  ({unitText})
+                              <p
+                                className={`line-clamp-2 sm:truncate text-sm font-semibold leading-snug ${
+                                  isChecked
+                                    ? 'line-through text-zinc-400 dark:text-zinc-500'
+                                    : 'text-zinc-900 dark:text-zinc-100'
+                                }`}
+                              >
+                                {item.name}
+                              </p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+                                <span className="font-medium text-orange-700 dark:text-orange-300">
+                                  {item.aisle}
                                 </span>
-                              )}
-                              {item.multiBuy && (
-                                <span className="font-medium text-emerald-700 dark:text-emerald-400">
-                                  · {item.multiBuy.qty} for{' '}
-                                  {formatZar(item.multiBuy.bundlePrice)}
-                                  {calc.multiBuyApplied ? ' (applied)' : ''}
-                                </span>
-                              )}
-                              {item.card && item.cardPrice < item.price && (
-                                <span className="text-teal-700 dark:text-teal-400">
-                                  · {ownedCards.includes(item.card) ? 'Card price' : `Shelf (${formatZar(item.cardPrice)} w/ card)`}
-                                </span>
-                              )}
-                            </div>
-                          </button>
+                                <span>· {formatZar(effEach)} each</span>
+                                {unitText && (
+                                  <span className="font-medium text-zinc-600 dark:text-zinc-300">
+                                    ({unitText})
+                                  </span>
+                                )}
+                                {item.multiBuy && (
+                                  <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                                    · {item.multiBuy.qty} for{' '}
+                                    {formatZar(item.multiBuy.bundlePrice)}
+                                    {calc.multiBuyApplied ? ' (applied)' : ''}
+                                  </span>
+                                )}
+                                {item.card && item.cardPrice < item.price && (
+                                  <span className="text-teal-700 dark:text-teal-400">
+                                    · {ownedCards.includes(item.card) ? 'Card price' : `Shelf (${formatZar(item.cardPrice)} w/ card)`}
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                            {nudge && (
+                              <button
+                                type="button"
+                                onClick={() => onUpdateQty(item.id, nudge.addQty)}
+                                className="mt-1.5 inline-flex min-h-[28px] items-center gap-1 rounded-lg bg-emerald-100/90 dark:bg-emerald-950/50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60 transition-colors tabular-nums"
+                              >
+                                <span>{nudge.label}</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
 
                         <div className="flex items-center justify-between sm:justify-end gap-2 pl-9 sm:pl-0 shrink-0">

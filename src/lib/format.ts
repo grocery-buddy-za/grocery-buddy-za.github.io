@@ -39,16 +39,37 @@ function getJhbTodayIso(): string {
 export function getShopFreshness(meta?: ShopMeta): {
   label: string;
   ended: boolean;
+  expiringSoon: boolean;
+  daysLeft: number | null;
 } {
   if (!meta || !meta.validUntil) {
-    return {label: 'Weekly specials', ended: false};
+    return {
+      label: 'Weekly specials',
+      ended: false,
+      expiringSoon: false,
+      daysLeft: null,
+    };
   }
   const today = getJhbTodayIso();
-  const ended = meta.validUntil < today;
+  const todayMs = Date.parse(`${today}T00:00:00Z`);
+  const untilMs = Date.parse(`${meta.validUntil}T00:00:00Z`);
+  const daysLeft =
+    Number.isFinite(todayMs) && Number.isFinite(untilMs)
+      ? Math.round((untilMs - todayMs) / 86_400_000)
+      : null;
+  const ended = daysLeft !== null ? daysLeft < 0 : meta.validUntil < today;
+  const expiringSoon = daysLeft !== null && daysLeft >= 0 && daysLeft <= 2;
   const formattedUntil = formatShortDate(meta.validUntil);
+  let label = ended
+    ? `Ended ${formattedUntil}`
+    : `Valid until ${formattedUntil}`;
+  if (daysLeft === 0) label = `Ends today (${formattedUntil})`;
+  else if (daysLeft === 1) label = `Ends tomorrow (${formattedUntil})`;
   return {
-    label: ended ? `Ended ${formattedUntil}` : `Valid until ${formattedUntil}`,
+    label,
     ended,
+    expiringSoon,
+    daysLeft,
   };
 }
 

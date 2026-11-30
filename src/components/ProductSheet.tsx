@@ -29,6 +29,7 @@ import {
   ALL_LOYALTY_CARDS,
   getEffectivePrice,
   getRelatedProducts,
+  getSingleUnitPrice,
 } from '../lib/matcher';
 import type {
   IndexedProduct,
@@ -201,7 +202,17 @@ export function ProductSheet({
               {loyalty.name}
             </span>
             <span aria-hidden="true">·</span>
-            <span>{fresh.label}</span>
+            <span
+              className={
+                fresh.ended
+                  ? 'font-semibold text-red-700 dark:text-red-400'
+                  : fresh.expiringSoon
+                    ? 'font-semibold text-amber-700 dark:text-amber-300'
+                    : ''
+              }
+            >
+              {fresh.label}
+            </span>
           </div>
           <button
             type="button"
@@ -461,9 +472,16 @@ export function ProductSheet({
                       </span>
                     </div>
                   </div>
-                  <span className="font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums shrink-0">
-                    {formatZar(rel.price)}
-                  </span>
+                  <div className="text-right shrink-0 tabular-nums">
+                    <span className="font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      {formatZar(getSingleUnitPrice(rel, ownedCards))}
+                    </span>
+                    {rel.multiBuy && (
+                      <p className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                        {rel.multiBuy.qty} for {formatZar(rel.multiBuy.bundlePrice)}
+                      </p>
+                    )}
+                  </div>
                 </button>
               ))}
             </div>
