@@ -103,15 +103,13 @@ export const CATALOGUES: StoreCatalogueCard[] = [
     expiresOn: '2026-12-06',
   },
   {
-    storeKey: 'boxer',
-    store: 'Boxer',
-    title: '5 Days of Black Friday Deals',
-    validLabel: '25 – 29 Nov 2026',
-    url: 'https://www.boxer.co.za',
-    color: '#E30613',
-    image: '/catalogue-boxer.jpg',
-    expiresOn: '2026-11-29',
-    limitedBadge: 'Limited items · more soon',
+    storeKey: 'makro',
+    store: 'Makro',
+    title: 'Weekly specials',
+    validLabel: '29 Nov – 6 Dec 2026',
+    url: 'https://www.makro.co.za',
+    color: '#004B93',
+    expiresOn: '2026-12-06',
   },
 ];
 
@@ -342,7 +340,7 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
       parsed.selectedShop === 'pnp' ||
       parsed.selectedShop === 'shoprite' ||
       parsed.selectedShop === 'woolworths' ||
-      parsed.selectedShop === 'boxer';
+      parsed.selectedShop === 'makro';
     const validSort =
       parsed.sortBy === 'p-asc' ||
       parsed.sortBy === 'p-desc' ||
@@ -497,7 +495,7 @@ export function SpecialsView({
         for (const item of res.catalogues) {
           if (
             item.storeKey &&
-            ['pnp', 'shoprite', 'checkers', 'woolworths', 'boxer'].includes(item.storeKey) &&
+            ['pnp', 'shoprite', 'checkers', 'woolworths', 'makro'].includes(item.storeKey) &&
             typeof item.image === 'string' &&
             /^https:\/\/[^/\s]+/i.test(item.image)
           ) {
@@ -858,15 +856,6 @@ export function SpecialsView({
             </span>
           ))}
         </div>
-
-        {selectedShop === 'boxer' && (
-          <div className="mt-2.5 flex items-center gap-2 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
-            <span className="font-semibold">Boxer preview:</span>
-            <span>
-              Limited items are currently loaded from the Black Friday Superstores &amp; Liquors flyers — more Boxer deals and everyday groceries will be available soon.
-            </span>
-          </div>
-        )}
       </section>
 
       {/* Shop the aisle — 2-row squircle grid on mobile matching retail app look */}

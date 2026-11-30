@@ -11,7 +11,7 @@ const SHOPS = [
   {key: 'pnp', url: 'https://www.pnp.co.za'},
   {key: 'shoprite', url: 'https://www.shoprite.co.za'},
   {key: 'woolworths', url: 'https://www.woolworths.co.za'},
-  {key: 'boxer', url: 'https://www.boxer.co.za'},
+  {key: 'makro', url: 'https://www.makro.co.za'},
 ];
 
 const ALL_CATEGORIES = [

@@ -127,11 +127,11 @@ const LOYALTY_CARDS: Array<{
       'bg-zinc-200/90 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100',
   },
   {
-    key: 'boxer',
-    label: 'Boxer Specials',
-    storeHint: 'Boxer',
+    key: 'mcard',
+    label: 'Makro mCard',
+    storeHint: 'Makro',
     activeClass:
-      'bg-rose-100/80 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300',
+      'bg-sky-100/80 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300',
   },
 ];
 
@@ -355,7 +355,7 @@ export function BuddyView({
     if (result.matched > 0) {
       setJustUpdatedOrder(true);
       scrollToWhereToShop();
-      onNotify(`R500 monthly essentials matched across Checkers, PnP, Shoprite, Woolworths & Boxer!`);
+      onNotify(`R500 monthly essentials matched across Checkers, PnP, Shoprite, Woolworths & Makro!`);
     }
   };
 
@@ -377,7 +377,7 @@ export function BuddyView({
             <div>
               <p className="text-[11px] sm:text-xs font-semibold text-[#005AA9] dark:text-sky-300">
                 {catalogue.length.toLocaleString('en-ZA')} SA specials live ·
-                Checkers · Pick n Pay · Shoprite · Woolworths · Boxer (limited items)
+                Checkers · Pick n Pay · Shoprite · Woolworths · Makro
               </p>
               <h1
                 id="budget-hero-title"
@@ -989,7 +989,7 @@ export function BuddyView({
                 </p>
                 <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                   Add items on the left or tap a starter list to compare Checkers,
-                  Pick n Pay, Shoprite, Woolworths, and Boxer prices.
+                  Pick n Pay, Shoprite, Woolworths, and Makro prices.
                 </p>
               </div>
             ) : (
@@ -1059,7 +1059,7 @@ export function BuddyView({
                   </div>
                 </div>
 
-                {/* Xtra Savings vs Smart Shopper vs WRewards vs Boxer Specials */}
+                {/* Xtra Savings vs Smart Shopper vs WRewards vs Makro mCard */}
                 {(() => {
                   const xtraBest = Math.max(
                     0,
@@ -1079,10 +1079,10 @@ export function BuddyView({
                       .filter((r) => r.loyaltyProgram === 'WRewards')
                       .map((r) => r.loyaltySaved)
                   );
-                  const boxerBest = Math.max(
+                  const makroBest = Math.max(
                     0,
                     ...comparison.rows
-                      .filter((r) => r.loyaltyProgram === 'Boxer Specials')
+                      .filter((r) => r.loyaltyProgram === 'Makro mCard')
                       .map((r) => r.loyaltySaved)
                   );
                   return (
@@ -1132,18 +1132,18 @@ export function BuddyView({
                             : 'Active on specials'}
                         </p>
                       </div>
-                      <div className="flex items-center justify-between gap-3 rounded-xl bg-rose-50/80 dark:bg-rose-950/30 px-3.5 py-2.5">
+                      <div className="flex items-center justify-between gap-3 rounded-xl bg-sky-50/80 dark:bg-sky-950/30 px-3.5 py-2.5">
                         <div>
-                          <p className="text-[11px] font-bold text-rose-800 dark:text-rose-300">
-                            Boxer Specials
+                          <p className="text-[11px] font-bold text-sky-800 dark:text-sky-300">
+                            Makro mCard
                           </p>
                           <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                            Limited items · more soon
+                            Makro specials
                           </p>
                         </div>
-                        <p className="font-mono text-sm font-bold text-rose-800 dark:text-rose-300 tabular-nums text-right">
-                          {boxerBest > 0
-                            ? `Saves you ${formatZar(boxerBest)}`
+                        <p className="font-mono text-sm font-bold text-sky-800 dark:text-sky-300 tabular-nums text-right">
+                          {makroBest > 0
+                            ? `Saves you ${formatZar(makroBest)}`
                             : 'Active on specials'}
                         </p>
                       </div>
@@ -1688,7 +1688,7 @@ export function BuddyView({
                   </div>
                 </div>
 
-                {/* Xtra Savings vs Smart Shopper vs WRewards vs Boxer Specials Comparison Strip */}
+                {/* Xtra Savings vs Smart Shopper vs WRewards vs Makro mCard Comparison Strip */}
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="flex items-center justify-between gap-3 rounded-xl bg-teal-50/80 dark:bg-teal-950/30 px-3.5 py-2.5">
                     <div>
@@ -1735,19 +1735,19 @@ export function BuddyView({
                         : 'No extra card discount'}
                     </p>
                   </div>
-                  <div className="flex items-center justify-between gap-3 rounded-xl bg-rose-50/80 dark:bg-rose-950/30 px-3.5 py-2.5">
+                  <div className="flex items-center justify-between gap-3 rounded-xl bg-sky-50/80 dark:bg-sky-950/30 px-3.5 py-2.5">
                     <div>
-                      <p className="text-[11px] font-bold text-rose-800 dark:text-rose-300">
-                        Boxer Specials
+                      <p className="text-[11px] font-bold text-sky-800 dark:text-sky-300">
+                        Makro mCard
                       </p>
                       <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                        Limited items · more soon
+                        Makro specials
                       </p>
                     </div>
-                    <p className="font-mono text-sm font-bold text-rose-800 dark:text-rose-300 tabular-nums text-right">
-                      {singleResult.boxerSpecialsAmount > 0
-                        ? `Saves you ${formatZar(singleResult.boxerSpecialsAmount)}`
-                        : 'Flyer promo price'}
+                    <p className="font-mono text-sm font-bold text-sky-800 dark:text-sky-300 tabular-nums text-right">
+                      {singleResult.makroMCardAmount > 0
+                        ? `Saves you ${formatZar(singleResult.makroMCardAmount)}`
+                        : 'No extra card discount'}
                     </p>
                   </div>
                 </div>
@@ -1943,7 +1943,7 @@ export function BuddyView({
                           <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
                             No matching special listed at {row.label}
                             {shopInfo.limitedSelection
-                              ? ' right now (limited Boxer range loaded — more coming soon).'
+                              ? ' right now (limited range loaded — more coming soon).'
                               : ''}
                           </p>
                         )}

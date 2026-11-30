@@ -174,7 +174,7 @@ export const DEFAULT_APP_STATE: PersistedAppState = {
   spendingHistory: [],
   monthlyBudgetGoal: 3500,
   familyCode: null,
-  ownedCards: ['xtra', 'smart_shopper', 'wrewards', 'boxer'],
+  ownedCards: ['xtra', 'smart_shopper', 'wrewards', 'mcard'],
   costPerExtraStore: 40,
 };
 
@@ -226,15 +226,15 @@ export const SEED_CATALOGUE: RawCataloguePayload = {
         ['Woolworths Olive Oil Blend 750ml', 99.99],
       ],
     },
-    boxer: {
-      validFrom: '2026-11-25',
-      validUntil: '2026-11-29',
+    makro: {
+      validFrom: '2026-11-29',
+      validUntil: '2026-12-06',
       items: [
-        ["Toplay / Eggspert Large Eggs 60's", 99.99],
-        ['Golden Ray IQF Mixed Chicken Portions 5kg', 179.0],
-        ['Koo Baked Beans 6 x 400g (Buy 6)', 78.0, 6],
-        ['Excella Sunflower Oil 2 x 2L (Buy 2)', 120.0, 2],
-        ['Albany Superior Sliced White Bread 2 x 700g (Buy 2)', 30.0, 2],
+        ['M Full Cream Milk - UHT Process Long Life 6 x 1 L', 87.95, 1, 104.95],
+        ['Excella Cooking Sunflower Oil 2 L', 72.95],
+        ["Kellogg's Corn Flakes Pouch 1.2 kg", 69.95, 1, 95.95],
+        ['All Gold Tomato Sauce 700 ml', 31.95, 1, 41.95],
+        ['Nestle Nespray Forti Grow Milk Substitutes Powder 850 g', 119.95, 1, 144.95],
       ],
     },
   },
@@ -391,8 +391,23 @@ const VALID_CARDS = new Set<LoyaltyCardKey>([
   'xtra',
   'smart_shopper',
   'wrewards',
-  'boxer',
+  'mcard',
 ]);
+
+const VALID_SHOP_MODES = new Set<ShopMode>([
+  'mix',
+  'checkers',
+  'pnp',
+  'shoprite',
+  'woolworths',
+  'makro',
+]);
+
+function sanitizeShopMode(mode: unknown): ShopMode {
+  return typeof mode === 'string' && VALID_SHOP_MODES.has(mode as ShopMode)
+    ? (mode as ShopMode)
+    : 'mix';
+}
 
 export function normalizeAppState(
   raw: Partial<PersistedAppState> | null | undefined
@@ -405,7 +420,7 @@ export function normalizeAppState(
           name: typeof l.name === 'string' && l.name.trim() ? l.name : 'Saved List',
           updatedAt: typeof l.updatedAt === 'number' ? l.updatedAt : Date.now(),
           budget: typeof l.budget === 'number' ? l.budget : 1000,
-          mode: l.mode || 'mix',
+          mode: sanitizeShopMode(l.mode),
           needs: Array.isArray(l.needs) ? l.needs : [],
           order: l.order && typeof l.order === 'object' ? l.order : {},
           checkedIds: Array.isArray(l.checkedIds) ? l.checkedIds : [],
@@ -425,6 +440,7 @@ export function normalizeAppState(
   return {
     ...DEFAULT_APP_STATE,
     ...raw,
+    mode: sanitizeShopMode(raw.mode),
     needs: Array.isArray(raw.needs) ? raw.needs : DEFAULT_APP_STATE.needs,
     order: raw.order && typeof raw.order === 'object' ? raw.order : {},
     checkedIds: Array.isArray(raw.checkedIds) ? raw.checkedIds : [],

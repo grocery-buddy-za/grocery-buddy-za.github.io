@@ -45,13 +45,11 @@ export const SHOPS: ShopConfig[] = [
     color: '#18181B',
   },
   {
-    key: 'boxer',
-    label: 'Boxer',
-    logo: '/store-boxer.svg',
-    url: 'https://www.boxer.co.za',
-    color: '#E30613',
-    limitedSelection: true,
-    limitedNote: 'Limited items available right now — more deals will be added soon.',
+    key: 'makro',
+    label: 'Makro',
+    logo: '/store-makro.svg',
+    url: 'https://www.makro.co.za',
+    color: '#004B93',
   },
 ];
 
@@ -70,6 +68,13 @@ export const COMING_SOON_SHOPS: ComingSoonShopConfig[] = [
     shortLabel: 'SPAR',
     accentColor: '#00843D',
     url: 'https://www.spar.co.za',
+  },
+  {
+    key: 'boxer',
+    label: 'Boxer',
+    shortLabel: 'BOXER',
+    accentColor: '#E30613',
+    url: 'https://www.boxer.co.za',
   },
 ];
 

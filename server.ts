@@ -157,7 +157,7 @@ const mealPlanResponseSchema = {
           item: {
             type: Type.STRING,
             description:
-              'Simple grocery search term suitable for Checkers/Pick n Pay/Shoprite/Woolworths/Boxer matching (e.g. "onions", "tomato paste", "garlic").',
+              'Simple grocery search term suitable for Checkers/Pick n Pay/Shoprite/Woolworths/Makro matching (e.g. "onions", "tomato paste", "garlic").',
           },
           reason: {
             type: Type.STRING,
@@ -206,7 +206,7 @@ function parseGeminiError(err: unknown): {status: number; message: string} {
   };
 }
 
-type HotlinkStore = 'checkers' | 'pnp' | 'shoprite' | 'woolworths' | 'boxer';
+type HotlinkStore = 'checkers' | 'pnp' | 'shoprite' | 'woolworths' | 'makro';
 
 interface CachedHotlinkEntry {
   url: string | null;
@@ -259,14 +259,14 @@ function scheduleHotlinkDiskFlush() {
 }
 
 const PRIVATE_BRAND_RE =
-  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|w\.lab|wbeauty|wcollection|medirite|boxer|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
+  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|w\.lab|wbeauty|wcollection|medirite|makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
 
 const PNP_BRANDED_RE = /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well)\b/i;
 
 function isPrivateStoreBrandName(rawName: string): boolean {
   // Strip Medirite section prefix ("Medirite+: Panado..." -> "Panado...") before checking housebrands
   const stripped = rawName.replace(/^medirite\+?[:\s-]+/i, '').trim();
-  return PRIVATE_BRAND_RE.test(stripped);
+  return PRIVATE_BRAND_RE.test(stripped) || /^m\s+(?!&\s*m)/i.test(stripped);
 }
 
 const HOTLINK_STOP_WORDS = new Set([
@@ -610,7 +610,7 @@ const OSM_STORE_META: Record<HotlinkStore, {queryTerm: string; label: string}> =
   pnp: {queryTerm: 'Pick n Pay', label: 'Pick n Pay'},
   shoprite: {queryTerm: 'Shoprite', label: 'Shoprite'},
   woolworths: {queryTerm: 'Woolworths', label: 'Woolworths'},
-  boxer: {queryTerm: 'Boxer Superstore', label: 'Boxer'},
+  makro: {queryTerm: 'Makro', label: 'Makro'},
 };
 
 const WEEKDAY_TOKENS: Record<string, number> = {
@@ -1408,11 +1408,11 @@ async function fetchLiveKimbinoWoolworths(
   }
 }
 
-async function fetchLiveMyCatalogueBoxer(
+async function fetchLiveMyCatalogueMakro(
   todayInfo: {year: number; isoDate: string}
 ): Promise<LiveStoreCatalogue | null> {
   try {
-    const res = await fetch('https://my-catalogue.co.za/boxer', {
+    const res = await fetch('https://my-catalogue.co.za/makro', {
       headers: {
         'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
@@ -1439,7 +1439,7 @@ async function fetchLiveMyCatalogueBoxer(
       const rawName = decodeHtmlEntities(
         chunk.match(/leaflet-title-2-lines[^>]*>([\s\S]*?)<\/div>/i)?.[1] || ''
       )
-        .replace(/^Boxer\s+catalogue\s*[-–:]\s*/i, '')
+        .replace(/^Makro\s+catalogue\s*[-–:]\s*/i, '')
         .trim();
       const title = rawName || 'Specials';
 
@@ -1460,20 +1460,20 @@ async function fetchLiveMyCatalogueBoxer(
       if (expiresOn && expiresOn < todayInfo.isoDate) continue;
 
       let score = 0;
-      if (/superstore|gp|national|grocery|food|specials|black friday/i.test(title)) {
+      if (/grocery|food|liquor|butchery|specials|deals|black friday|month/i.test(title)) {
         score += 25;
       }
-      if (!/liquor/i.test(title)) score += 10;
+      if (!/liquor\s+only/i.test(title)) score += 10;
       if (/-600-100000\./i.test(image)) score += 10;
       if (expiresOn) score += 10;
 
       candidates.push({
-        storeKey: 'boxer',
-        store: 'Boxer',
+        storeKey: 'makro',
+        store: 'Makro',
         title,
         validLabel: validLabel || 'Weekly specials',
-        url: 'https://www.boxer.co.za',
-        color: '#E30613',
+        url: 'https://www.makro.co.za',
+        color: '#004B93',
         image,
         expiresOn,
         source: 'live',
@@ -1490,11 +1490,11 @@ async function fetchLiveMyCatalogueBoxer(
   }
 }
 
-async function fetchLiveKimbinoBoxer(
+async function fetchLiveKimbinoMakro(
   todayInfo: {year: number; isoDate: string}
 ): Promise<LiveStoreCatalogue | null> {
   try {
-    const res = await fetch('https://www.kimbino.co.za/boxer/', {
+    const res = await fetch('https://www.kimbino.co.za/makro/', {
       headers: {
         'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
@@ -1506,14 +1506,14 @@ async function fetchLiveKimbinoBoxer(
     const html = await res.text();
     const matches = [
       ...html.matchAll(
-        /<img[^>]+src=["'](https:\/\/eu\.kimbicdn\.com\/[^"']+)["'][^>]*alt=["']([^"']*Boxer[^"']*)["']/gi
+        /<img[^>]+src=["'](https:\/\/eu\.kimbicdn\.com\/[^"']+)["'][^>]*alt=["']([^"']*Makro[^"']*)["']/gi
       ),
     ];
 
     for (const m of matches) {
       const image = m[1];
       const alt = decodeHtmlEntities(m[2]);
-      if (/logo\.png/i.test(image) || alt === 'Boxer') continue;
+      if (/logo\.png/i.test(image) || alt === 'Makro') continue;
       const dateMatch = alt.match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
       let validLabel = 'Weekly specials';
       if (dateMatch) {
@@ -1523,12 +1523,12 @@ async function fetchLiveKimbinoBoxer(
         }
       }
       return {
-        storeKey: 'boxer',
-        store: 'Boxer',
-        title: 'Boxer Specials',
+        storeKey: 'makro',
+        store: 'Makro',
+        title: 'Makro Specials',
         validLabel,
-        url: 'https://www.boxer.co.za',
-        color: '#E30613',
+        url: 'https://www.makro.co.za',
+        color: '#004B93',
         image,
         expiresOn: todayInfo.isoDate,
         source: 'live',
@@ -1546,11 +1546,11 @@ async function getLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
     return liveCatalogueCache.data;
   }
   const todayInfo = getJhbNowInfo();
-  const [pnp, guzzleMap, myCatWoolworths, myCatBoxer] = await Promise.all([
+  const [pnp, guzzleMap, myCatWoolworths, myCatMakro] = await Promise.all([
     fetchLivePnpCatalogue(todayInfo),
     fetchLiveGuzzleCatalogues(todayInfo),
     fetchLiveMyCatalogueWoolworths(todayInfo),
-    fetchLiveMyCatalogueBoxer(todayInfo),
+    fetchLiveMyCatalogueMakro(todayInfo),
   ]);
 
   const woolworths =
@@ -1558,14 +1558,14 @@ async function getLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
     guzzleMap.woolworths ||
     (await fetchLiveKimbinoWoolworths(todayInfo));
 
-  const boxer = myCatBoxer || (await fetchLiveKimbinoBoxer(todayInfo));
+  const makro = myCatMakro || (await fetchLiveKimbinoMakro(todayInfo));
 
   const ordered: LiveStoreCatalogue[] = [];
   if (pnp) ordered.push(pnp);
   if (guzzleMap.shoprite) ordered.push(guzzleMap.shoprite);
   if (guzzleMap.checkers) ordered.push(guzzleMap.checkers);
   if (woolworths) ordered.push(woolworths);
-  if (boxer) ordered.push(boxer);
+  if (makro) ordered.push(makro);
 
   if (ordered.length > 0) {
     liveCatalogueCache = {
@@ -1711,17 +1711,17 @@ async function startServer() {
     let area = String(req.query.area || '').trim().slice(0, 80);
 
     const requestedStores = String(
-      req.query.stores || 'checkers,pnp,shoprite,woolworths,boxer'
+      req.query.stores || 'checkers,pnp,shoprite,woolworths,makro'
     )
       .split(',')
       .map((s) => s.trim() as HotlinkStore)
       .filter((s): s is HotlinkStore =>
-        ['checkers', 'pnp', 'shoprite', 'woolworths', 'boxer'].includes(s)
+        ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'].includes(s)
       );
 
     const stores = requestedStores.length
       ? Array.from(new Set(requestedStores))
-      : (['checkers', 'pnp', 'shoprite', 'woolworths', 'boxer'] as HotlinkStore[]);
+      : (['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'] as HotlinkStore[]);
 
     if (!coords && !area) {
       return res.status(400).json({error: 'Location coordinates or suburb/area name required.'});
@@ -1787,7 +1787,7 @@ async function startServer() {
   app.get('/api/product-image', async (req, res) => {
     const rawStore = String(req.query.store || '').trim() as HotlinkStore;
     const rawName = String(req.query.name || '').trim().slice(0, 140);
-    if (!['checkers', 'pnp', 'shoprite', 'woolworths', 'boxer'].includes(rawStore) || !rawName) {
+    if (!['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'].includes(rawStore) || !rawName) {
       return res.status(400).json({error: 'Valid store and name are required.'});
     }
     const url = await resolveStoreProductHotlink(rawStore, rawName);
@@ -1805,7 +1805,7 @@ async function startServer() {
           Boolean(
             x &&
               typeof x === 'object' &&
-              ['checkers', 'pnp', 'shoprite', 'woolworths', 'boxer'].includes((x as {store?: string}).store || '') &&
+              ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'].includes((x as {store?: string}).store || '') &&
               typeof (x as {name?: unknown}).name === 'string' &&
               (x as {name: string}).name.trim().length > 1
           )

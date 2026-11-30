@@ -175,8 +175,8 @@ function MapsStoreFinderInner({
           const placeLabel =
             storeKey === 'woolworths'
               ? 'Woolworths Food'
-              : storeKey === 'boxer'
-                ? 'Boxer Superstore'
+              : storeKey === 'makro'
+                ? 'Makro'
                 : `${shop.label} supermarket`;
           const queryText = userCoords
             ? placeLabel
@@ -368,10 +368,10 @@ export function NearbyStoresCard({
   const [branches, setBranches] = useState<StoreBranchResult[]>([]);
 
   const targetStores = useMemo<ShopKey[]>(() => {
-    if (showAllChains) return ['checkers', 'pnp', 'shoprite', 'woolworths', 'boxer'];
+    if (showAllChains) return ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'];
     if (mode !== 'mix') return [mode];
     if (activeSplitStores.length > 0) return activeSplitStores;
-    return ['checkers', 'pnp', 'shoprite', 'woolworths', 'boxer'];
+    return ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'];
   }, [mode, activeSplitStores, showAllChains]);
 
   // Re-run nearby search automatically when shop selection changes and location is already known
@@ -426,7 +426,7 @@ export function NearbyStoresCard({
         ? activeSplitStores
             .map((k) => SHOPS.find((s) => s.key === k)?.label || k)
             .join(', ')
-        : 'Checkers, Pick n Pay, Shoprite, Woolworths & Boxer'
+        : 'Checkers, Pick n Pay, Shoprite, Woolworths & Makro'
       : SHOPS.find((s) => s.key === mode)?.label || 'Selected shop';
 
   const canUseEmbeddedMaps = Boolean(mapsApiKey) && !mapsQuotaExceeded;
@@ -534,7 +534,7 @@ export function NearbyStoresCard({
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
             Showing nearest branches for:{' '}
             <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-              {showAllChains ? 'Checkers, Pick n Pay, Shoprite, Woolworths & Boxer' : selectedShopLabel}
+              {showAllChains ? 'Checkers, Pick n Pay, Shoprite, Woolworths & Makro' : selectedShopLabel}
             </span>
           </p>
         </div>

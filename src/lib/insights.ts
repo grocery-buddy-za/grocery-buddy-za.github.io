@@ -197,7 +197,7 @@ export interface BasketSplitPlan {
   hasSplitBenefit: boolean;
 }
 
-const STORE_ORDER: ShopKey[] = ['checkers', 'pnp', 'shoprite', 'woolworths', 'boxer'];
+const STORE_ORDER: ShopKey[] = ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'];
 
 export function computeBasketSplit(
   needs: ListNeed[],

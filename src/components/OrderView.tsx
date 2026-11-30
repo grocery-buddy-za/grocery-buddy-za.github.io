@@ -111,7 +111,7 @@ export function OrderView({
       pnp: [],
       shoprite: [],
       woolworths: [],
-      boxer: [],
+      makro: [],
     };
     for (const [id, qty] of Object.entries(order)) {
       if (qty <= 0) continue;

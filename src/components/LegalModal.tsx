@@ -151,7 +151,7 @@ export function LegalModal({
                 <p>
                   Grocery Buddy ZA is an independent tool and is not owned by,
                   affiliated with, or endorsed by Checkers, Shoprite, Medirite,
-                  Pick n Pay, Woolworths, or Boxer. Retailer names and marks are
+                  Pick n Pay, Woolworths, or Makro. Retailer names and marks are
                   used strictly to identify whose price or special is shown.
                   Comparisons span{' '}
                   {catalogueCount.toLocaleString('en-ZA')} indexed items
@@ -166,7 +166,7 @@ export function LegalModal({
                 <p>
                   Promotional prices often depend on active store loyalty cards
                   (such as Checkers &amp; Shoprite Xtra Savings, Pick n Pay
-                  Smart Shopper, Woolworths WRewards, or Boxer Specials),
+                  Smart Shopper, Woolworths WRewards, or Makro mCard),
                   regional store participation, multi-buy bundle quantities, and
                   in-store stock limits. Prices may differ in store — always
                   verify final shelf and till prices at the retailer before
@@ -299,7 +299,7 @@ export function LegalModal({
                 </h3>
                 <p>
                   All supermarket names, loyalty marks (including Xtra Savings,
-                  Smart Shopper, WRewards, and Boxer Specials), product names,
+                  Smart Shopper, WRewards, and Makro mCard), product names,
                   and flyer covers belong to their respective owners and are
                   displayed strictly to identify whose price is shown. Grocery
                   Buddy ZA never uses retailer logos as its own branding.

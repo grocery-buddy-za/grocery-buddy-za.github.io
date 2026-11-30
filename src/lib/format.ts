@@ -53,7 +53,7 @@ export function getShopFreshness(meta?: ShopMeta): {
 }
 
 export interface LoyaltyProgramInfo {
-  name: 'Xtra Savings' | 'Smart Shopper' | 'WRewards' | 'Boxer Specials';
+  name: 'Xtra Savings' | 'Smart Shopper' | 'WRewards' | 'Makro mCard';
   textClass: string;
   surfaceClass: string;
   borderClass: string;
@@ -84,12 +84,12 @@ export function getStoreLoyaltyProgram(store: ShopKey): LoyaltyProgramInfo {
       borderClass: 'border-zinc-300 dark:border-zinc-700',
     };
   }
-  if (store === 'boxer') {
+  if (store === 'makro') {
     return {
-      name: 'Boxer Specials',
-      textClass: 'text-rose-700 dark:text-rose-300',
-      surfaceClass: 'bg-rose-50/70 dark:bg-rose-950/25',
-      borderClass: 'border-rose-200 dark:border-rose-900/60',
+      name: 'Makro mCard',
+      textClass: 'text-sky-700 dark:text-sky-300',
+      surfaceClass: 'bg-sky-50/70 dark:bg-sky-950/25',
+      borderClass: 'border-sky-200 dark:border-sky-900/60',
     };
   }
   return {

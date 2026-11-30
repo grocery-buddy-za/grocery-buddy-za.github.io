@@ -29,6 +29,7 @@ import type {
   FamilyListRecord,
   LoyaltyCardKey,
   SavedList,
+  ShopMode,
 } from '../types/grocery';
 
 const authDomain =
@@ -196,11 +197,26 @@ const VALID_CARDS = new Set<LoyaltyCardKey>([
   'xtra',
   'smart_shopper',
   'wrewards',
-  'boxer',
+  'mcard',
 ]);
 
+const VALID_SHOP_MODES = new Set<ShopMode>([
+  'mix',
+  'checkers',
+  'pnp',
+  'shoprite',
+  'woolworths',
+  'makro',
+]);
+
+function sanitizeShopMode(mode: unknown): ShopMode {
+  return typeof mode === 'string' && VALID_SHOP_MODES.has(mode as ShopMode)
+    ? (mode as ShopMode)
+    : 'mix';
+}
+
 function sanitizeCards(cards: LoyaltyCardKey[] | undefined): LoyaltyCardKey[] {
-  if (!Array.isArray(cards)) return ['xtra', 'smart_shopper', 'wrewards', 'boxer'];
+  if (!Array.isArray(cards)) return ['xtra', 'smart_shopper', 'wrewards', 'mcard'];
   return Array.from(new Set(cards.filter((c) => VALID_CARDS.has(c)))).slice(0, 4);
 }
 
@@ -249,7 +265,7 @@ export async function loadUserCloudState(
         name: String(raw.name || 'Saved List'),
         updatedAt,
         budget: typeof raw.budget === 'number' ? raw.budget : 1000,
-        mode: (raw.mode as SavedList['mode']) || 'mix',
+        mode: sanitizeShopMode(raw.mode),
         needs: Array.isArray(raw.needs) ? (raw.needs as SavedList['needs']) : [],
         order:
           raw.order && typeof raw.order === 'object'
@@ -413,7 +429,7 @@ export async function saveShoppingListToCloud(
   const mutableFields = stripUndefined({
     name: (list.name || 'Saved List').trim().slice(0, 80) || 'Saved List',
     budget: clampBudget(list.budget, 100000, 1000),
-    mode: list.mode || 'mix',
+    mode: sanitizeShopMode(list.mode),
     needs: (list.needs || []).slice(0, 80),
     order: cappedOrder,
     checkedIds: (list.checkedIds || [])
@@ -544,7 +560,7 @@ export async function saveFamilyListToCloud(
   const mutableFields = stripUndefined({
     name: (record.name || 'Family Grocery List').trim().slice(0, 80),
     budget: clampBudget(record.budget, 100000, 1000),
-    mode: record.mode || 'mix',
+    mode: sanitizeShopMode(record.mode),
     needs: (record.needs || []).slice(0, 80),
     order: cappedOrder,
     customItems: (record.customItems || []).slice(0, 80),
@@ -596,7 +612,7 @@ export async function loadFamilyListFromCloud(
       name: String(raw.name || 'Family Grocery List'),
       updatedAt: toEpochMs(raw.updatedAt, Date.now()),
       budget: typeof raw.budget === 'number' ? raw.budget : 1000,
-      mode: (raw.mode as FamilyListRecord['mode']) || 'mix',
+      mode: sanitizeShopMode(raw.mode),
       needs: Array.isArray(raw.needs)
         ? (raw.needs as FamilyListRecord['needs'])
         : [],

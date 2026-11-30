@@ -34,7 +34,7 @@ export const ALL_LOYALTY_CARDS: LoyaltyCardKey[] = [
   'xtra',
   'smart_shopper',
   'wrewards',
-  'boxer',
+  'mcard',
 ];
 
 function round2(n: number): number {
@@ -45,7 +45,7 @@ export function storeDefaultCard(store: ShopKey): LoyaltyCardKey | null {
   if (store === 'checkers' || store === 'shoprite') return 'xtra';
   if (store === 'pnp') return 'smart_shopper';
   if (store === 'woolworths') return 'wrewards';
-  if (store === 'boxer') return 'boxer';
+  if (store === 'makro') return 'mcard';
   return null;
 }
 
@@ -1469,7 +1469,7 @@ export function matchShoppingList(
 export interface SingleItemStoreResult {
   store: ShopKey;
   label: string;
-  loyaltyProgram: 'Xtra Savings' | 'Smart Shopper' | 'WRewards' | 'Boxer Specials';
+  loyaltyProgram: 'Xtra Savings' | 'Smart Shopper' | 'WRewards' | 'Makro mCard';
   best: IndexedProduct | null;
   alternatives: IndexedProduct[];
   bestSaving: number;
@@ -1484,7 +1484,7 @@ export interface SingleItemSearchResult {
   xtraSavingsAmount: number;
   smartShopperAmount: number;
   wRewardsAmount: number;
-  boxerSpecialsAmount: number;
+  makroMCardAmount: number;
   perStore: SingleItemStoreResult[];
   allMatches: IndexedProduct[];
 }
@@ -1543,13 +1543,13 @@ export function searchSingleItemComparison(
       | 'Xtra Savings'
       | 'Smart Shopper'
       | 'WRewards'
-      | 'Boxer Specials' =
+      | 'Makro mCard' =
       shop.key === 'pnp'
         ? 'Smart Shopper'
         : shop.key === 'woolworths'
           ? 'WRewards'
-          : shop.key === 'boxer'
-            ? 'Boxer Specials'
+          : shop.key === 'makro'
+            ? 'Makro mCard'
             : 'Xtra Savings';
     const topOffers = uniqueHits.slice(0, 4);
     const maxComboSave = topOffers.reduce(
@@ -1645,11 +1645,11 @@ export function searchSingleItemComparison(
     )
   );
 
-  const boxerSpecialsAmount = round2(
+  const makroMCardAmount = round2(
     Math.max(
       0,
       ...perStore
-        .filter((r) => r.loyaltyProgram === 'Boxer Specials')
+        .filter((r) => r.loyaltyProgram === 'Makro mCard')
         .map((r) => r.bestSaving)
     )
   );
@@ -1662,7 +1662,7 @@ export function searchSingleItemComparison(
     xtraSavingsAmount,
     smartShopperAmount,
     wRewardsAmount,
-    boxerSpecialsAmount,
+    makroMCardAmount,
     perStore,
     allMatches: relevant.slice(0, 12).map((x) => x.c),
   };
@@ -1830,8 +1830,8 @@ export function compareShopsForNeeds(
           ? ('Smart Shopper' as const)
           : shop.key === 'woolworths'
             ? ('WRewards' as const)
-            : shop.key === 'boxer'
-              ? ('Boxer Specials' as const)
+            : shop.key === 'makro'
+              ? ('Makro mCard' as const)
               : ('Xtra Savings' as const),
       requiredCard: reqCard,
       loyaltySaved: round2(loyaltySaved),

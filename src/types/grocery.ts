@@ -1,9 +1,9 @@
-export type ShopKey = 'checkers' | 'pnp' | 'shoprite' | 'woolworths' | 'boxer';
-export type ComingSoonShopKey = 'spar';
+export type ShopKey = 'checkers' | 'pnp' | 'shoprite' | 'woolworths' | 'makro';
+export type ComingSoonShopKey = 'spar' | 'boxer';
 export type ShopMode = 'mix' | ShopKey;
 export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'tiles';
 export type SortOption = 'p-asc' | 'p-desc' | 'u-asc' | 's-asc' | 's-desc' | 'v';
-export type LoyaltyCardKey = 'xtra' | 'smart_shopper' | 'wrewards' | 'boxer';
+export type LoyaltyCardKey = 'xtra' | 'smart_shopper' | 'wrewards' | 'mcard';
 export type LanguageCode =
   | 'en'
   | 'af'
@@ -222,7 +222,7 @@ export interface SubstituteSuggestion {
 export interface ShopComparisonRow {
   store: ShopKey;
   label: string;
-  loyaltyProgram: 'Xtra Savings' | 'Smart Shopper' | 'WRewards' | 'Boxer Specials';
+  loyaltyProgram: 'Xtra Savings' | 'Smart Shopper' | 'WRewards' | 'Makro mCard';
   requiredCard: LoyaltyCardKey | null;
   loyaltySaved: number;
   potentialCardSavings: number;

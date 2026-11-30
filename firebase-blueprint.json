@@ -29,7 +29,7 @@
         },
         "ownedCards": {
           "type": "array",
-          "description": "Loyalty cards owned by the user (xtra, smart_shopper, wrewards, boxer)."
+          "description": "Loyalty cards owned by the user (xtra, smart_shopper, wrewards, mcard)."
         },
         "costPerExtraStore": {
           "type": "number",
@@ -117,7 +117,7 @@
         "mode": {
           "type": "string",
           "description": "Selected shop strategy or store key.",
-          "enum": ["mix", "checkers", "pnp", "shoprite", "woolworths", "boxer"]
+          "enum": ["mix", "checkers", "pnp", "shoprite", "woolworths", "makro"]
         },
         "needs": {
           "type": "array",
@@ -232,7 +232,7 @@
         "mode": {
           "type": "string",
           "description": "Selected shop strategy.",
-          "enum": ["mix", "checkers", "pnp", "shoprite", "woolworths", "boxer"]
+          "enum": ["mix", "checkers", "pnp", "shoprite", "woolworths", "makro"]
         },
         "needs": {
           "type": "array",

@@ -118,7 +118,7 @@ export const DIRTY_DOZEN_CASES: RuleTestCase[] = [
     actor: 'uidA_verified',
     operation: 'update',
     path: 'users/uidA',
-    payload: {ownedCards: ['xtra', 'smart_shopper', 'wrewards', 'boxer', 'xtra']},
+    payload: {ownedCards: ['xtra', 'smart_shopper', 'wrewards', 'mcard', 'xtra']},
     expected: 'PERMISSION_DENIED',
   },
   {

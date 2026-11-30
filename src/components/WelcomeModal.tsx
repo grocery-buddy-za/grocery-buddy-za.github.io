@@ -154,7 +154,7 @@ export function WelcomeModal({
                 List Buddy
               </strong>{' '}
               instantly compares prices across Checkers, Pick n Pay, Shoprite,
-              Woolworths, and Boxer so you know what to expect at the till before
+              Woolworths, and Makro so you know what to expect at the till before
               leaving home.
             </p>
 
@@ -168,7 +168,7 @@ export function WelcomeModal({
                   <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
                     Loyalty cards &amp; travel cost:
                   </strong>{' '}
-                  Applies Xtra Savings, Smart Shopper, WRewards, and Boxer
+                  Applies Xtra Savings, Smart Shopper, WRewards, and Makro
                   specials you hold, and factors in extra-stop transport cost.
                 </span>
               </li>
