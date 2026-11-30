@@ -19,7 +19,6 @@ import {PantryMealBuddyView} from './components/PantryMealBuddyView';
 import {ProductSheet} from './components/ProductSheet';
 import {PWAInstallButton} from './components/PWAInstallButton';
 import {SpecialsView} from './components/SpecialsView';
-import {SplashScreen} from './components/SplashScreen';
 import {TileGalleryView} from './components/TileGalleryView';
 import {
   hasSeenCurrentWelcome,
@@ -91,7 +90,6 @@ import type {
 
 const VIEW_STORAGE_KEY = 'gb_za_active_view';
 const QUICK_QUERY_STORAGE_KEY = 'gb_za_quick_query';
-const SPLASH_SEEN_KEY = 'splashSeen';
 const UNIT_PRICES_STORAGE_KEY = 'gb_za_show_unit_prices';
 
 function parseValidView(raw: string | null): AppView | null {
@@ -165,18 +163,9 @@ export default function App() {
   const [feedbackExpanded, setFeedbackExpanded] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [splashVisible, setSplashVisible] = useState<boolean>(() => {
-    try {
-      if (window.sessionStorage.getItem(SPLASH_SEEN_KEY) === '1') {
-        return false;
-      }
-      window.sessionStorage.setItem(SPLASH_SEEN_KEY, '1');
-      return true;
-    } catch {
-      return false;
-    }
-  });
-  const [splashFading, setSplashFading] = useState(false);
+  const [splashDone, setSplashDone] = useState<boolean>(() =>
+    Boolean((window as Window & {__gbSplashDone?: boolean}).__gbSplashDone)
+  );
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
   const [mapsApiKey, setMapsApiKey] = useState<string>(() =>
     String(import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim()
@@ -219,32 +208,23 @@ export default function App() {
   familySyncOpenRef.current = familySyncOpen;
 
   useEffect(() => {
-    if (splashVisible || welcomeCheckedRef.current) return;
+    if (splashDone) return;
+    if ((window as Window & {__gbSplashDone?: boolean}).__gbSplashDone) {
+      setSplashDone(true);
+      return;
+    }
+    const onSplashDone = () => setSplashDone(true);
+    window.addEventListener('gb-splash-done', onSplashDone, {once: true});
+    return () => window.removeEventListener('gb-splash-done', onSplashDone);
+  }, [splashDone]);
+
+  useEffect(() => {
+    if (!splashDone || welcomeCheckedRef.current) return;
     welcomeCheckedRef.current = true;
     if (legalTab === null && !hasSeenCurrentWelcome()) {
       setWelcomeOpen(true);
     }
-  }, [splashVisible, legalTab]);
-
-  useEffect(() => {
-    if (!splashVisible) return;
-    const reduced =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const minTimer = setTimeout(() => {
-      setSplashFading(true);
-    }, reduced ? 600 : 3500);
-    return () => clearTimeout(minTimer);
-  }, [splashVisible]);
-
-  useEffect(() => {
-    if (!splashFading) return;
-    const hideTimer = setTimeout(() => {
-      setSplashVisible(false);
-    }, 300);
-    return () => clearTimeout(hideTimer);
-  }, [splashFading]);
+  }, [splashDone, legalTab]);
 
   // Persist active view & sync browser history for Back/Forward navigation
   useEffect(() => {
@@ -1241,7 +1221,6 @@ export default function App() {
 
   return (
     <div className="gb-app-shell min-h-screen flex flex-col text-zinc-900 dark:text-zinc-100">
-      {splashVisible && <SplashScreen fading={splashFading} />}
       {mapsQuotaExceeded && (
         <div className="bg-amber-50 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
