@@ -1,0 +1,7 @@
+[
+  {"store": "Sixty60 (store ...6932)", "product_name": "Babalas Rescue+ Original Flavour 13.4g", "regular_price": 19.99, "combo_sales_bonus": "Buy 2 Babalas Rescue+ Original Flavour 13.4g For R30 (Xtra Savings Members) [valid 2026-11-23 to 2026-12-08]"},
+  {"store": "Sixty60 (store ...6932)", "product_name": "Grapetiser 100% Red Grape Sparkling Juice Bottle 1.25L", "regular_price": 44.99, "combo_sales_bonus": "Buy Any 2 Grapetiser 100% Grape Sparkling Juice Bottle 1.25L Or Appletiser Sparkling Juice Bottle 1.25L For R79.99 (Xtra Savings Members) [valid 2026-11-24 to 2026-12-13]"},
+  {"store": "Sixty60 (store ...6932)", "product_name": "Grapetiser 100% White Grape Sparkling Juice Bottle 1.25L", "regular_price": 44.99, "combo_sales_bonus": "Buy Any 2 Grapetiser 100% Grape Sparkling Juice Bottle 1.25L Or Appletiser Sparkling Juice Bottle 1.25L For R79.99 (Xtra Savings Members) [valid 2026-11-24 to 2026-12-13]"},
+  {"store": "Sixty60 (store ...6932)", "product_name": "Fitch & Leedes Lemonade Sparkling Drink 1L", "regular_price": 21.99, "combo_sales_bonus": "Buy Any 2 Fitch & Leedes Tonic Sparkling Drink 1L For R33.99 (Xtra Savings Members) [valid 2026-11-24 to 2026-12-13]"},
+  {"store": "Sixty60 (store ...6932)", "product_name": "Schweppes Soda Water Soft Drink Cans 6 x 200ml", "regular_price": 74.99, "sold_per": "pk1", "combo_sales_bonus": "Now R64.99 (Xtra Savings Members) [valid 2026-11-24 to 2026-12-13]"}
+]

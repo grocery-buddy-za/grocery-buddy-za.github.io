@@ -2,7 +2,7 @@ export type ShopKey = 'checkers' | 'pnp' | 'shoprite' | 'woolworths' | 'boxer';
 export type ComingSoonShopKey = 'spar';
 export type ShopMode = 'mix' | ShopKey;
 export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'tiles';
-export type SortOption = 'p-asc' | 'p-desc' | 's-asc' | 's-desc' | 'v';
+export type SortOption = 'p-asc' | 'p-desc' | 'u-asc' | 's-asc' | 's-desc' | 'v';
 export type LoyaltyCardKey = 'xtra' | 'smart_shopper' | 'wrewards' | 'boxer';
 export type LanguageCode =
   | 'en'

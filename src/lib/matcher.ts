@@ -852,6 +852,17 @@ export function getEffectiveUnitCost(
   return getEffectivePrice(product, ownedCards);
 }
 
+export function formatEffectiveUnitPrice(
+  product: IndexedProduct,
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+): string {
+  if (product.unitPrice) {
+    const unitCost = getEffectiveUnitCost(product, ownedCards);
+    return `${formatZar(unitCost)} / ${product.unitPrice.unitMetric}`;
+  }
+  return product.unitDisplay || '';
+}
+
 export function computeProductCostForQty(
   product: IndexedProduct,
   qty: number,

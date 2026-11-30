@@ -7,6 +7,7 @@ import {
   Clock,
   ExternalLink,
   Plus,
+  Scale,
   Search,
   ShieldCheck,
   Store,
@@ -24,7 +25,9 @@ import {t} from '../lib/i18n';
 import {
   ALL_LOYALTY_CARDS,
   CATEGORY_AISLE_MAP,
+  formatEffectiveUnitPrice,
   getEffectivePrice,
+  getEffectiveUnitCost,
   getGranularAislesForCategory,
   inferAisleForQuery,
   searchSingleItemComparison,
@@ -294,6 +297,8 @@ interface SpecialsViewProps {
   order: Record<string, number>;
   ownedCards?: LoyaltyCardKey[];
   watchedItems: WatchedItem[];
+  showUnitPrices?: boolean;
+  onToggleUnitPrices?: () => void;
   onSelectCategoryChunk?: (cat: CategoryKey) => void;
   onToggleOrder: (id: string) => void;
   onToggleWatch: (product: IndexedProduct) => void;
@@ -341,6 +346,7 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
     const validSort =
       parsed.sortBy === 'p-asc' ||
       parsed.sortBy === 'p-desc' ||
+      parsed.sortBy === 'u-asc' ||
       parsed.sortBy === 's-asc' ||
       parsed.sortBy === 's-desc' ||
       parsed.sortBy === 'v';
@@ -374,12 +380,20 @@ export function SpecialsView({
   order,
   ownedCards = ALL_LOYALTY_CARDS,
   watchedItems,
+  showUnitPrices,
+  onToggleUnitPrices,
   onSelectCategoryChunk,
   onToggleOrder,
   onToggleWatch,
   onOpenProduct,
   onQuickItemShortcut,
 }: SpecialsViewProps) {
+  const [localShowUnitPrices, setLocalShowUnitPrices] = useState(true);
+  const unitPricesEnabled = showUnitPrices ?? localShowUnitPrices;
+  const handleToggleUnitPrices = () => {
+    if (onToggleUnitPrices) onToggleUnitPrices();
+    else setLocalShowUnitPrices((v) => !v);
+  };
   const [initialFilters] = useState<SavedSpecialsFilters>(() =>
     readSavedSpecialsFilters()
   );
@@ -678,7 +692,20 @@ export function SpecialsView({
     const sorted = [...filtered];
     if (sortBy === 'p-asc') sorted.sort((a, b) => a.price - b.price);
     else if (sortBy === 'p-desc') sorted.sort((a, b) => b.price - a.price);
-    else if (sortBy === 's-asc') sorted.sort((a, b) => a.name.localeCompare(b.name));
+    else if (sortBy === 'u-asc') {
+      sorted.sort((a, b) => {
+        const aHas = a.unitPrice ? 0 : 1;
+        const bHas = b.unitPrice ? 0 : 1;
+        if (aHas !== bHas) return aHas - bHas;
+        const aCost = a.unitPrice
+          ? getEffectiveUnitCost(a, ownedCards)
+          : getEffectivePrice(a, ownedCards);
+        const bCost = b.unitPrice
+          ? getEffectiveUnitCost(b, ownedCards)
+          : getEffectivePrice(b, ownedCards);
+        return aCost - bCost || a.price - b.price;
+      });
+    } else if (sortBy === 's-asc') sorted.sort((a, b) => a.name.localeCompare(b.name));
     else if (sortBy === 's-desc') sorted.sort((a, b) => b.name.localeCompare(a.name));
     else if (sortBy === 'v') {
       sorted.sort((a, b) => b.combo.saving - a.combo.saving || a.price - b.price);
@@ -692,6 +719,7 @@ export function SpecialsView({
     selectedShop,
     combosOnly,
     sortBy,
+    ownedCards,
   ]);
 
   useEffect(() => {
@@ -734,7 +762,7 @@ export function SpecialsView({
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
@@ -743,6 +771,7 @@ export function SpecialsView({
             >
               <option value="p-asc">Price: Low to High</option>
               <option value="p-desc">Price: High to Low</option>
+              <option value="u-asc">Unit Price: Best Value</option>
               <option value="v">Best Combo Savings</option>
               <option value="s-asc">Name: A to Z</option>
               <option value="s-desc">Name: Z to A</option>
@@ -750,7 +779,23 @@ export function SpecialsView({
 
             <button
               type="button"
+              onClick={handleToggleUnitPrices}
+              aria-pressed={unitPricesEnabled}
+              title="Show or hide price per 100g, 100ml, or item"
+              className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                unitPricesEnabled
+                  ? 'bg-orange-100/90 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300'
+                  : 'bg-zinc-100/90 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700'
+              }`}
+            >
+              <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Unit prices</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setCombosOnly((v) => !v)}
+              aria-pressed={combosOnly}
               className={`min-h-[44px] shrink-0 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                 combosOnly
                   ? 'bg-[#005AA9] text-white'
@@ -1285,6 +1330,9 @@ export function SpecialsView({
             const inOrder = qty > 0;
             const watched = isProductWatched(item);
             const fresh = getShopFreshness(catalogueMeta?.shops[item.store]);
+            const unitText = unitPricesEnabled
+              ? formatEffectiveUnitPrice(item, ownedCards)
+              : '';
 
             return (
               <article
@@ -1311,18 +1359,18 @@ export function SpecialsView({
                     />
                     <div className="mt-2.5 flex items-center justify-between gap-1.5">
                       <ShopLogo store={item.store} size="sm" />
-                      {item.unitDisplay && (
-                        <span className="text-[10px] sm:text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums truncate">
-                          {item.unitDisplay}
-                        </span>
-                      )}
                     </div>
 
-                    {/* Prominent tabular price matching screenshot */}
+                    {/* Prominent tabular price + optional unit price alongside */}
                     <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                       <span className="font-mono text-lg sm:text-xl font-extrabold text-zinc-900 dark:text-zinc-100 tabular-nums shrink-0">
                         {formatZar(getEffectivePrice(item, ownedCards))}
                       </span>
+                      {unitText && (
+                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
+                          ({unitText})
+                        </span>
+                      )}
                       {item.card && item.cardPrice < item.price && (
                         <span className="text-[10px] font-semibold text-[#005AA9] dark:text-sky-300 whitespace-nowrap">
                           {ownedCards.includes(item.card)

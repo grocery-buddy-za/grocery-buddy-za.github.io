@@ -92,6 +92,7 @@ import type {
 const VIEW_STORAGE_KEY = 'gb_za_active_view';
 const QUICK_QUERY_STORAGE_KEY = 'gb_za_quick_query';
 const SPLASH_SEEN_KEY = 'splashSeen';
+const UNIT_PRICES_STORAGE_KEY = 'gb_za_show_unit_prices';
 
 function parseValidView(raw: string | null): AppView | null {
   if (
@@ -188,6 +189,25 @@ export default function App() {
     }
   });
   const [quickSearchNonce, setQuickSearchNonce] = useState(0);
+  const [showUnitPrices, setShowUnitPrices] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem(UNIT_PRICES_STORAGE_KEY);
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
+  });
+  const toggleUnitPrices = useCallback(() => {
+    setShowUnitPrices((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(UNIT_PRICES_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadedChunksRef = useRef<Set<CategoryKey>>(new Set());
   const welcomeCheckedRef = useRef(false);
@@ -1493,6 +1513,8 @@ export default function App() {
             order={appState.order}
             ownedCards={ownedCards}
             watchedItems={appState.watchedItems}
+            showUnitPrices={showUnitPrices}
+            onToggleUnitPrices={toggleUnitPrices}
             onSelectCategoryChunk={(cat) => void loadCategoryChunk(cat)}
             onToggleOrder={handleToggleOrder}
             onToggleWatch={handleToggleWatchProduct}
@@ -1512,6 +1534,8 @@ export default function App() {
             ownedCards={ownedCards}
             catalogueUpdated={catalogueMeta?.updated}
             spendingHistory={appState.spendingHistory}
+            showUnitPrices={showUnitPrices}
+            onToggleUnitPrices={toggleUnitPrices}
             onRecordSpend={(entry: Omit<SpendLogEntry, 'id'>) => {
               updateState((prev) => ({
                 ...prev,

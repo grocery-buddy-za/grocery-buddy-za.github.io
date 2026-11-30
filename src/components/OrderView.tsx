@@ -6,6 +6,7 @@ import {
   PiggyBank,
   Plus,
   Receipt,
+  Scale,
   Share2,
   ShoppingCart,
   Trash2,
@@ -18,6 +19,7 @@ import {summarizeMonthlySpending} from '../lib/insights';
 import {
   ALL_LOYALTY_CARDS,
   computeProductCostForQty,
+  formatEffectiveUnitPrice,
   getEffectivePrice,
 } from '../lib/matcher';
 import type {
@@ -42,6 +44,8 @@ interface OrderViewProps {
   ownedCards?: LoyaltyCardKey[];
   catalogueUpdated?: string;
   spendingHistory: SpendLogEntry[];
+  showUnitPrices?: boolean;
+  onToggleUnitPrices?: () => void;
   onRecordSpend: (entry: Omit<SpendLogEntry, 'id'>) => void;
   onRemoveSpendEntry: (id: string) => void;
   onUpdateQty: (id: string, delta: number) => void;
@@ -68,6 +72,8 @@ export function OrderView({
   ownedCards = ALL_LOYALTY_CARDS,
   catalogueUpdated,
   spendingHistory,
+  showUnitPrices,
+  onToggleUnitPrices,
   onRecordSpend,
   onRemoveSpendEntry,
   onUpdateQty,
@@ -83,6 +89,12 @@ export function OrderView({
   onNavigate,
   onNotify,
 }: OrderViewProps) {
+  const [localShowUnitPrices, setLocalShowUnitPrices] = useState(true);
+  const unitPricesEnabled = showUnitPrices ?? localShowUnitPrices;
+  const handleToggleUnitPrices = () => {
+    if (onToggleUnitPrices) onToggleUnitPrices();
+    else setLocalShowUnitPrices((v) => !v);
+  };
   const [customName, setCustomName] = useState('');
   const [customPrice, setCustomPrice] = useState('');
   const [sortByAisle, setSortByAisle] = useState(true);
@@ -390,6 +402,20 @@ export function OrderView({
                 </button>
                 <button
                   type="button"
+                  onClick={handleToggleUnitPrices}
+                  aria-pressed={unitPricesEnabled}
+                  title="Show or hide price per 100g, 100ml, or item"
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    unitPricesEnabled
+                      ? 'bg-orange-100/90 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
+                  }`}
+                >
+                  <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Unit prices</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => onNavigate('buddy')}
                   className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
                 >
@@ -451,6 +477,9 @@ export function OrderView({
                     const isChecked = checkedSet.has(item.id);
                     const calc = computeProductCostForQty(item, qty, ownedCards);
                     const effEach = getEffectivePrice(item, ownedCards);
+                    const unitText = unitPricesEnabled
+                      ? formatEffectiveUnitPrice(item, ownedCards)
+                      : '';
                     return (
                       <div
                         key={item.id}
@@ -499,7 +528,11 @@ export function OrderView({
                                 {item.aisle}
                               </span>
                               <span>· {formatZar(effEach)} each</span>
-                              {item.unitDisplay && <span>· {item.unitDisplay}</span>}
+                              {unitText && (
+                                <span className="font-medium text-zinc-600 dark:text-zinc-300">
+                                  ({unitText})
+                                </span>
+                              )}
                               {item.multiBuy && (
                                 <span className="font-medium text-emerald-700 dark:text-emerald-400">
                                   · {item.multiBuy.qty} for{' '}

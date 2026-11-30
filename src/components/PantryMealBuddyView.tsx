@@ -6,11 +6,13 @@ import {
   Plus,
   RefreshCw,
   ScanBarcode,
+  Search,
   Send,
   ShoppingBag,
   Sparkles,
   Trash2,
   Utensils,
+  X,
 } from 'lucide-react';
 import {useMemo, useState} from 'react';
 import {PANTRY_QUICK_STAPLES} from '../data/categories';
@@ -91,6 +93,7 @@ export function PantryMealBuddyView({
   const [storageFilter, setStorageFilter] = useState<'all' | PantryStorage>(
     'all'
   );
+  const [pantrySearch, setPantrySearch] = useState('');
   const [scannerOpen, setScannerOpen] = useState(false);
 
   const [days, setDays] = useState(3);
@@ -107,10 +110,22 @@ export function PantryMealBuddyView({
   const [refineText, setRefineText] = useState('');
   const [isRefining, setIsRefining] = useState(false);
 
+  const trimmedPantrySearch = pantrySearch.trim().toLowerCase();
+
   const filteredPantry = useMemo(() => {
-    if (storageFilter === 'all') return pantryItems;
-    return pantryItems.filter((item) => item.storage === storageFilter);
-  }, [pantryItems, storageFilter]);
+    return pantryItems.filter((item) => {
+      if (storageFilter !== 'all' && item.storage !== storageFilter) {
+        return false;
+      }
+      if (
+        trimmedPantrySearch &&
+        !item.name.toLowerCase().includes(trimmedPantrySearch)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [pantryItems, storageFilter, trimmedPantrySearch]);
 
   const pantryNameSet = useMemo(
     () => new Set(pantryItems.map((p) => p.name.toLowerCase())),
@@ -370,16 +385,59 @@ export function PantryMealBuddyView({
           ))}
         </div>
 
+        {/* Pantry search bar */}
+        <div className="mt-2.5 relative">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
+            aria-hidden="true"
+          />
+          <input
+            type="text"
+            value={pantrySearch}
+            onChange={(e) => setPantrySearch(e.target.value)}
+            placeholder="Search pantry items..."
+            aria-label="Search pantry items"
+            className="min-h-[40px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 pl-9 pr-9 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+          />
+          {pantrySearch && (
+            <button
+              type="button"
+              onClick={() => setPantrySearch('')}
+              aria-label="Clear pantry search"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 hover:text-zinc-700 dark:hover:text-zinc-200"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
         {/* Pantry items list */}
         <div className="mt-3 space-y-1.5 max-h-[460px] overflow-y-auto pr-1">
           {filteredPantry.length === 0 ? (
             <div className="py-8 text-center">
-              <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                No items in this section yet
-              </p>
-              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                Add items above, scan a barcode, or tap a quick staple.
-              </p>
+              {trimmedPantrySearch ? (
+                <>
+                  <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                    No pantry items match &ldquo;{pantrySearch.trim()}&rdquo;
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setPantrySearch('')}
+                    className="mt-2 min-h-[32px] rounded-lg px-3 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline"
+                  >
+                    Clear search
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                    No items in this section yet
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                    Add items above, scan a barcode, or tap a quick staple.
+                  </p>
+                </>
+              )}
             </div>
           ) : (
             filteredPantry.map((item) => (
