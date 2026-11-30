@@ -73,8 +73,184 @@
       href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <style>
+      #gb-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background-color: #FAF9F6;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        opacity: 1;
+        transition: opacity 250ms ease;
+      }
+      #gb-splash.gb-splash-fading {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #gb-splash .gb-splash-circle {
+        width: 150px;
+        height: 150px;
+        border-radius: 9999px;
+        background: linear-gradient(135deg, #FF8458, #FFAE4B);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        will-change: transform;
+        animation: gbSplashCircle 1.8s forwards;
+      }
+      #gb-splash .gb-splash-bag {
+        width: 120px;
+        height: 120px;
+        display: block;
+        animation: gbSplashBagFade 1.8s ease-out forwards;
+      }
+      #gb-splash .gb-splash-handle {
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        animation: gbSplashHandle 1.8s ease-out forwards;
+      }
+      #gb-splash .gb-splash-smile {
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        animation: gbSplashSmile 1.8s ease-out forwards;
+      }
+      #gb-splash .gb-splash-title {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        font-family: "Outfit", ui-sans-serif, system-ui, sans-serif;
+        font-size: 24px;
+        font-weight: 700;
+        line-height: 1.2;
+        color: #FFFFFF;
+        white-space: nowrap;
+        pointer-events: none;
+        opacity: 0;
+        animation: gbSplashTitle 1.8s ease-out forwards;
+      }
+      @keyframes gbSplashCircle {
+        0% {
+          transform: scale(0.2);
+          animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        20% {
+          transform: scale(1.07);
+          animation-timing-function: ease-out;
+        }
+        28% {
+          transform: scale(1);
+          animation-timing-function: linear;
+        }
+        70% {
+          transform: scale(1);
+          animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        100% {
+          transform: scale(9);
+        }
+      }
+      @keyframes gbSplashHandle {
+        0%, 22% {
+          stroke-dashoffset: 1;
+        }
+        40%, 100% {
+          stroke-dashoffset: 0;
+        }
+      }
+      @keyframes gbSplashSmile {
+        0%, 30.5% {
+          stroke-dashoffset: 1;
+        }
+        48.5%, 100% {
+          stroke-dashoffset: 0;
+        }
+      }
+      @keyframes gbSplashBagFade {
+        0%, 70% {
+          opacity: 1;
+        }
+        88%, 100% {
+          opacity: 0;
+        }
+      }
+      @keyframes gbSplashTitle {
+        0%, 74% {
+          opacity: 0;
+        }
+        94%, 100% {
+          opacity: 1;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #gb-splash {
+          transition-duration: 250ms !important;
+        }
+        #gb-splash .gb-splash-circle {
+          animation: none !important;
+          transform: scale(1) !important;
+        }
+        #gb-splash .gb-splash-bag {
+          animation: none !important;
+          opacity: 1 !important;
+        }
+        #gb-splash .gb-splash-handle,
+        #gb-splash .gb-splash-smile {
+          animation: none !important;
+          stroke-dashoffset: 0 !important;
+        }
+        #gb-splash .gb-splash-title {
+          animation: none !important;
+          opacity: 0 !important;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="gb-splash" role="status" aria-live="polite" aria-label="Loading Grocery Buddy ZA">
+      <div class="gb-splash-circle">
+        <svg viewBox="0 0 100 100" width="120" height="120" class="gb-splash-bag" aria-hidden="true">
+          <path class="gb-splash-handle" pathLength="1" d="M38 42V33a12 12 0 0 1 24 0v9" fill="none" stroke="#fff" stroke-width="6" />
+          <rect x="22" y="40" width="56" height="42" rx="10" fill="#fff" />
+          <path class="gb-splash-smile" pathLength="1" d="M40 62q10 9 20 0" fill="none" stroke="#FF8458" stroke-width="5" stroke-linecap="round" />
+        </svg>
+      </div>
+      <span class="gb-splash-title">Grocery Buddy ZA</span>
+    </div>
+    <script>
+      (function () {
+        var el = document.getElementById('gb-splash');
+        if (!el) {
+          window.__gbSplashDone = true;
+          return;
+        }
+        try {
+          if (window.sessionStorage.getItem('splashSeen') === '1') {
+            el.remove();
+            window.__gbSplashDone = true;
+            return;
+          }
+          window.sessionStorage.setItem('splashSeen', '1');
+        } catch (e) {
+          el.remove();
+          window.__gbSplashDone = true;
+          return;
+        }
+        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var holdMs = reduced ? 600 : 1800;
+        setTimeout(function () {
+          el.classList.add('gb-splash-fading');
+          setTimeout(function () {
+            if (el.parentNode) el.parentNode.removeChild(el);
+            window.__gbSplashDone = true;
+            window.dispatchEvent(new CustomEvent('gb-splash-done'));
+          }, 260);
+        }, holdMs);
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

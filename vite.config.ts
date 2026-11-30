@@ -31,8 +31,8 @@ export default defineConfig(() => {
           short_name: 'GroceryZA',
           description:
             'Budget-first South African shopping list planner, multi-shop specials comparison, pantry tracker, and AI meal planner.',
-          theme_color: '#C2410C',
-          background_color: '#FAFAF8',
+          theme_color: '#9E0B38',
+          background_color: '#FAF9F6',
           display: 'standalone',
           start_url: '/',
           scope: '/',
@@ -48,12 +48,6 @@ export default defineConfig(() => {
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
-            },
-            {
-              src: '/icon-maskable-512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable',
             },
           ],
         },
