@@ -73,6 +73,7 @@ html.dark .gb-app-shell {
 
 .gb-header {
   background-color: var(--gb-header-bg);
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 html.dark .gb-header {

@@ -3,7 +3,9 @@ import type {
   CatalogueCategoryChunkPayload,
   CatalogueSplitIndexPayload,
   CategoryKey,
+  CustomListItem,
   LanguageCode,
+  ListNeed,
   LoyaltyCardKey,
   MealPlanResult,
   PantryItem,
@@ -599,6 +601,237 @@ export function decodePortableSyncState(
       watchedItems: Array.isArray(raw.w) ? raw.w : [],
       spendingHistory: Array.isArray(raw.s) ? raw.s : [],
       familyCode: typeof raw.f === 'string' ? raw.f : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface SharedListPayload {
+  listName?: string;
+  budget: number;
+  mode: ShopMode;
+  needs: ListNeed[];
+  order: Record<string, number>;
+  customItems: CustomListItem[];
+  rawText?: string;
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode(...chunk);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64UrlToBytes(encoded: string): Uint8Array {
+  const padded =
+    encoded.replace(/-/g, '+').replace(/_/g, '/') +
+    '==='.slice((encoded.length + 3) % 4);
+  const bin = atob(padded);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function compressTextToken(plainText: string): Promise<string> {
+  const inputBytes = new TextEncoder().encode(plainText);
+  if (typeof CompressionStream !== 'undefined') {
+    try {
+      const cs = new CompressionStream('deflate-raw');
+      const writer = cs.writable.getWriter();
+      await writer.write(inputBytes);
+      await writer.close();
+      const compressedBuffer = await new Response(cs.readable).arrayBuffer();
+      return `z2_${bytesToBase64Url(new Uint8Array(compressedBuffer))}`;
+    } catch {
+      // Fallback to uncompressed token below
+    }
+  }
+  return `z1_${bytesToBase64Url(inputBytes)}`;
+}
+
+async function decompressTextToken(token: string): Promise<string | null> {
+  try {
+    if (token.startsWith('z2_')) {
+      if (typeof DecompressionStream === 'undefined') return null;
+      const compressedBytes = base64UrlToBytes(token.slice(3));
+      const ds = new DecompressionStream('deflate-raw');
+      const writer = ds.writable.getWriter();
+      const copy = new Uint8Array(compressedBytes.byteLength);
+      copy.set(compressedBytes);
+      await writer.write(copy);
+      await writer.close();
+      return await new Response(ds.readable).text();
+    }
+    if (token.startsWith('z1_')) {
+      const bytes = base64UrlToBytes(token.slice(3));
+      return new TextDecoder().decode(bytes);
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function encodeCompressedListShareToken(
+  payload: SharedListPayload
+): Promise<string> {
+  const compact = {
+    v: 2,
+    ...(payload.listName ? {ln: payload.listName.slice(0, 48)} : {}),
+    b: Number.isFinite(payload.budget) ? Math.round(payload.budget) : 1000,
+    m: sanitizeShopMode(payload.mode),
+    n: payload.needs.map((item) => ({
+      i: item.id,
+      n: item.need,
+      ...(item.raw && item.raw !== item.need ? {r: item.raw} : {}),
+      q: item.qty,
+      p: item.picks,
+    })),
+    o: payload.order,
+    ...(payload.customItems.length > 0
+      ? {
+          c: payload.customItems.map((ci) => ({
+            i: ci.id,
+            n: ci.name,
+            q: ci.qty,
+            p: ci.estimatedPrice,
+          })),
+        }
+      : {}),
+    ...(payload.rawText ? {t: payload.rawText.slice(0, 1200)} : {}),
+  };
+  return compressTextToken(JSON.stringify(compact));
+}
+
+export async function buildCompressedListShareUrl(
+  payload: SharedListPayload,
+  baseOriginPath?: string
+): Promise<string> {
+  const token = await encodeCompressedListShareToken(payload);
+  const base =
+    baseOriginPath ||
+    (typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : 'https://www.grocerybuddyza.co.za/');
+  return `${base}?view=buddy#list=${token}`;
+}
+
+export async function decodeCompressedListShareUrl(
+  input: string
+): Promise<SharedListPayload | null> {
+  try {
+    const trimmed = input.trim();
+    if (!trimmed) return null;
+
+    let token = trimmed;
+    const hashMatch = trimmed.match(/[#&?]list=([A-Za-z0-9_-]+)/);
+    if (hashMatch?.[1]) {
+      token = hashMatch[1];
+    } else if (trimmed.startsWith('#list=') || trimmed.startsWith('?list=')) {
+      token = trimmed.slice(6).split('&')[0];
+    }
+
+    if (!token.startsWith('z2_') && !token.startsWith('z1_')) {
+      return null;
+    }
+
+    const jsonText = await decompressTextToken(token);
+    if (!jsonText) return null;
+
+    const parsed = JSON.parse(jsonText) as {
+      v?: number;
+      ln?: string;
+      b?: number;
+      m?: ShopMode;
+      n?: Array<{
+        i?: string;
+        n?: string;
+        r?: string;
+        q?: number;
+        p?: ListNeed['picks'];
+      }>;
+      o?: Record<string, number>;
+      c?: Array<{
+        i?: string;
+        n?: string;
+        q?: number;
+        p?: number;
+      }>;
+      t?: string;
+    };
+
+    const needs: ListNeed[] = Array.isArray(parsed.n)
+      ? parsed.n
+          .filter(
+            (item) => item && typeof item.n === 'string' && item.n.trim().length > 0
+          )
+          .map((item, idx) => ({
+            id: typeof item.i === 'string' && item.i ? item.i : `shared-need-${idx + 1}`,
+            need: String(item.n).trim(),
+            raw:
+              typeof item.r === 'string' && item.r.trim()
+                ? item.r.trim()
+                : String(item.n).trim(),
+            qty:
+              typeof item.q === 'number' && Number.isFinite(item.q) && item.q > 0
+                ? Math.round(item.q)
+                : 1,
+            picks: item.p && typeof item.p === 'object' ? item.p : {},
+          }))
+      : [];
+
+    const order: Record<string, number> = {};
+    if (parsed.o && typeof parsed.o === 'object') {
+      for (const [k, v] of Object.entries(parsed.o)) {
+        if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+          order[k] = Math.round(v);
+        }
+      }
+    }
+
+    const customItems: CustomListItem[] = Array.isArray(parsed.c)
+      ? parsed.c
+          .filter((ci) => ci && typeof ci.n === 'string' && ci.n.trim().length > 0)
+          .map((ci, idx) => ({
+            id:
+              typeof ci.i === 'string' && ci.i
+                ? ci.i
+                : `shared-custom-${Date.now()}-${idx}`,
+            name: String(ci.n).trim(),
+            qty:
+              typeof ci.q === 'number' && Number.isFinite(ci.q) && ci.q > 0
+                ? Math.round(ci.q)
+                : 1,
+            estimatedPrice:
+              typeof ci.p === 'number' && Number.isFinite(ci.p) && ci.p >= 0
+                ? ci.p
+                : 0,
+            checked: false,
+          }))
+      : [];
+
+    return {
+      listName:
+        typeof parsed.ln === 'string' && parsed.ln.trim()
+          ? parsed.ln.trim()
+          : undefined,
+      budget:
+        typeof parsed.b === 'number' && Number.isFinite(parsed.b) && parsed.b > 0
+          ? parsed.b
+          : 1000,
+      mode: sanitizeShopMode(parsed.m),
+      needs,
+      order,
+      customItems,
+      rawText:
+        typeof parsed.t === 'string' && parsed.t.trim() ? parsed.t.trim() : undefined,
     };
   } catch {
     return null;

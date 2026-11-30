@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en-ZA">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — Grocery Buddy ZA</title>
+    <meta
+      name="description"
+      content="POPIA-compliant Privacy Policy for Grocery Buddy ZA web and Android app."
+    />
+    <meta name="theme-color" content="#9E0B38" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: #f7f7f8;
+        color: #18181b;
+        line-height: 1.65;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #0d1117;
+          color: #f4f4f5;
+        }
+        main {
+          background: #161920 !important;
+          border-color: #27272a !important;
+        }
+        .muted {
+          color: #a1a1aa !important;
+        }
+      }
+      main {
+        max-width: 760px;
+        margin: 24px auto;
+        padding: 28px 24px;
+        background: #ffffff;
+        border: 1px solid #e4e4e7;
+        border-radius: 16px;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 1.5rem;
+        color: #9e0b38;
+      }
+      h2 {
+        margin-top: 22px;
+        font-size: 1.05rem;
+      }
+      .muted {
+        color: #52525b;
+        font-size: 0.9rem;
+      }
+      a {
+        color: #9e0b38;
+        font-weight: 600;
+      }
+      .actions {
+        margin-top: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .btn {
+        display: inline-block;
+        padding: 10px 16px;
+        border-radius: 10px;
+        background: #9e0b38;
+        color: #ffffff;
+        text-decoration: none;
+        font-size: 0.9rem;
+      }
+      .btn-secondary {
+        background: #e4e4e7;
+        color: #18181b;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Privacy Policy — Grocery Buddy ZA</h1>
+      <p class="muted">
+        Effective November 2026 · South Africa (POPIA Compliant) ·
+        <a href="https://www.grocerybuddyza.co.za/">www.grocerybuddyza.co.za</a>
+      </p>
+
+      <h2>1. Responsible Party &amp; Local-First Storage</h2>
+      <p>
+        Grocery Buddy ZA handles personal information in accordance with South Africa&rsquo;s
+        Protection of Personal Information Act (POPIA). Your shopping lists, budget target,
+        loyalty-card selections, pantry inventory, price watchlist, and theme/language preferences
+        are stored locally on your device first (IndexedDB and localStorage) so the app works
+        offline.
+      </p>
+
+      <h2>2. Google Sign-In (Firebase Authentication) &amp; Cloud Sync</h2>
+      <p>
+        You can use Grocery Buddy ZA as a guest without creating an account. If you choose to
+        sign in with Google, authentication is processed by Google Firebase Authentication, and we
+        receive only your Firebase User ID, display name, email address, and profile photo URL. We
+        store that profile metadata alongside your saved shopping lists, pantry items, watchlist,
+        and spend history in Google Cloud Firestore strictly to sync your lists across your devices.
+      </p>
+
+      <h2>3. Shared Family Lists</h2>
+      <p>
+        When signed-in users create a Family List code, that shared grocery list is stored in
+        Cloud Firestore under the short code so household members with the code can load and
+        collaborate on it. Guest users can share portable encoded links without storing data in the
+        cloud.
+      </p>
+
+      <h2>4. Permissions: Camera, Location &amp; Third-Party Lookups</h2>
+      <p>
+        Grocery Buddy ZA does not use third-party advertising SDKs, behavioral tracking, or data
+        brokers. Optional permissions are used solely for in-app features:
+      </p>
+      <ul>
+        <li>
+          <strong>Camera (Optional):</strong> Used only when you open the Pantry barcode scanner;
+          frames are decoded on-device and only unmatched barcode numbers are queried against Open
+          Food Facts.
+        </li>
+        <li>
+          <strong>Location (Optional):</strong> Used only when you tap &ldquo;Use my
+          location&rdquo; in Nearby Stores; coordinates or suburb names are sent to OpenStreetMap
+          Nominatim to show nearby store branches and hours.
+        </li>
+      </ul>
+
+      <h2>5. Your POPIA Rights &amp; Account Deletion</h2>
+      <p>
+        You may access, export, or permanently delete your account and all cloud-synced data at
+        any time directly inside the app (via the Privacy Policy / Account menu when signed in) or
+        via our <a href="/delete-account.html">Account &amp; Data Deletion page</a> or by emailing
+        <a href="mailto:simphiwe@grocerybuddyza.co.za">simphiwe@grocerybuddyza.co.za</a>.
+      </p>
+
+      <div class="actions">
+        <a class="btn" href="/">Back to Grocery Buddy ZA</a>
+        <a class="btn btn-secondary" href="/delete-account.html">Delete Account &amp; Data</a>
+      </div>
+    </main>
+  </body>
+</html>

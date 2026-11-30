@@ -1,6 +1,5 @@
 import {
   ChefHat,
-  Grid,
   ListChecks,
   Moon,
   ShoppingCart,
@@ -19,7 +18,6 @@ import {PantryMealBuddyView} from './components/PantryMealBuddyView';
 import {ProductSheet} from './components/ProductSheet';
 import {PWAInstallButton} from './components/PWAInstallButton';
 import {SpecialsView} from './components/SpecialsView';
-import {TileGalleryView} from './components/TileGalleryView';
 import {
   hasSeenCurrentWelcome,
   markWelcomeSeen,
@@ -29,6 +27,7 @@ import {getApiJson} from './lib/api';
 import {
   auth,
   deleteShoppingListFromCloud,
+  deleteUserAccountAndData,
   loadFamilyListFromCloud,
   loadUserCloudState,
   saveShoppingListToCloud,
@@ -53,6 +52,7 @@ import {
   smartFillUnderBudget,
 } from './lib/matcher';
 import {
+  decodeCompressedListShareUrl,
   decodePortableSyncState,
   DEFAULT_APP_STATE,
   normalizeAppState,
@@ -64,6 +64,7 @@ import {
   readCachedSplitIndex,
   SEED_CATALOGUE,
   setStorageUser,
+  type SharedListPayload,
   STARTER_PANTRY_ITEMS,
   writeAppState,
   writeCachedCatalogue,
@@ -97,12 +98,79 @@ function parseValidView(raw: string | null): AppView | null {
     raw === 'buddy' ||
     raw === 'pantry' ||
     raw === 'specials' ||
-    raw === 'order' ||
-    raw === 'tiles'
+    raw === 'order'
   ) {
     return raw;
   }
   return null;
+}
+
+function applySharedListPayload(
+  prev: PersistedAppState,
+  shared: SharedListPayload
+): PersistedAppState {
+  const now = Date.now();
+  const isCurrentEmpty =
+    prev.needs.length === 0 &&
+    Object.keys(prev.order).length === 0 &&
+    prev.customItems.length === 0;
+
+  let nextSavedLists = prev.savedLists;
+  let nextActiveId = prev.activeListId;
+
+  if (isCurrentEmpty && prev.savedLists.length > 0) {
+    nextSavedLists = prev.savedLists.map((l) =>
+      l.id === prev.activeListId
+        ? {
+            ...l,
+            name:
+              shared.listName && l.name === 'Weekly Essentials'
+                ? shared.listName
+                : l.name,
+            updatedAt: now,
+            budget: shared.budget,
+            mode: shared.mode,
+            needs: shared.needs,
+            order: shared.order,
+            checkedIds: [],
+            customItems: shared.customItems,
+          }
+        : l
+    );
+  } else {
+    const newId = `shared-${now.toString(36)}`;
+    const baseName = shared.listName
+      ? `Shared: ${shared.listName}`
+      : 'Shared List';
+    nextSavedLists = [
+      ...prev.savedLists,
+      {
+        id: newId,
+        name: baseName,
+        updatedAt: now,
+        budget: shared.budget,
+        mode: shared.mode,
+        needs: shared.needs,
+        order: shared.order,
+        checkedIds: [],
+        customItems: shared.customItems,
+      },
+    ];
+    nextActiveId = newId;
+  }
+
+  return normalizeAppState({
+    ...prev,
+    updatedAt: now,
+    activeListId: nextActiveId,
+    budget: shared.budget,
+    mode: shared.mode,
+    needs: shared.needs,
+    order: shared.order,
+    checkedIds: [],
+    customItems: shared.customItems,
+    savedLists: nextSavedLists,
+  });
 }
 
 interface AppHistoryState {
@@ -439,6 +507,32 @@ export default function App() {
               : 'Synced lists & pantry onto this device!'
           );
         }
+      } else if (hash.includes('list=') || params.has('list')) {
+        const shared = await decodeCompressedListShareUrl(
+          hash.includes('list=') ? hash : window.location.search
+        );
+        if (active && shared) {
+          if (shared.rawText && shared.needs.length === 0) {
+            try {
+              window.sessionStorage.setItem('gb_za_buddy_input', shared.rawText);
+            } catch {
+              // ignore storage errors
+            }
+          }
+          merged = applySharedListPayload(merged, shared);
+          window.history.replaceState(
+            {view: 'buddy'},
+            '',
+            window.location.pathname + '?view=buddy'
+          );
+          setView('buddy');
+          const count = shared.needs.length + shared.customItems.length;
+          notify(
+            count > 0
+              ? `Loaded shared shopping list (${count} item${count === 1 ? '' : 's'})!`
+              : 'Loaded shared shopping list!'
+          );
+        }
       } else if (famParam) {
         try {
           const record = await loadFamilyListFromCloud(famParam);
@@ -468,6 +562,37 @@ export default function App() {
       active = false;
     };
   }, [userKey, user, notify]);
+
+  useEffect(() => {
+    const onHashChange = async () => {
+      const hash = window.location.hash || '';
+      if (!hash.includes('list=')) return;
+      const shared = await decodeCompressedListShareUrl(hash);
+      if (!shared) return;
+      if (shared.rawText && shared.needs.length === 0) {
+        try {
+          window.sessionStorage.setItem('gb_za_buddy_input', shared.rawText);
+        } catch {
+          // ignore storage errors
+        }
+      }
+      setAppState((prev) => applySharedListPayload(prev, shared));
+      window.history.replaceState(
+        {view: 'buddy'},
+        '',
+        window.location.pathname + '?view=buddy'
+      );
+      setView('buddy');
+      const count = shared.needs.length + shared.customItems.length;
+      notify(
+        count > 0
+          ? `Loaded shared shopping list (${count} item${count === 1 ? '' : 's'})!`
+          : 'Loaded shared shopping list!'
+      );
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [notify]);
 
   const loadCategoryChunk = useCallback(async (category: CategoryKey) => {
     if (category === 'all' || loadedChunksRef.current.has(category)) return;
@@ -1216,7 +1341,6 @@ export default function App() {
     {key: 'pantry', label: t(language, 'nav_pantry')},
     {key: 'specials', label: t(language, 'nav_specials')},
     {key: 'order', label: `${t(language, 'nav_order')} (${orderCount})`},
-    {key: 'tiles', label: t(language, 'nav_tiles')},
   ];
 
   return (
@@ -1360,6 +1484,7 @@ export default function App() {
             needs={appState.needs}
             mode={appState.mode}
             order={appState.order}
+            customItems={appState.customItems}
             ownedCards={ownedCards}
             onToggleCard={handleToggleCard}
             costPerExtraStore={costPerExtraStore}
@@ -1616,8 +1741,6 @@ export default function App() {
           />
         )}
 
-        {view === 'tiles' && <TileGalleryView />}
-
         <FeedbackSection
           currentView={view}
           language={language}
@@ -1777,7 +1900,6 @@ export default function App() {
           {key: 'pantry' as const, label: t(language, 'nav_pantry_short'), icon: ChefHat},
           {key: 'specials' as const, label: t(language, 'nav_specials_short'), icon: Tag},
           {key: 'order' as const, label: t(language, 'nav_order_short'), icon: ShoppingCart},
-          {key: 'tiles' as const, label: t(language, 'nav_tiles_short'), icon: Grid},
         ].map((item) => {
           const Icon = item.icon;
           const active = view === item.key;
@@ -1882,6 +2004,17 @@ export default function App() {
         }}
         catalogueCount={catalogue.length}
         lastUpdated={catalogueMeta?.updated}
+        user={user}
+        onDeleteAccount={async () => {
+          const uid = auth.currentUser?.uid || user?.sub;
+          if (!uid) throw new Error('Please sign in first.');
+          await deleteUserAccountAndData(uid);
+          storeUser(null);
+          setUser(null);
+          updateState((prev) => ({...prev, familyCode: null}));
+          handleCloseLegal();
+          notify('Account and cloud data permanently deleted');
+        }}
       />
 
       {/* FIRST-VISIT WELCOME & GUIDE POP-UP */}

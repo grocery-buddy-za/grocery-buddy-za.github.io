@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en-ZA">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Account &amp; Data Deletion — Grocery Buddy ZA</title>
+    <meta
+      name="description"
+      content="How to permanently delete your Grocery Buddy ZA Google Sign-In account and synced Firestore data."
+    />
+    <meta name="theme-color" content="#9E0B38" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: #f7f7f8;
+        color: #18181b;
+        line-height: 1.65;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #0d1117;
+          color: #f4f4f5;
+        }
+        main {
+          background: #161920 !important;
+          border-color: #27272a !important;
+        }
+        .muted {
+          color: #a1a1aa !important;
+        }
+      }
+      main {
+        max-width: 760px;
+        margin: 24px auto;
+        padding: 28px 24px;
+        background: #ffffff;
+        border: 1px solid #e4e4e7;
+        border-radius: 16px;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 1.5rem;
+        color: #9e0b38;
+      }
+      h2 {
+        margin-top: 22px;
+        font-size: 1.05rem;
+      }
+      .muted {
+        color: #52525b;
+        font-size: 0.9rem;
+      }
+      a {
+        color: #9e0b38;
+        font-weight: 600;
+      }
+      .actions {
+        margin-top: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .btn {
+        display: inline-block;
+        padding: 10px 16px;
+        border-radius: 10px;
+        background: #9e0b38;
+        color: #ffffff;
+        text-decoration: none;
+        font-size: 0.9rem;
+      }
+      .btn-secondary {
+        background: #e4e4e7;
+        color: #18181b;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Account &amp; Data Deletion — Grocery Buddy ZA</h1>
+      <p class="muted">
+        For Google Play &amp; POPIA Data Requests ·
+        <a href="https://www.grocerybuddyza.co.za/">www.grocerybuddyza.co.za</a>
+      </p>
+
+      <h2>Option 1: Instant Self-Service Deletion Inside the App</h2>
+      <ol>
+        <li>Open Grocery Buddy ZA and confirm you are signed in with your Google account.</li>
+        <li>Open <strong>Privacy</strong> in the footer (or open <a href="/?legal=privacy">Privacy Policy</a>).</li>
+        <li>Scroll to <strong>Your Rights Under POPIA &amp; Account Deletion</strong> and tap <strong>Delete my account &amp; cloud data</strong>.</li>
+        <li>Confirm permanent deletion. All your cloud data and Firebase Authentication account are deleted immediately.</li>
+      </ol>
+
+      <h2>Option 2: Request Deletion Without Signing In</h2>
+      <p>
+        If you no longer have access to the app, email
+        <a href="mailto:simphiwe@grocerybuddyza.co.za?subject=Grocery%20Buddy%20ZA%20Account%20Deletion%20Request">
+          simphiwe@grocerybuddyza.co.za
+        </a>
+        from the Google email address associated with your account. Requests are verified and
+        permanently completed within 7 business days.
+      </p>
+
+      <h2>What Data Is Deleted</h2>
+      <ul>
+        <li>Your Firebase Authentication account record (UID, email, display name, photo URL).</li>
+        <li>Your Cloud Firestore profile document, all saved shopping lists, pantry inventory, price watchlist, and spend history.</li>
+        <li>Local device data can be cleared anytime from your browser/app storage settings.</li>
+      </ul>
+
+      <div class="actions">
+        <a class="btn" href="/?legal=privacy">Open In-App Privacy &amp; Deletion</a>
+        <a class="btn btn-secondary" href="/privacy.html">Privacy Policy</a>
+      </div>
+    </main>
+  </body>
+</html>

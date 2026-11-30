@@ -1,8 +1,10 @@
 import {initializeApp} from 'firebase/app';
 import {
   GoogleAuthProvider,
+  deleteUser,
   getAuth,
   onAuthStateChanged,
+  reauthenticateWithPopup,
   signInWithPopup,
   signOut,
   type User,
@@ -652,3 +654,54 @@ export async function loadFamilyListFromCloud(
     handleFirestoreError(error, OperationType.GET, path);
   }
 }
+
+export async function deleteUserAccountAndData(uid: string): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || currentUser.uid !== uid) {
+    throw new Error('Please sign in again before deleting your account.');
+  }
+
+  const listsPath = `users/${uid}/lists`;
+  try {
+    const listsQ = query(
+      collection(db, 'users', uid, 'lists'),
+      where('ownerUid', '==', uid)
+    );
+    const snap = await getDocs(listsQ);
+    for (const d of snap.docs) {
+      await deleteDoc(d.ref);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, listsPath);
+  }
+
+  const workspacePath = `users/${uid}/workspace/state`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'workspace', 'state'));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, workspacePath);
+  }
+
+  const profilePath = `users/${uid}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, profilePath);
+  }
+
+  try {
+    await deleteUser(currentUser);
+  } catch (err) {
+    const code =
+      err && typeof err === 'object' && 'code' in err
+        ? String((err as {code?: unknown}).code || '')
+        : '';
+    if (code === 'auth/requires-recent-login') {
+      await reauthenticateWithPopup(currentUser, googleProvider);
+      await deleteUser(currentUser);
+      return;
+    }
+    throw err;
+  }
+}
+

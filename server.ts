@@ -2626,10 +2626,12 @@ Return the complete updated meal plan JSON and explain what changed in buddyRepl
     const distDir = path.resolve(__dirname, 'dist');
     app.use(
       express.static(distDir, {
+        dotfiles: 'allow',
         setHeaders: (res, filePath) => {
           if (
             filePath.endsWith('sw.js') ||
-            filePath.endsWith('manifest.webmanifest')
+            filePath.endsWith('manifest.webmanifest') ||
+            filePath.endsWith('assetlinks.json')
           ) {
             res.setHeader('Cache-Control', 'no-cache');
           }

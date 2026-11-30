@@ -1,5 +1,6 @@
-import {FileText, Mail, Scale, ShieldCheck, X} from 'lucide-react';
-import {useEffect} from 'react';
+import {FileText, Loader2, Mail, Scale, ShieldCheck, Trash2, X} from 'lucide-react';
+import {useEffect, useState} from 'react';
+import type {GoogleUser} from '../lib/google';
 
 export type LegalTab = 'terms' | 'privacy' | 'disclaimers';
 
@@ -11,6 +12,8 @@ interface LegalModalProps {
   onOpenFeedback: () => void;
   catalogueCount: number;
   lastUpdated?: string;
+  user?: GoogleUser | null;
+  onDeleteAccount?: () => Promise<void>;
 }
 
 const TABS: Array<{
@@ -31,9 +34,19 @@ export function LegalModal({
   onOpenFeedback,
   catalogueCount,
   lastUpdated,
+  user,
+  onDeleteAccount,
 }: LegalModalProps) {
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setConfirmDeleteOpen(false);
+      setDeleteError(null);
+      return;
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -269,24 +282,131 @@ export function LegalModal({
                 </p>
               </section>
 
-              <section className="space-y-1.5">
+              <section className="space-y-2.5">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  5. Your Rights Under POPIA
+                  5. Your Rights Under POPIA &amp; Account Deletion
                 </h3>
                 <p>
                   Under POPIA, you have the right to access, correct, or request
                   deletion of personal information we hold. You can clear local
                   browser data or sign out of Google at any time, delete saved
-                  lists directly in the app, or request full cloud data removal
-                  via{' '}
+                  lists directly in the app, or permanently delete your Google
+                  Sign-In account and synced cloud data below. You can also view
+                  our standalone{' '}
+                  <a
+                    href="/privacy.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-orange-700 dark:text-orange-300 underline"
+                  >
+                    Privacy Policy page
+                  </a>{' '}
+                  and{' '}
+                  <a
+                    href="/delete-account.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-orange-700 dark:text-orange-300 underline"
+                  >
+                    Account Deletion page
+                  </a>{' '}
+                  or email{' '}
                   <a
                     href="mailto:simphiwe@grocerybuddyza.co.za"
                     className="font-semibold text-orange-700 dark:text-orange-300 underline"
                   >
                     simphiwe@grocerybuddyza.co.za
-                  </a>{' '}
-                  or the feedback form below.
+                  </a>
+                  .
                 </p>
+
+                {user && onDeleteAccount ? (
+                  <div className="rounded-xl bg-red-50/70 dark:bg-red-950/30 p-3.5 space-y-2.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-red-900 dark:text-red-200">
+                          Signed in as {user.email || user.name || 'Google account'}
+                        </p>
+                        <p className="text-[11px] text-red-800/80 dark:text-red-300/80">
+                          Permanently deletes your Firebase Auth user and all synced Firestore lists, pantry, and history.
+                        </p>
+                      </div>
+                      {!confirmDeleteOpen && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeleteError(null);
+                            setConfirmDeleteOpen(true);
+                          }}
+                          className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-red-700 px-3.5 text-xs font-semibold text-white hover:bg-red-800 transition-colors whitespace-nowrap"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Delete account &amp; data</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {confirmDeleteOpen && (
+                      <div className="space-y-2 pt-1 border-t border-red-200/70 dark:border-red-900/60">
+                        <p className="text-xs font-semibold text-red-900 dark:text-red-200">
+                          This permanently deletes your cloud profile and saved lists. This cannot be undone.
+                        </p>
+                        {deleteError && (
+                          <p className="text-xs font-medium text-red-700 dark:text-red-300">
+                            {deleteError}
+                          </p>
+                        )}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={deletingAccount}
+                            onClick={async () => {
+                              setDeletingAccount(true);
+                              setDeleteError(null);
+                              try {
+                                await onDeleteAccount();
+                                setConfirmDeleteOpen(false);
+                              } catch (err) {
+                                setDeleteError(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Could not delete account. Please sign in again and retry.'
+                                );
+                              } finally {
+                                setDeletingAccount(false);
+                              }
+                            }}
+                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-red-700 px-3.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-60"
+                          >
+                            {deletingAccount ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                            <span>
+                              {deletingAccount ? 'Deleting…' : 'Confirm permanent deletion'}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deletingAccount}
+                            onClick={() => {
+                              setConfirmDeleteOpen(false);
+                              setDeleteError(null);
+                            }}
+                            className="min-h-[40px] rounded-xl bg-white dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    Sign in with Google in the top bar if you want to manage or permanently delete synced cloud data from this device.
+                  </p>
+                )}
               </section>
             </>
           )}

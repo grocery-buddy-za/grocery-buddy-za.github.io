@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Circle,
   ExternalLink,
+  Link2,
   ListChecks,
   Pencil,
   Plus,
@@ -35,9 +36,11 @@ import {
   getEffectivePrice,
   searchSingleItemComparison,
 } from '../lib/matcher';
+import {buildCompressedListShareUrl} from '../lib/offlineDb';
 import type {
   AppView,
   CatalogueMeta,
+  CustomListItem,
   IndexedProduct,
   LanguageCode,
   ListNeed,
@@ -59,6 +62,7 @@ interface BuddyViewProps {
   needs: ListNeed[];
   mode: ShopMode;
   order: Record<string, number>;
+  customItems: CustomListItem[];
   ownedCards: LoyaltyCardKey[];
   onToggleCard: (card: LoyaltyCardKey) => void;
   costPerExtraStore: number;
@@ -161,6 +165,7 @@ export function BuddyView({
   needs,
   mode,
   order,
+  customItems,
   ownedCards,
   onToggleCard,
   costPerExtraStore,
@@ -211,11 +216,113 @@ export function BuddyView({
   const [editingListId, setEditingListId] = useState<string | null>(null);
   const [editingListName, setEditingListName] = useState('');
   const [justUpdatedOrder, setJustUpdatedOrder] = useState(false);
+  const [shareUrl, setShareUrl] = useState('');
+  const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [lastSummary, setLastSummary] = useState<{
     matched: number;
     missed: string[];
     note?: string;
   } | null>(null);
+
+  const activeListName = useMemo(
+    () => savedLists.find((l) => l.id === activeListId)?.name || 'Shopping List',
+    [savedLists, activeListId]
+  );
+
+  const hasShareableItems =
+    needs.length > 0 || customItems.length > 0 || inputText.trim().length > 0;
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!hasShareableItems) {
+      setShareUrl('');
+      return;
+    }
+    void buildCompressedListShareUrl({
+      listName: activeListName,
+      budget,
+      mode,
+      needs,
+      order,
+      customItems,
+      rawText: needs.length === 0 ? inputText.trim() : undefined,
+    }).then((url) => {
+      if (!cancelled) setShareUrl(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeListName,
+    budget,
+    customItems,
+    hasShareableItems,
+    inputText,
+    mode,
+    needs,
+    order,
+  ]);
+
+  const handleCopyShareableLink = useCallback(async () => {
+    if (!hasShareableItems) {
+      onNotify('Add at least one item to your shopping list first.');
+      return;
+    }
+    try {
+      const url =
+        shareUrl ||
+        (await buildCompressedListShareUrl({
+          listName: activeListName,
+          budget,
+          mode,
+          needs,
+          order,
+          customItems,
+          rawText: needs.length === 0 ? inputText.trim() : undefined,
+        }));
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = url;
+        el.setAttribute('readonly', '');
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      setShareUrl(url);
+      setCopiedShareLink(true);
+      onNotify('Shareable link copied — paste it into WhatsApp!');
+      window.setTimeout(() => setCopiedShareLink(false), 2400);
+    } catch {
+      onNotify('Could not copy link automatically. Please try again.');
+    }
+  }, [
+    activeListName,
+    budget,
+    customItems,
+    hasShareableItems,
+    inputText,
+    mode,
+    needs,
+    onNotify,
+    order,
+    shareUrl,
+  ]);
+
+  const whatsappShareHref = useMemo(() => {
+    if (!shareUrl) return '#';
+    const itemCount = needs.length + customItems.length;
+    const summaryLabel =
+      itemCount > 0
+        ? `${activeListName} (${itemCount} item${itemCount === 1 ? '' : 's'}${spent > 0 ? ` · est. ${formatZar(spent)}` : ''})`
+        : activeListName;
+    const text = `Check out my Grocery Buddy ZA list — ${summaryLabel}:\n${shareUrl}`;
+    return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  }, [activeListName, customItems.length, needs.length, shareUrl, spent]);
 
   useEffect(() => {
     try {
@@ -803,6 +910,52 @@ export function BuddyView({
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   <span>{t(language, 'clear_list')}</span>
                 </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyShareableLink()}
+                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 px-3 py-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
+                >
+                  {copiedShareLink ? (
+                    <Check
+                      className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Link2
+                      className="h-4 w-4 text-orange-700 dark:text-orange-300"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>
+                    {copiedShareLink ? 'Link Copied!' : 'Copy Shareable Link'}
+                  </span>
+                </button>
+
+                <a
+                  href={whatsappShareHref}
+                  target={shareUrl ? '_blank' : undefined}
+                  rel={shareUrl ? 'noopener noreferrer' : undefined}
+                  onClick={(e) => {
+                    if (!shareUrl) {
+                      e.preventDefault();
+                      onNotify('Add at least one item to your shopping list first.');
+                    }
+                  }}
+                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 transition-colors"
+                >
+                  <svg
+                    className="h-4 w-4 shrink-0"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.79 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.07-1.13.1-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.94-4.37-.15-.19-1.18-1.57-1.18-2.99 0-1.42.74-2.12 1.01-2.41.27-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2 .89 2.15.07.15.12.32.02.51-.1.19-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.29.76 1.25 1.63 2.02 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.71.81 2 .95.29.15.49.22.56.34.07.12.07.7-.17 1.38z" />
+                  </svg>
+                  <span>Send via WhatsApp</span>
+                </a>
               </div>
             </div>
 

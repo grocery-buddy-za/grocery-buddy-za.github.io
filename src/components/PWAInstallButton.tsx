@@ -78,7 +78,7 @@ export function PWAInstallButton({onInstalled}: PWAInstallButtonProps) {
               </div>
               <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">
                 Add Grocery Buddy ZA to your iPhone or iPad home screen for fast
-                offline access to specials, tiles, and your pantry:
+                offline access to specials, shopping lists, and your pantry:
               </p>
               <ol className="mt-4 space-y-2.5 text-sm text-zinc-700 dark:text-zinc-200">
                 <li className="flex items-center gap-2">

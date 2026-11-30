@@ -28,6 +28,9 @@ export default defineConfig(() => {
           'catalogue-woolworths.jpg',
           'catalogue-makro.jpg',
           'store-makro.svg',
+          'catalogue-index.json',
+          'privacy.html',
+          'delete-account.html',
         ],
         manifest: {
           id: '/',
@@ -38,6 +41,9 @@ export default defineConfig(() => {
           theme_color: '#9E0B38',
           background_color: '#FAF9F6',
           display: 'standalone',
+          orientation: 'any',
+          prefer_related_applications: false,
+          categories: ['shopping', 'food', 'lifestyle'],
           start_url: '/',
           scope: '/',
           icons: [
@@ -53,12 +59,56 @@ export default defineConfig(() => {
               type: 'image/png',
               purpose: 'any',
             },
+            {
+              src: '/icon-maskable-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+          ],
+          shortcuts: [
+            {
+              name: 'Browse Specials',
+              short_name: 'Specials',
+              description: 'Compare Checkers, PnP, Shoprite, Woolworths & Makro specials',
+              url: '/?view=specials',
+              icons: [{src: '/icon-192.png', sizes: '192x192', type: 'image/png'}],
+            },
+            {
+              name: 'Pantry & Meal Plan',
+              short_name: 'Pantry',
+              description: 'Scan pantry barcodes and generate budget meal plans',
+              url: '/?view=pantry',
+              icons: [{src: '/icon-192.png', sizes: '192x192', type: 'image/png'}],
+            },
+            {
+              name: 'Shopping List',
+              short_name: 'My List',
+              description: 'Build your budget-first shopping list',
+              url: '/?view=buddy',
+              icons: [{src: '/icon-192.png', sizes: '192x192', type: 'image/png'}],
+            },
+          ],
+          screenshots: [
+            {
+              src: '/og-preview.png',
+              sizes: '1200x630',
+              type: 'image/png',
+              form_factor: 'wide',
+              label: 'Grocery Buddy ZA multi-store specials and smart basket comparison',
+            },
           ],
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
+          navigateFallbackDenylist: [
+            /^\/api\//,
+            /^\/__\//,
+            /^\/\.well-known\//,
+            /^\/privacy\.html$/,
+            /^\/delete-account\.html$/,
+          ],
           runtimeCaching: [
             {
               urlPattern: /\/catalogue(?:-index|-cat-[a-z]+)?\.json$/i,
@@ -122,6 +172,11 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          const wellKnownSrc = path.resolve(import.meta.dirname, 'public/.well-known');
+          const wellKnownDist = path.resolve(distDir, '.well-known');
+          if (fs.existsSync(distDir) && fs.existsSync(wellKnownSrc)) {
+            fs.cpSync(wellKnownSrc, wellKnownDist, {recursive: true, force: true});
           }
         },
       },

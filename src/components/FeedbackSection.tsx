@@ -68,7 +68,6 @@ const VIEW_LABELS: Record<AppView, string> = {
   pantry: 'Pantry & AI',
   specials: 'Specials',
   order: 'My Order',
-  tiles: 'Tile Library',
 };
 
 const LOCAL_HISTORY_KEY = 'gb_za_feedback_history';

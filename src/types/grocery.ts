@@ -1,7 +1,7 @@
 export type ShopKey = 'checkers' | 'pnp' | 'shoprite' | 'woolworths' | 'makro';
 export type ComingSoonShopKey = 'spar' | 'boxer';
 export type ShopMode = 'mix' | ShopKey;
-export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'tiles';
+export type AppView = 'pantry' | 'buddy' | 'specials' | 'order';
 export type SortOption = 'p-asc' | 'p-desc' | 'u-asc' | 's-asc' | 's-desc' | 'v';
 export type LoyaltyCardKey = 'xtra' | 'smart_shopper' | 'wrewards' | 'mcard';
 export type LanguageCode =
