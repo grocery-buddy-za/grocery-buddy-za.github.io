@@ -1703,6 +1703,24 @@ export default function App() {
             >
               {t(language, 'report_btn')}
             </button>
+            <span aria-hidden="true">·</span>
+            <a
+              href="https://www.facebook.com/share/1NZUmTZ9mL/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Grocery Buddy ZA on Facebook"
+              className="inline-flex min-h-[40px] md:min-h-[32px] items-center gap-1.5 font-medium text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 hover:underline whitespace-nowrap"
+            >
+              <svg
+                className="h-3.5 w-3.5 shrink-0"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
+              </svg>
+              <span>Facebook</span>
+            </a>
           </nav>
         </div>
       </footer>

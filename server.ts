@@ -2041,6 +2041,32 @@ Return the complete updated meal plan JSON and explain what changed in buddyRepl
     }
   });
 
+  app.get('/api/logos/download', async (_req, res) => {
+    const prodPath = path.resolve(
+      __dirname,
+      'dist',
+      'grocery-buddy-za-logos.zip'
+    );
+    const publicPath = path.resolve(
+      __dirname,
+      'public',
+      'grocery-buddy-za-logos.zip'
+    );
+    try {
+      await fs.access(publicPath);
+      return res.download(publicPath, 'grocery-buddy-za-logos.zip');
+    } catch {
+      try {
+        await fs.access(prodPath);
+        return res.download(prodPath, 'grocery-buddy-za-logos.zip');
+      } catch {
+        return res
+          .status(404)
+          .json({error: 'grocery-buddy-za-logos.zip not found.'});
+      }
+    }
+  });
+
   app.use('/api', (_req, res) => {
     res.status(404).json({error: 'API route not found.'});
   });
