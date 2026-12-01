@@ -1150,6 +1150,8 @@ export function SpecialsView({
                         category={activeOffer.category}
                         store={activeOffer.store}
                         image={activeOffer.image}
+                        imageWeb={activeOffer.image_web}
+                        imageUrl={activeOffer.image_url}
                         size="card"
                         priority={cardIdx < 3}
                         className="group-hover:scale-[1.02]"
@@ -1446,6 +1448,8 @@ export function SpecialsView({
                       category={item.category}
                       store={item.store}
                       image={item.image}
+                      imageWeb={item.image_web}
+                      imageUrl={item.image_url}
                       size="card"
                       priority={itemIdx < 8}
                       className="group-hover:scale-[1.01]"

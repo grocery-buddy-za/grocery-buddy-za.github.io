@@ -207,8 +207,8 @@ export const SEED_CATALOGUE: RawCataloguePayload = {
       ],
     },
     shoprite: {
-      validFrom: '2026-11-20',
-      validUntil: '2026-11-30',
+      validFrom: '2026-11-23',
+      validUntil: '2026-12-06',
       items: [
         ['Blue Ribbon White Bread 700g', 17.99],
         ['Ace Super Maize Meal 5kg', 69.99],

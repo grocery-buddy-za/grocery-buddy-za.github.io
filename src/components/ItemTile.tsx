@@ -4,6 +4,8 @@ import {useInView} from '../hooks/useIntersectionObserver';
 import {
   getPreferredImageSrc,
   getProxyImageUrl,
+  hasImageFailed,
+  isValidImageUrl,
   markHotlinkFailed,
   useDataSaverImages,
   useProductImage,
@@ -15,11 +17,18 @@ interface ItemTileProps {
   category?: CategoryKey;
   store?: ShopKey;
   image?: string;
+  imageWeb?: string;
+  imageUrl?: string;
   tileOverride?: TileDefinition;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'card';
   priority?: boolean;
   forceLoad?: boolean;
   className?: string;
+}
+
+interface ImageCandidate {
+  url: string;
+  allowProxy: boolean;
 }
 
 const SIZE_MAP = {
@@ -36,6 +45,8 @@ export function ItemTile({
   category,
   store,
   image,
+  imageWeb,
+  imageUrl,
   tileOverride,
   size = 'md',
   priority = false,
@@ -55,40 +66,82 @@ export function ItemTile({
     disabled: priority,
   });
 
-  const {imageUrl, cacheKey} = useProductImage(
+  const hasExplicitFields =
+    isValidImageUrl(imageWeb) ||
+    isValidImageUrl(imageUrl) ||
+    isValidImageUrl(image);
+
+  const explicitCandidates = useMemo<ImageCandidate[]>(() => {
+    const list: ImageCandidate[] = [];
+    const seen = new Set<string>();
+    const add = (raw: string | undefined, allowProxy: boolean) => {
+      if (!isValidImageUrl(raw)) return;
+      const trimmed = raw.trim();
+      if (seen.has(trimmed) || hasImageFailed(trimmed)) return;
+      seen.add(trimmed);
+      list.push({url: trimmed, allowProxy});
+    };
+    add(imageWeb, false);
+    add(imageUrl, true);
+    add(image, true);
+    return list;
+  }, [imageWeb, imageUrl, image]);
+
+  const {imageUrl: resolvedImageUrl, cacheKey} = useProductImage(
     name,
     store,
-    image,
-    Boolean(tileOverride) || !inView || photosBlocked,
+    undefined,
+    Boolean(tileOverride) || !inView || photosBlocked || hasExplicitFields,
     priority
   );
 
   const imgRef = useRef<HTMLImageElement | null>(null);
+  const [explicitIndex, setExplicitIndex] = useState(0);
   const [imgLoaded, setImgLoaded] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
   const [srcMode, setSrcMode] = useState<'auto' | 'direct' | 'proxy'>('auto');
 
+  const activeCandidate = useMemo<ImageCandidate | null>(() => {
+    if (hasExplicitFields) {
+      return explicitCandidates[explicitIndex] ?? null;
+    }
+    if (!resolvedImageUrl) return null;
+    return {url: resolvedImageUrl, allowProxy: true};
+  }, [hasExplicitFields, explicitCandidates, explicitIndex, resolvedImageUrl]);
+
   const preferred = useMemo(() => {
-    if (!imageUrl) return null;
-    return getPreferredImageSrc(imageUrl);
-  }, [imageUrl]);
+    if (!activeCandidate) return null;
+    return getPreferredImageSrc(
+      activeCandidate.url,
+      !activeCandidate.allowProxy
+    );
+  }, [activeCandidate]);
 
   const activeImageSrc = useMemo(() => {
-    if (!imageUrl || !preferred) return null;
-    if (srcMode === 'proxy') return getProxyImageUrl(imageUrl);
-    if (srcMode === 'direct') return imageUrl;
+    if (!activeCandidate || !preferred) return null;
+    if (!activeCandidate.allowProxy) {
+      return activeCandidate.url;
+    }
+    if (srcMode === 'proxy') return getProxyImageUrl(activeCandidate.url);
+    if (srcMode === 'direct') return activeCandidate.url;
     return preferred.src;
-  }, [imageUrl, preferred, srcMode]);
+  }, [activeCandidate, preferred, srcMode]);
 
   useEffect(() => {
+    setExplicitIndex(0);
     setImgFailed(false);
     setSrcMode('auto');
+    setImgLoaded(false);
+  }, [imageWeb, imageUrl, image, resolvedImageUrl]);
+
+  useEffect(() => {
     const img = imgRef.current;
     if (
       !photosBlocked &&
       inView &&
-      imageUrl &&
+      activeImageSrc &&
       img &&
+      img.getAttribute('src') === activeImageSrc &&
       img.complete &&
       img.naturalWidth > 0
     ) {
@@ -96,7 +149,7 @@ export function ItemTile({
     } else {
       setImgLoaded(false);
     }
-  }, [imageUrl, inView, photosBlocked]);
+  }, [activeImageSrc, inView, photosBlocked]);
 
   const showPhoto =
     !photosBlocked &&
@@ -107,13 +160,18 @@ export function ItemTile({
   const isCard = size === 'card';
 
   const handleImageError = () => {
-    if (imageUrl && srcMode === 'auto' && preferred) {
+    if (
+      activeCandidate &&
+      activeCandidate.allowProxy &&
+      srcMode === 'auto' &&
+      preferred
+    ) {
       if (preferred.isProxied) {
         setSrcMode('direct');
         setImgLoaded(false);
         return;
       }
-      const proxyUrl = getProxyImageUrl(imageUrl);
+      const proxyUrl = getProxyImageUrl(activeCandidate.url);
       if (proxyUrl) {
         setSrcMode('proxy');
         setImgLoaded(false);
@@ -123,8 +181,17 @@ export function ItemTile({
     if (activeImageSrc) {
       markHotlinkFailed(activeImageSrc, undefined);
     }
-    if (imageUrl) {
-      markHotlinkFailed(imageUrl, cacheKey);
+    if (activeCandidate) {
+      markHotlinkFailed(
+        activeCandidate.url,
+        hasExplicitFields ? undefined : cacheKey
+      );
+    }
+    if (hasExplicitFields && explicitIndex + 1 < explicitCandidates.length) {
+      setExplicitIndex((idx) => idx + 1);
+      setSrcMode('auto');
+      setImgLoaded(false);
+      return;
     }
     setImgFailed(true);
     setImgLoaded(false);
@@ -171,7 +238,7 @@ export function ItemTile({
           ref={imgRef}
           src={activeImageSrc}
           alt={name}
-          loading="eager"
+          loading="lazy"
           decoding="async"
           fetchPriority={priority ? 'high' : 'auto'}
           referrerPolicy="no-referrer"

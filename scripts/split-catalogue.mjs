@@ -202,6 +202,19 @@ async function main() {
       const eans = Array.isArray(item.eans) && item.eans.length > 0 ? item.eans : undefined;
       const comboNote = item.combo?.note || undefined;
 
+      const image =
+        typeof item.image === 'string' && item.image.trim()
+          ? item.image.trim()
+          : undefined;
+      const imageWeb =
+        typeof item.image_web === 'string' && item.image_web.trim()
+          ? item.image_web.trim()
+          : undefined;
+      const imageUrl =
+        typeof item.image_url === 'string' && item.image_url.trim()
+          ? item.image_url.trim()
+          : undefined;
+
       const id = `${shop.key}-${idx}`;
       const indexEntry = {
         id,
@@ -212,6 +225,8 @@ async function main() {
         store: shop.key,
         category,
         ...(eans ? {eans} : {}),
+        ...(imageWeb ? {image_web: imageWeb} : {}),
+        ...(imageUrl ? {image_url: imageUrl} : {}),
         ...(multiBuy
           ? {
               multiBuy: {
@@ -227,7 +242,7 @@ async function main() {
         ...indexEntry,
         ...(multiBuy ? {multiBuy} : {}),
         ...(comboNote ? {comboNote} : {}),
-        ...(item.image ? {image: item.image} : {}),
+        ...(image ? {image} : {}),
         ...(item.url ? {url: item.url} : {}),
       };
 

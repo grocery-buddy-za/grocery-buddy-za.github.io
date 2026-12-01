@@ -846,6 +846,8 @@ export function PantryMealBuddyView({
                             name={match?.name || entry.item}
                             store={match?.store}
                             image={match?.image}
+                            imageWeb={match?.image_web}
+                            imageUrl={match?.image_url}
                             size="sm"
                           />
                           <div className="min-w-0">

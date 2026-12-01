@@ -761,6 +761,18 @@ function normalizeRawItem(entry: RawCatalogueItem | RawCatalogueTuple): RawCatal
         : undefined;
   return {
     ...entry,
+    image:
+      typeof entry.image === 'string' && entry.image.trim()
+        ? entry.image.trim()
+        : undefined,
+    image_web:
+      typeof entry.image_web === 'string' && entry.image_web.trim()
+        ? entry.image_web.trim()
+        : undefined,
+    image_url:
+      typeof entry.image_url === 'string' && entry.image_url.trim()
+        ? entry.image_url.trim()
+        : undefined,
     cardPrice,
   };
 }
@@ -1166,6 +1178,8 @@ export function indexCatalogue(
         eans: item.eans,
         url: item.url || shop.url,
         image: item.image,
+        image_web: item.image_web,
+        image_url: item.image_url,
       });
     });
   }
@@ -1243,6 +1257,8 @@ function hydrateCompactEntry(entry: CompactIndexEntry): IndexedProduct {
     eans: entry.eans,
     url: entry.url || shopInfo?.url || 'https://www.grocerybuddyza.co.za/',
     image: entry.image,
+    image_web: entry.image_web,
+    image_url: entry.image_url,
   };
 }
 
@@ -1284,6 +1300,8 @@ export function mergeCategoryChunk(
       aisleKey: rich.aisleKey || item.aisleKey,
       aisle: rich.aisle || item.aisle,
       image: rich.image || item.image,
+      image_web: rich.image_web || item.image_web,
+      image_url: rich.image_url || item.image_url,
       url: rich.url || item.url,
       multiBuy: rich.multiBuy ?? item.multiBuy,
       combo: rich.combo.isCombo ? rich.combo : item.combo,

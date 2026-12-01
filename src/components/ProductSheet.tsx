@@ -238,6 +238,8 @@ export function ProductSheet({
               category={product.category}
               store={product.store}
               image={product.image}
+              imageWeb={product.image_web}
+              imageUrl={product.image_url}
               size="xl"
               priority
               forceLoad={manualPhotoProductId === product.id}
@@ -479,6 +481,8 @@ export function ProductSheet({
                     category={rel.category}
                     store={rel.store}
                     image={rel.image}
+                    imageWeb={rel.image_web}
+                    imageUrl={rel.image_url}
                     size="xs"
                   />
                   <div className="min-w-0 flex-1">

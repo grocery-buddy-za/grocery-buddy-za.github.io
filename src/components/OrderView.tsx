@@ -508,6 +508,8 @@ export function OrderView({
                             category={item.category}
                             store={item.store}
                             image={item.image}
+                            imageWeb={item.image_web}
+                            imageUrl={item.image_url}
                             size="sm"
                           />
 

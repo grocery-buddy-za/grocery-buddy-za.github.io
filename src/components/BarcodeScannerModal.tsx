@@ -497,6 +497,8 @@ export function BarcodeScannerModal({
                 name={customName || 'Grocery item'}
                 store={result.matchedProduct?.store}
                 image={result.matchedProduct?.image}
+                imageWeb={result.matchedProduct?.image_web}
+                imageUrl={result.matchedProduct?.image_url}
                 size="sm"
                 priority
               />

@@ -173,12 +173,45 @@ export function isValidImageUrl(url?: string | null): url is string {
   return /^(https?:\/\/|\/)/i.test(trimmed);
 }
 
+export function isOwnHostedImageUrl(url?: string | null): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'grocery-buddy-za.github.io' ||
+      host === 'www.grocerybuddyza.co.za' ||
+      host === 'grocerybuddyza.co.za'
+    ) {
+      return true;
+    }
+    if (
+      typeof window !== 'undefined' &&
+      host === window.location.hostname.toLowerCase()
+    ) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+export function hasImageFailed(url?: string | null): boolean {
+  if (!url) return false;
+  return failedUrls.has(url.trim());
+}
+
 export function isImageBackendUnavailable(): boolean {
   return backendDisabled;
 }
 
 export function getProxyImageUrl(url: string): string | null {
   if (backendDisabled) return null;
+  if (isOwnHostedImageUrl(url)) return null;
   if (!/^https:\/\//i.test(url)) return null;
   try {
     const parsed = new URL(url);
@@ -190,11 +223,19 @@ export function getProxyImageUrl(url: string): string | null {
   }
 }
 
-export function getPreferredImageSrc(url: string): {
+export function getPreferredImageSrc(
+  url: string,
+  bypassProxy = false
+): {
   src: string;
   isProxied: boolean;
 } {
-  if (!backendDisabled && /^https:\/\//i.test(url)) {
+  if (
+    !bypassProxy &&
+    !isOwnHostedImageUrl(url) &&
+    !backendDisabled &&
+    /^https:\/\//i.test(url)
+  ) {
     try {
       const parsed = new URL(url);
       if (PROXY_FIRST_HOSTS.has(parsed.hostname)) {

@@ -72,6 +72,8 @@ export interface RawCatalogueItem {
   combo?: ComboRaw;
   multiBuy?: MultiBuyRule;
   image?: string;
+  image_web?: string;
+  image_url?: string;
   url?: string;
 }
 
@@ -110,6 +112,8 @@ export interface CompactIndexEntry {
   multiBuy?: MultiBuyRule | null;
   comboNote?: string;
   image?: string;
+  image_web?: string;
+  image_url?: string;
   url?: string;
 }
 
@@ -172,6 +176,8 @@ export interface IndexedProduct {
   eans?: string[];
   url: string;
   image?: string;
+  image_web?: string;
+  image_url?: string;
 }
 
 export interface ShopMeta {
