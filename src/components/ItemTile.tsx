@@ -2,8 +2,10 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import {matchItemTile, type TileDefinition} from '../data/tileLibrary';
 import {useInView} from '../hooks/useIntersectionObserver';
 import {
+  getPreferredImageSrc,
   getProxyImageUrl,
   markHotlinkFailed,
+  useDataSaverImages,
   useProductImage,
 } from '../lib/productImages';
 import type {CategoryKey, ShopKey} from '../types/grocery';
@@ -16,6 +18,7 @@ interface ItemTileProps {
   tileOverride?: TileDefinition;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'card';
   priority?: boolean;
+  forceLoad?: boolean;
   className?: string;
 }
 
@@ -36,6 +39,7 @@ export function ItemTile({
   tileOverride,
   size = 'md',
   priority = false,
+  forceLoad = false,
   className = '',
 }: ItemTileProps) {
   const {tile} = useMemo(() => {
@@ -43,8 +47,11 @@ export function ItemTile({
     return matchItemTile(name, category);
   }, [name, category, tileOverride]);
 
+  const dataSaverImages = useDataSaverImages();
+  const photosBlocked = dataSaverImages && !forceLoad;
+
   const [containerRef, inView] = useInView<HTMLDivElement>({
-    rootMargin: '250px',
+    rootMargin: '450px',
     disabled: priority,
   });
 
@@ -52,41 +59,63 @@ export function ItemTile({
     name,
     store,
     image,
-    Boolean(tileOverride) || !inView
+    Boolean(tileOverride) || !inView || photosBlocked,
+    priority
   );
 
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [imgLoaded, setImgLoaded] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
-  const [triedProxy, setTriedProxy] = useState(false);
+  const [srcMode, setSrcMode] = useState<'auto' | 'direct' | 'proxy'>('auto');
+
+  const preferred = useMemo(() => {
+    if (!imageUrl) return null;
+    return getPreferredImageSrc(imageUrl);
+  }, [imageUrl]);
 
   const activeImageSrc = useMemo(() => {
-    if (!imageUrl) return null;
-    if (triedProxy) {
-      return getProxyImageUrl(imageUrl);
-    }
-    return imageUrl;
-  }, [imageUrl, triedProxy]);
+    if (!imageUrl || !preferred) return null;
+    if (srcMode === 'proxy') return getProxyImageUrl(imageUrl);
+    if (srcMode === 'direct') return imageUrl;
+    return preferred.src;
+  }, [imageUrl, preferred, srcMode]);
 
   useEffect(() => {
     setImgFailed(false);
-    setTriedProxy(false);
+    setSrcMode('auto');
     const img = imgRef.current;
-    if (inView && imageUrl && img && img.complete && img.naturalWidth > 0) {
+    if (
+      !photosBlocked &&
+      inView &&
+      imageUrl &&
+      img &&
+      img.complete &&
+      img.naturalWidth > 0
+    ) {
       setImgLoaded(true);
     } else {
       setImgLoaded(false);
     }
-  }, [imageUrl, inView]);
+  }, [imageUrl, inView, photosBlocked]);
 
-  const showPhoto = inView && Boolean(activeImageSrc) && !imgFailed && !tileOverride;
+  const showPhoto =
+    !photosBlocked &&
+    inView &&
+    Boolean(activeImageSrc) &&
+    !imgFailed &&
+    !tileOverride;
   const isCard = size === 'card';
 
   const handleImageError = () => {
-    if (imageUrl && !triedProxy) {
+    if (imageUrl && srcMode === 'auto' && preferred) {
+      if (preferred.isProxied) {
+        setSrcMode('direct');
+        setImgLoaded(false);
+        return;
+      }
       const proxyUrl = getProxyImageUrl(imageUrl);
       if (proxyUrl) {
-        setTriedProxy(true);
+        setSrcMode('proxy');
         setImgLoaded(false);
         return;
       }
@@ -121,14 +150,14 @@ export function ItemTile({
         showPhoto && imgLoaded
           ? 'bg-white'
           : 'bg-[var(--tile-bg)] dark:bg-[var(--tile-dark-bg)]'
-      } transition-transform duration-150 ${SIZE_MAP[size]} ${className}`}
+      } transition-transform duration-150 motion-reduce:transition-none ${SIZE_MAP[size]} ${className}`}
     >
-      {inView && (
+      {(inView || priority) && (
         <svg
           viewBox="0 0 64 64"
           className={`${
             isCard ? 'h-20 w-20 sm:h-24 sm:w-24' : 'h-full w-full'
-          } overflow-visible transition-opacity duration-150 ${
+          } overflow-visible transition-opacity duration-150 motion-reduce:transition-none ${
             showPhoto && imgLoaded ? 'opacity-0' : 'opacity-100'
           }`}
           aria-hidden="true"
@@ -142,9 +171,9 @@ export function ItemTile({
           ref={imgRef}
           src={activeImageSrc}
           alt={name}
-          loading={priority ? 'eager' : 'lazy'}
+          loading="eager"
           decoding="async"
-          fetchPriority={priority ? 'high' : 'low'}
+          fetchPriority={priority ? 'high' : 'auto'}
           referrerPolicy="no-referrer"
           onLoad={(e) => {
             if (e.currentTarget.naturalWidth === 0) {
@@ -156,7 +185,7 @@ export function ItemTile({
           onError={handleImageError}
           className={`absolute inset-0 h-full w-full object-contain ${
             isCard ? 'p-2 sm:p-2.5' : 'p-1'
-          } transition-opacity duration-200 ${
+          } transition-opacity duration-150 motion-reduce:transition-none ${
             imgLoaded ? 'opacity-100' : 'opacity-0'
           }`}
         />

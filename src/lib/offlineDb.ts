@@ -182,7 +182,7 @@ export const DEFAULT_APP_STATE: PersistedAppState = {
 
 export const SEED_CATALOGUE: RawCataloguePayload = {
   v: 2,
-  updated: '2026-11-24',
+  updated: '2026-12-01',
   shops: {
     checkers: {
       validFrom: '2026-11-20',
@@ -196,14 +196,14 @@ export const SEED_CATALOGUE: RawCataloguePayload = {
       ],
     },
     pnp: {
-      validFrom: '2026-11-20',
-      validUntil: '2026-11-30',
+      validFrom: '2026-11-30',
+      validUntil: '2026-12-13',
       items: [
-        ['Sasko Brown Bread 700g', 16.99],
-        ['PnP Fresh Full Cream Milk 2L', 32.99],
-        ['PnP Large Eggs 18s', 54.99],
-        ['PnP Chicken Drumsticks & Thighs per kg', 59.99],
-        ['Rama Original Fat Spread 500g', 29.99],
+        ['PnP Hotdog Rolls 6 Pack', 17.99, 1, 18.99],
+        ['PnP UHT Full Cream Milk 6 x 1L', 97.99, 1, 99.99],
+        ['Rama 70% Fat Spread Original 500g', 27.99, 1, 36.99],
+        ['All Gold Tomato Sauce 700ml', 34.99, 1, 41.99],
+        ['PnP All Purpose Potatoes 2kg', 150, 5, 224.95],
       ],
     },
     shoprite: {
@@ -229,14 +229,14 @@ export const SEED_CATALOGUE: RawCataloguePayload = {
       ],
     },
     makro: {
-      validFrom: '2026-11-29',
-      validUntil: '2026-12-06',
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-15',
       items: [
-        ['M Full Cream Milk - UHT Process Long Life 6 x 1 L', 87.95, 1, 104.95],
-        ['Excella Cooking Sunflower Oil 2 L', 72.95],
-        ["Kellogg's Corn Flakes Pouch 1.2 kg", 69.95, 1, 95.95],
-        ['All Gold Tomato Sauce 700 ml', 31.95, 1, 41.95],
-        ['Nestle Nespray Forti Grow Milk Substitutes Powder 850 g', 119.95, 1, 144.95],
+        ['All Gold Smooth Apricot 900 g', 37.95, 1, 47.95],
+        ['M Dish Washing Liquid Lemon, 1.5 L', 45.95, 1, 60.95],
+        ['Clover Tropika Orange Flavoured Diary Fruit Mix 6 x 200 ml', 33.33, 1, 35.95],
+        ['Rhodes Baked Beans In Tomato Sauce 400 g', 14.95],
+        ['Bokomo Corn Flakes Box 1 kg', 54.95],
       ],
     },
   },

@@ -4,6 +4,7 @@ import {
   BellRing,
   Check,
   ExternalLink,
+  Image as ImageIcon,
   PackagePlus,
   Plus,
   TrendingDown,
@@ -31,6 +32,7 @@ import {
   getRelatedProducts,
   getSingleUnitPrice,
 } from '../lib/matcher';
+import {useDataSaverImages} from '../lib/productImages';
 import type {
   IndexedProduct,
   LoyaltyCardKey,
@@ -73,11 +75,16 @@ export function ProductSheet({
 }: ProductSheetProps) {
   const sheetScrollRef = useRef<HTMLDivElement | null>(null);
   const expectedNextIdRef = useRef<string | null>(null);
+  const dataSaverImages = useDataSaverImages();
+  const [manualPhotoProductId, setManualPhotoProductId] = useState<string | null>(
+    null
+  );
   const [navHistory, setNavHistory] = useState<Array<{id: string; name: string}>>(
     []
   );
 
   useEffect(() => {
+    setManualPhotoProductId(null);
     if (!product) {
       expectedNextIdRef.current = null;
       setNavHistory([]);
@@ -225,14 +232,27 @@ export function ProductSheet({
         </div>
 
         <div className="mt-3 flex items-start gap-4">
-          <ItemTile
-            name={product.name}
-            category={product.category}
-            store={product.store}
-            image={product.image}
-            size="xl"
-            priority
-          />
+          <div className="flex flex-col items-center gap-1.5 shrink-0">
+            <ItemTile
+              name={product.name}
+              category={product.category}
+              store={product.store}
+              image={product.image}
+              size="xl"
+              priority
+              forceLoad={manualPhotoProductId === product.id}
+            />
+            {dataSaverImages && manualPhotoProductId !== product.id && (
+              <button
+                type="button"
+                onClick={() => setManualPhotoProductId(product.id)}
+                className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors whitespace-nowrap"
+              >
+                <ImageIcon className="h-3 w-3" aria-hidden="true" />
+                <span>Load photo</span>
+              </button>
+            )}
+          </div>
           <div className="min-w-0 flex-1">
             <h2
               id="product-sheet-title"

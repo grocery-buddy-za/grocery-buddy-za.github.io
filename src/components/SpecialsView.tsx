@@ -105,12 +105,12 @@ export const CATALOGUES: StoreCatalogueCard[] = [
   {
     storeKey: 'makro',
     store: 'Makro',
-    title: 'Makro catalogue',
-    validLabel: '23 – 30 Nov 2026',
+    title: 'From Start to Festive',
+    validLabel: '1 – 15 Dec 2026',
     url: 'https://www.makro.co.za',
     color: '#004B93',
     image: '/catalogue-makro.jpg',
-    expiresOn: '2026-11-30',
+    expiresOn: '2026-12-15',
   },
 ];
 
@@ -1151,6 +1151,7 @@ export function SpecialsView({
                         store={activeOffer.store}
                         image={activeOffer.image}
                         size="card"
+                        priority={cardIdx < 3}
                         className="group-hover:scale-[1.02]"
                       />
                     )}
@@ -1416,7 +1417,7 @@ export function SpecialsView({
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {visibleProducts.map((item) => {
+          {visibleProducts.map((item, itemIdx) => {
             const qty = order[item.id] || 0;
             const inOrder = qty > 0;
             const watched = isProductWatched(item);
@@ -1446,6 +1447,7 @@ export function SpecialsView({
                       store={item.store}
                       image={item.image}
                       size="card"
+                      priority={itemIdx < 8}
                       className="group-hover:scale-[1.01]"
                     />
                     <div className="mt-2.5 flex items-center justify-between gap-1.5">

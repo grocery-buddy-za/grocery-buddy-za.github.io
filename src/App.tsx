@@ -80,6 +80,11 @@ import {
   writeCachedCategoryChunk,
   writeCachedSplitIndex,
 } from './lib/offlineDb';
+import {
+  preloadProductImagesManifest,
+  setDataSaverImages,
+  useDataSaverImages,
+} from './lib/productImages';
 import type {
   AppView,
   CatalogueCategoryChunkPayload,
@@ -282,12 +287,17 @@ export default function App() {
   }, []);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadedChunksRef = useRef<Set<CategoryKey>>(new Set());
+  const dataSaverImages = useDataSaverImages();
   const viewRef = useRef<AppView>(view);
   viewRef.current = view;
   const openProductIdRef = useRef<string | null>(openProductId);
   openProductIdRef.current = openProductId;
   const familySyncOpenRef = useRef<boolean>(familySyncOpen);
   familySyncOpenRef.current = familySyncOpen;
+
+  useEffect(() => {
+    void preloadProductImagesManifest();
+  }, []);
 
   useEffect(() => {
     if (splashDone) return;
@@ -2168,6 +2178,16 @@ export default function App() {
         onThemeChange={(nextTheme) =>
           updateState((prev) => ({...prev, theme: nextTheme}))
         }
+        dataSaverImages={dataSaverImages}
+        onToggleDataSaverImages={() => {
+          const next = !dataSaverImages;
+          setDataSaverImages(next);
+          notify(
+            next
+              ? 'Data saver on — showing illustrated tiles to save data'
+              : 'Data saver off — loading product photos'
+          );
+        }}
         onOpenReportBug={() => setFeedbackExpanded(true)}
         onOpenFamilySync={handleOpenFamilySync}
         onOpenWelcome={() => setWelcomeOpen(true)}

@@ -17,7 +17,7 @@ export function LazyImage({
   alt,
   className = '',
   containerClassName = '',
-  rootMargin = '250px',
+  rootMargin = '400px',
   priority = false,
   referrerPolicy = 'no-referrer',
   onError,
@@ -53,9 +53,9 @@ export function LazyImage({
           ref={imgRef}
           src={src}
           alt={alt}
-          loading={priority ? 'eager' : 'lazy'}
+          loading="eager"
           decoding="async"
-          fetchPriority={priority ? 'high' : 'low'}
+          fetchPriority={priority ? 'high' : 'auto'}
           referrerPolicy={referrerPolicy}
           onLoad={(e) => {
             if (e.currentTarget.naturalWidth === 0) {
@@ -65,7 +65,7 @@ export function LazyImage({
             }
           }}
           onError={onError}
-          className={`${className} transition-opacity duration-200 ${
+          className={`${className} transition-opacity duration-150 motion-reduce:transition-none ${
             loaded ? 'opacity-100' : 'opacity-0'
           }`}
         />

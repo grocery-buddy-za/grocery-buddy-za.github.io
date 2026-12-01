@@ -29,6 +29,7 @@ export default defineConfig(() => {
           'catalogue-makro.jpg',
           'store-makro.svg',
           'catalogue-index.json',
+          'product-images.json',
           'privacy.html',
           'delete-account.html',
         ],
@@ -118,6 +119,48 @@ export default defineConfig(() => {
                 networkTimeoutSeconds: 4,
                 expiration: {
                   maxEntries: 32,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/product-images\.json$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'product-images-manifest-cache',
+                expiration: {
+                  maxEntries: 4,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/api\/image-proxy/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'image-proxy-cache',
+                expiration: {
+                  maxEntries: 500,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/(?:cdn-prd-02\.pnp\.co\.za|media\.takealot\.com|images\.openfoodfacts\.org)\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'product-cdn-images-cache',
+                expiration: {
+                  maxEntries: 500,
                   maxAgeSeconds: 60 * 60 * 24 * 7,
                 },
                 cacheableResponse: {

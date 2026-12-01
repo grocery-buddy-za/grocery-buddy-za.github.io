@@ -214,9 +214,11 @@ interface CachedHotlinkEntry {
 }
 
 const HOTLINK_CACHE = new Map<string, CachedHotlinkEntry>();
+const BRAND_HOTLINK_CACHE = new Map<string, CachedHotlinkEntry>();
 const HOTLINK_INFLIGHT = new Map<string, Promise<string | null>>();
 const HOTLINK_STORE_BLOCKED_UNTIL: Partial<Record<HotlinkStore | 'promofomo' | 'makro_web', number>> = {};
 const HOTLINK_HIT_TTL_MS = 1000 * 60 * 60 * 24;
+const HOTLINK_MANIFEST_TTL_MS = 1000 * 60 * 60 * 24 * 7;
 const HOTLINK_MISS_TTL_MS = 1000 * 60 * 30;
 const HOTLINK_BLOCK_COOLDOWN_MS = 1000 * 60 * 10;
 const HOTLINK_CACHE_MAX = 15000;
@@ -247,6 +249,33 @@ const ALLOWED_IMAGE_PROXY_HOSTS = new Set([
 async function ensureHotlinkCacheLoaded() {
   if (hotlinkCacheLoaded) return;
   hotlinkCacheLoaded = true;
+  const manifestExpiresAt = Date.now() + HOTLINK_MANIFEST_TTL_MS;
+  try {
+    const manifestRaw = await fs.readFile(
+      path.join(__dirname, 'public', 'product-images.json'),
+      'utf8'
+    );
+    const manifest = JSON.parse(manifestRaw) as {
+      exact?: Record<string, string>;
+      brand?: Record<string, string>;
+    };
+    if (manifest.brand) {
+      for (const [bk, url] of Object.entries(manifest.brand)) {
+        if (typeof url === 'string' && /^https:\/\//i.test(url)) {
+          BRAND_HOTLINK_CACHE.set(bk, {url, expiresAt: manifestExpiresAt});
+        }
+      }
+    }
+    if (manifest.exact) {
+      for (const [k, url] of Object.entries(manifest.exact)) {
+        if (typeof url === 'string' && /^https:\/\//i.test(url)) {
+          HOTLINK_CACHE.set(k, {url, expiresAt: manifestExpiresAt});
+        }
+      }
+    }
+  } catch {
+    // Manifest optional
+  }
   try {
     const raw = await fs.readFile(HOTLINK_CACHE_DISK_PATH, 'utf8');
     const parsed = JSON.parse(raw) as Record<string, CachedHotlinkEntry>;
@@ -254,6 +283,16 @@ async function ensureHotlinkCacheLoaded() {
     for (const [k, v] of Object.entries(parsed)) {
       if (v && typeof v.expiresAt === 'number' && v.expiresAt > now) {
         HOTLINK_CACHE.set(k, v);
+        const colonIdx = k.indexOf(':');
+        if (v.url && colonIdx > -1) {
+          const itemName = k.slice(colonIdx + 1);
+          if (!isPrivateStoreBrandName(itemName)) {
+            const bk = makeHotlinkBrandKey(itemName);
+            if (bk && !BRAND_HOTLINK_CACHE.has(bk)) {
+              BRAND_HOTLINK_CACHE.set(bk, v);
+            }
+          }
+        }
       }
     }
   } catch {
@@ -422,6 +461,47 @@ function cleanHotlinkSearchTerm(raw: string, compact = false, stripStorePrefix =
   return cleaned.slice(0, 68).trim();
 }
 
+function makeHotlinkBrandKey(name: string): string {
+  return cleanHotlinkSearchTerm(name, false, true)
+    .toLowerCase()
+    .replace(/[^\w\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function firstValidHotlink(
+  tasks: Array<Promise<string | null>>
+): Promise<string | null> {
+  if (tasks.length === 0) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let remaining = tasks.length;
+    let settled = false;
+    for (const p of tasks) {
+      p.then(
+        (url) => {
+          if (!settled && url) {
+            settled = true;
+            resolve(url);
+            return;
+          }
+          remaining--;
+          if (!settled && remaining <= 0) {
+            settled = true;
+            resolve(null);
+          }
+        },
+        () => {
+          remaining--;
+          if (!settled && remaining <= 0) {
+            settled = true;
+            resolve(null);
+          }
+        }
+      );
+    }
+  });
+}
+
 function tokenizeHotlinkName(s: string): string[] {
   return cleanHotlinkSearchTerm(s)
     .toLowerCase()
@@ -515,120 +595,101 @@ function isStrictHotlinkMatch(
 
 async function queryPnpHotlink(
   productName: string,
-  targetStore: HotlinkStore
+  targetStore: HotlinkStore,
+  compactMode = false
 ): Promise<string | null> {
-  const attempts = [
-    cleanHotlinkSearchTerm(productName, false, targetStore !== 'pnp'),
-    cleanHotlinkSearchTerm(productName, true, targetStore !== 'pnp'),
-  ].filter((t, i, arr) => t.length >= 3 && arr.indexOf(t) === i);
-
-  for (const term of attempts) {
-    try {
-      const apiUrl = `https://www.pnp.co.za/pnphybris/v2/pnp-spa/products/suggestions?term=${encodeURIComponent(
-        term
-      )}&max=6&storeCode=WC21&fields=FULL`;
-      const res = await fetch(apiUrl, {
-        headers: {
-          Accept: 'application/json',
-          'User-Agent': 'GroceryBuddyZA/1.0',
-        },
-        signal: AbortSignal.timeout(2200),
-      });
-      if (!res.ok) continue;
-      const data = (await res.json()) as {
-        products?: Array<{
-          name?: string;
-          images?: Array<{url?: string; format?: string}>;
-        }>;
-      };
-      const candidates = data.products || [];
-      const match = candidates.find(
-        (p) =>
-          p?.name &&
-          p?.images?.[0]?.url &&
-          /^https:\/\//i.test(p.images[0].url) &&
-          isStrictHotlinkMatch(productName, p.name, targetStore, 'pnp')
-      );
-      if (match?.images?.[0]?.url) {
-        return match.images[0].url;
-      }
-    } catch {
-      // Timeout or transient network failure — fall through gracefully
-    }
+  const term = cleanHotlinkSearchTerm(productName, compactMode, targetStore !== 'pnp');
+  if (term.length < 3) return null;
+  try {
+    const apiUrl = `https://www.pnp.co.za/pnphybris/v2/pnp-spa/products/suggestions?term=${encodeURIComponent(
+      term
+    )}&max=6&storeCode=WC21&fields=FULL`;
+    const res = await fetch(apiUrl, {
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'GroceryBuddyZA/1.0',
+      },
+      signal: AbortSignal.timeout(1600),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      products?: Array<{
+        name?: string;
+        images?: Array<{url?: string; format?: string}>;
+      }>;
+    };
+    const candidates = data.products || [];
+    const match = candidates.find(
+      (p) =>
+        p?.name &&
+        p?.images?.[0]?.url &&
+        /^https:\/\//i.test(p.images[0].url) &&
+        isStrictHotlinkMatch(productName, p.name, targetStore, 'pnp')
+    );
+    return match?.images?.[0]?.url || null;
+  } catch {
+    return null;
   }
-  return null;
 }
 
 async function queryPromoFomoHotlink(
   productName: string,
-  targetStore: HotlinkStore
+  targetStore: HotlinkStore,
+  compactMode = false
 ): Promise<string | null> {
   const blockedUntil = HOTLINK_STORE_BLOCKED_UNTIL.promofomo || 0;
   if (Date.now() < blockedUntil) return null;
 
-  const noSizeCore = cleanHotlinkSearchTerm(productName, true, true)
-    .replace(/\b\d+(?:[.,]\d+)?(?:g|kg|ml|l|ℓ|pk|s)?\b/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const term = compactMode
+    ? cleanHotlinkSearchTerm(productName, true, true)
+    : cleanHotlinkSearchTerm(productName, false, true);
+  if (term.length < 3) return null;
 
-  const attempts = [
-    cleanHotlinkSearchTerm(productName, false, true),
-    cleanHotlinkSearchTerm(productName, true, true),
-    noSizeCore,
-    cleanHotlinkSearchTerm(productName, false, false),
-  ].filter((t, i, arr) => t.length >= 3 && arr.indexOf(t) === i);
-
-  for (const term of attempts.slice(0, 3)) {
-    try {
-      const res = await fetch('https://promofomo.co.za/search', {
-        method: 'POST',
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-          'Content-Type': 'application/x-www-form-urlencoded',
-          Referer: 'https://promofomo.co.za/',
-        },
-        body: `search=${encodeURIComponent(term)}`,
-        signal: AbortSignal.timeout(2800),
-      });
-      if (res.status === 403 || res.status === 429) {
-        HOTLINK_STORE_BLOCKED_UNTIL.promofomo = Date.now() + HOTLINK_BLOCK_COOLDOWN_MS;
-        return null;
-      }
-      if (!res.ok) continue;
-      const html = await res.text();
-      const cards = [
-        ...html.matchAll(
-          /<a\s+href="\/product\/([^"]+)"\s+title="([^"]+)"[^>]*>\s*<img\s+src="([^"]+)"/gi
-        ),
-      ]
-        .filter((m) => !/no[-_]?image[-_]?available|placeholder/i.test(m[3]))
-        .map((m) => ({
-          cardStore: m[1].split('/')[0].toLowerCase(),
-          title: m[2].replace(/\s*\(\d+\)\s*$/, '').trim(),
-          img: m[3].startsWith('http')
-            ? m[3].replace('/thumbs/', '/')
-            : `https://promofomo.co.za${m[3].replace('/thumbs/', '/')}`,
-        }));
-
-      // Prefer same-store cards first, then cross-store national brand matches
-      const sorted = [...cards].sort((a, b) => {
-        const aSame = a.cardStore === targetStore ? 1 : 0;
-        const bSame = b.cardStore === targetStore ? 1 : 0;
-        return bSame - aSame;
-      });
-
-      const match = sorted.find((c) =>
-        isStrictHotlinkMatch(productName, c.title, targetStore, c.cardStore)
-      );
-      if (match) {
-        return match.img;
-      }
-    } catch {
-      // Transient failure — ignore cleanly
+  try {
+    const res = await fetch('https://promofomo.co.za/search', {
+      method: 'POST',
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Referer: 'https://promofomo.co.za/',
+      },
+      body: `search=${encodeURIComponent(term)}`,
+      signal: AbortSignal.timeout(1800),
+    });
+    if (res.status === 403 || res.status === 429) {
+      HOTLINK_STORE_BLOCKED_UNTIL.promofomo = Date.now() + HOTLINK_BLOCK_COOLDOWN_MS;
+      return null;
     }
+    if (!res.ok) return null;
+    const html = await res.text();
+    const cards = [
+      ...html.matchAll(
+        /<a\s+href="\/product\/([^"]+)"\s+title="([^"]+)"[^>]*>\s*<img\s+src="([^"]+)"/gi
+      ),
+    ]
+      .filter((m) => !/no[-_]?image[-_]?available|placeholder/i.test(m[3]))
+      .map((m) => ({
+        cardStore: m[1].split('/')[0].toLowerCase(),
+        title: m[2].replace(/\s*\(\d+\)\s*$/, '').trim(),
+        img: m[3].startsWith('http')
+          ? m[3].replace('/thumbs/', '/')
+          : `https://promofomo.co.za${m[3].replace('/thumbs/', '/')}`,
+      }));
+
+    const sorted = [...cards].sort((a, b) => {
+      const aSame = a.cardStore === targetStore ? 1 : 0;
+      const bSame = b.cardStore === targetStore ? 1 : 0;
+      return bSame - aSame;
+    });
+
+    const match = sorted.find((c) =>
+      isStrictHotlinkMatch(productName, c.title, targetStore, c.cardStore)
+    );
+    return match ? match.img : null;
+  } catch {
+    return null;
   }
-  return null;
 }
 
 async function queryMakroHotlink(
@@ -638,61 +699,54 @@ async function queryMakroHotlink(
   const blockedUntil = HOTLINK_STORE_BLOCKED_UNTIL.makro_web || 0;
   if (Date.now() < blockedUntil) return null;
 
-  const attempts = [
-    cleanHotlinkSearchTerm(productName, false, true),
-    cleanHotlinkSearchTerm(productName, true, true),
-  ].filter((t, i, arr) => t.length >= 3 && arr.indexOf(t) === i);
+  const term = cleanHotlinkSearchTerm(productName, false, true);
+  if (term.length < 3) return null;
 
-  for (const term of attempts.slice(0, 2)) {
-    try {
-      const res = await fetch(
-        `https://www.makro.co.za/search?q=${encodeURIComponent(term)}`,
-        {
-          headers: {
-            'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-            Accept: 'text/html',
-          },
-          signal: AbortSignal.timeout(2800),
-        }
-      );
-      if (res.status === 403 || res.status === 429) {
-        HOTLINK_STORE_BLOCKED_UNTIL.makro_web = Date.now() + HOTLINK_BLOCK_COOLDOWN_MS;
-        return null;
+  try {
+    const res = await fetch(
+      `https://www.makro.co.za/search?q=${encodeURIComponent(term)}`,
+      {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          Accept: 'text/html',
+        },
+        signal: AbortSignal.timeout(1800),
       }
-      if (!res.ok) continue;
-      const html = await res.text();
-      if (/are you a human\?|captcha/i.test(html)) {
-        HOTLINK_STORE_BLOCKED_UNTIL.makro_web = Date.now() + HOTLINK_BLOCK_COOLDOWN_MS;
-        return null;
-      }
-      const pairs = [
-        ...html.matchAll(
-          /<img[^>]+alt="([^"]{4,140})"[^>]+src="(https:\/\/(?:www\.makro\.co\.za\/asset\/rukmini|rukmini\d+\.flixcart\.com)\/[^"]+)"/gi
-        ),
-      ]
-        .filter(
-          (m) =>
-            !m[2].includes('favicon') &&
-            !m[2].includes('cart.png') &&
-            !m[2].includes('d2r_truck')
-        )
-        .map((m) => ({
-          title: m[1].replace(/&amp;/g, '&').trim(),
-          img: m[2].replace(/&amp;/g, '&'),
-        }));
-
-      const match = pairs.find((p) =>
-        isStrictHotlinkMatch(productName, p.title, targetStore, 'makro')
-      );
-      if (match) {
-        return match.img;
-      }
-    } catch {
-      // Transient failure — ignore cleanly
+    );
+    if (res.status === 403 || res.status === 429) {
+      HOTLINK_STORE_BLOCKED_UNTIL.makro_web = Date.now() + HOTLINK_BLOCK_COOLDOWN_MS;
+      return null;
     }
+    if (!res.ok) return null;
+    const html = await res.text();
+    if (/are you a human\?|captcha/i.test(html)) {
+      HOTLINK_STORE_BLOCKED_UNTIL.makro_web = Date.now() + HOTLINK_BLOCK_COOLDOWN_MS;
+      return null;
+    }
+    const pairs = [
+      ...html.matchAll(
+        /<img[^>]+alt="([^"]{4,140})"[^>]+src="(https:\/\/(?:www\.makro\.co\.za\/asset\/rukmini|rukmini\d+\.flixcart\.com)\/[^"]+)"/gi
+      ),
+    ]
+      .filter(
+        (m) =>
+          !m[2].includes('favicon') &&
+          !m[2].includes('cart.png') &&
+          !m[2].includes('d2r_truck')
+      )
+      .map((m) => ({
+        title: m[1].replace(/&amp;/g, '&').trim(),
+        img: m[2].replace(/&amp;/g, '&'),
+      }));
+
+    const match = pairs.find((p) =>
+      isStrictHotlinkMatch(productName, p.title, targetStore, 'makro')
+    );
+    return match ? match.img : null;
+  } catch {
+    return null;
   }
-  return null;
 }
 
 async function queryOpenFoodFactsHotlink(
@@ -709,7 +763,7 @@ async function queryOpenFoodFactsHotlink(
           Accept: 'application/json',
           'User-Agent': 'GroceryBuddyZA/1.0',
         },
-        signal: AbortSignal.timeout(2400),
+        signal: AbortSignal.timeout(1800),
       }
     );
     if (!res.ok) return null;
@@ -759,7 +813,7 @@ async function tryRetailerEndpointIfUnblocked(
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
           Accept: 'text/html,application/json',
         },
-        signal: AbortSignal.timeout(2200),
+        signal: AbortSignal.timeout(1600),
       }
     );
     if (res.status === 403 || res.status === 429) {
@@ -782,52 +836,47 @@ async function queryTakealotHotlink(
   productName: string,
   targetStore: HotlinkStore
 ): Promise<string | null> {
-  const attempts = [
-    cleanHotlinkSearchTerm(productName, false, true),
-    cleanHotlinkSearchTerm(productName, true, true),
-  ].filter((t, i, arr) => t.length >= 3 && arr.indexOf(t) === i);
-
-  for (const term of attempts) {
-    try {
-      const apiUrl = `https://api.takealot.com/rest/v-1-11-0/searches/products,filters?qsearch=${encodeURIComponent(
-        term
-      )}`;
-      const res = await fetch(apiUrl, {
-        headers: {
-          Accept: 'application/json',
-          'User-Agent': 'GroceryBuddyZA/1.0',
-        },
-        signal: AbortSignal.timeout(2200),
-      });
-      if (!res.ok) continue;
-      const data = (await res.json()) as {
-        sections?: {
-          products?: {
-            results?: Array<{
-              product_views?: {
-                core?: {title?: string};
-                gallery?: {images?: string[]};
-              };
-            }>;
-          };
+  const term = cleanHotlinkSearchTerm(productName, false, true);
+  if (term.length < 3) return null;
+  try {
+    const apiUrl = `https://api.takealot.com/rest/v-1-11-0/searches/products,filters?qsearch=${encodeURIComponent(
+      term
+    )}`;
+    const res = await fetch(apiUrl, {
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'GroceryBuddyZA/1.0',
+      },
+      signal: AbortSignal.timeout(1600),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      sections?: {
+        products?: {
+          results?: Array<{
+            product_views?: {
+              core?: {title?: string};
+              gallery?: {images?: string[]};
+            };
+          }>;
         };
       };
-      const results = data.sections?.products?.results || [];
-      for (const entry of results.slice(0, 8)) {
-        const title = entry.product_views?.core?.title;
-        const rawImg = entry.product_views?.gallery?.images?.[0];
-        if (!title || !rawImg) continue;
-        const finalImg = rawImg.replace(/\{size\}/g, 'fb');
-        if (
-          /^https:\/\/media\.takealot\.com\//i.test(finalImg) &&
-          isStrictHotlinkMatch(productName, title, targetStore)
-        ) {
-          return finalImg;
-        }
+    };
+    const results = data.sections?.products?.results || [];
+    for (const entry of results.slice(0, 8)) {
+      const title = entry.product_views?.core?.title;
+      const rawImg = entry.product_views?.gallery?.images?.[0];
+      if (!title || !rawImg) continue;
+      const finalImg = rawImg.replace(/\{size\}/g, 'fb');
+      if (
+        /^https:\/\/media\.takealot\.com\//i.test(finalImg) &&
+        isStrictHotlinkMatch(productName, title, targetStore)
+      ) {
+        return finalImg;
       }
-    } catch {
-      // Timeout or transient failure — ignore cleanly
     }
+  } catch {
+    // Timeout or transient failure — ignore cleanly
   }
   return null;
 }
@@ -844,6 +893,19 @@ async function resolveStoreProductHotlink(
     return cached.url;
   }
 
+  const privateBrand = isPrivateStoreBrandName(name);
+  const brandKey = !privateBrand ? makeHotlinkBrandKey(name) : '';
+  if (brandKey) {
+    const brandCached = BRAND_HOTLINK_CACHE.get(brandKey);
+    if (brandCached && brandCached.expiresAt > now && brandCached.url) {
+      HOTLINK_CACHE.set(key, {
+        url: brandCached.url,
+        expiresAt: now + HOTLINK_HIT_TTL_MS,
+      });
+      return brandCached.url;
+    }
+  }
+
   const inflight = HOTLINK_INFLIGHT.get(key);
   if (inflight) {
     return inflight;
@@ -854,76 +916,50 @@ async function resolveStoreProductHotlink(
 
     // Skip multi-item "+" combos so they render clean category placeholders
     if (!/\s\+\s/.test(name)) {
-      const privateBrand = isPrivateStoreBrandName(name);
+      const primaryTasks: Array<Promise<string | null>> = [];
+
       if (store === 'pnp') {
-        resolvedUrl = await queryPnpHotlink(name, 'pnp');
-        if (!resolvedUrl) {
-          resolvedUrl = await queryPromoFomoHotlink(name, 'pnp');
-        }
-        if (!resolvedUrl && !privateBrand) {
-          const [tkUrl, offUrl] = await Promise.all([
-            queryTakealotHotlink(name, 'pnp'),
-            queryOpenFoodFactsHotlink(name, 'pnp'),
-          ]);
-          resolvedUrl = tkUrl || offUrl;
+        primaryTasks.push(queryPnpHotlink(name, 'pnp', false));
+        primaryTasks.push(queryPromoFomoHotlink(name, 'pnp', false));
+        if (!privateBrand) {
+          primaryTasks.push(queryTakealotHotlink(name, 'pnp'));
         }
       } else if (store === 'makro') {
-        if (privateBrand) {
-          const [makroUrl, promoUrl] = await Promise.all([
-            queryMakroHotlink(name, 'makro'),
-            queryPromoFomoHotlink(name, 'makro'),
-          ]);
-          resolvedUrl = makroUrl || promoUrl;
-        } else {
-          const [makroUrl, promoUrl, pnpUrl, tkUrl] = await Promise.all([
-            queryMakroHotlink(name, 'makro'),
-            queryPromoFomoHotlink(name, 'makro'),
-            queryPnpHotlink(name, 'makro'),
-            queryTakealotHotlink(name, 'makro'),
-          ]);
-          resolvedUrl =
-            makroUrl ||
-            promoUrl ||
-            pnpUrl ||
-            tkUrl ||
-            (await queryOpenFoodFactsHotlink(name, 'makro'));
+        primaryTasks.push(queryMakroHotlink(name, 'makro'));
+        primaryTasks.push(queryPromoFomoHotlink(name, 'makro', false));
+        if (!privateBrand) {
+          primaryTasks.push(queryPnpHotlink(name, 'makro', false));
+          primaryTasks.push(queryTakealotHotlink(name, 'makro'));
         }
       } else if (store === 'checkers' || store === 'shoprite') {
-        if (privateBrand) {
-          const [promoUrl, retailerUrl] = await Promise.all([
-            queryPromoFomoHotlink(name, store),
-            tryRetailerEndpointIfUnblocked(store, name),
-          ]);
-          resolvedUrl = promoUrl || retailerUrl;
-        } else {
-          const [pnpUrl, promoUrl, tkUrl, retailerUrl] = await Promise.all([
-            queryPnpHotlink(name, store),
-            queryPromoFomoHotlink(name, store),
-            queryTakealotHotlink(name, store),
-            tryRetailerEndpointIfUnblocked(store, name),
-          ]);
-          resolvedUrl =
-            retailerUrl ||
-            pnpUrl ||
-            promoUrl ||
-            tkUrl ||
-            (await queryOpenFoodFactsHotlink(name, store));
+        primaryTasks.push(queryPromoFomoHotlink(name, store, false));
+        primaryTasks.push(tryRetailerEndpointIfUnblocked(store, name));
+        if (!privateBrand) {
+          primaryTasks.push(queryPnpHotlink(name, store, false));
+          primaryTasks.push(queryTakealotHotlink(name, store));
         }
       } else if (store === 'woolworths') {
-        if (privateBrand) {
-          resolvedUrl = await queryPromoFomoHotlink(name, 'woolworths');
-        } else {
-          const [promoUrl, pnpUrl, tkUrl] = await Promise.all([
-            queryPromoFomoHotlink(name, 'woolworths'),
-            queryPnpHotlink(name, 'woolworths'),
-            queryTakealotHotlink(name, 'woolworths'),
-          ]);
-          resolvedUrl =
-            promoUrl ||
-            pnpUrl ||
-            tkUrl ||
-            (await queryOpenFoodFactsHotlink(name, 'woolworths'));
+        primaryTasks.push(queryPromoFomoHotlink(name, 'woolworths', false));
+        if (!privateBrand) {
+          primaryTasks.push(queryPnpHotlink(name, 'woolworths', false));
+          primaryTasks.push(queryTakealotHotlink(name, 'woolworths'));
         }
+      }
+
+      resolvedUrl = await firstValidHotlink(primaryTasks);
+
+      // Compact fallback tier only if all parallel primary providers missed
+      if (!resolvedUrl) {
+        const fallbackTasks: Array<Promise<string | null>> = [
+          queryPromoFomoHotlink(name, store, true),
+        ];
+        if (store === 'pnp' || !privateBrand) {
+          fallbackTasks.push(queryPnpHotlink(name, store, true));
+        }
+        if (!privateBrand) {
+          fallbackTasks.push(queryOpenFoodFactsHotlink(name, store));
+        }
+        resolvedUrl = await firstValidHotlink(fallbackTasks);
       }
     }
 
@@ -931,10 +967,15 @@ async function resolveStoreProductHotlink(
       const firstKey = HOTLINK_CACHE.keys().next().value;
       if (firstKey) HOTLINK_CACHE.delete(firstKey);
     }
+    const expiresAt =
+      Date.now() + (resolvedUrl ? HOTLINK_HIT_TTL_MS : HOTLINK_MISS_TTL_MS);
     HOTLINK_CACHE.set(key, {
       url: resolvedUrl,
-      expiresAt: Date.now() + (resolvedUrl ? HOTLINK_HIT_TTL_MS : HOTLINK_MISS_TTL_MS),
+      expiresAt,
     });
+    if (resolvedUrl && brandKey) {
+      BRAND_HOTLINK_CACHE.set(brandKey, {url: resolvedUrl, expiresAt});
+    }
     scheduleHotlinkDiskFlush();
     return resolvedUrl;
   })();
@@ -2179,8 +2220,8 @@ async function startServer() {
   app.use(express.json({limit: '100kb'}));
 
   app.use('/api/feedback', rateLimit(5, 60_000));
-  app.use('/api/product-images', rateLimit(120, 60_000));
-  app.use('/api/image-proxy', rateLimit(240, 60_000));
+  app.use(['/api/product-images', '/api/product-images-stream'], rateLimit(160, 60_000));
+  app.use('/api/image-proxy', rateLimit(360, 60_000));
   app.use('/api/store-catalogues', rateLimit(30, 60_000));
   app.use('/api/nearby-stores', rateLimit(30, 60_000));
 
@@ -2302,7 +2343,7 @@ async function startServer() {
       );
 
     const results: Record<string, string | null> = {};
-    const CONCURRENCY = 10;
+    const CONCURRENCY = 12;
     for (let i = 0; i < items.length; i += CONCURRENCY) {
       const slice = items.slice(i, i + CONCURRENCY);
       await Promise.all(
@@ -2315,6 +2356,58 @@ async function startServer() {
     }
 
     return res.json({images: results});
+  });
+
+  app.post('/api/product-images-stream', async (req, res) => {
+    const rawItems: unknown[] = Array.isArray(req.body?.items)
+      ? (req.body.items as unknown[])
+      : [];
+    const items = rawItems
+      .slice(0, 24)
+      .filter(
+        (x): x is {key?: string; store: HotlinkStore; name: string} =>
+          Boolean(
+            x &&
+              typeof x === 'object' &&
+              ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'].includes((x as {store?: string}).store || '') &&
+              typeof (x as {name?: unknown}).name === 'string' &&
+              (x as {name: string}).name.trim().length > 1
+          )
+      );
+
+    res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.flushHeaders();
+
+    let closed = false;
+    res.on('close', () => {
+      if (!res.writableEnded) {
+        closed = true;
+      }
+    });
+
+    const CONCURRENCY = 12;
+    let cursor = 0;
+    const workerCount = Math.min(CONCURRENCY, items.length);
+
+    await Promise.all(
+      Array.from({length: workerCount}, async () => {
+        while (!closed && cursor < items.length) {
+          const item = items[cursor++];
+          if (!item) break;
+          const safeName = item.name.trim().slice(0, 140);
+          const key = item.key || `${item.store}:${safeName.toLowerCase()}`;
+          const url = await resolveStoreProductHotlink(item.store, safeName);
+          if (!closed && !res.writableEnded) {
+            res.write(`${JSON.stringify({key, url})}\n`);
+          }
+        }
+      })
+    );
+
+    if (!res.writableEnded) {
+      res.end();
+    }
   });
 
   app.get('/api/image-proxy', async (req, res) => {
@@ -2357,7 +2450,7 @@ async function startServer() {
         return res.status(502).send('Invalid upstream image payload.');
       }
       res.setHeader('Content-Type', contentType);
-      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       return res.send(buf);
     } catch {

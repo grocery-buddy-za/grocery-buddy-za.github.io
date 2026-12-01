@@ -3,6 +3,7 @@ import {
   ChevronRight,
   Globe,
   HelpCircle,
+  ImageOff,
   Moon,
   ShieldCheck,
   Sun,
@@ -29,6 +30,8 @@ interface ProfileModalProps {
   onLanguageChange: (lang: LanguageCode) => void;
   theme: 'light' | 'dark';
   onThemeChange: (next: 'light' | 'dark') => void;
+  dataSaverImages: boolean;
+  onToggleDataSaverImages: () => void;
   onOpenReportBug: () => void;
   onOpenFamilySync: () => void;
   onOpenWelcome: () => void;
@@ -48,6 +51,8 @@ export function ProfileModal({
   onLanguageChange,
   theme,
   onThemeChange,
+  dataSaverImages,
+  onToggleDataSaverImages,
   onOpenReportBug,
   onOpenFamilySync,
   onOpenWelcome,
@@ -189,6 +194,45 @@ export function ProfileModal({
                     <span>Dark</span>
                   </button>
                 </div>
+              </div>
+
+              {/* Data Saver */}
+              <div className="pt-1 border-t border-zinc-200/70 dark:border-zinc-700/50">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={dataSaverImages}
+                  onClick={onToggleDataSaverImages}
+                  className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl px-1 py-1.5 text-left"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200">
+                      <ImageOff className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                        Data saver (hide item photos)
+                      </span>
+                      <span className="block text-[11px] text-zinc-600 dark:text-zinc-400">
+                        Keep illustrated tiles on mobile data to save bandwidth
+                      </span>
+                    </span>
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                      dataSaverImages
+                        ? 'bg-orange-700 dark:bg-orange-500'
+                        : 'bg-zinc-300 dark:bg-zinc-700'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                        dataSaverImages ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </span>
+                </button>
               </div>
             </div>
           </section>

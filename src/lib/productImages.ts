@@ -1,13 +1,15 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useState, useSyncExternalStore} from 'react';
 import type {ShopKey} from '../types/grocery';
 import {apiUrl, postApiJson, StaticBackendUnavailableError} from './api';
 
 const STORAGE_KEY = 'gbza_hotlink_cache_v3';
+const DATA_SAVER_STORAGE_KEY = 'gb_za_data_saver_images_v1';
 const HIT_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 const MISS_TTL_MS = 1000 * 60 * 60 * 2; // 2 hours
-const MAX_CACHE_ENTRIES = 1200;
-const BATCH_DELAY_MS = 20;
-const BATCH_CHUNK_SIZE = 15;
+const MAX_CACHE_ENTRIES = 2500;
+const BATCH_DELAY_MS = 10;
+const BATCH_CHUNK_SIZE = 6;
+const MAX_CONCURRENT_STREAMS = 2;
 
 const PROXY_ALLOWLIST_HOSTS = new Set([
   'cdn-prd-02.pnp.co.za',
@@ -29,34 +31,139 @@ const PROXY_ALLOWLIST_HOSTS = new Set([
   'eu.kimbicdn.com',
 ]);
 
+// Hosts that enforce strict Referer/CORS hotlink protection in browsers:
+// go directly through /api/image-proxy to avoid failing a direct <img> request first.
+const PROXY_FIRST_HOSTS = new Set([
+  'promofomo.co.za',
+  'www.promofomo.co.za',
+  'www.makro.co.za',
+  'rukmini1.flixcart.com',
+  'rukmini2.flixcart.com',
+  'catalog.sixty60.co.za',
+  'cdn.sixty60.co.za',
+  'www.checkers.co.za',
+  'www.shoprite.co.za',
+  'assets.woolworthsstatic.co.za',
+  'www.woolworths.co.za',
+  'media.guzzle.co.za',
+  'my-catalogue.co.za',
+  'eu.kimbicdn.com',
+]);
+
 const PRIVATE_BRAND_RE =
-  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|checkers|shoprite|spar|woolworths|w\.?lab|wbeauty|wcollection|medirite|makro)\b/i;
+  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|w\.?lab|wbeauty|wcollection|medirite|makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
 
 interface CacheRecord {
   url: string | null;
   expiresAt: number;
 }
 
+interface QueuedLookup {
+  key: string;
+  store: ShopKey;
+  name: string;
+  priority: boolean;
+  resolve: (url: string | null) => void;
+}
+
 const memoryCache = new Map<string, CacheRecord>();
+const brandCache = new Map<string, string>();
 const failedUrls = new Set<string>();
 const inflightRequests = new Map<string, Promise<string | null>>();
+const pendingQueue = new Map<string, QueuedLookup>();
+const manifestListeners = new Set<() => void>();
+const dataSaverListeners = new Set<() => void>();
 
 let cacheHydrated = false;
 let backendDisabled = false;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let manifestLoadPromise: Promise<void> | null = null;
+let dataSaverState: boolean | null = null;
 
-interface QueuedLookup {
-  key: string;
-  store: ShopKey;
-  name: string;
-  resolve: (url: string | null) => void;
+function readInitialDataSaver(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const saved = window.localStorage.getItem(DATA_SAVER_STORAGE_KEY);
+    if (saved === '1') return true;
+    if (saved === '0') return false;
+    const conn = (
+      navigator as Navigator & {connection?: {saveData?: boolean}}
+    )?.connection;
+    return conn?.saveData === true;
+  } catch {
+    return false;
+  }
 }
 
-const pendingQueue = new Map<string, QueuedLookup>();
+export function getDataSaverImages(): boolean {
+  if (dataSaverState === null) {
+    dataSaverState = readInitialDataSaver();
+  }
+  return dataSaverState;
+}
+
+export function setDataSaverImages(next: boolean): void {
+  dataSaverState = next;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(DATA_SAVER_STORAGE_KEY, next ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }
+  if (next && pendingQueue.size > 0) {
+    for (const item of pendingQueue.values()) {
+      item.resolve(null);
+    }
+    pendingQueue.clear();
+  }
+  for (const listener of dataSaverListeners) {
+    listener();
+  }
+}
+
+function subscribeDataSaver(listener: () => void): () => void {
+  dataSaverListeners.add(listener);
+  return () => {
+    dataSaverListeners.delete(listener);
+  };
+}
+
+export function useDataSaverImages(): boolean {
+  return useSyncExternalStore(
+    subscribeDataSaver,
+    getDataSaverImages,
+    () => false
+  );
+}
 
 export function makeImageCacheKey(store: ShopKey, name: string): string {
   return `${store}:${name.toLowerCase().trim()}`;
+}
+
+function isPrivateStoreBrandName(raw: string): boolean {
+  const stripped = raw.replace(/^medirite\+?[:\s-]+/i, '').trim();
+  return PRIVATE_BRAND_RE.test(stripped) || /^m\s+(?!&\s*m)/i.test(stripped);
+}
+
+function makeBrandCacheKey(raw: string): string {
+  return raw
+    .replace(/[™®©]/g, '')
+    .replace(/^medirite\+?[:\s-]+/i, '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(
+      /\b(?:all variants|selected variants|assorted|per kg|buy any \d+|buy \d+(?: for)?|save r?\d+(?:[.,]\d+)?|value pack|combo|uht process)\b/gi,
+      ' '
+    )
+    .replace(/['’]/g, '')
+    .replace(/[/|–—-]+/g, ' ')
+    .replace(/^(?:woolworths|checkers|shoprite|pick\s*n\s*pay|pnp|makro)\s+/i, '')
+    .toLowerCase()
+    .replace(/[^\w\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 68);
 }
 
 export function isValidImageUrl(url?: string | null): url is string {
@@ -83,6 +190,26 @@ export function getProxyImageUrl(url: string): string | null {
   }
 }
 
+export function getPreferredImageSrc(url: string): {
+  src: string;
+  isProxied: boolean;
+} {
+  if (!backendDisabled && /^https:\/\//i.test(url)) {
+    try {
+      const parsed = new URL(url);
+      if (PROXY_FIRST_HOSTS.has(parsed.hostname)) {
+        const proxied = getProxyImageUrl(url);
+        if (proxied) {
+          return {src: proxied, isProxied: true};
+        }
+      }
+    } catch {
+      // fall back to direct url
+    }
+  }
+  return {src: url, isProxied: false};
+}
+
 function hydrateCache() {
   if (cacheHydrated || typeof window === 'undefined') return;
   cacheHydrated = true;
@@ -94,6 +221,16 @@ function hydrateCache() {
     for (const [k, rec] of Object.entries(parsed)) {
       if (rec && typeof rec.expiresAt === 'number' && rec.expiresAt > now) {
         memoryCache.set(k, rec);
+        const colonIdx = k.indexOf(':');
+        if (rec.url && colonIdx > -1) {
+          const itemName = k.slice(colonIdx + 1);
+          if (!isPrivateStoreBrandName(itemName)) {
+            const bk = makeBrandCacheKey(itemName);
+            if (bk && !brandCache.has(bk)) {
+              brandCache.set(bk, rec.url);
+            }
+          }
+        }
       }
     }
   } catch {
@@ -108,12 +245,12 @@ function scheduleSaveCache() {
     try {
       const now = Date.now();
       const obj: Record<string, CacheRecord> = {};
-      let count = 0;
-      for (const [k, rec] of memoryCache.entries()) {
+      const entries = Array.from(memoryCache.entries());
+      const start = Math.max(0, entries.length - MAX_CACHE_ENTRIES);
+      for (let i = start; i < entries.length; i++) {
+        const [k, rec] = entries[i];
         if (rec.expiresAt > now) {
           obj[k] = rec;
-          count++;
-          if (count >= MAX_CACHE_ENTRIES) break;
         }
       }
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
@@ -123,7 +260,12 @@ function scheduleSaveCache() {
   }, 400);
 }
 
-function setCachedEntry(key: string, url: string | null) {
+function setCachedEntry(
+  key: string,
+  url: string | null,
+  nameForBrand?: string,
+  persist = true
+) {
   hydrateCache();
   if (memoryCache.size >= MAX_CACHE_ENTRIES) {
     const oldest = memoryCache.keys().next().value;
@@ -133,7 +275,105 @@ function setCachedEntry(key: string, url: string | null) {
     url,
     expiresAt: Date.now() + (url ? HIT_TTL_MS : MISS_TTL_MS),
   });
-  scheduleSaveCache();
+  if (url && nameForBrand && !isPrivateStoreBrandName(nameForBrand)) {
+    const bk = makeBrandCacheKey(nameForBrand);
+    if (bk) {
+      brandCache.set(bk, url);
+    }
+  }
+  if (persist) {
+    scheduleSaveCache();
+  }
+}
+
+function lookupCachedUrl(store: ShopKey, name: string): string | null {
+  hydrateCache();
+  const key = makeImageCacheKey(store, name);
+  const now = Date.now();
+  const exact = memoryCache.get(key);
+  if (exact && exact.expiresAt > now) {
+    if (exact.url && !failedUrls.has(exact.url)) {
+      return exact.url;
+    }
+    if (exact.url === null) {
+      return null;
+    }
+  }
+  if (!isPrivateStoreBrandName(name)) {
+    const bk = makeBrandCacheKey(name);
+    if (bk) {
+      const shared = brandCache.get(bk);
+      if (shared && !failedUrls.has(shared)) {
+        return shared;
+      }
+    }
+  }
+  return null;
+}
+
+function hasFreshCacheEntry(store: ShopKey, name: string): boolean {
+  hydrateCache();
+  const key = makeImageCacheKey(store, name);
+  const now = Date.now();
+  const exact = memoryCache.get(key);
+  if (exact && exact.expiresAt > now) {
+    if (!exact.url || !failedUrls.has(exact.url)) {
+      return true;
+    }
+  }
+  if (!isPrivateStoreBrandName(name)) {
+    const bk = makeBrandCacheKey(name);
+    if (bk) {
+      const shared = brandCache.get(bk);
+      if (shared && !failedUrls.has(shared)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function preloadProductImagesManifest(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  if (manifestLoadPromise) return manifestLoadPromise;
+
+  manifestLoadPromise = (async () => {
+    try {
+      const res = await fetch('/product-images.json', {cache: 'default'});
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        exact?: Record<string, string>;
+        brand?: Record<string, string>;
+      };
+      hydrateCache();
+      const now = Date.now();
+      const expiresAt = now + HIT_TTL_MS;
+      if (data.brand) {
+        for (const [bk, url] of Object.entries(data.brand)) {
+          if (isValidImageUrl(url) && !failedUrls.has(url)) {
+            brandCache.set(bk, url);
+          }
+        }
+      }
+      if (data.exact) {
+        for (const [k, url] of Object.entries(data.exact)) {
+          if (isValidImageUrl(url) && !failedUrls.has(url)) {
+            const existing = memoryCache.get(k);
+            if (!existing || !existing.url || existing.expiresAt <= now) {
+              memoryCache.set(k, {url, expiresAt});
+            }
+          }
+        }
+      }
+      for (const listener of manifestListeners) {
+        listener();
+      }
+    } catch {
+      // Optional warm manifest may not exist in dev/offline edge cases
+    }
+  })();
+
+  return manifestLoadPromise;
 }
 
 export function markHotlinkFailed(url: string, cacheKey?: string) {
@@ -156,7 +396,7 @@ function cleanStaticSearchName(raw: string): string {
 }
 
 async function queryStaticOpenFoodFactsFallback(name: string): Promise<string | null> {
-  if (/\s\+\s/.test(name) || PRIVATE_BRAND_RE.test(name)) {
+  if (/\s\+\s/.test(name) || isPrivateStoreBrandName(name)) {
     return null;
   }
   const cleaned = cleanStaticSearchName(name);
@@ -172,7 +412,7 @@ async function queryStaticOpenFoodFactsFallback(name: string): Promise<string | 
   try {
     const res = await fetch(
       `https://search.openfoodfacts.org/search?q=${encodeURIComponent(cleaned)}&page_size=5`,
-      {signal: AbortSignal.timeout(3500)}
+      {signal: AbortSignal.timeout(2500)}
     );
     if (!res.ok) return null;
     const data = (await res.json()) as {
@@ -215,10 +455,139 @@ async function resolveEntriesViaStaticFallback(entries: QueuedLookup[]) {
         const url = await queryStaticOpenFoodFactsFallback(entry.name);
         const safeUrl =
           isValidImageUrl(url) && !failedUrls.has(url) ? url : null;
-        setCachedEntry(entry.key, safeUrl);
+        setCachedEntry(entry.key, safeUrl, entry.name);
         entry.resolve(safeUrl);
       })
     );
+  }
+}
+
+async function resolveChunkViaJsonFallback(chunk: QueuedLookup[]) {
+  try {
+    const response = await postApiJson<{
+      images?: Record<string, string | null>;
+    }>('/api/product-images', {
+      items: chunk.map((c) => ({
+        key: c.key,
+        store: c.store,
+        name: c.name,
+      })),
+    });
+
+    const resolvedMap = response?.images || {};
+    for (const item of chunk) {
+      const candidate = resolvedMap[item.key] ?? null;
+      const safeUrl =
+        isValidImageUrl(candidate) && !failedUrls.has(candidate)
+          ? candidate
+          : null;
+      setCachedEntry(item.key, safeUrl, item.name);
+      item.resolve(safeUrl);
+    }
+  } catch (err) {
+    if (err instanceof StaticBackendUnavailableError) {
+      backendDisabled = true;
+      await resolveEntriesViaStaticFallback(chunk);
+      return;
+    }
+    for (const item of chunk) {
+      item.resolve(null);
+    }
+  }
+}
+
+async function processStreamChunk(chunk: QueuedLookup[]) {
+  const itemByKey = new Map<string, QueuedLookup>();
+  const unresolvedKeys = new Set<string>();
+  for (const item of chunk) {
+    itemByKey.set(item.key, item);
+    unresolvedKeys.add(item.key);
+  }
+
+  try {
+    const res = await fetch(apiUrl('/api/product-images-stream'), {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        items: chunk.map((c) => ({
+          key: c.key,
+          store: c.store,
+          name: c.name,
+        })),
+      }),
+    });
+
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    if (contentType.includes('text/html')) {
+      throw new StaticBackendUnavailableError();
+    }
+
+    if (!res.ok || !res.body) {
+      await resolveChunkViaJsonFallback(chunk);
+      return;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    const handleLine = (line: string) => {
+      const trimmed = line.trim();
+      if (!trimmed) return;
+      try {
+        const parsed = JSON.parse(trimmed) as {
+          key?: string;
+          url?: string | null;
+        };
+        if (!parsed.key) return;
+        const item = itemByKey.get(parsed.key);
+        if (!item || !unresolvedKeys.has(parsed.key)) return;
+        unresolvedKeys.delete(parsed.key);
+        const safeUrl =
+          isValidImageUrl(parsed.url) && !failedUrls.has(parsed.url)
+            ? parsed.url
+            : null;
+        setCachedEntry(item.key, safeUrl, item.name);
+        item.resolve(safeUrl);
+      } catch {
+        // Ignore malformed partial line
+      }
+    };
+
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, {stream: true});
+      let newlineIdx = buffer.indexOf('\n');
+      while (newlineIdx !== -1) {
+        handleLine(buffer.slice(0, newlineIdx));
+        buffer = buffer.slice(newlineIdx + 1);
+        newlineIdx = buffer.indexOf('\n');
+      }
+    }
+    if (buffer.trim()) {
+      handleLine(buffer);
+    }
+
+    for (const remainingKey of unresolvedKeys) {
+      const item = itemByKey.get(remainingKey);
+      if (item) {
+        setCachedEntry(item.key, null, item.name);
+        item.resolve(null);
+      }
+    }
+  } catch (err) {
+    if (err instanceof StaticBackendUnavailableError) {
+      backendDisabled = true;
+      await resolveEntriesViaStaticFallback(
+        chunk.filter((item) => unresolvedKeys.has(item.key))
+      );
+      return;
+    }
+    const remaining = chunk.filter((item) => unresolvedKeys.has(item.key));
+    if (remaining.length > 0) {
+      await resolveChunkViaJsonFallback(remaining);
+    }
   }
 }
 
@@ -226,7 +595,9 @@ async function flushQueue() {
   flushTimer = null;
   if (pendingQueue.size === 0) return;
 
-  const entries = Array.from(pendingQueue.values());
+  const entries = Array.from(pendingQueue.values()).sort((a, b) =>
+    a.priority === b.priority ? 0 : a.priority ? -1 : 1
+  );
   pendingQueue.clear();
 
   if (backendDisabled) {
@@ -239,37 +610,14 @@ async function flushQueue() {
     chunks.push(entries.slice(i, i + BATCH_CHUNK_SIZE));
   }
 
+  let cursor = 0;
+  const workerCount = Math.min(MAX_CONCURRENT_STREAMS, chunks.length);
   await Promise.all(
-    chunks.map(async (chunk) => {
-      try {
-        const response = await postApiJson<{
-          images?: Record<string, string | null>;
-        }>('/api/product-images', {
-          items: chunk.map((c) => ({
-            key: c.key,
-            store: c.store,
-            name: c.name,
-          })),
-        });
-
-        const resolvedMap = response?.images || {};
-        for (const item of chunk) {
-          const candidate = resolvedMap[item.key] ?? null;
-          const safeUrl =
-            isValidImageUrl(candidate) && !failedUrls.has(candidate)
-              ? candidate
-              : null;
-          setCachedEntry(item.key, safeUrl);
-          item.resolve(safeUrl);
-        }
-      } catch (err) {
-        if (err instanceof StaticBackendUnavailableError) {
-          backendDisabled = true;
-          await resolveEntriesViaStaticFallback(chunk);
-          return;
-        }
-        for (const item of chunk) {
-          item.resolve(null);
+    Array.from({length: workerCount}, async () => {
+      while (cursor < chunks.length) {
+        const nextChunk = chunks[cursor++];
+        if (nextChunk) {
+          await processStreamChunk(nextChunk);
         }
       }
     })
@@ -278,27 +626,29 @@ async function flushQueue() {
 
 export function resolveProductImage(
   store: ShopKey,
-  name: string
+  name: string,
+  priority = false
 ): Promise<string | null> {
-  hydrateCache();
-  const key = makeImageCacheKey(store, name);
-  const now = Date.now();
-  const cached = memoryCache.get(key);
-  if (cached && cached.expiresAt > now) {
-    if (cached.url && failedUrls.has(cached.url)) {
-      return Promise.resolve(null);
-    }
-    return Promise.resolve(cached.url);
+  if (hasFreshCacheEntry(store, name)) {
+    return Promise.resolve(lookupCachedUrl(store, name));
   }
 
+  const key = makeImageCacheKey(store, name);
   const inflight = inflightRequests.get(key);
-  if (inflight) return inflight;
+  if (inflight) {
+    if (priority) {
+      const queued = pendingQueue.get(key);
+      if (queued) queued.priority = true;
+    }
+    return inflight;
+  }
 
   const promise = new Promise<string | null>((resolve) => {
     pendingQueue.set(key, {
       key,
       store,
       name,
+      priority,
       resolve: (url) => {
         inflightRequests.delete(key);
         resolve(url);
@@ -319,7 +669,8 @@ export function useProductImage(
   name: string,
   store?: ShopKey,
   explicitImage?: string,
-  skipLookup = false
+  skipLookup = false,
+  priority = false
 ): {
   imageUrl: string | null;
   cacheKey?: string;
@@ -329,20 +680,26 @@ export function useProductImage(
       ? explicitImage.trim()
       : null;
 
-  const cacheKey = store && name.trim() ? makeImageCacheKey(store, name) : undefined;
+  const cacheKey =
+    store && name.trim() ? makeImageCacheKey(store, name) : undefined;
 
-  const getInitial = (): string | null => {
+  const getImmediate = (): string | null => {
     if (validExplicit) return validExplicit;
     if (!store || skipLookup || !cacheKey) return null;
-    hydrateCache();
-    const cached = memoryCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now() && cached.url && !failedUrls.has(cached.url)) {
-      return cached.url;
-    }
-    return null;
+    return lookupCachedUrl(store, name);
   };
 
-  const [resolvedUrl, setResolvedUrl] = useState<string | null>(getInitial);
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(getImmediate);
+  const [manifestTick, setManifestTick] = useState(0);
+
+  useEffect(() => {
+    if (!store || skipLookup || validExplicit) return;
+    const onManifest = () => setManifestTick((t) => t + 1);
+    manifestListeners.add(onManifest);
+    return () => {
+      manifestListeners.delete(onManifest);
+    };
+  }, [store, skipLookup, validExplicit]);
 
   useEffect(() => {
     if (validExplicit) {
@@ -354,14 +711,14 @@ export function useProductImage(
       return;
     }
 
-    const immediate = getInitial();
+    const immediate = getImmediate();
     if (immediate) {
       setResolvedUrl(immediate);
       return;
     }
 
     let cancelled = false;
-    void resolveProductImage(store, name).then((url) => {
+    void resolveProductImage(store, name, priority).then((url) => {
       if (!cancelled) {
         setResolvedUrl(url);
       }
@@ -370,7 +727,7 @@ export function useProductImage(
     return () => {
       cancelled = true;
     };
-  }, [name, store, validExplicit, skipLookup]);
+  }, [name, store, validExplicit, skipLookup, priority, manifestTick]);
 
   return {imageUrl: resolvedUrl, cacheKey};
 }
