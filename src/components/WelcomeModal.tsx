@@ -140,20 +140,20 @@ export function WelcomeModal({
                   id="welcome-buddy-heading"
                   className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100"
                 >
-                  Start with List Buddy — your budget list helper
+                  Start with Compare — your budget list helper
                 </h3>
                 <p className="text-xs text-orange-800 dark:text-orange-300 font-medium">
-                  Main feature · Set a budget, paste your list, see where it costs least
+                  Main feature · Pick or type your list, see where it costs least
                 </p>
               </div>
             </div>
 
             <p className="text-xs sm:text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
-              Enter your shopping budget and type or paste your grocery list.{' '}
+              Pick a quick starter pack or add your own groceries.{' '}
               <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
-                List Buddy
+                Compare
               </strong>{' '}
-              instantly compares prices across Checkers, Pick n Pay, Shoprite,
+              instantly checks prices across Checkers, Pick n Pay, Shoprite,
               Woolworths, and Makro so you know what to expect at the till before
               leaving home.
             </p>
@@ -245,7 +245,7 @@ export function WelcomeModal({
             onClick={onStartBuddy}
             className="min-h-[44px] w-full sm:w-auto rounded-xl bg-orange-700 hover:bg-orange-800 px-5 text-sm font-semibold text-white transition-colors whitespace-nowrap shadow-xs"
           >
-            Start with List Buddy
+            Start comparing prices
           </button>
         </div>
       </div>

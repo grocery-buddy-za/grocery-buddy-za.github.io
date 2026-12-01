@@ -3,13 +3,20 @@ import type {ShopKey, ShopMeta} from '../types/grocery';
 
 export function formatZar(amount: number): string {
   const safe = Number.isFinite(amount) ? amount : 0;
-  return (
-    'R' +
-    safe.toLocaleString('en-ZA', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })
-  );
+  const sign = safe < 0 ? '-' : '';
+  const fixed = Math.abs(safe).toFixed(2);
+  const [intPart, decPart] = fixed.split('.');
+  const spacedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return `${sign}R${spacedInt}.${decPart}`;
+}
+
+export function formatZarWhole(amount: number): string {
+  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
+  const sign = safe < 0 ? '-' : '';
+  const spacedInt = Math.abs(safe)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return `${sign}R${spacedInt}`;
 }
 
 export function formatShortDate(dateStr?: string): string {

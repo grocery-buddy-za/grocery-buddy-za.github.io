@@ -1,9 +1,15 @@
 import {
+  Bug,
   ChefHat,
+  ChevronRight,
   CircleUserRound,
+  FileText,
   ListChecks,
   ShoppingCart,
   Tag,
+  User,
+  Users,
+  Wrench,
 } from 'lucide-react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {BarcodeScannerModal} from './components/BarcodeScannerModal';
@@ -19,7 +25,6 @@ import {ProductSheet} from './components/ProductSheet';
 import {ProfileModal} from './components/ProfileModal';
 import {SpecialsView} from './components/SpecialsView';
 import {
-  hasSeenCurrentWelcome,
   markWelcomeSeen,
   WelcomeModal,
 } from './components/WelcomeModal';
@@ -272,7 +277,6 @@ export default function App() {
   }, []);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadedChunksRef = useRef<Set<CategoryKey>>(new Set());
-  const welcomeCheckedRef = useRef(false);
   const viewRef = useRef<AppView>(view);
   viewRef.current = view;
   const openProductIdRef = useRef<string | null>(openProductId);
@@ -290,14 +294,6 @@ export default function App() {
     window.addEventListener('gb-splash-done', onSplashDone, {once: true});
     return () => window.removeEventListener('gb-splash-done', onSplashDone);
   }, [splashDone]);
-
-  useEffect(() => {
-    if (!splashDone || welcomeCheckedRef.current) return;
-    welcomeCheckedRef.current = true;
-    if (legalTab === null && !hasSeenCurrentWelcome()) {
-      setWelcomeOpen(true);
-    }
-  }, [splashDone, legalTab]);
 
   // Persist active view & sync browser history for Back/Forward navigation
   useEffect(() => {
@@ -1644,6 +1640,7 @@ export default function App() {
             }
             onNavigate={handleNavigate}
             onOpenProduct={handleOpenProduct}
+            onOpenHowItWorks={() => setWelcomeOpen(true)}
             onNotify={notify}
             singleQuery={quickItemQuery}
             onSingleQueryChange={setQuickItemQuery}
@@ -1818,136 +1815,208 @@ export default function App() {
 
       </main>
 
-      {/* QUIET FOOTER (MOBILE & DESKTOP) */}
-      <footer className="bg-white/80 dark:bg-zinc-950/60 py-5 pb-24 md:py-5">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between text-xs text-zinc-600 dark:text-zinc-400">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>
-              Grocery Buddy ZA · {catalogue.length.toLocaleString('en-ZA')}{' '}
-              specials indexed · EN / AF / ZU
-            </span>
-            <span aria-hidden="true" className="hidden sm:inline">
-              ·
-            </span>
-            <span>
-              {user
-                ? `${t(language, 'signed_in_as')} ${user.name || user.email}`
-                : t(language, 'guest_mode')}
-            </span>
-          </div>
+      {/* SETTINGS & INFO + CONNECT WITH US FOOTER */}
+      <footer className="mt-8 bg-white dark:bg-zinc-900/90 pt-7 pb-28 md:pb-10 shadow-[0_-1px_12px_rgba(15,23,42,0.03)] dark:shadow-none">
+        <div className="mx-auto max-w-3xl px-4 sm:px-6 space-y-7">
+          {/* Settings & Info */}
+          <section aria-labelledby="footer-settings-heading">
+            <h2
+              id="footer-settings-heading"
+              className="font-display text-lg font-bold tracking-tight text-zinc-900 dark:text-white"
+            >
+              Settings &amp; Info
+            </h2>
 
-          <nav
-            aria-label="Legal and support links"
-            className="flex flex-wrap items-center gap-x-3 gap-y-1"
-          >
-            <button
-              type="button"
-              onClick={() => handleOpenLegal('terms')}
-              className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-semibold text-zinc-800 dark:text-zinc-200 underline underline-offset-4 decoration-zinc-300 dark:decoration-zinc-700 hover:text-orange-700 dark:hover:text-orange-300 hover:decoration-orange-600 whitespace-nowrap"
-            >
-              Terms of Service
-            </button>
-            <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={() => handleOpenLegal('privacy')}
-              className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-semibold text-zinc-800 dark:text-zinc-200 underline underline-offset-4 decoration-zinc-300 dark:decoration-zinc-700 hover:text-orange-700 dark:hover:text-orange-300 hover:decoration-orange-600 whitespace-nowrap"
-            >
-              Privacy Policy
-            </button>
-            <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={() => handleOpenLegal('disclaimers')}
-              className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-semibold text-zinc-800 dark:text-zinc-200 underline underline-offset-4 decoration-zinc-300 dark:decoration-zinc-700 hover:text-orange-700 dark:hover:text-orange-300 hover:decoration-orange-600 whitespace-nowrap"
-            >
-              Disclaimers
-            </button>
-            <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={() => setWelcomeOpen(true)}
-              className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-medium text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 hover:underline whitespace-nowrap"
-            >
-              How it works
-            </button>
-            <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={handleOpenFamilySync}
-              className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-medium text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 hover:underline whitespace-nowrap"
-            >
-              {t(language, 'family_share_btn')}
-            </button>
-            <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={() => setFeedbackExpanded(true)}
-              className="inline-flex min-h-[40px] md:min-h-[32px] items-center font-medium text-orange-700 dark:text-orange-300 hover:underline whitespace-nowrap"
-            >
-              {t(language, 'report_btn')}
-            </button>
-            <span aria-hidden="true">·</span>
-            <a
-              href="https://www.facebook.com/share/1NZUmTZ9mL/"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Grocery Buddy ZA on Facebook"
-              className="inline-flex min-h-[40px] md:min-h-[32px] items-center gap-1.5 font-medium text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 hover:underline whitespace-nowrap"
-            >
-              <svg
-                className="h-3.5 w-3.5 shrink-0"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
+            <div className="mt-2 divide-y divide-zinc-100 dark:divide-zinc-800/80">
+              <button
+                type="button"
+                onClick={() => setProfileOpen(true)}
+                className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl px-2 -mx-2 py-3 text-left hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
               >
-                <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
-              </svg>
-              <span>Facebook</span>
-            </a>
-            <span aria-hidden="true">·</span>
-            <a
-              href="https://www.instagram.com/grocerybuddyza/"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Grocery Buddy ZA on Instagram"
-              className="inline-flex min-h-[40px] md:min-h-[32px] items-center gap-1.5 font-medium text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 hover:underline whitespace-nowrap"
-            >
-              <svg
-                className="h-3.5 w-3.5 shrink-0"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+                <span className="flex min-w-0 items-center gap-3">
+                  <User
+                    className="h-5 w-5 shrink-0 text-zinc-400 dark:text-zinc-500"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate text-[15px] font-medium text-zinc-900 dark:text-zinc-100">
+                    {user
+                      ? `${t(language, 'signed_in_as')} ${user.name || user.email}`
+                      : t(language, 'guest_mode')}
+                  </span>
+                </span>
+                <span className="shrink-0 rounded-full bg-zinc-100 dark:bg-zinc-800 px-3 py-1 text-xs font-semibold text-zinc-700 dark:text-zinc-200">
+                  {language === 'en'
+                    ? 'EN / AF / ZU'
+                    : `${language.toUpperCase()} · EN / AF / ZU`}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setWelcomeOpen(true)}
+                className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl px-2 -mx-2 py-3 text-left hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
               >
-                <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-              </svg>
-              <span>Instagram</span>
-            </a>
-            <span aria-hidden="true">·</span>
-            <a
-              href="https://whatsapp.com/channel/0029Vb8vU1DCMY0NL8eqyw0Y"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Grocery Buddy ZA WhatsApp Channel"
-              className="inline-flex min-h-[40px] md:min-h-[32px] items-center gap-1.5 font-medium text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 hover:underline whitespace-nowrap"
-            >
-              <svg
-                className="h-3.5 w-3.5 shrink-0"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
+                <span className="flex min-w-0 items-center gap-3">
+                  <Wrench
+                    className="h-5 w-5 shrink-0 text-zinc-400 dark:text-zinc-500"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate text-[15px] font-medium text-zinc-900 dark:text-zinc-100">
+                    How it works
+                  </span>
+                </span>
+                <ChevronRight
+                  className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500"
+                  aria-hidden="true"
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenFamilySync}
+                className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl px-2 -mx-2 py-3 text-left hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
               >
-                <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.79 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.07-1.13.1-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.94-4.37-.15-.19-1.18-1.57-1.18-2.99 0-1.42.74-2.12 1.01-2.41.27-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2 .89 2.15.07.15.12.32.02.51-.1.19-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.29.76 1.25 1.63 2.02 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.71.81 2 .95.29.15.49.22.56.34.07.12.07.7-.17 1.38z" />
-              </svg>
-              <span>WhatsApp</span>
-            </a>
-          </nav>
+                <span className="flex min-w-0 items-center gap-3">
+                  <Users
+                    className="h-5 w-5 shrink-0 text-zinc-400 dark:text-zinc-500"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate text-[15px] font-medium text-zinc-900 dark:text-zinc-100">
+                    {t(language, 'family_share_btn')}
+                  </span>
+                </span>
+                <ChevronRight
+                  className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500"
+                  aria-hidden="true"
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleOpenLegal('terms')}
+                className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl px-2 -mx-2 py-3 text-left hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <FileText
+                    className="h-5 w-5 shrink-0 text-zinc-400 dark:text-zinc-500"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate text-[15px] font-medium text-zinc-900 dark:text-zinc-100">
+                    Terms, Privacy &amp; Disclaimers
+                  </span>
+                </span>
+                <ChevronRight
+                  className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500"
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setFeedbackExpanded(true)}
+                className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl bg-orange-50/90 dark:bg-orange-950/35 px-3.5 py-3 text-left hover:bg-orange-100/80 dark:hover:bg-orange-950/55 transition-colors"
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <Bug
+                    className="h-5 w-5 shrink-0 text-orange-600 dark:text-orange-300"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate text-[15px] font-medium text-zinc-900 dark:text-zinc-100">
+                    {t(language, 'report_btn')}
+                  </span>
+                </span>
+                <ChevronRight
+                  className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500"
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+          </section>
+
+          {/* Connect with Us */}
+          <section aria-labelledby="footer-connect-heading">
+            <h2
+              id="footer-connect-heading"
+              className="font-display text-lg font-bold tracking-tight text-zinc-900 dark:text-white"
+            >
+              Connect with Us
+            </h2>
+
+            <nav
+              aria-label="Social media channels"
+              className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-zinc-100/85 dark:bg-zinc-800/65 p-2 sm:p-2.5"
+            >
+              <a
+                href="https://www.facebook.com/share/1NZUmTZ9mL/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Grocery Buddy ZA on Facebook"
+                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-200 hover:bg-white/80 dark:hover:bg-zinc-800 transition-colors"
+              >
+                <svg
+                  className="h-6 w-6 shrink-0 text-orange-600 dark:text-orange-400"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
+                </svg>
+                <span>Facebook</span>
+              </a>
+
+              <a
+                href="https://www.instagram.com/grocerybuddyza/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Grocery Buddy ZA on Instagram"
+                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-200 hover:bg-white/80 dark:hover:bg-zinc-800 transition-colors"
+              >
+                <svg
+                  className="h-6 w-6 shrink-0 text-orange-600 dark:text-orange-400"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                </svg>
+                <span>Instagram</span>
+              </a>
+
+              <a
+                href="https://whatsapp.com/channel/0029Vb8vU1DCMY0NL8eqyw0Y"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Grocery Buddy ZA WhatsApp Channel"
+                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-200 hover:bg-white/80 dark:hover:bg-zinc-800 transition-colors"
+              >
+                <svg
+                  className="h-6 w-6 shrink-0 text-[#25D366]"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.79 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.07-1.13.1-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.94-4.37-.15-.19-1.18-1.57-1.18-2.99 0-1.42.74-2.12 1.01-2.41.27-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2 .89 2.15.07.15.12.32.02.51-.1.19-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.29.76 1.25 1.63 2.02 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.71.81 2 .95.29.15.49.22.56.34.07.12.07.7-.17 1.38z" />
+                </svg>
+                <span>WhatsApp</span>
+              </a>
+            </nav>
+          </section>
+
+          <p className="text-center text-xs text-zinc-400 dark:text-zinc-500 tabular-nums">
+            Grocery Buddy ZA · {catalogue.length.toLocaleString('en-ZA')}{' '}
+            specials ·{' '}
+            {user
+              ? `${t(language, 'signed_in_as')} ${user.name || user.email}`
+              : t(language, 'guest_mode')}
+          </p>
         </div>
       </footer>
 

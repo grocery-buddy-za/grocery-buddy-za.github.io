@@ -28,12 +28,12 @@ export function isSupportedLanguage(value: unknown): value is LanguageCode {
 
 const MESSAGES = {
   en: {
-    nav_buddy: 'List Buddy',
+    nav_buddy: 'Compare',
     nav_pantry: 'Pantry & AI',
     nav_specials: 'Specials',
     nav_order: 'My Order',
     nav_tiles: 'Tile Library',
-    nav_buddy_short: 'Buddy',
+    nav_buddy_short: 'Compare',
     nav_pantry_short: 'Pantry',
     nav_specials_short: 'Specials',
     nav_order_short: 'Order',
