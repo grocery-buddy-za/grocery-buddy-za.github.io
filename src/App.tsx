@@ -18,6 +18,7 @@ import {FamilySyncModal} from './components/FamilySyncModal';
 import {FeedbackSection} from './components/FeedbackSection';
 import {getUserInitial} from './components/GoogleSignIn';
 import {LegalModal, type LegalTab} from './components/LegalModal';
+import {MobileInstallBanner} from './components/MobileInstallBanner';
 import {OfflineBanner} from './components/OfflineBanner';
 import {OrderView} from './components/OrderView';
 import {PantryMealBuddyView} from './components/PantryMealBuddyView';
@@ -2265,6 +2266,22 @@ export default function App() {
         open={welcomeOpen}
         onClose={handleCloseWelcome}
         onStartBuddy={handleStartBuddyFromWelcome}
+      />
+
+      {/* AUTOMATIC MOBILE PWA INSTALL PROMPT (iOS & ANDROID) */}
+      <MobileInstallBanner
+        splashDone={splashDone}
+        anyModalOpen={Boolean(
+          openProductId ||
+            familySyncOpen ||
+            legalTab !== null ||
+            feedbackExpanded ||
+            profileOpen ||
+            signOutConfirmOpen ||
+            priceCheckScannerOpen ||
+            welcomeOpen
+        )}
+        onInstalled={() => notify('Grocery Buddy ZA installed!')}
       />
 
       {/* OFFLINE STATUS BANNER */}
