@@ -35,16 +35,7 @@ import type {
   ShopMode,
 } from '../types/grocery';
 
-const authDomain =
-  typeof window !== 'undefined' &&
-  window.location.hostname === 'www.grocerybuddyza.co.za'
-    ? 'www.grocerybuddyza.co.za'
-    : 'gen-lang-client-0582290167.firebaseapp.com';
-
-export const app = initializeApp({
-  ...firebaseConfig,
-  authDomain,
-});
+export const app = initializeApp(firebaseConfig);
 export const db =
   typeof window !== 'undefined'
     ? initializeFirestore(
