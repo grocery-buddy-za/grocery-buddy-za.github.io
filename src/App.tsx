@@ -23,6 +23,7 @@ import {OrderView} from './components/OrderView';
 import {PantryMealBuddyView} from './components/PantryMealBuddyView';
 import {ProductSheet} from './components/ProductSheet';
 import {ProfileModal} from './components/ProfileModal';
+import {SignOutConfirmModal} from './components/SignOutConfirmModal';
 import {SpecialsView} from './components/SpecialsView';
 import {
   markWelcomeSeen,
@@ -36,6 +37,7 @@ import {
   loadFamilyListFromCloud,
   loadUserCloudState,
   saveShoppingListToCloud,
+  signOutFirebase,
   subscribeFirebaseAuth,
   syncFullAccountToCloud,
 } from './lib/firebase';
@@ -58,6 +60,7 @@ import {
   smartFillUnderBudget,
 } from './lib/matcher';
 import {
+  clearDeviceAccountData,
   decodeCompressedListShareUrl,
   decodePortableSyncState,
   DEFAULT_APP_STATE,
@@ -238,8 +241,10 @@ export default function App() {
   });
   const [feedbackExpanded, setFeedbackExpanded] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [priceCheckScannerOpen, setPriceCheckScannerOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const hydratedUserKeyRef = useRef<string | null | undefined>(undefined);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [splashDone, setSplashDone] = useState<boolean>(() =>
     Boolean((window as Window & {__gbSplashDone?: boolean}).__gbSplashDone)
@@ -464,6 +469,7 @@ export default function App() {
   // Load saved local state + pull Firebase Firestore cloud state if signed in + check URL #sync= / ?family=
   useEffect(() => {
     let active = true;
+    hydratedUserKeyRef.current = undefined;
     setStorageUser(userKey);
     setHydrated(false);
     (async () => {
@@ -557,6 +563,7 @@ export default function App() {
 
       if (!active) return;
       setAppState(merged);
+      hydratedUserKeyRef.current = userKey;
       setHydrated(true);
     })();
     return () => {
@@ -701,7 +708,7 @@ export default function App() {
 
   // Persist locally + debounce Cloud Firestore account sync when signed in
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || hydratedUserKeyRef.current !== userKey) return;
     void writeAppState(appState);
 
     const flushCloudSync = () => {
@@ -2150,11 +2157,8 @@ export default function App() {
           setUser(u);
           notify(`Signed in as ${u.name || u.email || 'your account'}`);
         }}
-        onSignOut={() => {
-          storeUser(null);
-          setUser(null);
-          notify('Signed out');
-        }}
+        onSignOut={() => setSignOutConfirmOpen(true)}
+        onRequestSignOut={() => setSignOutConfirmOpen(true)}
         onAuthError={(msg) => notify(msg || 'Sign-in failed')}
         language={language}
         onLanguageChange={(nextLang) =>
@@ -2169,6 +2173,37 @@ export default function App() {
         onOpenWelcome={() => setWelcomeOpen(true)}
         onOpenLegal={handleOpenLegal}
         onInstalled={() => notify('Grocery Buddy ZA installed!')}
+      />
+
+      {/* SIGN OUT CONFIRMATION DIALOG */}
+      <SignOutConfirmModal
+        open={signOutConfirmOpen}
+        user={user}
+        onCancel={() => setSignOutConfirmOpen(false)}
+        onConfirm={async (removeFromDevice) => {
+          const prevSub = user?.sub ?? null;
+          hydratedUserKeyRef.current = undefined;
+          setHydrated(false);
+          try {
+            await signOutFirebase();
+          } catch {
+            // Ensure local sign-out completes even if offline
+          }
+          storeUser(null);
+          if (removeFromDevice) {
+            await clearDeviceAccountData(prevSub);
+            setStorageUser(null);
+            setAppState(DEFAULT_APP_STATE);
+          }
+          setUser(null);
+          setSignOutConfirmOpen(false);
+          setProfileOpen(false);
+          notify(
+            removeFromDevice
+              ? 'Signed out and removed offline data from this device'
+              : 'Signed out — offline copy kept on this device'
+          );
+        }}
       />
 
       {/* REPORT BUG & FEEDBACK MODAL */}

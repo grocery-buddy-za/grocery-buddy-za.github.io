@@ -7,6 +7,7 @@ interface Props {
   user: GoogleUser | null;
   onSignIn: (user: GoogleUser) => void;
   onSignOut: () => void;
+  onRequestSignOut?: () => void;
   onError: (message?: string) => void;
   variant?: 'compact' | 'card';
 }
@@ -46,6 +47,7 @@ export function GoogleSignIn({
   user,
   onSignIn,
   onSignOut,
+  onRequestSignOut,
   onError,
   variant = 'compact',
 }: Props) {
@@ -75,6 +77,10 @@ export function GoogleSignIn({
   };
 
   const handleSignOut = async () => {
+    if (onRequestSignOut) {
+      onRequestSignOut();
+      return;
+    }
     try {
       await signOutFirebase();
     } finally {

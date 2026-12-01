@@ -535,6 +535,42 @@ export async function writeAppState(state: PersistedAppState): Promise<void> {
   });
 }
 
+export async function clearDeviceAccountData(
+  userSub?: string | null
+): Promise<void> {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(LS_KEY);
+      if (userSub) {
+        window.localStorage.removeItem(`${LS_KEY}:g:${userSub}`);
+      }
+      window.localStorage.removeItem('gb_za_feedback_history_v1');
+      window.localStorage.removeItem('gbza_hotlink_cache_v3');
+      window.sessionStorage.removeItem('gb_za_buddy_draft_v2');
+      window.sessionStorage.removeItem('gb_za_buddy_input');
+      window.sessionStorage.removeItem('gb_za_quick_query');
+    } catch {
+      // ignore storage errors
+    }
+  }
+  const db = await openDb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_APP_STATE, 'readwrite');
+      const store = tx.objectStore(STORE_APP_STATE);
+      store.delete('primary');
+      if (userSub) {
+        store.delete(`primary:g:${userSub}`);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
 function toBase64Url(text: string): string {
   const bytes = new TextEncoder().encode(text);
   let binary = '';

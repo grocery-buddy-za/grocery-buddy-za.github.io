@@ -23,6 +23,7 @@ interface ProfileModalProps {
   user: GoogleUser | null;
   onSignIn: (user: GoogleUser) => void;
   onSignOut: () => void;
+  onRequestSignOut?: () => void;
   onAuthError: (msg?: string) => void;
   language: LanguageCode;
   onLanguageChange: (lang: LanguageCode) => void;
@@ -41,6 +42,7 @@ export function ProfileModal({
   user,
   onSignIn,
   onSignOut,
+  onRequestSignOut,
   onAuthError,
   language,
   onLanguageChange,
@@ -119,6 +121,7 @@ export function ProfileModal({
               user={user}
               onSignIn={onSignIn}
               onSignOut={onSignOut}
+              onRequestSignOut={onRequestSignOut}
               onError={onAuthError}
             />
           </section>
