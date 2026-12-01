@@ -18,6 +18,7 @@ import {FamilySyncModal} from './components/FamilySyncModal';
 import {FeedbackSection} from './components/FeedbackSection';
 import {getUserInitial} from './components/GoogleSignIn';
 import {LegalModal, type LegalTab} from './components/LegalModal';
+import {LoginScreen} from './components/LoginScreen';
 import {MobileInstallBanner} from './components/MobileInstallBanner';
 import {OfflineBanner} from './components/OfflineBanner';
 import {OrderView} from './components/OrderView';
@@ -35,6 +36,7 @@ import {
   auth,
   deleteShoppingListFromCloud,
   deleteUserAccountAndData,
+  isPendingEmailSignInLink,
   loadFamilyListFromCloud,
   loadUserCloudState,
   saveShoppingListToCloud,
@@ -109,6 +111,7 @@ import type {
 const VIEW_STORAGE_KEY = 'gb_za_active_view';
 const QUICK_QUERY_STORAGE_KEY = 'gb_za_quick_query';
 const UNIT_PRICES_STORAGE_KEY = 'gb_za_show_unit_prices';
+const GUEST_MODE_STORAGE_KEY = 'gb_za_guest_mode_v1';
 
 function parseValidView(raw: string | null): AppView | null {
   if (
@@ -200,6 +203,14 @@ interface AppHistoryState {
 export default function App() {
   const [user, setUser] = useState<GoogleUser | null>(() => readStoredUser());
   const userKey = user?.sub ?? null;
+  const [guestDismissed, setGuestDismissed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(GUEST_MODE_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [loginRequested, setLoginRequested] = useState<boolean>(false);
 
   const [view, setView] = useState<AppView>(() => {
     const param = parseValidView(
@@ -429,6 +440,15 @@ export default function App() {
     return subscribeFirebaseAuth((fbUser) => {
       storeUser(fbUser);
       setUser(fbUser);
+      if (fbUser) {
+        setLoginRequested(false);
+        setGuestDismissed(false);
+        try {
+          window.localStorage.removeItem(GUEST_MODE_STORAGE_KEY);
+        } catch {
+          // ignore storage errors
+        }
+      }
     });
   }, []);
 
@@ -1439,6 +1459,63 @@ export default function App() {
     {key: 'order', label: `${t(language, 'nav_order')} (${orderCount})`},
   ];
 
+  const handleContinueAsGuest = useCallback(() => {
+    setGuestDismissed(true);
+    setLoginRequested(false);
+    try {
+      window.localStorage.setItem(GUEST_MODE_STORAGE_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const showLoginScreen =
+    !user && (loginRequested || !guestDismissed || isPendingEmailSignInLink());
+
+  if (showLoginScreen) {
+    return (
+      <>
+        <LoginScreen
+          onSignIn={(u) => {
+            storeUser(u);
+            setUser(u);
+            setLoginRequested(false);
+            setGuestDismissed(false);
+            try {
+              window.localStorage.removeItem(GUEST_MODE_STORAGE_KEY);
+            } catch {
+              // ignore storage errors
+            }
+            notify(`Signed in as ${u.name || u.email || 'your account'}`);
+          }}
+          onContinueAsGuest={handleContinueAsGuest}
+          onOpenLegal={handleOpenLegal}
+        />
+        <LegalModal
+          open={legalTab !== null}
+          activeTab={legalTab || 'terms'}
+          onTabChange={(next) => handleOpenLegal(next)}
+          onClose={handleCloseLegal}
+          onOpenFeedback={() => {
+            handleCloseLegal();
+          }}
+          catalogueCount={catalogue.length}
+          lastUpdated={catalogueMeta?.updated}
+          user={null}
+        />
+        <OfflineBanner />
+        {toastMessage && (
+          <div
+            role="status"
+            className="fixed bottom-6 right-4 sm:right-6 z-50 rounded-xl bg-[#2A1810] px-4 py-2.5 text-xs font-semibold text-[#FBF8F1] shadow-lg"
+          >
+            {toastMessage}
+          </div>
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="gb-app-shell min-h-screen flex flex-col text-zinc-900 dark:text-zinc-100">
       {mapsQuotaExceeded && (
@@ -1500,8 +1577,17 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Unified Profile Trigger (Account, Language, Theme & Report Bug) */}
-          <div className="flex items-center shrink-0">
+          {/* Zone 3: Sign In (for guests) & Unified Profile Trigger */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {!user && (
+              <button
+                type="button"
+                onClick={() => setLoginRequested(true)}
+                className="min-h-[44px] rounded-full bg-[#8B0A2E] px-3.5 text-xs sm:text-sm font-semibold text-[#FBF8F1] hover:bg-[#A6103A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Sign in
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setProfileOpen(true)}
@@ -1510,7 +1596,7 @@ export default function App() {
                   ? `Open profile for ${user.name || user.email || 'your account'}`
                   : 'Open profile, language, theme and report bug menu'
               }
-              className="flex min-h-[44px] items-center gap-2 rounded-full bg-zinc-100 dark:bg-zinc-800/90 pl-1.5 pr-3 sm:px-3.5 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-full bg-zinc-100 dark:bg-zinc-800/90 px-2 sm:px-3.5 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               {user ? (
                 user.picture ? (
@@ -1531,7 +1617,11 @@ export default function App() {
                   aria-hidden="true"
                 />
               )}
-              <span className="hidden min-[360px]:inline truncate max-w-[96px] sm:max-w-[140px]">
+              <span
+                className={`${
+                  user ? 'hidden min-[360px]:inline' : 'hidden sm:inline'
+                } truncate max-w-[96px] sm:max-w-[140px]`}
+              >
                 {user
                   ? (user.name || user.email || 'Profile').split(/\s+/)[0]
                   : 'Profile'}
@@ -2152,6 +2242,13 @@ export default function App() {
           await deleteUserAccountAndData(uid);
           storeUser(null);
           setUser(null);
+          setLoginRequested(false);
+          setGuestDismissed(false);
+          try {
+            window.localStorage.removeItem(GUEST_MODE_STORAGE_KEY);
+          } catch {
+            // ignore storage errors
+          }
           updateState((prev) => ({...prev, familyCode: null}));
           handleCloseLegal();
           notify('Account and cloud data permanently deleted');
@@ -2166,10 +2263,18 @@ export default function App() {
         onSignIn={(u) => {
           storeUser(u);
           setUser(u);
+          setLoginRequested(false);
+          setGuestDismissed(false);
+          try {
+            window.localStorage.removeItem(GUEST_MODE_STORAGE_KEY);
+          } catch {
+            // ignore storage errors
+          }
           notify(`Signed in as ${u.name || u.email || 'your account'}`);
         }}
         onSignOut={() => setSignOutConfirmOpen(true)}
         onRequestSignOut={() => setSignOutConfirmOpen(true)}
+        onOpenLoginScreen={() => setLoginRequested(true)}
         onAuthError={(msg) => notify(msg || 'Sign-in failed')}
         language={language}
         onLanguageChange={(nextLang) =>
@@ -2217,6 +2322,13 @@ export default function App() {
             setAppState(DEFAULT_APP_STATE);
           }
           setUser(null);
+          setLoginRequested(false);
+          setGuestDismissed(false);
+          try {
+            window.localStorage.removeItem(GUEST_MODE_STORAGE_KEY);
+          } catch {
+            // ignore storage errors
+          }
           setSignOutConfirmOpen(false);
           setProfileOpen(false);
           notify(

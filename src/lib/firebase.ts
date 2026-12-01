@@ -3,8 +3,11 @@ import {
   GoogleAuthProvider,
   deleteUser,
   getAuth,
+  isSignInWithEmailLink,
   onAuthStateChanged,
   reauthenticateWithPopup,
+  sendSignInLinkToEmail,
+  signInWithEmailLink,
   signInWithPopup,
   signOut,
   type User,
@@ -142,6 +145,8 @@ export function firebaseUserToGoogleUser(user: User | null): GoogleUser | null {
   };
 }
 
+const EMAIL_SIGNIN_STORAGE_KEY = 'gb_za_pending_email_signin';
+
 export async function signInWithGooglePopup(): Promise<GoogleUser> {
   const cred = await signInWithPopup(auth, googleProvider);
   const mapped = firebaseUserToGoogleUser(cred.user);
@@ -149,6 +154,62 @@ export async function signInWithGooglePopup(): Promise<GoogleUser> {
     throw new Error('Google sign-in did not return a valid user.');
   }
   return mapped;
+}
+
+export async function sendEmailSignInLink(rawEmail: string): Promise<void> {
+  const email = rawEmail.trim();
+  const actionCodeSettings = {
+    url: `${window.location.origin}${window.location.pathname}`,
+    handleCodeInApp: true,
+  };
+  await sendSignInLinkToEmail(auth, email, actionCodeSettings);
+  try {
+    window.localStorage.setItem(EMAIL_SIGNIN_STORAGE_KEY, email);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function isPendingEmailSignInLink(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return isSignInWithEmailLink(auth, window.location.href);
+  } catch {
+    return false;
+  }
+}
+
+export async function completeEmailLinkSignIn(
+  overrideEmail?: string
+): Promise<GoogleUser | null> {
+  if (typeof window === 'undefined') return null;
+  if (!isSignInWithEmailLink(auth, window.location.href)) return null;
+
+  let storedEmail = overrideEmail?.trim() || '';
+  if (!storedEmail) {
+    try {
+      storedEmail = window.localStorage.getItem(EMAIL_SIGNIN_STORAGE_KEY) || '';
+    } catch {
+      storedEmail = '';
+    }
+  }
+  if (!storedEmail) {
+    throw new Error('EMAIL_REQUIRED_FOR_LINK');
+  }
+
+  const cred = await signInWithEmailLink(auth, storedEmail, window.location.href);
+  try {
+    window.localStorage.removeItem(EMAIL_SIGNIN_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    const cleanUrl = `${window.location.origin}${window.location.pathname}${window.location.hash || ''}`;
+    window.history.replaceState({}, '', cleanUrl);
+  } catch {
+    // ignore history errors
+  }
+  return firebaseUserToGoogleUser(cred.user);
 }
 
 export async function signOutFirebase(): Promise<void> {
