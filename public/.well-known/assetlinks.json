@@ -1,8 +1,11 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "za.co.grocerybuddyza.www.twa",
-        "sha256_cert_fingerprints": ["72:27:09:4F:A8:07:52:FD:81:1E:A7:05:01:E9:D5:38:F3:9A:71:F8:45:33:7F:60:4B:8C:3C:AB:06:DF:2F:2D"]
-      }
-    }]
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "za.co.grocerybuddyza.www.twa",
+      "sha256_cert_fingerprints":
+        ["67:B6:FF:4B:9C:88:1E:22:2E:47:1C:39:AE:98:71:F6:74:45:7B:4E:48:20:29:8C:AA:75:45:69:7A:DF:E9:1D"]
+    }
+  }
+]
