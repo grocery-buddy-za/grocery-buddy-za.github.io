@@ -6,6 +6,7 @@ import {
   isFirebaseAuthHandlerHtml,
   isPopupCancelledCode,
   isPopupFallbackToRedirectCode,
+  resolveInitialAppView,
   shouldProbeSameOriginAuthDomain,
 } from './authHelpers';
 
@@ -68,3 +69,86 @@ test('formatGoogleSignInError gives actionable guidance for iframe vs top-level'
   );
   assert.match(unauth, /localhost/);
 });
+
+test('resolveInitialAppView activates flyer signin screen on signed-out preview boot while honoring bypasses and deep links', () => {
+  // Fresh signed-out preview boot opens signin even if savedView was buddy before deploy
+  assert.equal(
+    resolveInitialAppView({
+      search: '',
+      hash: '',
+      isSignedIn: false,
+      hasDismissedSignIn: false,
+      savedView: 'buddy',
+    }),
+    'signin'
+  );
+
+  // Guest who already tapped "Continue without signing in" returns to saved main view
+  assert.equal(
+    resolveInitialAppView({
+      search: '',
+      hash: '',
+      isSignedIn: false,
+      hasDismissedSignIn: true,
+      savedView: 'specials',
+    }),
+    'specials'
+  );
+
+  // Signed-in users go straight to saved view
+  assert.equal(
+    resolveInitialAppView({
+      search: '',
+      hash: '',
+      isSignedIn: true,
+      hasDismissedSignIn: false,
+      savedView: 'pantry',
+    }),
+    'pantry'
+  );
+
+  // ?autostart=1 and shared list / legal deep links bypass signin
+  assert.equal(
+    resolveInitialAppView({
+      search: '?autostart=1',
+      hash: '',
+      isSignedIn: false,
+      hasDismissedSignIn: false,
+      savedView: null,
+    }),
+    'buddy'
+  );
+  assert.equal(
+    resolveInitialAppView({
+      search: '?list=abc',
+      hash: '',
+      isSignedIn: false,
+      hasDismissedSignIn: false,
+      savedView: null,
+    }),
+    'buddy'
+  );
+  assert.equal(
+    resolveInitialAppView({
+      search: '',
+      hash: '#privacy',
+      isSignedIn: false,
+      hasDismissedSignIn: false,
+      savedView: null,
+    }),
+    'buddy'
+  );
+
+  // Explicit ?view=signin always opens signin even when signed in
+  assert.equal(
+    resolveInitialAppView({
+      search: '?view=signin',
+      hash: '',
+      isSignedIn: true,
+      hasDismissedSignIn: true,
+      savedView: 'buddy',
+    }),
+    'signin'
+  );
+});
+

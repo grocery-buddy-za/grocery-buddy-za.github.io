@@ -46,9 +46,17 @@ import {
   subscribeFirebaseAuth,
   syncFullAccountToCloud,
 } from './lib/firebase';
-import {formatGoogleSignInError} from './lib/authHelpers';
+import {
+  formatGoogleSignInError,
+  parseValidAppView,
+  resolveInitialAppView,
+} from './lib/authHelpers';
 import {formatZar} from './lib/format';
 import {type GoogleUser, readStoredUser, storeUser} from './lib/google';
+import {
+  setDataSaverImages,
+  useDataSaverImages,
+} from './lib/productImages';
 import {t} from './lib/i18n';
 import {recordCatalogueSnapshot} from './lib/insights';
 import {
@@ -107,20 +115,33 @@ import type {
 } from './types/grocery';
 
 const VIEW_STORAGE_KEY = 'gb_za_active_view';
+const SIGNIN_DISMISSED_STORAGE_KEY = 'gb_za_signin_dismissed_v1';
 const QUICK_QUERY_STORAGE_KEY = 'gb_za_quick_query';
 const UNIT_PRICES_STORAGE_KEY = 'gb_za_show_unit_prices';
 
-function parseValidView(raw: string | null): AppView | null {
-  if (
-    raw === 'buddy' ||
-    raw === 'pantry' ||
-    raw === 'specials' ||
-    raw === 'order' ||
-    raw === 'signin'
-  ) {
-    return raw;
+function readSignInDismissed(): boolean {
+  try {
+    return (
+      window.localStorage.getItem(SIGNIN_DISMISSED_STORAGE_KEY) === '1' ||
+      window.sessionStorage.getItem(SIGNIN_DISMISSED_STORAGE_KEY) === '1'
+    );
+  } catch {
+    return false;
   }
-  return null;
+}
+
+function writeSignInDismissed(dismissed: boolean): void {
+  try {
+    if (dismissed) {
+      window.localStorage.setItem(SIGNIN_DISMISSED_STORAGE_KEY, '1');
+      window.sessionStorage.setItem(SIGNIN_DISMISSED_STORAGE_KEY, '1');
+    } else {
+      window.localStorage.removeItem(SIGNIN_DISMISSED_STORAGE_KEY);
+      window.sessionStorage.removeItem(SIGNIN_DISMISSED_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
 }
 
 function applySharedListPayload(
@@ -203,20 +224,23 @@ export default function App() {
   const userKey = user?.sub ?? null;
 
   const [view, setView] = useState<AppView>(() => {
-    const param = parseValidView(
-      new URLSearchParams(window.location.search).get('view')
-    );
-    if (param) return param;
+    let savedView: AppView | null = null;
     try {
-      const saved =
-        parseValidView(window.sessionStorage.getItem(VIEW_STORAGE_KEY)) ||
-        parseValidView(window.localStorage.getItem(VIEW_STORAGE_KEY));
-      if (saved) return saved;
+      savedView =
+        parseValidAppView(window.sessionStorage.getItem(VIEW_STORAGE_KEY)) ||
+        parseValidAppView(window.localStorage.getItem(VIEW_STORAGE_KEY));
     } catch {
       // ignore storage errors
     }
-    return 'buddy';
+    return resolveInitialAppView({
+      search: window.location.search,
+      hash: window.location.hash,
+      isSignedIn: Boolean(user),
+      hasDismissedSignIn: readSignInDismissed(),
+      savedView,
+    });
   });
+  const dataSaverImages = useDataSaverImages();
 
   const initialIndex = useMemo(
     () => indexCatalogue(SEED_CATALOGUE, 'seed', Date.now()),
@@ -309,8 +333,9 @@ export default function App() {
     return () => window.removeEventListener('gb-splash-done', onSplashDone);
   }, [splashDone]);
 
-  // Persist active view & sync browser history for Back/Forward navigation
+  // Persist active main view & sync browser history for Back/Forward navigation
   useEffect(() => {
+    if (view === 'signin') return;
     try {
       window.sessionStorage.setItem(VIEW_STORAGE_KEY, view);
       window.localStorage.setItem(VIEW_STORAGE_KEY, view);
@@ -342,9 +367,9 @@ export default function App() {
 
     const onPopState = (e: PopStateEvent) => {
       const st = (e.state as AppHistoryState | null) ?? null;
-      const stateView = parseValidView(st?.view ?? null);
+      const stateView = parseValidAppView(st?.view ?? null);
       const urlParams = new URLSearchParams(window.location.search);
-      const paramView = parseValidView(urlParams.get('view'));
+      const paramView = parseValidAppView(urlParams.get('view'));
       const nextView = stateView || paramView || 'buddy';
       setView(nextView);
 
@@ -445,10 +470,21 @@ export default function App() {
       if (!active) return;
       if (res.user) {
         storeUser(res.user);
+        writeSignInDismissed(true);
         setUser((prev) => (prev?.sub === res.user?.sub ? prev : res.user));
         notify(
           `Signed in as ${res.user.name || res.user.email || 'your account'}`
         );
+        if (viewRef.current === 'signin') {
+          const url = new URL(window.location.href);
+          url.searchParams.set('view', 'buddy');
+          window.history.pushState(
+            {view: 'buddy'} satisfies AppHistoryState,
+            '',
+            url.pathname + url.search + url.hash
+          );
+          setView('buddy');
+        }
       } else if (res.error) {
         notify(formatGoogleSignInError(res.error));
       }
@@ -1522,6 +1558,7 @@ export default function App() {
           user={user}
           onSignIn={(u) => {
             storeUser(u);
+            writeSignInDismissed(true);
             setUser((prev) =>
               prev?.sub === u.sub &&
               prev?.name === u.name &&
@@ -1533,7 +1570,10 @@ export default function App() {
             notify(`Signed in as ${u.name || u.email || 'your account'}`);
             handleNavigate('buddy');
           }}
-          onContinueAsGuest={() => handleNavigate('buddy')}
+          onContinueAsGuest={() => {
+            writeSignInDismissed(true);
+            handleNavigate('buddy');
+          }}
           onRetryLoad={() => void loadCatalogueData(() => true)}
           onError={(msg) => notify(msg || 'Gmail sign-in failed')}
         />
@@ -2275,6 +2315,7 @@ export default function App() {
         user={user}
         onSignIn={(u) => {
           storeUser(u);
+          writeSignInDismissed(true);
           setUser((prev) =>
             prev?.sub === u.sub &&
             prev?.name === u.name &&
@@ -2296,6 +2337,8 @@ export default function App() {
         onThemeChange={(nextTheme) =>
           updateState((prev) => ({...prev, theme: nextTheme}))
         }
+        dataSaverImages={dataSaverImages}
+        onToggleDataSaverImages={() => setDataSaverImages(!dataSaverImages)}
         onOpenReportBug={() => setFeedbackExpanded(true)}
         onOpenFamilySync={handleOpenFamilySync}
         onOpenWelcome={() => setWelcomeOpen(true)}
@@ -2319,6 +2362,7 @@ export default function App() {
             // Ensure local sign-out completes even if offline
           }
           storeUser(null);
+          writeSignInDismissed(false);
           if (removeFromDevice) {
             await clearDeviceAccountData(prevSub);
             setStorageUser(null);
@@ -2327,6 +2371,7 @@ export default function App() {
           setUser(null);
           setSignOutConfirmOpen(false);
           setProfileOpen(false);
+          handleNavigate('signin');
           notify(
             removeFromDevice
               ? 'Signed out and removed offline data from this device'

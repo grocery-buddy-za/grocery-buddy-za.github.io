@@ -83,3 +83,61 @@ export function formatGoogleSignInError(
       return 'Sign-in failed. Please try again.';
   }
 }
+
+export type EntryAppView = 'buddy' | 'pantry' | 'specials' | 'order' | 'signin';
+
+export function parseValidAppView(raw: string | null): EntryAppView | null {
+  if (
+    raw === 'buddy' ||
+    raw === 'pantry' ||
+    raw === 'specials' ||
+    raw === 'order' ||
+    raw === 'signin'
+  ) {
+    return raw;
+  }
+  return null;
+}
+
+export interface InitialAppViewInput {
+  search: string;
+  hash: string;
+  isSignedIn: boolean;
+  hasDismissedSignIn: boolean;
+  savedView: EntryAppView | null;
+}
+
+export function resolveInitialAppView(input: InitialAppViewInput): EntryAppView {
+  const params = new URLSearchParams(input.search);
+  const explicitView = parseValidAppView(params.get('view'));
+  if (explicitView) {
+    return explicitView;
+  }
+
+  const fallbackMainView: EntryAppView =
+    input.savedView && input.savedView !== 'signin' ? input.savedView : 'buddy';
+
+  const autostart = params.get('autostart') === '1';
+  const legal = params.get('legal');
+  const hasLegalDeepLink =
+    legal === 'terms' ||
+    legal === 'privacy' ||
+    legal === 'disclaimers' ||
+    /^#(terms|privacy|disclaimers)$/i.test(input.hash);
+  const hasShareOrSyncDeepLink =
+    params.has('list') ||
+    params.has('family') ||
+    input.hash.includes('list=') ||
+    input.hash.startsWith('#sync=');
+
+  if (autostart || hasLegalDeepLink || hasShareOrSyncDeepLink) {
+    return fallbackMainView;
+  }
+
+  if (!input.isSignedIn && !input.hasDismissedSignIn) {
+    return 'signin';
+  }
+
+  return fallbackMainView;
+}
+

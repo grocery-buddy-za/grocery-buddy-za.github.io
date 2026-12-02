@@ -25,7 +25,6 @@ interface ProfileModalProps {
   onSignIn: (user: GoogleUser) => void;
   onSignOut: () => void;
   onRequestSignOut?: () => void;
-  onOpenLoginScreen?: () => void;
   onAuthError: (msg?: string) => void;
   language: LanguageCode;
   onLanguageChange: (lang: LanguageCode) => void;
@@ -48,7 +47,6 @@ export function ProfileModal({
   onSignIn,
   onSignOut,
   onRequestSignOut,
-  onOpenLoginScreen,
   onAuthError,
   language,
   onLanguageChange,
@@ -131,14 +129,6 @@ export function ProfileModal({
               onSignIn={onSignIn}
               onSignOut={onSignOut}
               onRequestSignOut={onRequestSignOut}
-              onOpenLoginScreen={
-                onOpenLoginScreen
-                  ? () => {
-                      onClose();
-                      onOpenLoginScreen();
-                    }
-                  : undefined
-              }
               onError={onAuthError}
             />
             {!user && onOpenSignInScreen && (
