@@ -18,13 +18,15 @@ import {FamilySyncModal} from './components/FamilySyncModal';
 import {FeedbackSection} from './components/FeedbackSection';
 import {getUserInitial} from './components/GoogleSignIn';
 import {LegalModal, type LegalTab} from './components/LegalModal';
-import {LoginScreen} from './components/LoginScreen';
-import {MobileInstallBanner} from './components/MobileInstallBanner';
 import {OfflineBanner} from './components/OfflineBanner';
 import {OrderView} from './components/OrderView';
 import {PantryMealBuddyView} from './components/PantryMealBuddyView';
 import {ProductSheet} from './components/ProductSheet';
 import {ProfileModal} from './components/ProfileModal';
+import {
+  type CatalogueLoadStatus,
+  SignInScreen,
+} from './components/SignInScreen';
 import {SignOutConfirmModal} from './components/SignOutConfirmModal';
 import {SpecialsView} from './components/SpecialsView';
 import {
@@ -34,9 +36,9 @@ import {
 import {getApiJson} from './lib/api';
 import {
   auth,
+  completeGoogleRedirectSignIn,
   deleteShoppingListFromCloud,
   deleteUserAccountAndData,
-  isPendingEmailSignInLink,
   loadFamilyListFromCloud,
   loadUserCloudState,
   saveShoppingListToCloud,
@@ -44,6 +46,7 @@ import {
   subscribeFirebaseAuth,
   syncFullAccountToCloud,
 } from './lib/firebase';
+import {formatGoogleSignInError} from './lib/authHelpers';
 import {formatZar} from './lib/format';
 import {type GoogleUser, readStoredUser, storeUser} from './lib/google';
 import {t} from './lib/i18n';
@@ -83,11 +86,6 @@ import {
   writeCachedCategoryChunk,
   writeCachedSplitIndex,
 } from './lib/offlineDb';
-import {
-  preloadProductImagesManifest,
-  setDataSaverImages,
-  useDataSaverImages,
-} from './lib/productImages';
 import type {
   AppView,
   CatalogueCategoryChunkPayload,
@@ -111,14 +109,14 @@ import type {
 const VIEW_STORAGE_KEY = 'gb_za_active_view';
 const QUICK_QUERY_STORAGE_KEY = 'gb_za_quick_query';
 const UNIT_PRICES_STORAGE_KEY = 'gb_za_show_unit_prices';
-const GUEST_MODE_STORAGE_KEY = 'gb_za_guest_mode_v1';
 
 function parseValidView(raw: string | null): AppView | null {
   if (
     raw === 'buddy' ||
     raw === 'pantry' ||
     raw === 'specials' ||
-    raw === 'order'
+    raw === 'order' ||
+    raw === 'signin'
   ) {
     return raw;
   }
@@ -203,14 +201,6 @@ interface AppHistoryState {
 export default function App() {
   const [user, setUser] = useState<GoogleUser | null>(() => readStoredUser());
   const userKey = user?.sub ?? null;
-  const [guestDismissed, setGuestDismissed] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem(GUEST_MODE_STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-  const [loginRequested, setLoginRequested] = useState<boolean>(false);
 
   const [view, setView] = useState<AppView>(() => {
     const param = parseValidView(
@@ -238,6 +228,8 @@ export default function App() {
   const [catalogueMeta, setCatalogueMeta] = useState<CatalogueMeta | null>(
     initialIndex.meta
   );
+  const [catalogueStatus, setCatalogueStatus] =
+    useState<CatalogueLoadStatus>('loading');
   const [appState, setAppState] = useState<PersistedAppState>(() => {
     setStorageUser(userKey);
     return readAppStateSync(userKey);
@@ -299,17 +291,12 @@ export default function App() {
   }, []);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadedChunksRef = useRef<Set<CategoryKey>>(new Set());
-  const dataSaverImages = useDataSaverImages();
   const viewRef = useRef<AppView>(view);
   viewRef.current = view;
   const openProductIdRef = useRef<string | null>(openProductId);
   openProductIdRef.current = openProductId;
   const familySyncOpenRef = useRef<boolean>(familySyncOpen);
   familySyncOpenRef.current = familySyncOpen;
-
-  useEffect(() => {
-    void preloadProductImagesManifest();
-  }, []);
 
   useEffect(() => {
     if (splashDone) return;
@@ -435,22 +422,43 @@ export default function App() {
     };
   }, [mapsApiKey]);
 
-  // Keep Firebase Auth state synced with UI user state
+  // Keep Firebase Auth state synced with UI user state (including redirect sign-in return)
   useEffect(() => {
-    return subscribeFirebaseAuth((fbUser) => {
+    let active = true;
+    const unsubscribe = subscribeFirebaseAuth((fbUser) => {
+      if (!active) return;
       storeUser(fbUser);
-      setUser(fbUser);
-      if (fbUser) {
-        setLoginRequested(false);
-        setGuestDismissed(false);
-        try {
-          window.localStorage.removeItem(GUEST_MODE_STORAGE_KEY);
-        } catch {
-          // ignore storage errors
+      setUser((prev) => {
+        if (
+          prev?.sub === fbUser?.sub &&
+          prev?.name === fbUser?.name &&
+          prev?.email === fbUser?.email &&
+          prev?.picture === fbUser?.picture
+        ) {
+          return prev;
         }
+        return fbUser;
+      });
+    });
+
+    void completeGoogleRedirectSignIn().then((res) => {
+      if (!active) return;
+      if (res.user) {
+        storeUser(res.user);
+        setUser((prev) => (prev?.sub === res.user?.sub ? prev : res.user));
+        notify(
+          `Signed in as ${res.user.name || res.user.email || 'your account'}`
+        );
+      } else if (res.error) {
+        notify(formatGoogleSignInError(res.error));
       }
     });
-  }, []);
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [notify]);
 
   // Helper to update state with monotonic updatedAt & keep active SavedList synchronized
   const updateState = useCallback(
@@ -508,15 +516,43 @@ export default function App() {
       if (!active) return;
 
       const fbUid = auth.currentUser?.uid;
-      if (user && fbUid) {
+      let loadedCloud: Awaited<ReturnType<typeof loadUserCloudState>> = null;
+      if (userKey && fbUid && fbUid === userKey) {
         try {
-          const cloud = await loadUserCloudState(fbUid);
-          if (active && cloud && cloud.cloudUpdatedAt > (merged.updatedAt || 0)) {
-            merged = normalizeAppState({...merged, ...cloud.partial});
+          loadedCloud = await loadUserCloudState(fbUid);
+          if (
+            active &&
+            loadedCloud &&
+            loadedCloud.cloudUpdatedAt > (merged.updatedAt || 0)
+          ) {
+            merged = normalizeAppState({...merged, ...loadedCloud.partial});
             void writeAppState(merged);
           }
         } catch {
           // Offline or unconfigured: keep local IndexedDB state cleanly
+        }
+      }
+
+      if (
+        active &&
+        userKey &&
+        !loadedCloud &&
+        merged.updatedAt === 0 &&
+        merged.needs.length === 0 &&
+        merged.customItems.length === 0 &&
+        Object.keys(merged.order).length === 0
+      ) {
+        const guestState = readAppStateSync(null);
+        if (
+          guestState.needs.length > 0 ||
+          guestState.customItems.length > 0 ||
+          Object.keys(guestState.order).length > 0 ||
+          guestState.budget !== DEFAULT_APP_STATE.budget
+        ) {
+          merged = normalizeAppState({
+            ...guestState,
+            updatedAt: Date.now(),
+          });
         }
       }
 
@@ -600,7 +636,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [userKey, user, notify]);
+  }, [userKey, notify]);
 
   useEffect(() => {
     const onHashChange = async () => {
@@ -657,60 +693,63 @@ export default function App() {
     }
   }, []);
 
-  // Boot fast from split index (/catalogue-index.json), fallback to full /catalogue.json
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      const cachedSplit = await readCachedSplitIndex();
-      if (!active) return;
-      if (cachedSplit?.payload?.items?.length) {
-        const indexed = indexSplitCatalogue(
-          cachedSplit.payload,
+  const loadCatalogueData = useCallback(async (isActive: () => boolean) => {
+    setCatalogueStatus('loading');
+    let hasCachedData = false;
+
+    const cachedSplit = await readCachedSplitIndex();
+    if (!isActive()) return;
+    if (cachedSplit?.payload?.items?.length) {
+      hasCachedData = true;
+      const indexed = indexSplitCatalogue(
+        cachedSplit.payload,
+        'cache',
+        cachedSplit.cachedAt
+      );
+      setCatalogue(indexed.products);
+      setCatalogueMeta(indexed.meta);
+    } else {
+      const cachedCat = await readCachedCatalogue();
+      if (isActive() && cachedCat?.payload) {
+        hasCachedData = true;
+        const indexed = indexCatalogue(
+          cachedCat.payload,
           'cache',
-          cachedSplit.cachedAt
+          cachedCat.cachedAt
         );
         setCatalogue(indexed.products);
         setCatalogueMeta(indexed.meta);
-      } else {
-        const cachedCat = await readCachedCatalogue();
-        if (active && cachedCat?.payload) {
-          const indexed = indexCatalogue(
-            cachedCat.payload,
-            'cache',
-            cachedCat.cachedAt
+      }
+    }
+
+    try {
+      const res = await fetch('/catalogue-index.json', {cache: 'no-cache'});
+      if (res.ok) {
+        const splitPayload = (await res.json()) as CatalogueSplitIndexPayload;
+        if (isActive() && splitPayload?.items?.length) {
+          const indexed = indexSplitCatalogue(
+            splitPayload,
+            'network',
+            Date.now()
           );
           setCatalogue(indexed.products);
           setCatalogueMeta(indexed.meta);
+          setCatalogueStatus('ready');
+          loadedChunksRef.current.clear();
+          await writeCachedSplitIndex(splitPayload);
+          return;
         }
       }
+    } catch {
+      // Fallback to monolithic /catalogue.json below
+    }
 
-      try {
-        const res = await fetch('/catalogue-index.json', {cache: 'no-cache'});
-        if (res.ok) {
-          const splitPayload = (await res.json()) as CatalogueSplitIndexPayload;
-          if (active && splitPayload?.items?.length) {
-            const indexed = indexSplitCatalogue(
-              splitPayload,
-              'network',
-              Date.now()
-            );
-            setCatalogue(indexed.products);
-            setCatalogueMeta(indexed.meta);
-            loadedChunksRef.current.clear();
-            await writeCachedSplitIndex(splitPayload);
-            return;
-          }
-        }
-      } catch {
-        // Fallback to monolithic /catalogue.json below
-      }
-
-      try {
-        const res = await fetch('/catalogue.json', {cache: 'no-cache'});
-        if (!res.ok) return;
+    try {
+      const res = await fetch('/catalogue.json', {cache: 'no-cache'});
+      if (res.ok) {
         const payload = (await res.json()) as RawCataloguePayload;
         if (
-          active &&
+          isActive() &&
           payload?.shops &&
           Object.values(payload.shops).some(
             (s) => Array.isArray(s.items) && s.items.length > 0
@@ -719,6 +758,7 @@ export default function App() {
           const indexed = indexCatalogue(payload, 'network', Date.now());
           setCatalogue(indexed.products);
           setCatalogueMeta(indexed.meta);
+          setCatalogueStatus('ready');
           await writeCachedCatalogue(payload);
           setAppState((prev) => ({
             ...prev,
@@ -727,15 +767,26 @@ export default function App() {
               prev.priceSnapshots
             ),
           }));
+          return;
         }
-      } catch {
-        // Offline fallback uses IndexedDB cache or seed
       }
-    })();
+    } catch {
+      // Offline fallback uses IndexedDB cache or enters honest error state
+    }
+
+    if (isActive()) {
+      setCatalogueStatus(hasCachedData ? 'ready' : 'error');
+    }
+  }, []);
+
+  // Boot fast from split index (/catalogue-index.json), fallback to full /catalogue.json
+  useEffect(() => {
+    let active = true;
+    void loadCatalogueData(() => active);
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadCatalogueData]);
 
   // Persist locally + debounce Cloud Firestore account sync when signed in
   useEffect(() => {
@@ -1459,55 +1510,37 @@ export default function App() {
     {key: 'order', label: `${t(language, 'nav_order')} (${orderCount})`},
   ];
 
-  const handleContinueAsGuest = useCallback(() => {
-    setGuestDismissed(true);
-    setLoginRequested(false);
-    try {
-      window.localStorage.setItem(GUEST_MODE_STORAGE_KEY, '1');
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  const showLoginScreen =
-    !user && (loginRequested || !guestDismissed || isPendingEmailSignInLink());
-
-  if (showLoginScreen) {
+  if (view === 'signin') {
     return (
       <>
-        <LoginScreen
+        <SignInScreen
+          catalogue={catalogueStatus === 'error' ? [] : catalogue}
+          catalogueMeta={catalogueMeta}
+          catalogueStatus={catalogueStatus}
+          watchedQueries={appState.watchedItems.map((w) => w.query)}
+          activeNeedQueries={appState.needs.map((n) => n.need)}
+          user={user}
           onSignIn={(u) => {
             storeUser(u);
-            setUser(u);
-            setLoginRequested(false);
-            setGuestDismissed(false);
-            try {
-              window.localStorage.removeItem(GUEST_MODE_STORAGE_KEY);
-            } catch {
-              // ignore storage errors
-            }
+            setUser((prev) =>
+              prev?.sub === u.sub &&
+              prev?.name === u.name &&
+              prev?.email === u.email &&
+              prev?.picture === u.picture
+                ? prev
+                : u
+            );
             notify(`Signed in as ${u.name || u.email || 'your account'}`);
+            handleNavigate('buddy');
           }}
-          onContinueAsGuest={handleContinueAsGuest}
-          onOpenLegal={handleOpenLegal}
+          onContinueAsGuest={() => handleNavigate('buddy')}
+          onRetryLoad={() => void loadCatalogueData(() => true)}
+          onError={(msg) => notify(msg || 'Gmail sign-in failed')}
         />
-        <LegalModal
-          open={legalTab !== null}
-          activeTab={legalTab || 'terms'}
-          onTabChange={(next) => handleOpenLegal(next)}
-          onClose={handleCloseLegal}
-          onOpenFeedback={() => {
-            handleCloseLegal();
-          }}
-          catalogueCount={catalogue.length}
-          lastUpdated={catalogueMeta?.updated}
-          user={null}
-        />
-        <OfflineBanner />
         {toastMessage && (
           <div
             role="status"
-            className="fixed bottom-6 right-4 sm:right-6 z-50 rounded-xl bg-[#2A1810] px-4 py-2.5 text-xs font-semibold text-[#FBF8F1] shadow-lg"
+            className="fixed bottom-6 right-4 sm:right-6 z-[70] rounded-xl bg-zinc-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg"
           >
             {toastMessage}
           </div>
@@ -1577,17 +1610,8 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Sign In (for guests) & Unified Profile Trigger */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {!user && (
-              <button
-                type="button"
-                onClick={() => setLoginRequested(true)}
-                className="min-h-[44px] rounded-full bg-[#8B0A2E] px-3.5 text-xs sm:text-sm font-semibold text-[#FBF8F1] hover:bg-[#A6103A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                Sign in
-              </button>
-            )}
+          {/* Zone 3: Unified Profile Trigger (Account, Language, Theme & Report Bug) */}
+          <div className="flex items-center shrink-0">
             <button
               type="button"
               onClick={() => setProfileOpen(true)}
@@ -1596,7 +1620,7 @@ export default function App() {
                   ? `Open profile for ${user.name || user.email || 'your account'}`
                   : 'Open profile, language, theme and report bug menu'
               }
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-full bg-zinc-100 dark:bg-zinc-800/90 px-2 sm:px-3.5 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="flex min-h-[44px] items-center gap-2 rounded-full bg-zinc-100 dark:bg-zinc-800/90 pl-1.5 pr-3 sm:px-3.5 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               {user ? (
                 user.picture ? (
@@ -1617,11 +1641,7 @@ export default function App() {
                   aria-hidden="true"
                 />
               )}
-              <span
-                className={`${
-                  user ? 'hidden min-[360px]:inline' : 'hidden sm:inline'
-                } truncate max-w-[96px] sm:max-w-[140px]`}
-              >
+              <span className="hidden min-[360px]:inline truncate max-w-[96px] sm:max-w-[140px]">
                 {user
                   ? (user.name || user.email || 'Profile').split(/\s+/)[0]
                   : 'Profile'}
@@ -2242,13 +2262,6 @@ export default function App() {
           await deleteUserAccountAndData(uid);
           storeUser(null);
           setUser(null);
-          setLoginRequested(false);
-          setGuestDismissed(false);
-          try {
-            window.localStorage.removeItem(GUEST_MODE_STORAGE_KEY);
-          } catch {
-            // ignore storage errors
-          }
           updateState((prev) => ({...prev, familyCode: null}));
           handleCloseLegal();
           notify('Account and cloud data permanently deleted');
@@ -2262,19 +2275,18 @@ export default function App() {
         user={user}
         onSignIn={(u) => {
           storeUser(u);
-          setUser(u);
-          setLoginRequested(false);
-          setGuestDismissed(false);
-          try {
-            window.localStorage.removeItem(GUEST_MODE_STORAGE_KEY);
-          } catch {
-            // ignore storage errors
-          }
+          setUser((prev) =>
+            prev?.sub === u.sub &&
+            prev?.name === u.name &&
+            prev?.email === u.email &&
+            prev?.picture === u.picture
+              ? prev
+              : u
+          );
           notify(`Signed in as ${u.name || u.email || 'your account'}`);
         }}
         onSignOut={() => setSignOutConfirmOpen(true)}
         onRequestSignOut={() => setSignOutConfirmOpen(true)}
-        onOpenLoginScreen={() => setLoginRequested(true)}
         onAuthError={(msg) => notify(msg || 'Sign-in failed')}
         language={language}
         onLanguageChange={(nextLang) =>
@@ -2284,20 +2296,11 @@ export default function App() {
         onThemeChange={(nextTheme) =>
           updateState((prev) => ({...prev, theme: nextTheme}))
         }
-        dataSaverImages={dataSaverImages}
-        onToggleDataSaverImages={() => {
-          const next = !dataSaverImages;
-          setDataSaverImages(next);
-          notify(
-            next
-              ? 'Data saver on — showing illustrated tiles to save data'
-              : 'Data saver off — loading product photos'
-          );
-        }}
         onOpenReportBug={() => setFeedbackExpanded(true)}
         onOpenFamilySync={handleOpenFamilySync}
         onOpenWelcome={() => setWelcomeOpen(true)}
         onOpenLegal={handleOpenLegal}
+        onOpenSignInScreen={() => handleNavigate('signin')}
         onInstalled={() => notify('Grocery Buddy ZA installed!')}
       />
 
@@ -2322,13 +2325,6 @@ export default function App() {
             setAppState(DEFAULT_APP_STATE);
           }
           setUser(null);
-          setLoginRequested(false);
-          setGuestDismissed(false);
-          try {
-            window.localStorage.removeItem(GUEST_MODE_STORAGE_KEY);
-          } catch {
-            // ignore storage errors
-          }
           setSignOutConfirmOpen(false);
           setProfileOpen(false);
           notify(
@@ -2380,22 +2376,6 @@ export default function App() {
         onStartBuddy={handleStartBuddyFromWelcome}
       />
 
-      {/* AUTOMATIC MOBILE PWA INSTALL PROMPT (iOS & ANDROID) */}
-      <MobileInstallBanner
-        splashDone={splashDone}
-        anyModalOpen={Boolean(
-          openProductId ||
-            familySyncOpen ||
-            legalTab !== null ||
-            feedbackExpanded ||
-            profileOpen ||
-            signOutConfirmOpen ||
-            priceCheckScannerOpen ||
-            welcomeOpen
-        )}
-        onInstalled={() => notify('Grocery Buddy ZA installed!')}
-      />
-
       {/* OFFLINE STATUS BANNER */}
       <OfflineBanner />
 
@@ -2403,7 +2383,7 @@ export default function App() {
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 py-2.5 text-xs font-semibold text-white dark:text-zinc-900 shadow-lg"
+          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-[70] rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 py-2.5 text-xs font-semibold text-white dark:text-zinc-900 shadow-lg"
         >
           {toastMessage}
         </div>

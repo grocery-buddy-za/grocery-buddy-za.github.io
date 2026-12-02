@@ -3,11 +3,13 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
   MessageSquarePlus,
   Send,
   X,
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
+import {postApiJson} from '../lib/api';
 import {t} from '../lib/i18n';
 import type {
   AppView,
@@ -16,11 +18,6 @@ import type {
   LanguageCode,
 } from '../types/grocery';
 import type {LegalTab} from './LegalModal';
-
-const FEEDBACK_ACCESS_KEY = '3c742f2c-e0ef-4ed1-aae1-76ee2968e3c8';
-const WEB3FORMS_SUBMIT_URL = 'https://api.web3forms.com/submit';
-const FEEDBACK_COOLDOWN_MS = 30_000;
-const LAST_SUBMIT_KEY = 'gb_za_feedback_last_submit_at';
 
 interface FeedbackSectionProps {
   currentView: AppView;
@@ -34,15 +31,39 @@ interface FeedbackSectionProps {
   onCloseModal?: () => void;
 }
 
+const GITHUB_ISSUES_URL =
+  'https://github.com/grocery-buddy-za/grocery-buddy-za.github.io/issues/new';
+
 const CATEGORY_OPTIONS: Array<{
   key: FeedbackCategory;
   label: string;
+  placeholder: string;
 }> = [
-  {key: 'bug', label: 'Bug / Broken feature'},
-  {key: 'missing_item', label: 'Missing item / special'},
-  {key: 'tile_issue', label: 'Missing or wrong tile'},
-  {key: 'meal_plan', label: 'AI Meal Plan'},
-  {key: 'suggestion', label: 'Feature idea'},
+  {
+    key: 'bug',
+    label: 'Bug / Broken feature',
+    placeholder: 'e.g. Budget total did not update after removing an item',
+  },
+  {
+    key: 'missing_item',
+    label: 'Missing item / special',
+    placeholder: 'e.g. Missing SPAR milk or Shoprite bread special',
+  },
+  {
+    key: 'tile_issue',
+    label: 'Missing or wrong tile',
+    placeholder: 'e.g. "Sasko Oats 1kg" showed a category fallback instead of oats',
+  },
+  {
+    key: 'meal_plan',
+    label: 'AI Meal Plan',
+    placeholder: 'e.g. Suggested a dish using an ingredient not in my pantry',
+  },
+  {
+    key: 'suggestion',
+    label: 'Feature idea',
+    placeholder: 'e.g. Add Checkers Sixty60 delivery fee estimate',
+  },
 ];
 
 const VIEW_LABELS: Record<AppView, string> = {
@@ -50,6 +71,7 @@ const VIEW_LABELS: Record<AppView, string> = {
   pantry: 'Pantry & AI',
   specials: 'Specials',
   order: 'My Order',
+  signin: 'Sign-In Flyer',
 };
 
 const LOCAL_HISTORY_KEY = 'gb_za_feedback_history';
@@ -65,16 +87,18 @@ function readLocalHistory(): FeedbackSubmission[] {
   }
 }
 
-function readCooldownSecondsRemaining(): number {
-  try {
-    const raw = localStorage.getItem(LAST_SUBMIT_KEY);
-    const ts = raw ? Number(raw) : 0;
-    if (!Number.isFinite(ts) || ts <= 0) return 0;
-    const remainingMs = ts + FEEDBACK_COOLDOWN_MS - Date.now();
-    return remainingMs > 0 ? Math.ceil(remainingMs / 1000) : 0;
-  } catch {
-    return 0;
-  }
+function buildGithubIssueUrl(entry: FeedbackSubmission): string {
+  const title = `[${entry.category}] ${entry.summary}`;
+  const bodyLines = [
+    `**Section:** ${VIEW_LABELS[entry.page] || entry.page}`,
+    `**Category:** ${entry.category}`,
+    entry.contact ? `**Contact:** ${entry.contact}` : '',
+    '',
+    entry.details || entry.summary,
+  ].filter(Boolean);
+  return `${GITHUB_ISSUES_URL}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(
+    bodyLines.join('\n')
+  )}`;
 }
 
 export function FeedbackSection({
@@ -93,11 +117,7 @@ export function FeedbackSection({
   const [summary, setSummary] = useState('');
   const [details, setDetails] = useState('');
   const [contact, setContact] = useState(userEmail || '');
-  const [botcheck, setBotcheck] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [cooldownSec, setCooldownSec] = useState<number>(() =>
-    readCooldownSecondsRemaining()
-  );
   const [error, setError] = useState<string | null>(null);
   const [lastSubmitted, setLastSubmitted] = useState<FeedbackSubmission | null>(
     null
@@ -116,14 +136,6 @@ export function FeedbackSection({
     }
   }, [userEmail, contact]);
 
-  useEffect(() => {
-    if (cooldownSec <= 0) return;
-    const timer = window.setInterval(() => {
-      setCooldownSec(readCooldownSecondsRemaining());
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [cooldownSec]);
-
   const activeCategoryMeta =
     CATEGORY_OPTIONS.find((c) => c.key === category) || CATEGORY_OPTIONS[0];
 
@@ -140,11 +152,7 @@ export function FeedbackSection({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting || cooldownSec > 0) return;
-
-    const cleanSummary = summary.trim();
-    const cleanDetails = details.trim();
-    if (!cleanSummary && !cleanDetails) {
+    if (!summary.trim() && !details.trim()) {
       setError('Please describe the bug or missing item before sending.');
       return;
     }
@@ -152,71 +160,38 @@ export function FeedbackSection({
     setSubmitting(true);
     setError(null);
 
-    const feedbackId = `fb-${Date.now().toString(36)}`;
-    const typeLabel = activeCategoryMeta.label;
-    const sectionLabel = VIEW_LABELS[page] || page;
-    const cleanEmail = contact.trim();
-    const pageUrl =
-      typeof window !== 'undefined' ? window.location.href : '';
-
-    const payload: Record<string, unknown> = {
-      access_key: FEEDBACK_ACCESS_KEY,
-      from_name: 'Grocery Buddy ZA',
-      subject: `Feedback: ${typeLabel} - ${cleanSummary || cleanDetails.slice(0, 80)}`,
-      message: [
-        `Type: ${typeLabel}`,
-        `Section: ${sectionLabel}`,
-        `Summary: ${cleanSummary || '(none)'}`,
-        `Details: ${cleanDetails || '(none)'}`,
-        `Page URL: ${pageUrl}`,
-        `Feedback ID: ${feedbackId}`,
-      ].join('\n'),
-      botcheck: botcheck ? true : '',
-    };
-    if (cleanEmail) {
-      payload.email = cleanEmail;
-    }
-
     try {
-      const res = await fetch(WEB3FORMS_SUBMIT_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify(payload),
-      });
-      const data = (await res.json().catch(() => null)) as {
-        success?: boolean;
-      } | null;
+      const data = await postApiJson<{ok: boolean; entry: FeedbackSubmission}>(
+        '/api/feedback',
+        {
+          category,
+          page,
+          summary: summary.trim(),
+          details: details.trim(),
+          contact: contact.trim(),
+        }
+      );
 
-      if (!res.ok || !data?.success) {
-        throw new Error('Submission rejected');
-      }
-
-      const entry: FeedbackSubmission = {
-        id: feedbackId,
-        category,
-        page,
-        summary: cleanSummary || cleanDetails.slice(0, 80),
-        details: cleanDetails,
-        contact: cleanEmail || undefined,
-        deliveredVia: 'web3forms',
-        createdAt: Date.now(),
-      };
-      persistLocalEntry(entry);
-      try {
-        localStorage.setItem(LAST_SUBMIT_KEY, String(Date.now()));
-      } catch {
-        // ignore storage errors
-      }
-      setCooldownSec(Math.ceil(FEEDBACK_COOLDOWN_MS / 1000));
+      persistLocalEntry(data.entry);
       setSummary('');
       setDetails('');
-      onNotify(`Thanks, feedback received (${entry.id})`);
+      onNotify('Feedback sent — thank you!');
     } catch {
-      setError("Couldn't send, please try again");
-      onNotify("Couldn't send, please try again");
+      // Works seamlessly on GitHub Pages / offline: saves locally and provides 1-click GitHub Issue submission
+      const localEntry: FeedbackSubmission = {
+        id: `fb-${Date.now().toString(36)}`,
+        category,
+        page,
+        summary: summary.trim() || details.trim().slice(0, 80),
+        details: details.trim(),
+        contact: contact.trim() || undefined,
+        deliveredVia: 'github',
+        createdAt: Date.now(),
+      };
+      persistLocalEntry(localEntry);
+      setSummary('');
+      setDetails('');
+      onNotify('Feedback saved — click "Open on GitHub" to post directly.');
     } finally {
       setSubmitting(false);
     }
@@ -239,215 +214,211 @@ export function FeedbackSection({
 
   const formContent = (
     <div className={asModal ? 'space-y-4' : 'mt-5 pt-2'}>
-      {lastSubmitted && (
-        <div
-          role="status"
-          className="mb-4 flex items-start gap-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 p-3.5 text-xs text-emerald-900 dark:text-emerald-200"
-        >
-          <CheckCircle2
-            className="h-4 w-4 mt-0.5 shrink-0"
-            aria-hidden="true"
-          />
-          <div>
-            <p className="font-semibold">
-              Thanks, feedback received ({lastSubmitted.id})
-            </p>
-            <p className="mt-0.5">
-              Logged for {VIEW_LABELS[lastSubmitted.page]}: &ldquo;
-              {lastSubmitted.summary}&rdquo;
-            </p>
-          </div>
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <input
-          type="checkbox"
-          name="botcheck"
-          checked={botcheck}
-          onChange={(e) => setBotcheck(e.target.checked)}
-          tabIndex={-1}
-          aria-hidden="true"
-          className="hidden"
-        />
-
-        <div>
-          <span className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-            What kind of feedback is this?
-          </span>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {CATEGORY_OPTIONS.map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => setCategory(opt.key)}
-                className={`min-h-[38px] rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-                  category === opt.key
-                    ? 'bg-orange-700 text-white'
-                    : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="sm:col-span-2">
-            <label
-              htmlFor="feedback-summary"
-              className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
-            >
-              Short summary
-            </label>
-            <input
-              id="feedback-summary"
-              type="text"
-              value={summary}
-              onChange={(e) => setSummary(e.target.value)}
-              placeholder="e.g. Missing SPAR milk"
-              className="mt-1 min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="feedback-page"
-              className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
-            >
-              Section
-            </label>
-            <select
-              id="feedback-page"
-              value={page}
-              onChange={(e) => setPage(e.target.value as AppView)}
-              className="mt-1 min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
-            >
-              {(Object.keys(VIEW_LABELS) as AppView[]).map((k) => (
-                <option key={k} value={k}>
-                  {VIEW_LABELS[k]}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label
-            htmlFor="feedback-details"
-            className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
-          >
-            Details (what happened, or what item/store is missing)
-          </label>
-          <textarea
-            id="feedback-details"
-            rows={3}
-            value={details}
-            onChange={(e) => setDetails(e.target.value)}
-            placeholder="Share steps to reproduce, the exact product name, or what you expected to see..."
-            className="mt-1 w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 p-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
-          />
-        </div>
-
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex-1 sm:max-w-xs">
-            <label
-              htmlFor="feedback-contact"
-              className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
-            >
-              Email (optional, for follow-up)
-            </label>
-            <input
-              id="feedback-contact"
-              type="email"
-              value={contact}
-              onChange={(e) => setContact(e.target.value)}
-              placeholder="you@example.co.za"
-              className="mt-1 min-h-[42px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={submitting || cooldownSec > 0}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-orange-700 px-5 text-xs font-semibold text-white hover:bg-orange-800 disabled:opacity-50 transition-colors whitespace-nowrap"
-          >
-            <Send className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
-              {submitting
-                ? 'Sending...'
-                : cooldownSec > 0
-                  ? `Wait ${cooldownSec}s`
-                  : 'Send feedback'}
-            </span>
-          </button>
-        </div>
-
-        {onOpenLegal && (
-          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-            Reports are used only to fix bugs and update specials. View our{' '}
-            <button
-              type="button"
-              onClick={() => onOpenLegal('privacy')}
-              className="font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
-            >
-              Privacy Policy
-            </button>{' '}
-            and{' '}
-            <button
-              type="button"
-              onClick={() => onOpenLegal('terms')}
-              className="font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
-            >
-              Terms of Service
-            </button>
-            .
-          </p>
-        )}
-
-        {error && (
-          <p
-            role="alert"
-            className="text-xs font-medium text-red-700 dark:text-red-400"
-          >
-            {error}
-          </p>
-        )}
-      </form>
-
-      {history.length > 0 && (
-        <div className="mt-6 pt-2">
-          <h3 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
-            Your recent reports ({history.length})
-          </h3>
-          <div className="mt-2 space-y-1.5">
-            {history.slice(0, 4).map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 px-3 py-2 text-xs"
-              >
-                <div className="min-w-0 flex-1">
-                  <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                    {item.summary}
-                  </span>
-                  <span className="ml-2 text-zinc-500 dark:text-zinc-400">
-                    {VIEW_LABELS[item.page] || item.page} ·{' '}
-                    {new Date(item.createdAt).toLocaleDateString('en-ZA', {
-                      day: 'numeric',
-                      month: 'short',
-                    })}
-                  </span>
+          {lastSubmitted && (
+            <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between rounded-xl bg-emerald-50 dark:bg-emerald-950/35 p-3.5 text-xs text-emerald-900 dark:text-emerald-200">
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2
+                  className="h-4 w-4 mt-0.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="font-semibold">
+                    {lastSubmitted.deliveredVia === 'github'
+                      ? `Feedback saved locally (${lastSubmitted.id}) — send via GitHub below`
+                      : `Feedback received (${lastSubmitted.id})`}
+                  </p>
+                  <p className="mt-0.5">
+                    Logged for {VIEW_LABELS[lastSubmitted.page]}: &ldquo;
+                    {lastSubmitted.summary}&rdquo;
+                  </p>
                 </div>
-                <span className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                  {item.id}
-                </span>
               </div>
-            ))}
-          </div>
+              <a
+                href={buildGithubIssueUrl(lastSubmitted)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 whitespace-nowrap shrink-0"
+              >
+                <span>Open on GitHub</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <span className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                What kind of feedback is this?
+              </span>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {CATEGORY_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setCategory(opt.key)}
+                    className={`min-h-[38px] rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      category === opt.key
+                        ? 'bg-orange-700 text-white'
+                        : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="feedback-summary"
+                  className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+                >
+                  Short summary
+                </label>
+                <input
+                  id="feedback-summary"
+                  type="text"
+                  value={summary}
+                  onChange={(e) => setSummary(e.target.value)}
+                  placeholder={activeCategoryMeta.placeholder}
+                  className="mt-1 min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="feedback-page"
+                  className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+                >
+                  Section
+                </label>
+                <select
+                  id="feedback-page"
+                  value={page}
+                  onChange={(e) => setPage(e.target.value as AppView)}
+                  className="mt-1 min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                >
+                  {(Object.keys(VIEW_LABELS) as AppView[]).map((k) => (
+                    <option key={k} value={k}>
+                      {VIEW_LABELS[k]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="feedback-details"
+                className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+              >
+                Details (what happened, or what item/store is missing)
+              </label>
+              <textarea
+                id="feedback-details"
+                rows={3}
+                value={details}
+                onChange={(e) => setDetails(e.target.value)}
+                placeholder="Share steps to reproduce, the exact product name, or what you expected to see..."
+                className="mt-1 w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 p-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div className="flex-1 sm:max-w-xs">
+                <label
+                  htmlFor="feedback-contact"
+                  className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+                >
+                  Gmail (optional, for follow-up)
+                </label>
+                <input
+                  id="feedback-contact"
+                  type="email"
+                  value={contact}
+                  onChange={(e) => setContact(e.target.value)}
+                  placeholder="you@gmail.com"
+                  className="mt-1 min-h-[42px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-orange-700 px-5 text-xs font-semibold text-white hover:bg-orange-800 disabled:opacity-50 transition-colors whitespace-nowrap"
+              >
+                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{submitting ? 'Sending...' : 'Send feedback'}</span>
+              </button>
+            </div>
+
+            {onOpenLegal && (
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Reports are used only to fix bugs and update specials. View our{' '}
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal('privacy')}
+                  className="font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
+                >
+                  Privacy Policy
+                </button>{' '}
+                and{' '}
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal('terms')}
+                  className="font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
+                >
+                  Terms of Service
+                </button>
+                .
+              </p>
+            )}
+
+            {error && (
+              <p className="text-xs font-medium text-red-700 dark:text-red-400">
+                {error}
+              </p>
+            )}
+          </form>
+
+          {history.length > 0 && (
+            <div className="mt-6 pt-2">
+              <h3 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                Your recent reports ({history.length})
+              </h3>
+              <div className="mt-2 space-y-1.5">
+                {history.slice(0, 4).map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                        {item.summary}
+                      </span>
+                      <span className="ml-2 text-zinc-500 dark:text-zinc-400">
+                        {VIEW_LABELS[item.page] || item.page} ·{' '}
+                        {new Date(item.createdAt).toLocaleDateString('en-ZA', {
+                          day: 'numeric',
+                          month: 'short',
+                        })}
+                      </span>
+                    </div>
+                    <a
+                      href={buildGithubIssueUrl(item)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                    >
+                      {item.id} ↗
+                    </a>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
-      )}
-    </div>
   );
 
   if (asModal) {
@@ -470,19 +441,19 @@ export function FeedbackSection({
               className="h-1.5 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700"
             />
           </div>
-          <div className="flex items-start justify-between gap-3 px-5 pt-3 sm:pt-5 pb-3 shrink-0">
-            <div className="flex items-start gap-3 min-w-0">
+          <div className="flex items-center justify-between gap-3 px-5 pt-3 sm:pt-5 pb-3 shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300">
                 <Bug className="h-5 w-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <h2
                   id="feedback-heading"
-                  className="text-base sm:text-lg font-bold leading-snug text-zinc-900 dark:text-zinc-100 break-words"
+                  className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 truncate"
                 >
                   {t(language, 'feedback_title')}
                 </h2>
-                <p className="mt-0.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400 break-words">
+                <p className="text-xs text-zinc-600 dark:text-zinc-400 truncate">
                   {t(language, 'feedback_sub')}
                 </p>
               </div>

@@ -1,0 +1,85 @@
+export function shouldProbeSameOriginAuthDomain(
+  hostname: string,
+  protocol = 'https:'
+): boolean {
+  if (protocol !== 'https:') return false;
+  const host = hostname.trim().toLowerCase();
+  if (!host) return false;
+  return host === 'www.grocerybuddyza.co.za' || host === 'grocerybuddyza.co.za';
+}
+
+export function isFirebaseAuthHandlerHtml(body: string): boolean {
+  if (!body) return false;
+  return (
+    body.includes('fireauth.oauthhelper') ||
+    (body.includes('handler.js') && body.includes('firebase'))
+  );
+}
+
+export function extractFirebaseErrorCode(err: unknown): string {
+  if (err && typeof err === 'object' && 'code' in err) {
+    return String((err as {code?: unknown}).code || '');
+  }
+  return '';
+}
+
+export function isPopupCancelledCode(code: string): boolean {
+  return (
+    code === 'auth/popup-closed-by-user' ||
+    code === 'auth/cancelled-popup-request'
+  );
+}
+
+export function isPopupFallbackToRedirectCode(code: string): boolean {
+  return (
+    code === 'auth/popup-blocked' ||
+    code === 'auth/operation-not-supported-in-this-environment' ||
+    code === 'auth/web-storage-unsupported'
+  );
+}
+
+export function formatGoogleSignInError(
+  err: unknown,
+  options?: {hostname?: string; isEmbeddedIframe?: boolean}
+): string {
+  const code = extractFirebaseErrorCode(err);
+  const host =
+    options?.hostname ||
+    (typeof window !== 'undefined' ? window.location.hostname : 'this domain');
+  const isEmbeddedIframe =
+    options?.isEmbeddedIframe ??
+    (typeof window !== 'undefined' && window.self !== window.top);
+
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return `Sign-in blocked: ${host} is not in Firebase Authorized Domains.`;
+    case 'auth/popup-blocked':
+      return isEmbeddedIframe
+        ? 'Pop-up was blocked in this embedded preview. Open the app in a new tab to sign in.'
+        : 'Pop-up was blocked by your browser. Allow pop-ups or use redirect sign-in below.';
+    case 'auth/popup-closed-by-user':
+      return isEmbeddedIframe
+        ? 'Sign-in could not finish inside the embedded preview after picking your account. Open the app in a new tab to sign in.'
+        : 'Sign-in window closed before completing. Try again or use redirect sign-in below.';
+    case 'auth/cancelled-popup-request':
+      return 'Previous sign-in request was cancelled. Please tap Sign in again.';
+    case 'auth/web-storage-unsupported':
+      return isEmbeddedIframe
+        ? 'Browser storage is restricted inside this embedded view. Open the app in a new tab to sign in.'
+        : 'Browser cookies or storage are blocked for sign-in. Try redirect sign-in below.';
+    case 'auth/operation-not-supported-in-this-environment':
+      return isEmbeddedIframe
+        ? 'Sign-in pop-up is not supported in this embedded frame. Open the app in a new tab.'
+        : 'Pop-up sign-in is not supported in this browser. Try redirect sign-in below.';
+    case 'auth/operation-not-allowed':
+      return 'Google Sign-In is not enabled in the Firebase project.';
+    case 'auth/network-request-failed':
+      return 'Network error during Google Sign-In. Check your connection and try again.';
+    default:
+      if (code) return `Sign-in failed (${code}).`;
+      if (err instanceof Error && err.message.trim()) {
+        return err.message.trim();
+      }
+      return 'Sign-in failed. Please try again.';
+  }
+}

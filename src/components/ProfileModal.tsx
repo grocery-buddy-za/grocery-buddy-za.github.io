@@ -37,6 +37,7 @@ interface ProfileModalProps {
   onOpenFamilySync: () => void;
   onOpenWelcome: () => void;
   onOpenLegal: (tab: LegalTab) => void;
+  onOpenSignInScreen?: () => void;
   onInstalled: () => void;
 }
 
@@ -59,6 +60,7 @@ export function ProfileModal({
   onOpenFamilySync,
   onOpenWelcome,
   onOpenLegal,
+  onOpenSignInScreen,
   onInstalled,
 }: ProfileModalProps) {
   useEffect(() => {
@@ -139,6 +141,19 @@ export function ProfileModal({
               }
               onError={onAuthError}
             />
+            {!user && onOpenSignInScreen && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenSignInScreen();
+                }}
+                className="flex min-h-[40px] w-full items-center justify-between rounded-xl px-3 text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              >
+                <span>Open Sign-In flyer screen</span>
+                <ChevronRight className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+              </button>
+            )}
           </section>
 
           {/* Language & Appearance */}

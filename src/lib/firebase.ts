@@ -1,14 +1,18 @@
 import {initializeApp} from 'firebase/app';
 import {
   GoogleAuthProvider,
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
+  browserSessionPersistence,
   deleteUser,
   getAuth,
-  isSignInWithEmailLink,
+  getRedirectResult,
+  indexedDBLocalPersistence,
+  initializeAuth,
   onAuthStateChanged,
   reauthenticateWithPopup,
-  sendSignInLinkToEmail,
-  signInWithEmailLink,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User,
 } from 'firebase/auth';
@@ -29,6 +33,12 @@ import {
   where,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import {
+  extractFirebaseErrorCode,
+  isFirebaseAuthHandlerHtml,
+  isPopupFallbackToRedirectCode,
+  shouldProbeSameOriginAuthDomain,
+} from './authHelpers';
 import type {GoogleUser} from './google';
 import type {PersistedAppState} from './offlineDb';
 import type {
@@ -47,10 +57,64 @@ export const db =
         firebaseConfig.firestoreDatabaseId
       )
     : getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
+export const auth =
+  typeof window !== 'undefined'
+    ? initializeAuth(app, {
+        persistence: [
+          indexedDBLocalPersistence,
+          browserLocalPersistence,
+          browserSessionPersistence,
+        ],
+      })
+    : getAuth(app);
 
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({prompt: 'select_account'});
+
+const PENDING_REDIRECT_DOMAIN_KEY = 'gb_za_pending_auth_domain';
+let authDomainProbePromise: Promise<void> | null = null;
+
+function isEmbeddedIframe(): boolean {
+  return typeof window !== 'undefined' && window.self !== window.top;
+}
+
+export function ensureAuthDomainPrepared(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  if (authDomainProbePromise) return authDomainProbePromise;
+
+  authDomainProbePromise = (async () => {
+    const {hostname, protocol, host} = window.location;
+    if (!shouldProbeSameOriginAuthDomain(hostname, protocol)) {
+      return;
+    }
+    try {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 1500);
+      try {
+        const res = await fetch('/__/auth/handler', {
+          method: 'GET',
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const text = await res.text();
+        if (isFirebaseAuthHandlerHtml(text)) {
+          (auth.config as {authDomain?: string}).authDomain = host;
+        }
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    } catch {
+      // Static hosting or offline: keep firebaseConfig.authDomain
+    }
+  })();
+
+  return authDomainProbePromise;
+}
+
+if (typeof window !== 'undefined') {
+  void ensureAuthDomainPrepared();
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -145,71 +209,94 @@ export function firebaseUserToGoogleUser(user: User | null): GoogleUser | null {
   };
 }
 
-const EMAIL_SIGNIN_STORAGE_KEY = 'gb_za_pending_email_signin';
+export type GoogleSignInOutcome =
+  | {status: 'signed_in'; user: GoogleUser}
+  | {status: 'redirecting'};
 
-export async function signInWithGooglePopup(): Promise<GoogleUser> {
-  const cred = await signInWithPopup(auth, googleProvider);
-  const mapped = firebaseUserToGoogleUser(cred.user);
-  if (!mapped) {
-    throw new Error('Google sign-in did not return a valid user.');
-  }
-  return mapped;
-}
-
-export async function sendEmailSignInLink(rawEmail: string): Promise<void> {
-  const email = rawEmail.trim();
-  const actionCodeSettings = {
-    url: `${window.location.origin}${window.location.pathname}`,
-    handleCodeInApp: true,
-  };
-  await sendSignInLinkToEmail(auth, email, actionCodeSettings);
+export async function signInWithGoogleRedirect(): Promise<void> {
+  await ensureAuthDomainPrepared();
   try {
-    window.localStorage.setItem(EMAIL_SIGNIN_STORAGE_KEY, email);
+    const activeDomain =
+      (auth.config as {authDomain?: string}).authDomain ||
+      firebaseConfig.authDomain;
+    window.sessionStorage.setItem(PENDING_REDIRECT_DOMAIN_KEY, activeDomain);
   } catch {
-    // ignore storage errors
+    // ignore sessionStorage restrictions
   }
+  await signInWithRedirect(
+    auth,
+    googleProvider,
+    browserPopupRedirectResolver
+  );
 }
 
-export function isPendingEmailSignInLink(): boolean {
-  if (typeof window === 'undefined') return false;
+export async function completeGoogleRedirectSignIn(): Promise<{
+  user: GoogleUser | null;
+  error?: unknown;
+}> {
+  if (typeof window === 'undefined') return {user: null};
+  let pendingDomain: string | null = null;
   try {
-    return isSignInWithEmailLink(auth, window.location.href);
-  } catch {
-    return false;
-  }
-}
-
-export async function completeEmailLinkSignIn(
-  overrideEmail?: string
-): Promise<GoogleUser | null> {
-  if (typeof window === 'undefined') return null;
-  if (!isSignInWithEmailLink(auth, window.location.href)) return null;
-
-  let storedEmail = overrideEmail?.trim() || '';
-  if (!storedEmail) {
-    try {
-      storedEmail = window.localStorage.getItem(EMAIL_SIGNIN_STORAGE_KEY) || '';
-    } catch {
-      storedEmail = '';
+    pendingDomain = window.sessionStorage.getItem(PENDING_REDIRECT_DOMAIN_KEY);
+    if (pendingDomain) {
+      window.sessionStorage.removeItem(PENDING_REDIRECT_DOMAIN_KEY);
     }
-  }
-  if (!storedEmail) {
-    throw new Error('EMAIL_REQUIRED_FOR_LINK');
-  }
-
-  const cred = await signInWithEmailLink(auth, storedEmail, window.location.href);
-  try {
-    window.localStorage.removeItem(EMAIL_SIGNIN_STORAGE_KEY);
   } catch {
     // ignore storage errors
   }
-  try {
-    const cleanUrl = `${window.location.origin}${window.location.pathname}${window.location.hash || ''}`;
-    window.history.replaceState({}, '', cleanUrl);
-  } catch {
-    // ignore history errors
+
+  if (
+    pendingDomain &&
+    (pendingDomain === window.location.host ||
+      pendingDomain === firebaseConfig.authDomain)
+  ) {
+    (auth.config as {authDomain?: string}).authDomain = pendingDomain;
+  } else if (
+    shouldProbeSameOriginAuthDomain(
+      window.location.hostname,
+      window.location.protocol
+    )
+  ) {
+    await ensureAuthDomainPrepared();
   }
-  return firebaseUserToGoogleUser(cred.user);
+
+  try {
+    const cred = await getRedirectResult(auth, browserPopupRedirectResolver);
+    const mapped = firebaseUserToGoogleUser(cred?.user ?? auth.currentUser);
+    return {user: mapped};
+  } catch (error) {
+    const fallbackUser = firebaseUserToGoogleUser(auth.currentUser);
+    if (fallbackUser) {
+      return {user: fallbackUser};
+    }
+    return {user: null, error};
+  }
+}
+
+export async function signInWithGooglePopup(): Promise<GoogleSignInOutcome> {
+  try {
+    const cred = await signInWithPopup(
+      auth,
+      googleProvider,
+      browserPopupRedirectResolver
+    );
+    const mapped = firebaseUserToGoogleUser(cred.user);
+    if (!mapped) {
+      throw new Error('Google sign-in did not return a valid user.');
+    }
+    return {status: 'signed_in', user: mapped};
+  } catch (err) {
+    const recovered = firebaseUserToGoogleUser(auth.currentUser);
+    if (recovered) {
+      return {status: 'signed_in', user: recovered};
+    }
+    const code = extractFirebaseErrorCode(err);
+    if (!isEmbeddedIframe() && isPopupFallbackToRedirectCode(code)) {
+      await signInWithGoogleRedirect();
+      return {status: 'redirecting'};
+    }
+    throw err;
+  }
 }
 
 export async function signOutFirebase(): Promise<void> {
@@ -749,7 +836,11 @@ export async function deleteUserAccountAndData(uid: string): Promise<void> {
         ? String((err as {code?: unknown}).code || '')
         : '';
     if (code === 'auth/requires-recent-login') {
-      await reauthenticateWithPopup(currentUser, googleProvider);
+      await reauthenticateWithPopup(
+        currentUser,
+        googleProvider,
+        browserPopupRedirectResolver
+      );
       await deleteUser(currentUser);
       return;
     }

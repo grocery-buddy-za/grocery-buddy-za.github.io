@@ -2,6 +2,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  --font-flyer: "Bricolage Grotesque", "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
@@ -104,79 +105,22 @@ html.dark .gb-hero-card {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
 }
 
-.gb-login-bg {
-  background-color: #FBF8F1;
-}
-
-.gb-login-glow {
-  background: radial-gradient(
-    circle,
-    rgba(255, 227, 208, 0.96) 0%,
-    rgba(255, 227, 208, 0.56) 44%,
-    rgba(251, 248, 241, 0) 72%
-  );
-}
-
-@keyframes gb-item-pop {
+@keyframes gbReceiptPrintIn {
   0% {
     opacity: 0;
-    transform: translateY(12px) scale(0.84);
-  }
-  70% {
-    opacity: 1;
-    transform: translateY(-2px) scale(1.03);
+    transform: translateY(-14px) rotate(-1deg) scale(0.98);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0) rotate(-1deg) scale(1);
   }
 }
 
-@keyframes gb-coin-bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
-.gb-login-pop {
-  transform-box: fill-box;
-  transform-origin: center bottom;
-  animation: gb-item-pop 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.gb-login-pop-1 {
-  animation-delay: 80ms;
-}
-.gb-login-pop-2 {
-  animation-delay: 160ms;
-}
-.gb-login-pop-3 {
-  animation-delay: 240ms;
-}
-.gb-login-pop-4 {
-  animation-delay: 310ms;
-}
-
-.gb-login-coin-1 {
-  animation: gb-coin-bob 3.4s ease-in-out infinite;
-}
-
-.gb-login-coin-2 {
-  animation: gb-coin-bob 3.8s ease-in-out 0.6s infinite;
+.gb-receipt-print-in {
+  animation: gbReceiptPrintIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gb-login-pop,
-  .gb-login-coin-1,
-  .gb-login-coin-2 {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-  }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

@@ -24,6 +24,7 @@ import {CATEGORY_FALLBACK_TILES} from '../data/tileFallbacks';
 import {getApiJson} from '../lib/api';
 import {formatZar, getShopFreshness} from '../lib/format';
 import {t} from '../lib/i18n';
+import {writeLastViewedCategory} from '../lib/tillSlipCache';
 import {getProxyImageUrl, isImageBackendUnavailable} from '../lib/productImages';
 import {
   ALL_LOYALTY_CARDS,
@@ -934,6 +935,7 @@ export function SpecialsView({
               onClick={() => {
                 setSelectedCategory('all');
                 setSelectedAisle('all');
+                writeLastViewedCategory('all');
               }}
               className="text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline whitespace-nowrap"
             >
@@ -954,6 +956,7 @@ export function SpecialsView({
                 onClick={() => {
                   setSelectedCategory(cat.key);
                   setSelectedAisle('all');
+                  writeLastViewedCategory(cat.key);
                   onSelectCategoryChunk?.(cat.key);
                 }}
                 aria-pressed={selected}
