@@ -3,6 +3,6 @@
       "target": {
         "namespace": "android_app",
         "package_name": "za.co.grocerybuddyza.www.twa",
-        "sha256_cert_fingerprints": ["4E:38:F0:10:EF:CB:87:91:E2:59:4B:00:6F:EF:20:10:C2:CB:C6:8E:20:CF:CA:2F:94:ED:18:2F:57:22:F2:88"]
+        "sha256_cert_fingerprints": ["72:27:09:4F:A8:07:52:FD:81:1E:A7:05:01:E9:D5:38:F3:9A:71:F8:45:33:7F:60:4B:8C:3C:AB:06:DF:2F:2D"]
       }
     }]
