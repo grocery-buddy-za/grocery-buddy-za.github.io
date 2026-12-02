@@ -21,10 +21,11 @@ import {
   formatCachedDayLabel,
   readCachedTillSlip,
   readLastViewedCategory,
-  writeCachedTillSlip,
+  writeCachedTillSlipPool,
 } from '../lib/tillSlipCache';
 import {
-  selectTillSlipFromCatalogue,
+  MAX_SLIP_STORES,
+  selectTillSlipPoolFromCatalogue,
   type TillSlipSelection,
 } from '../lib/tillSlipPicker';
 import {formatZar} from '../lib/format';
@@ -94,10 +95,18 @@ export function SignInScreen({
   onError,
 }: SignInScreenProps) {
   const [cachedRecord] = useState(() => readCachedTillSlip());
+  const [rotationOffset, setRotationOffset] = useState(0);
+  const [isSlipPaused, setIsSlipPaused] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false
   );
 
   const isEmbeddedIframe =
@@ -108,9 +117,16 @@ export function SignInScreen({
     const handleOffline = () => setIsOffline(true);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    const mq =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    const handleMotion = () => setPrefersReducedMotion(Boolean(mq?.matches));
+    mq?.addEventListener?.('change', handleMotion);
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      mq?.removeEventListener?.('change', handleMotion);
     };
   }, []);
 
@@ -127,51 +143,64 @@ export function SignInScreen({
     [watchedKey, needsKey]
   );
 
-  const hasCachedSelection = Boolean(
-    cachedRecord && cachedRecord.selection.kind !== 'empty'
-  );
+  const cachedPool = useMemo(() => {
+    if (!cachedRecord) return [];
+    const list = cachedRecord.pool?.length
+      ? cachedRecord.pool
+      : [cachedRecord.selection];
+    return list.filter((s) => s && s.kind !== 'empty');
+  }, [cachedRecord]);
 
-  const liveSelection: TillSlipSelection | null = useMemo(() => {
+  const hasCachedSelection = cachedPool.length > 0;
+
+  const livePool: TillSlipSelection[] | null = useMemo(() => {
     if (catalogueStatus === 'loading' && !hasCachedSelection) {
       return null;
     }
     if (catalogueStatus === 'error' && catalogue.length === 0) {
       return null;
     }
-    return selectTillSlipFromCatalogue(catalogue, catalogueMeta, {preferences});
+    return selectTillSlipPoolFromCatalogue(
+      catalogue,
+      catalogueMeta,
+      {preferences},
+      6
+    );
   }, [catalogue, catalogueMeta, catalogueStatus, hasCachedSelection, preferences]);
 
   // Cache fresh non-seed picks on device for future instant/offline opens
   useEffect(() => {
     if (
-      liveSelection &&
-      liveSelection.kind !== 'empty' &&
-      liveSelection.sourceKind === 'network'
+      livePool &&
+      livePool.length > 0 &&
+      livePool[0].kind !== 'empty' &&
+      livePool[0].sourceKind === 'network'
     ) {
-      writeCachedTillSlip(liveSelection, catalogueMeta?.updated || '');
+      writeCachedTillSlipPool(livePool, catalogueMeta?.updated || '');
     }
-  }, [liveSelection, catalogueMeta?.updated]);
+  }, [livePool, catalogueMeta?.updated]);
 
-  // Determine effective slip + state flags
-  const effectiveSelection = useMemo<TillSlipSelection | null>(() => {
+  // Determine active rotating pool + current item
+  const effectivePool = useMemo<TillSlipSelection[]>(() => {
     if (catalogueStatus === 'loading') {
-      return cachedRecord ? cachedRecord.selection : null;
+      return cachedPool;
     }
-    if (liveSelection && liveSelection.kind !== 'empty') {
-      if (
-        liveSelection.sourceKind === 'seed' &&
-        cachedRecord &&
-        cachedRecord.selection.kind !== 'empty'
-      ) {
-        return cachedRecord.selection;
+    if (livePool && livePool.length > 0 && livePool[0].kind !== 'empty') {
+      if (livePool[0].sourceKind === 'seed' && cachedPool.length > 0) {
+        return cachedPool;
       }
-      return liveSelection;
+      return livePool;
     }
-    if (cachedRecord && cachedRecord.selection.kind !== 'empty') {
-      return cachedRecord.selection;
+    if (cachedPool.length > 0) {
+      return cachedPool;
     }
-    return liveSelection;
-  }, [catalogueStatus, liveSelection, cachedRecord]);
+    return livePool || [];
+  }, [catalogueStatus, livePool, cachedPool]);
+
+  const effectiveSelection = useMemo<TillSlipSelection | null>(() => {
+    if (effectivePool.length === 0) return null;
+    return effectivePool[rotationOffset % effectivePool.length] || effectivePool[0];
+  }, [effectivePool, rotationOffset]);
 
   const isLoadingSkeleton =
     catalogueStatus === 'loading' && !effectiveSelection;
@@ -179,13 +208,37 @@ export function SignInScreen({
     !isLoadingSkeleton &&
     (!effectiveSelection || effectiveSelection.kind === 'empty');
 
+  useEffect(() => {
+    if (
+      effectivePool.length <= 1 ||
+      isLoadingSkeleton ||
+      isErrorOrEmpty ||
+      isSlipPaused ||
+      prefersReducedMotion
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        setRotationOffset((prev) => (prev + 1) % effectivePool.length);
+      }
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [
+    effectivePool.length,
+    isLoadingSkeleton,
+    isErrorOrEmpty,
+    isSlipPaused,
+    prefersReducedMotion,
+  ]);
+
   const isStaleOrOffline = useMemo(() => {
     if (!effectiveSelection || effectiveSelection.kind === 'empty') return false;
     if (isOffline) return true;
     if (effectiveSelection.sourceKind === 'cache') return true;
-    if (catalogueStatus === 'error' && Boolean(cachedRecord)) return true;
+    if (catalogueStatus === 'error' && hasCachedSelection) return true;
     return false;
-  }, [effectiveSelection, isOffline, catalogueStatus, cachedRecord]);
+  }, [effectiveSelection, isOffline, catalogueStatus, hasCachedSelection]);
 
   const staleDayLabel = useMemo(() => {
     if (cachedRecord?.dayLabel) return cachedRecord.dayLabel;
@@ -201,9 +254,9 @@ export function SignInScreen({
     effectiveSelection?.sourceKind === 'seed';
 
   const headlineText = isLoadingSkeleton
-    ? 'Checking this week’s specials across three tills…'
+    ? 'Checking this week’s specials across stores…'
     : isErrorOrEmpty
-      ? 'Compare Checkers, Pick n Pay & Shoprite prices.'
+      ? 'Compare Checkers, Pick n Pay, Shoprite & more.'
       : effectiveSelection!.headline.text;
 
   const handleGmailPopupSignIn = async () => {
@@ -270,7 +323,7 @@ export function SignInScreen({
                 GB
               </span>
               <span className="font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.14em] text-[#111111]">
-                Checkers · Pick n Pay · Shoprite
+                Checkers · Pick n Pay · Shoprite &amp; more
               </span>
             </div>
 
@@ -283,7 +336,13 @@ export function SignInScreen({
           </div>
 
           {/* Slightly tilted till-slip card with fixed skeleton footprint */}
-          <div className="mt-3.5 sm:mt-7 w-full max-w-[348px] lg:mx-0">
+          <div
+            onPointerEnter={() => setIsSlipPaused(true)}
+            onPointerLeave={() => setIsSlipPaused(false)}
+            onFocus={() => setIsSlipPaused(true)}
+            onBlur={() => setIsSlipPaused(false)}
+            className="mt-3.5 sm:mt-7 w-full max-w-[348px] lg:mx-0"
+          >
             {isLoadingSkeleton ? (
               <div
                 data-testid="till-slip-skeleton"
@@ -347,8 +406,8 @@ export function SignInScreen({
                       </p>
                       <p className="font-sans text-xs leading-relaxed text-[#3F3F46]">
                         We need a quick connection to fetch this week&apos;s
-                        Checkers, Pick n Pay &amp; Shoprite till prices. No
-                        guesses shown.
+                        specials across Checkers, Pick n Pay, Shoprite &amp;
+                        more. No guesses shown.
                       </p>
                     </div>
                   </div>
@@ -413,9 +472,11 @@ export function SignInScreen({
                     </div>
                   </div>
 
-                  {/* Store Rows sorted cheapest first */}
+                  {/* Store Rows sorted cheapest first (at most 3 stores) */}
                   <div className="border-t-2 border-b-2 border-dashed border-[#111111]/25 py-2.5 space-y-2">
-                    {effectiveSelection!.stores.map((row) => {
+                    {effectiveSelection!.stores
+                      .slice(0, MAX_SLIP_STORES)
+                      .map((row) => {
                       const showCheapestStamp =
                         effectiveSelection!.kind === 'multi_store' &&
                         row.isCheapest &&

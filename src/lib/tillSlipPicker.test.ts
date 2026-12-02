@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   buildCanonicalProductKey,
   extractCanonicalSize,
+  selectTillSlipPool,
   selectTillSlipSpecial,
   type SpecialOfferInput,
 } from './tillSlipPicker';
@@ -400,3 +401,88 @@ test('returns clean empty state when no valid specials exist', () => {
   assert.equal(pick.stores.length, 0);
   assert.equal(pick.savingRand, 0);
 });
+
+test('includes Woolworths & Makro while showing at most 3 stores with honest savings', () => {
+  const offers: SpecialOfferInput[] = [
+    {
+      id: 'c1',
+      name: 'Clover Full Cream Milk 2L',
+      price: 34.99,
+      store: 'checkers',
+      category: 'dairy',
+      validTo: VALID_TO,
+    },
+    {
+      id: 's1',
+      name: 'Clover Full Cream Milk 2L',
+      price: 31.99,
+      store: 'shoprite',
+      category: 'dairy',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'p1',
+      name: 'Clover Full Cream Milk 2L',
+      price: 38.99,
+      store: 'pnp',
+      category: 'dairy',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'w1',
+      name: 'Clover Full Cream Milk 2L',
+      price: 41.99,
+      store: 'woolworths',
+      category: 'dairy',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'm1',
+      name: 'Clover Full Cream Milk 2L',
+      price: 33.99,
+      store: 'makro',
+      category: 'dairy',
+      validTo: VALID_TO,
+    },
+  ];
+
+  const pick = selectTillSlipSpecial(offers, {todayIso: TODAY});
+  assert.equal(pick.kind, 'multi_store');
+  assert.equal(pick.stores.length, 3);
+  assert.equal(pick.stores[0].store, 'shoprite');
+  assert.equal(pick.stores[1].store, 'makro');
+  assert.equal(pick.stores[2].store, 'woolworths');
+  assert.equal(pick.savingRand, 10);
+});
+
+test('selectTillSlipPool returns up to maxItems verified specials for fast continuous refresh', () => {
+  const offers: SpecialOfferInput[] = [
+    'Milk 2L',
+    'Sunflower Oil 2L',
+    'Maize Meal 5kg',
+    'Long Grain Rice 2kg',
+  ].flatMap((label, idx) => [
+    {
+      id: `a-${idx}`,
+      name: `Clover ${label}`,
+      price: 60 + idx,
+      store: 'woolworths' as const,
+      category: 'pantry' as const,
+      validTo: VALID_TO,
+    },
+    {
+      id: `b-${idx}`,
+      name: `Clover ${label}`,
+      price: 45 + idx,
+      store: 'makro' as const,
+      category: 'pantry' as const,
+      validTo: VALID_TO,
+    },
+  ]);
+
+  const pool = selectTillSlipPool(offers, {todayIso: TODAY}, 6);
+  assert.equal(pool.length, 4);
+  const uniqueIds = new Set(pool.map((p) => p.itemId));
+  assert.equal(uniqueIds.size, 4);
+});
+

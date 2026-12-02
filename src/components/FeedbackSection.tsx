@@ -3,7 +3,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  ExternalLink,
   MessageSquarePlus,
   Send,
   X,
@@ -30,9 +29,6 @@ interface FeedbackSectionProps {
   asModal?: boolean;
   onCloseModal?: () => void;
 }
-
-const GITHUB_ISSUES_URL =
-  'https://github.com/grocery-buddy-za/grocery-buddy-za.github.io/issues/new';
 
 const CATEGORY_OPTIONS: Array<{
   key: FeedbackCategory;
@@ -85,20 +81,6 @@ function readLocalHistory(): FeedbackSubmission[] {
   } catch {
     return [];
   }
-}
-
-function buildGithubIssueUrl(entry: FeedbackSubmission): string {
-  const title = `[${entry.category}] ${entry.summary}`;
-  const bodyLines = [
-    `**Section:** ${VIEW_LABELS[entry.page] || entry.page}`,
-    `**Category:** ${entry.category}`,
-    entry.contact ? `**Contact:** ${entry.contact}` : '',
-    '',
-    entry.details || entry.summary,
-  ].filter(Boolean);
-  return `${GITHUB_ISSUES_URL}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(
-    bodyLines.join('\n')
-  )}`;
 }
 
 export function FeedbackSection({
@@ -177,7 +159,6 @@ export function FeedbackSection({
       setDetails('');
       onNotify('Feedback sent — thank you!');
     } catch {
-      // Works seamlessly on GitHub Pages / offline: saves locally and provides 1-click GitHub Issue submission
       const localEntry: FeedbackSubmission = {
         id: `fb-${Date.now().toString(36)}`,
         category,
@@ -185,13 +166,13 @@ export function FeedbackSection({
         summary: summary.trim() || details.trim().slice(0, 80),
         details: details.trim(),
         contact: contact.trim() || undefined,
-        deliveredVia: 'github',
+        deliveredVia: 'local',
         createdAt: Date.now(),
       };
       persistLocalEntry(localEntry);
       setSummary('');
       setDetails('');
-      onNotify('Feedback saved — click "Open on GitHub" to post directly.');
+      onNotify('Feedback saved on this device — thank you!');
     } finally {
       setSubmitting(false);
     }
@@ -215,33 +196,22 @@ export function FeedbackSection({
   const formContent = (
     <div className={asModal ? 'space-y-4' : 'mt-5 pt-2'}>
           {lastSubmitted && (
-            <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between rounded-xl bg-emerald-50 dark:bg-emerald-950/35 p-3.5 text-xs text-emerald-900 dark:text-emerald-200">
-              <div className="flex items-start gap-2.5">
-                <CheckCircle2
-                  className="h-4 w-4 mt-0.5 shrink-0"
-                  aria-hidden="true"
-                />
-                <div>
-                  <p className="font-semibold">
-                    {lastSubmitted.deliveredVia === 'github'
-                      ? `Feedback saved locally (${lastSubmitted.id}) — send via GitHub below`
-                      : `Feedback received (${lastSubmitted.id})`}
-                  </p>
-                  <p className="mt-0.5">
-                    Logged for {VIEW_LABELS[lastSubmitted.page]}: &ldquo;
-                    {lastSubmitted.summary}&rdquo;
-                  </p>
-                </div>
+            <div className="mb-4 flex items-start gap-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 p-3.5 text-xs text-emerald-900 dark:text-emerald-200">
+              <CheckCircle2
+                className="h-4 w-4 mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
+              <div>
+                <p className="font-semibold">
+                  {lastSubmitted.deliveredVia === 'local'
+                    ? `Feedback saved on this device (${lastSubmitted.id})`
+                    : `Feedback received (${lastSubmitted.id})`}
+                </p>
+                <p className="mt-0.5">
+                  Logged for {VIEW_LABELS[lastSubmitted.page]}: &ldquo;
+                  {lastSubmitted.summary}&rdquo;
+                </p>
               </div>
-              <a
-                href={buildGithubIssueUrl(lastSubmitted)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 whitespace-nowrap shrink-0"
-              >
-                <span>Open on GitHub</span>
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
             </div>
           )}
 
@@ -405,14 +375,9 @@ export function FeedbackSection({
                         })}
                       </span>
                     </div>
-                    <a
-                      href={buildGithubIssueUrl(item)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
-                    >
-                      {item.id} ↗
-                    </a>
+                    <span className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                      {item.id}
+                    </span>
                   </div>
                 ))}
               </div>

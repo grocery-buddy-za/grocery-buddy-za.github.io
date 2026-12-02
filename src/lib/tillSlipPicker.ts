@@ -15,18 +15,29 @@ import type {
   ShopMeta,
 } from '../types/grocery';
 
-export type TillSlipStore = 'checkers' | 'pnp' | 'shoprite';
+export type TillSlipStore =
+  | 'checkers'
+  | 'pnp'
+  | 'shoprite'
+  | 'woolworths'
+  | 'makro';
+
+export const MAX_SLIP_STORES = 3;
 
 export const TILL_SLIP_STORES: readonly TillSlipStore[] = [
   'checkers',
   'pnp',
   'shoprite',
+  'woolworths',
+  'makro',
 ];
 
 export const TILL_SLIP_STORE_LABELS: Record<TillSlipStore, string> = {
   checkers: 'Checkers',
   pnp: 'Pick n Pay',
   shoprite: 'Shoprite',
+  woolworths: 'Woolworths',
+  makro: 'Makro',
 };
 
 /** Maximum allowed savings fraction (~60%) before treating an offer/spread as a data error. */
@@ -434,7 +445,13 @@ export function resolveSingleUnitOfferPrice(
 }
 
 export function isTillSlipStore(store: ShopKey): store is TillSlipStore {
-  return store === 'checkers' || store === 'pnp' || store === 'shoprite';
+  return (
+    store === 'checkers' ||
+    store === 'pnp' ||
+    store === 'shoprite' ||
+    store === 'woolworths' ||
+    store === 'makro'
+  );
 }
 
 export function getJhbDateIso(date: Date = new Date()): string {
@@ -698,10 +715,87 @@ interface ScoredGroupCandidate {
   matchedPreference: boolean;
 }
 
-export function selectTillSlipSpecial(
-  offers: SpecialOfferInput[],
-  options: PickTillSlipOptions = {}
+function buildEmptyTillSlip(
+  sourceKind: 'network' | 'cache' | 'seed'
 ): TillSlipSelection {
+  return {
+    kind: 'empty',
+    itemId: 'empty',
+    productName: '',
+    shortProductLabel: 'groceries',
+    sizeLabel: '',
+    category: 'other',
+    stores: [],
+    highestPrice: 0,
+    lowestPrice: 0,
+    savingRand: 0,
+    savingPct: 0,
+    isTieForCheapest: false,
+    validUntil: '',
+    validUntilLabel: 'Weekly specials unavailable',
+    headline: {
+      patternIndex: 0,
+      text: "Check this week's specials before you shop.",
+      highlightTerm: 'specials',
+    },
+    screenReaderSummary:
+      'Weekly specials could not be loaded right now. Tap retry to refresh or continue without signing in.',
+    isStaple: false,
+    matchedPreference: false,
+    sourceKind,
+  };
+}
+
+function candidateToSelection(
+  picked: ScoredGroupCandidate,
+  kind: 'multi_store' | 'single_store',
+  headlineSeed: number,
+  sourceKind: 'network' | 'cache' | 'seed'
+): TillSlipSelection {
+  const isTie = kind === 'multi_store' && picked.savingRand <= 0;
+  const headline = buildTillSlipHeadline(picked.productName, headlineSeed, {
+    isTie,
+    isSingleStore: kind === 'single_store',
+  });
+  const savingRand = kind === 'multi_store' && picked.savingRand > 0 ? picked.savingRand : 0;
+  const savingPct = kind === 'multi_store' && picked.savingRand > 0 ? picked.savingPct : 0;
+
+  return {
+    kind,
+    itemId: picked.itemId,
+    productName: picked.productName,
+    shortProductLabel: picked.shortProductLabel,
+    sizeLabel: picked.sizeLabel,
+    category: picked.category,
+    stores: picked.stores,
+    highestPrice: picked.highestPrice,
+    lowestPrice: picked.lowestPrice,
+    savingRand,
+    savingPct,
+    isTieForCheapest: isTie ? true : picked.isTieForCheapest,
+    validUntil: picked.validUntil,
+    validUntilLabel: picked.validUntilLabel,
+    headline,
+    screenReaderSummary: buildScreenReaderSummary({
+      productName: picked.productName,
+      sizeLabel: picked.sizeLabel,
+      stores: picked.stores,
+      savingRand,
+      isTieForCheapest: isTie ? true : picked.isTieForCheapest,
+      validUntilLabel: picked.validUntilLabel,
+      kind,
+    }),
+    isStaple: picked.isStaple,
+    matchedPreference: picked.matchedPreference,
+    sourceKind,
+  };
+}
+
+export function selectTillSlipPool(
+  offers: SpecialOfferInput[],
+  options: PickTillSlipOptions = {},
+  maxItems = 6
+): TillSlipSelection[] {
   const todayIso = options.todayIso || getJhbDateIso();
   const sourceKind = options.sourceKind || 'network';
 
@@ -807,35 +901,44 @@ export function selectTillSlipSpecial(
     );
     if (storeEntries.length === 0) continue;
 
-    const prices = storeEntries.map(([, v]) => v.singlePrice);
+    // Display at most 3 shops on the till slip: when 4+ match, keep cheapest 2 + highest
+    // so both the lowest winner and full Rand saving stay consistent with visible rows.
+    const visibleEntries =
+      storeEntries.length <= MAX_SLIP_STORES
+        ? storeEntries
+        : [
+            storeEntries[0],
+            storeEntries[1],
+            storeEntries[storeEntries.length - 1],
+          ];
+
+    const prices = visibleEntries.map(([, v]) => v.singlePrice);
     const lowestPrice = prices[0];
     const highestPrice = prices[prices.length - 1];
     const savingRand = round2(highestPrice - lowestPrice);
     const savingPct = highestPrice > 0 ? savingRand / highestPrice : 0;
 
     // Exclude cross-store spreads > ~60% as likely mismatch / pricing error
-    if (storeEntries.length >= 2 && savingPct > MAX_PLAUSIBLE_SAVING_RATIO) {
+    if (visibleEntries.length >= 2 && savingPct > MAX_PLAUSIBLE_SAVING_RATIO) {
       continue;
     }
 
-    const cheapestCount = storeEntries.filter(
+    const cheapestCount = visibleEntries.filter(
       ([, v]) => v.singlePrice === lowestPrice
     ).length;
-    const isTieForCheapest = storeEntries.length >= 2 && cheapestCount > 1;
+    const isTieForCheapest = visibleEntries.length >= 2 && cheapestCount > 1;
 
-    const stores: TillSlipStoreRow[] = storeEntries
-      .slice(0, 3)
-      .map(([store, data]) => ({
-        store,
-        storeLabel: TILL_SLIP_STORE_LABELS[store],
-        price: data.singlePrice,
-        formattedPrice: formatZar(data.singlePrice),
-        isCheapest: data.singlePrice === lowestPrice,
-        isSamePriceTie: isTieForCheapest && data.singlePrice === lowestPrice,
-      }));
+    const stores: TillSlipStoreRow[] = visibleEntries.map(([store, data]) => ({
+      store,
+      storeLabel: TILL_SLIP_STORE_LABELS[store],
+      price: data.singlePrice,
+      formattedPrice: formatZar(data.singlePrice),
+      isCheapest: data.singlePrice === lowestPrice,
+      isSamePriceTie: isTieForCheapest && data.singlePrice === lowestPrice,
+    }));
 
     const validity = resolveGroupValidUntil(
-      storeEntries.map(([, v]) => v),
+      visibleEntries.map(([, v]) => v),
       options.shopMeta
     );
     const relevance = getRelevanceScore(group.displayName, group.category);
@@ -864,7 +967,7 @@ export function selectTillSlipSpecial(
       matchedPreference,
     };
 
-    if (storeEntries.length >= 2) {
+    if (visibleEntries.length >= 2) {
       if (savingRand > 0) {
         positiveMultiCandidates.push(candidate);
       } else {
@@ -912,42 +1015,20 @@ export function selectTillSlipSpecial(
         : staplePool.length > 0
           ? staplePool
           : positiveMultiCandidates;
-    const rotationBase = rotationSource.slice(0, 5);
-    const picked = rotationBase[daySeed % rotationBase.length];
-
-    const headline = buildTillSlipHeadline(
-      picked.productName,
-      daySeed + picked.stores.length
+    const rotationBase = rotationSource.slice(0, Math.max(1, maxItems));
+    const offset = daySeed % rotationBase.length;
+    const rotated = [
+      ...rotationBase.slice(offset),
+      ...rotationBase.slice(0, offset),
+    ];
+    return rotated.map((picked, idx) =>
+      candidateToSelection(
+        picked,
+        'multi_store',
+        daySeed + picked.stores.length + idx,
+        sourceKind
+      )
     );
-    return {
-      kind: 'multi_store',
-      itemId: picked.itemId,
-      productName: picked.productName,
-      shortProductLabel: picked.shortProductLabel,
-      sizeLabel: picked.sizeLabel,
-      category: picked.category,
-      stores: picked.stores,
-      highestPrice: picked.highestPrice,
-      lowestPrice: picked.lowestPrice,
-      savingRand: picked.savingRand,
-      savingPct: picked.savingPct,
-      isTieForCheapest: picked.isTieForCheapest,
-      validUntil: picked.validUntil,
-      validUntilLabel: picked.validUntilLabel,
-      headline,
-      screenReaderSummary: buildScreenReaderSummary({
-        productName: picked.productName,
-        sizeLabel: picked.sizeLabel,
-        stores: picked.stores,
-        savingRand: picked.savingRand,
-        isTieForCheapest: picked.isTieForCheapest,
-        validUntilLabel: picked.validUntilLabel,
-        kind: 'multi_store',
-      }),
-      isStaple: picked.isStaple,
-      matchedPreference: picked.matchedPreference,
-      sourceKind,
-    };
   }
 
   if (tiedMultiCandidates.length > 0) {
@@ -964,40 +1045,12 @@ export function selectTillSlipSpecial(
       }
       return a.itemId.localeCompare(b.itemId);
     });
-    const topTied = tiedMultiCandidates.slice(0, 5);
-    const picked = topTied[daySeed % topTied.length];
-    const headline = buildTillSlipHeadline(picked.productName, daySeed, {
-      isTie: true,
-    });
-    return {
-      kind: 'multi_store',
-      itemId: picked.itemId,
-      productName: picked.productName,
-      shortProductLabel: picked.shortProductLabel,
-      sizeLabel: picked.sizeLabel,
-      category: picked.category,
-      stores: picked.stores,
-      highestPrice: picked.highestPrice,
-      lowestPrice: picked.lowestPrice,
-      savingRand: 0,
-      savingPct: 0,
-      isTieForCheapest: true,
-      validUntil: picked.validUntil,
-      validUntilLabel: picked.validUntilLabel,
-      headline,
-      screenReaderSummary: buildScreenReaderSummary({
-        productName: picked.productName,
-        sizeLabel: picked.sizeLabel,
-        stores: picked.stores,
-        savingRand: 0,
-        isTieForCheapest: true,
-        validUntilLabel: picked.validUntilLabel,
-        kind: 'multi_store',
-      }),
-      isStaple: picked.isStaple,
-      matchedPreference: picked.matchedPreference,
-      sourceKind,
-    };
+    const topTied = tiedMultiCandidates.slice(0, Math.max(1, maxItems));
+    const offset = daySeed % topTied.length;
+    const rotated = [...topTied.slice(offset), ...topTied.slice(0, offset)];
+    return rotated.map((picked, idx) =>
+      candidateToSelection(picked, 'multi_store', daySeed + idx, sourceKind)
+    );
   }
 
   if (singleStoreCandidates.length > 0) {
@@ -1011,74 +1064,29 @@ export function selectTillSlipSpecial(
       }
       return a.lowestPrice - b.lowestPrice;
     });
-    const picked = singleStoreCandidates[0];
-    const headline = buildTillSlipHeadline(picked.productName, daySeed, {
-      isSingleStore: true,
-    });
-    return {
-      kind: 'single_store',
-      itemId: picked.itemId,
-      productName: picked.productName,
-      shortProductLabel: picked.shortProductLabel,
-      sizeLabel: picked.sizeLabel,
-      category: picked.category,
-      stores: picked.stores,
-      highestPrice: picked.highestPrice,
-      lowestPrice: picked.lowestPrice,
-      savingRand: 0,
-      savingPct: 0,
-      isTieForCheapest: false,
-      validUntil: picked.validUntil,
-      validUntilLabel: picked.validUntilLabel,
-      headline,
-      screenReaderSummary: buildScreenReaderSummary({
-        productName: picked.productName,
-        sizeLabel: picked.sizeLabel,
-        stores: picked.stores,
-        savingRand: 0,
-        isTieForCheapest: false,
-        validUntilLabel: picked.validUntilLabel,
-        kind: 'single_store',
-      }),
-      isStaple: picked.isStaple,
-      matchedPreference: picked.matchedPreference,
-      sourceKind,
-    };
+    return singleStoreCandidates
+      .slice(0, Math.max(1, maxItems))
+      .map((picked, idx) =>
+        candidateToSelection(picked, 'single_store', daySeed + idx, sourceKind)
+      );
   }
 
-  return {
-    kind: 'empty',
-    itemId: 'empty',
-    productName: '',
-    shortProductLabel: 'groceries',
-    sizeLabel: '',
-    category: 'other',
-    stores: [],
-    highestPrice: 0,
-    lowestPrice: 0,
-    savingRand: 0,
-    savingPct: 0,
-    isTieForCheapest: false,
-    validUntil: '',
-    validUntilLabel: 'Weekly specials unavailable',
-    headline: {
-      patternIndex: 0,
-      text: "Check this week's specials before you shop.",
-      highlightTerm: 'specials',
-    },
-    screenReaderSummary:
-      'Weekly specials could not be loaded right now. Tap retry to refresh or continue without signing in.',
-    isStaple: false,
-    matchedPreference: false,
-    sourceKind,
-  };
+  return [buildEmptyTillSlip(sourceKind)];
 }
 
-export function selectTillSlipFromCatalogue(
+export function selectTillSlipSpecial(
+  offers: SpecialOfferInput[],
+  options: PickTillSlipOptions = {}
+): TillSlipSelection {
+  return selectTillSlipPool(offers, options, 5)[0];
+}
+
+export function selectTillSlipPoolFromCatalogue(
   catalogue: IndexedProduct[],
   meta: CatalogueMeta | null,
-  options: Omit<PickTillSlipOptions, 'shopMeta' | 'sourceKind'> = {}
-): TillSlipSelection {
+  options: Omit<PickTillSlipOptions, 'shopMeta' | 'sourceKind'> = {},
+  maxItems = 6
+): TillSlipSelection[] {
   const offers: SpecialOfferInput[] = catalogue.map((p) => ({
     id: p.id,
     name: p.name,
@@ -1095,9 +1103,21 @@ export function selectTillSlipFromCatalogue(
     validTo: meta?.shops[p.store]?.validUntil,
   }));
 
-  return selectTillSlipSpecial(offers, {
-    ...options,
-    shopMeta: meta?.shops,
-    sourceKind: meta?.source || 'seed',
-  });
+  return selectTillSlipPool(
+    offers,
+    {
+      ...options,
+      shopMeta: meta?.shops,
+      sourceKind: meta?.source || 'seed',
+    },
+    maxItems
+  );
+}
+
+export function selectTillSlipFromCatalogue(
+  catalogue: IndexedProduct[],
+  meta: CatalogueMeta | null,
+  options: Omit<PickTillSlipOptions, 'shopMeta' | 'sourceKind'> = {}
+): TillSlipSelection {
+  return selectTillSlipPoolFromCatalogue(catalogue, meta, options, 5)[0];
 }

@@ -1,5 +1,10 @@
 const RAW_API_BASE = (import.meta.env.VITE_API_BASE || '').trim();
-const NORMALIZED_API_BASE = RAW_API_BASE.replace(/\/+$/, '');
+const CANDIDATE_API_BASE = RAW_API_BASE.replace(/\/+$/, '');
+const NORMALIZED_API_BASE =
+  /^https?:\/\//i.test(CANDIDATE_API_BASE) ||
+  CANDIDATE_API_BASE.startsWith('/')
+    ? CANDIDATE_API_BASE
+    : '';
 
 export function apiUrl(path: string): string {
   const cleanPath = path.startsWith('/') ? path : `/${path}`;

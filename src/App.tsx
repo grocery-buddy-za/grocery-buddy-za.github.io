@@ -733,6 +733,10 @@ export default function App() {
     setCatalogueStatus('loading');
     let hasCachedData = false;
 
+    const indexFetchPromise = fetch('/catalogue-index.json', {
+      cache: 'no-cache',
+    }).catch(() => null);
+
     const cachedSplit = await readCachedSplitIndex();
     if (!isActive()) return;
     if (cachedSplit?.payload?.items?.length) {
@@ -759,8 +763,8 @@ export default function App() {
     }
 
     try {
-      const res = await fetch('/catalogue-index.json', {cache: 'no-cache'});
-      if (res.ok) {
+      const res = await indexFetchPromise;
+      if (res && res.ok) {
         const splitPayload = (await res.json()) as CatalogueSplitIndexPayload;
         if (isActive() && splitPayload?.items?.length) {
           const indexed = indexSplitCatalogue(

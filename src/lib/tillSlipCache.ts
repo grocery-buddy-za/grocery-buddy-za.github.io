@@ -6,6 +6,7 @@ export const LAST_VIEWED_CATEGORY_KEY = 'gb_za_last_category';
 
 export interface CachedTillSlipRecord {
   selection: TillSlipSelection;
+  pool?: TillSlipSelection[];
   cachedAt: number;
   dayLabel: string;
   catalogueUpdated: string;
@@ -39,8 +40,12 @@ export function readCachedTillSlip(): CachedTillSlipRecord | null {
     ) {
       return null;
     }
+    const validPool = Array.isArray(parsed.pool)
+      ? parsed.pool.filter((item) => item && item.kind !== 'empty')
+      : [];
     return {
       selection: parsed.selection,
+      pool: validPool.length > 0 ? validPool : [parsed.selection],
       cachedAt: parsed.cachedAt,
       dayLabel: parsed.dayLabel || formatCachedDayLabel(parsed.cachedAt),
       catalogueUpdated: parsed.catalogueUpdated || '',
@@ -50,14 +55,18 @@ export function readCachedTillSlip(): CachedTillSlipRecord | null {
   }
 }
 
-export function writeCachedTillSlip(
-  selection: TillSlipSelection,
+export function writeCachedTillSlipPool(
+  pool: TillSlipSelection[],
   catalogueUpdated = ''
 ): void {
-  if (selection.kind === 'empty' || selection.sourceKind === 'seed') return;
+  const validPool = pool.filter(
+    (s) => s && s.kind !== 'empty' && s.sourceKind !== 'seed'
+  );
+  if (validPool.length === 0) return;
   const now = Date.now();
   const record: CachedTillSlipRecord = {
-    selection,
+    selection: validPool[0],
+    pool: validPool.slice(0, 6),
     cachedAt: now,
     dayLabel: formatCachedDayLabel(now),
     catalogueUpdated,
@@ -67,6 +76,13 @@ export function writeCachedTillSlip(
   } catch {
     // ignore storage quota errors
   }
+}
+
+export function writeCachedTillSlip(
+  selection: TillSlipSelection,
+  catalogueUpdated = ''
+): void {
+  writeCachedTillSlipPool([selection], catalogueUpdated);
 }
 
 export function readLastViewedCategory(): CategoryKey | null {
