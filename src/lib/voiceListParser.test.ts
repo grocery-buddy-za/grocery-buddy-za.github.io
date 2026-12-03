@@ -47,6 +47,7 @@ const SAMPLE_CATALOGUE: IndexedProduct[] = [
   makeProduct('p-eggs', 'Nulaid Large Eggs 6s', 'shoprite', 24.99, 'dairy'),
   makeProduct('p-maize', 'Iwisa No. 1 Super Maize Meal 5kg', 'shoprite', 59.99, 'pantry'),
   makeProduct('p-coke', 'Coca-Cola Original Taste 2L', 'checkers', 26.99, 'drinks'),
+  makeProduct('p-water', 'Valpre Still Spring Water 1.5L', 'pnp', 14.99, 'drinks'),
   makeProduct('p-pb', 'Black Cat Smooth Peanut Butter 400g', 'pnp', 39.99, 'pantry'),
   makeProduct('p-tp', 'Twinsaver 2 Ply Toilet Paper 18s', 'checkers', 119.99, 'household'),
   makeProduct('p-oil', 'Sunfoil Pure Sunflower Cooking Oil 2L', 'shoprite', 64.99, 'pantry'),
@@ -57,24 +58,31 @@ const SAMPLE_CATALOGUE: IndexedProduct[] = [
   makeProduct('p-sasko', 'Sasko Sam Brown Bread 700g', 'checkers', 17.99, 'bakery'),
 ];
 
-test('Test 1: "milk, bread, eggs"', () => {
-  const result = parseShoppingList('milk, bread, eggs', SAMPLE_CATALOGUE);
-  assert.equal(result.length, 3);
+test('Case 1: "milk, bread, maize meal, Coke and some water"', () => {
+  const result = parseShoppingList(
+    'milk, bread, maize meal, Coke and some water',
+    SAMPLE_CATALOGUE
+  );
+  assert.equal(result.length, 5);
   assert.deepEqual(
     result.map((x) => ({name: x.name, quantity: x.quantity})),
     [
       {name: 'milk', quantity: 1},
       {name: 'bread', quantity: 1},
-      {name: 'eggs', quantity: 1},
+      {name: 'maize meal', quantity: 1},
+      {name: 'Coca-Cola', quantity: 1},
+      {name: 'water', quantity: 1},
     ]
   );
   assert.equal(result[0].matchedProduct?.id, 'p-milk');
   assert.ok(['p-bread', 'p-sasko'].includes(result[1].matchedProduct?.id ?? ''));
-  assert.equal(result[2].matchedProduct?.id, 'p-eggs');
+  assert.equal(result[2].matchedProduct?.id, 'p-maize');
+  assert.equal(result[3].matchedProduct?.id, 'p-coke');
+  assert.equal(result[4].matchedProduct?.id, 'p-water');
   assert.ok(result.every((x) => !x.isCustom));
 });
 
-test('Test 2: "I want two milks and a loaf of bread"', () => {
+test('Case 2: "I want two milks and a loaf of bread"', () => {
   const result = parseShoppingList(
     'I want two milks and a loaf of bread',
     SAMPLE_CATALOGUE
@@ -87,29 +95,28 @@ test('Test 2: "I want two milks and a loaf of bread"', () => {
       {name: 'loaf of bread', quantity: 1, unit: 'loaf'},
     ]
   );
+  assert.equal(result[0].matchedProduct?.id, 'p-milk');
   assert.ok(['p-bread', 'p-sasko'].includes(result[1].matchedProduct?.id ?? ''));
 });
 
-test('Test 3: "uh please add 3 coke, some maize meal, and peanut butter"', () => {
+test('Case 3: "uh add 3 cooldrinks and, um, peanut butter please"', () => {
   const result = parseShoppingList(
-    'uh please add 3 coke, some maize meal, and peanut butter',
+    'uh add 3 cooldrinks and, um, peanut butter please',
     SAMPLE_CATALOGUE
   );
-  assert.equal(result.length, 3);
+  assert.equal(result.length, 2);
   assert.deepEqual(
     result.map((x) => ({name: x.name, quantity: x.quantity})),
     [
-      {name: 'Coca-Cola', quantity: 3},
-      {name: 'maize meal', quantity: 1},
+      {name: 'soft drink', quantity: 3},
       {name: 'peanut butter', quantity: 1},
     ]
   );
   assert.equal(result[0].matchedProduct?.id, 'p-coke');
-  assert.equal(result[1].matchedProduct?.id, 'p-maize');
-  assert.equal(result[2].matchedProduct?.id, 'p-pb');
+  assert.equal(result[1].matchedProduct?.id, 'p-pb');
 });
 
-test('Test 4: "milk milk bread" merges duplicates', () => {
+test('Case 4: "milk milk bread" merges duplicates', () => {
   const result = parseShoppingList('milk milk bread', SAMPLE_CATALOGUE);
   assert.equal(result.length, 2);
   assert.deepEqual(
@@ -121,7 +128,21 @@ test('Test 4: "milk milk bread" merges duplicates', () => {
   );
 });
 
-test('Test 5: "half a dozen eggs, 2 litres milk, maize meal"', () => {
+test('Case 5 & 6: empty string and filler-only text return empty list', () => {
+  assert.deepEqual(parseShoppingList('', SAMPLE_CATALOGUE), []);
+  assert.deepEqual(parseShoppingList('   ', SAMPLE_CATALOGUE), []);
+  assert.deepEqual(
+    parseShoppingList('I want to add uh um please some of the', SAMPLE_CATALOGUE),
+    []
+  );
+  assert.deepEqual(
+    parseShoppingList('get me a list of um please', SAMPLE_CATALOGUE),
+    []
+  );
+  assert.deepEqual(parseShoppingList('um hello', SAMPLE_CATALOGUE), []);
+});
+
+test('Supports "half a dozen eggs, 2 litres milk, maize meal"', () => {
   const result = parseShoppingList(
     'half a dozen eggs, 2 litres milk, maize meal',
     SAMPLE_CATALOGUE
@@ -136,12 +157,6 @@ test('Test 5: "half a dozen eggs, 2 litres milk, maize meal"', () => {
     ]
   );
   assert.equal(result[1].matchedProduct?.id, 'p-milk');
-});
-
-test('Test 6: empty and chatter-only transcripts produce empty list', () => {
-  assert.deepEqual(parseShoppingList('', SAMPLE_CATALOGUE), []);
-  assert.deepEqual(parseShoppingList('   ', SAMPLE_CATALOGUE), []);
-  assert.deepEqual(parseShoppingList('um hello', SAMPLE_CATALOGUE), []);
 });
 
 test('Test 7: "milk, xyzzy, bread" keeps unmatched custom item', () => {

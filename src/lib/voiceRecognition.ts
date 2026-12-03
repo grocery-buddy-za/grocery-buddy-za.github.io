@@ -7,6 +7,7 @@ export type VoiceErrorCode =
   | 'no-match'
   | 'network'
   | 'audio-capture'
+  | 'aborted'
   | 'busy'
   | 'timeout'
   | 'unknown';
@@ -84,7 +85,7 @@ export function mapSpeechErrorMessage(rawCode: string): {
       return {
         code: 'not-allowed',
         message:
-          'Microphone permission was denied. Enable mic access in your browser or app settings, or type your items instead.',
+          'Microphone permission was denied. Click the lock or microphone icon in your browser address bar (or Site Settings) to allow microphone access, then try again — or keep typing your items.',
       };
     case 'no-speech':
       return {
@@ -110,6 +111,12 @@ export function mapSpeechErrorMessage(rawCode: string): {
         code: 'audio-capture',
         message:
           'No working microphone was found on this device. You can keep typing your list normally.',
+      };
+    case 'aborted':
+      return {
+        code: 'aborted',
+        message:
+          'Voice input was interrupted before finishing. Tap the mic to try again, or type your items.',
       };
     case 'busy':
       return {
@@ -169,8 +176,7 @@ export class VoiceRecognitionController {
       return false;
     }
 
-    if (this.isListening) {
-      this.stop();
+    if (this.isListening || this.recognition) {
       return false;
     }
 
@@ -194,7 +200,7 @@ export class VoiceRecognitionController {
     try {
       const rec = new Ctor();
       rec.lang = language;
-      rec.continuous = true;
+      rec.continuous = false;
       rec.interimResults = true;
       rec.maxAlternatives = 1;
 
@@ -274,9 +280,7 @@ export class VoiceRecognitionController {
         this.sawError = true;
         this.isListening = false;
         this.clearTimers();
-        const mapped = mapSpeechErrorMessage(
-          errCode === 'aborted' ? 'busy' : errCode
-        );
+        const mapped = mapSpeechErrorMessage(errCode);
         this.callbacks.onError(mapped.code, mapped.message);
       };
 

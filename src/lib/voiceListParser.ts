@@ -345,6 +345,13 @@ const NON_ITEM_CHATTER = new Set([
   'list',
   'nothing',
   'bye',
+  'to',
+  'of',
+  'for',
+  'a',
+  'an',
+  'some',
+  'the',
 ]);
 
 // Standalone single-word staples used to split space-separated dictation
@@ -550,9 +557,9 @@ const SA_DOMAIN_WORDS: string[] = [
 
 function stripFillers(text: string): string {
   let out = text
-    // Strip conversational filler phrases (word boundaries)
+    // Strip conversational filler phrases (word boundaries, longest phrases first)
     .replace(
-      /\b(?:i\s+would\s+like\s+to\s+buy|i\s+would\s+like|i'?d\s+like|can\s+you\s+add|could\s+you\s+add|please\s+add|i\s+want\s+to\s+buy|i\s+want|i\s+need|get\s+me|put|add|a\s+list\s+of|on\s+to\s+my\s+list|on\s+my\s+list|to\s+my\s+list|to\s+the\s+list|on\s+the\s+list|please|uh+|um+|erm+)\b/gi,
+      /\b(?:i\s+would\s+like\s+to\s+buy|i\s+would\s+like\s+to\s+add|i\s+would\s+like|i'?d\s+like\s+to\s+add|i'?d\s+like|can\s+you\s+add|could\s+you\s+add|please\s+add|i\s+want\s+to\s+buy|i\s+want\s+to\s+add|i\s+want\s+to\s+get|i\s+need\s+to\s+buy|i\s+need\s+to\s+add|i\s+need\s+to\s+get|i\s+want|i\s+need|get\s+me|put|add|a\s+list\s+of|on\s+to\s+my\s+list|on\s+my\s+list|to\s+my\s+list|to\s+the\s+list|on\s+the\s+list|please|uh+|um+|erm+)\b/gi,
       ' '
     )
     // Turn "and also" into explicit separator so items on both sides stay separate

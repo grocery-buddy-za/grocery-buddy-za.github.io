@@ -29,6 +29,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {CATEGORIES, COMING_SOON_SHOPS, QUICK_PRESETS} from '../data/categories';
 import {
@@ -51,7 +52,10 @@ import {
 } from '../lib/matcher';
 import {buildCompressedListShareUrl} from '../lib/offlineDb';
 import {parseShoppingList, type ListItem} from '../lib/voiceListParser';
-import {VoiceRecognitionController} from '../lib/voiceRecognition';
+import {
+  getSpeechRecognitionCtor,
+  VoiceRecognitionController,
+} from '../lib/voiceRecognition';
 import type {
   AppView,
   CatalogueMeta,
@@ -497,6 +501,10 @@ export function BuddyView({
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [voiceConfirmOpen, setVoiceConfirmOpen] = useState(false);
   const [voiceConfirmItems, setVoiceConfirmItems] = useState<ListItem[]>([]);
+  const [isVoiceSupported] = useState<boolean>(() =>
+    Boolean(getSpeechRecognitionCtor())
+  );
+  const prefersReducedMotion = useReducedMotion();
 
   const buildInputRef = useRef<HTMLInputElement | null>(null);
   const quickItemRef = useRef<HTMLElement | null>(null);
@@ -1125,14 +1133,16 @@ export function BuddyView({
               </button>
 
               <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pt-1 text-xs sm:text-sm">
-                <button
-                  type="button"
-                  onClick={handleStartWithVoice}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 font-semibold text-orange-700 dark:text-orange-300 hover:text-orange-800 dark:hover:text-orange-200 underline-offset-4 hover:underline"
-                >
-                  <Mic className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Speak your list</span>
-                </button>
+                {isVoiceSupported && (
+                  <button
+                    type="button"
+                    onClick={handleStartWithVoice}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 font-semibold text-orange-700 dark:text-orange-300 hover:text-orange-800 dark:hover:text-orange-200 underline-offset-4 hover:underline"
+                  >
+                    <Mic className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Speak your list</span>
+                  </button>
+                )}
                 {onOpenHowItWorks && (
                   <button
                     type="button"
@@ -1451,33 +1461,48 @@ export function BuddyView({
                   </button>
                 )}
 
-                <button
-                  type="button"
-                  onClick={handleToggleVoiceListening}
-                  aria-label={
-                    isVoiceListening && !voiceConfirmOpen
-                      ? 'Stop listening'
-                      : 'Speak shopping list'
-                  }
-                  aria-pressed={isVoiceListening && !voiceConfirmOpen}
-                  className={`inline-flex min-h-[46px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-all whitespace-nowrap ${
-                    isVoiceListening && !voiceConfirmOpen
-                      ? 'bg-orange-600 text-white ring-4 ring-orange-600/20 shadow-sm'
-                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-orange-50 dark:hover:bg-orange-950/45 hover:text-orange-800 dark:hover:text-orange-200'
-                  }`}
-                >
-                  <Mic
-                    className={`h-4 w-4 shrink-0 ${
-                      isVoiceListening && !voiceConfirmOpen ? 'animate-pulse' : ''
+                {isVoiceSupported && (
+                  <button
+                    type="button"
+                    onClick={handleToggleVoiceListening}
+                    aria-label={
+                      isVoiceListening && !voiceConfirmOpen
+                        ? 'Stop listening'
+                        : 'Speak shopping list'
+                    }
+                    aria-pressed={isVoiceListening && !voiceConfirmOpen}
+                    className={`inline-flex min-h-[46px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-all whitespace-nowrap ${
+                      isVoiceListening && !voiceConfirmOpen
+                        ? 'bg-orange-600 text-white ring-4 ring-orange-600/20 shadow-sm'
+                        : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-orange-50 dark:hover:bg-orange-950/45 hover:text-orange-800 dark:hover:text-orange-200'
                     }`}
-                    aria-hidden="true"
-                  />
-                  {isVoiceListening && !voiceConfirmOpen ? (
-                    <span>Listening...</span>
-                  ) : (
-                    <span className="hidden sm:inline">Voice</span>
-                  )}
-                </button>
+                  >
+                    <motion.span
+                      className="inline-flex items-center justify-center"
+                      animate={
+                        isVoiceListening &&
+                        !voiceConfirmOpen &&
+                        !prefersReducedMotion
+                          ? {scale: [1, 1.18, 1], opacity: [1, 0.72, 1]}
+                          : {scale: 1, opacity: 1}
+                      }
+                      transition={
+                        isVoiceListening &&
+                        !voiceConfirmOpen &&
+                        !prefersReducedMotion
+                          ? {repeat: Infinity, duration: 1.1, ease: 'easeInOut'}
+                          : {duration: 0.15}
+                      }
+                    >
+                      <Mic className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    </motion.span>
+                    {isVoiceListening && !voiceConfirmOpen ? (
+                      <span>Listening...</span>
+                    ) : (
+                      <span className="hidden sm:inline">Voice</span>
+                    )}
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -1498,8 +1523,19 @@ export function BuddyView({
                   className="rounded-2xl bg-orange-50 dark:bg-orange-950/45 border border-orange-200/80 dark:border-orange-900/60 px-3.5 py-2.5 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0 flex items-center gap-2.5">
-                    <span className="relative flex h-2.5 w-2.5 shrink-0">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-600 opacity-75" />
+                    <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
+                      {!prefersReducedMotion && (
+                        <motion.span
+                          className="absolute inline-flex h-full w-full rounded-full bg-orange-600"
+                          initial={{scale: 1, opacity: 0.75}}
+                          animate={{scale: 2, opacity: 0}}
+                          transition={{
+                            repeat: Infinity,
+                            duration: 1.2,
+                            ease: 'easeOut',
+                          }}
+                        />
+                      )}
                       <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-orange-600" />
                     </span>
                     <div className="min-w-0">
@@ -1609,13 +1645,35 @@ export function BuddyView({
                   aria-label="Your grocery items"
                   className="divide-y divide-zinc-100 dark:divide-zinc-800/75"
                 >
-                  {draftItems.map((item) => {
-                    const display = formatDraftItemDisplay(item.label);
-                    return (
-                      <li
-                        key={item.id}
-                        className="flex items-center justify-between gap-3 sm:gap-4 py-3.5 sm:py-4"
-                      >
+                  <AnimatePresence initial={false}>
+                    {draftItems.map((item) => {
+                      const display = formatDraftItemDisplay(item.label);
+                      return (
+                        <motion.li
+                          key={item.id}
+                          layout={!prefersReducedMotion}
+                          initial={
+                            prefersReducedMotion
+                              ? false
+                              : {opacity: 0, y: -12}
+                          }
+                          animate={{opacity: 1, y: 0}}
+                          exit={
+                            prefersReducedMotion
+                              ? {opacity: 0}
+                              : {
+                                  opacity: 0,
+                                  y: -12,
+                                  transition: {duration: 0.2, ease: 'easeIn'},
+                                }
+                          }
+                          transition={
+                            prefersReducedMotion
+                              ? {duration: 0}
+                              : {duration: 0.25, ease: 'easeOut'}
+                          }
+                          className="flex items-center justify-between gap-3 sm:gap-4 py-3.5 sm:py-4"
+                        >
                         <div className="flex min-w-0 flex-1 items-center gap-3.5 sm:gap-4">
                           <ItemTile
                             name={display.title}
@@ -1676,9 +1734,10 @@ export function BuddyView({
                             <X className="h-4 w-4" aria-hidden="true" />
                           </button>
                         </div>
-                      </li>
-                    );
-                  })}
+                        </motion.li>
+                      );
+                    })}
+                  </AnimatePresence>
                 </ul>
               </div>
             )}
@@ -1715,14 +1774,16 @@ export function BuddyView({
                 {needs.length === 1 ? 'item' : 'items'}
               </p>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleResultsVoiceStart}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/70 whitespace-nowrap"
-                >
-                  <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Speak list</span>
-                </button>
+                {isVoiceSupported && (
+                  <button
+                    type="button"
+                    onClick={handleResultsVoiceStart}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/70 whitespace-nowrap"
+                  >
+                    <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Speak list</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -3275,6 +3336,7 @@ export function BuddyView({
         open={voiceConfirmOpen}
         items={voiceConfirmItems}
         catalogue={catalogue}
+        isVoiceSupported={isVoiceSupported}
         voiceError={voiceError}
         isListeningMore={isVoiceListening && voiceConfirmOpen}
         liveTranscript={voiceLiveTranscript}
