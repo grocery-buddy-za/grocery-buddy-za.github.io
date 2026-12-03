@@ -12,6 +12,7 @@ import {
   Link2,
   ListChecks,
   MapPin,
+  Mic,
   Minus,
   Pencil,
   Plus,
@@ -49,6 +50,8 @@ import {
   searchSingleItemComparison,
 } from '../lib/matcher';
 import {buildCompressedListShareUrl} from '../lib/offlineDb';
+import {parseShoppingList, type ListItem} from '../lib/voiceListParser';
+import {VoiceRecognitionController} from '../lib/voiceRecognition';
 import type {
   AppView,
   CatalogueMeta,
@@ -68,6 +71,7 @@ import type {
 import {ItemTile} from './ItemTile';
 import {NearbyStoresCard} from './NearbyStoresCard';
 import {ShopLogo} from './ShopLogo';
+import {VoiceConfirmationDialog} from './VoiceConfirmationDialog';
 
 interface BuddyViewProps {
   language: LanguageCode;
@@ -136,6 +140,7 @@ interface DraftItem {
   id: string;
   label: string;
   qty: number;
+  isCustom?: boolean;
 }
 
 const LOYALTY_CARDS: Array<{
@@ -487,9 +492,33 @@ export function BuddyView({
     note?: string;
   } | null>(null);
 
+  const [isVoiceListening, setIsVoiceListening] = useState(false);
+  const [voiceLiveTranscript, setVoiceLiveTranscript] = useState('');
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [voiceConfirmOpen, setVoiceConfirmOpen] = useState(false);
+  const [voiceConfirmItems, setVoiceConfirmItems] = useState<ListItem[]>([]);
+
   const buildInputRef = useRef<HTMLInputElement | null>(null);
   const quickItemRef = useRef<HTMLElement | null>(null);
   const prevNeedsCountRef = useRef(needs.length);
+  const voiceControllerRef = useRef<VoiceRecognitionController | null>(null);
+  const voiceModeRef = useRef<'fresh' | 'append'>('fresh');
+  const catalogueRef = useRef(catalogue);
+  catalogueRef.current = catalogue;
+
+  // Release voice recognizer cleanly on unmount or when leaving the build screen
+  useEffect(() => {
+    return () => {
+      voiceControllerRef.current?.release();
+      voiceControllerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (step !== 'build' && voiceControllerRef.current?.active) {
+      voiceControllerRef.current.stop();
+    }
+  }, [step]);
 
   // Sync step automatically if needs arrive externally (family sync / shared link / meal plan)
   useEffect(() => {
@@ -745,6 +774,155 @@ export function BuddyView({
     setDraftItems((prev) => prev.filter((item) => item.id !== id));
     setActivePresetId(null);
   }, []);
+
+  const ensureVoiceController = useCallback(() => {
+    if (!voiceControllerRef.current) {
+      voiceControllerRef.current = new VoiceRecognitionController({
+        onStart: () => {
+          setIsVoiceListening(true);
+          setVoiceError(null);
+          setVoiceLiveTranscript('');
+        },
+        onPartialResult: (partial) => {
+          setVoiceLiveTranscript(partial);
+        },
+        onFinalTranscript: (transcript) => {
+          const parsed = parseShoppingList(transcript, catalogueRef.current);
+          if (parsed.length === 0) {
+            setVoiceError(
+              `Didn't catch any grocery items in "${transcript}". Please try again or type your items.`
+            );
+            return;
+          }
+
+          setVoiceError(null);
+          if (voiceModeRef.current === 'append') {
+            setVoiceConfirmItems((prev) => {
+              const merged = [...prev];
+              for (const add of parsed) {
+                const idx = merged.findIndex(
+                  (existing) =>
+                    existing.name.trim().toLowerCase() ===
+                      add.name.trim().toLowerCase() &&
+                    (existing.unit || '') === (add.unit || '')
+                );
+                if (idx >= 0) {
+                  const nextQty = Math.min(
+                    99,
+                    merged[idx].quantity + add.quantity
+                  );
+                  merged[idx] = {
+                    ...merged[idx],
+                    quantity: nextQty,
+                    normalizedQuery:
+                      nextQty > 1
+                        ? `${nextQty}x ${merged[idx].name}`
+                        : merged[idx].name,
+                  };
+                } else {
+                  merged.push({
+                    ...add,
+                    id: `${add.id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+                  });
+                }
+              }
+              return merged;
+            });
+          } else {
+            setVoiceConfirmItems(parsed);
+          }
+          setVoiceConfirmOpen(true);
+        },
+        onError: (_code, friendlyMessage) => {
+          setIsVoiceListening(false);
+          setVoiceLiveTranscript('');
+          setVoiceError(friendlyMessage);
+        },
+        onEnd: () => {
+          setIsVoiceListening(false);
+          setVoiceLiveTranscript('');
+        },
+      });
+    }
+    return voiceControllerRef.current;
+  }, []);
+
+  const handleToggleVoiceListening = useCallback(() => {
+    const controller = ensureVoiceController();
+    if (controller.active || isVoiceListening) {
+      controller.stop();
+      return;
+    }
+    voiceModeRef.current = 'fresh';
+    setVoiceError(null);
+    controller.start();
+  }, [ensureVoiceController, isVoiceListening]);
+
+  const handleVoiceTryAgain = useCallback(() => {
+    const controller = ensureVoiceController();
+    if (controller.active) {
+      controller.stop();
+    }
+    setVoiceConfirmOpen(false);
+    setVoiceConfirmItems([]);
+    setVoiceError(null);
+    voiceModeRef.current = 'fresh';
+    controller.start();
+  }, [ensureVoiceController]);
+
+  const handleVoiceSpeakMore = useCallback(() => {
+    const controller = ensureVoiceController();
+    if (controller.active) {
+      controller.stop();
+      return;
+    }
+    setVoiceError(null);
+    voiceModeRef.current = 'append';
+    controller.start();
+  }, [ensureVoiceController]);
+
+  const handleStopVoice = useCallback(() => {
+    voiceControllerRef.current?.stop();
+  }, []);
+
+  const handleConfirmVoiceItems = useCallback(
+    (confirmed: ListItem[]) => {
+      if (confirmed.length === 0) return;
+      setDraftItems((prev) => {
+        const next = [...prev];
+        confirmed.forEach((incoming, i) => {
+          const cleanLabel = incoming.name.trim();
+          if (!cleanLabel) return;
+          const idx = next.findIndex(
+            (x) => x.label.toLowerCase() === cleanLabel.toLowerCase()
+          );
+          if (idx >= 0) {
+            next[idx] = {
+              ...next[idx],
+              qty: Math.min(99, next[idx].qty + incoming.quantity),
+              isCustom: next[idx].isCustom ?? incoming.isCustom,
+            };
+          } else {
+            next.push({
+              id: makeDraftId(`v${i}`),
+              label: cleanLabel,
+              qty: Math.max(1, Math.min(99, incoming.quantity)),
+              isCustom: incoming.isCustom,
+            });
+          }
+        });
+        return next;
+      });
+      setActivePresetId(null);
+      setVoiceConfirmOpen(false);
+      setVoiceConfirmItems([]);
+      setVoiceError(null);
+      onNotify(
+        `Added ${confirmed.length} voice ${confirmed.length === 1 ? 'item' : 'items'} to your list`
+      );
+    },
+    [onNotify]
+  );
 
   const selectStarterPreset = useCallback(
     (presetId: string) => {
@@ -1204,7 +1382,7 @@ export function BuddyView({
               </div>
             </div>
 
-            {/* Interactive Item Input + Autocomplete + Barcode */}
+            {/* Interactive Item Input + Inline Voice Mic + Autocomplete + Barcode */}
             <div className="relative space-y-2">
               <form
                 onSubmit={(e) => {
@@ -1251,6 +1429,34 @@ export function BuddyView({
 
                 <button
                   type="button"
+                  onClick={handleToggleVoiceListening}
+                  aria-label={
+                    isVoiceListening && !voiceConfirmOpen
+                      ? 'Stop listening'
+                      : 'Speak shopping list'
+                  }
+                  aria-pressed={isVoiceListening && !voiceConfirmOpen}
+                  className={`inline-flex min-h-[46px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-all whitespace-nowrap ${
+                    isVoiceListening && !voiceConfirmOpen
+                      ? 'bg-orange-600 text-white ring-4 ring-orange-600/20 shadow-sm'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-orange-50 dark:hover:bg-orange-950/45 hover:text-orange-800 dark:hover:text-orange-200'
+                  }`}
+                >
+                  <Mic
+                    className={`h-4 w-4 shrink-0 ${
+                      isVoiceListening && !voiceConfirmOpen ? 'animate-pulse' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {isVoiceListening && !voiceConfirmOpen ? (
+                    <span>Listening...</span>
+                  ) : (
+                    <span className="hidden sm:inline">Voice</span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
                   onClick={onOpenBarcodeScanner}
                   aria-label="Scan barcode"
                   className="inline-flex min-h-[46px] shrink-0 items-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/70 whitespace-nowrap"
@@ -1259,6 +1465,58 @@ export function BuddyView({
                   <span className="hidden sm:inline">Scan</span>
                 </button>
               </form>
+
+              {/* Live Voice Listening Status + Partial Text */}
+              {isVoiceListening && !voiceConfirmOpen && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="rounded-2xl bg-orange-50 dark:bg-orange-950/45 border border-orange-200/80 dark:border-orange-900/60 px-3.5 py-2.5 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 flex items-center gap-2.5">
+                    <span className="relative flex h-2.5 w-2.5 shrink-0">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-600 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-orange-600" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-orange-800 dark:text-orange-200">
+                        Listening...
+                      </p>
+                      <p className="truncate text-xs text-zinc-700 dark:text-zinc-200">
+                        {voiceLiveTranscript ||
+                          'Speak your items, e.g. "milk, bread, maize meal, Coke"'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleStopVoice}
+                    className="shrink-0 rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-700"
+                  >
+                    Done
+                  </button>
+                </div>
+              )}
+
+              {/* Friendly Voice Error Banner */}
+              {voiceError && !voiceConfirmOpen && (
+                <div
+                  role="alert"
+                  className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/60 px-3.5 py-2.5 flex items-start justify-between gap-3"
+                >
+                  <p className="text-xs font-medium text-amber-900 dark:text-amber-200 leading-relaxed">
+                    {voiceError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setVoiceError(null)}
+                    aria-label="Dismiss voice message"
+                    className="shrink-0 rounded-lg p-1 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
 
               {/* Live Autocomplete Suggestions */}
               {showSuggestions && itemSuggestions.length > 0 && (
@@ -1342,9 +1600,16 @@ export function BuddyView({
                             className="bg-zinc-100/85 dark:bg-zinc-800/75"
                           />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[15px] sm:text-base font-bold text-zinc-900 dark:text-zinc-100">
-                              {display.title}
-                            </p>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <p className="truncate text-[15px] sm:text-base font-bold text-zinc-900 dark:text-zinc-100">
+                                {display.title}
+                              </p>
+                              {item.isCustom && (
+                                <span className="shrink-0 rounded-md bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-200">
+                                  Custom
+                                </span>
+                              )}
+                            </div>
                             <p className="mt-0.5 truncate text-xs sm:text-[13px] font-medium text-zinc-500 dark:text-zinc-400">
                               {display.subLabel}
                             </p>
@@ -2971,6 +3236,27 @@ export function BuddyView({
           </div>
         </div>
       )}
+
+      <VoiceConfirmationDialog
+        open={voiceConfirmOpen}
+        items={voiceConfirmItems}
+        catalogue={catalogue}
+        voiceError={voiceError}
+        isListeningMore={isVoiceListening && voiceConfirmOpen}
+        liveTranscript={voiceLiveTranscript}
+        onUpdateItems={setVoiceConfirmItems}
+        onConfirmAdd={handleConfirmVoiceItems}
+        onTryAgain={handleVoiceTryAgain}
+        onSpeakMore={handleVoiceSpeakMore}
+        onStopSpeakMore={handleStopVoice}
+        onClose={() => {
+          if (voiceControllerRef.current?.active) {
+            voiceControllerRef.current.stop();
+          }
+          setVoiceConfirmOpen(false);
+          setVoiceError(null);
+        }}
+      />
     </div>
   );
 }

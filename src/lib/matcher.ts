@@ -1323,8 +1323,10 @@ const TOKEN_SYNONYMS: Record<string, string[]> = {
   pap: ['pap', 'maize', 'mielie', 'mealie'],
   maas: ['maas', 'amasi'],
   amasi: ['amasi', 'maas'],
-  cooldrink: ['cooldrink', 'soda'],
-  soda: ['soda', 'cooldrink'],
+  cooldrink: ['cooldrink', 'soda', 'fizzy', 'fizzer'],
+  soda: ['soda', 'cooldrink', 'fizzy', 'fizzer'],
+  fizzy: ['fizzy', 'fizzer', 'cooldrink', 'soda'],
+  fizzer: ['fizzer', 'fizzy', 'cooldrink', 'soda'],
   bikkies: ['bikkies', 'bikky', 'biscuit', 'biscuits', 'cookie', 'cookies'],
   bikky: ['bikky', 'bikkies', 'biscuit', 'biscuits', 'cookie', 'cookies'],
   biscuit: ['biscuit', 'biscuits', 'bikkies', 'cookie', 'cookies'],
@@ -1362,7 +1364,7 @@ export function normalizeSaText(raw: string): string {
     .replace(/\bchaka\s*laka\b/g, 'chakalaka')
     .replace(/\bm[ie]+lie\s*meal\b/g, 'maize meal')
     .replace(/\b(?:loo\s*rolls?|toilet\s*rolls?|toilet\s*paper|toilet\s*tissues?|bath(?:room)?\s*tissues?)\b/g, 'toilet tissue')
-    .replace(/\bcool\s*drinks?\b|\bcold\s*drinks?\b|\bcooldrinks?\b/g, 'cooldrink')
+    .replace(/\b(?:cool\s*drinks?|cold\s*drinks?|cooldrinks?|soft\s*drinks?|fizzy\s*drinks?|fizzers?)\b/g, 'cooldrink')
     .replace(/\bground\s+beef\b/g, 'beef mince');
 }
 
