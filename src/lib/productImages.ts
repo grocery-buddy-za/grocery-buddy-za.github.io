@@ -1,15 +1,21 @@
 import {useEffect, useState, useSyncExternalStore} from 'react';
 import type {ShopKey} from '../types/grocery';
 import {apiUrl, postApiJson, StaticBackendUnavailableError} from './api';
+import {
+  cleanHotlinkSearchTerm,
+  isPrivateStoreBrandName,
+  makeBrandCacheKey,
+  tokenizeHotlinkName,
+} from './imageMatching';
 
-const STORAGE_KEY = 'gbza_hotlink_cache_v3';
+const STORAGE_KEY = 'gbza_hotlink_cache_v4';
 const DATA_SAVER_STORAGE_KEY = 'gb_za_data_saver_images_v1';
 const HIT_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
-const MISS_TTL_MS = 1000 * 60 * 60 * 2; // 2 hours
-const MAX_CACHE_ENTRIES = 2500;
-const BATCH_DELAY_MS = 10;
-const BATCH_CHUNK_SIZE = 6;
-const MAX_CONCURRENT_STREAMS = 2;
+const MISS_TTL_MS = 1000 * 60 * 15; // 15 minutes
+const MAX_CACHE_ENTRIES = 5000;
+const BATCH_DELAY_MS = 5;
+const BATCH_CHUNK_SIZE = 10;
+const MAX_CONCURRENT_STREAMS = 4;
 
 const PROXY_ALLOWLIST_HOSTS = new Set([
   'cdn-prd-02.pnp.co.za',
@@ -34,8 +40,6 @@ const PROXY_ALLOWLIST_HOSTS = new Set([
 // Hosts that enforce strict Referer/CORS hotlink protection in browsers:
 // go directly through /api/image-proxy to avoid failing a direct <img> request first.
 const PROXY_FIRST_HOSTS = new Set([
-  'promofomo.co.za',
-  'www.promofomo.co.za',
   'www.makro.co.za',
   'rukmini1.flixcart.com',
   'rukmini2.flixcart.com',
@@ -49,9 +53,6 @@ const PROXY_FIRST_HOSTS = new Set([
   'my-catalogue.co.za',
   'eu.kimbicdn.com',
 ]);
-
-const PRIVATE_BRAND_RE =
-  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|w\.?lab|wbeauty|wcollection|medirite|makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
 
 interface CacheRecord {
   url: string | null;
@@ -142,28 +143,12 @@ export function makeImageCacheKey(store: ShopKey, name: string): string {
   return `${store}:${name.toLowerCase().trim()}`;
 }
 
-function isPrivateStoreBrandName(raw: string): boolean {
-  const stripped = raw.replace(/^medirite\+?[:\s-]+/i, '').trim();
-  return PRIVATE_BRAND_RE.test(stripped) || /^m\s+(?!&\s*m)/i.test(stripped);
-}
-
-function makeBrandCacheKey(raw: string): string {
-  return raw
-    .replace(/[™®©]/g, '')
-    .replace(/^medirite\+?[:\s-]+/i, '')
-    .replace(/\([^)]*\)/g, ' ')
-    .replace(
-      /\b(?:all variants|selected variants|assorted|per kg|buy any \d+|buy \d+(?: for)?|save r?\d+(?:[.,]\d+)?|value pack|combo|uht process)\b/gi,
-      ' '
-    )
-    .replace(/['’]/g, '')
-    .replace(/[/|–—-]+/g, ' ')
-    .replace(/^(?:woolworths|checkers|shoprite|pick\s*n\s*pay|pnp|makro)\s+/i, '')
-    .toLowerCase()
-    .replace(/[^\w\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 68);
+function canLookupWithoutStore(name: string): boolean {
+  if (!name.trim() || isPrivateStoreBrandName(name)) return false;
+  const nonSizeTokens = tokenizeHotlinkName(name).filter(
+    (t) => !/^(?:\d+x)?\d+(?:[.,]\d+)?(?:g|kg|ml|l|ℓ|s|pk)?$/i.test(t)
+  );
+  return nonSizeTokens.length >= 2;
 }
 
 export function isValidImageUrl(url?: string | null): url is string {
@@ -425,15 +410,7 @@ export function markHotlinkFailed(url: string, cacheKey?: string) {
 }
 
 function cleanStaticSearchName(raw: string): string {
-  return raw
-    .replace(/[™®©]/g, '')
-    .replace(/^medirite\+?[:\s-]+/i, '')
-    .replace(/^(?:woolworths|checkers|shoprite|pick\s*n\s*pay|pnp|makro)\s+/i, '')
-    .replace(/\([^)]*\)/g, ' ')
-    .replace(/\b(?:all variants|selected variants|assorted|per kg|buy any \d+|value pack|combo)\b/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 60);
+  return cleanHotlinkSearchTerm(raw, false, true).slice(0, 60);
 }
 
 async function queryStaticOpenFoodFactsFallback(name: string): Promise<string | null> {
@@ -706,6 +683,31 @@ export function resolveProductImage(
   return promise;
 }
 
+export function prefetchProductImages(
+  items: Array<{
+    store: ShopKey;
+    name: string;
+    image?: string;
+    image_web?: string;
+    image_url?: string;
+  }>,
+  priority = true
+): void {
+  if (typeof window === 'undefined' || getDataSaverImages()) return;
+  for (const item of items) {
+    if (
+      isValidImageUrl(item.image_web) ||
+      isValidImageUrl(item.image_url) ||
+      isValidImageUrl(item.image)
+    ) {
+      continue;
+    }
+    if (!hasFreshCacheEntry(item.store, item.name)) {
+      void resolveProductImage(item.store, item.name, priority);
+    }
+  }
+}
+
 export function useProductImage(
   name: string,
   store?: ShopKey,
@@ -721,33 +723,48 @@ export function useProductImage(
       ? explicitImage.trim()
       : null;
 
+  const effectiveStore: ShopKey | undefined =
+    store ?? (canLookupWithoutStore(name) ? 'pnp' : undefined);
+
   const cacheKey =
-    store && name.trim() ? makeImageCacheKey(store, name) : undefined;
+    effectiveStore && name.trim()
+      ? makeImageCacheKey(effectiveStore, name)
+      : undefined;
 
   const getImmediate = (): string | null => {
     if (validExplicit) return validExplicit;
-    if (!store || skipLookup || !cacheKey) return null;
-    return lookupCachedUrl(store, name);
+    if (skipLookup) return null;
+    if (effectiveStore && cacheKey) {
+      return lookupCachedUrl(effectiveStore, name);
+    }
+    if (!store && name.trim() && !isPrivateStoreBrandName(name)) {
+      const bk = makeBrandCacheKey(name);
+      if (bk) {
+        const shared = brandCache.get(bk);
+        if (shared && !failedUrls.has(shared)) return shared;
+      }
+    }
+    return null;
   };
 
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(getImmediate);
   const [manifestTick, setManifestTick] = useState(0);
 
   useEffect(() => {
-    if (!store || skipLookup || validExplicit) return;
+    if (skipLookup || validExplicit || !name.trim()) return;
     const onManifest = () => setManifestTick((t) => t + 1);
     manifestListeners.add(onManifest);
     return () => {
       manifestListeners.delete(onManifest);
     };
-  }, [store, skipLookup, validExplicit]);
+  }, [skipLookup, validExplicit, name]);
 
   useEffect(() => {
     if (validExplicit) {
       setResolvedUrl(validExplicit);
       return;
     }
-    if (!store || skipLookup || !name.trim()) {
+    if (skipLookup || !name.trim()) {
       setResolvedUrl(null);
       return;
     }
@@ -758,8 +775,13 @@ export function useProductImage(
       return;
     }
 
+    if (!effectiveStore) {
+      setResolvedUrl(null);
+      return;
+    }
+
     let cancelled = false;
-    void resolveProductImage(store, name, priority).then((url) => {
+    void resolveProductImage(effectiveStore, name, priority).then((url) => {
       if (!cancelled) {
         setResolvedUrl(url);
       }
@@ -768,7 +790,7 @@ export function useProductImage(
     return () => {
       cancelled = true;
     };
-  }, [name, store, validExplicit, skipLookup, priority, manifestTick]);
+  }, [name, store, effectiveStore, validExplicit, skipLookup, priority, manifestTick]);
 
   return {imageUrl: resolvedUrl, cacheKey};
 }

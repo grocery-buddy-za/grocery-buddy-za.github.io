@@ -54,6 +54,7 @@ import {
 import {formatZar} from './lib/format';
 import {type GoogleUser, readStoredUser, storeUser} from './lib/google';
 import {
+  preloadProductImagesManifest,
   setDataSaverImages,
   useDataSaverImages,
 } from './lib/productImages';
@@ -819,9 +820,10 @@ export default function App() {
     }
   }, []);
 
-  // Boot fast from split index (/catalogue-index.json), fallback to full /catalogue.json
+  // Boot fast from split index (/catalogue-index.json) + pre-warmed image manifest (/product-images.json)
   useEffect(() => {
     let active = true;
+    void preloadProductImagesManifest();
     void loadCatalogueData(() => active);
     return () => {
       active = false;

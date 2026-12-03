@@ -25,8 +25,18 @@ const OPTIONAL_DESCRIPTOR_WORDS = new Set([
   'soft', 'drink', 'drinks', 'cold', 'regular', 'standard', 'long', 'life', 'uht',
   'process', 'wholegrain', 'high', 'fiber', 'fibre', 'everyday', 'bulk', 'value',
   'super', 'absorbent', 'printed', 'double', 'ply', 'fresh', 'pure', 'classic',
-  '3in1', 'soluble', 'roast', 'ground', 'instant', 'unisex', 'diapers', 'pants', 'pant',
+  '3in1', 'soluble', 'roast', 'ground', 'instant', 'unisex', 'diapers', 'nappies',
+  'pants', 'pant', 'disposable', 'neutral', 'aerosol', 'spray', 'collection',
+  'signature', 'limited', 'edition', 'men', 'women', 'bites', 'toffee', 'candy',
+  'sweets', 'slabs', 'cream', 'filled', 'biscuit', 'biscuits', 'flavoured', 'flavored',
+  'fruit', 'fruits', 'single', 'white', 'mini', 'econo', 'refill', 'concentrated',
+  'laundry', 'frozen', 'crumbed', 'kg',
 ]);
+
+const SEASONING_OR_SAUCE_RE =
+  /\b(sauce|seasoning|marinade|spice|spices|rub|gravy|glaze|chutney|dressing|sachet|mix)\b/i;
+const SOLID_PROTEIN_OR_BASE_RE =
+  /\b(chops?|steak|steaks|boerewors|wors|mince|burgers?|patties|nuggets?|strips|fillets?|breasts?|thighs?|drumsticks?|wings?|milk|cheese|yoghurt|yogurt|butter|oil|rice|bread)\b/i;
 
 function isPrivateStoreBrandName(rawName) {
   const stripped = rawName.replace(/^medirite\+?[:\s-]+/i, '').trim();
@@ -54,16 +64,26 @@ function collapseSlashVariants(raw) {
   );
 }
 
-function cleanSearchTerm(raw, compact = false, stripStorePrefix = false) {
-  let cleaned = collapseSlashVariants(raw)
+function stripPossessivesAndSpacing(raw) {
+  return raw
     .replace(/[™®©]/g, '')
+    .replace(/['’]s\b/gi, '')
+    .replace(/['’]/g, '')
+    .replace(/\b(\d+(?:[.,]\d+)?)\s+(kg|g|ml|l|ℓ)\b/gi, '$1$2')
+    .replace(/\b(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?(?:kg|g|ml|l|ℓ))\b/gi, '$1x$2');
+}
+
+function cleanSearchTerm(raw, compact = false, stripStorePrefix = false) {
+  let cleaned = stripPossessivesAndSpacing(collapseSlashVariants(raw))
     .replace(/^medirite\+?[:\s-]+/i, '')
     .replace(/\([^)]*\)/g, ' ')
+    .replace(/,\s*(?:aerosol|pack of \d+|case|bottle|tin|jar|sachet|pouch)\b/gi, ' ')
+    .replace(/\s*-\s*for\s+(?:men|women|kids|babies)\b/gi, ' ')
     .replace(
-      /\b(?:all variants|selected variants|assorted|per kg|buy any \d+|buy \d+(?: for)?|save r?\d+(?:[.,]\d+)?|value pack|combo|uht process)\b/gi,
+      /\b(?:all variants|selected variants|assorted|per kg|p\/kg|buy any \d+|buy \d+(?: for)?|save r?\d+(?:[.,]\d+)?|value pack|combo|uht process|disposable)\b/gi,
       ' '
     )
-    .replace(/['’]/g, '')
+    .replace(/\b\d+\s*-\s*\d+\s*kg\b/gi, ' ')
     .replace(/[/|–—-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -76,11 +96,13 @@ function cleanSearchTerm(raw, compact = false, stripStorePrefix = false) {
 
   if (compact) {
     const tokens = cleaned.split(/\s+/).filter(Boolean);
-    const sizeTokens = tokens.filter((t) => /^\d+(?:[.,]\d+)?(?:g|kg|ml|l|ℓ|pk|s)$/i.test(t));
+    const sizeTokens = tokens.filter((t) =>
+      /^(?:\d+x)?\d+(?:[.,]\d+)?(?:g|kg|ml|l|ℓ|pk|s)$/i.test(t)
+    );
     const core = tokens
       .filter(
         (t) =>
-          !/^(?:cold|drink|hygiene|original|taste|less|sugar|classic|fresh|super|long|life|blend|value|uht|process|wholegrain|high|fiber|fibre|everyday|bulk|absorbent|printed)$/i.test(
+          !/^(?:cold|drink|hygiene|original|taste|less|sugar|classic|fresh|super|long|life|blend|value|uht|process|wholegrain|high|fiber|fibre|everyday|bulk|absorbent|printed|for|men|women|aerosol|sweets|toffee|candy|bites|slabs|fruit|milk|chocolate|neutral|collection|bottle|disposable|pack|of|1)$/i.test(
             t
           )
       )
@@ -95,7 +117,18 @@ function makeBrandKey(name) {
     .toLowerCase()
     .replace(/[^\w\s]/g, ' ')
     .replace(/\s+/g, ' ')
-    .trim();
+    .trim()
+    .slice(0, 68);
+}
+
+function normalizeWordToken(tok) {
+  if (tok.length > 4 && tok.endsWith('ies')) {
+    return tok.slice(0, -3) + 'y';
+  }
+  if (tok.length > 4 && tok.endsWith('s') && !tok.endsWith('ss')) {
+    return tok.slice(0, -1);
+  }
+  return tok;
 }
 
 function tokenizeName(s) {
@@ -103,7 +136,8 @@ function tokenizeName(s) {
     .toLowerCase()
     .replace(/[^\w\s]/g, ' ')
     .split(/\s+/)
-    .filter((t) => t.length >= 2 && !HOTLINK_STOP_WORDS.has(t));
+    .filter((t) => t.length >= 2 && !HOTLINK_STOP_WORDS.has(t))
+    .map(normalizeWordToken);
 }
 
 function extractPackNumber(name) {
@@ -130,12 +164,20 @@ function isStrictMatch(queryName, candidateName, store, candidateStore) {
   if (hasCompetingPrivateBrand(candidateName, store) && !sameStore) {
     return false;
   }
+  if (
+    SOLID_PROTEIN_OR_BASE_RE.test(queryName) &&
+    !SEASONING_OR_SAUCE_RE.test(queryName) &&
+    SEASONING_OR_SAUCE_RE.test(candidateName)
+  ) {
+    return false;
+  }
+
   const qTokens = tokenizeName(queryName);
   const cTokensList = tokenizeName(candidateName);
   const cTokens = new Set(cTokensList);
   if (!qTokens.length || !cTokens.size) return false;
 
-  const storeLeadRe = /^(?:woolworths|checkers|shoprite|makro|pnp|medirite)$/i;
+  const storeLeadRe = /^(?:woolworth|checkers|shoprite|makro|pnp|medirite)$/i;
   const leadCandidates =
     storeLeadRe.test(qTokens[0]) && qTokens.length > 1
       ? [qTokens[0], qTokens[1]]
@@ -143,11 +185,13 @@ function isStrictMatch(queryName, candidateName, store, candidateStore) {
   const leadMatched = leadCandidates.some(
     (tok) =>
       cTokens.has(tok) ||
-      cTokensList.some((ct) => ct.startsWith(tok) || tok.startsWith(ct))
+      cTokensList.some(
+        (ct) => ct.length >= 4 && tok.length >= 4 && (ct.startsWith(tok) || tok.startsWith(ct))
+      )
   );
   if (!leadMatched) return false;
 
-  const allNonSizeQ = qTokens.filter((t) => !/^\d+(?:g|kg|ml|l|ℓ|s|pk)?$/i.test(t));
+  const allNonSizeQ = qTokens.filter((t) => !/^(?:\d+x)?\d+(?:g|kg|ml|l|ℓ|s|pk)?$/i.test(t));
   const coreNonSizeQ = allNonSizeQ.filter((t) => !OPTIONAL_DESCRIPTOR_WORDS.has(t));
   const effectiveQ = coreNonSizeQ.length >= 2 ? coreNonSizeQ : allNonSizeQ;
 
@@ -155,7 +199,9 @@ function isStrictMatch(queryName, candidateName, store, candidateStore) {
   for (const t of effectiveQ) {
     if (
       cTokens.has(t) ||
-      cTokensList.some((ct) => ct.length >= 4 && t.length >= 4 && (ct.startsWith(t) || t.startsWith(ct)))
+      cTokensList.some(
+        (ct) => ct.length >= 4 && t.length >= 4 && (ct.startsWith(t) || t.startsWith(ct))
+      )
     ) {
       hits++;
     }
@@ -174,8 +220,8 @@ function isStrictMatch(queryName, candidateName, store, candidateStore) {
   return true;
 }
 
-async function queryPnp(name, store) {
-  const term = cleanSearchTerm(name, false, store !== 'pnp');
+async function queryPnp(name, store, compact = false) {
+  const term = cleanSearchTerm(name, compact, store !== 'pnp');
   if (term.length < 3) return null;
   try {
     const res = await fetch(
@@ -184,7 +230,7 @@ async function queryPnp(name, store) {
       )}&max=6&storeCode=WC21&fields=FULL`,
       {
         headers: {Accept: 'application/json', 'User-Agent': 'GroceryBuddyZA/1.0'},
-        signal: AbortSignal.timeout(1800),
+        signal: AbortSignal.timeout(1500),
       }
     );
     if (!res.ok) return null;
@@ -202,8 +248,8 @@ async function queryPnp(name, store) {
   }
 }
 
-async function queryTakealot(name, store) {
-  const term = cleanSearchTerm(name, false, true);
+async function queryTakealot(name, store, compact = false) {
+  const term = cleanSearchTerm(name, compact, true);
   if (term.length < 3) return null;
   try {
     const res = await fetch(
@@ -212,7 +258,7 @@ async function queryTakealot(name, store) {
       )}`,
       {
         headers: {Accept: 'application/json', 'User-Agent': 'GroceryBuddyZA/1.0'},
-        signal: AbortSignal.timeout(1800),
+        signal: AbortSignal.timeout(1500),
       }
     );
     if (!res.ok) return null;
@@ -236,21 +282,182 @@ async function queryTakealot(name, store) {
   return null;
 }
 
-async function resolveFast(item) {
+async function queryOpenFoodFacts(name, store, compact = false) {
+  const term = cleanSearchTerm(name, compact, true);
+  if (term.length < 3) return null;
+  try {
+    const res = await fetch(
+      `https://search.openfoodfacts.org/search?q=${encodeURIComponent(term)}&page_size=6`,
+      {
+        headers: {Accept: 'application/json', 'User-Agent': 'GroceryBuddyZA/1.0'},
+        signal: AbortSignal.timeout(1400),
+      }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    for (const hit of data.hits || []) {
+      const candidate =
+        hit.image_front_url || hit.image_front_small_url || hit.image_url;
+      if (
+        hit.product_name &&
+        candidate &&
+        /^https:\/\/images\.openfoodfacts\.org\//i.test(candidate) &&
+        isStrictMatch(name, hit.product_name, store)
+      ) {
+        return candidate;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+let promoFomoCooldownUntil = 0;
+let promoFomoInFlight = 0;
+const PROMOFOMO_MAX_CONCURRENT = 16;
+const promoFomoWaiters = [];
+
+function acquirePromoFomoSlot() {
+  if (promoFomoInFlight < PROMOFOMO_MAX_CONCURRENT) {
+    promoFomoInFlight++;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    promoFomoWaiters.push(resolve);
+  });
+}
+
+function releasePromoFomoSlot() {
+  promoFomoInFlight = Math.max(0, promoFomoInFlight - 1);
+  const next = promoFomoWaiters.shift();
+  if (next) {
+    promoFomoInFlight++;
+    next();
+  }
+}
+
+async function queryPromoFomo(name, store, compact = false) {
+  if (Date.now() < promoFomoCooldownUntil) return null;
+  const term = cleanSearchTerm(name, compact, true);
+  if (term.length < 3) return null;
+
+  await acquirePromoFomoSlot();
+  try {
+    if (Date.now() < promoFomoCooldownUntil) return null;
+    const res = await fetch('https://promofomo.co.za/search', {
+      method: 'POST',
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Referer: 'https://promofomo.co.za/',
+      },
+      body: `search=${encodeURIComponent(term)}`,
+      signal: AbortSignal.timeout(1200),
+    });
+    if (res.status === 403 || res.status === 429) {
+      promoFomoCooldownUntil = Date.now() + 20_000;
+      return null;
+    }
+    if (!res.ok) return null;
+    const html = await res.text();
+    const cards = [
+      ...html.matchAll(
+        /<a\s+href="\/product\/([^"]+)"\s+title="([^"]+)"[^>]*>\s*<img\s+src="([^"]+)"/gi
+      ),
+    ]
+      .filter((m) => !/no[-_]?image[-_]?available|placeholder/i.test(m[3]))
+      .map((m) => ({
+        cardStore: m[1].split('/')[0].toLowerCase(),
+        title: m[2].replace(/\s*\(\d+\)\s*$/, '').trim(),
+        img: m[3].startsWith('http')
+          ? m[3].replace('/thumbs/', '/')
+          : `https://promofomo.co.za${m[3].replace('/thumbs/', '/')}`,
+      }));
+
+    cards.sort((a, b) => (a.cardStore === store ? 0 : 1) - (b.cardStore === store ? 0 : 1));
+    const match = cards.find((c) => isStrictMatch(name, c.title, store, c.cardStore));
+    return match ? match.img : null;
+  } catch {
+    return null;
+  } finally {
+    releasePromoFomoSlot();
+  }
+}
+
+function firstValid(tasks) {
+  if (!tasks.length) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let remaining = tasks.length;
+    let settled = false;
+    for (const task of tasks) {
+      task.then(
+        (url) => {
+          if (!settled && url) {
+            settled = true;
+            resolve(url);
+            return;
+          }
+          remaining--;
+          if (!settled && remaining <= 0) {
+            settled = true;
+            resolve(null);
+          }
+        },
+        () => {
+          remaining--;
+          if (!settled && remaining <= 0) {
+            settled = true;
+            resolve(null);
+          }
+        }
+      );
+    }
+  });
+}
+
+async function resolveDeep(item) {
   if (/\s\+\s/.test(item.name)) return null;
   const isPrivate = isPrivateStoreBrandName(item.name);
+
   if (item.store === 'pnp') {
-    const u = await queryPnp(item.name, 'pnp');
-    if (u) return u;
-    return isPrivate ? null : queryTakealot(item.name, 'pnp');
+    const fastPnp = await firstValid([
+      queryPnp(item.name, 'pnp', false),
+      queryPnp(item.name, 'pnp', true),
+      ...(isPrivate ? [] : [queryTakealot(item.name, 'pnp', false)]),
+    ]);
+    if (fastPnp) return fastPnp;
+    return queryPromoFomo(item.name, 'pnp', true);
   }
-  if (isPrivate) return null;
-  const [pnpUrl, tkUrl] = await Promise.all([
-    queryPnp(item.name, item.store),
-    queryTakealot(item.name, item.store),
+
+  if (isPrivate) {
+    if (item.store === 'woolworths') return null;
+    return queryPromoFomo(item.name, item.store, true);
+  }
+
+  // Tier 1: fast PnP + Takealot + OpenFoodFacts in parallel
+  const fastHit = await firstValid([
+    queryPnp(item.name, item.store, false),
+    queryTakealot(item.name, item.store, false),
+    queryOpenFoodFacts(item.name, item.store, false),
   ]);
-  return pnpUrl || tkUrl;
+  if (fastHit) return fastHit;
+
+  // Tier 2: compact tokens + PromoFomo
+  return firstValid([
+    queryPnp(item.name, item.store, true),
+    queryTakealot(item.name, item.store, true),
+    queryPromoFomo(item.name, item.store, true),
+  ]);
 }
+
+const SPOTLIGHT_QUERIES = [
+  'boerewors', 'chicken braai', 'lamb chops', 'briquettes', 'charcoal', 'braai spice',
+  'hotdog rolls', 'cold drink', 'beer', 'cider', 'wine 750ml', 'schweppes',
+  'gammon', 'turkey', 'chutney', 'custard 1kg', 'chips', 'rice', 'sunflower oil',
+  'toilet paper', 'bread', 'milk', 'eggs', 'baked beans',
+];
 
 const PRIORITY_KEYWORDS = [
   'milk', 'bread', 'eggs', 'rice', 'maize', 'oil', 'butter', 'margarine', 'rama',
@@ -264,7 +471,12 @@ const PRIORITY_KEYWORDS = [
   'doritos', 'weet-bix', 'corn flakes', 'oats', 'jungle', 'tuna', 'pilchards',
   'custard', 'yogurt', 'yoghurt', 'ice cream', 'chips', 'chocolate', 'cadbury',
   'lindt', 'biscuits', 'oreo', 'briquettes', 'charcoal', 'spice', 'chutney',
+  'shampoo', 'deodorant', 'roll-on', 'toothpaste', 'soap', 'body wash', 'lotion',
+  'noodles', 'pasta', 'spaghetti', 'peanut butter', 'jam', 'honey', 'cereal',
+  'formula', 'wipes', 'dog food', 'cat food', 'huski', 'whiskas', 'pedigree',
 ];
+
+const STORES = ['pnp', 'checkers', 'shoprite', 'woolworths', 'makro'];
 
 async function main() {
   const indexRaw = await fs.readFile(path.join(ROOT, 'public/catalogue-index.json'), 'utf8');
@@ -283,10 +495,38 @@ async function main() {
     // fresh manifest
   }
 
-  // Build prioritized unique candidate queue:
-  // 1) Top cheapest items (initial SpecialsView sort = price asc)
-  // 2) Top keyword staples across all stores
-  // 3) Top items per store
+  // Clean out obvious sauce-on-meat mismatches if any existed previously
+  for (const [k, url] of Object.entries(exact)) {
+    if (
+      SEASONING_OR_SAUCE_RE.test(url) &&
+      SOLID_PROTEIN_OR_BASE_RE.test(k) &&
+      !SEASONING_OR_SAUCE_RE.test(k)
+    ) {
+      delete exact[k];
+    }
+  }
+  for (const [bk, url] of Object.entries(brand)) {
+    if (
+      SEASONING_OR_SAUCE_RE.test(url) &&
+      SOLID_PROTEIN_OR_BASE_RE.test(bk) &&
+      !SEASONING_OR_SAUCE_RE.test(bk)
+    ) {
+      delete brand[bk];
+    }
+  }
+
+  const missesPath = '/tmp/gbza-warm-misses.json';
+  const attemptedMisses = new Set();
+  try {
+    const rawMisses = JSON.parse(await fs.readFile(missesPath, 'utf8'));
+    if (Array.isArray(rawMisses)) {
+      for (const k of rawMisses) attemptedMisses.add(k);
+    }
+  } catch {
+    // no prior misses
+  }
+
+  // Build deeply stratified candidate queue across all 5 stores and all 21 categories
   const selected = [];
   const seenKey = new Set();
 
@@ -297,35 +537,87 @@ async function main() {
     selected.push(it);
   };
 
+  // 1) Seasonal spotlight matches
+  for (const kw of SPOTLIGHT_QUERIES) {
+    items.filter((i) => i.name.toLowerCase().includes(kw)).slice(0, 14).forEach(pushCandidate);
+  }
+
+  // 2) Top cheapest overall + top items per store
   const byPriceAsc = [...items].sort((a, b) => a.price - b.price);
-  byPriceAsc.slice(0, 140).forEach(pushCandidate);
-
-  for (const store of ['pnp', 'checkers', 'shoprite', 'woolworths', 'makro']) {
-    byPriceAsc.filter((i) => i.store === store).slice(0, 80).forEach(pushCandidate);
+  byPriceAsc.slice(0, 220).forEach(pushCandidate);
+  for (const store of STORES) {
+    byPriceAsc.filter((i) => i.store === store).slice(0, 160).forEach(pushCandidate);
   }
 
+  // 3) Balanced items interleaved across ALL categories and stores
+  const categories = [...new Set(items.map((i) => i.category).filter(Boolean))];
+  const catStoreMap = new Map();
+  for (const cat of categories) {
+    catStoreMap.set(
+      cat,
+      STORES.map((s) => byPriceAsc.filter((i) => i.category === cat && i.store === s))
+    );
+  }
+  for (let rank = 0; rank < 28; rank++) {
+    for (const cat of categories) {
+      const storeLists = catStoreMap.get(cat);
+      for (const list of storeLists) {
+        if (list[rank]) {
+          pushCandidate(list[rank]);
+        }
+      }
+    }
+  }
+
+  // 4) Priority keyword staples
   for (const kw of PRIORITY_KEYWORDS) {
-    const matches = items.filter((i) => i.name.toLowerCase().includes(kw)).slice(0, 16);
-    matches.forEach(pushCandidate);
+    items.filter((i) => i.name.toLowerCase().includes(kw)).slice(0, 20).forEach(pushCandidate);
   }
 
-  const MAX_WARM = 950;
-  const todo = selected.slice(0, MAX_WARM).filter((it) => {
+  // Link any matching brand hits immediately before network warming
+  let brandLinked = 0;
+  for (const it of items) {
     const k = `${it.store}:${it.name.toLowerCase().trim()}`;
-    if (exact[k]) return false;
-    if (!isPrivateStoreBrandName(it.name)) {
+    if (!exact[k] && !isPrivateStoreBrandName(it.name)) {
       const bk = makeBrandKey(it.name);
       if (bk && brand[bk]) {
         exact[k] = brand[bk];
-        return false;
+        brandLinked++;
       }
     }
-    return true;
-  });
+  }
 
-  console.log(`Selected ${selected.length} candidates; warming ${todo.length} items...`);
+  const MAX_WARM = 2000;
+  const todo = selected
+    .filter((it) => {
+      const k = `${it.store}:${it.name.toLowerCase().trim()}`;
+      if (exact[k] || attemptedMisses.has(k)) return false;
+      if (/\s\+\s/.test(it.name)) return false;
+      // Skip Woolworths items that are Woolworths private brand (no public non-blocked endpoint)
+      if (it.store === 'woolworths' && isPrivateStoreBrandName(it.name)) return false;
+      return true;
+    })
+    .slice(0, MAX_WARM);
 
-  const CONCURRENCY = 20;
+  console.log(
+    `Selected ${selected.length} candidates (${brandLinked} pre-linked via shared brands); warming ${todo.length} new items...`
+  );
+
+  const flushManifest = async () => {
+    const payload = {
+      v: 1,
+      updated: new Date().toISOString().slice(0, 10),
+      exactCount: Object.keys(exact).length,
+      brandCount: Object.keys(brand).length,
+      exact,
+      brand,
+    };
+    await fs.writeFile(outPath, JSON.stringify(payload));
+    await fs.writeFile(missesPath, JSON.stringify([...attemptedMisses]));
+    return payload;
+  };
+
+  const CONCURRENCY = 40;
   let hits = 0;
   for (let i = 0; i < todo.length; i += CONCURRENCY) {
     const slice = todo.slice(i, i + CONCURRENCY);
@@ -338,31 +630,58 @@ async function main() {
           hits++;
           return;
         }
-        const url = await resolveFast(it);
+        const url = await resolveDeep(it);
         if (url) {
           exact[k] = url;
-          if (bk) brand[bk] = url;
+          if (bk && !brand[bk]) brand[bk] = url;
           hits++;
+        } else {
+          attemptedMisses.add(k);
         }
       })
     );
-    if ((i / CONCURRENCY) % 10 === 0) {
-      console.log(`Progress: ${Math.min(i + CONCURRENCY, todo.length)}/${todo.length} (hits: ${hits})`);
+    const doneCount = Math.min(i + CONCURRENCY, todo.length);
+    if ((i / CONCURRENCY) % 5 === 0 || doneCount === todo.length) {
+      console.log(`Progress: ${doneCount}/${todo.length} (hits: ${hits})`);
+      await flushManifest();
     }
   }
 
-  const payload = {
-    v: 1,
-    updated: new Date().toISOString().slice(0, 10),
-    exactCount: Object.keys(exact).length,
-    brandCount: Object.keys(brand).length,
-    exact,
-    brand,
-  };
+  // Propagate newly found national brand images across matching catalogue items
+  let postLinked = 0;
+  for (const it of items) {
+    const k = `${it.store}:${it.name.toLowerCase().trim()}`;
+    if (!exact[k] && !isPrivateStoreBrandName(it.name)) {
+      const bk = makeBrandKey(it.name);
+      if (bk && brand[bk]) {
+        exact[k] = brand[bk];
+        postLinked++;
+      }
+    }
+  }
 
-  await fs.writeFile(outPath, JSON.stringify(payload));
+  const payload = await flushManifest();
   const sizeKb = Math.round((await fs.stat(outPath)).size / 1024);
-  console.log(`Saved public/product-images.json (${sizeKb} KB): ${payload.exactCount} exact, ${payload.brandCount} shared brands.`);
+
+  const storeStats = {};
+  const catStats = {};
+  for (const it of items) {
+    const k = `${it.store}:${it.name.toLowerCase().trim()}`;
+    const hasImg = Boolean(exact[k] || (!isPrivateStoreBrandName(it.name) && brand[makeBrandKey(it.name)]));
+    storeStats[it.store] = storeStats[it.store] || {hit: 0, total: 0};
+    storeStats[it.store].total++;
+    if (hasImg) storeStats[it.store].hit++;
+
+    catStats[it.category] = catStats[it.category] || {hit: 0, total: 0};
+    catStats[it.category].total++;
+    if (hasImg) catStats[it.category].hit++;
+  }
+
+  console.log(
+    `Saved public/product-images.json (${sizeKb} KB): ${payload.exactCount} exact (+${postLinked} cross-store linked), ${payload.brandCount} shared brands.`
+  );
+  console.log('Store coverage:', storeStats);
+  console.log('Category coverage:', catStats);
 }
 
 main().catch((err) => {

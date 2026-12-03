@@ -62,7 +62,7 @@ export function ItemTile({
   const photosBlocked = dataSaverImages && !forceLoad;
 
   const [containerRef, inView] = useInView<HTMLDivElement>({
-    rootMargin: '450px',
+    rootMargin: '650px',
     disabled: priority,
   });
 
@@ -91,7 +91,7 @@ export function ItemTile({
     name,
     store,
     undefined,
-    Boolean(tileOverride) || !inView || photosBlocked || hasExplicitFields,
+    Boolean(tileOverride) || (!inView && !priority) || photosBlocked || hasExplicitFields,
     priority
   );
 
@@ -238,7 +238,7 @@ export function ItemTile({
           ref={imgRef}
           src={activeImageSrc}
           alt={name}
-          loading="lazy"
+          loading={priority || inView ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={priority ? 'high' : 'auto'}
           referrerPolicy="no-referrer"

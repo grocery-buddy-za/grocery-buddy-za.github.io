@@ -5,6 +5,12 @@ import {fileURLToPath} from 'url';
 import dotenv from 'dotenv';
 import {GoogleGenAI, Type} from '@google/genai';
 import {createProxyMiddleware} from 'http-proxy-middleware';
+import {
+  cleanHotlinkSearchTerm,
+  isPrivateStoreBrandName,
+  isStrictHotlinkMatch,
+  makeBrandCacheKey,
+} from './src/lib/imageMatching';
 
 dotenv.config();
 
@@ -222,7 +228,7 @@ const HOTLINK_MANIFEST_TTL_MS = 1000 * 60 * 60 * 24 * 7;
 const HOTLINK_MISS_TTL_MS = 1000 * 60 * 30;
 const HOTLINK_BLOCK_COOLDOWN_MS = 1000 * 60 * 10;
 const HOTLINK_CACHE_MAX = 15000;
-const HOTLINK_CACHE_DISK_PATH = '/tmp/gbza-hotlink-cache-v2.json';
+const HOTLINK_CACHE_DISK_PATH = '/tmp/gbza-hotlink-cache-v3.json';
 let hotlinkCacheSaveTimer: ReturnType<typeof setTimeout> | null = null;
 let hotlinkCacheLoaded = false;
 
@@ -287,7 +293,7 @@ async function ensureHotlinkCacheLoaded() {
         if (v.url && colonIdx > -1) {
           const itemName = k.slice(colonIdx + 1);
           if (!isPrivateStoreBrandName(itemName)) {
-            const bk = makeHotlinkBrandKey(itemName);
+            const bk = makeBrandCacheKey(itemName);
             if (bk && !BRAND_HOTLINK_CACHE.has(bk)) {
               BRAND_HOTLINK_CACHE.set(bk, v);
             }
@@ -316,157 +322,6 @@ function scheduleHotlinkDiskFlush() {
     }
     void fs.writeFile(HOTLINK_CACHE_DISK_PATH, JSON.stringify(out)).catch(() => {});
   }, 1500);
-}
-
-const PRIVATE_BRAND_RE =
-  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|w\.?lab|wbeauty|wcollection|medirite|makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
-
-const PNP_BRANDED_RE = /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection)\b/i;
-const CHECKERS_BRANDED_RE = /\b(checkers|forage\s*(?:&|and)\s*feast|simple\s*truth|housebrand)\b/i;
-const SHOPRITE_BRANDED_RE = /\b(shoprite|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold)\b/i;
-const WOOLWORTHS_BRANDED_RE = /\b(woolworths|w\.?lab|wbeauty|wcollection)\b/i;
-const MAKRO_BRANDED_RE = /\b(makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
-
-function isPrivateStoreBrandName(rawName: string): boolean {
-  const stripped = rawName.replace(/^medirite\+?[:\s-]+/i, '').trim();
-  return PRIVATE_BRAND_RE.test(stripped) || /^m\s+(?!&\s*m)/i.test(stripped);
-}
-
-function hasCompetingPrivateBrand(candidateName: string, targetStore: HotlinkStore): boolean {
-  if (targetStore !== 'pnp' && PNP_BRANDED_RE.test(candidateName)) return true;
-  if (targetStore !== 'checkers' && CHECKERS_BRANDED_RE.test(candidateName)) return true;
-  if (targetStore !== 'shoprite' && SHOPRITE_BRANDED_RE.test(candidateName)) return true;
-  if (targetStore !== 'woolworths' && WOOLWORTHS_BRANDED_RE.test(candidateName)) return true;
-  if (
-    targetStore !== 'makro' &&
-    (MAKRO_BRANDED_RE.test(candidateName) || /^m\s+(?!&\s*m)/i.test(candidateName.trim()))
-  ) {
-    return true;
-  }
-  return false;
-}
-
-const HOTLINK_STOP_WORDS = new Set([
-  'and',
-  'the',
-  'with',
-  'for',
-  'in',
-  'of',
-  'on',
-  'or',
-  'pack',
-  'ea',
-  'each',
-  'all',
-  'variants',
-  'selected',
-  'assorted',
-  'buy',
-  'any',
-  'save',
-  'now',
-  'only',
-  'per',
-]);
-
-const OPTIONAL_DESCRIPTOR_WORDS = new Set([
-  'original',
-  'taste',
-  'plastic',
-  'can',
-  'cans',
-  'bottle',
-  'bottles',
-  'local',
-  'beer',
-  'soft',
-  'drink',
-  'drinks',
-  'cold',
-  'regular',
-  'standard',
-  'long',
-  'life',
-  'uht',
-  'process',
-  'wholegrain',
-  'high',
-  'fiber',
-  'fibre',
-  'everyday',
-  'bulk',
-  'value',
-  'super',
-  'absorbent',
-  'printed',
-  'double',
-  'ply',
-  'fresh',
-  'pure',
-  'classic',
-  '3in1',
-  'soluble',
-  'roast',
-  'ground',
-  'instant',
-  'soluble',
-  'unisex',
-  'diapers',
-  'pants',
-  'pant',
-]);
-
-function collapseSlashVariants(raw: string): string {
-  return raw.replace(
-    /\s+\/\s+[^0-9]+?(?=\s+\d|\s+(?:bar|soap|milk|cheese|juice|bread|eggs?|rice|tea|coffee|drink|oil|wors|chicken|beef|pork|toilet|rolls?|pack)\b|$)/gi,
-    ' '
-  );
-}
-
-function cleanHotlinkSearchTerm(raw: string, compact = false, stripStorePrefix = false): string {
-  let cleaned = collapseSlashVariants(raw)
-    .replace(/[™®©]/g, '')
-    .replace(/^medirite\+?[:\s-]+/i, '')
-    .replace(/\([^)]*\)/g, ' ')
-    .replace(
-      /\b(?:all variants|selected variants|assorted|per kg|buy any \d+|buy \d+(?: for)?|save r?\d+(?:[.,]\d+)?|value pack|combo|uht process)\b/gi,
-      ' '
-    )
-    .replace(/['’]/g, '')
-    .replace(/[/|–—-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  if (stripStorePrefix) {
-    cleaned = cleaned
-      .replace(/^(?:woolworths|checkers|shoprite|pick\s*n\s*pay|pnp|makro)\s+/i, '')
-      .trim();
-  }
-
-  if (compact) {
-    const tokens = cleaned.split(/\s+/).filter(Boolean);
-    const sizeTokens = tokens.filter((t) => /^\d+(?:[.,]\d+)?(?:g|kg|ml|l|ℓ|pk|s)$/i.test(t));
-    const core = tokens
-      .filter(
-        (t) =>
-          !/^(?:cold|drink|hygiene|original|taste|less|sugar|classic|fresh|super|long|life|blend|value|uht|process|wholegrain|high|fiber|fibre|everyday|bulk|absorbent|printed)$/i.test(
-            t
-          )
-      )
-      .slice(0, 5);
-    const merged = [...new Set([...core, ...sizeTokens])];
-    cleaned = merged.join(' ');
-  }
-  return cleaned.slice(0, 68).trim();
-}
-
-function makeHotlinkBrandKey(name: string): string {
-  return cleanHotlinkSearchTerm(name, false, true)
-    .toLowerCase()
-    .replace(/[^\w\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 function firstValidHotlink(
@@ -502,97 +357,6 @@ function firstValidHotlink(
   });
 }
 
-function tokenizeHotlinkName(s: string): string[] {
-  return cleanHotlinkSearchTerm(s)
-    .toLowerCase()
-    .replace(/[^\w\s]/g, ' ')
-    .split(/\s+/)
-    .filter((t) => t.length >= 2 && !HOTLINK_STOP_WORDS.has(t));
-}
-
-function extractPackNumber(name: string): number | null {
-  const m = name.match(/\b(\d+)\s*(?:-?\s*pack|pk|s\b|eggs\b|rolls\b)/i);
-  if (!m) return null;
-  const n = Number(m[1]);
-  return n >= 2 && n <= 200 ? n : null;
-}
-
-function extractSizeGramsOrMl(name: string): number | null {
-  const m = name.match(/(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|ℓ)\b/i);
-  if (!m) return null;
-  const mult = Number(m[1]) || 1;
-  const val = parseFloat(m[2].replace(',', '.')) * mult;
-  const unit = m[3].toLowerCase().replace('ℓ', 'l');
-  return unit === 'kg' || unit === 'l' ? val * 1000 : val;
-}
-
-function isStrictHotlinkMatch(
-  queryName: string,
-  candidateName: string,
-  store: HotlinkStore,
-  candidateStore?: string
-): boolean {
-  const sameStore = Boolean(
-    candidateStore &&
-      (candidateStore === store || (store === 'makro' && candidateStore === 'game'))
-  );
-  if (hasCompetingPrivateBrand(candidateName, store) && !sameStore) {
-    return false;
-  }
-
-  const qTokens = tokenizeHotlinkName(queryName);
-  const cTokensList = tokenizeHotlinkName(candidateName);
-  const cTokens = new Set(cTokensList);
-  if (!qTokens.length || !cTokens.size) return false;
-
-  // Brand / leading token must match (unless leading token is an optional store prefix like "Woolworths" on sameStore)
-  const storeLeadRe = /^(?:woolworths|checkers|shoprite|makro|pnp|medirite)$/i;
-  const leadCandidates =
-    storeLeadRe.test(qTokens[0]) && qTokens.length > 1
-      ? [qTokens[0], qTokens[1]]
-      : [qTokens[0]];
-  const leadMatched = leadCandidates.some(
-    (tok) =>
-      cTokens.has(tok) ||
-      cTokensList.some((ct) => ct.startsWith(tok) || tok.startsWith(ct))
-  );
-  if (!leadMatched) {
-    return false;
-  }
-
-  const allNonSizeQ = qTokens.filter((t) => !/^\d+(?:g|kg|ml|l|ℓ|s|pk)?$/i.test(t));
-  const coreNonSizeQ = allNonSizeQ.filter((t) => !OPTIONAL_DESCRIPTOR_WORDS.has(t));
-  const effectiveQ = coreNonSizeQ.length >= 2 ? coreNonSizeQ : allNonSizeQ;
-
-  let hits = 0;
-  for (const t of effectiveQ) {
-    if (
-      cTokens.has(t) ||
-      cTokensList.some((ct) => ct.length >= 4 && t.length >= 4 && (ct.startsWith(t) || t.startsWith(ct)))
-    ) {
-      hits++;
-    }
-  }
-  const ratio = effectiveQ.length ? hits / effectiveQ.length : 0;
-  if (ratio < 0.55 || hits < Math.min(2, effectiveQ.length)) {
-    return false;
-  }
-
-  const qPack = extractPackNumber(queryName);
-  const cPack = extractPackNumber(candidateName);
-  if (qPack && cPack && qPack !== cPack) {
-    return false;
-  }
-
-  const qSize = extractSizeGramsOrMl(queryName);
-  const cSize = extractSizeGramsOrMl(candidateName);
-  if (qSize && cSize && Math.abs(qSize - cSize) / Math.max(qSize, 1) > 0.35) {
-    return false;
-  }
-
-  return true;
-}
-
 async function queryPnpHotlink(
   productName: string,
   targetStore: HotlinkStore,
@@ -609,7 +373,7 @@ async function queryPnpHotlink(
         Accept: 'application/json',
         'User-Agent': 'GroceryBuddyZA/1.0',
       },
-      signal: AbortSignal.timeout(1600),
+      signal: AbortSignal.timeout(1200),
     });
     if (!res.ok) return null;
     const data = (await res.json()) as {
@@ -655,7 +419,7 @@ async function queryPromoFomoHotlink(
         Referer: 'https://promofomo.co.za/',
       },
       body: `search=${encodeURIComponent(term)}`,
-      signal: AbortSignal.timeout(1800),
+      signal: AbortSignal.timeout(1500),
     });
     if (res.status === 403 || res.status === 429) {
       HOTLINK_STORE_BLOCKED_UNTIL.promofomo = Date.now() + HOTLINK_BLOCK_COOLDOWN_MS;
@@ -711,7 +475,7 @@ async function queryMakroHotlink(
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
           Accept: 'text/html',
         },
-        signal: AbortSignal.timeout(1800),
+        signal: AbortSignal.timeout(900),
       }
     );
     if (res.status === 403 || res.status === 429) {
@@ -745,6 +509,7 @@ async function queryMakroHotlink(
     );
     return match ? match.img : null;
   } catch {
+    HOTLINK_STORE_BLOCKED_UNTIL.makro_web = Date.now() + HOTLINK_BLOCK_COOLDOWN_MS;
     return null;
   }
 }
@@ -763,7 +528,7 @@ async function queryOpenFoodFactsHotlink(
           Accept: 'application/json',
           'User-Agent': 'GroceryBuddyZA/1.0',
         },
-        signal: AbortSignal.timeout(1800),
+        signal: AbortSignal.timeout(1200),
       }
     );
     if (!res.ok) return null;
@@ -813,7 +578,7 @@ async function tryRetailerEndpointIfUnblocked(
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
           Accept: 'text/html,application/json',
         },
-        signal: AbortSignal.timeout(1600),
+        signal: AbortSignal.timeout(900),
       }
     );
     if (res.status === 403 || res.status === 429) {
@@ -847,7 +612,7 @@ async function queryTakealotHotlink(
         Accept: 'application/json',
         'User-Agent': 'GroceryBuddyZA/1.0',
       },
-      signal: AbortSignal.timeout(1600),
+      signal: AbortSignal.timeout(1200),
     });
     if (!res.ok) return null;
     const data = (await res.json()) as {
@@ -894,7 +659,7 @@ async function resolveStoreProductHotlink(
   }
 
   const privateBrand = isPrivateStoreBrandName(name);
-  const brandKey = !privateBrand ? makeHotlinkBrandKey(name) : '';
+  const brandKey = !privateBrand ? makeBrandCacheKey(name) : '';
   if (brandKey) {
     const brandCached = BRAND_HOTLINK_CACHE.get(brandKey);
     if (brandCached && brandCached.expiresAt > now && brandCached.url) {

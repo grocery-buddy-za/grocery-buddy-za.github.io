@@ -1,0 +1,352 @@
+import type {ShopKey} from '../types/grocery';
+
+export const PRIVATE_BRAND_RE =
+  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|w\.?lab|wbeauty|wcollection|medirite|makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
+
+const PNP_BRANDED_RE =
+  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection)\b/i;
+const CHECKERS_BRANDED_RE =
+  /\b(checkers|forage\s*(?:&|and)\s*feast|simple\s*truth|housebrand)\b/i;
+const SHOPRITE_BRANDED_RE =
+  /\b(shoprite|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold)\b/i;
+const WOOLWORTHS_BRANDED_RE = /\b(woolworths|w\.?lab|wbeauty|wcollection)\b/i;
+const MAKRO_BRANDED_RE =
+  /\b(makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
+
+const HOTLINK_STOP_WORDS = new Set([
+  'and',
+  'the',
+  'with',
+  'for',
+  'in',
+  'of',
+  'on',
+  'or',
+  'pack',
+  'ea',
+  'each',
+  'all',
+  'variants',
+  'selected',
+  'assorted',
+  'buy',
+  'any',
+  'save',
+  'now',
+  'only',
+  'per',
+]);
+
+const OPTIONAL_DESCRIPTOR_WORDS = new Set([
+  'original',
+  'taste',
+  'plastic',
+  'can',
+  'cans',
+  'bottle',
+  'bottles',
+  'local',
+  'beer',
+  'soft',
+  'drink',
+  'drinks',
+  'cold',
+  'regular',
+  'standard',
+  'long',
+  'life',
+  'uht',
+  'process',
+  'wholegrain',
+  'high',
+  'fiber',
+  'fibre',
+  'everyday',
+  'bulk',
+  'value',
+  'super',
+  'absorbent',
+  'printed',
+  'double',
+  'ply',
+  'fresh',
+  'pure',
+  'classic',
+  '3in1',
+  'soluble',
+  'roast',
+  'ground',
+  'instant',
+  'unisex',
+  'diapers',
+  'nappies',
+  'pants',
+  'pant',
+  'disposable',
+  'neutral',
+  'aerosol',
+  'spray',
+  'collection',
+  'signature',
+  'limited',
+  'edition',
+  'men',
+  'women',
+  'bites',
+  'toffee',
+  'candy',
+  'sweets',
+  'slabs',
+  'cream',
+  'filled',
+  'biscuit',
+  'biscuits',
+  'flavoured',
+  'flavored',
+  'fruit',
+  'fruits',
+  'single',
+  'white',
+  'mini',
+  'econo',
+  'refill',
+  'concentrated',
+  'laundry',
+  'frozen',
+  'crumbed',
+  'kg',
+]);
+
+const SEASONING_OR_SAUCE_RE =
+  /\b(sauce|seasoning|marinade|spice|spices|rub|gravy|glaze|chutney|dressing|sachet|mix)\b/i;
+const SOLID_PROTEIN_OR_BASE_RE =
+  /\b(chops?|steak|steaks|boerewors|wors|mince|burgers?|patties|nuggets?|strips|fillets?|breasts?|thighs?|drumsticks?|wings?|milk|cheese|yoghurt|yogurt|butter|oil|rice|bread)\b/i;
+
+export function isPrivateStoreBrandName(raw: string): boolean {
+  const stripped = raw.replace(/^medirite\+?[:\s-]+/i, '').trim();
+  return PRIVATE_BRAND_RE.test(stripped) || /^m\s+(?!&\s*m)/i.test(stripped);
+}
+
+export function hasCompetingPrivateBrand(
+  candidateName: string,
+  targetStore: ShopKey
+): boolean {
+  if (targetStore !== 'pnp' && PNP_BRANDED_RE.test(candidateName)) return true;
+  if (targetStore !== 'checkers' && CHECKERS_BRANDED_RE.test(candidateName)) {
+    return true;
+  }
+  if (targetStore !== 'shoprite' && SHOPRITE_BRANDED_RE.test(candidateName)) {
+    return true;
+  }
+  if (
+    targetStore !== 'woolworths' &&
+    WOOLWORTHS_BRANDED_RE.test(candidateName)
+  ) {
+    return true;
+  }
+  if (
+    targetStore !== 'makro' &&
+    (MAKRO_BRANDED_RE.test(candidateName) ||
+      /^m\s+(?!&\s*m)/i.test(candidateName.trim()))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function collapseSlashVariants(raw: string): string {
+  return raw.replace(
+    /\s+\/\s+[^0-9]+?(?=\s+\d|\s+(?:bar|soap|milk|cheese|juice|bread|eggs?|rice|tea|coffee|drink|oil|wors|chicken|beef|pork|toilet|rolls?|pack)\b|$)/gi,
+    ' '
+  );
+}
+
+export function stripPossessivesAndSpacing(raw: string): string {
+  return raw
+    .replace(/[™®©]/g, '')
+    .replace(/['’]s\b/gi, '')
+    .replace(/['’]/g, '')
+    .replace(/\b(\d+(?:[.,]\d+)?)\s+(kg|g|ml|l|ℓ)\b/gi, '$1$2')
+    .replace(/\b(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?(?:kg|g|ml|l|ℓ))\b/gi, '$1x$2');
+}
+
+export function cleanHotlinkSearchTerm(
+  raw: string,
+  compact = false,
+  stripStorePrefix = false
+): string {
+  let cleaned = stripPossessivesAndSpacing(collapseSlashVariants(raw))
+    .replace(/^medirite\+?[:\s-]+/i, '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/,\s*(?:aerosol|pack of \d+|case|bottle|tin|jar|sachet|pouch)\b/gi, ' ')
+    .replace(/\s*-\s*for\s+(?:men|women|kids|babies)\b/gi, ' ')
+    .replace(
+      /\b(?:all variants|selected variants|assorted|per kg|p\/kg|buy any \d+|buy \d+(?: for)?|save r?\d+(?:[.,]\d+)?|value pack|combo|uht process|disposable)\b/gi,
+      ' '
+    )
+    .replace(/\b\d+\s*-\s*\d+\s*kg\b/gi, ' ')
+    .replace(/[/|–—-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (stripStorePrefix) {
+    cleaned = cleaned
+      .replace(
+        /^(?:woolworths|checkers|shoprite|pick\s*n\s*pay|pnp|makro)\s+/i,
+        ''
+      )
+      .trim();
+  }
+
+  if (compact) {
+    const tokens = cleaned.split(/\s+/).filter(Boolean);
+    const sizeTokens = tokens.filter((t) =>
+      /^(?:\d+x)?\d+(?:[.,]\d+)?(?:g|kg|ml|l|ℓ|pk|s)$/i.test(t)
+    );
+    const core = tokens
+      .filter(
+        (t) =>
+          !/^(?:cold|drink|hygiene|original|taste|less|sugar|classic|fresh|super|long|life|blend|value|uht|process|wholegrain|high|fiber|fibre|everyday|bulk|absorbent|printed|for|men|women|aerosol|sweets|toffee|candy|bites|slabs|fruit|milk|chocolate|neutral|collection|bottle|disposable|pack|of|1)$/i.test(
+            t
+          )
+      )
+      .slice(0, 5);
+    cleaned = [...new Set([...core, ...sizeTokens])].join(' ');
+  }
+
+  return cleaned.slice(0, 68).trim();
+}
+
+export function makeBrandCacheKey(raw: string): string {
+  return cleanHotlinkSearchTerm(raw, false, true)
+    .toLowerCase()
+    .replace(/[^\w\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 68);
+}
+
+export function normalizeWordToken(tok: string): string {
+  if (tok.length > 4 && tok.endsWith('ies')) {
+    return tok.slice(0, -3) + 'y';
+  }
+  if (tok.length > 4 && tok.endsWith('s') && !tok.endsWith('ss')) {
+    return tok.slice(0, -1);
+  }
+  return tok;
+}
+
+export function tokenizeHotlinkName(s: string): string[] {
+  return cleanHotlinkSearchTerm(s)
+    .toLowerCase()
+    .replace(/[^\w\s]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 2 && !HOTLINK_STOP_WORDS.has(t))
+    .map(normalizeWordToken);
+}
+
+export function extractPackNumber(name: string): number | null {
+  const m = name.match(/\b(\d+)\s*(?:-?\s*pack|pk|s\b|eggs\b|rolls\b)/i);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= 2 && n <= 200 ? n : null;
+}
+
+export function extractSizeGramsOrMl(name: string): number | null {
+  const m = name.match(
+    /(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|ℓ)\b/i
+  );
+  if (!m) return null;
+  const mult = Number(m[1]) || 1;
+  const val = parseFloat(m[2].replace(',', '.')) * mult;
+  const unit = m[3].toLowerCase().replace('ℓ', 'l');
+  return unit === 'kg' || unit === 'l' ? val * 1000 : val;
+}
+
+export function isStrictHotlinkMatch(
+  queryName: string,
+  candidateName: string,
+  store: ShopKey,
+  candidateStore?: string
+): boolean {
+  const sameStore = Boolean(
+    candidateStore &&
+      (candidateStore === store ||
+        (store === 'makro' && candidateStore === 'game'))
+  );
+  if (hasCompetingPrivateBrand(candidateName, store) && !sameStore) {
+    return false;
+  }
+
+  // Prevent sauces/marinades/spices from matching actual cuts/milk/staples
+  if (
+    SOLID_PROTEIN_OR_BASE_RE.test(queryName) &&
+    !SEASONING_OR_SAUCE_RE.test(queryName) &&
+    SEASONING_OR_SAUCE_RE.test(candidateName)
+  ) {
+    return false;
+  }
+
+  const qTokens = tokenizeHotlinkName(queryName);
+  const cTokensList = tokenizeHotlinkName(candidateName);
+  const cTokens = new Set(cTokensList);
+  if (!qTokens.length || !cTokens.size) return false;
+
+  const storeLeadRe = /^(?:woolworth|checkers|shoprite|makro|pnp|medirite)$/i;
+  const leadCandidates =
+    storeLeadRe.test(qTokens[0]) && qTokens.length > 1
+      ? [qTokens[0], qTokens[1]]
+      : [qTokens[0]];
+  const leadMatched = leadCandidates.some(
+    (tok) =>
+      cTokens.has(tok) ||
+      cTokensList.some(
+        (ct) =>
+          (ct.length >= 4 && tok.length >= 4 && (ct.startsWith(tok) || tok.startsWith(ct)))
+      )
+  );
+  if (!leadMatched) {
+    return false;
+  }
+
+  const allNonSizeQ = qTokens.filter(
+    (t) => !/^(?:\d+x)?\d+(?:g|kg|ml|l|ℓ|s|pk)?$/i.test(t)
+  );
+  const coreNonSizeQ = allNonSizeQ.filter(
+    (t) => !OPTIONAL_DESCRIPTOR_WORDS.has(t)
+  );
+  const effectiveQ = coreNonSizeQ.length >= 2 ? coreNonSizeQ : allNonSizeQ;
+
+  let hits = 0;
+  for (const t of effectiveQ) {
+    if (
+      cTokens.has(t) ||
+      cTokensList.some(
+        (ct) =>
+          ct.length >= 4 &&
+          t.length >= 4 &&
+          (ct.startsWith(t) || t.startsWith(ct))
+      )
+    ) {
+      hits++;
+    }
+  }
+  const ratio = effectiveQ.length ? hits / effectiveQ.length : 0;
+  if (ratio < 0.55 || hits < Math.min(2, effectiveQ.length)) {
+    return false;
+  }
+
+  const qPack = extractPackNumber(queryName);
+  const cPack = extractPackNumber(candidateName);
+  if (qPack && cPack && qPack !== cPack) {
+    return false;
+  }
+
+  const qSize = extractSizeGramsOrMl(queryName);
+  const cSize = extractSizeGramsOrMl(candidateName);
+  if (qSize && cSize && Math.abs(qSize - cSize) / Math.max(qSize, 1) > 0.35) {
+    return false;
+  }
+
+  return true;
+}

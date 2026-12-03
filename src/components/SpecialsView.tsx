@@ -25,7 +25,12 @@ import {getApiJson} from '../lib/api';
 import {formatZar, getShopFreshness} from '../lib/format';
 import {t} from '../lib/i18n';
 import {writeLastViewedCategory} from '../lib/tillSlipCache';
-import {getProxyImageUrl, isImageBackendUnavailable} from '../lib/productImages';
+import {
+  getProxyImageUrl,
+  isImageBackendUnavailable,
+  prefetchProductImages,
+  useDataSaverImages,
+} from '../lib/productImages';
 import {
   ALL_LOYALTY_CARDS,
   CATEGORY_AISLE_MAP,
@@ -390,6 +395,7 @@ export function SpecialsView({
   onQuickItemShortcut,
   onOpenBarcodeScanner,
 }: SpecialsViewProps) {
+  const dataSaverImages = useDataSaverImages();
   const [localShowUnitPrices, setLocalShowUnitPrices] = useState(true);
   const unitPricesEnabled = showUnitPrices ?? localShowUnitPrices;
   const handleToggleUnitPrices = () => {
@@ -748,6 +754,28 @@ export function SpecialsView({
     () => filteredProducts.slice(0, visibleLimit),
     [filteredProducts, visibleLimit]
   );
+
+  useEffect(() => {
+    if (dataSaverImages || catalogue.length === 0) return;
+    const queue: IndexedProduct[] = [];
+    const seenIds = new Set<string>();
+    const pushItem = (item: IndexedProduct) => {
+      if (seenIds.has(item.id)) return;
+      seenIds.add(item.id);
+      queue.push(item);
+    };
+    for (const offers of seasonalOffersMap.values()) {
+      for (const offer of offers.slice(0, 3)) {
+        pushItem(offer);
+      }
+    }
+    for (const item of filteredProducts.slice(0, 24)) {
+      pushItem(item);
+    }
+    if (queue.length > 0) {
+      prefetchProductImages(queue, true);
+    }
+  }, [dataSaverImages, catalogue.length, seasonalOffersMap, filteredProducts]);
 
   const jumpToSearchResults = (rawQuery = searchQuery) => {
     const trimmed = rawQuery.trim();
