@@ -957,6 +957,22 @@ export function BuddyView({
     });
   };
 
+  const handleStartWithVoice = () => {
+    setActivePresetId(null);
+    setStep('build');
+    voiceModeRef.current = 'fresh';
+    setVoiceError(null);
+    ensureVoiceController().start();
+  };
+
+  const handleResultsVoiceStart = () => {
+    setDraftItems(needsToDraft(needs));
+    setStep('build');
+    voiceModeRef.current = 'fresh';
+    setVoiceError(null);
+    ensureVoiceController().start();
+  };
+
   const handleFindBestPrices = () => {
     let workingDraft = draftItems;
     const leftover = itemInput.trim();
@@ -1109,6 +1125,14 @@ export function BuddyView({
               </button>
 
               <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pt-1 text-xs sm:text-sm">
+                <button
+                  type="button"
+                  onClick={handleStartWithVoice}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 font-semibold text-orange-700 dark:text-orange-300 hover:text-orange-800 dark:hover:text-orange-200 underline-offset-4 hover:underline"
+                >
+                  <Mic className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Speak your list</span>
+                </button>
                 {onOpenHowItWorks && (
                   <button
                     type="button"
@@ -1690,17 +1714,27 @@ export function BuddyView({
                 Your list: <span className="font-semibold text-zinc-800 dark:text-zinc-200">{activeListName}</span> · {needs.length}{' '}
                 {needs.length === 1 ? 'item' : 'items'}
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setDraftItems(needsToDraft(needs));
-                  setStep('build');
-                }}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
-              >
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Edit list</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleResultsVoiceStart}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/70 whitespace-nowrap"
+                >
+                  <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Speak list</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftItems(needsToDraft(needs));
+                    setStep('build');
+                  }}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Edit list</span>
+                </button>
+              </div>
             </div>
 
             {needs.length === 0 ? (

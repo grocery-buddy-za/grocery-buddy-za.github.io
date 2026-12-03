@@ -21,7 +21,21 @@ if (typeof window !== 'undefined') {
   };
 
   if ('serviceWorker' in navigator) {
-    registerSW({immediate: true});
+    if (import.meta.env.DEV) {
+      void navigator.serviceWorker.getRegistrations().then((regs) => {
+        for (const reg of regs) {
+          void reg.unregister();
+        }
+      });
+    } else {
+      let hasReloadedOnSwUpdate = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hasReloadedOnSwUpdate) return;
+        hasReloadedOnSwUpdate = true;
+        window.location.reload();
+      });
+      registerSW({immediate: true});
+    }
   }
 }
 

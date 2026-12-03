@@ -2509,4 +2509,7 @@ Return the complete updated meal plan JSON and explain what changed in buddyRepl
   });
 }
 
-startServer();
+startServer().catch((err) => {
+  console.error('Failed to start Grocery Buddy ZA server:', err);
+  process.exit(1);
+});
