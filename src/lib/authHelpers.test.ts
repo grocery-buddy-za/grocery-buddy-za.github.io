@@ -57,11 +57,17 @@ test('formatGoogleSignInError gives actionable guidance for iframe vs top-level'
   );
   assert.match(iframeMsg, /new tab/i);
 
-  const topMsg = formatGoogleSignInError(
+  const topClosedMsg = formatGoogleSignInError(
     {code: 'auth/popup-closed-by-user'},
     {hostname: 'www.grocerybuddyza.co.za', isEmbeddedIframe: false}
   );
-  assert.match(topMsg, /redirect sign-in/i);
+  assert.match(topClosedMsg, /try again/i);
+
+  const topBlockedMsg = formatGoogleSignInError(
+    {code: 'auth/popup-blocked'},
+    {hostname: 'www.grocerybuddyza.co.za', isEmbeddedIframe: false}
+  );
+  assert.match(topBlockedMsg, /try again/i);
 
   const unauth = formatGoogleSignInError(
     {code: 'auth/unauthorized-domain'},

@@ -56,21 +56,21 @@ export function formatGoogleSignInError(
     case 'auth/popup-blocked':
       return isEmbeddedIframe
         ? 'Pop-up was blocked in this embedded preview. Open the app in a new tab to sign in.'
-        : 'Pop-up was blocked by your browser. Allow pop-ups or use redirect sign-in below.';
+        : 'Pop-up was blocked by your browser. Allow pop-ups for this site and tap "Try again".';
     case 'auth/popup-closed-by-user':
       return isEmbeddedIframe
         ? 'Sign-in could not finish inside the embedded preview after picking your account. Open the app in a new tab to sign in.'
-        : 'Sign-in window closed before completing. Try again or use redirect sign-in below.';
+        : 'Sign-in window was closed before completing. Tap "Try again" to continue with Google.';
     case 'auth/cancelled-popup-request':
-      return 'Previous sign-in request was cancelled. Please tap Sign in again.';
+      return 'Previous sign-in request was cancelled. Tap "Try again" to continue.';
     case 'auth/web-storage-unsupported':
       return isEmbeddedIframe
         ? 'Browser storage is restricted inside this embedded view. Open the app in a new tab to sign in.'
-        : 'Browser cookies or storage are blocked for sign-in. Try redirect sign-in below.';
+        : 'Browser cookies or storage are blocked for sign-in. Allow site data and tap "Try again".';
     case 'auth/operation-not-supported-in-this-environment':
       return isEmbeddedIframe
         ? 'Sign-in pop-up is not supported in this embedded frame. Open the app in a new tab.'
-        : 'Pop-up sign-in is not supported in this browser. Try redirect sign-in below.';
+        : 'Pop-up sign-in is not supported in this browser. Tap "Try again" or use redirect sign-in below.';
     case 'auth/operation-not-allowed':
       return 'Google Sign-In is not enabled in the Firebase project.';
     case 'auth/network-request-failed':

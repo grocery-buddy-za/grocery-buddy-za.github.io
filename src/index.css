@@ -128,3 +128,40 @@ html.dark .gb-hero-card {
     scroll-behavior: auto !important;
   }
 }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+  body:has(.gb-pdf-modal-root) #root {
+    display: none !important;
+  }
+  .gb-pdf-modal-root {
+    position: static !important;
+    inset: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+  .gb-pdf-modal-root > div {
+    max-height: none !important;
+    max-width: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+  }
+  .gb-pdf-modal-root .overflow-y-auto {
+    overflow: visible !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+  .gb-pdf-no-print {
+    display: none !important;
+  }
+  .gb-pdf-print-sheet {
+    max-width: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+}

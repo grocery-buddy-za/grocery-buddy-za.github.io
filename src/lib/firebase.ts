@@ -6,7 +6,6 @@ import {
   browserSessionPersistence,
   deleteUser,
   getAuth,
-  getRedirectResult,
   indexedDBLocalPersistence,
   initializeAuth,
   onAuthStateChanged,
@@ -34,9 +33,7 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
-  extractFirebaseErrorCode,
   isFirebaseAuthHandlerHtml,
-  isPopupFallbackToRedirectCode,
   shouldProbeSameOriginAuthDomain,
 } from './authHelpers';
 import type {GoogleUser} from './google';
@@ -71,12 +68,7 @@ export const auth =
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({prompt: 'select_account'});
 
-const PENDING_REDIRECT_DOMAIN_KEY = 'gb_za_pending_auth_domain';
 let authDomainProbePromise: Promise<void> | null = null;
-
-function isEmbeddedIframe(): boolean {
-  return typeof window !== 'undefined' && window.self !== window.top;
-}
 
 export function ensureAuthDomainPrepared(): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
@@ -209,68 +201,15 @@ export function firebaseUserToGoogleUser(user: User | null): GoogleUser | null {
   };
 }
 
-export type GoogleSignInOutcome =
-  | {status: 'signed_in'; user: GoogleUser}
-  | {status: 'redirecting'};
+export type GoogleSignInOutcome = {status: 'signed_in'; user: GoogleUser};
 
 export async function signInWithGoogleRedirect(): Promise<void> {
   await ensureAuthDomainPrepared();
-  try {
-    const activeDomain =
-      (auth.config as {authDomain?: string}).authDomain ||
-      firebaseConfig.authDomain;
-    window.sessionStorage.setItem(PENDING_REDIRECT_DOMAIN_KEY, activeDomain);
-  } catch {
-    // ignore sessionStorage restrictions
-  }
   await signInWithRedirect(
     auth,
     googleProvider,
     browserPopupRedirectResolver
   );
-}
-
-export async function completeGoogleRedirectSignIn(): Promise<{
-  user: GoogleUser | null;
-  error?: unknown;
-}> {
-  if (typeof window === 'undefined') return {user: null};
-  let pendingDomain: string | null = null;
-  try {
-    pendingDomain = window.sessionStorage.getItem(PENDING_REDIRECT_DOMAIN_KEY);
-    if (pendingDomain) {
-      window.sessionStorage.removeItem(PENDING_REDIRECT_DOMAIN_KEY);
-    }
-  } catch {
-    // ignore storage errors
-  }
-
-  if (
-    pendingDomain &&
-    (pendingDomain === window.location.host ||
-      pendingDomain === firebaseConfig.authDomain)
-  ) {
-    (auth.config as {authDomain?: string}).authDomain = pendingDomain;
-  } else if (
-    shouldProbeSameOriginAuthDomain(
-      window.location.hostname,
-      window.location.protocol
-    )
-  ) {
-    await ensureAuthDomainPrepared();
-  }
-
-  try {
-    const cred = await getRedirectResult(auth, browserPopupRedirectResolver);
-    const mapped = firebaseUserToGoogleUser(cred?.user ?? auth.currentUser);
-    return {user: mapped};
-  } catch (error) {
-    const fallbackUser = firebaseUserToGoogleUser(auth.currentUser);
-    if (fallbackUser) {
-      return {user: fallbackUser};
-    }
-    return {user: null, error};
-  }
 }
 
 export async function signInWithGooglePopup(): Promise<GoogleSignInOutcome> {
@@ -289,11 +228,6 @@ export async function signInWithGooglePopup(): Promise<GoogleSignInOutcome> {
     const recovered = firebaseUserToGoogleUser(auth.currentUser);
     if (recovered) {
       return {status: 'signed_in', user: recovered};
-    }
-    const code = extractFirebaseErrorCode(err);
-    if (!isEmbeddedIframe() && isPopupFallbackToRedirectCode(code)) {
-      await signInWithGoogleRedirect();
-      return {status: 'redirecting'};
     }
     throw err;
   }

@@ -4,6 +4,7 @@ import {
   extractFirebaseErrorCode,
   formatGoogleSignInError,
   isPopupCancelledCode,
+  isPopupFallbackToRedirectCode,
 } from '../lib/authHelpers';
 import {
   signInWithGooglePopup,
@@ -37,12 +38,16 @@ export function GoogleSignIn({
 }: Props) {
   const [signingIn, setSigningIn] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
+  const [lastErrorCode, setLastErrorCode] = useState('');
+  const [popupAttempts, setPopupAttempts] = useState(0);
   const isEmbeddedIframe =
     typeof window !== 'undefined' && window.self !== window.top;
 
   useEffect(() => {
     if (user) {
       setInlineError(null);
+      setLastErrorCode('');
+      setPopupAttempts(0);
       setSigningIn(false);
     }
   }, [user]);
@@ -51,26 +56,22 @@ export function GoogleSignIn({
     if (signingIn) return;
     setSigningIn(true);
     setInlineError(null);
-    let navigatingToRedirect = false;
+    setLastErrorCode('');
     try {
       const outcome = await signInWithGooglePopup();
-      if (outcome.status === 'redirecting') {
-        navigatingToRedirect = true;
-        return;
-      }
       onSignIn(outcome.user);
     } catch (err) {
       const code = extractFirebaseErrorCode(err);
       if (!isPopupCancelledCode(code)) {
         console.error('[GoogleSignIn]', err);
       }
+      setLastErrorCode(code);
+      setPopupAttempts((prev) => prev + 1);
       const message = formatGoogleSignInError(err, {isEmbeddedIframe});
       setInlineError(message);
       onError(message);
     } finally {
-      if (!navigatingToRedirect) {
-        setSigningIn(false);
-      }
+      setSigningIn(false);
     }
   };
 
@@ -213,15 +214,28 @@ export function GoogleSignIn({
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             ) : (
-              <button
-                type="button"
-                disabled={signingIn}
-                onClick={() => void handleRedirectSignIn()}
-                className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-zinc-900 dark:text-zinc-100 shadow-xs hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-60 transition-colors"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Try redirect sign-in</span>
-              </button>
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  disabled={signingIn}
+                  onClick={() => void handlePopupSignIn()}
+                  className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-zinc-900 dark:text-zinc-100 shadow-xs hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Try again</span>
+                </button>
+                {(popupAttempts >= 2 ||
+                  isPopupFallbackToRedirectCode(lastErrorCode)) && (
+                  <button
+                    type="button"
+                    disabled={signingIn}
+                    onClick={() => void handleRedirectSignIn()}
+                    className="inline-flex w-full items-center justify-center py-0.5 text-[11px] font-medium text-amber-900/80 dark:text-amber-300/85 underline underline-offset-2 hover:text-amber-950 dark:hover:text-amber-200 disabled:opacity-60 transition-colors cursor-pointer"
+                  >
+                    Still blocked? Use redirect sign-in (last resort)
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}

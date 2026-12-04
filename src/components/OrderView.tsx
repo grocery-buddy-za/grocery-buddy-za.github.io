@@ -1,6 +1,7 @@
 import {
   ArrowUpDown,
   Check,
+  FileDown,
   Minus,
   PackageCheck,
   PiggyBank,
@@ -33,6 +34,7 @@ import type {
   SpendLogEntry,
 } from '../types/grocery';
 import {ItemTile} from './ItemTile';
+import {OrderPdfModal} from './OrderPdfModal';
 import {ShopLogo} from './ShopLogo';
 
 interface OrderViewProps {
@@ -99,6 +101,7 @@ export function OrderView({
   const [customName, setCustomName] = useState('');
   const [customPrice, setCustomPrice] = useState('');
   const [sortByAisle, setSortByAisle] = useState(true);
+  const [pdfModalOpen, setPdfModalOpen] = useState(false);
 
   const checkedSet = useMemo(() => new Set(checkedIds), [checkedIds]);
   const monthSummary = useMemo(
@@ -432,6 +435,14 @@ export function OrderView({
                 </button>
                 <button
                   type="button"
+                  onClick={() => setPdfModalOpen(true)}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-orange-700 px-3.5 text-xs font-semibold text-white hover:bg-orange-800 whitespace-nowrap transition-colors"
+                >
+                  <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Export PDF</span>
+                </button>
+                <button
+                  type="button"
                   onClick={onClearAllOrder}
                   className="min-h-[40px] rounded-xl px-3 text-xs font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 whitespace-nowrap"
                 >
@@ -701,6 +712,21 @@ export function OrderView({
           </section>
         </>
       )}
+
+      <OrderPdfModal
+        open={pdfModalOpen}
+        onClose={() => setPdfModalOpen(false)}
+        order={order}
+        byId={byId}
+        checkedIds={checkedIds}
+        customItems={customItems}
+        budget={budget}
+        ownedCards={ownedCards}
+        catalogueUpdated={catalogueUpdated}
+        sortByAisle={sortByAisle}
+        showUnitPrices={unitPricesEnabled}
+        onNotify={onNotify}
+      />
     </div>
   );
 }

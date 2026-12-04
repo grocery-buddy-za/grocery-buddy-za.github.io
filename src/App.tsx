@@ -36,7 +36,6 @@ import {
 import {getApiJson} from './lib/api';
 import {
   auth,
-  completeGoogleRedirectSignIn,
   deleteShoppingListFromCloud,
   deleteUserAccountAndData,
   loadFamilyListFromCloud,
@@ -47,7 +46,6 @@ import {
   syncFullAccountToCloud,
 } from './lib/firebase';
 import {
-  formatGoogleSignInError,
   parseValidAppView,
   resolveInitialAppView,
 } from './lib/authHelpers';
@@ -448,11 +446,9 @@ export default function App() {
     };
   }, [mapsApiKey]);
 
-  // Keep Firebase Auth state synced with UI user state (including redirect sign-in return)
+  // Keep Firebase Auth state synced with UI user state
   useEffect(() => {
-    let active = true;
     const unsubscribe = subscribeFirebaseAuth((fbUser) => {
-      if (!active) return;
       storeUser(fbUser);
       setUser((prev) => {
         if (
@@ -467,35 +463,10 @@ export default function App() {
       });
     });
 
-    void completeGoogleRedirectSignIn().then((res) => {
-      if (!active) return;
-      if (res.user) {
-        storeUser(res.user);
-        writeSignInDismissed(true);
-        setUser((prev) => (prev?.sub === res.user?.sub ? prev : res.user));
-        notify(
-          `Signed in as ${res.user.name || res.user.email || 'your account'}`
-        );
-        if (viewRef.current === 'signin') {
-          const url = new URL(window.location.href);
-          url.searchParams.set('view', 'buddy');
-          window.history.pushState(
-            {view: 'buddy'} satisfies AppHistoryState,
-            '',
-            url.pathname + url.search + url.hash
-          );
-          setView('buddy');
-        }
-      } else if (res.error) {
-        notify(formatGoogleSignInError(res.error));
-      }
-    });
-
     return () => {
-      active = false;
       unsubscribe();
     };
-  }, [notify]);
+  }, []);
 
   // Helper to update state with monotonic updatedAt & keep active SavedList synchronized
   const updateState = useCallback(

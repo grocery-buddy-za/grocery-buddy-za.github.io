@@ -11,6 +11,7 @@ import {
   extractFirebaseErrorCode,
   formatGoogleSignInError,
   isPopupCancelledCode,
+  isPopupFallbackToRedirectCode,
 } from '../lib/authHelpers';
 import {
   signInWithGooglePopup,
@@ -99,6 +100,8 @@ export function SignInScreen({
   const [isSlipPaused, setIsSlipPaused] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
+  const [lastErrorCode, setLastErrorCode] = useState('');
+  const [popupAttempts, setPopupAttempts] = useState(0);
   const [isOffline, setIsOffline] = useState(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
@@ -263,26 +266,22 @@ export function SignInScreen({
     if (signingIn) return;
     setSigningIn(true);
     setInlineError(null);
-    let navigatingToRedirect = false;
+    setLastErrorCode('');
     try {
       const outcome = await signInWithGooglePopup();
-      if (outcome.status === 'redirecting') {
-        navigatingToRedirect = true;
-        return;
-      }
       onSignIn(outcome.user);
     } catch (err) {
       const code = extractFirebaseErrorCode(err);
       if (!isPopupCancelledCode(code)) {
         console.error('[SignInScreen]', err);
       }
+      setLastErrorCode(code);
+      setPopupAttempts((prev) => prev + 1);
       const message = formatGoogleSignInError(err, {isEmbeddedIframe});
       setInlineError(message);
       onError(message);
     } finally {
-      if (!navigatingToRedirect) {
-        setSigningIn(false);
-      }
+      setSigningIn(false);
     }
   };
 
@@ -664,15 +663,28 @@ export function SignInScreen({
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       </a>
                     ) : (
-                      <button
-                        type="button"
-                        disabled={signingIn}
-                        onClick={() => void handleGmailRedirectSignIn()}
-                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-zinc-800 px-3 text-xs font-semibold text-white hover:bg-zinc-700 disabled:opacity-60 transition-colors cursor-pointer"
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Try redirect sign-in</span>
-                      </button>
+                      <div className="space-y-1.5">
+                        <button
+                          type="button"
+                          disabled={signingIn}
+                          onClick={() => void handleGmailPopupSignIn()}
+                          className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#FFD600] px-3 text-xs font-extrabold text-[#111111] hover:bg-[#FFE033] disabled:opacity-60 transition-colors cursor-pointer"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Try again</span>
+                        </button>
+                        {(popupAttempts >= 2 ||
+                          isPopupFallbackToRedirectCode(lastErrorCode)) && (
+                          <button
+                            type="button"
+                            disabled={signingIn}
+                            onClick={() => void handleGmailRedirectSignIn()}
+                            className="inline-flex w-full items-center justify-center py-1 text-[11px] font-medium text-amber-200/80 underline underline-offset-2 hover:text-amber-100 disabled:opacity-60 transition-colors cursor-pointer"
+                          >
+                            Still blocked? Use redirect sign-in (last resort)
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}
