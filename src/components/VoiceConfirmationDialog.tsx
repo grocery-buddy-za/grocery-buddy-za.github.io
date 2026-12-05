@@ -1,5 +1,4 @@
 import {Mic, Minus, Plus, RotateCcw, Sparkles, Trash2, X} from 'lucide-react';
-import {AnimatePresence, motion, useReducedMotion} from 'motion/react';
 import {useEffect, useRef, useState} from 'react';
 import {classifyProduct} from '../lib/matcher';
 import {
@@ -41,7 +40,6 @@ export function VoiceConfirmationDialog({
   onStopSpeakMore,
   onClose,
 }: VoiceConfirmationDialogProps) {
-  const prefersReducedMotion = useReducedMotion();
   const [extraInput, setExtraInput] = useState('');
   const extraInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -195,7 +193,7 @@ export function VoiceConfirmationDialog({
             type="button"
             onClick={onClose}
             aria-label="Close voice list confirmation"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors duration-150"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -210,14 +208,7 @@ export function VoiceConfirmationDialog({
           >
             <div className="min-w-0 flex items-center gap-2.5">
               <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
-                {!prefersReducedMotion && (
-                  <motion.span
-                    className="absolute inline-flex h-full w-full rounded-full bg-orange-600"
-                    initial={{scale: 1, opacity: 0.75}}
-                    animate={{scale: 2, opacity: 0}}
-                    transition={{repeat: Infinity, duration: 1.2, ease: 'easeOut'}}
-                  />
-                )}
+                <span className="animate-ping motion-reduce:hidden absolute inline-flex h-full w-full rounded-full bg-orange-600 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-orange-600" />
               </span>
               <div className="min-w-0">
@@ -261,31 +252,17 @@ export function VoiceConfirmationDialog({
             </div>
           ) : (
             <ul aria-label="Detected voice shopping items" className="space-y-2">
-              <AnimatePresence initial={false}>
-                {items.map((item) => {
-                  const category = classifyProduct(item.name || 'grocery');
-                  return (
-                    <motion.li
-                      key={item.id}
-                      layout={!prefersReducedMotion}
-                      initial={prefersReducedMotion ? false : {opacity: 0, y: -12}}
-                      animate={{opacity: 1, y: 0}}
-                      exit={
-                        prefersReducedMotion
-                          ? {opacity: 0}
-                          : {opacity: 0, y: -12, transition: {duration: 0.2, ease: 'easeIn'}}
-                      }
-                      transition={
-                        prefersReducedMotion
-                          ? {duration: 0}
-                          : {duration: 0.25, ease: 'easeOut'}
-                      }
-                      className={`rounded-2xl p-3 border transition-colors ${
-                        item.isCustom
-                          ? 'bg-amber-50/65 dark:bg-amber-950/20 border-amber-200/80 dark:border-amber-900/50'
-                          : 'bg-zinc-50/90 dark:bg-zinc-950/60 border-zinc-200/70 dark:border-zinc-800'
-                      }`}
-                    >
+              {items.map((item) => {
+                const category = classifyProduct(item.name || 'grocery');
+                return (
+                  <li
+                    key={item.id}
+                    className={`gb-fade-slide-in rounded-2xl p-3 border transition-colors duration-150 ${
+                      item.isCustom
+                        ? 'bg-amber-50/65 dark:bg-amber-950/20 border-amber-200/80 dark:border-amber-900/50'
+                        : 'bg-zinc-50/90 dark:bg-zinc-950/60 border-zinc-200/70 dark:border-zinc-800'
+                    }`}
+                  >
                     <div className="flex items-center gap-2.5">
                       <ItemTile
                         name={item.name || 'Item'}
@@ -337,9 +314,9 @@ export function VoiceConfirmationDialog({
                                 onClick={() => handleChangeQty(item.id, -1)}
                                 disabled={item.quantity <= 1}
                                 aria-label={`Decrease quantity of ${item.name || item.raw}`}
-                                className="flex h-8 w-8 items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-40"
+                                className="flex h-11 w-11 items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-40"
                               >
-                                <Minus className="h-3 w-3" aria-hidden="true" />
+                                <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
                               <span className="min-w-[24px] text-center font-mono text-xs font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
                                 {item.quantity}
@@ -348,9 +325,9 @@ export function VoiceConfirmationDialog({
                                 type="button"
                                 onClick={() => handleChangeQty(item.id, 1)}
                                 aria-label={`Increase quantity of ${item.name || item.raw}`}
-                                className="flex h-8 w-8 items-center justify-center text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                                className="flex h-11 w-11 items-center justify-center text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800"
                               >
-                                <Plus className="h-3 w-3" aria-hidden="true" />
+                                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
                             </div>
 
@@ -358,18 +335,17 @@ export function VoiceConfirmationDialog({
                               type="button"
                               onClick={() => handleDeleteItem(item.id)}
                               aria-label={`Delete ${item.name || item.raw}`}
-                              className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-600 dark:hover:text-red-400"
+                              className="flex h-11 w-11 items-center justify-center rounded-xl text-zinc-400 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-600 dark:hover:text-red-400"
                             >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
                             </button>
                           </div>
                         </div>
                       </div>
                     </div>
-                    </motion.li>
+                    </li>
                   );
                 })}
-              </AnimatePresence>
             </ul>
           )}
 

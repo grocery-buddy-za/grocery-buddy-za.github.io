@@ -12,7 +12,7 @@ import {
   ShoppingCart,
   Trash2,
 } from 'lucide-react';
-import {useMemo, useState} from 'react';
+import {lazy, Suspense, useMemo, useState} from 'react';
 import {SHOPS} from '../data/categories';
 import {formatZar, getShopInfo} from '../lib/format';
 import {t} from '../lib/i18n';
@@ -34,8 +34,11 @@ import type {
   SpendLogEntry,
 } from '../types/grocery';
 import {ItemTile} from './ItemTile';
-import {OrderPdfModal} from './OrderPdfModal';
 import {ShopLogo} from './ShopLogo';
+
+const OrderPdfModal = lazy(() =>
+  import('./OrderPdfModal').then((m) => ({default: m.OrderPdfModal}))
+);
 
 interface OrderViewProps {
   language: LanguageCode;
@@ -259,7 +262,7 @@ export function OrderView({
             <button
               type="button"
               onClick={handleRecordCurrentShop}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-orange-700 px-4 text-xs font-semibold text-white hover:bg-orange-800 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl bg-orange-600 px-4 text-xs font-semibold text-white hover:bg-orange-700 transition-colors whitespace-nowrap shrink-0"
             >
               <Receipt className="h-4 w-4" aria-hidden="true" />
               <span>{t(language, 'record_shop_spend')}</span>
@@ -322,51 +325,54 @@ export function OrderView({
       </section>
 
       {totalOrderItems === 0 ? (
-        <div className="rounded-2xl bg-white dark:bg-zinc-900 p-10 text-center shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
+        <div className="rounded-2xl bg-white dark:bg-zinc-900 p-8 sm:p-10 text-center shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-500">
             <ShoppingCart className="h-7 w-7" aria-hidden="true" />
           </div>
           <h2 className="mt-4 text-lg font-bold text-zinc-900 dark:text-zinc-100">
-            Your trolley is empty
+            Your trolley is empty right now
           </h2>
           <p className="mx-auto mt-1 max-w-md text-sm text-zinc-600 dark:text-zinc-400">
-            Add store specials from the Specials catalogue, or build a shopping
-            list from your AI Meal Plan.
+            Compare weekly specials across Checkers, Pick n Pay &amp; Shoprite or add items straight from the Specials aisle.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <button
               type="button"
-              onClick={() => onNavigate('specials')}
-              className="min-h-[44px] rounded-xl bg-orange-700 px-5 text-xs font-semibold text-white hover:bg-orange-800"
+              onClick={() => onNavigate('buddy')}
+              className="min-h-[48px] rounded-xl bg-orange-600 px-5 text-xs sm:text-sm font-semibold text-white hover:bg-orange-700 transition-colors"
             >
-              Browse Specials
+              Compare Basket Prices
             </button>
             <button
               type="button"
-              onClick={() => onNavigate('pantry')}
-              className="min-h-[44px] rounded-xl bg-zinc-100 dark:bg-zinc-800 px-5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
+              onClick={() => onNavigate('specials')}
+              className="min-h-[48px] rounded-xl bg-zinc-100 dark:bg-zinc-800 px-5 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
             >
-              Open Pantry &amp; AI Planner
+              Browse Specials
             </button>
           </div>
         </div>
       ) : (
         <>
-          {/* Top summary bar */}
-          <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
+          {/* Top summary bar with clear Running Total */}
+          <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none space-y-4">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
-                  {t(language, 'active_order')} ({totalOrderItems} items)
-                </h1>
-                <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400 tabular-nums">
-                  Estimated total:{' '}
-                  <strong className="font-mono text-zinc-900 dark:text-zinc-100">
-                    {formatZar(totalCost)}
-                  </strong>{' '}
-                  · Est. specials saved {formatZar(estimatedSaved)}
+                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  Running total · {totalOrderItems}{' '}
+                  {totalOrderItems === 1 ? 'item' : 'items'}
                 </p>
-                <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <div className="mt-1 flex flex-wrap items-baseline gap-3 tabular-nums">
+                  <h1 className="font-mono text-3xl font-bold text-zinc-900 dark:text-zinc-100">
+                    {formatZar(totalCost)}
+                  </h1>
+                  {estimatedSaved > 0 && (
+                    <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                      Est. {formatZar(estimatedSaved)} saved
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
                   Prices updated {catalogueUpdated || 'recently'} · May differ in store
                 </p>
               </div>
@@ -377,7 +383,7 @@ export function OrderView({
                     <button
                       type="button"
                       onClick={onMoveCheckedToPantry}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800 whitespace-nowrap"
+                      className="inline-flex min-h-[48px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800 whitespace-nowrap"
                     >
                       <PackageCheck className="h-4 w-4" aria-hidden="true" />
                       <span>Move checked to Pantry ({checkedCount})</span>
@@ -385,7 +391,7 @@ export function OrderView({
                     <button
                       type="button"
                       onClick={onClearChecked}
-                      className="min-h-[40px] rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
+                      className="min-h-[48px] rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
                     >
                       Clear checked
                     </button>
@@ -393,9 +399,16 @@ export function OrderView({
                 )}
                 <button
                   type="button"
+                  onClick={() => onNavigate('buddy')}
+                  className="inline-flex min-h-[48px] items-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-4 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/70 whitespace-nowrap transition-colors"
+                >
+                  <span>Cheapest store for basket</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setSortByAisle((v) => !v)}
                   aria-pressed={sortByAisle}
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                     sortByAisle
                       ? 'bg-orange-100/90 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300'
                       : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
@@ -409,7 +422,7 @@ export function OrderView({
                   onClick={handleToggleUnitPrices}
                   aria-pressed={unitPricesEnabled}
                   title="Show or hide price per 100g, 100ml, or item"
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                     unitPricesEnabled
                       ? 'bg-orange-100/90 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300'
                       : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
@@ -420,15 +433,8 @@ export function OrderView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onNavigate('buddy')}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
-                >
-                  <span>Compare shops</span>
-                </button>
-                <button
-                  type="button"
                   onClick={handleShare}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
                 >
                   <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Share</span>
@@ -436,7 +442,7 @@ export function OrderView({
                 <button
                   type="button"
                   onClick={() => setPdfModalOpen(true)}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-orange-700 px-3.5 text-xs font-semibold text-white hover:bg-orange-800 whitespace-nowrap transition-colors"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-orange-600 px-3.5 text-xs font-semibold text-white hover:bg-orange-700 whitespace-nowrap transition-colors"
                 >
                   <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Export PDF</span>
@@ -444,7 +450,7 @@ export function OrderView({
                 <button
                   type="button"
                   onClick={onClearAllOrder}
-                  className="min-h-[40px] rounded-xl px-3 text-xs font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 whitespace-nowrap"
+                  className="min-h-[44px] rounded-xl px-3 text-xs font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 whitespace-nowrap"
                 >
                   Clear all
                 </button>
@@ -505,13 +511,17 @@ export function OrderView({
                             aria-label={`Mark ${item.name} as ${
                               isChecked ? 'unchecked' : 'in trolley'
                             }`}
-                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors ${
-                              isChecked
-                                ? 'bg-emerald-700 text-white'
-                                : 'bg-zinc-200/80 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700'
-                            }`}
+                            className="flex h-11 w-11 -ml-2 shrink-0 items-center justify-center rounded-xl"
                           >
-                            {isChecked && <Check className="h-3.5 w-3.5" />}
+                            <span
+                              className={`flex h-6 w-6 items-center justify-center rounded-md transition-colors ${
+                                isChecked
+                                  ? 'bg-emerald-700 text-white'
+                                  : 'bg-zinc-200/80 dark:bg-zinc-800'
+                              }`}
+                            >
+                              {isChecked && <Check className="h-3.5 w-3.5" />}
+                            </span>
                           </button>
 
                           <ItemTile
@@ -567,7 +577,7 @@ export function OrderView({
                               <button
                                 type="button"
                                 onClick={() => onUpdateQty(item.id, nudge.addQty)}
-                                className="mt-1.5 inline-flex min-h-[28px] items-center gap-1 rounded-lg bg-emerald-100/90 dark:bg-emerald-950/50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60 transition-colors tabular-nums"
+                                className="mt-1.5 inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-emerald-100/90 dark:bg-emerald-950/50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60 transition-colors tabular-nums"
                               >
                                 <span>{nudge.label}</span>
                               </button>
@@ -575,13 +585,13 @@ export function OrderView({
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between sm:justify-end gap-2 pl-9 sm:pl-0 shrink-0">
-                          <div className="flex items-center rounded-lg bg-white dark:bg-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none overflow-hidden">
+                        <div className="flex items-center justify-between sm:justify-end gap-2 pl-10 sm:pl-0 shrink-0">
+                          <div className="flex items-center rounded-xl bg-white dark:bg-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none overflow-hidden">
                             <button
                               type="button"
                               onClick={() => onUpdateQty(item.id, -1)}
                               aria-label={`Decrease ${item.name} quantity`}
-                              className="flex h-8 w-8 items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                              className="flex h-11 w-11 items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                             >
                               <Minus className="h-3.5 w-3.5" />
                             </button>
@@ -592,13 +602,13 @@ export function OrderView({
                               type="button"
                               onClick={() => onUpdateQty(item.id, 1)}
                               aria-label={`Increase ${item.name} quantity`}
-                              className="flex h-8 w-8 items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                              className="flex h-11 w-11 items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                             >
                               <Plus className="h-3.5 w-3.5" />
                             </button>
                           </div>
 
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1">
                             <span className="min-w-[4.75rem] text-right font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
                               {formatZar(calc.cost)}
                             </span>
@@ -607,7 +617,7 @@ export function OrderView({
                               type="button"
                               onClick={() => onRemoveOrderItem(item.id)}
                               aria-label={`Remove ${item.name}`}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:text-red-600 dark:hover:text-red-400"
+                              className="flex h-11 w-11 items-center justify-center rounded-xl text-zinc-400 hover:text-red-600 dark:hover:text-red-400"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -713,20 +723,24 @@ export function OrderView({
         </>
       )}
 
-      <OrderPdfModal
-        open={pdfModalOpen}
-        onClose={() => setPdfModalOpen(false)}
-        order={order}
-        byId={byId}
-        checkedIds={checkedIds}
-        customItems={customItems}
-        budget={budget}
-        ownedCards={ownedCards}
-        catalogueUpdated={catalogueUpdated}
-        sortByAisle={sortByAisle}
-        showUnitPrices={unitPricesEnabled}
-        onNotify={onNotify}
-      />
+      {pdfModalOpen && (
+        <Suspense fallback={null}>
+          <OrderPdfModal
+            open={pdfModalOpen}
+            onClose={() => setPdfModalOpen(false)}
+            order={order}
+            byId={byId}
+            checkedIds={checkedIds}
+            customItems={customItems}
+            budget={budget}
+            ownedCards={ownedCards}
+            catalogueUpdated={catalogueUpdated}
+            sortByAisle={sortByAisle}
+            showUnitPrices={unitPricesEnabled}
+            onNotify={onNotify}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

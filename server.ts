@@ -13,6 +13,7 @@ import {
 } from './src/lib/imageMatching';
 import {
   buildLocalIndexLookup,
+  extractHashFromLocalValue,
   mapUrlToLocalIndexAsset,
   type LocalIndexLookup,
 } from './src/lib/imageIndexes';
@@ -290,6 +291,39 @@ async function ensureHotlinkCacheLoaded() {
   if (hotlinkCacheLoaded) return;
   hotlinkCacheLoaded = true;
   const manifestExpiresAt = Date.now() + HOTLINK_MANIFEST_TTL_MS;
+  const availableImgUrls = new Set<string>();
+  const wooliesHashes = new Set<string>();
+  const checkersHashes = new Set<string>();
+
+  try {
+    const [woolDir, checkersDir] = await Promise.all([
+      fs.readdir(path.join(__dirname, 'public', 'img', 'woolies')).catch(() => []),
+      fs.readdir(path.join(__dirname, 'public', 'img', 'checkers')).catch(() => []),
+    ]);
+    for (const file of woolDir) {
+      const lower = file.toLowerCase();
+      availableImgUrls.add(`/img/woolies/${lower}`);
+      const hash = extractHashFromLocalValue(lower);
+      if (hash) wooliesHashes.add(hash);
+    }
+    for (const file of checkersDir) {
+      const lower = file.toLowerCase();
+      availableImgUrls.add(`/img/checkers/${lower}`);
+      const hash = extractHashFromLocalValue(lower);
+      if (hash) checkersHashes.add(hash);
+    }
+  } catch {
+    // Optional local img directories
+  }
+
+  const isUsableResolvedUrl = (url: string | null | undefined): url is string => {
+    if (!url || typeof url !== 'string') return false;
+    if (url.startsWith('/img/')) {
+      return availableImgUrls.has(url.toLowerCase());
+    }
+    return /^https:\/\//i.test(url);
+  };
+
   try {
     const [woolRaw, checkersRaw] = await Promise.all([
       fs
@@ -307,7 +341,8 @@ async function ensureHotlinkCacheLoaded() {
     ]);
     localIndexLookup = buildLocalIndexLookup(
       JSON.parse(woolRaw) as Record<string, string>,
-      JSON.parse(checkersRaw) as Record<string, string>
+      JSON.parse(checkersRaw) as Record<string, string>,
+      {woolies: wooliesHashes, checkers: checkersHashes}
     );
   } catch {
     // Optional local asset indexes
@@ -325,6 +360,7 @@ async function ensureHotlinkCacheLoaded() {
       for (const [bk, url] of Object.entries(manifest.brand)) {
         if (typeof url === 'string' && /^(?:https:\/\/|\/img\/)/i.test(url)) {
           const normalized = mapUrlToLocalIndexAsset(url, localIndexLookup) || url;
+          if (!isUsableResolvedUrl(normalized)) continue;
           BRAND_HOTLINK_CACHE.set(bk, {url: normalized, expiresAt: manifestExpiresAt});
         }
       }
@@ -333,6 +369,7 @@ async function ensureHotlinkCacheLoaded() {
       for (const [k, url] of Object.entries(manifest.exact)) {
         if (typeof url === 'string' && /^(?:https:\/\/|\/img\/)/i.test(url)) {
           const normalized = mapUrlToLocalIndexAsset(url, localIndexLookup) || url;
+          if (!isUsableResolvedUrl(normalized)) continue;
           HOTLINK_CACHE.set(k, {url: normalized, expiresAt: manifestExpiresAt});
         }
       }
@@ -344,12 +381,17 @@ async function ensureHotlinkCacheLoaded() {
     const raw = await fs.readFile(HOTLINK_CACHE_DISK_PATH, 'utf8');
     const parsed = JSON.parse(raw) as Record<string, CachedHotlinkEntry>;
     const now = Date.now();
+    let prunedStaleDiskEntry = false;
     for (const [k, v] of Object.entries(parsed)) {
       if (v && typeof v.expiresAt === 'number' && v.expiresAt > now) {
         if (HOTLINK_CACHE.has(k) && !v.url) continue;
         const normalizedUrl = v.url
           ? mapUrlToLocalIndexAsset(v.url, localIndexLookup) || v.url
           : null;
+        if (normalizedUrl && !isUsableResolvedUrl(normalizedUrl)) {
+          prunedStaleDiskEntry = true;
+          continue;
+        }
         HOTLINK_CACHE.set(k, {url: normalizedUrl, expiresAt: v.expiresAt});
         const colonIdx = k.indexOf(':');
         if (normalizedUrl && colonIdx > -1) {
@@ -365,6 +407,9 @@ async function ensureHotlinkCacheLoaded() {
           }
         }
       }
+    }
+    if (prunedStaleDiskEntry) {
+      scheduleHotlinkDiskFlush();
     }
   } catch {
     // Cache file may not exist yet

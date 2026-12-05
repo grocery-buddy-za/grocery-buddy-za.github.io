@@ -215,7 +215,7 @@ export function ItemTile({
       }
       className={`relative overflow-hidden shrink-0 inline-flex items-center justify-center ${
         showPhoto && imgLoaded
-          ? 'bg-white'
+          ? 'bg-white dark:bg-zinc-100 ring-1 ring-black/5 dark:ring-white/10'
           : 'bg-[var(--tile-bg)] dark:bg-[var(--tile-dark-bg)]'
       } transition-transform duration-150 motion-reduce:transition-none ${SIZE_MAP[size]} ${className}`}
     >

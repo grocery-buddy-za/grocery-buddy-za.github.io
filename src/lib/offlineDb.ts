@@ -182,11 +182,11 @@ export const DEFAULT_APP_STATE: PersistedAppState = {
 
 export const SEED_CATALOGUE: RawCataloguePayload = {
   v: 2,
-  updated: '2026-12-01',
+  updated: '2026-12-05',
   shops: {
     checkers: {
-      validFrom: '2026-11-20',
-      validUntil: '2026-11-30',
+      validFrom: '2026-11-30',
+      validUntil: '2026-12-13',
       items: [
         ['Albany White Bread 700g', 18.99],
         ['Parmalat Everfresh Long Life Milk 6 x 1L', 99.99],
@@ -219,7 +219,7 @@ export const SEED_CATALOGUE: RawCataloguePayload = {
     },
     woolworths: {
       validFrom: '2026-11-23',
-      validUntil: '2026-11-29',
+      validUntil: '2026-12-06',
       items: [
         ['Woolworths Full Cream Milk 2L', 35.99],
         ['Woolworths Free Range Large Eggs 18-Pack', 69.99],

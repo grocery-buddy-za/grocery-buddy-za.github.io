@@ -11,13 +11,13 @@ import {
   ScanBarcode,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Store,
   X,
 } from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {
   CATEGORIES,
-  COMING_SOON_SHOPS,
   SHOPS,
 } from '../data/categories';
 import {CATEGORY_FALLBACK_TILES} from '../data/tileFallbacks';
@@ -54,6 +54,7 @@ import type {
 import {ItemTile} from './ItemTile';
 import {LazyImage} from './LazyImage';
 import {ShopLogo} from './ShopLogo';
+import {SpecialsGridSkeleton} from './ViewSkeleton';
 
 export interface StoreCatalogueCard {
   storeKey?: ShopKey;
@@ -299,6 +300,8 @@ interface SpecialsViewProps {
   language: LanguageCode;
   catalogue: IndexedProduct[];
   catalogueMeta: CatalogueMeta | null;
+  catalogueStatus?: 'loading' | 'ready' | 'error';
+  onRetryLoad?: () => void;
   order: Record<string, number>;
   ownedCards?: LoyaltyCardKey[];
   watchedItems: WatchedItem[];
@@ -383,6 +386,8 @@ export function SpecialsView({
   language,
   catalogue,
   catalogueMeta,
+  catalogueStatus = 'ready',
+  onRetryLoad,
   order,
   ownedCards = ALL_LOYALTY_CARDS,
   watchedItems,
@@ -418,6 +423,7 @@ export function SpecialsView({
   const [sortBy, setSortBy] = useState<SortOption>(initialFilters.sortBy);
   const [combosOnly, setCombosOnly] = useState(initialFilters.combosOnly);
   const [visibleLimit, setVisibleLimit] = useState(initialFilters.visibleLimit);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [confirmed18Plus, setConfirmed18Plus] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [liveByStore, setLiveByStore] = useState<
@@ -431,6 +437,9 @@ export function SpecialsView({
   const resultsRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const filterDidMountRef = useRef(false);
+
+  const activeFilterCount =
+    (sortBy !== 'p-asc' ? 1 : 0) + (combosOnly ? 1 : 0) + (!unitPricesEnabled ? 1 : 0);
 
   useEffect(() => {
     try {
@@ -533,24 +542,38 @@ export function SpecialsView({
         const liveCat = baseCat.storeKey
           ? liveByStore[baseCat.storeKey]
           : undefined;
+        const shopMeta = baseCat.storeKey
+          ? catalogueMeta?.shops[baseCat.storeKey]
+          : undefined;
+        const freshLabel = shopMeta?.validUntil
+          ? getShopFreshness(shopMeta).label
+          : baseCat.validLabel;
+        const expiresOn = shopMeta?.validUntil || liveCat?.expiresOn || baseCat.expiresOn;
+
         if (
           liveCat?.image &&
           !failedCoverUrls[liveCat.image] &&
-          isCatalogueCoverActive(liveCat, now)
+          isCatalogueCoverActive({...liveCat, expiresOn}, now)
         ) {
           const resolvedSrc = proxiedCoverUrls[liveCat.image] || liveCat.image;
           return {
             ...baseCat,
             ...liveCat,
+            expiresOn,
+            validLabel: shopMeta?.validUntil ? freshLabel : liveCat.validLabel,
             image: resolvedSrc,
             store: baseCat.store,
             url: baseCat.url,
             color: baseCat.color,
           };
         }
-        return baseCat;
+        return {
+          ...baseCat,
+          expiresOn,
+          validLabel: freshLabel,
+        };
       }),
-    [liveByStore, failedCoverUrls, proxiedCoverUrls, now]
+    [liveByStore, failedCoverUrls, proxiedCoverUrls, now, catalogueMeta]
   );
 
   const activeSeasonalRows = useMemo(() => getActiveRows(now), [now]);
@@ -793,15 +816,15 @@ export function SpecialsView({
 
   return (
     <div className="space-y-6 min-w-0 max-w-full">
-      {/* Search & Store Filter Bar */}
-      <section className="rounded-2xl bg-white dark:bg-zinc-900 p-3.5 sm:p-4 shadow-[0_2px_10px_rgba(15,23,42,0.04)] dark:shadow-none">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      {/* Sticky Compact Search & Store Bar */}
+      <section className="sticky top-[56px] sm:top-[64px] z-20 rounded-2xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md p-2.5 sm:p-3.5 shadow-[0_2px_12px_rgba(15,23,42,0.06)] dark:shadow-none border border-zinc-200/70 dark:border-zinc-800/80 space-y-2">
+        <div className="flex items-center gap-2">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               jumpToSearchResults();
             }}
-            className="flex flex-1 items-center gap-1.5 rounded-full bg-zinc-100/90 dark:bg-zinc-950 p-1 pl-3.5 focus-within:ring-2 focus-within:ring-orange-600 focus-within:bg-white dark:focus-within:bg-zinc-900"
+            className="flex flex-1 min-w-0 items-center gap-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 min-h-[48px] focus-within:ring-2 focus-within:ring-orange-600 focus-within:bg-white dark:focus-within:bg-zinc-900"
           >
             <Search
               className="pointer-events-none h-4 w-4 shrink-0 text-zinc-400"
@@ -815,7 +838,7 @@ export function SpecialsView({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t(language, 'specials_search_placeholder')}
               aria-label="Search store specials"
-              className="min-h-[38px] min-w-0 flex-1 bg-transparent px-1.5 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none"
+              className="min-h-[44px] min-w-0 flex-1 bg-transparent px-1.5 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none"
             />
             {searchQuery.length > 0 && (
               <button
@@ -825,25 +848,81 @@ export function SpecialsView({
                   searchInputRef.current?.focus();
                 }}
                 aria-label="Clear search"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
-            <button
-              type="submit"
-              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-orange-600 px-3.5 sm:px-4 text-xs font-semibold text-white hover:bg-orange-700 active:scale-[0.98] transition-colors whitespace-nowrap"
-            >
-              <span>Search</span>
-            </button>
           </form>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {onOpenBarcodeScanner && (
+            <button
+              type="button"
+              onClick={onOpenBarcodeScanner}
+              aria-label="Scan barcode for 5-store price check"
+              className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/65 transition-colors whitespace-nowrap"
+            >
+              <ScanBarcode className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Scan</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+            aria-label="Toggle sort and filters"
+            className={`inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+              filtersOpen || activeFilterCount > 0
+                ? 'bg-orange-600 text-white'
+                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700'
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Filters</span>
+            {activeFilterCount > 0 && (
+              <span className="font-mono tabular-nums">({activeFilterCount})</span>
+            )}
+          </button>
+        </div>
+
+        {/* Slim single-row store selector */}
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+          <button
+            type="button"
+            onClick={() => setSelectedShop('all')}
+            className={`min-h-[40px] shrink-0 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+              selectedShop === 'all'
+                ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+            }`}
+          >
+            {t(language, 'all_stores')}
+          </button>
+          {SHOPS.map((shop) => (
+            <button
+              key={shop.key}
+              type="button"
+              onClick={() => setSelectedShop(shop.key)}
+              className={`min-h-[40px] shrink-0 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                selectedShop === shop.key
+                  ? 'bg-orange-600 text-white shadow-2xs'
+                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+              }`}
+            >
+              {shop.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Collapsible secondary filters */}
+        {filtersOpen && (
+          <div className="gb-fade-slide-in pt-2 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center gap-2">
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
               aria-label="Sort specials"
-              className="min-h-[44px] w-full sm:w-auto sm:min-w-[175px] shrink-0 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:ring-2 focus:ring-orange-600 focus:outline-none"
+              className="min-h-[44px] flex-1 sm:flex-initial sm:min-w-[180px] rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:ring-2 focus:ring-orange-600 focus:outline-none"
             >
               <option value="p-asc">Price: Low to High</option>
               <option value="p-desc">Price: High to Low</option>
@@ -881,71 +960,11 @@ export function SpecialsView({
               {t(language, 'combos_only')}
             </button>
 
-            {onOpenBarcodeScanner && (
-              <button
-                type="button"
-                onClick={onOpenBarcodeScanner}
-                aria-label="Scan barcode for 5-store price check"
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3.5 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/65 transition-colors whitespace-nowrap"
-              >
-                <ScanBarcode className="h-4 w-4" aria-hidden="true" />
-                <span>Scan</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Store filter + Coming soon shops */}
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setSelectedShop('all')}
-            className={`min-h-[36px] rounded-full px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-              selectedShop === 'all'
-                ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
-                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
-            }`}
-          >
-            {t(language, 'all_stores')}
-          </button>
-          {SHOPS.map((shop) => (
-            <button
-              key={shop.key}
-              type="button"
-              onClick={() => setSelectedShop(shop.key)}
-              className={`min-h-[36px] rounded-full px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                selectedShop === shop.key
-                  ? 'bg-orange-600 text-white shadow-2xs'
-                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
-              }`}
-            >
-              {shop.label}
-              {shop.limitedSelection && (
-                <span
-                  className={`ml-1 text-[10px] font-medium ${
-                    selectedShop === shop.key
-                      ? 'text-orange-100'
-                      : 'text-amber-700 dark:text-amber-400'
-                  }`}
-                >
-                  (Limited)
-                </span>
-              )}
-            </button>
-          ))}
-          {COMING_SOON_SHOPS.map((cs) => (
-            <span
-              key={cs.key}
-              title={`${cs.label} specials integration is coming soon`}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-zinc-100/70 dark:bg-zinc-800/60 px-3 text-xs text-zinc-500 dark:text-zinc-400 whitespace-nowrap"
-            >
-              <span>{cs.label}</span>
-              <span className="text-[11px] font-semibold text-orange-700 dark:text-orange-300">
-                · {t(language, 'coming_soon')}
-              </span>
+            <span className="w-full sm:w-auto sm:ml-auto text-[11px] text-zinc-500 dark:text-zinc-400">
+              More stores coming soon: Spar · Boxer
             </span>
-          ))}
-        </div>
+          </div>
+        )}
       </section>
 
       {/* Shop the aisle — 2-row squircle grid on mobile matching retail app look */}
@@ -1177,6 +1196,7 @@ export function SpecialsView({
                   >
                     {activeOffer && (
                       <ItemTile
+                        key={activeOffer.id}
                         name={activeOffer.name}
                         category={activeOffer.category}
                         store={activeOffer.store}
@@ -1411,24 +1431,44 @@ export function SpecialsView({
       </div>
 
       {/* Product Grid */}
-      {filteredProducts.length === 0 ? (
+      {catalogueStatus === 'loading' && catalogue.length <= 30 ? (
+        <SpecialsGridSkeleton />
+      ) : catalogueStatus === 'error' && catalogue.length === 0 ? (
+        <div className="rounded-2xl bg-white dark:bg-zinc-900 p-8 text-center shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none space-y-3">
+          <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+            Ag no — we couldn&apos;t load this week&apos;s specials right now
+          </p>
+          <p className="mx-auto max-w-md text-xs text-zinc-500 dark:text-zinc-400">
+            Check your connection or tap below to try fetching the latest prices again.
+          </p>
+          {onRetryLoad && (
+            <button
+              type="button"
+              onClick={onRetryLoad}
+              className="min-h-[48px] rounded-xl bg-orange-600 px-5 text-xs sm:text-sm font-semibold text-white hover:bg-orange-700 transition-colors"
+            >
+              Try again
+            </button>
+          )}
+        </div>
+      ) : filteredProducts.length === 0 ? (
         <div className="rounded-2xl bg-white dark:bg-zinc-900 p-8 text-center shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
           <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
             {searchQuery.trim()
-              ? `No specials available for “${searchQuery.trim()}”`
+              ? `No specials available for “${searchQuery.trim()}” right now`
               : 'No matching specials found'}
           </p>
           <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
             {selectedShop !== 'all'
-              ? 'Not listed in this store right now. Try searching across all stores or clearing filters.'
-              : 'Try a shorter item name, clear your search, or switch to another aisle.'}
+              ? 'Not listed at this store right now. Check all stores or reset filters.'
+              : 'Try a shorter item name like milk, bread or eggs, or pick another aisle.'}
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             {selectedShop !== 'all' && (
               <button
                 type="button"
                 onClick={() => setSelectedShop('all')}
-                className="min-h-[44px] rounded-xl bg-orange-600 px-4 py-2 text-xs font-semibold text-white hover:bg-orange-700"
+                className="min-h-[48px] rounded-xl bg-orange-600 px-5 py-2 text-xs font-semibold text-white hover:bg-orange-700"
               >
                 Check all stores
               </button>
@@ -1442,7 +1482,7 @@ export function SpecialsView({
                 setSelectedShop('all');
                 setCombosOnly(false);
               }}
-              className="min-h-[44px] rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 py-2 text-xs font-semibold text-white dark:text-zinc-900"
+              className="min-h-[48px] rounded-xl bg-zinc-900 dark:bg-zinc-100 px-5 py-2 text-xs font-semibold text-white dark:text-zinc-900"
             >
               Reset filters
             </button>
@@ -1487,10 +1527,20 @@ export function SpecialsView({
                     />
                     <div className="mt-2.5 flex items-center justify-between gap-1.5">
                       <ShopLogo store={item.store} size="sm" />
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        aria-label={`Open ${item.name} at retailer`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
                     </div>
 
                     {/* Prominent tabular price + optional unit price alongside */}
-                    <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                    <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                       <span className="font-mono text-lg sm:text-xl font-extrabold text-zinc-900 dark:text-zinc-100 tabular-nums shrink-0">
                         {formatZar(getEffectivePrice(item, ownedCards))}
                       </span>
@@ -1508,7 +1558,7 @@ export function SpecialsView({
                       )}
                     </div>
 
-                    {/* Multi-buy / Combo promo strip matching screenshot */}
+                    {/* Multi-buy / Combo promo strip */}
                     {item.multiBuy ? (
                       <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[#EEF5FC] dark:bg-sky-950/50 px-2 py-0.5 text-[11px] font-semibold italic text-[#005AA9] dark:text-sky-300 tabular-nums">
                         <span className="truncate">
@@ -1543,11 +1593,11 @@ export function SpecialsView({
                   </button>
                 </div>
 
-                <div className="mt-2.5 flex items-center gap-1 sm:gap-1.5 pt-1.5">
+                <div className="mt-2.5 flex items-center gap-1.5 pt-1">
                   <button
                     type="button"
                     onClick={() => onToggleOrder(item.id)}
-                    className={`flex min-h-[38px] sm:min-h-[40px] min-w-0 flex-1 items-center justify-center gap-1 rounded-xl px-1.5 sm:px-2 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
+                    className={`flex min-h-[48px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold whitespace-nowrap transition-colors ${
                       inOrder
                         ? 'bg-emerald-700 text-white hover:bg-emerald-800'
                         : 'bg-orange-600 text-white hover:bg-orange-700'
@@ -1574,7 +1624,7 @@ export function SpecialsView({
                         : `Watch ${item.name} for specials`
                     }
                     title={watched ? 'Watching price' : 'Watch for specials'}
-                    className={`flex min-h-[38px] sm:min-h-[40px] w-8 sm:w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-colors ${
                       watched
                         ? 'bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300'
                         : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
@@ -1586,15 +1636,6 @@ export function SpecialsView({
                       <Bell className="h-4 w-4" />
                     )}
                   </button>
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Open ${item.name} at retailer`}
-                    className="flex min-h-[38px] sm:min-h-[40px] w-8 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                  </a>
                 </div>
               </article>
             );

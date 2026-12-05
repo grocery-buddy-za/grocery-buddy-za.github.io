@@ -16,20 +16,13 @@ export default defineConfig(() => {
           'favicon.ico',
           'favicon.svg',
           'icon-48.png',
+          'icon-192.png',
           'apple-touch-icon.png',
-          'og-preview.png',
           'store-checkers.png',
           'store-pnp.png',
           'store-shoprite.png',
           'store-woolworths.svg',
-          'catalogue-pnp.jpg',
-          'catalogue-shoprite.webp',
-          'catalogue-checkers.webp',
-          'catalogue-woolworths.jpg',
-          'catalogue-makro.jpg',
           'store-makro.svg',
-          'catalogue-index.json',
-          'product-images.json',
           'privacy.html',
           'delete-account.html',
         ],
@@ -104,8 +97,15 @@ export default defineConfig(() => {
           skipWaiting: true,
           clientsClaim: true,
           cleanupOutdatedCaches: true,
-          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: [
+            '**/og-preview.png',
+            '**/icon-512.png',
+            '**/icon-maskable-512.png',
+            'assets/aistudio/**',
+            'img/**',
+          ],
           navigateFallbackDenylist: [
             /^\/api\//,
             /^\/__\//,
@@ -136,6 +136,34 @@ export default defineConfig(() => {
                 cacheName: 'product-images-manifest-cache',
                 expiration: {
                   maxEntries: 4,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/img\/.+\.(?:webp|jpg|jpeg|png|svg)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'local-product-images-cache',
+                expiration: {
+                  maxEntries: 600,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/catalogue-(?:pnp|shoprite|checkers|woolworths|makro)\.(?:webp|jpg)$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'store-flyer-covers-cache',
+                expiration: {
+                  maxEntries: 10,
                   maxAgeSeconds: 60 * 60 * 24 * 7,
                 },
                 cacheableResponse: {
@@ -261,7 +289,6 @@ export default defineConfig(() => {
             if (
               id.includes('node_modules/react') ||
               id.includes('node_modules/react-dom') ||
-              id.includes('node_modules/motion') ||
               id.includes('node_modules/lucide-react')
             ) {
               return 'vendor';

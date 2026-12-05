@@ -246,7 +246,7 @@ export const FOOD_TILES: TileDefinition[] = [
     label: 'Boerewors & Sausages',
     category: 'meat',
     palette: TILE_PALETTES.rose,
-    keywords: [/\b(boerewors|wors|sausage|russian|vienna|frankfurter)\b/i],
+    keywords: [/\b([a-z]*wors|sausage|russian|vienna|frankfurter)\b/i],
     examples: ['Championship Boerewors 1kg', 'Pork Viennas'],
     renderArt: () => (
       <g>

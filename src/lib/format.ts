@@ -68,10 +68,10 @@ export function getShopFreshness(meta?: ShopMeta): {
   const expiringSoon = daysLeft !== null && daysLeft >= 0 && daysLeft <= 2;
   const formattedUntil = formatShortDate(meta.validUntil);
   let label = ended
-    ? `Ended ${formattedUntil}`
-    : `Valid until ${formattedUntil}`;
-  if (daysLeft === 0) label = `Ends today (${formattedUntil})`;
-  else if (daysLeft === 1) label = `Ends tomorrow (${formattedUntil})`;
+    ? `Prices ended ${formattedUntil}`
+    : `Prices valid until ${formattedUntil}`;
+  if (daysLeft === 0) label = `Prices valid until today (${formattedUntil})`;
+  else if (daysLeft === 1) label = `Prices valid until tomorrow (${formattedUntil})`;
   return {
     label,
     ended,

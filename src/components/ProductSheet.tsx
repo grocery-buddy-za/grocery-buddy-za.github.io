@@ -10,7 +10,6 @@ import {
   TrendingDown,
   X,
 } from 'lucide-react';
-import {motion} from 'motion/react';
 import {
   useEffect,
   useLayoutEffect,
@@ -162,14 +161,10 @@ export function ProductSheet({
       aria-modal="true"
       aria-labelledby="product-sheet-title"
     >
-      <motion.div
+      <div
         ref={sheetScrollRef}
-        initial={{opacity: 0, y: 20}}
-        animate={{opacity: 1, y: 0}}
-        exit={{opacity: 0, y: 20}}
-        transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-xl overflow-y-auto overscroll-contain touch-pan-y rounded-t-2xl sm:rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-2xl"
+        className="gb-fade-slide-in max-h-[90vh] w-full max-w-xl overflow-y-auto overscroll-contain touch-pan-y rounded-t-2xl sm:rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-2xl"
       >
         {navHistory.length > 0 && (
           <div className="mb-2.5">
@@ -185,7 +180,7 @@ export function ProductSheet({
                 }
                 onSelectProduct(prev.id);
               }}
-              className="inline-flex min-h-[36px] max-w-full items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
+              className="inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors duration-150"
             >
               <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">
@@ -195,14 +190,9 @@ export function ProductSheet({
           </div>
         )}
 
-        <motion.div
-          key={product.id}
-          initial={{opacity: 0.45, y: 8}}
-          animate={{opacity: 1, y: 0}}
-          transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
-        >
+        <div key={product.id} className="gb-fade-slide-in">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
             <ShopLogo store={product.store} size="sm" />
             <span aria-hidden="true">·</span>
             <span className={`font-semibold ${loyalty.textClass}`}>
@@ -225,7 +215,7 @@ export function ProductSheet({
             type="button"
             onClick={onClose}
             aria-label="Close product details"
-            className="flex min-h-[44px] min-w-[44px] -mr-2 -mt-2 items-center justify-center rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            className="flex min-h-[48px] min-w-[48px] -mr-2 -mt-2 items-center justify-center rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors duration-150"
           >
             <X className="h-5 w-5" />
           </button>
@@ -393,10 +383,10 @@ export function ProductSheet({
           <button
             type="button"
             onClick={() => onToggleOrder(product.id)}
-            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors duration-150 whitespace-nowrap ${
               inOrder
                 ? 'bg-emerald-700 text-white hover:bg-emerald-800'
-                : 'bg-orange-700 text-white hover:bg-orange-800'
+                : 'bg-orange-600 text-white hover:bg-orange-700'
             }`}
           >
             {inOrder ? (
@@ -415,20 +405,20 @@ export function ProductSheet({
           <button
             type="button"
             onClick={() => onAddToPantry(product)}
-            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors duration-150 whitespace-nowrap ${
               inPantry
                 ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-800 dark:text-emerald-300'
                 : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
             }`}
           >
             <PackagePlus className="h-4 w-4" aria-hidden="true" />
-            <span>{inPantry ? 'In Pantry' : 'In Pantry'}</span>
+            <span>{inPantry ? 'Saved in Pantry' : 'Save to Pantry'}</span>
           </button>
 
           <button
             type="button"
             onClick={() => onToggleWatch(product)}
-            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors duration-150 whitespace-nowrap ${
               isWatched
                 ? 'bg-orange-50 dark:bg-orange-950/45 text-orange-800 dark:text-orange-300'
                 : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
@@ -446,7 +436,7 @@ export function ProductSheet({
             href={product.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
+            className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors duration-150 whitespace-nowrap"
           >
             <span>{shopInfo.label}</span>
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -511,8 +501,8 @@ export function ProductSheet({
             </div>
           </div>
         )}
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
     </div>
   );
 }

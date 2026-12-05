@@ -1,31 +1,19 @@
-import {ChefHat, ListChecks, ShoppingCart, Tag, X} from 'lucide-react';
-import {useEffect} from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Search,
+  ShoppingBasket,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import {useEffect, useState} from 'react';
 
-/**
- * Bump this version string whenever you update the welcome message
- * and want returning users to see the pop-up once more.
- */
-export const WELCOME_MESSAGE_VERSION = '2026-11-29-v1';
-export const WELCOME_STORAGE_KEY = 'gb_za_welcome_version';
-
-export function hasSeenCurrentWelcome(): boolean {
-  try {
-    return (
-      window.localStorage.getItem(WELCOME_STORAGE_KEY) ===
-      WELCOME_MESSAGE_VERSION
-    );
-  } catch {
-    return false;
-  }
-}
-
-export function markWelcomeSeen(): void {
-  try {
-    window.localStorage.setItem(WELCOME_STORAGE_KEY, WELCOME_MESSAGE_VERSION);
-  } catch {
-    // ignore storage errors in private browsing or restricted contexts
-  }
-}
+export {
+  hasSeenCurrentWelcome,
+  markWelcomeSeen,
+  WELCOME_MESSAGE_VERSION,
+  WELCOME_STORAGE_KEY,
+} from '../lib/welcomeState';
 
 interface WelcomeModalProps {
   open: boolean;
@@ -33,24 +21,39 @@ interface WelcomeModalProps {
   onStartBuddy: () => void;
 }
 
-const OTHER_FEATURES = [
+const ONBOARDING_STEPS = [
   {
-    icon: ChefHat,
-    title: 'Pantry & Meal Buddy',
+    icon: Search,
+    eyebrow: 'Step 1 of 3 · Instant compare',
+    title: 'Compare prices across 5 SA stores in seconds',
     description:
-      'Keep track of what is already in your fridge, freezer, or cupboard, scan barcodes, and build meal plans around stock you own.',
+      'Stop paging through three weekly catalogues. Type one item or scan a barcode to see Checkers, Pick n Pay, Shoprite, Woolworths, and Makro side by side — with the cheapest store highlighted immediately.',
+    highlights: [
+      'Spots the cheapest store per item at a glance',
+      'Applies your Xtra Savings, Smart Shopper, WRewards & mCard prices',
+    ],
   },
   {
-    icon: Tag,
-    title: 'Specials & Aisles',
+    icon: ShoppingBasket,
+    eyebrow: 'Step 2 of 3 · Smart basket',
+    title: 'Find the cheapest store for your whole basket',
     description:
-      'Browse live weekly deals across supermarkets, filter by specific aisles, and watch items so you know when prices drop.',
+      'Build or speak your weekly grocery list and watch your running total update live. Grocery Buddy ZA tells you whether one shop beats splitting across stores after petrol.',
+    highlights: [
+      'Shows your running total and one-stop basket winner',
+      'Trim or swap pack sizes in one tap if a list runs over budget',
+    ],
   },
   {
-    icon: ShoppingCart,
-    title: 'My Order & Sync',
+    icon: WifiOff,
+    eyebrow: 'Step 3 of 3 · Built for SA data',
+    title: 'Honest expiry dates, even offline',
     description:
-      'Shop your finalised trolley sorted by store and aisle, log monthly savings, and sync lists via Google Sign-In or Family codes.',
+      'Every special displays when prices are valid until so there are no surprises at the till. Your last-loaded specials and shopping list stay cached on your phone — and sync across devices when you want.',
+    highlights: [
+      'Works offline on the specials you already loaded',
+      'Install to your Home Screen for app-like access on slow data',
+    ],
   },
 ] as const;
 
@@ -59,8 +62,11 @@ export function WelcomeModal({
   onClose,
   onStartBuddy,
 }: WelcomeModalProps) {
+  const [stepIndex, setStepIndex] = useState(0);
+
   useEffect(() => {
     if (!open) return;
+    setStepIndex(0);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -71,6 +77,10 @@ export function WelcomeModal({
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const current = ONBOARDING_STEPS[stepIndex] ?? ONBOARDING_STEPS[0];
+  const Icon = current.icon;
+  const isLastStep = stepIndex === ONBOARDING_STEPS.length - 1;
 
   return (
     <div
@@ -83,7 +93,7 @@ export function WelcomeModal({
         aria-modal="true"
         aria-labelledby="welcome-modal-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-xl max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden"
+        className="gb-fade-slide-in w-full sm:max-w-lg max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shadow-2xl overflow-hidden"
       >
         {/* Mobile grab handle */}
         <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0">
@@ -93,160 +103,149 @@ export function WelcomeModal({
           />
         </div>
 
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 px-5 pt-3 sm:pt-5 pb-4 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
+        {/* Header with persistent Skip + Close */}
+        <div className="flex items-center justify-between gap-3 px-5 pt-3 sm:pt-5 pb-3 border-b border-zinc-100 dark:border-zinc-800 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <img
               src="/favicon.svg"
               alt="Grocery Buddy ZA"
-              className="h-10 w-10 rounded-xl shrink-0 shadow-xs"
+              className="h-9 w-9 rounded-xl shrink-0 shadow-xs"
             />
+            <span className="truncate font-display text-sm font-bold text-zinc-900 dark:text-zinc-100">
+              Grocery Buddy ZA
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[48px] rounded-xl px-3.5 text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            >
+              Skip
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close onboarding guide"
+              className="flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* Active Step Content */}
+        <div
+          key={stepIndex}
+          className="gb-fade-slide-in flex-1 overflow-y-auto px-5 py-6 sm:px-7 sm:py-7 space-y-5"
+        >
+          <div className="flex items-center gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-600 text-white shadow-xs">
+              <Icon className="h-5 w-5" aria-hidden="true" />
+            </span>
             <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-wider text-orange-700 dark:text-orange-300">
+                {current.eyebrow}
+              </p>
               <h2
                 id="welcome-modal-title"
-                className="text-lg sm:text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100"
+                className="mt-0.5 font-display text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-white leading-snug"
               >
-                Welcome to Grocery Buddy ZA
+                {current.title}
               </h2>
-              <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
-                Welcome to this app — plan your list and beat rising prices.
-              </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close welcome guide"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        {/* Single-Page Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 sm:py-5 space-y-5">
-          {/* Primary Focus: List Buddy & Budget List */}
-          <section
-            aria-labelledby="welcome-buddy-heading"
-            className="rounded-2xl bg-orange-50/85 dark:bg-orange-950/30 p-4 sm:p-5 space-y-3"
-          >
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-700 text-white shadow-xs">
-                <ListChecks className="h-4.5 w-4.5" aria-hidden="true" />
-              </span>
-              <div>
-                <h3
-                  id="welcome-buddy-heading"
-                  className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100"
-                >
-                  Start with Compare — your budget list helper
-                </h3>
-                <p className="text-xs text-orange-800 dark:text-orange-300 font-medium">
-                  Main feature · Pick or type your list, see where it costs least
-                </p>
-              </div>
-            </div>
-
-            <p className="text-xs sm:text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
-              Pick a quick starter pack or add your own groceries.{' '}
-              <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
-                Compare
-              </strong>{' '}
-              instantly checks prices across Checkers, Pick n Pay, Shoprite,
-              Woolworths, and Makro so you know what to expect at the till before
-              leaving home.
-            </p>
-
-            <ul className="space-y-1.5 text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
-              <li className="flex items-start gap-2">
-                <span
-                  aria-hidden="true"
-                  className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-orange-700 dark:bg-orange-400"
-                />
-                <span>
-                  <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
-                    Loyalty cards &amp; travel cost:
-                  </strong>{' '}
-                  Applies Xtra Savings, Smart Shopper, WRewards, and Makro
-                  specials you hold, and factors in extra-stop transport cost.
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span
-                  aria-hidden="true"
-                  className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-orange-700 dark:bg-orange-400"
-                />
-                <span>
-                  <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
-                    One shop vs split basket:
-                  </strong>{' '}
-                  Shows whether buying everything at one cheapest store beats
-                  splitting across two shops.
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span
-                  aria-hidden="true"
-                  className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-orange-700 dark:bg-orange-400"
-                />
-                <span>
-                  <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
-                    Fit my budget:
-                  </strong>{' '}
-                  If your basket runs over your budget target, one tap trims or
-                  swaps to cheaper pack sizes to bring you back under limit.
-                </span>
-              </li>
-            </ul>
-          </section>
-
-          {/* Other Features */}
-          <section aria-labelledby="welcome-other-heading" className="space-y-2">
-            <h3
-              id="welcome-other-heading"
-              className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
-            >
-              Everything else in the app
-            </h3>
-            <div className="space-y-2 rounded-2xl bg-zinc-50/80 dark:bg-zinc-950/40 p-2">
-              {OTHER_FEATURES.map((feat) => {
-                const Icon = feat.icon;
-                return (
-                  <div
-                    key={feat.title}
-                    className="flex items-start gap-3 rounded-xl px-3 py-2.5"
-                  >
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                        {feat.title}
-                      </p>
-                      <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-                        {feat.description}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        </div>
-
-        {/* Footer CTA */}
-        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 px-5 py-3.5 bg-zinc-50 dark:bg-zinc-950/60 shrink-0">
-          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 text-center sm:text-left">
-            Shown once on your first visit unless updated later.
+          <p className="text-sm sm:text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-300">
+            {current.description}
           </p>
-          <button
-            type="button"
-            onClick={onStartBuddy}
-            className="min-h-[44px] w-full sm:w-auto rounded-xl bg-orange-700 hover:bg-orange-800 px-5 text-sm font-semibold text-white transition-colors whitespace-nowrap shadow-xs"
+
+          <ul className="space-y-2.5 rounded-2xl bg-zinc-50 dark:bg-zinc-950/60 p-4 border border-zinc-200/60 dark:border-zinc-800/80">
+            {current.highlights.map((item) => (
+              <li
+                key={item}
+                className="flex items-start gap-2.5 text-xs sm:text-sm text-zinc-700 dark:text-zinc-200 leading-relaxed"
+              >
+                <span
+                  aria-hidden="true"
+                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-orange-600 dark:bg-orange-400"
+                />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Footer Controls + Step Dots */}
+        <div className="flex flex-col gap-3 px-5 py-4 border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/60 shrink-0">
+          <div
+            className="flex items-center justify-center gap-2"
+            role="tablist"
+            aria-label="Onboarding steps"
           >
-            Start comparing prices
-          </button>
+            {ONBOARDING_STEPS.map((step, idx) => {
+              const active = idx === stepIndex;
+              return (
+                <button
+                  key={step.title}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-label={`Go to step ${idx + 1} of ${ONBOARDING_STEPS.length}`}
+                  onClick={() => setStepIndex(idx)}
+                  className="flex h-8 items-center justify-center px-1"
+                >
+                  <span
+                    className={`h-2 rounded-full transition-all duration-150 ${
+                      active
+                        ? 'w-7 bg-orange-600 dark:bg-orange-400'
+                        : 'w-2 bg-zinc-300 dark:bg-zinc-700'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between gap-2.5">
+            {stepIndex > 0 ? (
+              <button
+                type="button"
+                onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
+                className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 px-4 text-sm font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>Back</span>
+              </button>
+            ) : (
+              <span />
+            )}
+
+            {isLastStep ? (
+              <button
+                type="button"
+                onClick={onStartBuddy}
+                className="inline-flex min-h-[48px] flex-1 sm:flex-initial sm:min-w-[200px] items-center justify-center gap-2 rounded-xl bg-orange-600 hover:bg-orange-700 px-5 text-sm font-semibold text-white transition-colors whitespace-nowrap shadow-xs"
+              >
+                <span>Start comparing prices</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  setStepIndex((i) =>
+                    Math.min(ONBOARDING_STEPS.length - 1, i + 1)
+                  )
+                }
+                className="inline-flex min-h-[48px] flex-1 sm:flex-initial sm:min-w-[160px] items-center justify-center gap-2 rounded-xl bg-orange-600 hover:bg-orange-700 px-5 text-sm font-semibold text-white transition-colors whitespace-nowrap shadow-xs"
+              >
+                <span>Next</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

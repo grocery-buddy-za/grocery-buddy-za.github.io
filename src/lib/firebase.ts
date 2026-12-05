@@ -1,13 +1,9 @@
 import {initializeApp} from 'firebase/app';
 import {
   GoogleAuthProvider,
-  browserLocalPersistence,
   browserPopupRedirectResolver,
-  browserSessionPersistence,
   deleteUser,
   getAuth,
-  indexedDBLocalPersistence,
-  initializeAuth,
   onAuthStateChanged,
   reauthenticateWithPopup,
   signInWithPopup,
@@ -50,20 +46,11 @@ export const db =
   typeof window !== 'undefined'
     ? initializeFirestore(
         app,
-        {experimentalForceLongPolling: true},
+        {experimentalAutoDetectLongPolling: true},
         firebaseConfig.firestoreDatabaseId
       )
     : getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth =
-  typeof window !== 'undefined'
-    ? initializeAuth(app, {
-        persistence: [
-          indexedDBLocalPersistence,
-          browserLocalPersistence,
-          browserSessionPersistence,
-        ],
-      })
-    : getAuth(app);
+export const auth = getAuth(app);
 
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({prompt: 'select_account'});
@@ -161,17 +148,26 @@ export function handleFirestoreError(
 }
 
 export async function testConnection(): Promise<void> {
+  if (typeof window === 'undefined') return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return;
   }
+  await Promise.race([
+    auth.authStateReady().catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, 1500)),
+  ]);
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return;
+  }
+  const isOfflineOrUnavailable = (err: unknown): boolean =>
+    err instanceof Error &&
+    (err.message.includes('the client is offline') ||
+      err.message.includes('unavailable'));
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message.includes('the client is offline')
-    ) {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+    if (isOfflineOrUnavailable(error)) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         return;
       }

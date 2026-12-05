@@ -11,29 +11,68 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {BarcodeScannerModal} from './components/BarcodeScannerModal';
-import {BuddyView} from './components/BuddyView';
-import {ContentStudioPage} from './components/ContentStudioPage';
-import {FamilySyncModal} from './components/FamilySyncModal';
-import {FeedbackSection} from './components/FeedbackSection';
+import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {getUserInitial} from './components/GoogleSignIn';
-import {LegalModal, type LegalTab} from './components/LegalModal';
+import type {LegalTab} from './components/LegalModal';
 import {OfflineBanner} from './components/OfflineBanner';
-import {OrderView} from './components/OrderView';
-import {PantryMealBuddyView} from './components/PantryMealBuddyView';
-import {ProductSheet} from './components/ProductSheet';
-import {ProfileModal} from './components/ProfileModal';
-import {
-  type CatalogueLoadStatus,
-  SignInScreen,
-} from './components/SignInScreen';
-import {SignOutConfirmModal} from './components/SignOutConfirmModal';
-import {SpecialsView} from './components/SpecialsView';
-import {
-  markWelcomeSeen,
-  WelcomeModal,
-} from './components/WelcomeModal';
+import type {CatalogueLoadStatus} from './components/SignInScreen';
+import {ViewSkeleton} from './components/ViewSkeleton';
+import {markWelcomeSeen} from './lib/welcomeState';
+
+const BarcodeScannerModal = lazy(() =>
+  import('./components/BarcodeScannerModal').then((m) => ({
+    default: m.BarcodeScannerModal,
+  }))
+);
+const BuddyView = lazy(() =>
+  import('./components/BuddyView').then((m) => ({default: m.BuddyView}))
+);
+const ContentStudioPage = lazy(() =>
+  import('./components/ContentStudioPage').then((m) => ({
+    default: m.ContentStudioPage,
+  }))
+);
+const FamilySyncModal = lazy(() =>
+  import('./components/FamilySyncModal').then((m) => ({
+    default: m.FamilySyncModal,
+  }))
+);
+const FeedbackSection = lazy(() =>
+  import('./components/FeedbackSection').then((m) => ({
+    default: m.FeedbackSection,
+  }))
+);
+const LegalModal = lazy(() =>
+  import('./components/LegalModal').then((m) => ({default: m.LegalModal}))
+);
+const OrderView = lazy(() =>
+  import('./components/OrderView').then((m) => ({default: m.OrderView}))
+);
+const PantryMealBuddyView = lazy(() =>
+  import('./components/PantryMealBuddyView').then((m) => ({
+    default: m.PantryMealBuddyView,
+  }))
+);
+const ProductSheet = lazy(() =>
+  import('./components/ProductSheet').then((m) => ({default: m.ProductSheet}))
+);
+const ProfileModal = lazy(() =>
+  import('./components/ProfileModal').then((m) => ({default: m.ProfileModal}))
+);
+const SignInScreen = lazy(() =>
+  import('./components/SignInScreen').then((m) => ({default: m.SignInScreen}))
+);
+const SignOutConfirmModal = lazy(() =>
+  import('./components/SignOutConfirmModal').then((m) => ({
+    default: m.SignOutConfirmModal,
+  }))
+);
+const SpecialsView = lazy(() =>
+  import('./components/SpecialsView').then((m) => ({default: m.SpecialsView}))
+);
+const WelcomeModal = lazy(() =>
+  import('./components/WelcomeModal').then((m) => ({default: m.WelcomeModal}))
+);
 import {getApiJson} from './lib/api';
 import {
   auth,
@@ -799,15 +838,33 @@ export default function App() {
     }
   }, []);
 
-  // Boot fast from split index (/catalogue-index.json) + pre-warmed image manifest (/product-images.json)
+  // Boot fast from split index (/catalogue-index.json), then defer image manifest preload until idle
   useEffect(() => {
     let active = true;
-    void preloadProductImagesManifest();
-    void loadCatalogueData(() => active);
+    void loadCatalogueData(() => active).finally(() => {
+      if (!active || dataSaverImages) return;
+      const idleWin = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: {timeout: number}) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (typeof idleWin.requestIdleCallback === 'function') {
+        const idleId = idleWin.requestIdleCallback(
+          () => {
+            if (active) void preloadProductImagesManifest();
+          },
+          {timeout: 1500}
+        );
+        return () => idleWin.cancelIdleCallback?.(idleId);
+      }
+      const timer = window.setTimeout(() => {
+        if (active) void preloadProductImagesManifest();
+      }, 900);
+      return () => window.clearTimeout(timer);
+    });
     return () => {
       active = false;
     };
-  }, [loadCatalogueData]);
+  }, [loadCatalogueData, dataSaverImages]);
 
   // Persist locally + debounce Cloud Firestore account sync when signed in
   useEffect(() => {
@@ -1533,46 +1590,50 @@ export default function App() {
 
   if (isContentRoute) {
     return (
-      <ContentStudioPage
-        catalogue={catalogueStatus === 'error' ? [] : catalogue}
-        catalogueMeta={catalogueMeta}
-        catalogueStatus={catalogueStatus}
-        onRetryLoad={() => void loadCatalogueData(() => true)}
-      />
+      <Suspense fallback={<ViewSkeleton />}>
+        <ContentStudioPage
+          catalogue={catalogueStatus === 'error' ? [] : catalogue}
+          catalogueMeta={catalogueMeta}
+          catalogueStatus={catalogueStatus}
+          onRetryLoad={() => void loadCatalogueData(() => true)}
+        />
+      </Suspense>
     );
   }
 
   if (view === 'signin') {
     return (
       <>
-        <SignInScreen
-          catalogue={catalogueStatus === 'error' ? [] : catalogue}
-          catalogueMeta={catalogueMeta}
-          catalogueStatus={catalogueStatus}
-          watchedQueries={appState.watchedItems.map((w) => w.query)}
-          activeNeedQueries={appState.needs.map((n) => n.need)}
-          user={user}
-          onSignIn={(u) => {
-            storeUser(u);
-            writeSignInDismissed(true);
-            setUser((prev) =>
-              prev?.sub === u.sub &&
-              prev?.name === u.name &&
-              prev?.email === u.email &&
-              prev?.picture === u.picture
-                ? prev
-                : u
-            );
-            notify(`Signed in as ${u.name || u.email || 'your account'}`);
-            handleNavigate('buddy');
-          }}
-          onContinueAsGuest={() => {
-            writeSignInDismissed(true);
-            handleNavigate('buddy');
-          }}
-          onRetryLoad={() => void loadCatalogueData(() => true)}
-          onError={(msg) => notify(msg || 'Gmail sign-in failed')}
-        />
+        <Suspense fallback={<ViewSkeleton />}>
+          <SignInScreen
+            catalogue={catalogueStatus === 'error' ? [] : catalogue}
+            catalogueMeta={catalogueMeta}
+            catalogueStatus={catalogueStatus}
+            watchedQueries={appState.watchedItems.map((w) => w.query)}
+            activeNeedQueries={appState.needs.map((n) => n.need)}
+            user={user}
+            onSignIn={(u) => {
+              storeUser(u);
+              writeSignInDismissed(true);
+              setUser((prev) =>
+                prev?.sub === u.sub &&
+                prev?.name === u.name &&
+                prev?.email === u.email &&
+                prev?.picture === u.picture
+                  ? prev
+                  : u
+              );
+              notify(`Signed in as ${u.name || u.email || 'your account'}`);
+              handleNavigate('buddy');
+            }}
+            onContinueAsGuest={() => {
+              writeSignInDismissed(true);
+              handleNavigate('buddy');
+            }}
+            onRetryLoad={() => void loadCatalogueData(() => true)}
+            onError={(msg) => notify(msg || 'Gmail sign-in failed')}
+          />
+        </Suspense>
         {toastMessage && (
           <div
             role="status"
@@ -1611,7 +1672,7 @@ export default function App() {
             type="button"
             onClick={handleGoHome}
             aria-label="Grocery Buddy ZA home"
-            className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 -ml-2 min-h-[44px] font-display text-base sm:text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/70 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
+            className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 -ml-2 min-h-[48px] font-display text-base sm:text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/70 active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0"
           >
             <img
               src="/favicon.svg"
@@ -1634,7 +1695,7 @@ export default function App() {
                   key={item.key}
                   type="button"
                   onClick={() => handleNavigate(item.key)}
-                  className={`relative min-h-[44px] rounded-xl px-4 py-2 text-[15px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  className={`relative min-h-[44px] rounded-xl px-4 py-2 text-[15px] font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
                     active
                       ? 'bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300'
                       : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100/90 dark:hover:bg-zinc-800/70 hover:text-zinc-900 dark:hover:text-zinc-100'
@@ -1656,7 +1717,7 @@ export default function App() {
                   ? `Open profile for ${user.name || user.email || 'your account'}`
                   : 'Open profile, language, theme and report bug menu'
               }
-              className="flex min-h-[44px] items-center gap-2 rounded-full bg-zinc-100 dark:bg-zinc-800/90 pl-1.5 pr-3 sm:px-3.5 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="flex min-h-[48px] items-center gap-2 rounded-full bg-zinc-100 dark:bg-zinc-800/90 pl-2 pr-3 sm:px-3.5 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
             >
               {user ? (
                 user.picture ? (
@@ -1667,7 +1728,7 @@ export default function App() {
                     className="h-8 w-8 rounded-full object-cover shrink-0"
                   />
                 ) : (
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-600 to-amber-500 text-xs font-bold text-white">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-600 text-xs font-bold text-white">
                     {getUserInitial(user)}
                   </span>
                 )
@@ -1689,6 +1750,7 @@ export default function App() {
 
       {/* MAIN CONTENT */}
       <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 overflow-x-clip px-3 py-3 sm:px-6 sm:py-6 pb-8 md:pb-10">
+        <Suspense fallback={<ViewSkeleton />}>
         {view === 'buddy' && (
           <BuddyView
             language={language}
@@ -1809,6 +1871,8 @@ export default function App() {
             singleQuery={quickItemQuery}
             onSingleQueryChange={setQuickItemQuery}
             quickSearchNonce={quickSearchNonce}
+            catalogueStatus={catalogueStatus}
+            onRetryLoad={() => void loadCatalogueData(() => true)}
           />
         )}
 
@@ -1849,6 +1913,8 @@ export default function App() {
             language={language}
             catalogue={catalogue}
             catalogueMeta={catalogueMeta}
+            catalogueStatus={catalogueStatus}
+            onRetryLoad={() => void loadCatalogueData(() => true)}
             order={appState.order}
             ownedCards={ownedCards}
             watchedItems={appState.watchedItems}
@@ -1976,6 +2042,7 @@ export default function App() {
             onNotify={notify}
           />
         )}
+        </Suspense>
 
       </main>
 
@@ -2230,192 +2297,222 @@ export default function App() {
       </nav>
 
       {/* PRODUCT DETAILS MODAL */}
-      <ProductSheet
-        product={openProduct}
-        catalogue={catalogue}
-        shopMeta={
-          openProduct ? catalogueMeta?.shops[openProduct.store] : undefined
-        }
-        ownedCards={ownedCards}
-        priceSnapshots={appState.priceSnapshots}
-        isWatched={openProductWatched}
-        orderQty={openProduct ? appState.order[openProduct.id] || 0 : 0}
-        inPantry={openProductInPantry}
-        onClose={handleCloseProduct}
-        onToggleOrder={handleToggleOrder}
-        onToggleWatch={handleToggleWatchProduct}
-        onAddToPantry={(prod) =>
-          handleAddPantryItem(
-            prod.name,
-            'On hand',
-            prod.category === 'dairy'
-              ? 'fridge'
-              : prod.category === 'meat'
-                ? 'freezer'
-                : 'pantry'
-          )
-        }
-        onSelectProduct={handleOpenProduct}
-      />
+      {openProduct && (
+        <Suspense fallback={null}>
+          <ProductSheet
+            product={openProduct}
+            catalogue={catalogue}
+            shopMeta={catalogueMeta?.shops[openProduct.store]}
+            ownedCards={ownedCards}
+            priceSnapshots={appState.priceSnapshots}
+            isWatched={openProductWatched}
+            orderQty={appState.order[openProduct.id] || 0}
+            inPantry={openProductInPantry}
+            onClose={handleCloseProduct}
+            onToggleOrder={handleToggleOrder}
+            onToggleWatch={handleToggleWatchProduct}
+            onAddToPantry={(prod) =>
+              handleAddPantryItem(
+                prod.name,
+                'On hand',
+                prod.category === 'dairy'
+                  ? 'fridge'
+                  : prod.category === 'meat'
+                    ? 'freezer'
+                    : 'pantry'
+              )
+            }
+            onSelectProduct={handleOpenProduct}
+          />
+        </Suspense>
+      )}
 
       {/* SHARED FAMILY LIST & CROSS-PHONE SYNC MODAL */}
-      <FamilySyncModal
-        open={familySyncOpen}
-        onClose={handleCloseFamilySync}
-        appState={appState}
-        user={user}
-        onApplyFamilyList={(rec) =>
-          updateState((prev) => ({
-            ...prev,
-            familyCode: rec.code,
-            budget: rec.budget,
-            mode: rec.mode,
-            needs: rec.needs,
-            order: rec.order,
-            customItems: rec.customItems,
-          }))
-        }
-        onImportFullState={(partial) =>
-          updateState((prev) => normalizeAppState({...prev, ...partial}))
-        }
-        onOpenLegal={handleOpenLegal}
-        onNotify={notify}
-      />
+      {familySyncOpen && (
+        <Suspense fallback={null}>
+          <FamilySyncModal
+            open={familySyncOpen}
+            onClose={handleCloseFamilySync}
+            appState={appState}
+            user={user}
+            onApplyFamilyList={(rec) =>
+              updateState((prev) => ({
+                ...prev,
+                familyCode: rec.code,
+                budget: rec.budget,
+                mode: rec.mode,
+                needs: rec.needs,
+                order: rec.order,
+                customItems: rec.customItems,
+              }))
+            }
+            onImportFullState={(partial) =>
+              updateState((prev) => normalizeAppState({...prev, ...partial}))
+            }
+            onOpenLegal={handleOpenLegal}
+            onNotify={notify}
+          />
+        </Suspense>
+      )}
 
       {/* TERMS OF SERVICE, PRIVACY POLICY & DISCLAIMERS MODAL */}
-      <LegalModal
-        open={legalTab !== null}
-        activeTab={legalTab || 'terms'}
-        onTabChange={(next) => handleOpenLegal(next)}
-        onClose={handleCloseLegal}
-        onOpenFeedback={() => setFeedbackExpanded(true)}
-        catalogueCount={catalogue.length}
-        lastUpdated={catalogueMeta?.updated}
-        user={user}
-        onDeleteAccount={async () => {
-          const uid = auth.currentUser?.uid || user?.sub;
-          if (!uid) throw new Error('Please sign in first.');
-          await deleteUserAccountAndData(uid);
-          storeUser(null);
-          setUser(null);
-          updateState((prev) => ({...prev, familyCode: null}));
-          handleCloseLegal();
-          notify('Account and cloud data permanently deleted');
-        }}
-      />
+      {legalTab !== null && (
+        <Suspense fallback={null}>
+          <LegalModal
+            open={legalTab !== null}
+            activeTab={legalTab || 'terms'}
+            onTabChange={(next) => handleOpenLegal(next)}
+            onClose={handleCloseLegal}
+            onOpenFeedback={() => setFeedbackExpanded(true)}
+            catalogueCount={catalogue.length}
+            lastUpdated={catalogueMeta?.updated}
+            user={user}
+            onDeleteAccount={async () => {
+              const uid = auth.currentUser?.uid || user?.sub;
+              if (!uid) throw new Error('Please sign in first.');
+              await deleteUserAccountAndData(uid);
+              storeUser(null);
+              setUser(null);
+              updateState((prev) => ({...prev, familyCode: null}));
+              handleCloseLegal();
+              notify('Account and cloud data permanently deleted');
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* PROFILE, ACCOUNT, LANGUAGE, THEME & REPORT BUG MENU */}
-      <ProfileModal
-        open={profileOpen}
-        onClose={() => setProfileOpen(false)}
-        user={user}
-        onSignIn={(u) => {
-          storeUser(u);
-          writeSignInDismissed(true);
-          setUser((prev) =>
-            prev?.sub === u.sub &&
-            prev?.name === u.name &&
-            prev?.email === u.email &&
-            prev?.picture === u.picture
-              ? prev
-              : u
-          );
-          notify(`Signed in as ${u.name || u.email || 'your account'}`);
-        }}
-        onSignOut={() => setSignOutConfirmOpen(true)}
-        onRequestSignOut={() => setSignOutConfirmOpen(true)}
-        onAuthError={(msg) => notify(msg || 'Sign-in failed')}
-        language={language}
-        onLanguageChange={(nextLang) =>
-          updateState((prev) => ({...prev, language: nextLang}))
-        }
-        theme={appState.theme}
-        onThemeChange={(nextTheme) =>
-          updateState((prev) => ({...prev, theme: nextTheme}))
-        }
-        dataSaverImages={dataSaverImages}
-        onToggleDataSaverImages={() => setDataSaverImages(!dataSaverImages)}
-        onOpenReportBug={() => setFeedbackExpanded(true)}
-        onOpenFamilySync={handleOpenFamilySync}
-        onOpenWelcome={() => setWelcomeOpen(true)}
-        onOpenLegal={handleOpenLegal}
-        onOpenSignInScreen={() => handleNavigate('signin')}
-        onInstalled={() => notify('Grocery Buddy ZA installed!')}
-      />
+      {profileOpen && (
+        <Suspense fallback={null}>
+          <ProfileModal
+            open={profileOpen}
+            onClose={() => setProfileOpen(false)}
+            user={user}
+            onSignIn={(u) => {
+              storeUser(u);
+              writeSignInDismissed(true);
+              setUser((prev) =>
+                prev?.sub === u.sub &&
+                prev?.name === u.name &&
+                prev?.email === u.email &&
+                prev?.picture === u.picture
+                  ? prev
+                  : u
+              );
+              notify(`Signed in as ${u.name || u.email || 'your account'}`);
+            }}
+            onSignOut={() => setSignOutConfirmOpen(true)}
+            onRequestSignOut={() => setSignOutConfirmOpen(true)}
+            onAuthError={(msg) => notify(msg || 'Sign-in failed')}
+            language={language}
+            onLanguageChange={(nextLang) =>
+              updateState((prev) => ({...prev, language: nextLang}))
+            }
+            theme={appState.theme}
+            onThemeChange={(nextTheme) =>
+              updateState((prev) => ({...prev, theme: nextTheme}))
+            }
+            dataSaverImages={dataSaverImages}
+            onToggleDataSaverImages={() => setDataSaverImages(!dataSaverImages)}
+            onOpenReportBug={() => setFeedbackExpanded(true)}
+            onOpenFamilySync={handleOpenFamilySync}
+            onOpenWelcome={() => setWelcomeOpen(true)}
+            onOpenLegal={handleOpenLegal}
+            onOpenSignInScreen={() => handleNavigate('signin')}
+            onInstalled={() => notify('Grocery Buddy ZA installed!')}
+          />
+        </Suspense>
+      )}
 
       {/* SIGN OUT CONFIRMATION DIALOG */}
-      <SignOutConfirmModal
-        open={signOutConfirmOpen}
-        user={user}
-        onCancel={() => setSignOutConfirmOpen(false)}
-        onConfirm={async (removeFromDevice) => {
-          const prevSub = user?.sub ?? null;
-          hydratedUserKeyRef.current = undefined;
-          setHydrated(false);
-          try {
-            await signOutFirebase();
-          } catch {
-            // Ensure local sign-out completes even if offline
-          }
-          storeUser(null);
-          writeSignInDismissed(false);
-          if (removeFromDevice) {
-            await clearDeviceAccountData(prevSub);
-            setStorageUser(null);
-            setAppState(DEFAULT_APP_STATE);
-          }
-          setUser(null);
-          setSignOutConfirmOpen(false);
-          setProfileOpen(false);
-          handleNavigate('signin');
-          notify(
-            removeFromDevice
-              ? 'Signed out and removed offline data from this device'
-              : 'Signed out — offline copy kept on this device'
-          );
-        }}
-      />
+      {signOutConfirmOpen && (
+        <Suspense fallback={null}>
+          <SignOutConfirmModal
+            open={signOutConfirmOpen}
+            user={user}
+            onCancel={() => setSignOutConfirmOpen(false)}
+            onConfirm={async (removeFromDevice) => {
+              const prevSub = user?.sub ?? null;
+              hydratedUserKeyRef.current = undefined;
+              setHydrated(false);
+              try {
+                await signOutFirebase();
+              } catch {
+                // Ensure local sign-out completes even if offline
+              }
+              storeUser(null);
+              writeSignInDismissed(false);
+              if (removeFromDevice) {
+                await clearDeviceAccountData(prevSub);
+                setStorageUser(null);
+                setAppState(DEFAULT_APP_STATE);
+              }
+              setUser(null);
+              setSignOutConfirmOpen(false);
+              setProfileOpen(false);
+              handleNavigate('signin');
+              notify(
+                removeFromDevice
+                  ? 'Signed out and removed offline data from this device'
+                  : 'Signed out — offline copy kept on this device'
+              );
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* REPORT BUG & FEEDBACK MODAL */}
-      <FeedbackSection
-        asModal
-        currentView={view}
-        language={language}
-        userEmail={user?.email}
-        isExpanded={feedbackExpanded}
-        onToggleExpand={setFeedbackExpanded}
-        onCloseModal={() => setFeedbackExpanded(false)}
-        onOpenLegal={(tab) => {
-          setFeedbackExpanded(false);
-          handleOpenLegal(tab);
-        }}
-        onNotify={notify}
-      />
+      {feedbackExpanded && (
+        <Suspense fallback={null}>
+          <FeedbackSection
+            asModal
+            currentView={view}
+            language={language}
+            userEmail={user?.email}
+            isExpanded={feedbackExpanded}
+            onToggleExpand={setFeedbackExpanded}
+            onCloseModal={() => setFeedbackExpanded(false)}
+            onOpenLegal={(tab) => {
+              setFeedbackExpanded(false);
+              handleOpenLegal(tab);
+            }}
+            onNotify={notify}
+          />
+        </Suspense>
+      )}
 
       {/* GLOBAL BARCODE PRICE CHECK MODAL */}
-      <BarcodeScannerModal
-        open={priceCheckScannerOpen}
-        onClose={() => setPriceCheckScannerOpen(false)}
-        catalogue={catalogue}
-        mode="price-check"
-        ownedCards={ownedCards}
-        onAddScannedToOrder={handleQuickAddProduct}
-        onCompareInBuddy={(q) => {
-          setPriceCheckScannerOpen(false);
-          handleQuickItemShortcut(q);
-        }}
-        onOpenProduct={(id) => {
-          setPriceCheckScannerOpen(false);
-          handleOpenProduct(id);
-        }}
-      />
+      {priceCheckScannerOpen && (
+        <Suspense fallback={null}>
+          <BarcodeScannerModal
+            open={priceCheckScannerOpen}
+            onClose={() => setPriceCheckScannerOpen(false)}
+            catalogue={catalogue}
+            mode="price-check"
+            ownedCards={ownedCards}
+            onAddScannedToOrder={handleQuickAddProduct}
+            onCompareInBuddy={(q) => {
+              setPriceCheckScannerOpen(false);
+              handleQuickItemShortcut(q);
+            }}
+            onOpenProduct={(id) => {
+              setPriceCheckScannerOpen(false);
+              handleOpenProduct(id);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* FIRST-VISIT WELCOME & GUIDE POP-UP */}
-      <WelcomeModal
-        open={welcomeOpen}
-        onClose={handleCloseWelcome}
-        onStartBuddy={handleStartBuddyFromWelcome}
-      />
+      {welcomeOpen && (
+        <Suspense fallback={null}>
+          <WelcomeModal
+            open={welcomeOpen}
+            onClose={handleCloseWelcome}
+            onStartBuddy={handleStartBuddyFromWelcome}
+          />
+        </Suspense>
+      )}
 
       {/* OFFLINE STATUS BANNER */}
       <OfflineBanner />
