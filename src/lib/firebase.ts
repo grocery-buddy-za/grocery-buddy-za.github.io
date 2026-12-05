@@ -11,7 +11,6 @@ import {
   onAuthStateChanged,
   reauthenticateWithPopup,
   signInWithPopup,
-  signInWithRedirect,
   signOut,
   type User,
 } from 'firebase/auth';
@@ -67,6 +66,7 @@ export const auth =
           browserLocalPersistence,
           browserSessionPersistence,
         ],
+        popupRedirectResolver: browserPopupRedirectResolver,
       })
     : getAuth(app);
 
@@ -247,15 +247,6 @@ export function firebaseUserToGoogleUser(user: User | null): GoogleUser | null {
 }
 
 export type GoogleSignInOutcome = {status: 'signed_in'; user: GoogleUser};
-
-export async function signInWithGoogleRedirect(): Promise<void> {
-  await ensureAuthDomainPrepared();
-  await signInWithRedirect(
-    auth,
-    googleProvider,
-    browserPopupRedirectResolver
-  );
-}
 
 export async function signInWithGooglePopup(): Promise<GoogleSignInOutcome> {
   try {

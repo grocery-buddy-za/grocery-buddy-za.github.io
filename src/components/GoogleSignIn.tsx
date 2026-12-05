@@ -4,13 +4,9 @@ import {
   extractFirebaseErrorCode,
   formatGoogleSignInError,
   isPopupCancelledCode,
-  isPopupFallbackToRedirectCode,
+  isPopupEnvironmentErrorCode,
 } from '../lib/authHelpers';
-import {
-  signInWithGooglePopup,
-  signInWithGoogleRedirect,
-  signOutFirebase,
-} from '../lib/firebase';
+import {signInWithGooglePopup, signOutFirebase} from '../lib/firebase';
 import type {GoogleUser} from '../lib/google';
 
 interface Props {
@@ -72,26 +68,6 @@ export function GoogleSignIn({
       onError(message);
     } finally {
       setSigningIn(false);
-    }
-  };
-
-  const handleRedirectSignIn = async () => {
-    if (signingIn || isEmbeddedIframe) return;
-    setSigningIn(true);
-    setInlineError(null);
-    let navigating = false;
-    try {
-      await signInWithGoogleRedirect();
-      navigating = true;
-    } catch (err) {
-      console.error('[GoogleSignIn redirect]', err);
-      const message = formatGoogleSignInError(err, {isEmbeddedIframe});
-      setInlineError(message);
-      onError(message);
-    } finally {
-      if (!navigating) {
-        setSigningIn(false);
-      }
     }
   };
 
@@ -225,15 +201,10 @@ export function GoogleSignIn({
                   <span>Try again</span>
                 </button>
                 {(popupAttempts >= 2 ||
-                  isPopupFallbackToRedirectCode(lastErrorCode)) && (
-                  <button
-                    type="button"
-                    disabled={signingIn}
-                    onClick={() => void handleRedirectSignIn()}
-                    className="inline-flex w-full items-center justify-center py-0.5 text-[11px] font-medium text-amber-900/80 dark:text-amber-300/85 underline underline-offset-2 hover:text-amber-950 dark:hover:text-amber-200 disabled:opacity-60 transition-colors cursor-pointer"
-                  >
-                    Still blocked? Use redirect sign-in (last resort)
-                  </button>
+                  isPopupEnvironmentErrorCode(lastErrorCode)) && (
+                  <p className="text-center text-[11px] leading-snug text-amber-900/85 dark:text-amber-200/85">
+                    Still blocked? Tap <strong>⋮ → Open in Chrome</strong> or allow pop-ups in your browser settings.
+                  </p>
                 )}
               </div>
             )}

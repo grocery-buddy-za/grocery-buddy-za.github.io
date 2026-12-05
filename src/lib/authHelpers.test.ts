@@ -7,7 +7,7 @@ import {
   formatLoginSavingsHighlight,
   isFirebaseAuthHandlerHtml,
   isPopupCancelledCode,
-  isPopupFallbackToRedirectCode,
+  isPopupEnvironmentErrorCode,
   isTransientFirestoreOfflineError,
   resolveInitialAppView,
   shouldProbeSameOriginAuthDomain,
@@ -44,16 +44,16 @@ test('popup error classification helpers match expected Firebase Auth codes', ()
   assert.equal(isPopupCancelledCode('auth/cancelled-popup-request'), true);
   assert.equal(isPopupCancelledCode('auth/popup-blocked'), false);
 
-  assert.equal(isPopupFallbackToRedirectCode('auth/popup-blocked'), true);
+  assert.equal(isPopupEnvironmentErrorCode('auth/popup-blocked'), true);
   assert.equal(
-    isPopupFallbackToRedirectCode('auth/operation-not-supported-in-this-environment'),
+    isPopupEnvironmentErrorCode('auth/operation-not-supported-in-this-environment'),
     true
   );
-  assert.equal(isPopupFallbackToRedirectCode('auth/web-storage-unsupported'), true);
-  assert.equal(isPopupFallbackToRedirectCode('auth/popup-closed-by-user'), false);
+  assert.equal(isPopupEnvironmentErrorCode('auth/web-storage-unsupported'), true);
+  assert.equal(isPopupEnvironmentErrorCode('auth/popup-closed-by-user'), false);
 });
 
-test('formatGoogleSignInError gives actionable guidance for iframe vs top-level', () => {
+test('formatGoogleSignInError gives actionable guidance without redirect fallback', () => {
   const iframeMsg = formatGoogleSignInError(
     {code: 'auth/popup-closed-by-user'},
     {hostname: 'ais-dev.run.app', isEmbeddedIframe: true}
@@ -71,6 +71,13 @@ test('formatGoogleSignInError gives actionable guidance for iframe vs top-level'
     {hostname: 'www.grocerybuddyza.co.za', isEmbeddedIframe: false}
   );
   assert.match(topBlockedMsg, /try again/i);
+
+  const unsupportedMsg = formatGoogleSignInError(
+    {code: 'auth/operation-not-supported-in-this-environment'},
+    {hostname: 'www.grocerybuddyza.co.za', isEmbeddedIframe: false}
+  );
+  assert.doesNotMatch(unsupportedMsg, /redirect/i);
+  assert.match(unsupportedMsg, /Chrome|Safari/i);
 
   const unauth = formatGoogleSignInError(
     {code: 'auth/unauthorized-domain'},

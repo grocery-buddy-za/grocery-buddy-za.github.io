@@ -13,12 +13,9 @@ import {
   formatGoogleSignInError,
   formatLoginSavingsHighlight,
   isPopupCancelledCode,
-  isPopupFallbackToRedirectCode,
+  isPopupEnvironmentErrorCode,
 } from '../lib/authHelpers';
-import {
-  signInWithGooglePopup,
-  signInWithGoogleRedirect,
-} from '../lib/firebase';
+import {signInWithGooglePopup} from '../lib/firebase';
 import type {GoogleUser} from '../lib/google';
 import {
   formatCachedDayLabel,
@@ -293,25 +290,6 @@ export function SignInScreen({
       onError(message);
     } finally {
       setSigningIn(false);
-    }
-  };
-
-  const handleGmailRedirectSignIn = async () => {
-    if (signingIn || isEmbeddedIframe) return;
-    setSigningIn(true);
-    setInlineError(null);
-    let navigating = false;
-    try {
-      await signInWithGoogleRedirect();
-      navigating = true;
-    } catch (err) {
-      const message = formatGoogleSignInError(err, {isEmbeddedIframe});
-      setInlineError(message);
-      onError(message);
-    } finally {
-      if (!navigating) {
-        setSigningIn(false);
-      }
     }
   };
 
@@ -726,15 +704,10 @@ export function SignInScreen({
                             <span>Try again</span>
                           </button>
                           {(popupAttempts >= 2 ||
-                            isPopupFallbackToRedirectCode(lastErrorCode)) && (
-                            <button
-                              type="button"
-                              disabled={signingIn}
-                              onClick={() => void handleGmailRedirectSignIn()}
-                              className="inline-flex w-full items-center justify-center py-1 text-[11px] font-medium text-amber-200/80 underline underline-offset-2 hover:text-amber-100 disabled:opacity-60 transition-colors cursor-pointer"
-                            >
-                              Still blocked? Use redirect sign-in (last resort)
-                            </button>
+                            isPopupEnvironmentErrorCode(lastErrorCode)) && (
+                            <p className="text-center text-[11px] leading-snug text-amber-200/85">
+                              Still blocked? Tap <strong>⋮ → Open in Chrome</strong> or allow pop-ups in your browser settings.
+                            </p>
                           )}
                         </div>
                       )}
