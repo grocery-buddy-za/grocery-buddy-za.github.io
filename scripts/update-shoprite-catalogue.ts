@@ -21,6 +21,10 @@ async function main() {
     ROOT,
     'public/assets/aistudio/store_9c3b_deals_dd140cef.txt'
   );
+  const generalDealsPath = path.join(
+    ROOT,
+    'public/assets/aistudio/shoprite_deals_855e8925.txt'
+  );
   const cataloguePath = path.join(ROOT, 'public/catalogue.json');
   const productImagesPath = path.join(ROOT, 'public/product-images.json');
 
@@ -30,7 +34,10 @@ async function main() {
   const groceryRows = JSON.parse(
     await fs.readFile(groceryDealsPath, 'utf8')
   ) as RawShopriteDealRow[];
-  const allRows = [...liquorRows, ...groceryRows];
+  const generalRows = JSON.parse(
+    await fs.readFile(generalDealsPath, 'utf8')
+  ) as RawShopriteDealRow[];
+  const allRows = [...liquorRows, ...groceryRows, ...generalRows];
 
   const shopriteItems = buildShopriteCatalogueItems(allRows);
   const {validFrom, validUntil} = pickBestShopriteRange(allRows);

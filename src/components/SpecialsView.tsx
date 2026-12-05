@@ -2,6 +2,7 @@ import {
   ArrowRight,
   Bell,
   BellRing,
+  CalendarClock,
   Check,
   ChevronRight,
   Clock,
@@ -12,6 +13,8 @@ import {
   Search,
   ShieldCheck,
   Store,
+  Tag,
+  TrendingDown,
   X,
 } from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
@@ -36,14 +39,22 @@ import {
   CATEGORY_AISLE_MAP,
   formatEffectiveUnitPrice,
   getEffectivePrice,
-  getEffectiveUnitCost,
   getGranularAislesForCategory,
   inferAisleForQuery,
   searchSingleItemComparison,
 } from '../lib/matcher';
+import {
+  buildCrossStoreIndex,
+  findCheaperStoreAlternative,
+  getProductDiscountInfo,
+  isProductMatchingWatchedList,
+  matchesTimingFilter,
+  sortSpecialsProducts,
+} from '../lib/specialsDeals';
 import type {
   CatalogueMeta,
   CategoryKey,
+  DealTimingFilter,
   IndexedProduct,
   LanguageCode,
   LoyaltyCardKey,
@@ -323,6 +334,9 @@ interface SavedSpecialsFilters {
   selectedShop: 'all' | ShopKey;
   sortBy: SortOption;
   combosOnly: boolean;
+  bigDiscountsOnly: boolean;
+  watchedOnly: boolean;
+  timingFilter: DealTimingFilter;
   visibleLimit: number;
 }
 
@@ -334,6 +348,9 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
     selectedShop: 'all',
     sortBy: 'p-asc',
     combosOnly: false,
+    bigDiscountsOnly: false,
+    watchedOnly: false,
+    timingFilter: 'all',
     visibleLimit: PAGE_SIZE,
   };
   if (typeof window === 'undefined') return defaults;
@@ -355,7 +372,12 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
       parsed.sortBy === 'u-asc' ||
       parsed.sortBy === 's-asc' ||
       parsed.sortBy === 's-desc' ||
-      parsed.sortBy === 'v';
+      parsed.sortBy === 'v' ||
+      parsed.sortBy === 'd-pct';
+    const validTiming =
+      parsed.timingFilter === 'all' ||
+      parsed.timingFilter === 'ending_soon' ||
+      parsed.timingFilter === 'extended';
     return {
       searchQuery: typeof parsed.searchQuery === 'string' ? parsed.searchQuery : '',
       selectedCategory: validCat ? parsed.selectedCategory! : 'all',
@@ -369,6 +391,9 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
       selectedShop: validShop ? parsed.selectedShop! : 'all',
       sortBy: validSort ? parsed.sortBy! : 'p-asc',
       combosOnly: Boolean(parsed.combosOnly),
+      bigDiscountsOnly: Boolean(parsed.bigDiscountsOnly),
+      watchedOnly: Boolean(parsed.watchedOnly),
+      timingFilter: validTiming ? parsed.timingFilter! : 'all',
       visibleLimit:
         typeof parsed.visibleLimit === 'number' && parsed.visibleLimit >= PAGE_SIZE
           ? parsed.visibleLimit
@@ -417,6 +442,13 @@ export function SpecialsView({
   );
   const [sortBy, setSortBy] = useState<SortOption>(initialFilters.sortBy);
   const [combosOnly, setCombosOnly] = useState(initialFilters.combosOnly);
+  const [bigDiscountsOnly, setBigDiscountsOnly] = useState(
+    initialFilters.bigDiscountsOnly
+  );
+  const [watchedOnly, setWatchedOnly] = useState(initialFilters.watchedOnly);
+  const [timingFilter, setTimingFilter] = useState<DealTimingFilter>(
+    initialFilters.timingFilter
+  );
   const [visibleLimit, setVisibleLimit] = useState(initialFilters.visibleLimit);
   const [confirmed18Plus, setConfirmed18Plus] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -443,6 +475,9 @@ export function SpecialsView({
           selectedShop,
           sortBy,
           combosOnly,
+          bigDiscountsOnly,
+          watchedOnly,
+          timingFilter,
           visibleLimit,
         })
       );
@@ -456,6 +491,9 @@ export function SpecialsView({
     selectedShop,
     sortBy,
     combosOnly,
+    bigDiscountsOnly,
+    watchedOnly,
+    timingFilter,
     visibleLimit,
   ]);
 
@@ -677,6 +715,20 @@ export function SpecialsView({
     return options;
   }, [catalogue, selectedCategory, selectedShop, combosOnly, searchQuery]);
 
+  const crossStoreIndex = useMemo(
+    () => buildCrossStoreIndex(catalogue, ownedCards, catalogueMeta),
+    [catalogue, ownedCards, catalogueMeta]
+  );
+
+  const watchedMatchCount = useMemo(() => {
+    if (watchedItems.length === 0) return 0;
+    let count = 0;
+    for (const item of catalogue) {
+      if (isProductMatchingWatchedList(item, watchedItems)) count++;
+    }
+    return count;
+  }, [catalogue, watchedItems]);
+
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
@@ -694,6 +746,24 @@ export function SpecialsView({
         return false;
       }
       if (combosOnly && !item.combo.isCombo) return false;
+      if (
+        bigDiscountsOnly &&
+        getProductDiscountInfo(item, ownedCards).pctOff < 20
+      ) {
+        return false;
+      }
+      if (
+        watchedOnly &&
+        !isProductMatchingWatchedList(item, watchedItems)
+      ) {
+        return false;
+      }
+      if (
+        timingFilter !== 'all' &&
+        !matchesTimingFilter(item, timingFilter, catalogueMeta)
+      ) {
+        return false;
+      }
       if (tokens.length > 0) {
         for (const t of tokens) {
           if (!item.lowerName.includes(t)) return false;
@@ -702,35 +772,19 @@ export function SpecialsView({
       return true;
     });
 
-    const sorted = [...filtered];
-    if (sortBy === 'p-asc') sorted.sort((a, b) => a.price - b.price);
-    else if (sortBy === 'p-desc') sorted.sort((a, b) => b.price - a.price);
-    else if (sortBy === 'u-asc') {
-      sorted.sort((a, b) => {
-        const aHas = a.unitPrice ? 0 : 1;
-        const bHas = b.unitPrice ? 0 : 1;
-        if (aHas !== bHas) return aHas - bHas;
-        const aCost = a.unitPrice
-          ? getEffectiveUnitCost(a, ownedCards)
-          : getEffectivePrice(a, ownedCards);
-        const bCost = b.unitPrice
-          ? getEffectiveUnitCost(b, ownedCards)
-          : getEffectivePrice(b, ownedCards);
-        return aCost - bCost || a.price - b.price;
-      });
-    } else if (sortBy === 's-asc') sorted.sort((a, b) => a.name.localeCompare(b.name));
-    else if (sortBy === 's-desc') sorted.sort((a, b) => b.name.localeCompare(a.name));
-    else if (sortBy === 'v') {
-      sorted.sort((a, b) => b.combo.saving - a.combo.saving || a.price - b.price);
-    }
-    return sorted;
+    return sortSpecialsProducts(filtered, sortBy, ownedCards);
   }, [
     catalogue,
+    catalogueMeta,
     searchQuery,
     selectedCategory,
     selectedAisle,
     selectedShop,
     combosOnly,
+    bigDiscountsOnly,
+    watchedOnly,
+    timingFilter,
+    watchedItems,
     sortBy,
     ownedCards,
   ]);
@@ -747,6 +801,9 @@ export function SpecialsView({
     selectedAisle,
     selectedShop,
     combosOnly,
+    bigDiscountsOnly,
+    watchedOnly,
+    timingFilter,
     sortBy,
   ]);
 
@@ -795,13 +852,13 @@ export function SpecialsView({
     <div className="space-y-6 min-w-0 max-w-full">
       {/* Search & Store Filter Bar */}
       <section className="rounded-2xl bg-white dark:bg-zinc-900 p-3.5 sm:p-4 shadow-[0_2px_10px_rgba(15,23,42,0.04)] dark:shadow-none">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               jumpToSearchResults();
             }}
-            className="flex flex-1 items-center gap-1.5 rounded-full bg-zinc-100/90 dark:bg-zinc-950 p-1 pl-3.5 focus-within:ring-2 focus-within:ring-orange-600 focus-within:bg-white dark:focus-within:bg-zinc-900"
+            className="flex flex-1 min-w-0 items-center gap-1.5 rounded-full bg-zinc-100/90 dark:bg-zinc-950 p-1 pl-3.5 focus-within:ring-2 focus-within:ring-orange-600 focus-within:bg-white dark:focus-within:bg-zinc-900"
           >
             <Search
               className="pointer-events-none h-4 w-4 shrink-0 text-zinc-400"
@@ -838,48 +895,36 @@ export function SpecialsView({
             </button>
           </form>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
               aria-label="Sort specials"
-              className="min-h-[44px] w-full sm:w-auto sm:min-w-[175px] shrink-0 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:ring-2 focus:ring-orange-600 focus:outline-none"
+              className="min-h-[44px] w-full sm:w-auto sm:min-w-[185px] shrink-0 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:ring-2 focus:ring-orange-600 focus:outline-none"
             >
               <option value="p-asc">Price: Low to High</option>
               <option value="p-desc">Price: High to Low</option>
+              <option value="v">Biggest Savings (R Off)</option>
+              <option value="d-pct">Biggest Discounts (% Off)</option>
               <option value="u-asc">Unit Price: Best Value</option>
-              <option value="v">Best Combo Savings</option>
               <option value="s-asc">Name: A to Z</option>
               <option value="s-desc">Name: Z to A</option>
             </select>
 
-            <button
-              type="button"
-              onClick={handleToggleUnitPrices}
-              aria-pressed={unitPricesEnabled}
-              title="Show or hide price per 100g, 100ml, or item"
-              className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                unitPricesEnabled
-                  ? 'bg-orange-100/90 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300'
-                  : 'bg-zinc-100/90 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700'
+            <select
+              value={timingFilter}
+              onChange={(e) => setTimingFilter(e.target.value as DealTimingFilter)}
+              aria-label="Filter by deal expiry"
+              className={`min-h-[44px] flex-1 sm:flex-none shrink-0 rounded-xl px-3 text-xs font-semibold focus:ring-2 focus:ring-orange-600 focus:outline-none ${
+                timingFilter !== 'all'
+                  ? 'bg-amber-100/90 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200'
+                  : 'bg-zinc-100/90 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200'
               }`}
             >
-              <Scale className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Unit prices</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCombosOnly((v) => !v)}
-              aria-pressed={combosOnly}
-              className={`min-h-[44px] shrink-0 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                combosOnly
-                  ? 'bg-[#005AA9] text-white'
-                  : 'bg-zinc-100/90 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700'
-              }`}
-            >
-              {t(language, 'combos_only')}
-            </button>
+              <option value="all">All dates</option>
+              <option value="ending_soon">Ending soon (≤2d)</option>
+              <option value="extended">Extended (14d+)</option>
+            </select>
 
             {onOpenBarcodeScanner && (
               <button
@@ -893,6 +938,67 @@ export function SpecialsView({
               </button>
             )}
           </div>
+        </div>
+
+        {/* Deal quick-filters */}
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setBigDiscountsOnly((v) => !v)}
+            aria-pressed={bigDiscountsOnly}
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              bigDiscountsOnly
+                ? 'bg-emerald-700 text-white'
+                : 'bg-zinc-100/90 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700'
+            }`}
+          >
+            <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>20%+ off</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setWatchedOnly((v) => !v)}
+            aria-pressed={watchedOnly}
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              watchedOnly
+                ? 'bg-orange-600 text-white'
+                : 'bg-zinc-100/90 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700'
+            }`}
+          >
+            <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              Watched{watchedMatchCount > 0 ? ` (${watchedMatchCount})` : ''}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleUnitPrices}
+            aria-pressed={unitPricesEnabled}
+            title="Show or hide price per 100g, 100ml, or item"
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              unitPricesEnabled
+                ? 'bg-orange-100/90 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300'
+                : 'bg-zinc-100/90 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700'
+            }`}
+          >
+            <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Unit prices</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCombosOnly((v) => !v)}
+            aria-pressed={combosOnly}
+            className={`min-h-[44px] shrink-0 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              combosOnly
+                ? 'bg-[#005AA9] text-white'
+                : 'bg-zinc-100/90 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700'
+            }`}
+          >
+            {t(language, 'combos_only')}
+          </button>
         </div>
 
         {/* Store filter + Coming soon shops */}
@@ -1414,14 +1520,18 @@ export function SpecialsView({
       {filteredProducts.length === 0 ? (
         <div className="rounded-2xl bg-white dark:bg-zinc-900 p-8 text-center shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
           <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
-            {searchQuery.trim()
-              ? `No specials available for “${searchQuery.trim()}”`
-              : 'No matching specials found'}
+            {watchedOnly && watchedItems.length === 0
+              ? 'No watched items yet'
+              : searchQuery.trim()
+                ? `No specials available for “${searchQuery.trim()}”`
+                : 'No matching specials found'}
           </p>
           <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            {selectedShop !== 'all'
-              ? 'Not listed in this store right now. Try searching across all stores or clearing filters.'
-              : 'Try a shorter item name, clear your search, or switch to another aisle.'}
+            {watchedOnly && watchedItems.length === 0
+              ? 'Tap the bell icon on any special to watch it and see your tracked deals here.'
+              : selectedShop !== 'all'
+                ? 'Not listed in this store right now. Try searching across all stores or clearing filters.'
+                : 'Try a shorter item name, clear your search, or switch to another aisle.'}
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             {selectedShop !== 'all' && (
@@ -1441,6 +1551,9 @@ export function SpecialsView({
                 setSelectedAisle('all');
                 setSelectedShop('all');
                 setCombosOnly(false);
+                setBigDiscountsOnly(false);
+                setWatchedOnly(false);
+                setTimingFilter('all');
               }}
               className="min-h-[44px] rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 py-2 text-xs font-semibold text-white dark:text-zinc-900"
             >
@@ -1454,7 +1567,14 @@ export function SpecialsView({
             const qty = order[item.id] || 0;
             const inOrder = qty > 0;
             const watched = isProductWatched(item);
-            const fresh = getShopFreshness(catalogueMeta?.shops[item.store]);
+            const fresh = getShopFreshness(catalogueMeta?.shops[item.store], item);
+            const discount = getProductDiscountInfo(item, ownedCards);
+            const cheaperAlt = findCheaperStoreAlternative(
+              item,
+              crossStoreIndex,
+              ownedCards,
+              1.0
+            );
             const unitText = unitPricesEnabled
               ? formatEffectiveUnitPrice(item, ownedCards)
               : '';
@@ -1487,6 +1607,17 @@ export function SpecialsView({
                     />
                     <div className="mt-2.5 flex items-center justify-between gap-1.5">
                       <ShopLogo store={item.store} size="sm" />
+                      {discount.hasDiscount && (
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums shrink-0 ${
+                            discount.pctOff >= 20
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : 'bg-sky-50 text-[#005AA9] dark:bg-sky-950/50 dark:text-sky-300'
+                          }`}
+                        >
+                          -{discount.pctOff}%
+                        </span>
+                      )}
                     </div>
 
                     {/* Prominent tabular price + optional unit price alongside */}
@@ -1499,12 +1630,19 @@ export function SpecialsView({
                           ({unitText})
                         </span>
                       )}
-                      {item.card && item.cardPrice < item.price && (
-                        <span className="text-[10px] font-semibold text-[#005AA9] dark:text-sky-300 whitespace-nowrap">
-                          {ownedCards.includes(item.card)
-                            ? `Was ${formatZar(item.price)}`
-                            : `Card ${formatZar(item.cardPrice)}`}
+                      {discount.wasPrice && discount.wasPrice > getEffectivePrice(item, ownedCards) ? (
+                        <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 whitespace-nowrap tabular-nums">
+                          Save {formatZar(discount.savingAmount)} · Was {formatZar(discount.wasPrice)}
                         </span>
+                      ) : (
+                        item.card &&
+                        item.cardPrice < item.price && (
+                          <span className="text-[10px] font-semibold text-[#005AA9] dark:text-sky-300 whitespace-nowrap">
+                            {ownedCards.includes(item.card)
+                              ? `Was ${formatZar(item.price)}`
+                              : `Card ${formatZar(item.cardPrice)}`}
+                          </span>
+                        )
                       )}
                     </div>
 
@@ -1526,7 +1664,7 @@ export function SpecialsView({
                     )}
 
                     <p
-                      className={`mt-1 text-[10px] font-medium ${
+                      className={`mt-1 flex items-center gap-1 text-[10px] font-medium ${
                         fresh.ended
                           ? 'text-red-700 dark:text-red-400 font-semibold'
                           : fresh.expiringSoon
@@ -1534,13 +1672,29 @@ export function SpecialsView({
                             : 'text-zinc-500 dark:text-zinc-400'
                       }`}
                     >
-                      {fresh.label}
+                      {item.validUntil && !fresh.ended && (
+                        <CalendarClock className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />
+                      )}
+                      <span>{fresh.label}</span>
                     </p>
 
                     <h3 className="mt-1 line-clamp-2 min-h-[2.35rem] text-xs sm:text-sm font-medium leading-snug text-zinc-800 dark:text-zinc-200">
                       {item.name}
                     </h3>
                   </button>
+
+                  {cheaperAlt && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenProduct(cheaperAlt.product.id)}
+                      className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 px-2 py-1 text-left text-[10px] font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-950/60 transition-colors tabular-nums"
+                    >
+                      <TrendingDown className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span className="truncate">
+                        Cheaper at {cheaperAlt.storeLabel} (-{formatZar(cheaperAlt.savingPerUnit)})
+                      </span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="mt-2.5 flex items-center gap-1 sm:gap-1.5 pt-1.5">

@@ -2130,6 +2130,8 @@ export default function App() {
             language={language}
             order={appState.order}
             byId={byId}
+            catalogue={catalogue}
+            catalogueMeta={catalogueMeta}
             checkedIds={appState.checkedIds}
             customItems={appState.customItems}
             budget={appState.budget}
@@ -2165,6 +2167,59 @@ export default function App() {
                 return {...prev, order: nextOrder};
               })
             }
+            onSwapOrderItem={(fromId, toId, meta) => {
+              updateState((prev) => {
+                const qty = prev.order[fromId] || 0;
+                if (qty <= 0) return prev;
+                const nextOrder = {...prev.order};
+                delete nextOrder[fromId];
+                nextOrder[toId] = (nextOrder[toId] || 0) + qty;
+                const wasChecked = prev.checkedIds.includes(fromId);
+                const nextChecked = wasChecked
+                  ? Array.from(
+                      new Set([
+                        ...prev.checkedIds.filter((x) => x !== fromId),
+                        toId,
+                      ])
+                    )
+                  : prev.checkedIds;
+                return {
+                  ...prev,
+                  order: nextOrder,
+                  checkedIds: nextChecked,
+                };
+              });
+              if (meta) {
+                notify(
+                  `Swapped to ${meta.storeLabel} (saved ${formatZar(meta.saving)})`
+                );
+              }
+            }}
+            onSwapAllCheaper={(swaps, totalSaving) => {
+              if (!swaps.length) return;
+              updateState((prev) => {
+                const nextOrder = {...prev.order};
+                const checkedSet = new Set(prev.checkedIds);
+                for (const {fromId, toId} of swaps) {
+                  const qty = nextOrder[fromId] || 0;
+                  if (qty <= 0) continue;
+                  delete nextOrder[fromId];
+                  nextOrder[toId] = (nextOrder[toId] || 0) + qty;
+                  if (checkedSet.has(fromId)) {
+                    checkedSet.delete(fromId);
+                    checkedSet.add(toId);
+                  }
+                }
+                return {
+                  ...prev,
+                  order: nextOrder,
+                  checkedIds: Array.from(checkedSet),
+                };
+              });
+              notify(
+                `Swapped ${swaps.length} item${swaps.length === 1 ? '' : 's'} to save ${formatZar(totalSaving)}`
+              );
+            }}
             onRemoveOrderItem={(id) =>
               updateState((prev) => {
                 const nextOrder = {...prev.order};

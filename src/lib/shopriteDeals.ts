@@ -11,6 +11,7 @@ export interface ShopriteCatalogueEntry {
   price: number;
   cardPrice?: number;
   card?: 'xtra';
+  validUntil?: string;
   multiBuy?: {
     qty: number;
     bundlePrice: number;
@@ -89,7 +90,8 @@ function buildSinglePromoEntry(
   name: string,
   reg: number,
   promo: number,
-  isXtra: boolean
+  isXtra: boolean,
+  validUntil?: string
 ): ShopriteCatalogueEntry | null {
   if (!Number.isFinite(promo) || promo <= 0 || promo >= reg) return null;
   if (isXtra) {
@@ -98,6 +100,7 @@ function buildSinglePromoEntry(
       price: reg,
       cardPrice: promo,
       card: 'xtra',
+      ...(validUntil ? {validUntil} : {}),
       combo: {
         packQty: 1,
         singleEst: reg,
@@ -108,6 +111,7 @@ function buildSinglePromoEntry(
   return {
     name,
     price: promo,
+    ...(validUntil ? {validUntil} : {}),
     combo: {
       packQty: 1,
       singleEst: reg,
@@ -121,7 +125,8 @@ function buildMultiBuyEntry(
   reg: number,
   qty: number,
   bundlePrice: number,
-  isXtra: boolean
+  isXtra: boolean,
+  validUntil?: string
 ): ShopriteCatalogueEntry | null {
   if (
     !Number.isFinite(qty) ||
@@ -142,6 +147,7 @@ function buildMultiBuyEntry(
     name,
     price: bundlePrice,
     ...(isXtra ? {card: 'xtra'} : {}),
+    ...(validUntil ? {validUntil} : {}),
     multiBuy: {
       qty,
       bundlePrice,
@@ -164,6 +170,7 @@ function convertClause(
   const isXtra =
     !/\(All Members\)/i.test(rawClause) &&
     /\(Xtra Savings Members\)/i.test(rawClause);
+  const validUntil = extractShopriteDealDateRange(rawClause)?.validUntil;
 
   const cl = rawClause
     .replace(
@@ -178,7 +185,13 @@ function convertClause(
   // 1) Now R44.99 | Now R2,599.99
   let m = cl.match(/^Now\s+R([\d,\s\u00a0]+(?:\.\d+)?)$/i);
   if (m) {
-    return buildSinglePromoEntry(name, reg, round2(parseRandNum(m[1])), isXtra);
+    return buildSinglePromoEntry(
+      name,
+      reg,
+      round2(parseRandNum(m[1])),
+      isXtra,
+      validUntil
+    );
   }
 
   // 2) Save R10 = R89.99 | Save 10% = R62.99
@@ -186,7 +199,13 @@ function convertClause(
     /^Save\s+(?:R[\d,\s\u00a0]+(?:\.\d+)?|\d+(?:\.\d+)?%)\s*=\s*R([\d,\s\u00a0]+(?:\.\d+)?)$/i
   );
   if (m) {
-    return buildSinglePromoEntry(name, reg, round2(parseRandNum(m[1])), isXtra);
+    return buildSinglePromoEntry(
+      name,
+      reg,
+      round2(parseRandNum(m[1])),
+      isXtra,
+      validUntil
+    );
   }
 
   // Multi-item bundles ("Buy All 3 ...", "Buy Both ...") are excluded from single-SKU pricing
@@ -201,7 +220,14 @@ function convertClause(
   if (m) {
     const qty = Number(m[1]);
     const each = round2(parseRandNum(m[2]));
-    return buildMultiBuyEntry(name, reg, qty, round2(qty * each), isXtra);
+    return buildMultiBuyEntry(
+      name,
+      reg,
+      qty,
+      round2(qty * each),
+      isXtra,
+      validUntil
+    );
   }
 
   // 4) Buy (Any )?3 ... For R99 (same-item / mix-and-match variant)
@@ -211,7 +237,7 @@ function convertClause(
   if (m) {
     const qty = Number(m[1]);
     const bundlePrice = round2(parseRandNum(m[2]));
-    return buildMultiBuyEntry(name, reg, qty, bundlePrice, isXtra);
+    return buildMultiBuyEntry(name, reg, qty, bundlePrice, isXtra, validUntil);
   }
 
   // 5) Buy 2 ... And Add 1 Free
@@ -226,7 +252,8 @@ function convertClause(
       reg,
       paid + free,
       round2(paid * reg),
-      isXtra
+      isXtra,
+      validUntil
     );
   }
 
@@ -235,7 +262,7 @@ function convertClause(
     /^Buy\s+(?:Any\s+(?:\d+\s+)?)?Selected\b.*?\bAnd\s+Add\s+(?:A\s+2nd\s+For|The\s+Cheapest)\s+Free$/i
   );
   if (m) {
-    return buildMultiBuyEntry(name, reg, 2, round2(reg), isXtra);
+    return buildMultiBuyEntry(name, reg, 2, round2(reg), isXtra, validUntil);
   }
 
   // 7) Buy 2 ... And Save R8
@@ -250,7 +277,8 @@ function convertClause(
       reg,
       qty,
       round2(qty * reg - saveAmt),
-      isXtra
+      isXtra,
+      validUntil
     );
   }
 
@@ -266,7 +294,8 @@ function convertClause(
       reg,
       qty,
       round2(qty * reg * (1 - pct / 100)),
-      isXtra
+      isXtra,
+      validUntil
     );
   }
 

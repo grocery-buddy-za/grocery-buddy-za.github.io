@@ -21,6 +21,7 @@ test('convertShopriteDealRow handles Xtra Savings Now, All Members, Save R/%, an
     price: 22.99,
     cardPrice: 16.99,
     card: 'xtra',
+    validUntil: '2026-12-06',
     combo: {
       packQty: 1,
       singleEst: 22.99,
@@ -38,6 +39,7 @@ test('convertShopriteDealRow handles Xtra Savings Now, All Members, Save R/%, an
   assert.deepEqual(allMembers, {
     name: 'Ritebrand Long Life Fat Free Milk 6 x 1L',
     price: 99.99,
+    validUntil: '2026-12-31',
     combo: {
       packQty: 1,
       singleEst: 104.99,
@@ -83,6 +85,7 @@ test('convertShopriteDealRow handles Buy N For R..., Each, Add Free, and And Sav
     name: 'Weet-Bix Wholegrain Wheat Biscuits 450g',
     price: 99,
     card: 'xtra',
+    validUntil: '2026-12-06',
     multiBuy: {
       qty: 3,
       bundlePrice: 99,
@@ -202,6 +205,7 @@ test('convertShopriteDealRow excludes multi-item combos, rejects inflated promos
   });
   assert.equal(multiClause?.multiBuy?.qty, 3);
   assert.equal(multiClause?.multiBuy?.bundlePrice, 85);
+  assert.equal(multiClause?.validUntil, '2027-05-02');
   assert.equal(getShopriteEffectiveUnitPrice(multiClause!), 28.33);
 });
 

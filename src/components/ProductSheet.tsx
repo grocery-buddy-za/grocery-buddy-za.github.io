@@ -32,6 +32,7 @@ import {
   getRelatedProducts,
   getSingleUnitPrice,
 } from '../lib/matcher';
+import {getProductDiscountInfo} from '../lib/specialsDeals';
 import {
   getPushPermissionState,
   suggestTargetPrice,
@@ -164,7 +165,8 @@ export function ProductSheet({
 
   const shopInfo = getShopInfo(product.store);
   const loyalty = getStoreLoyaltyProgram(product.store);
-  const fresh = getShopFreshness(shopMeta);
+  const fresh = getShopFreshness(shopMeta, product);
+  const discount = getProductDiscountInfo(product, ownedCards);
   const inOrder = orderQty > 0;
   const categoryLabel =
     CATEGORIES.find((c) => c.key === product.category)?.label || 'Specials';
@@ -349,6 +351,11 @@ export function ProductSheet({
               <span className="font-mono text-2xl font-bold text-zinc-900 dark:text-zinc-100">
                 {formatZar(getEffectivePrice(product, ownedCards))}
               </span>
+              {discount.hasDiscount && (
+                <span className="rounded-md bg-emerald-100/90 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                  {discount.badgeLabel}
+                </span>
+              )}
               {product.card && product.cardPrice < product.price && (
                 <span className="rounded-md bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 text-[11px] font-semibold text-teal-800 dark:text-teal-300">
                   {loyalty.name}: {formatZar(product.cardPrice)} · Shelf:{' '}
@@ -369,7 +376,10 @@ export function ProductSheet({
               </p>
             )}
             <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-              Updated {shopMeta?.validUntil || fresh.label} · Prices may differ in store
+              {product.validUntil
+                ? `Deal valid until ${product.validUntil}`
+                : `Updated ${shopMeta?.validUntil || fresh.label}`}{' '}
+              · Prices may differ in store
             </p>
           </div>
         </div>

@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   ArrowUpDown,
   Check,
   FileDown,
@@ -14,7 +15,7 @@ import {
 } from 'lucide-react';
 import {useMemo, useState} from 'react';
 import {SHOPS} from '../data/categories';
-import {formatZar, getShopInfo} from '../lib/format';
+import {formatZar, getShopFreshness, getShopInfo} from '../lib/format';
 import {t} from '../lib/i18n';
 import {summarizeMonthlySpending} from '../lib/insights';
 import {
@@ -24,8 +25,14 @@ import {
   getMultiBuyNudge,
   getSingleUnitPrice,
 } from '../lib/matcher';
+import {
+  buildCrossStoreIndex,
+  findCheaperStoreAlternative,
+  type CheaperStoreAlternative,
+} from '../lib/specialsDeals';
 import type {
   AppView,
+  CatalogueMeta,
   CustomListItem,
   IndexedProduct,
   LanguageCode,
@@ -41,6 +48,8 @@ interface OrderViewProps {
   language: LanguageCode;
   order: Record<string, number>;
   byId: Map<string, IndexedProduct>;
+  catalogue?: IndexedProduct[];
+  catalogueMeta?: CatalogueMeta | null;
   checkedIds: string[];
   customItems: CustomListItem[];
   budget: number;
@@ -52,6 +61,15 @@ interface OrderViewProps {
   onRecordSpend: (entry: Omit<SpendLogEntry, 'id'>) => void;
   onRemoveSpendEntry: (id: string) => void;
   onUpdateQty: (id: string, delta: number) => void;
+  onSwapOrderItem?: (
+    fromId: string,
+    toId: string,
+    meta?: {storeLabel: string; saving: number}
+  ) => void;
+  onSwapAllCheaper?: (
+    swaps: Array<{fromId: string; toId: string}>,
+    totalSaving: number
+  ) => void;
   onRemoveOrderItem: (id: string) => void;
   onToggleChecked: (id: string) => void;
   onAddCustomItem: (name: string, estimatedPrice: number) => void;
@@ -69,6 +87,8 @@ export function OrderView({
   language,
   order,
   byId,
+  catalogue = [],
+  catalogueMeta = null,
   checkedIds,
   customItems,
   budget,
@@ -80,6 +100,8 @@ export function OrderView({
   onRecordSpend,
   onRemoveSpendEntry,
   onUpdateQty,
+  onSwapOrderItem,
+  onSwapAllCheaper,
   onRemoveOrderItem,
   onToggleChecked,
   onAddCustomItem,
@@ -167,6 +189,46 @@ export function OrderView({
       estimatedSaved: Math.round(saved * 100) / 100,
     };
   }, [order, byId, customItems, ownedCards]);
+
+  const crossStoreIndex = useMemo(() => {
+    if (!catalogue.length) return null;
+    return buildCrossStoreIndex(catalogue, ownedCards, catalogueMeta);
+  }, [catalogue, ownedCards, catalogueMeta]);
+
+  const {cheaperAltsById, cheaperSwapsList, totalCheaperSwapSaving} =
+    useMemo(() => {
+      const map = new Map<string, CheaperStoreAlternative>();
+      const swaps: Array<{fromId: string; toId: string}> = [];
+      let totalSave = 0;
+      if (!crossStoreIndex) {
+        return {
+          cheaperAltsById: map,
+          cheaperSwapsList: swaps,
+          totalCheaperSwapSaving: 0,
+        };
+      }
+      for (const [id, qty] of Object.entries(order)) {
+        if (qty <= 0) continue;
+        const p = byId.get(id);
+        if (!p) continue;
+        const alt = findCheaperStoreAlternative(
+          p,
+          crossStoreIndex,
+          ownedCards,
+          1.0
+        );
+        if (alt) {
+          map.set(id, alt);
+          swaps.push({fromId: id, toId: alt.product.id});
+          totalSave += alt.savingPerUnit * qty;
+        }
+      }
+      return {
+        cheaperAltsById: map,
+        cheaperSwapsList: swaps,
+        totalCheaperSwapSaving: Math.round(totalSave * 100) / 100,
+      };
+    }, [order, byId, crossStoreIndex, ownedCards]);
 
   const checkedCount =
     checkedIds.filter((id) => (order[id] || 0) > 0).length +
@@ -450,6 +512,28 @@ export function OrderView({
                 </button>
               </div>
             </div>
+
+            {onSwapAllCheaper && cheaperSwapsList.length > 0 && totalCheaperSwapSaving >= 1 && (
+              <div className="mt-4 flex flex-col gap-2.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/35 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs font-semibold text-amber-900 dark:text-amber-200 tabular-nums">
+                  {cheaperSwapsList.length} item{cheaperSwapsList.length === 1 ? ' is' : 's are'} cheaper at another store — save{' '}
+                  <span className="font-mono font-bold">
+                    {formatZar(totalCheaperSwapSaving)}
+                  </span>{' '}
+                  more right now.
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSwapAllCheaper(cheaperSwapsList, totalCheaperSwapSaving)
+                  }
+                  className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-3.5 text-xs font-semibold text-white hover:bg-amber-700 transition-colors whitespace-nowrap"
+                >
+                  <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Swap all cheaper (-{formatZar(totalCheaperSwapSaving)})</span>
+                </button>
+              </div>
+            )}
           </section>
 
           {/* Store-grouped items */}
@@ -490,6 +574,11 @@ export function OrderView({
                     const calc = computeProductCostForQty(item, qty, ownedCards);
                     const effEach = getSingleUnitPrice(item, ownedCards);
                     const nudge = getMultiBuyNudge(item, qty, ownedCards);
+                    const cheaperAlt = cheaperAltsById.get(item.id);
+                    const fresh = getShopFreshness(
+                      catalogueMeta?.shops[item.store],
+                      item
+                    );
                     const unitText = unitPricesEnabled
                       ? formatEffectiveUnitPrice(item, ownedCards)
                       : '';
@@ -561,17 +650,50 @@ export function OrderView({
                                     · {ownedCards.includes(item.card) ? 'Card price' : `Shelf (${formatZar(item.cardPrice)} w/ card)`}
                                   </span>
                                 )}
+                                {(fresh.expiringSoon || item.validUntil) && (
+                                  <span
+                                    className={
+                                      fresh.ended
+                                        ? 'text-red-700 dark:text-red-400 font-semibold'
+                                        : fresh.expiringSoon
+                                          ? 'text-amber-700 dark:text-amber-300 font-semibold'
+                                          : ''
+                                    }
+                                  >
+                                    · {fresh.label}
+                                  </span>
+                                )}
                               </div>
                             </button>
-                            {nudge && (
-                              <button
-                                type="button"
-                                onClick={() => onUpdateQty(item.id, nudge.addQty)}
-                                className="mt-1.5 inline-flex min-h-[28px] items-center gap-1 rounded-lg bg-emerald-100/90 dark:bg-emerald-950/50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60 transition-colors tabular-nums"
-                              >
-                                <span>{nudge.label}</span>
-                              </button>
-                            )}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {nudge && (
+                                <button
+                                  type="button"
+                                  onClick={() => onUpdateQty(item.id, nudge.addQty)}
+                                  className="mt-1.5 inline-flex min-h-[28px] items-center gap-1 rounded-lg bg-emerald-100/90 dark:bg-emerald-950/50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60 transition-colors tabular-nums"
+                                >
+                                  <span>{nudge.label}</span>
+                                </button>
+                              )}
+                              {cheaperAlt && onSwapOrderItem && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onSwapOrderItem(item.id, cheaperAlt.product.id, {
+                                      storeLabel: cheaperAlt.storeLabel,
+                                      saving: Math.round(cheaperAlt.savingPerUnit * qty * 100) / 100,
+                                    })
+                                  }
+                                  className="mt-1.5 inline-flex min-h-[28px] items-center gap-1 rounded-lg bg-amber-100/90 dark:bg-amber-950/50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-200/80 dark:hover:bg-amber-900/60 transition-colors tabular-nums"
+                                >
+                                  <ArrowLeftRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                  <span>
+                                    Swap to {cheaperAlt.storeLabel} ({formatZar(cheaperAlt.targetUnitPrice)}, save{' '}
+                                    {formatZar(cheaperAlt.savingPerUnit)}/ea)
+                                  </span>
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </div>
 

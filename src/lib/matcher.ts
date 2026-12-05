@@ -1144,6 +1144,19 @@ export function indexCatalogue(
           ? item.cardPrice
           : price;
       const card = item.card ?? (cardPrice < price ? storeDefaultCard(shop.key) : null);
+      const wasPrice =
+        typeof item.wasPrice === 'number' && item.wasPrice > price
+          ? round2(item.wasPrice)
+          : !multiBuy &&
+              cardPrice >= price &&
+              typeof item.combo?.singleEst === 'number' &&
+              item.combo.singleEst > price
+            ? round2(item.combo.singleEst)
+            : undefined;
+      const validUntil =
+        typeof item.validUntil === 'string' && item.validUntil.trim()
+          ? item.validUntil.trim()
+          : undefined;
       const packCount = parsePackCount(item.name);
       const unitPrice = computeUnitPrice(
         item.name,
@@ -1163,7 +1176,9 @@ export function indexCatalogue(
         normalizedKey: normalizeProductKey(item.name),
         price,
         cardPrice,
+        ...(wasPrice ? {wasPrice} : {}),
         card,
+        ...(validUntil ? {validUntil} : {}),
         store: shop.key,
         category: classified.category,
         aisleKey: classified.aisleKey,
@@ -1242,7 +1257,13 @@ function hydrateCompactEntry(entry: CompactIndexEntry): IndexedProduct {
     normalizedKey: normalizeProductKey(entry.name),
     price,
     cardPrice,
+    ...(typeof entry.wasPrice === 'number' && entry.wasPrice > price
+      ? {wasPrice: round2(entry.wasPrice)}
+      : {}),
     card,
+    ...(typeof entry.validUntil === 'string' && entry.validUntil.trim()
+      ? {validUntil: entry.validUntil.trim()}
+      : {}),
     store: entry.store,
     category: resolvedCategory,
     aisleKey: entry.aisleKey || resolvedAisle.aisleKey,
@@ -1306,6 +1327,8 @@ export function mergeCategoryChunk(
       multiBuy: rich.multiBuy ?? item.multiBuy,
       combo: rich.combo.isCombo ? rich.combo : item.combo,
       eans: rich.eans || item.eans,
+      wasPrice: rich.wasPrice ?? item.wasPrice,
+      validUntil: rich.validUntil || item.validUntil,
       packCount: rich.packCount ?? item.packCount,
       searchTokenSet: rich.searchTokenSet ?? item.searchTokenSet,
     };
