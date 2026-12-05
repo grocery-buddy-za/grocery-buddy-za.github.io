@@ -40,6 +40,10 @@ service cloud.firestore {
       return mode is string && mode in ['mix', 'checkers', 'pnp', 'shoprite', 'woolworths', 'makro'];
     }
 
+    function isValidStoreKey(store) {
+      return store is string && store.size() <= 20 && store in ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'];
+    }
+
     function isValidLanguage(lang) {
       return lang is string && lang in ['en', 'af', 'zu', 'xh', 'nso', 'tn', 'st', 'ts', 'ss', 've', 'nr'];
     }
@@ -232,6 +236,60 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPriceDropAlert(data, userId, alertId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'productId',
+          'productName',
+          'store',
+          'targetPrice',
+          'currentPrice',
+          'enabled',
+          'pushSubscribed',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'productId',
+          'productName',
+          'store',
+          'targetPrice',
+          'currentPrice',
+          'enabled',
+          'pushSubscribed',
+          'pushEndpoint',
+          'lastNotifiedPrice',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id == alertId
+        && isValidId(data.id)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && data.productId is string
+        && data.productId.size() >= 1
+        && data.productId.size() <= 128
+        && data.productName is string
+        && data.productName.size() >= 1
+        && data.productName.size() <= 160
+        && isValidStoreKey(data.store)
+        && data.targetPrice is number
+        && data.targetPrice > 0
+        && data.targetPrice <= 100000
+        && data.currentPrice is number
+        && data.currentPrice > 0
+        && data.currentPrice <= 100000
+        && data.enabled is bool
+        && data.pushSubscribed is bool
+        && (!('pushEndpoint' in data) || (data.pushEndpoint is string && data.pushEndpoint.size() <= 512))
+        && (!('lastNotifiedPrice' in data) || (data.lastNotifiedPrice is number && data.lastNotifiedPrice >= 0 && data.lastNotifiedPrice <= 100000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // 2. Owner-only User Profiles (PII isolated)
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -324,6 +382,41 @@ service cloud.firestore {
             ])
           );
         allow delete: if isValidId(userId) && docId == 'state' && isOwner(userId);
+      }
+
+      // User's Product-Specific Price Drop Push Alerts
+      match /priceAlerts/{alertId} {
+        allow get: if isValidId(userId) && isValidId(alertId) && isOwner(userId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(alertId)
+          && isOwner(userId)
+          && isValidPriceDropAlert(incoming(), userId, alertId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(alertId)
+          && isOwner(userId)
+          && isValidPriceDropAlert(incoming(), userId, alertId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().productId == existing().productId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'productName',
+              'store',
+              'targetPrice',
+              'currentPrice',
+              'enabled',
+              'pushSubscribed',
+              'pushEndpoint',
+              'lastNotifiedPrice',
+              'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(alertId) && isOwner(userId) && (resource == null || existing().ownerUid == request.auth.uid);
       }
     }
 

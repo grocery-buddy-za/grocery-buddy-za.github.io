@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   ArrowRight,
+  Check,
   ExternalLink,
   Loader2,
   RefreshCw,
@@ -10,6 +11,7 @@ import {useEffect, useMemo, useState} from 'react';
 import {
   extractFirebaseErrorCode,
   formatGoogleSignInError,
+  formatLoginSavingsHighlight,
   isPopupCancelledCode,
   isPopupFallbackToRedirectCode,
 } from '../lib/authHelpers';
@@ -262,6 +264,15 @@ export function SignInScreen({
       ? 'Compare Checkers, Pick n Pay, Shoprite & more.'
       : effectiveSelection!.headline.text;
 
+  const savingsHighlight = useMemo(
+    () =>
+      formatLoginSavingsHighlight(
+        effectiveSelection?.kind,
+        effectiveSelection?.savingRand
+      ),
+    [effectiveSelection?.kind, effectiveSelection?.savingRand]
+  );
+
   const handleGmailPopupSignIn = async () => {
     if (signingIn) return;
     setSigningIn(true);
@@ -307,13 +318,13 @@ export function SignInScreen({
   return (
     <div
       data-testid="signin-flyer-screen"
-      className="min-h-screen w-full bg-[#FFD600] text-[#111111] flex flex-col justify-between lg:items-center lg:justify-center lg:p-8"
+      className="min-h-[100dvh] w-full bg-[#FFD600] text-[#111111] flex flex-col justify-between lg:items-center lg:justify-center lg:p-8"
     >
-      <div className="w-full max-w-5xl flex-1 lg:flex-none flex flex-col justify-between lg:grid lg:grid-cols-12 lg:gap-10 lg:items-center">
+      <div className="w-full max-w-[1060px] flex-1 lg:flex-none flex flex-col justify-between lg:grid lg:grid-cols-12 lg:gap-10 lg:items-center">
         {/* TOP / LEFT: FLYER YELLOW HERO + TILTED THERMAL TILL SLIP */}
         <section
           aria-label="Weekly till special spotlight"
-          className="px-4 pt-4 pb-4 sm:px-8 sm:pt-8 sm:pb-8 lg:col-span-7 lg:p-2 flex flex-col items-center lg:items-start"
+          className="flex-1 flex flex-col items-center justify-center px-4 pt-5 pb-5 sm:px-8 sm:py-8 lg:flex-none lg:col-span-7 lg:p-2 lg:items-start"
         >
           {/* Brand strip + dynamic 2-line max headline */}
           <div className="w-full max-w-[390px] lg:max-w-lg text-center lg:text-left space-y-1.5 sm:space-y-2.5">
@@ -565,22 +576,37 @@ export function SignInScreen({
         {/* BOTTOM / RIGHT: INK-BLACK SHEET WITH GMAIL-ONLY SIGN IN */}
         <section
           aria-label="Sign in options"
-          className="w-full rounded-t-[24px] sm:rounded-t-[28px] lg:rounded-[28px] bg-[#111111] px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] sm:px-7 sm:py-7 lg:col-span-5 text-white shadow-[0_-10px_30px_rgba(17,17,17,0.18)] lg:shadow-[0_22px_50px_rgba(17,17,17,0.3)]"
+          className="w-full rounded-t-[28px] lg:rounded-[28px] bg-[#111111] px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:px-7 sm:py-7 lg:col-span-5 text-white shadow-[0_-12px_36px_rgba(17,17,17,0.22)] lg:shadow-[0_24px_60px_rgba(17,17,17,0.3)]"
         >
-          <div className="mx-auto max-w-md space-y-3 sm:space-y-4">
-            <div className="space-y-0.5 sm:space-y-1">
+          <div className="mx-auto max-w-md space-y-3.5 sm:space-y-4">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-950/85 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.09em] text-emerald-300">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              <span>Free for SA shoppers</span>
+            </div>
+
+            <div className="space-y-1.5">
               <h2
                 style={{fontFamily: 'var(--font-flyer)'}}
-                className="text-lg sm:text-2xl font-extrabold tracking-tight text-white"
+                className="text-[1.45rem] sm:text-[1.75rem] font-extrabold leading-[1.12] tracking-tight text-white"
               >
                 {user
                   ? `Signed in as ${user.name || user.email}`
-                  : 'Save your lists across phones'}
+                  : 'Same trolley. Less rands.'}
               </h2>
-              <p className="text-xs sm:text-sm leading-snug sm:leading-relaxed text-zinc-300">
-                {user
-                  ? 'Your grocery lists, pantry and price alerts are backed up with Gmail.'
-                  : 'Sign in with Gmail to keep your shopping lists, pantry and price drops synced. Free — no spam.'}
+              <p className="text-[13px] sm:text-sm leading-snug sm:leading-relaxed text-zinc-300">
+                {user ? (
+                  'Your grocery lists, pantry and price alerts are backed up with Gmail.'
+                ) : (
+                  <>
+                    {savingsHighlight.prefix}
+                    {savingsHighlight.amountLabel && (
+                      <strong className="font-extrabold text-[#FFD600] tabular-nums">
+                        {savingsHighlight.amountLabel}
+                      </strong>
+                    )}
+                    {savingsHighlight.suffix}
+                  </>
+                )}
               </p>
             </div>
 
@@ -588,116 +614,147 @@ export function SignInScreen({
               <button
                 type="button"
                 onClick={onContinueAsGuest}
-                className="inline-flex min-h-[48px] sm:min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#FFD600] px-5 text-sm sm:text-base font-extrabold text-[#111111] hover:bg-[#FFE033] active:scale-[0.99] transition-all cursor-pointer"
+                className="inline-flex min-h-[50px] sm:min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#FFD600] px-5 text-sm sm:text-base font-extrabold text-[#111111] hover:bg-[#FFE033] active:scale-[0.99] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD600] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111111]"
               >
                 <span>Open my Grocery Buddy</span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </button>
             ) : (
-              <div className="space-y-2.5 sm:space-y-3">
-                <button
-                  type="button"
-                  data-testid="gmail-signin-button"
-                  onClick={() => void handleGmailPopupSignIn()}
-                  disabled={signingIn}
-                  className="inline-flex min-h-[48px] sm:min-h-[52px] w-full items-center justify-center gap-3 rounded-2xl bg-white px-5 text-sm sm:text-base font-bold text-[#111111] shadow-sm hover:bg-zinc-100 active:scale-[0.99] disabled:opacity-65 transition-all cursor-pointer"
+              <>
+                <ul
+                  aria-label="Why sign in with Gmail"
+                  className="space-y-2 pt-0.5"
                 >
-                  {signingIn ? (
-                    <Loader2
-                      className="h-5 w-5 animate-spin text-[#111111]"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-5 w-5 shrink-0"
-                      aria-hidden="true"
-                    >
-                      <path
-                        fill="#EA4335"
-                        d="M12 10.2v3.9h5.5c-.24 1.26-.96 2.33-2.05 3.04l3.31 2.57c1.93-1.78 3.04-4.4 3.04-7.5 0-.72-.06-1.42-.19-2.09H12z"
-                      />
-                      <path
-                        fill="#4285F4"
-                        d="M12 22c2.7 0 4.97-.9 6.62-2.43l-3.31-2.57c-.92.62-2.1.99-3.31.99-2.54 0-4.7-1.72-5.47-4.03H3.11v2.64C4.75 19.86 8.11 22 12 22z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M6.53 13.96A5.99 5.99 0 0 1 6.2 12c0-.68.12-1.34.33-1.96V7.4H3.11A9.99 9.99 0 0 0 2 12c0 1.61.39 3.13 1.11 4.6l3.42-2.64z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M12 6.01c1.47 0 2.79.51 3.83 1.5l2.87-2.87C16.96 2.98 14.7 2 12 2 8.11 2 4.75 4.14 3.11 7.4l3.42 2.64C7.3 7.73 9.46 6.01 12 6.01z"
-                      />
-                    </svg>
-                  )}
-                  <span>
-                    {signingIn ? 'Signing in with Gmail…' : 'Continue with Gmail'}
-                  </span>
-                </button>
+                  {[
+                    'Compare Checkers, Pick n Pay, Shoprite & more',
+                    'Your shopping list on every phone',
+                    'Alerts when prices drop',
+                  ].map((benefit) => (
+                    <li key={benefit} className="flex items-start gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FFD600] text-[#111111]"
+                      >
+                        <Check className="h-3 w-3" strokeWidth={3} />
+                      </span>
+                      <span className="text-[13px] font-medium leading-snug text-zinc-200">
+                        {benefit}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
 
-                {inlineError && (
-                  <div
-                    role="alert"
-                    className="rounded-2xl bg-amber-950/75 border border-amber-500/40 p-3.5 text-xs text-amber-100 space-y-2.5"
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="button"
+                    data-testid="gmail-signin-button"
+                    onClick={() => void handleGmailPopupSignIn()}
+                    disabled={signingIn}
+                    className="inline-flex min-h-[50px] sm:min-h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-white px-5 text-sm sm:text-[15px] font-bold text-[#111111] shadow-sm hover:bg-zinc-100 active:scale-[0.99] disabled:opacity-65 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD600] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111111]"
                   >
-                    <div className="flex items-start gap-2">
-                      <AlertCircle
-                        className="mt-0.5 h-4 w-4 shrink-0 text-amber-300"
+                    {signingIn ? (
+                      <Loader2
+                        className="h-5 w-5 animate-spin text-[#111111]"
                         aria-hidden="true"
                       />
-                      <p className="leading-snug">{inlineError}</p>
-                    </div>
-                    {isEmbeddedIframe ? (
-                      <a
-                        href={
-                          typeof window !== 'undefined'
-                            ? window.location.href
-                            : '/'
-                        }
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#FFD600] px-3 text-xs font-extrabold text-[#111111] hover:bg-[#FFE033] transition-colors"
-                      >
-                        <span>Open in new tab to sign in</span>
-                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                      </a>
                     ) : (
-                      <div className="space-y-1.5">
-                        <button
-                          type="button"
-                          disabled={signingIn}
-                          onClick={() => void handleGmailPopupSignIn()}
-                          className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#FFD600] px-3 text-xs font-extrabold text-[#111111] hover:bg-[#FFE033] disabled:opacity-60 transition-colors cursor-pointer"
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="h-5 w-5 shrink-0"
+                        aria-hidden="true"
+                      >
+                        <path
+                          fill="#EA4335"
+                          d="M12 10.2v3.9h5.5c-.24 1.26-.96 2.33-2.05 3.04l3.31 2.57c1.93-1.78 3.04-4.4 3.04-7.5 0-.72-.06-1.42-.19-2.09H12z"
+                        />
+                        <path
+                          fill="#4285F4"
+                          d="M12 22c2.7 0 4.97-.9 6.62-2.43l-3.31-2.57c-.92.62-2.1.99-3.31.99-2.54 0-4.7-1.72-5.47-4.03H3.11v2.64C4.75 19.86 8.11 22 12 22z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M6.53 13.96A5.99 5.99 0 0 1 6.2 12c0-.68.12-1.34.33-1.96V7.4H3.11A9.99 9.99 0 0 0 2 12c0 1.61.39 3.13 1.11 4.6l3.42-2.64z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 6.01c1.47 0 2.79.51 3.83 1.5l2.87-2.87C16.96 2.98 14.7 2 12 2 8.11 2 4.75 4.14 3.11 7.4l3.42 2.64C7.3 7.73 9.46 6.01 12 6.01z"
+                        />
+                      </svg>
+                    )}
+                    <span>
+                      {signingIn
+                        ? 'Signing in with Gmail…'
+                        : 'Continue with Gmail — it’s free'}
+                    </span>
+                  </button>
+
+                  {inlineError && (
+                    <div
+                      role="alert"
+                      className="rounded-2xl bg-amber-950/75 border border-amber-500/40 p-3.5 text-xs text-amber-100 space-y-2.5"
+                    >
+                      <div className="flex items-start gap-2">
+                        <AlertCircle
+                          className="mt-0.5 h-4 w-4 shrink-0 text-amber-300"
+                          aria-hidden="true"
+                        />
+                        <p className="leading-snug">{inlineError}</p>
+                      </div>
+                      {isEmbeddedIframe ? (
+                        <a
+                          href={
+                            typeof window !== 'undefined'
+                              ? window.location.href
+                              : '/'
+                          }
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#FFD600] px-3 text-xs font-extrabold text-[#111111] hover:bg-[#FFE033] transition-colors"
                         >
-                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Try again</span>
-                        </button>
-                        {(popupAttempts >= 2 ||
-                          isPopupFallbackToRedirectCode(lastErrorCode)) && (
+                          <span>Open in new tab to sign in</span>
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        </a>
+                      ) : (
+                        <div className="space-y-1.5">
                           <button
                             type="button"
                             disabled={signingIn}
-                            onClick={() => void handleGmailRedirectSignIn()}
-                            className="inline-flex w-full items-center justify-center py-1 text-[11px] font-medium text-amber-200/80 underline underline-offset-2 hover:text-amber-100 disabled:opacity-60 transition-colors cursor-pointer"
+                            onClick={() => void handleGmailPopupSignIn()}
+                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#FFD600] px-3 text-xs font-extrabold text-[#111111] hover:bg-[#FFE033] disabled:opacity-60 transition-colors cursor-pointer"
                           >
-                            Still blocked? Use redirect sign-in (last resort)
+                            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Try again</span>
                           </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
+                          {(popupAttempts >= 2 ||
+                            isPopupFallbackToRedirectCode(lastErrorCode)) && (
+                            <button
+                              type="button"
+                              disabled={signingIn}
+                              onClick={() => void handleGmailRedirectSignIn()}
+                              className="inline-flex w-full items-center justify-center py-1 text-[11px] font-medium text-amber-200/80 underline underline-offset-2 hover:text-amber-100 disabled:opacity-60 transition-colors cursor-pointer"
+                            >
+                              Still blocked? Use redirect sign-in (last resort)
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
-                <button
-                  type="button"
-                  data-testid="guest-continue-button"
-                  onClick={onContinueAsGuest}
-                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-zinc-700/80 bg-zinc-900/80 px-4 text-sm font-semibold text-zinc-200 hover:bg-zinc-800 hover:text-white active:scale-[0.99] transition-all cursor-pointer"
-                >
-                  <span>Continue without signing in</span>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    data-testid="guest-continue-button"
+                    onClick={onContinueAsGuest}
+                    className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl px-4 text-[13px] sm:text-sm font-semibold text-zinc-300 hover:text-white active:scale-[0.99] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                  >
+                    <span>Continue without signing in</span>
+                  </button>
+
+                  <p className="text-center text-[11px] sm:text-xs font-medium text-zinc-400">
+                    No spam · No card needed · Takes 5 seconds
+                  </p>
+                </div>
+              </>
             )}
           </div>
         </section>

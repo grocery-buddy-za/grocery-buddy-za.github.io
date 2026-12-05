@@ -296,6 +296,28 @@ export interface WatchedItem {
   createdAt: number;
 }
 
+export type PushPermissionState =
+  | 'granted'
+  | 'denied'
+  | 'default'
+  | 'unsupported';
+
+export interface PriceDropSubscription {
+  id: string;
+  productId: string;
+  productName: string;
+  store: ShopKey;
+  targetPrice: number;
+  currentPrice: number;
+  enabled: boolean;
+  pushSubscribed: boolean;
+  pushEndpoint?: string;
+  lastNotifiedPrice?: number;
+  lastNotifiedAt?: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface PriceHistorySnapshot {
   date: string;
   prices: Record<string, number>;

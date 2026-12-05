@@ -25,6 +25,7 @@ import {
   getDocs,
   getFirestore,
   initializeFirestore,
+  limit,
   query,
   serverTimestamp,
   setDoc,
@@ -33,7 +34,9 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
+  canAttemptFirestoreConnectionCheck,
   isFirebaseAuthHandlerHtml,
+  isTransientFirestoreOfflineError,
   shouldProbeSameOriginAuthDomain,
 } from './authHelpers';
 import type {GoogleUser} from './google';
@@ -41,7 +44,9 @@ import type {PersistedAppState} from './offlineDb';
 import type {
   FamilyListRecord,
   LoyaltyCardKey,
+  PriceDropSubscription,
   SavedList,
+  ShopKey,
   ShopMode,
 } from '../types/grocery';
 
@@ -50,7 +55,7 @@ export const db =
   typeof window !== 'undefined'
     ? initializeFirestore(
         app,
-        {experimentalForceLongPolling: true},
+        {experimentalAutoDetectLongPolling: true},
         firebaseConfig.firestoreDatabaseId
       )
     : getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -160,28 +165,30 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+function canProbeFirestoreNow(): boolean {
+  return canAttemptFirestoreConnectionCheck({
+    onLine: typeof navigator !== 'undefined' ? navigator.onLine : true,
+    visibilityState:
+      typeof document !== 'undefined' ? document.visibilityState : 'visible',
+  });
+}
+
 export async function testConnection(): Promise<void> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  if (!canProbeFirestoreNow()) {
     return;
   }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message.includes('the client is offline')
-    ) {
+    if (isTransientFirestoreOfflineError(error)) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (!canProbeFirestoreNow()) {
         return;
       }
       try {
         await getDocFromServer(doc(db, 'test', 'connection'));
       } catch (retryError) {
-        if (
-          retryError instanceof Error &&
-          retryError.message.includes('the client is offline')
-        ) {
+        if (isTransientFirestoreOfflineError(retryError)) {
           console.error('Please check your Firebase configuration.');
         }
       }
@@ -189,7 +196,45 @@ export async function testConnection(): Promise<void> {
   }
 }
 
-void testConnection();
+function scheduleInitialConnectionTest(): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    void testConnection();
+    return;
+  }
+
+  let started = false;
+  const runWhenReady = () => {
+    if (started || !canProbeFirestoreNow()) return;
+    started = true;
+    window.removeEventListener('load', scheduleAfterLoad);
+    document.removeEventListener('visibilitychange', runWhenReady);
+    window.removeEventListener('online', runWhenReady);
+    window.setTimeout(() => {
+      if (canProbeFirestoreNow()) {
+        void testConnection();
+      }
+    }, 150);
+  };
+
+  const scheduleAfterLoad = () => {
+    if (canProbeFirestoreNow()) {
+      runWhenReady();
+    }
+  };
+
+  if (document.readyState === 'complete') {
+    scheduleAfterLoad();
+  } else {
+    window.addEventListener('load', scheduleAfterLoad, {once: true});
+  }
+
+  if (!started) {
+    document.addEventListener('visibilitychange', runWhenReady);
+    window.addEventListener('online', runWhenReady);
+  }
+}
+
+scheduleInitialConnectionTest();
 
 export function firebaseUserToGoogleUser(user: User | null): GoogleUser | null {
   if (!user) return null;
@@ -755,6 +800,21 @@ export async function deleteUserAccountAndData(uid: string): Promise<void> {
     handleFirestoreError(error, OperationType.DELETE, workspacePath);
   }
 
+  const priceAlertsPath = `users/${uid}/priceAlerts`;
+  try {
+    const alertsQ = query(
+      collection(db, 'users', uid, 'priceAlerts'),
+      where('ownerUid', '==', uid),
+      limit(60)
+    );
+    const alertsSnap = await getDocs(alertsQ);
+    for (const d of alertsSnap.docs) {
+      await deleteDoc(d.ref);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, priceAlertsPath);
+  }
+
   const profilePath = `users/${uid}`;
   try {
     await deleteDoc(doc(db, 'users', uid));
@@ -779,6 +839,130 @@ export async function deleteUserAccountAndData(uid: string): Promise<void> {
       return;
     }
     throw err;
+  }
+}
+
+const VALID_ALERT_STORES = new Set<ShopKey>([
+  'checkers',
+  'pnp',
+  'shoprite',
+  'woolworths',
+  'makro',
+]);
+
+function sanitizeAlertStore(store: unknown): ShopKey {
+  return typeof store === 'string' && VALID_ALERT_STORES.has(store as ShopKey)
+    ? (store as ShopKey)
+    : 'pnp';
+}
+
+function clampPositivePrice(value: unknown, fallback = 1): number {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return fallback;
+  return Math.max(0.01, Math.min(100000, Math.round(num * 100) / 100));
+}
+
+export async function loadUserPriceAlerts(
+  uid: string
+): Promise<PriceDropSubscription[]> {
+  const path = `users/${uid}/priceAlerts`;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'priceAlerts'),
+      where('ownerUid', '==', uid),
+      limit(60)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const raw = d.data() as Record<string, unknown>;
+      const updatedAt = toEpochMs(raw.updatedAt, Date.now());
+      const createdAt = toEpochMs(raw.createdAt, updatedAt);
+      return {
+        id: String(raw.id || d.id),
+        productId: String(raw.productId || d.id),
+        productName: String(raw.productName || 'Tracked Special'),
+        store: sanitizeAlertStore(raw.store),
+        targetPrice: clampPositivePrice(raw.targetPrice, 10),
+        currentPrice: clampPositivePrice(raw.currentPrice, 10),
+        enabled: raw.enabled !== false,
+        pushSubscribed: Boolean(raw.pushSubscribed),
+        ...(typeof raw.pushEndpoint === 'string' && raw.pushEndpoint
+          ? {pushEndpoint: raw.pushEndpoint}
+          : {}),
+        ...(typeof raw.lastNotifiedPrice === 'number'
+          ? {lastNotifiedPrice: raw.lastNotifiedPrice}
+          : {}),
+        createdAt,
+        updatedAt,
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function savePriceAlertToCloud(
+  uid: string,
+  alert: PriceDropSubscription
+): Promise<void> {
+  const alertId = sanitizeId(alert.id || alert.productId, 'alert-item');
+  const path = `users/${uid}/priceAlerts/${alertId}`;
+  const ref = doc(db, 'users', uid, 'priceAlerts', alertId);
+
+  const mutableFields = stripUndefined({
+    productName: (alert.productName || 'Tracked Special').trim().slice(0, 160) || 'Tracked Special',
+    store: sanitizeAlertStore(alert.store),
+    targetPrice: clampPositivePrice(alert.targetPrice, 10),
+    currentPrice: clampPositivePrice(alert.currentPrice, 10),
+    enabled: Boolean(alert.enabled),
+    pushSubscribed: Boolean(alert.pushSubscribed),
+    ...(alert.pushEndpoint
+      ? {pushEndpoint: String(alert.pushEndpoint).slice(0, 512)}
+      : {}),
+    ...(typeof alert.lastNotifiedPrice === 'number' &&
+    Number.isFinite(alert.lastNotifiedPrice) &&
+    alert.lastNotifiedPrice >= 0
+      ? {
+          lastNotifiedPrice: Math.min(
+            100000,
+            Math.round(alert.lastNotifiedPrice * 100) / 100
+          ),
+        }
+      : {}),
+  });
+
+  try {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) {
+      await setDoc(ref, {
+        id: alertId,
+        ownerUid: uid,
+        productId: String(alert.productId || alertId).slice(0, 128),
+        ...mutableFields,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        ...mutableFields,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deletePriceAlertFromCloud(
+  uid: string,
+  alertIdOrProductId: string
+): Promise<void> {
+  const alertId = sanitizeId(alertIdOrProductId, 'alert-item');
+  const path = `users/${uid}/priceAlerts/${alertId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'priceAlerts', alertId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

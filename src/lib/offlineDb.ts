@@ -9,6 +9,7 @@ import type {
   LoyaltyCardKey,
   MealPlanResult,
   PantryItem,
+  PriceDropSubscription,
   PriceHistorySnapshot,
   RawCataloguePayload,
   SavedList,
@@ -47,6 +48,7 @@ export interface PersistedAppState {
   theme: 'light' | 'dark';
   language: LanguageCode;
   watchedItems: WatchedItem[];
+  priceDropSubscriptions: PriceDropSubscription[];
   priceSnapshots: PriceHistorySnapshot[];
   spendingHistory: SpendLogEntry[];
   monthlyBudgetGoal: number;
@@ -172,6 +174,7 @@ export const DEFAULT_APP_STATE: PersistedAppState = {
       createdAt: Date.now() - 86400000,
     },
   ],
+  priceDropSubscriptions: [],
   priceSnapshots: [],
   spendingHistory: [],
   monthlyBudgetGoal: 3500,
@@ -459,6 +462,18 @@ export function normalizeAppState(
     watchedItems: Array.isArray(raw.watchedItems)
       ? raw.watchedItems
       : DEFAULT_APP_STATE.watchedItems,
+    priceDropSubscriptions: Array.isArray(raw.priceDropSubscriptions)
+      ? raw.priceDropSubscriptions.filter(
+          (sub): sub is PriceDropSubscription =>
+            Boolean(
+              sub &&
+                typeof sub.productId === 'string' &&
+                typeof sub.targetPrice === 'number' &&
+                Number.isFinite(sub.targetPrice) &&
+                sub.targetPrice > 0
+            )
+        )
+      : [],
     priceSnapshots: Array.isArray(raw.priceSnapshots)
       ? raw.priceSnapshots
       : [],

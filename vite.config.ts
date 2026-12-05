@@ -32,6 +32,7 @@ export default defineConfig(() => {
           'product-images.json',
           'privacy.html',
           'delete-account.html',
+          'sw-push.js',
         ],
         manifest: {
           id: '/',
@@ -101,6 +102,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          importScripts: ['/sw-push.js'],
           skipWaiting: true,
           clientsClaim: true,
           cleanupOutdatedCaches: true,

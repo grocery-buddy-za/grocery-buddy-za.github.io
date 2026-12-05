@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  canAttemptFirestoreConnectionCheck,
   extractFirebaseErrorCode,
   formatGoogleSignInError,
+  formatLoginSavingsHighlight,
   isFirebaseAuthHandlerHtml,
   isPopupCancelledCode,
   isPopupFallbackToRedirectCode,
+  isTransientFirestoreOfflineError,
   resolveInitialAppView,
   shouldProbeSameOriginAuthDomain,
 } from './authHelpers';
@@ -156,5 +159,55 @@ test('resolveInitialAppView activates flyer signin screen on signed-out preview 
     }),
     'signin'
   );
+});
+
+test('formatLoginSavingsHighlight extracts floored Rand saving for multi-store deals and falls back cleanly', () => {
+  const coffee = formatLoginSavingsHighlight('multi_store', 38.96);
+  assert.equal(coffee.amountLabel, 'R38');
+  assert.equal(coffee.prefix, 'Save up to ');
+  assert.match(coffee.suffix, /single item/i);
+
+  const tied = formatLoginSavingsHighlight('multi_store', 0);
+  assert.equal(tied.amountLabel, null);
+  assert.match(tied.prefix, /Compare real store prices/i);
+
+  const single = formatLoginSavingsHighlight('single_store', 12);
+  assert.equal(single.amountLabel, null);
+
+  const empty = formatLoginSavingsHighlight('empty', null);
+  assert.equal(empty.amountLabel, null);
+});
+
+test('canAttemptFirestoreConnectionCheck skips offline and hidden tabs', () => {
+  assert.equal(
+    canAttemptFirestoreConnectionCheck({onLine: true, visibilityState: 'visible'}),
+    true
+  );
+  assert.equal(
+    canAttemptFirestoreConnectionCheck({onLine: false, visibilityState: 'visible'}),
+    false
+  );
+  assert.equal(
+    canAttemptFirestoreConnectionCheck({onLine: true, visibilityState: 'hidden'}),
+    false
+  );
+  assert.equal(canAttemptFirestoreConnectionCheck({}), true);
+});
+
+test('isTransientFirestoreOfflineError identifies offline and timeout backend errors', () => {
+  assert.equal(
+    isTransientFirestoreOfflineError(
+      new Error('Failed to get document because the client is offline.')
+    ),
+    true
+  );
+  assert.equal(
+    isTransientFirestoreOfflineError(
+      new Error('Could not reach Cloud Firestore backend. Backend didn\'t respond within 10 seconds.')
+    ),
+    true
+  );
+  assert.equal(isTransientFirestoreOfflineError({code: 'unavailable'}), true);
+  assert.equal(isTransientFirestoreOfflineError({code: 'permission-denied'}), false);
 });
 

@@ -141,3 +141,54 @@ export function resolveInitialAppView(input: InitialAppViewInput): EntryAppView 
   return fallbackMainView;
 }
 
+export interface LoginSavingsHighlight {
+  prefix: string;
+  amountLabel: string | null;
+  suffix: string;
+}
+
+export function formatLoginSavingsHighlight(
+  kind: 'multi_store' | 'single_store' | 'empty' | null | undefined,
+  savingRand: number | null | undefined
+): LoginSavingsHighlight {
+  if (
+    kind === 'multi_store' &&
+    typeof savingRand === 'number' &&
+    Number.isFinite(savingRand) &&
+    savingRand >= 1
+  ) {
+    const wholeRands = Math.floor(savingRand);
+    return {
+      prefix: 'Save up to ',
+      amountLabel: `R${wholeRands}`,
+      suffix: ' on a single item by checking prices before you shop.',
+    };
+  }
+  return {
+    prefix: 'Compare real store prices before you shop and keep more rands in your pocket.',
+    amountLabel: null,
+    suffix: '',
+  };
+}
+
+export function canAttemptFirestoreConnectionCheck(input: {
+  onLine?: boolean;
+  visibilityState?: string;
+}): boolean {
+  if (input.onLine === false) return false;
+  if (input.visibilityState === 'hidden') return false;
+  return true;
+}
+
+export function isTransientFirestoreOfflineError(err: unknown): boolean {
+  const code = extractFirebaseErrorCode(err).toLowerCase();
+  if (code === 'unavailable' || code === 'deadline-exceeded') {
+    return true;
+  }
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return (
+    msg.includes('the client is offline') ||
+    msg.includes('Could not reach Cloud Firestore backend')
+  );
+}
+

@@ -5,6 +5,7 @@ import {fileURLToPath} from 'url';
 import dotenv from 'dotenv';
 import {GoogleGenAI, Type} from '@google/genai';
 import {createProxyMiddleware} from 'http-proxy-middleware';
+import * as webpush from 'web-push';
 import {
   cleanHotlinkSearchTerm,
   isPrivateStoreBrandName,
@@ -2461,6 +2462,228 @@ Return the complete updated meal plan JSON and explain what changed in buddyRepl
           .json({error: 'grocery-buddy-za-logos.zip not found.'});
       }
     }
+  });
+
+  // Web Push VAPID setup & per-product price-drop notification subscriptions
+  const vapidFile = path.resolve(__dirname, 'data', 'vapid-keys.json');
+  const pushSubsFile = path.resolve(__dirname, 'data', 'push-subscriptions.json');
+
+  interface StoredPushSub {
+    id: string;
+    productId: string;
+    productName: string;
+    store: string;
+    targetPrice: number;
+    currentPrice: number;
+    subscription: webpush.PushSubscription | null;
+    lastNotifiedPrice?: number;
+    updatedAt: number;
+  }
+
+  async function ensureVapidConfig(): Promise<{publicKey: string; privateKey: string; subject: string} | null> {
+    const envPub = (process.env.VAPID_PUBLIC_KEY || '').trim();
+    const envPriv = (process.env.VAPID_PRIVATE_KEY || '').trim();
+    const subject = (process.env.VAPID_SUBJECT || 'mailto:hello@grocerybuddyza.co.za').trim();
+    if (envPub && envPriv) {
+      webpush.setVapidDetails(subject, envPub, envPriv);
+      return {publicKey: envPub, privateKey: envPriv, subject};
+    }
+    try {
+      const raw = await fs.readFile(vapidFile, 'utf8');
+      const parsed = JSON.parse(raw) as {publicKey?: string; privateKey?: string};
+      if (parsed.publicKey && parsed.privateKey) {
+        webpush.setVapidDetails(subject, parsed.publicKey, parsed.privateKey);
+        return {publicKey: parsed.publicKey, privateKey: parsed.privateKey, subject};
+      }
+    } catch {
+      // Generate keys on first use
+    }
+    try {
+      const generated = webpush.generateVAPIDKeys();
+      await fs.mkdir(path.dirname(vapidFile), {recursive: true});
+      await fs.writeFile(
+        vapidFile,
+        JSON.stringify({publicKey: generated.publicKey, privateKey: generated.privateKey}, null, 2)
+      );
+      webpush.setVapidDetails(subject, generated.publicKey, generated.privateKey);
+      return {publicKey: generated.publicKey, privateKey: generated.privateKey, subject};
+    } catch {
+      return null;
+    }
+  }
+
+  async function readPushSubs(): Promise<StoredPushSub[]> {
+    try {
+      const raw = await fs.readFile(pushSubsFile, 'utf8');
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as StoredPushSub[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async function writePushSubs(list: StoredPushSub[]): Promise<void> {
+    await fs.mkdir(path.dirname(pushSubsFile), {recursive: true});
+    await fs.writeFile(pushSubsFile, JSON.stringify(list.slice(0, 500), null, 2));
+  }
+
+  app.get('/api/push/vapid-public-key', async (_req, res) => {
+    const cfg = await ensureVapidConfig();
+    if (!cfg) {
+      return res.status(503).json({error: 'Web Push VAPID configuration unavailable.'});
+    }
+    return res.json({publicKey: cfg.publicKey});
+  });
+
+  app.post('/api/push/subscribe', async (req, res) => {
+    const {
+      productId = '',
+      productName = '',
+      store = 'pnp',
+      targetPrice,
+      currentPrice,
+      subscription = null,
+    } = req.body || {};
+
+    const cleanId = String(productId).trim().slice(0, 128);
+    const cleanName = String(productName).trim().slice(0, 160);
+    const cleanStore = String(store).trim().slice(0, 24);
+    const targetNum = Number(targetPrice);
+    const currentNum = Number(currentPrice);
+
+    if (!cleanId || !cleanName || !Number.isFinite(targetNum) || targetNum <= 0 || targetNum > 100000) {
+      return res.status(400).json({error: 'Valid productId, productName, and targetPrice are required.'});
+    }
+
+    const validPushSub =
+      subscription &&
+      typeof subscription === 'object' &&
+      typeof subscription.endpoint === 'string' &&
+      subscription.endpoint.startsWith('https://') &&
+      subscription.keys &&
+      typeof subscription.keys.p256dh === 'string' &&
+      typeof subscription.keys.auth === 'string'
+        ? (subscription as webpush.PushSubscription)
+        : null;
+
+    const endpointKey = validPushSub?.endpoint || 'device-local';
+    const subId = `${cleanId}::${endpointKey.slice(-32)}`;
+
+    try {
+      const existing = await readPushSubs();
+      const filtered = existing.filter(
+        (item) => !(item.productId === cleanId && (item.subscription?.endpoint || 'device-local') === endpointKey)
+      );
+      const record: StoredPushSub = {
+        id: subId,
+        productId: cleanId,
+        productName: cleanName,
+        store: cleanStore,
+        targetPrice: Math.round(targetNum * 100) / 100,
+        currentPrice:
+          Number.isFinite(currentNum) && currentNum > 0
+            ? Math.round(currentNum * 100) / 100
+            : Math.round(targetNum * 100) / 100,
+        subscription: validPushSub,
+        updatedAt: Date.now(),
+      };
+      await writePushSubs([record, ...filtered]);
+      return res.status(201).json({
+        ok: true,
+        id: subId,
+        pushActive: Boolean(validPushSub),
+      });
+    } catch {
+      return res.status(500).json({error: 'Failed to save push notification subscription.'});
+    }
+  });
+
+  app.post('/api/push/unsubscribe', async (req, res) => {
+    const {productId = '', endpoint = ''} = req.body || {};
+    const cleanId = String(productId).trim().slice(0, 128);
+    const cleanEndpoint = String(endpoint || '').trim();
+    if (!cleanId) {
+      return res.status(400).json({error: 'productId is required.'});
+    }
+    try {
+      const existing = await readPushSubs();
+      const remaining = existing.filter((item) => {
+        if (item.productId !== cleanId) return true;
+        if (cleanEndpoint && item.subscription?.endpoint) {
+          return item.subscription.endpoint !== cleanEndpoint;
+        }
+        return false;
+      });
+      await writePushSubs(remaining);
+      return res.json({ok: true});
+    } catch {
+      return res.status(500).json({error: 'Failed to unsubscribe push notification.'});
+    }
+  });
+
+  app.post('/api/push/check-drops', async (req, res) => {
+    const cfg = await ensureVapidConfig();
+    const items = Array.isArray(req.body?.items)
+      ? (req.body.items as Array<{id?: string; name?: string; store?: string; price?: number}>)
+      : [];
+    const priceById = new Map<string, {price: number; name?: string; store?: string}>();
+    for (const item of items.slice(0, 15000)) {
+      if (item?.id && typeof item.price === 'number' && Number.isFinite(item.price) && item.price > 0) {
+        priceById.set(String(item.id), {
+          price: item.price,
+          name: item.name ? String(item.name) : undefined,
+          store: item.store ? String(item.store) : undefined,
+        });
+      }
+    }
+
+    const subs = await readPushSubs();
+    let notified = 0;
+    const nextSubs: StoredPushSub[] = [];
+
+    for (const sub of subs) {
+      const latest = priceById.get(sub.productId);
+      if (!latest || !sub.subscription || !cfg) {
+        nextSubs.push(sub);
+        continue;
+      }
+      const alreadyNotified =
+        typeof sub.lastNotifiedPrice === 'number' && latest.price >= sub.lastNotifiedPrice;
+      if (latest.price < sub.targetPrice && !alreadyNotified) {
+        try {
+          await webpush.sendNotification(
+            sub.subscription,
+            JSON.stringify({
+              title: `Price drop: ${latest.name || sub.productName}`,
+              body: `Now R${latest.price.toFixed(2)} — below your R${sub.targetPrice.toFixed(2)} target.`,
+              productId: sub.productId,
+              url: `/?view=specials&product=${encodeURIComponent(sub.productId)}`,
+            })
+          );
+          notified += 1;
+          nextSubs.push({
+            ...sub,
+            currentPrice: latest.price,
+            lastNotifiedPrice: latest.price,
+            updatedAt: Date.now(),
+          });
+        } catch (err) {
+          const statusCode =
+            err && typeof err === 'object' && 'statusCode' in err
+              ? Number((err as {statusCode?: unknown}).statusCode)
+              : 0;
+          // Prune expired push subscriptions (404/410)
+          if (statusCode !== 404 && statusCode !== 410) {
+            nextSubs.push(sub);
+          }
+        }
+      } else {
+        nextSubs.push(sub);
+      }
+    }
+
+    await writePushSubs(nextSubs);
+    return res.json({ok: true, checked: subs.length, notified});
   });
 
   app.use('/api', (_req, res) => {
