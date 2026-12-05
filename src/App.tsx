@@ -14,6 +14,7 @@ import {
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {BarcodeScannerModal} from './components/BarcodeScannerModal';
 import {BuddyView} from './components/BuddyView';
+import {ContentStudioPage} from './components/ContentStudioPage';
 import {FamilySyncModal} from './components/FamilySyncModal';
 import {FeedbackSection} from './components/FeedbackSection';
 import {getUserInitial} from './components/GoogleSignIn';
@@ -36,13 +37,10 @@ import {
 import {getApiJson} from './lib/api';
 import {
   auth,
-  deletePriceAlertFromCloud,
   deleteShoppingListFromCloud,
   deleteUserAccountAndData,
   loadFamilyListFromCloud,
   loadUserCloudState,
-  loadUserPriceAlerts,
-  savePriceAlertToCloud,
   saveShoppingListToCloud,
   signOutFirebase,
   subscribeFirebaseAuth,
@@ -52,6 +50,7 @@ import {
   parseValidAppView,
   resolveInitialAppView,
 } from './lib/authHelpers';
+import {isContentAdminPath} from './lib/contentPost';
 import {formatZar} from './lib/format';
 import {type GoogleUser, readStoredUser, storeUser} from './lib/google';
 import {
@@ -96,16 +95,6 @@ import {
   writeCachedCategoryChunk,
   writeCachedSplitIndex,
 } from './lib/offlineDb';
-import {
-  dispatchBrowserPriceDropNotification,
-  findTriggeredPriceDrops,
-  registerProductPushAlertOnServer,
-  removePriceDropSubscription,
-  sanitizeAlertId,
-  subscribeBrowserPush,
-  unregisterProductPushAlertOnServer,
-  upsertPriceDropSubscription,
-} from './lib/pushNotifications';
 import type {
   AppView,
   CatalogueCategoryChunkPayload,
@@ -118,8 +107,6 @@ import type {
   MealPlanResult,
   PantryItem,
   PantryStorage,
-  PriceDropSubscription,
-  PushPermissionState,
   RawCataloguePayload,
   SavedList,
   ShopKey,
@@ -234,6 +221,9 @@ interface AppHistoryState {
 }
 
 export default function App() {
+  const isContentRoute =
+    typeof window !== 'undefined' &&
+    isContentAdminPath(window.location.pathname);
   const [user, setUser] = useState<GoogleUser | null>(() => readStoredUser());
   const userKey = user?.sub ?? null;
 
@@ -274,9 +264,6 @@ export default function App() {
   });
   const [hydrated, setHydrated] = useState(false);
   const [openProductId, setOpenProductId] = useState<string | null>(null);
-  const pendingDeepLinkProductRef = useRef<string | null>(
-    new URLSearchParams(window.location.search).get('product')
-  );
   const [familySyncOpen, setFamilySyncOpen] = useState(false);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(() => {
     const param = new URLSearchParams(window.location.search).get('legal');
@@ -370,6 +357,9 @@ export default function App() {
   }, [quickItemQuery]);
 
   useEffect(() => {
+    if (isContentRoute) {
+      return;
+    }
     const url = new URL(window.location.href);
     url.searchParams.set('view', view);
     const initialState: AppHistoryState = {
@@ -556,29 +546,6 @@ export default function App() {
           }
         } catch {
           // Offline or unconfigured: keep local IndexedDB state cleanly
-        }
-
-        try {
-          const cloudAlerts = await loadUserPriceAlerts(fbUid);
-          if (active && cloudAlerts.length > 0) {
-            const byProduct = new Map<string, PriceDropSubscription>();
-            for (const localSub of merged.priceDropSubscriptions) {
-              byProduct.set(localSub.productId, localSub);
-            }
-            for (const cloudSub of cloudAlerts) {
-              const prev = byProduct.get(cloudSub.productId);
-              if (!prev || cloudSub.updatedAt >= prev.updatedAt) {
-                byProduct.set(cloudSub.productId, cloudSub);
-              }
-            }
-            merged = normalizeAppState({
-              ...merged,
-              priceDropSubscriptions: Array.from(byProduct.values()).slice(0, 60),
-            });
-            void writeAppState(merged);
-          }
-        } catch {
-          // Ignore if Firestore rules for priceAlerts aren't deployed yet
         }
       }
 
@@ -1004,194 +971,6 @@ export default function App() {
     [appState.watchedItems, notify, ownedCards, updateState]
   );
 
-  const handleSubscribePriceDrop = useCallback(
-    async (
-      prod: IndexedProduct,
-      targetPrice: number
-    ): Promise<{permission: PushPermissionState; pushSubscribed: boolean}> => {
-      const currentPrice = getSingleUnitPrice(prod, ownedCards);
-      const pushRes = await subscribeBrowserPush();
-      const serverRes = await registerProductPushAlertOnServer({
-        productId: prod.id,
-        productName: prod.name,
-        store: prod.store,
-        targetPrice,
-        currentPrice,
-        subscription: pushRes.subscription,
-      });
-
-      const existing = appState.priceDropSubscriptions.find(
-        (s) => s.productId === prod.id
-      );
-      const now = Date.now();
-      const pushActive = pushRes.pushSubscribed || serverRes.pushActive;
-      const nextSub: PriceDropSubscription = {
-        id: sanitizeAlertId(prod.id),
-        productId: prod.id,
-        productName: prod.name,
-        store: prod.store,
-        targetPrice,
-        currentPrice,
-        enabled: true,
-        pushSubscribed: pushActive,
-        ...(pushRes.subscription?.endpoint
-          ? {pushEndpoint: pushRes.subscription.endpoint}
-          : {}),
-        ...(existing?.lastNotifiedPrice !== undefined &&
-        existing.targetPrice === targetPrice
-          ? {lastNotifiedPrice: existing.lastNotifiedPrice}
-          : {}),
-        createdAt: existing?.createdAt || now,
-        updatedAt: now,
-      };
-
-      updateState((prev) => ({
-        ...prev,
-        priceDropSubscriptions: upsertPriceDropSubscription(
-          prev.priceDropSubscriptions,
-          nextSub
-        ),
-      }));
-
-      const uid = auth.currentUser?.uid;
-      if (user && uid) {
-        void savePriceAlertToCloud(uid, nextSub).catch(() => {});
-      }
-
-      if (pushRes.permission === 'denied') {
-        notify(
-          `Saved target ${formatZar(targetPrice)} — enable browser notifications in site settings for push alerts`
-        );
-      } else {
-        notify(
-          `Notify Me active for ${prod.name} below ${formatZar(targetPrice)}`
-        );
-      }
-
-      return {
-        permission: pushRes.permission,
-        pushSubscribed: pushActive,
-      };
-    },
-    [appState.priceDropSubscriptions, notify, ownedCards, updateState, user]
-  );
-
-  const handleUnsubscribePriceDrop = useCallback(
-    async (productId: string): Promise<void> => {
-      const existing = appState.priceDropSubscriptions.find(
-        (s) => s.productId === productId
-      );
-      updateState((prev) => ({
-        ...prev,
-        priceDropSubscriptions: removePriceDropSubscription(
-          prev.priceDropSubscriptions,
-          productId
-        ),
-      }));
-      void unregisterProductPushAlertOnServer({
-        productId,
-        endpoint: existing?.pushEndpoint,
-      });
-      const uid = auth.currentUser?.uid;
-      if (user && uid) {
-        void deletePriceAlertFromCloud(uid, existing?.id || productId).catch(
-          () => {}
-        );
-      }
-      notify('Price-drop notification turned off');
-    },
-    [appState.priceDropSubscriptions, notify, updateState, user]
-  );
-
-  const checkedDropsKeyRef = useRef<string>('');
-  useEffect(() => {
-    if (!hydrated || catalogueStatus !== 'ready' || catalogue.length === 0) {
-      return;
-    }
-    const enabledSubs = appState.priceDropSubscriptions.filter((s) => s.enabled);
-    if (enabledSubs.length === 0) return;
-
-    const batchKey = `${catalogueMeta?.updated || catalogue.length}::${enabledSubs
-      .map(
-        (s) =>
-          `${s.productId}:${s.targetPrice}:${s.lastNotifiedPrice ?? ''}`
-      )
-      .join('|')}`;
-    if (checkedDropsKeyRef.current === batchKey) return;
-    checkedDropsKeyRef.current = batchKey;
-
-    const triggered = findTriggeredPriceDrops(enabledSubs, byId, ownedCards);
-    if (triggered.length > 0) {
-      const first = triggered[0];
-      notify(first.payload.body);
-      for (const drop of triggered.slice(0, 3)) {
-        void dispatchBrowserPriceDropNotification(drop.payload);
-      }
-      const dropPriceMap = new Map(
-        triggered.map((d) => [d.subscription.productId, d.newPrice])
-      );
-      const now = Date.now();
-      updateState((prev) => ({
-        ...prev,
-        priceDropSubscriptions: prev.priceDropSubscriptions.map((sub) => {
-          const hitPrice = dropPriceMap.get(sub.productId);
-          return hitPrice !== undefined
-            ? {
-                ...sub,
-                currentPrice: hitPrice,
-                lastNotifiedPrice: hitPrice,
-                updatedAt: now,
-              }
-            : sub;
-        }),
-      }));
-      const uid = auth.currentUser?.uid;
-      if (user && uid) {
-        for (const drop of triggered) {
-          void savePriceAlertToCloud(uid, {
-            ...drop.subscription,
-            currentPrice: drop.newPrice,
-            lastNotifiedPrice: drop.newPrice,
-            updatedAt: now,
-          }).catch(() => {});
-        }
-      }
-    }
-
-    if (enabledSubs.some((s) => s.pushSubscribed)) {
-      const trackedItems = enabledSubs
-        .map((sub) => {
-          const prod = byId.get(sub.productId);
-          if (!prod) return null;
-          return {
-            id: prod.id,
-            name: prod.name,
-            store: prod.store,
-            price: getSingleUnitPrice(prod, ownedCards),
-          };
-        })
-        .filter((x): x is NonNullable<typeof x> => x !== null);
-      if (trackedItems.length > 0) {
-        void fetch('/api/push/check-drops', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({items: trackedItems}),
-        }).catch(() => {});
-      }
-    }
-  }, [
-    appState.priceDropSubscriptions,
-    byId,
-    catalogue.length,
-    catalogueMeta?.updated,
-    catalogueStatus,
-    hydrated,
-    notify,
-    ownedCards,
-    updateState,
-    user,
-  ]);
-
   const handleSearchList = useCallback(
     (rawText: string, append: boolean) => {
       const {needs: matchedNeeds, missed} = matchShoppingList(
@@ -1585,49 +1364,6 @@ export default function App() {
     setOpenProductId(null);
   }, []);
 
-  useEffect(() => {
-    const pendingId = pendingDeepLinkProductRef.current;
-    if (pendingId && byId.has(pendingId)) {
-      pendingDeepLinkProductRef.current = null;
-      handleOpenProduct(pendingId);
-      const url = new URL(window.location.href);
-      if (url.searchParams.has('product')) {
-        url.searchParams.delete('product');
-        window.history.replaceState(
-          {view: viewRef.current, productId: pendingId} satisfies AppHistoryState,
-          '',
-          url.pathname + url.search + url.hash
-        );
-      }
-    }
-  }, [byId, handleOpenProduct]);
-
-  useEffect(() => {
-    const onOpenProductEvent = (e: Event) => {
-      const id = (e as CustomEvent<string>).detail;
-      if (typeof id === 'string' && id) {
-        if (byId.has(id)) handleOpenProduct(id);
-        else pendingDeepLinkProductRef.current = id;
-      }
-    };
-    window.addEventListener('gb-open-product-id', onOpenProductEvent);
-
-    const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
-    const onSwMessage = (event: MessageEvent) => {
-      const data = event.data as {type?: string; productId?: string} | null;
-      if (data?.type === 'gb-open-product' && data.productId) {
-        if (byId.has(data.productId)) handleOpenProduct(data.productId);
-        else pendingDeepLinkProductRef.current = data.productId;
-      }
-    };
-    sw?.addEventListener('message', onSwMessage);
-
-    return () => {
-      window.removeEventListener('gb-open-product-id', onOpenProductEvent);
-      sw?.removeEventListener('message', onSwMessage);
-    };
-  }, [byId, handleOpenProduct]);
-
   const handleOpenFamilySync = useCallback(() => {
     const st = (window.history.state as AppHistoryState | null) ?? null;
     if (!st?.familySync) {
@@ -1786,15 +1522,6 @@ export default function App() {
     );
   }, [openProduct, appState.watchedItems]);
 
-  const openProductSubscription = useMemo(() => {
-    if (!openProduct) return null;
-    return (
-      appState.priceDropSubscriptions.find(
-        (s) => s.productId === openProduct.id
-      ) || null
-    );
-  }, [openProduct, appState.priceDropSubscriptions]);
-
   const language: LanguageCode = appState.language || 'en';
 
   const navItems: Array<{key: AppView; label: string}> = [
@@ -1803,6 +1530,17 @@ export default function App() {
     {key: 'specials', label: t(language, 'nav_specials')},
     {key: 'order', label: `${t(language, 'nav_order')} (${orderCount})`},
   ];
+
+  if (isContentRoute) {
+    return (
+      <ContentStudioPage
+        catalogue={catalogueStatus === 'error' ? [] : catalogue}
+        catalogueMeta={catalogueMeta}
+        catalogueStatus={catalogueStatus}
+        onRetryLoad={() => void loadCatalogueData(() => true)}
+      />
+    );
+  }
 
   if (view === 'signin') {
     return (
@@ -2130,8 +1868,6 @@ export default function App() {
             language={language}
             order={appState.order}
             byId={byId}
-            catalogue={catalogue}
-            catalogueMeta={catalogueMeta}
             checkedIds={appState.checkedIds}
             customItems={appState.customItems}
             budget={appState.budget}
@@ -2167,59 +1903,6 @@ export default function App() {
                 return {...prev, order: nextOrder};
               })
             }
-            onSwapOrderItem={(fromId, toId, meta) => {
-              updateState((prev) => {
-                const qty = prev.order[fromId] || 0;
-                if (qty <= 0) return prev;
-                const nextOrder = {...prev.order};
-                delete nextOrder[fromId];
-                nextOrder[toId] = (nextOrder[toId] || 0) + qty;
-                const wasChecked = prev.checkedIds.includes(fromId);
-                const nextChecked = wasChecked
-                  ? Array.from(
-                      new Set([
-                        ...prev.checkedIds.filter((x) => x !== fromId),
-                        toId,
-                      ])
-                    )
-                  : prev.checkedIds;
-                return {
-                  ...prev,
-                  order: nextOrder,
-                  checkedIds: nextChecked,
-                };
-              });
-              if (meta) {
-                notify(
-                  `Swapped to ${meta.storeLabel} (saved ${formatZar(meta.saving)})`
-                );
-              }
-            }}
-            onSwapAllCheaper={(swaps, totalSaving) => {
-              if (!swaps.length) return;
-              updateState((prev) => {
-                const nextOrder = {...prev.order};
-                const checkedSet = new Set(prev.checkedIds);
-                for (const {fromId, toId} of swaps) {
-                  const qty = nextOrder[fromId] || 0;
-                  if (qty <= 0) continue;
-                  delete nextOrder[fromId];
-                  nextOrder[toId] = (nextOrder[toId] || 0) + qty;
-                  if (checkedSet.has(fromId)) {
-                    checkedSet.delete(fromId);
-                    checkedSet.add(toId);
-                  }
-                }
-                return {
-                  ...prev,
-                  order: nextOrder,
-                  checkedIds: Array.from(checkedSet),
-                };
-              });
-              notify(
-                `Swapped ${swaps.length} item${swaps.length === 1 ? '' : 's'} to save ${formatZar(totalSaving)}`
-              );
-            }}
             onRemoveOrderItem={(id) =>
               updateState((prev) => {
                 const nextOrder = {...prev.order};
@@ -2556,14 +2239,11 @@ export default function App() {
         ownedCards={ownedCards}
         priceSnapshots={appState.priceSnapshots}
         isWatched={openProductWatched}
-        priceDropSubscription={openProductSubscription}
         orderQty={openProduct ? appState.order[openProduct.id] || 0 : 0}
         inPantry={openProductInPantry}
         onClose={handleCloseProduct}
         onToggleOrder={handleToggleOrder}
         onToggleWatch={handleToggleWatchProduct}
-        onSubscribePriceDrop={handleSubscribePriceDrop}
-        onUnsubscribePriceDrop={handleUnsubscribePriceDrop}
         onAddToPantry={(prod) =>
           handleAddPantryItem(
             prod.name,

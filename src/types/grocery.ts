@@ -2,15 +2,7 @@ export type ShopKey = 'checkers' | 'pnp' | 'shoprite' | 'woolworths' | 'makro';
 export type ComingSoonShopKey = 'spar' | 'boxer';
 export type ShopMode = 'mix' | ShopKey;
 export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'signin';
-export type SortOption =
-  | 'p-asc'
-  | 'p-desc'
-  | 'u-asc'
-  | 's-asc'
-  | 's-desc'
-  | 'v'
-  | 'd-pct';
-export type DealTimingFilter = 'all' | 'ending_soon' | 'extended';
+export type SortOption = 'p-asc' | 'p-desc' | 'u-asc' | 's-asc' | 's-desc' | 'v';
 export type LoyaltyCardKey = 'xtra' | 'smart_shopper' | 'wrewards' | 'mcard';
 export type LanguageCode =
   | 'en'
@@ -76,8 +68,6 @@ export interface RawCatalogueItem {
   price: number;
   cardPrice?: number;
   card?: LoyaltyCardKey;
-  wasPrice?: number;
-  validUntil?: string;
   eans?: string[];
   combo?: ComboRaw;
   multiBuy?: MultiBuyRule;
@@ -114,8 +104,6 @@ export interface CompactIndexEntry {
   price: number;
   cardPrice?: number;
   card?: LoyaltyCardKey | null;
-  wasPrice?: number;
-  validUntil?: string;
   store: ShopKey;
   category: CategoryKey;
   aisleKey?: string;
@@ -170,12 +158,8 @@ export interface IndexedProduct {
   price: number;
   /** Loyalty card promotional price (equals price when no card promo) */
   cardPrice: number;
-  /** Original single shelf price for non-card promos when reduced */
-  wasPrice?: number;
   /** Required loyalty card to unlock cardPrice/multiBuy, or null if open to all shoppers */
   card: LoyaltyCardKey | null;
-  /** Optional item-level promo expiry date (YYYY-MM-DD), overriding shop-wide validUntil */
-  validUntil?: string;
   store: ShopKey;
   category: CategoryKey;
   aisleKey: string;
@@ -310,28 +294,6 @@ export interface WatchedItem {
   query: string;
   targetPrice?: number;
   createdAt: number;
-}
-
-export type PushPermissionState =
-  | 'granted'
-  | 'denied'
-  | 'default'
-  | 'unsupported';
-
-export interface PriceDropSubscription {
-  id: string;
-  productId: string;
-  productName: string;
-  store: ShopKey;
-  targetPrice: number;
-  currentPrice: number;
-  enabled: boolean;
-  pushSubscribed: boolean;
-  pushEndpoint?: string;
-  lastNotifiedPrice?: number;
-  lastNotifiedAt?: number;
-  createdAt: number;
-  updatedAt: number;
 }
 
 export interface PriceHistorySnapshot {

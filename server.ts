@@ -5,13 +5,18 @@ import {fileURLToPath} from 'url';
 import dotenv from 'dotenv';
 import {GoogleGenAI, Type} from '@google/genai';
 import {createProxyMiddleware} from 'http-proxy-middleware';
-import * as webpush from 'web-push';
 import {
   cleanHotlinkSearchTerm,
   isPrivateStoreBrandName,
   isStrictHotlinkMatch,
   makeBrandCacheKey,
 } from './src/lib/imageMatching';
+import {
+  buildLocalIndexLookup,
+  mapUrlToLocalIndexAsset,
+  type LocalIndexLookup,
+} from './src/lib/imageIndexes';
+import {sanitizeGeneratedCaptions} from './src/lib/contentPost';
 
 dotenv.config();
 
@@ -185,6 +190,33 @@ const mealPlanResponseSchema = {
   ],
 };
 
+const platformCaptionSchema = {
+  type: Type.OBJECT,
+  properties: {
+    hook: {
+      type: Type.STRING,
+      description:
+        'Scroll-stopping opening hook (max 14 words, no fake savings, Rands only if price mentioned).',
+    },
+    caption: {
+      type: Type.STRING,
+      description:
+        'Short post caption in friendly South African voice, using ONLY the exact store prices provided, Rands (R), one clear CTA to www.grocerybuddyza.co.za, and max 4 hashtags.',
+    },
+  },
+  required: ['hook', 'caption'],
+};
+
+const contentCaptionsResponseSchema = {
+  type: Type.OBJECT,
+  properties: {
+    facebook: platformCaptionSchema,
+    instagram: platformCaptionSchema,
+    tiktok: platformCaptionSchema,
+  },
+  required: ['facebook', 'instagram', 'tiktok'],
+};
+
 function parseGeminiError(err: unknown): {status: number; message: string} {
   const raw = err instanceof Error ? err.message : String(err);
   if (/API_KEY_INVALID|API key not valid|PERMISSION_DENIED/i.test(raw)) {
@@ -229,9 +261,10 @@ const HOTLINK_MANIFEST_TTL_MS = 1000 * 60 * 60 * 24 * 7;
 const HOTLINK_MISS_TTL_MS = 1000 * 60 * 30;
 const HOTLINK_BLOCK_COOLDOWN_MS = 1000 * 60 * 10;
 const HOTLINK_CACHE_MAX = 15000;
-const HOTLINK_CACHE_DISK_PATH = '/tmp/gbza-hotlink-cache-v3.json';
+const HOTLINK_CACHE_DISK_PATH = '/tmp/gbza-hotlink-cache-v4.json';
 let hotlinkCacheSaveTimer: ReturnType<typeof setTimeout> | null = null;
 let hotlinkCacheLoaded = false;
+let localIndexLookup: LocalIndexLookup = buildLocalIndexLookup({}, {});
 
 const ALLOWED_IMAGE_PROXY_HOSTS = new Set([
   'cdn-prd-02.pnp.co.za',
@@ -258,6 +291,28 @@ async function ensureHotlinkCacheLoaded() {
   hotlinkCacheLoaded = true;
   const manifestExpiresAt = Date.now() + HOTLINK_MANIFEST_TTL_MS;
   try {
+    const [woolRaw, checkersRaw] = await Promise.all([
+      fs
+        .readFile(
+          path.join(__dirname, 'public/assets/aistudio/images_index_6bbad947.json'),
+          'utf8'
+        )
+        .catch(() => '{}'),
+      fs
+        .readFile(
+          path.join(__dirname, 'public/assets/aistudio/images_index_c90e93ea.json'),
+          'utf8'
+        )
+        .catch(() => '{}'),
+    ]);
+    localIndexLookup = buildLocalIndexLookup(
+      JSON.parse(woolRaw) as Record<string, string>,
+      JSON.parse(checkersRaw) as Record<string, string>
+    );
+  } catch {
+    // Optional local asset indexes
+  }
+  try {
     const manifestRaw = await fs.readFile(
       path.join(__dirname, 'public', 'product-images.json'),
       'utf8'
@@ -268,15 +323,17 @@ async function ensureHotlinkCacheLoaded() {
     };
     if (manifest.brand) {
       for (const [bk, url] of Object.entries(manifest.brand)) {
-        if (typeof url === 'string' && /^https:\/\//i.test(url)) {
-          BRAND_HOTLINK_CACHE.set(bk, {url, expiresAt: manifestExpiresAt});
+        if (typeof url === 'string' && /^(?:https:\/\/|\/img\/)/i.test(url)) {
+          const normalized = mapUrlToLocalIndexAsset(url, localIndexLookup) || url;
+          BRAND_HOTLINK_CACHE.set(bk, {url: normalized, expiresAt: manifestExpiresAt});
         }
       }
     }
     if (manifest.exact) {
       for (const [k, url] of Object.entries(manifest.exact)) {
-        if (typeof url === 'string' && /^https:\/\//i.test(url)) {
-          HOTLINK_CACHE.set(k, {url, expiresAt: manifestExpiresAt});
+        if (typeof url === 'string' && /^(?:https:\/\/|\/img\/)/i.test(url)) {
+          const normalized = mapUrlToLocalIndexAsset(url, localIndexLookup) || url;
+          HOTLINK_CACHE.set(k, {url: normalized, expiresAt: manifestExpiresAt});
         }
       }
     }
@@ -289,14 +346,21 @@ async function ensureHotlinkCacheLoaded() {
     const now = Date.now();
     for (const [k, v] of Object.entries(parsed)) {
       if (v && typeof v.expiresAt === 'number' && v.expiresAt > now) {
-        HOTLINK_CACHE.set(k, v);
+        if (HOTLINK_CACHE.has(k) && !v.url) continue;
+        const normalizedUrl = v.url
+          ? mapUrlToLocalIndexAsset(v.url, localIndexLookup) || v.url
+          : null;
+        HOTLINK_CACHE.set(k, {url: normalizedUrl, expiresAt: v.expiresAt});
         const colonIdx = k.indexOf(':');
-        if (v.url && colonIdx > -1) {
+        if (normalizedUrl && colonIdx > -1) {
           const itemName = k.slice(colonIdx + 1);
           if (!isPrivateStoreBrandName(itemName)) {
             const bk = makeBrandCacheKey(itemName);
             if (bk && !BRAND_HOTLINK_CACHE.has(bk)) {
-              BRAND_HOTLINK_CACHE.set(bk, v);
+              BRAND_HOTLINK_CACHE.set(bk, {
+                url: normalizedUrl,
+                expiresAt: v.expiresAt,
+              });
             }
           }
         }
@@ -727,6 +791,10 @@ async function resolveStoreProductHotlink(
         }
         resolvedUrl = await firstValidHotlink(fallbackTasks);
       }
+    }
+
+    if (resolvedUrl) {
+      resolvedUrl = mapUrlToLocalIndexAsset(resolvedUrl, localIndexLookup) || resolvedUrl;
     }
 
     if (HOTLINK_CACHE.size >= HOTLINK_CACHE_MAX) {
@@ -1893,13 +1961,27 @@ async function startServer() {
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
+  const isSameHostOrigin = (origin: string, host?: string): boolean => {
+    if (!origin || !host) return false;
+    try {
+      return new URL(origin).host.toLowerCase() === host.toLowerCase();
+    } catch {
+      return false;
+    }
+  };
+
   app.use('/api', (req, res, next) => {
     const rawOrigin = req.headers.origin;
     const origin =
       typeof rawOrigin === 'string'
         ? rawOrigin.trim().replace(/\/+$/, '')
         : '';
-    if (origin && (allowedOrigins.length === 0 || allowedOrigins.includes(origin))) {
+    if (
+      origin &&
+      (allowedOrigins.length === 0 ||
+        allowedOrigins.includes(origin) ||
+        isSameHostOrigin(origin, req.get('host')))
+    ) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
     }
@@ -1952,9 +2034,10 @@ async function startServer() {
     const host = req.get('host');
     const sameOrigin = host ? `${req.protocol}://${host}` : '';
     const isAllowed =
-      allowedOrigins.length > 0
+      isSameHostOrigin(origin, host) ||
+      (allowedOrigins.length > 0
         ? Boolean(origin && allowedOrigins.includes(origin))
-        : Boolean(origin && sameOrigin && origin === sameOrigin);
+        : Boolean(origin && sameOrigin && origin === sameOrigin));
 
     if (!isAllowed) {
       return res.status(403).json({error: 'Origin not allowed.'});
@@ -1963,11 +2046,11 @@ async function startServer() {
   };
 
   app.use(
-    ['/api/meal-plan', '/api/meal-plan/refine'],
+    ['/api/meal-plan', '/api/meal-plan/refine', '/api/content-captions'],
     requireMealPlanOrigin,
-    rateLimit(10, 60 * 60_000, {
+    rateLimit(20, 60 * 60_000, {
       bucket: 'meal-plan',
-      message: 'Too many meal plan requests. Please try again later.',
+      message: 'Too many AI requests. Please try again later.',
     }),
     express.json({limit: '48kb'}),
     (
@@ -2361,6 +2444,98 @@ Return the complete updated meal plan JSON and explain what changed in buddyRepl
     }
   });
 
+  app.post('/api/content-captions', async (req, res) => {
+    const ai = createGeminiClient();
+    if (!ai) {
+      return res.status(500).json({
+        error:
+          'GEMINI_API_KEY is not configured on the server. Please add it in Settings > Secrets.',
+      });
+    }
+
+    const {
+      productName = '',
+      sizeLabel = '',
+      validUntilLabel = '',
+      stores = [],
+    } = req.body || {};
+
+    const cleanName = String(productName).trim().slice(0, 140);
+    const cleanSize = String(sizeLabel || '').trim().slice(0, 40);
+    const cleanValid = String(validUntilLabel || '').trim().slice(0, 60);
+
+    const safeStores = Array.isArray(stores)
+      ? stores
+          .slice(0, 3)
+          .filter(
+            (s): s is {storeLabel: string; price: number; isCheapest?: boolean} =>
+              Boolean(
+                s &&
+                  typeof s === 'object' &&
+                  typeof (s as {storeLabel?: unknown}).storeLabel === 'string' &&
+                  Number.isFinite(Number((s as {price?: unknown}).price)) &&
+                  Number((s as {price?: unknown}).price) > 0
+              )
+          )
+      : [];
+
+    if (!cleanName || safeStores.length !== 3) {
+      return res.status(400).json({
+        error:
+          'Provide a valid product name and all 3 store prices (Checkers, Pick n Pay, Shoprite).',
+      });
+    }
+
+    const priceLines = safeStores
+      .map(
+        (s) =>
+          `- ${s.storeLabel.trim()}: R${Number(s.price).toFixed(2)}${
+            s.isCheapest ? ' (CHEAPEST)' : ''
+          }`
+      )
+      .join('\n');
+
+    const prompt = `Write one hook and one caption for Facebook, one hook and one caption for Instagram, and one hook and one caption for TikTok for this real weekly special on Grocery Buddy ZA (www.grocerybuddyza.co.za).
+
+Product: ${cleanName}${cleanSize ? ` (${cleanSize})` : ''}
+Validity: ${cleanValid || "This week's specials"}
+Store prices:
+${priceLines}
+
+Strict rules:
+1. Friendly, local, witty South African voice (never corporate). Light SA slang sparingly (e.g. "lekker", "sharp", "braai" only if natural).
+2. Always use Rands (R), never dollars ($).
+3. Use ONLY the exact store names and prices shown above.
+4. NEVER invent savings amounts, percentages, "was" prices, or fake stats (do not say "save R20" or "25% off" — only quote the actual store prices shown).
+5. Core message: stop checking three catalogues, compare in seconds on www.grocerybuddyza.co.za.
+6. One clear call to action per post.
+7. MAX 4 hashtags per platform (count combined hashtags across hook + caption; never exceed 4).
+8. Tailor each platform cleanly:
+   - facebook: conversational everyday SA family/budget shopper tone
+   - instagram: punchy, crisp scannable lines with price breakdown
+   - tiktok: 2-second spoken/text-on-screen opening hook + snappy short caption`;
+
+    try {
+      const response = await generateWithFallback(ai, {
+        contents: prompt,
+        config: {
+          systemInstruction:
+            'You are the social media content writer for Grocery Buddy ZA (www.grocerybuddyza.co.za). You write warm, witty South African copy in Rands using strictly verified prices, never inventing savings or fake stats, with max 4 hashtags per platform.',
+          responseMimeType: 'application/json',
+          responseSchema: contentCaptionsResponseSchema,
+        },
+      });
+
+      const rawText = (response.text ?? '{}').trim();
+      const parsed = JSON.parse(rawText);
+      const sanitized = sanitizeGeneratedCaptions(parsed);
+      return res.json({...sanitized, generatedAt: Date.now()});
+    } catch (err) {
+      const {status, message} = parseGeminiError(err);
+      return res.status(status).json({error: message});
+    }
+  });
+
   const feedbackFile = path.resolve(__dirname, 'data', 'feedback.json');
   const allowedCategories = new Set([
     'bug',
@@ -2464,233 +2639,63 @@ Return the complete updated meal plan JSON and explain what changed in buddyRepl
     }
   });
 
-  // Web Push VAPID setup & per-product price-drop notification subscriptions
-  const vapidFile = path.resolve(__dirname, 'data', 'vapid-keys.json');
-  const pushSubsFile = path.resolve(__dirname, 'data', 'push-subscriptions.json');
-
-  interface StoredPushSub {
-    id: string;
-    productId: string;
-    productName: string;
-    store: string;
-    targetPrice: number;
-    currentPrice: number;
-    subscription: webpush.PushSubscription | null;
-    lastNotifiedPrice?: number;
-    updatedAt: number;
-  }
-
-  async function ensureVapidConfig(): Promise<{publicKey: string; privateKey: string; subject: string} | null> {
-    const envPub = (process.env.VAPID_PUBLIC_KEY || '').trim();
-    const envPriv = (process.env.VAPID_PRIVATE_KEY || '').trim();
-    const subject = (process.env.VAPID_SUBJECT || 'mailto:hello@grocerybuddyza.co.za').trim();
-    if (envPub && envPriv) {
-      webpush.setVapidDetails(subject, envPub, envPriv);
-      return {publicKey: envPub, privateKey: envPriv, subject};
-    }
-    try {
-      const raw = await fs.readFile(vapidFile, 'utf8');
-      const parsed = JSON.parse(raw) as {publicKey?: string; privateKey?: string};
-      if (parsed.publicKey && parsed.privateKey) {
-        webpush.setVapidDetails(subject, parsed.publicKey, parsed.privateKey);
-        return {publicKey: parsed.publicKey, privateKey: parsed.privateKey, subject};
-      }
-    } catch {
-      // Generate keys on first use
-    }
-    try {
-      const generated = webpush.generateVAPIDKeys();
-      await fs.mkdir(path.dirname(vapidFile), {recursive: true});
-      await fs.writeFile(
-        vapidFile,
-        JSON.stringify({publicKey: generated.publicKey, privateKey: generated.privateKey}, null, 2)
-      );
-      webpush.setVapidDetails(subject, generated.publicKey, generated.privateKey);
-      return {publicKey: generated.publicKey, privateKey: generated.privateKey, subject};
-    } catch {
-      return null;
-    }
-  }
-
-  async function readPushSubs(): Promise<StoredPushSub[]> {
-    try {
-      const raw = await fs.readFile(pushSubsFile, 'utf8');
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? (parsed as StoredPushSub[]) : [];
-    } catch {
-      return [];
-    }
-  }
-
-  async function writePushSubs(list: StoredPushSub[]): Promise<void> {
-    await fs.mkdir(path.dirname(pushSubsFile), {recursive: true});
-    await fs.writeFile(pushSubsFile, JSON.stringify(list.slice(0, 500), null, 2));
-  }
-
-  app.get('/api/push/vapid-public-key', async (_req, res) => {
-    const cfg = await ensureVapidConfig();
-    if (!cfg) {
-      return res.status(503).json({error: 'Web Push VAPID configuration unavailable.'});
-    }
-    return res.json({publicKey: cfg.publicKey});
-  });
-
-  app.post('/api/push/subscribe', async (req, res) => {
-    const {
-      productId = '',
-      productName = '',
-      store = 'pnp',
-      targetPrice,
-      currentPrice,
-      subscription = null,
-    } = req.body || {};
-
-    const cleanId = String(productId).trim().slice(0, 128);
-    const cleanName = String(productName).trim().slice(0, 160);
-    const cleanStore = String(store).trim().slice(0, 24);
-    const targetNum = Number(targetPrice);
-    const currentNum = Number(currentPrice);
-
-    if (!cleanId || !cleanName || !Number.isFinite(targetNum) || targetNum <= 0 || targetNum > 100000) {
-      return res.status(400).json({error: 'Valid productId, productName, and targetPrice are required.'});
-    }
-
-    const validPushSub =
-      subscription &&
-      typeof subscription === 'object' &&
-      typeof subscription.endpoint === 'string' &&
-      subscription.endpoint.startsWith('https://') &&
-      subscription.keys &&
-      typeof subscription.keys.p256dh === 'string' &&
-      typeof subscription.keys.auth === 'string'
-        ? (subscription as webpush.PushSubscription)
-        : null;
-
-    const endpointKey = validPushSub?.endpoint || 'device-local';
-    const subId = `${cleanId}::${endpointKey.slice(-32)}`;
-
-    try {
-      const existing = await readPushSubs();
-      const filtered = existing.filter(
-        (item) => !(item.productId === cleanId && (item.subscription?.endpoint || 'device-local') === endpointKey)
-      );
-      const record: StoredPushSub = {
-        id: subId,
-        productId: cleanId,
-        productName: cleanName,
-        store: cleanStore,
-        targetPrice: Math.round(targetNum * 100) / 100,
-        currentPrice:
-          Number.isFinite(currentNum) && currentNum > 0
-            ? Math.round(currentNum * 100) / 100
-            : Math.round(targetNum * 100) / 100,
-        subscription: validPushSub,
-        updatedAt: Date.now(),
-      };
-      await writePushSubs([record, ...filtered]);
-      return res.status(201).json({
-        ok: true,
-        id: subId,
-        pushActive: Boolean(validPushSub),
-      });
-    } catch {
-      return res.status(500).json({error: 'Failed to save push notification subscription.'});
-    }
-  });
-
-  app.post('/api/push/unsubscribe', async (req, res) => {
-    const {productId = '', endpoint = ''} = req.body || {};
-    const cleanId = String(productId).trim().slice(0, 128);
-    const cleanEndpoint = String(endpoint || '').trim();
-    if (!cleanId) {
-      return res.status(400).json({error: 'productId is required.'});
-    }
-    try {
-      const existing = await readPushSubs();
-      const remaining = existing.filter((item) => {
-        if (item.productId !== cleanId) return true;
-        if (cleanEndpoint && item.subscription?.endpoint) {
-          return item.subscription.endpoint !== cleanEndpoint;
-        }
-        return false;
-      });
-      await writePushSubs(remaining);
-      return res.json({ok: true});
-    } catch {
-      return res.status(500).json({error: 'Failed to unsubscribe push notification.'});
-    }
-  });
-
-  app.post('/api/push/check-drops', async (req, res) => {
-    const cfg = await ensureVapidConfig();
-    const items = Array.isArray(req.body?.items)
-      ? (req.body.items as Array<{id?: string; name?: string; store?: string; price?: number}>)
-      : [];
-    const priceById = new Map<string, {price: number; name?: string; store?: string}>();
-    for (const item of items.slice(0, 15000)) {
-      if (item?.id && typeof item.price === 'number' && Number.isFinite(item.price) && item.price > 0) {
-        priceById.set(String(item.id), {
-          price: item.price,
-          name: item.name ? String(item.name) : undefined,
-          store: item.store ? String(item.store) : undefined,
-        });
-      }
-    }
-
-    const subs = await readPushSubs();
-    let notified = 0;
-    const nextSubs: StoredPushSub[] = [];
-
-    for (const sub of subs) {
-      const latest = priceById.get(sub.productId);
-      if (!latest || !sub.subscription || !cfg) {
-        nextSubs.push(sub);
-        continue;
-      }
-      const alreadyNotified =
-        typeof sub.lastNotifiedPrice === 'number' && latest.price >= sub.lastNotifiedPrice;
-      if (latest.price < sub.targetPrice && !alreadyNotified) {
-        try {
-          await webpush.sendNotification(
-            sub.subscription,
-            JSON.stringify({
-              title: `Price drop: ${latest.name || sub.productName}`,
-              body: `Now R${latest.price.toFixed(2)} — below your R${sub.targetPrice.toFixed(2)} target.`,
-              productId: sub.productId,
-              url: `/?view=specials&product=${encodeURIComponent(sub.productId)}`,
-            })
-          );
-          notified += 1;
-          nextSubs.push({
-            ...sub,
-            currentPrice: latest.price,
-            lastNotifiedPrice: latest.price,
-            updatedAt: Date.now(),
-          });
-        } catch (err) {
-          const statusCode =
-            err && typeof err === 'object' && 'statusCode' in err
-              ? Number((err as {statusCode?: unknown}).statusCode)
-              : 0;
-          // Prune expired push subscriptions (404/410)
-          if (statusCode !== 404 && statusCode !== 410) {
-            nextSubs.push(sub);
-          }
-        }
-      } else {
-        nextSubs.push(sub);
-      }
-    }
-
-    await writePushSubs(nextSubs);
-    return res.json({ok: true, checked: subs.length, notified});
-  });
-
   app.use('/api', (_req, res) => {
     res.status(404).json({error: 'API route not found.'});
   });
 
   const isProd = process.env.NODE_ENV === 'production';
+
+  app.get('/img/:store/:file', async (req, res, next) => {
+    const rawStore = String(req.params.store || '').toLowerCase();
+    const safeStore = rawStore === 'woolworths' ? 'woolies' : rawStore;
+    const file = String(req.params.file || '');
+    if (
+      !['checkers', 'woolies', 'shoprite', 'pnp', 'makro'].includes(safeStore) ||
+      !/^[a-f0-9]{16}\.(?:webp|jpg|jpeg|png)$/i.test(file)
+    ) {
+      return next();
+    }
+
+    const localCandidates = [
+      path.resolve(__dirname, isProd ? 'dist' : 'public', 'img', safeStore, file),
+      path.resolve(__dirname, 'public', 'img', safeStore, file),
+    ];
+    for (const candidate of localCandidates) {
+      try {
+        await fs.access(candidate);
+        return res.sendFile(candidate);
+      } catch {
+        // try next candidate or GitHub raw fallback
+      }
+    }
+
+    try {
+      const upstream = await fetch(
+        `https://raw.githubusercontent.com/grocery-buddy-za/grocery-buddy-za.github.io/main/public/img/${safeStore}/${file}`,
+        {signal: AbortSignal.timeout(5000)}
+      );
+      if (!upstream.ok) {
+        return res.sendStatus(404);
+      }
+      const ext = path.extname(file).toLowerCase();
+      const contentType =
+        ext === '.webp'
+          ? 'image/webp'
+          : ext === '.png'
+            ? 'image/png'
+            : 'image/jpeg';
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      if (buf.byteLength === 0) {
+        return res.sendStatus(404);
+      }
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+      return res.send(buf);
+    } catch {
+      return res.sendStatus(504);
+    }
+  });
+
   if (!isProd) {
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({

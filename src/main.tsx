@@ -24,14 +24,7 @@ if (typeof window !== 'undefined') {
     if (import.meta.env.DEV) {
       void navigator.serviceWorker.getRegistrations().then((regs) => {
         for (const reg of regs) {
-          const scriptUrl =
-            reg.active?.scriptURL ||
-            reg.waiting?.scriptURL ||
-            reg.installing?.scriptURL ||
-            '';
-          if (!scriptUrl.endsWith('/sw-push.js')) {
-            void reg.unregister();
-          }
+          void reg.unregister();
         }
       });
     } else {

@@ -30,7 +30,7 @@ export function isPopupCancelledCode(code: string): boolean {
   );
 }
 
-export function isPopupEnvironmentErrorCode(code: string): boolean {
+export function isPopupFallbackToRedirectCode(code: string): boolean {
   return (
     code === 'auth/popup-blocked' ||
     code === 'auth/operation-not-supported-in-this-environment' ||
@@ -56,7 +56,7 @@ export function formatGoogleSignInError(
     case 'auth/popup-blocked':
       return isEmbeddedIframe
         ? 'Pop-up was blocked in this embedded preview. Open the app in a new tab to sign in.'
-        : 'Pop-up was blocked by your browser. Allow pop-ups for this site or open in Chrome, then tap "Try again".';
+        : 'Pop-up was blocked by your browser. Allow pop-ups for this site and tap "Try again".';
     case 'auth/popup-closed-by-user':
       return isEmbeddedIframe
         ? 'Sign-in could not finish inside the embedded preview after picking your account. Open the app in a new tab to sign in.'
@@ -66,11 +66,11 @@ export function formatGoogleSignInError(
     case 'auth/web-storage-unsupported':
       return isEmbeddedIframe
         ? 'Browser storage is restricted inside this embedded view. Open the app in a new tab to sign in.'
-        : 'Browser cookies or storage are blocked for sign-in. Allow site data or open in Chrome, then tap "Try again".';
+        : 'Browser cookies or storage are blocked for sign-in. Allow site data and tap "Try again".';
     case 'auth/operation-not-supported-in-this-environment':
       return isEmbeddedIframe
         ? 'Sign-in pop-up is not supported in this embedded frame. Open the app in a new tab.'
-        : 'Pop-up sign-in is not supported in this in-app browser. Open this link in Chrome or Safari and tap "Try again".';
+        : 'Pop-up sign-in is not supported in this browser. Tap "Try again" or use redirect sign-in below.';
     case 'auth/operation-not-allowed':
       return 'Google Sign-In is not enabled in the Firebase project.';
     case 'auth/network-request-failed':
@@ -139,56 +139,5 @@ export function resolveInitialAppView(input: InitialAppViewInput): EntryAppView 
   }
 
   return fallbackMainView;
-}
-
-export interface LoginSavingsHighlight {
-  prefix: string;
-  amountLabel: string | null;
-  suffix: string;
-}
-
-export function formatLoginSavingsHighlight(
-  kind: 'multi_store' | 'single_store' | 'empty' | null | undefined,
-  savingRand: number | null | undefined
-): LoginSavingsHighlight {
-  if (
-    kind === 'multi_store' &&
-    typeof savingRand === 'number' &&
-    Number.isFinite(savingRand) &&
-    savingRand >= 1
-  ) {
-    const wholeRands = Math.floor(savingRand);
-    return {
-      prefix: 'Save up to ',
-      amountLabel: `R${wholeRands}`,
-      suffix: ' on a single item by checking prices before you shop.',
-    };
-  }
-  return {
-    prefix: 'Compare real store prices before you shop and keep more rands in your pocket.',
-    amountLabel: null,
-    suffix: '',
-  };
-}
-
-export function canAttemptFirestoreConnectionCheck(input: {
-  onLine?: boolean;
-  visibilityState?: string;
-}): boolean {
-  if (input.onLine === false) return false;
-  if (input.visibilityState === 'hidden') return false;
-  return true;
-}
-
-export function isTransientFirestoreOfflineError(err: unknown): boolean {
-  const code = extractFirebaseErrorCode(err).toLowerCase();
-  if (code === 'unavailable' || code === 'deadline-exceeded') {
-    return true;
-  }
-  const msg = err instanceof Error ? err.message : String(err ?? '');
-  return (
-    msg.includes('the client is offline') ||
-    msg.includes('Could not reach Cloud Firestore backend')
-  );
 }
 

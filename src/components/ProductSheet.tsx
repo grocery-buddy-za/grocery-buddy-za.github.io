@@ -32,19 +32,11 @@ import {
   getRelatedProducts,
   getSingleUnitPrice,
 } from '../lib/matcher';
-import {getProductDiscountInfo} from '../lib/specialsDeals';
-import {
-  getPushPermissionState,
-  suggestTargetPrice,
-  validateTargetPrice,
-} from '../lib/pushNotifications';
 import {useDataSaverImages} from '../lib/productImages';
 import type {
   IndexedProduct,
   LoyaltyCardKey,
-  PriceDropSubscription,
   PriceHistorySnapshot,
-  PushPermissionState,
   ShopMeta,
 } from '../types/grocery';
 import {ItemTile} from './ItemTile';
@@ -57,20 +49,11 @@ interface ProductSheetProps {
   ownedCards?: LoyaltyCardKey[];
   priceSnapshots: PriceHistorySnapshot[];
   isWatched: boolean;
-  priceDropSubscription?: PriceDropSubscription | null;
   orderQty: number;
   inPantry: boolean;
   onClose: () => void;
   onToggleOrder: (id: string) => void;
   onToggleWatch: (product: IndexedProduct) => void;
-  onSubscribePriceDrop: (
-    product: IndexedProduct,
-    targetPrice: number
-  ) => Promise<{
-    permission: PushPermissionState;
-    pushSubscribed: boolean;
-  }>;
-  onUnsubscribePriceDrop: (productId: string) => Promise<void>;
   onAddToPantry: (product: IndexedProduct) => void;
   onSelectProduct: (id: string) => void;
 }
@@ -82,14 +65,11 @@ export function ProductSheet({
   ownedCards = ALL_LOYALTY_CARDS,
   priceSnapshots,
   isWatched,
-  priceDropSubscription = null,
   orderQty,
   inPantry,
   onClose,
   onToggleOrder,
   onToggleWatch,
-  onSubscribePriceDrop,
-  onUnsubscribePriceDrop,
   onAddToPantry,
   onSelectProduct,
 }: ProductSheetProps) {
@@ -102,20 +82,12 @@ export function ProductSheet({
   const [navHistory, setNavHistory] = useState<Array<{id: string; name: string}>>(
     []
   );
-  const [targetPriceInput, setTargetPriceInput] = useState<string>('');
-  const [notifyError, setNotifyError] = useState<string | null>(null);
-  const [notifyBusy, setNotifyBusy] = useState(false);
-  const [permissionState, setPermissionState] = useState<PushPermissionState>(() =>
-    getPushPermissionState()
-  );
 
   useEffect(() => {
     setManualPhotoProductId(null);
-    setNotifyError(null);
     if (!product) {
       expectedNextIdRef.current = null;
       setNavHistory([]);
-      setTargetPriceInput('');
       return;
     }
     if (
@@ -125,15 +97,7 @@ export function ProductSheet({
       setNavHistory([]);
     }
     expectedNextIdRef.current = null;
-    const currentEffective = getSingleUnitPrice(product, ownedCards);
-    const savedTarget = priceDropSubscription?.targetPrice;
-    setTargetPriceInput(
-      savedTarget && savedTarget > 0
-        ? String(savedTarget)
-        : String(suggestTargetPrice(currentEffective))
-    );
-    setPermissionState(getPushPermissionState());
-  }, [product, ownedCards, priceDropSubscription?.targetPrice]);
+  }, [product]);
 
   useLayoutEffect(() => {
     if (!product?.id) return;
@@ -165,52 +129,10 @@ export function ProductSheet({
 
   const shopInfo = getShopInfo(product.store);
   const loyalty = getStoreLoyaltyProgram(product.store);
-  const fresh = getShopFreshness(shopMeta, product);
-  const discount = getProductDiscountInfo(product, ownedCards);
+  const fresh = getShopFreshness(shopMeta);
   const inOrder = orderQty > 0;
   const categoryLabel =
     CATEGORIES.find((c) => c.key === product.category)?.label || 'Specials';
-  const currentUnitPrice = getSingleUnitPrice(product, ownedCards);
-  const isNotifyEnabled = Boolean(priceDropSubscription?.enabled);
-  const savedTargetPrice = priceDropSubscription?.targetPrice;
-  const parsedInputNumber = Number(targetPriceInput);
-  const isTargetDirty =
-    isNotifyEnabled &&
-    savedTargetPrice !== undefined &&
-    Number.isFinite(parsedInputNumber) &&
-    Math.abs(parsedInputNumber - savedTargetPrice) >= 0.01;
-
-  const commitNotifySubscription = async () => {
-    const check = validateTargetPrice(targetPriceInput);
-    if (!check.valid) {
-      setNotifyError(check.error);
-      return;
-    }
-    setNotifyError(null);
-    setNotifyBusy(true);
-    try {
-      const res = await onSubscribePriceDrop(product, check.value);
-      setPermissionState(res.permission);
-      setTargetPriceInput(String(check.value));
-    } finally {
-      setNotifyBusy(false);
-    }
-  };
-
-  const handleToggleNotifyMe = async () => {
-    if (notifyBusy) return;
-    if (isNotifyEnabled) {
-      setNotifyError(null);
-      setNotifyBusy(true);
-      try {
-        await onUnsubscribePriceDrop(product.id);
-      } finally {
-        setNotifyBusy(false);
-      }
-      return;
-    }
-    await commitNotifySubscription();
-  };
 
   // Build crisp SVG polyline points for price history sparkline
   const sparkline = (() => {
@@ -351,11 +273,6 @@ export function ProductSheet({
               <span className="font-mono text-2xl font-bold text-zinc-900 dark:text-zinc-100">
                 {formatZar(getEffectivePrice(product, ownedCards))}
               </span>
-              {discount.hasDiscount && (
-                <span className="rounded-md bg-emerald-100/90 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
-                  {discount.badgeLabel}
-                </span>
-              )}
               {product.card && product.cardPrice < product.price && (
                 <span className="rounded-md bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 text-[11px] font-semibold text-teal-800 dark:text-teal-300">
                   {loyalty.name}: {formatZar(product.cardPrice)} · Shelf:{' '}
@@ -376,10 +293,7 @@ export function ProductSheet({
               </p>
             )}
             <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-              {product.validUntil
-                ? `Deal valid until ${product.validUntil}`
-                : `Updated ${shopMeta?.validUntil || fresh.label}`}{' '}
-              · Prices may differ in store
+              Updated {shopMeta?.validUntil || fresh.label} · Prices may differ in store
             </p>
           </div>
         </div>
@@ -538,145 +452,6 @@ export function ProductSheet({
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
         </div>
-
-        {/* Product-Specific Price Drop Push Notification Toggle */}
-        <section
-          aria-labelledby="notify-me-heading"
-          className={`mt-4 rounded-xl border p-3.5 transition-colors ${
-            isNotifyEnabled
-              ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/30'
-              : 'border-zinc-200/80 bg-zinc-50/90 dark:border-zinc-800 dark:bg-zinc-950/60'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                {isNotifyEnabled ? (
-                  <BellRing
-                    className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Bell
-                    className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300"
-                    aria-hidden="true"
-                  />
-                )}
-                <span
-                  id="notify-me-heading"
-                  className="text-xs font-bold text-zinc-900 dark:text-zinc-100"
-                >
-                  Notify Me
-                </span>
-                {isNotifyEnabled && (
-                  <span className="rounded-md bg-emerald-700/10 dark:bg-emerald-400/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300">
-                    Active
-                  </span>
-                )}
-              </div>
-              <p className="mt-0.5 text-[11px] text-zinc-600 dark:text-zinc-400">
-                Subscribe to push notifications if this product drops below your target price.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isNotifyEnabled}
-              aria-labelledby="notify-me-heading"
-              disabled={notifyBusy}
-              onClick={() => void handleToggleNotifyMe()}
-              className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 disabled:opacity-50 ${
-                isNotifyEnabled
-                  ? 'bg-emerald-700 dark:bg-emerald-600'
-                  : 'bg-zinc-300 dark:bg-zinc-700'
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`inline-block h-6 w-6 rounded-full bg-white shadow-sm transition-transform ${
-                  isNotifyEnabled ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
-          </div>
-
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <label
-              htmlFor="notify-target-price-input"
-              className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 shrink-0"
-            >
-              Target price
-            </label>
-            <div className="relative flex items-center">
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute left-2.5 text-xs font-mono font-bold text-zinc-500 dark:text-zinc-400"
-              >
-                R
-              </span>
-              <input
-                id="notify-target-price-input"
-                type="number"
-                min={0.5}
-                max={100000}
-                step={0.5}
-                inputMode="decimal"
-                value={targetPriceInput}
-                onChange={(e) => {
-                  setTargetPriceInput(e.target.value);
-                  if (notifyError) setNotifyError(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    void commitNotifySubscription();
-                  }
-                }}
-                className="min-h-[38px] w-28 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 pl-6 pr-2.5 font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-orange-600/40"
-              />
-            </div>
-
-            {isTargetDirty && (
-              <button
-                type="button"
-                disabled={notifyBusy}
-                onClick={() => void commitNotifySubscription()}
-                className="min-h-[38px] rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 transition-colors disabled:opacity-50"
-              >
-                Update target
-              </button>
-            )}
-
-            <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 tabular-nums ml-auto">
-              Now {formatZar(currentUnitPrice)}
-            </span>
-          </div>
-
-          {notifyError && (
-            <p
-              role="alert"
-              className="mt-2 text-xs font-medium text-red-700 dark:text-red-400"
-            >
-              {notifyError}
-            </p>
-          )}
-
-          {!notifyError && isNotifyEnabled && savedTargetPrice !== undefined && (
-            <p className="mt-2 text-[11px] font-medium text-emerald-800 dark:text-emerald-300 tabular-nums">
-              {currentUnitPrice < savedTargetPrice
-                ? `Already below ${formatZar(savedTargetPrice)} — you’ll be alerted on further drops.`
-                : `Push alert set below ${formatZar(savedTargetPrice)}.`}
-              {permissionState === 'denied'
-                ? ' Browser notifications are blocked — allow them in site settings.'
-                : priceDropSubscription?.pushSubscribed
-                  ? ' Web Push active.'
-                  : permissionState === 'granted'
-                    ? ' Browser alerts ready.'
-                    : ''}
-            </p>
-          )}
-        </section>
 
         {related.length > 0 && (
           <div className="mt-6 pt-2">

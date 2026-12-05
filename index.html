@@ -233,7 +233,10 @@
           return;
         }
         try {
-          if (window.sessionStorage.getItem('splashSeen') === '1') {
+          if (
+            /^\/content\/?$/i.test(window.location.pathname) ||
+            window.sessionStorage.getItem('splashSeen') === '1'
+          ) {
             el.remove();
             window.__gbSplashDone = true;
             return;

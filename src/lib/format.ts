@@ -43,41 +43,30 @@ function getJhbTodayIso(): string {
   }
 }
 
-export function getShopFreshness(
-  meta?: ShopMeta,
-  itemOrValidUntil?: {validUntil?: string} | string,
-  referenceTodayIso?: string
-): {
+export function getShopFreshness(meta?: ShopMeta): {
   label: string;
   ended: boolean;
   expiringSoon: boolean;
   daysLeft: number | null;
-  validUntil: string;
 } {
-  const itemValidUntil =
-    typeof itemOrValidUntil === 'string'
-      ? itemOrValidUntil
-      : itemOrValidUntil?.validUntil;
-  const effectiveValidUntil = itemValidUntil || meta?.validUntil || '';
-  if (!effectiveValidUntil) {
+  if (!meta || !meta.validUntil) {
     return {
       label: 'Weekly specials',
       ended: false,
       expiringSoon: false,
       daysLeft: null,
-      validUntil: '',
     };
   }
-  const today = referenceTodayIso || getJhbTodayIso();
+  const today = getJhbTodayIso();
   const todayMs = Date.parse(`${today}T00:00:00Z`);
-  const untilMs = Date.parse(`${effectiveValidUntil}T00:00:00Z`);
+  const untilMs = Date.parse(`${meta.validUntil}T00:00:00Z`);
   const daysLeft =
     Number.isFinite(todayMs) && Number.isFinite(untilMs)
       ? Math.round((untilMs - todayMs) / 86_400_000)
       : null;
-  const ended = daysLeft !== null ? daysLeft < 0 : effectiveValidUntil < today;
+  const ended = daysLeft !== null ? daysLeft < 0 : meta.validUntil < today;
   const expiringSoon = daysLeft !== null && daysLeft >= 0 && daysLeft <= 2;
-  const formattedUntil = formatShortDate(effectiveValidUntil);
+  const formattedUntil = formatShortDate(meta.validUntil);
   let label = ended
     ? `Ended ${formattedUntil}`
     : `Valid until ${formattedUntil}`;
@@ -88,21 +77,7 @@ export function getShopFreshness(
     ended,
     expiringSoon,
     daysLeft,
-    validUntil: effectiveValidUntil,
   };
-}
-
-export function classifyDealTiming(freshness: {
-  ended: boolean;
-  daysLeft: number | null;
-}): 'ending_soon' | 'extended' | 'standard' {
-  if (!freshness.ended && freshness.daysLeft !== null && freshness.daysLeft <= 2) {
-    return 'ending_soon';
-  }
-  if (!freshness.ended && freshness.daysLeft !== null && freshness.daysLeft >= 14) {
-    return 'extended';
-  }
-  return 'standard';
 }
 
 export interface LoyaltyProgramInfo {

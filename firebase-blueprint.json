@@ -269,91 +269,6 @@
         "createdAt",
         "updatedAt"
       ]
-    },
-    "PriceDropAlert": {
-      "title": "PriceDropAlert",
-      "description": "User push notification subscription for a specific product when its price drops below a target price.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Sanitized alert ID matching document ID.",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "ownerUid": {
-          "type": "string",
-          "description": "Firebase Auth UID of the alert owner.",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "productId": {
-          "type": "string",
-          "description": "Catalogue product ID being tracked.",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "productName": {
-          "type": "string",
-          "description": "Display name of the tracked product.",
-          "minLength": 1,
-          "maxLength": 160
-        },
-        "store": {
-          "type": "string",
-          "description": "Store key for the tracked product.",
-          "enum": ["checkers", "pnp", "shoprite", "woolworths", "makro"]
-        },
-        "targetPrice": {
-          "type": "number",
-          "description": "Target threshold price in ZAR; triggers notification when price drops below this value."
-        },
-        "currentPrice": {
-          "type": "number",
-          "description": "Last observed price in ZAR when subscribed or checked."
-        },
-        "enabled": {
-          "type": "boolean",
-          "description": "Whether Notify Me notifications are active for this product."
-        },
-        "pushSubscribed": {
-          "type": "boolean",
-          "description": "Whether a browser Web Push subscription endpoint is registered."
-        },
-        "pushEndpoint": {
-          "type": "string",
-          "description": "Optional browser push endpoint URL associated with this device.",
-          "maxLength": 512
-        },
-        "lastNotifiedPrice": {
-          "type": "number",
-          "description": "Lowest price already notified to prevent duplicate alerts."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server creation timestamp."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server last-updated timestamp."
-        }
-      },
-      "required": [
-        "id",
-        "ownerUid",
-        "productId",
-        "productName",
-        "store",
-        "targetPrice",
-        "currentPrice",
-        "enabled",
-        "pushSubscribed",
-        "createdAt",
-        "updatedAt"
-      ]
     }
   },
   "firestore": {
@@ -368,10 +283,6 @@
     "/users/{userId}/workspace/{docId}": {
       "schema": { "$ref": "#/entities/UserWorkspace" },
       "description": "Synced pantry, price watchlist, and spend log document (docId = 'state')."
-    },
-    "/users/{userId}/priceAlerts/{alertId}": {
-      "schema": { "$ref": "#/entities/PriceDropAlert" },
-      "description": "Product-specific Notify Me push subscriptions and target prices owned by the signed-in user."
     },
     "/familyLists/{code}": {
       "schema": { "$ref": "#/entities/FamilyList" },

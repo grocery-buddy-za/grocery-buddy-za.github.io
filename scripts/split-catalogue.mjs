@@ -199,22 +199,6 @@ async function main() {
           ? rawCardPrice
           : undefined;
       const card = item.card || undefined;
-      const wasPrice =
-        typeof item.wasPrice === 'number' && item.wasPrice > price
-          ? round2(item.wasPrice)
-          : !multiBuy &&
-              !(cardPrice && cardPrice < price) &&
-              typeof item.combo?.singleEst === 'number' &&
-              item.combo.singleEst > price
-            ? round2(item.combo.singleEst)
-            : undefined;
-      const shopValidUntil = rawShop?.validUntil || '';
-      const validUntil =
-        typeof item.validUntil === 'string' &&
-        item.validUntil.trim() &&
-        item.validUntil.trim() !== shopValidUntil
-          ? item.validUntil.trim()
-          : undefined;
       const eans = Array.isArray(item.eans) && item.eans.length > 0 ? item.eans : undefined;
       const comboNote = item.combo?.note || undefined;
 
@@ -238,8 +222,6 @@ async function main() {
         price,
         ...(cardPrice && cardPrice !== price ? {cardPrice} : {}),
         ...(card ? {card} : {}),
-        ...(wasPrice ? {wasPrice} : {}),
-        ...(validUntil ? {validUntil} : {}),
         store: shop.key,
         category,
         ...(eans ? {eans} : {}),
