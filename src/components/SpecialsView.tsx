@@ -129,6 +129,16 @@ export const CATALOGUES: StoreCatalogueCard[] = [
     image: '/catalogue-dischem.jpg',
     expiresOn: '2026-12-13',
   },
+  {
+    storeKey: 'clicks',
+    store: 'Clicks',
+    title: 'Gift Guide',
+    validLabel: '27 Oct – 24 Dec 2026',
+    url: 'https://clicks.co.za',
+    color: '#11468F',
+    image: '/catalogue-clicks.jpg',
+    expiresOn: '2026-12-24',
+  },
 ];
 
 export interface SeasonalCardItem {
@@ -362,7 +372,8 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
       parsed.selectedShop === 'shoprite' ||
       parsed.selectedShop === 'woolworths' ||
       parsed.selectedShop === 'makro' ||
-      parsed.selectedShop === 'dischem';
+      parsed.selectedShop === 'dischem' ||
+      parsed.selectedShop === 'clicks';
     const validSort =
       parsed.sortBy === 'p-asc' ||
       parsed.sortBy === 'p-desc' ||
@@ -528,7 +539,7 @@ export function SpecialsView({
         for (const item of res.catalogues) {
           if (
             item.storeKey &&
-            ['pnp', 'shoprite', 'checkers', 'woolworths', 'makro', 'dischem'].includes(item.storeKey) &&
+            ['pnp', 'shoprite', 'checkers', 'woolworths', 'makro', 'dischem', 'clicks'].includes(item.storeKey) &&
             typeof item.image === 'string' &&
             /^https:\/\/[^/\s]+/i.test(item.image)
           ) {

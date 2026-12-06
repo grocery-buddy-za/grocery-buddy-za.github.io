@@ -366,12 +366,12 @@ export function BarcodeScannerModal({
                 className="text-base font-bold text-zinc-900 dark:text-zinc-100"
               >
                 {mode === 'price-check'
-                  ? 'Scan for 5-Store Price Check'
+                  ? 'Scan for 7-Store Price Check'
                   : 'Scan Grocery Barcode'}
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 {mode === 'price-check'
-                  ? 'Scan a product barcode to compare live SA specials across 5 stores'
+                  ? 'Scan a product barcode to compare live SA specials across 7 stores'
                   : 'Scan EAN-13 camera barcode or enter digits for Pantry & prices'}
               </p>
             </div>

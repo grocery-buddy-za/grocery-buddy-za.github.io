@@ -55,7 +55,7 @@ const MESSAGES = {
     open_order: 'Open Order',
     mix_match: 'Mix & Match Across Stores',
     mix_match_hint:
-      'Automatically picks the cheapest special for every item across Checkers, Pick n Pay, Shoprite, Woolworths, Makro & Dis-Chem.',
+      'Automatically picks the cheapest special for every item across Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem & Clicks.',
     split_breakdown_title: 'Cheapest basket split across shops',
     apply_split: 'Apply cheapest split',
     watchlist_title: 'Price alerts & watchlist',
@@ -119,7 +119,7 @@ const MESSAGES = {
     open_order: 'Maak Mandjie oop',
     mix_match: 'Meng & Pas Tussen Winkels',
     mix_match_hint:
-      'Kies outomaties die goedkoopste winskopie by Checkers, Pick n Pay, Shoprite, Woolworths, Makro & Dis-Chem.',
+      'Kies outomaties die goedkoopste winskopie by Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem & Clicks.',
     split_breakdown_title: 'Goedkoopste mandjie verdeel per winkel',
     apply_split: 'Pas verdeling toe',
     watchlist_title: 'Pryswaarskuwings & dophoulys',
@@ -183,7 +183,7 @@ const MESSAGES = {
     open_order: 'Vula Inqola',
     mix_match: 'Hlanganisa Ezitolo',
     mix_match_hint:
-      'Ikhetha ngokuzenzakalela isaphulelo esishibhile ku-Checkers, Pick n Pay, Shoprite, Woolworths, Makro no-Dis-Chem.',
+      'Ikhetha ngokuzenzakalela isaphulelo esishibhile ku-Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem no-Clicks.',
     split_breakdown_title: 'Ukwehlukaniswa kwenqola eshibhile ezitolo',
     apply_split: 'Sebenzisa lokhu kwehlukanisa',
     watchlist_title: 'Izaziso zamanani nezinto ezibukiwe',
@@ -247,7 +247,7 @@ const MESSAGES = {
     open_order: 'Vula Itroli',
     mix_match: 'Xuba Ulinganise Ezivenkileni',
     mix_match_hint:
-      'Ikhetha ngokuzenzekelayo esona saphulelo siphantsi e-Checkers, Pick n Pay, Shoprite, Woolworths, Makro nase-Dis-Chem.',
+      'Ikhetha ngokuzenzekelayo esona saphulelo siphantsi e-Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem nase-Clicks.',
     split_breakdown_title: 'Olona lwahlulo lwetroli olufikelelekayo ezivenkileni',
     apply_split: 'Sebenzisa olona lwahlulo',
     watchlist_title: 'Izilumkiso zamaxabiso',
@@ -311,7 +311,7 @@ const MESSAGES = {
     open_order: 'Bula Kariki',
     mix_match: 'Hlakanya Mafelong a Mabenkele',
     mix_match_hint:
-      'E kgetha ka boitshepo theko ya fase go Checkers, Pick n Pay, Shoprite, Woolworths, Makro le Dis-Chem.',
+      'E kgetha ka boitshepo theko ya fase go Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem le Clicks.',
     split_breakdown_title: 'Karoganyo ya kariki ya fase mabenkeleng',
     apply_split: 'Diriša karoganyo ye',
     watchlist_title: 'Ditemošo tša ditheko',
@@ -375,7 +375,7 @@ const MESSAGES = {
     open_order: 'Bula Kariki',
     mix_match: 'Tswakanya mo Mabentleleng',
     mix_match_hint:
-      'E tlhopha ka bonako tlhwatlhwa e e kwa tlase mo Checkers, Pick n Pay, Shoprite, Woolworths, Makro le Dis-Chem.',
+      'E tlhopha ka bonako tlhwatlhwa e e kwa tlase mo Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem le Clicks.',
     split_breakdown_title: 'Karoganyo e e tlhwatlhwa e e kwa tlase',
     apply_split: 'Dirisa karoganyo e',
     watchlist_title: 'Tsiboso ya ditlhwatlhwa',
@@ -439,7 +439,7 @@ const MESSAGES = {
     open_order: 'Bula Kariki',
     mix_match: 'Kopanya Mabenkeleng',
     mix_match_hint:
-      'E kgetha ka boiketsetso theko e tlase ho Checkers, Pick n Pay, Shoprite, Woolworths, Makro le Dis-Chem.',
+      'E kgetha ka boiketsetso theko e tlase ho Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem le Clicks.',
     split_breakdown_title: 'Karohano e theko e tlase mabenkeleng',
     apply_split: 'Sebedisa karohano ena',
     watchlist_title: 'Ditemoso tsa ditheko',
@@ -503,7 +503,7 @@ const MESSAGES = {
     open_order: 'Pfula Xigolonyana',
     mix_match: 'Hlanganisa eSwitolo',
     mix_match_hint:
-      'Yi hlawula hi yoxe nxavo wa le hansi eka Checkers, Pick n Pay, Shoprite, Woolworths, Makro na Dis-Chem.',
+      'Yi hlawula hi yoxe nxavo wa le hansi eka Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem na Clicks.',
     split_breakdown_title: 'Ku avanyisa loku chipileke eswitolo',
     apply_split: 'Tirhisa ku avanyisa loku',
     watchlist_title: 'Switsundzuxo swa mixavo',
@@ -567,7 +567,7 @@ const MESSAGES = {
     open_order: 'Vula Incola',
     mix_match: 'Hlanganisa Titolo',
     mix_match_hint:
-      'Ikhetsa ngekutentakalela intfo leshibhile eCheckers, Pick n Pay, Shoprite, Woolworths, Makro naseDis-Chem.',
+      'Ikhetsa ngekutentakalela intfo leshibhile eCheckers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem naseClicks.',
     split_breakdown_title: 'Kwehlukaniswa kwencola leshibhile etitolo',
     apply_split: 'Sebentisa lokwehlukanisa',
     watchlist_title: 'Tikhumbuzo temanani',
@@ -631,7 +631,7 @@ const MESSAGES = {
     open_order: 'Vula Tshigoloi',
     mix_match: 'Ṱanganya Mavhengeleni',
     mix_match_hint:
-      'I khetha nga yoṱhe mutengo wa fhasi kha Checkers, Pick n Pay, Shoprite, Woolworths, Makro na Dis-Chem.',
+      'I khetha nga yoṱhe mutengo wa fhasi kha Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem na Clicks.',
     split_breakdown_title: 'Kovhekanyo ya mutengo wa fhasi mavhengeleni',
     apply_split: 'Shumisa kovhekanyo iyi',
     watchlist_title: 'Tsivhudzo dza mitengo',
@@ -695,7 +695,7 @@ const MESSAGES = {
     open_order: 'Vula Inqola',
     mix_match: 'Hlanganisa Eentolo',
     mix_match_hint:
-      'Ikhetha ngokuzenzakalela intengo ephasi e-Checkers, Pick n Pay, Shoprite, Woolworths, Makro ne-Dis-Chem.',
+      'Ikhetha ngokuzenzakalela intengo ephasi e-Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem ne-Clicks.',
     split_breakdown_title: 'Ukuhlukaniswa kwenqola okutjhiphileko eentolo',
     apply_split: 'Sebenzisa ukuhlukanisa lokhu',
     watchlist_title: 'Iimyeleliso zeentengo',

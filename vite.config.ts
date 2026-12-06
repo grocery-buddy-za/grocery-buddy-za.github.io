@@ -24,6 +24,7 @@ export default defineConfig(() => {
           'store-woolworths.svg',
           'store-makro.svg',
           'store-dischem.svg',
+          'store-clicks.svg',
           'privacy.html',
           'delete-account.html',
         ],
@@ -65,7 +66,7 @@ export default defineConfig(() => {
             {
               name: 'Browse Specials',
               short_name: 'Specials',
-              description: 'Compare Checkers, PnP, Shoprite, Woolworths, Makro & Dis-Chem specials',
+              description: 'Compare Checkers, PnP, Shoprite, Woolworths, Makro, Dis-Chem & Clicks specials',
               url: '/?view=specials',
               icons: [{src: '/icon-192.png', sizes: '192x192', type: 'image/png'}],
             },
@@ -159,7 +160,7 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/catalogue-(?:pnp|shoprite|checkers|woolworths|makro|dischem)\.(?:webp|jpg)$/i,
+              urlPattern: /\/catalogue-(?:pnp|shoprite|checkers|woolworths|makro|dischem|clicks)\.(?:webp|jpg)$/i,
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'store-flyer-covers-cache',

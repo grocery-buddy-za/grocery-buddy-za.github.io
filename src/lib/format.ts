@@ -133,6 +133,14 @@ export function getStoreLoyaltyProgram(store: ShopKey): LoyaltyProgramInfo {
       borderClass: 'border-emerald-200 dark:border-emerald-900/60',
     };
   }
+  if (store === 'clicks') {
+    return {
+      name: 'No card needed',
+      textClass: 'text-indigo-700 dark:text-indigo-300',
+      surfaceClass: 'bg-indigo-50/70 dark:bg-indigo-950/25',
+      borderClass: 'border-indigo-200 dark:border-indigo-900/60',
+    };
+  }
   return {
     name: 'Xtra Savings',
     textClass: 'text-teal-700 dark:text-teal-300',

@@ -21,7 +21,8 @@ export type TillSlipStore =
   | 'shoprite'
   | 'woolworths'
   | 'makro'
-  | 'dischem';
+  | 'dischem'
+  | 'clicks';
 
 export const MAX_SLIP_STORES = 3;
 
@@ -32,6 +33,7 @@ export const TILL_SLIP_STORES: readonly TillSlipStore[] = [
   'woolworths',
   'makro',
   'dischem',
+  'clicks',
 ];
 
 export const TILL_SLIP_STORE_LABELS: Record<TillSlipStore, string> = {
@@ -41,6 +43,7 @@ export const TILL_SLIP_STORE_LABELS: Record<TillSlipStore, string> = {
   woolworths: 'Woolworths',
   makro: 'Makro',
   dischem: 'Dis-Chem',
+  clicks: 'Clicks',
 };
 
 /** Maximum allowed savings fraction (~60%) before treating an offer/spread as a data error. */
@@ -454,7 +457,8 @@ export function isTillSlipStore(store: ShopKey): store is TillSlipStore {
     store === 'shoprite' ||
     store === 'woolworths' ||
     store === 'makro' ||
-    store === 'dischem'
+    store === 'dischem' ||
+    store === 'clicks'
   );
 }
 

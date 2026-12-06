@@ -1129,7 +1129,7 @@ export function BuddyView({
           <div className="mx-auto max-w-xl text-center space-y-5">
             <div className="space-y-2.5">
               <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                Checkers · Pick n Pay · Shoprite · Woolworths · Makro · Dis-Chem
+                Checkers · Pick n Pay · Shoprite · Woolworths · Makro · Dis-Chem · Clicks
               </p>
               <h1
                 id="compare-welcome-title"

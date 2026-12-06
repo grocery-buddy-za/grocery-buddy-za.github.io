@@ -808,7 +808,7 @@ export function PantryMealBuddyView({
                     Missing Top-Up Items ({mealPlan.consolidatedShoppingList.length})
                   </h3>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    Matched against live Checkers, Pick n Pay, Shoprite, Woolworths, Makro &amp; Dis-Chem specials
+                    Matched against live Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem &amp; Clicks specials
                   </p>
                 </div>
                 {mealPlan.consolidatedShoppingList.length > 0 && (

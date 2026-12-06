@@ -152,6 +152,7 @@ export function buildOrderPdfSummary({
     woolworths: [],
     makro: [],
     dischem: [],
+    clicks: [],
   };
 
   for (const [id, qty] of Object.entries(order)) {

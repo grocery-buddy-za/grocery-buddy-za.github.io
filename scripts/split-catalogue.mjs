@@ -13,6 +13,7 @@ const SHOPS = [
   {key: 'woolworths', url: 'https://www.woolworths.co.za'},
   {key: 'makro', url: 'https://www.makro.co.za'},
   {key: 'dischem', url: 'https://www.dischem.co.za'},
+  {key: 'clicks', url: 'https://clicks.co.za'},
 ];
 
 const ALL_CATEGORIES = [
@@ -193,7 +194,7 @@ async function main() {
       const price = Number(item.price) || 0;
       if (!item.name || price <= 0) return;
 
-      const isNoCardOrMultiBuy = shop.key === 'dischem';
+      const isNoCardOrMultiBuy = shop.key === 'dischem' || shop.key === 'clicks';
       const category = classifyProduct(item.name, regexMap);
       const multiBuy = isNoCardOrMultiBuy ? null : deriveMultiBuy(item);
       const rawCardPrice = isNoCardOrMultiBuy

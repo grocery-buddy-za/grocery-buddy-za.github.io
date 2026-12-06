@@ -4,7 +4,8 @@ export type ShopKey =
   | 'shoprite'
   | 'woolworths'
   | 'makro'
-  | 'dischem';
+  | 'dischem'
+  | 'clicks';
 export type ComingSoonShopKey = 'spar' | 'boxer';
 export type ShopMode = 'mix' | ShopKey;
 export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'signin';

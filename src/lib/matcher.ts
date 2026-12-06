@@ -1174,7 +1174,7 @@ export function indexCatalogue(
       const item = normalizeRawItem(rawEntry);
       const price = Number(item.price) || 0;
       if (!item.name || price <= 0) return;
-      const isNoCardOrMultiBuy = shop.key === 'dischem';
+      const isNoCardOrMultiBuy = shop.key === 'dischem' || shop.key === 'clicks';
       const size = parseSize(item.name);
       const combo = computeComboInfo(item, {allowMultiBuy: !isNoCardOrMultiBuy});
       const multiBuy = isNoCardOrMultiBuy ? null : deriveMultiBuy({...item, price});
@@ -1241,7 +1241,7 @@ export function indexCatalogue(
 function hydrateCompactEntry(entry: CompactIndexEntry): IndexedProduct {
   const shopInfo = SHOPS.find((s) => s.key === entry.store);
   const price = Number(entry.price) || 0;
-  const isNoCardOrMultiBuy = entry.store === 'dischem';
+  const isNoCardOrMultiBuy = entry.store === 'dischem' || entry.store === 'clicks';
   const cardPrice =
     !isNoCardOrMultiBuy &&
     typeof entry.cardPrice === 'number' &&
@@ -2251,7 +2251,7 @@ export function searchSingleItemComparison(
           ? 'WRewards'
           : shop.key === 'makro'
             ? 'Makro mCard'
-            : shop.key === 'dischem'
+            : shop.key === 'dischem' || shop.key === 'clicks'
               ? 'No card needed'
               : 'Xtra Savings';
     const topOffers = uniqueHits.slice(0, 4);
@@ -2558,7 +2558,7 @@ export function compareShopsForNeeds(
             ? ('WRewards' as const)
             : shop.key === 'makro'
               ? ('Makro mCard' as const)
-              : shop.key === 'dischem'
+              : shop.key === 'dischem' || shop.key === 'clicks'
                 ? ('No card needed' as const)
                 : ('Xtra Savings' as const),
       requiredCard: reqCard,

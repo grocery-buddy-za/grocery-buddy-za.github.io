@@ -58,6 +58,13 @@ export const SHOPS: ShopConfig[] = [
     url: 'https://www.dischem.co.za',
     color: '#007A33',
   },
+  {
+    key: 'clicks',
+    label: 'Clicks',
+    logo: '/store-clicks.svg',
+    url: 'https://clicks.co.za',
+    color: '#11468F',
+  },
 ];
 
 export interface ComingSoonShopConfig {

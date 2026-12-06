@@ -250,6 +250,17 @@ export const SEED_CATALOGUE: RawCataloguePayload = {
         ['Vichy Ideal Soleil Spf50+ Hydrating Milk For Adults And Chil', 592.99],
       ],
     },
+    clicks: {
+      validFrom: '2026-12-06',
+      validUntil: '2027-01-15',
+      items: [
+        ['Essentiale Extreme 100 Capsules', 260, 1, 326],
+        ['Colgate Sensitive Pro-Relief Fluoride Toothpaste 75ml', 83, 1, 99.99],
+        ['Colgate Optic White Instant Toothpaste 75ml', 83, 1, 99.99],
+        ['Portia M Petroleum Jelly For Baby Unscented 250ml', 36.99],
+        ['Clicks High Shine Pantihose Black M', 72.99],
+      ],
+    },
   },
 };
 
@@ -415,6 +426,7 @@ const VALID_SHOP_MODES = new Set<ShopMode>([
   'woolworths',
   'makro',
   'dischem',
+  'clicks',
 ]);
 
 function sanitizeShopMode(mode: unknown): ShopMode {
