@@ -335,7 +335,7 @@ export function OrderView({
             Your trolley is empty right now
           </h2>
           <p className="mx-auto mt-1 max-w-md text-sm text-zinc-600 dark:text-zinc-400">
-            Compare weekly specials across Checkers, Pick n Pay &amp; Shoprite or add items straight from the Specials aisle.
+            Compare weekly specials across all 7 SA stores or add items straight from the Specials aisle.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <button

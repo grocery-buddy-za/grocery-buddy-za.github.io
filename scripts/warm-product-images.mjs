@@ -7,13 +7,15 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 
 const PRIVATE_BRAND_RE =
-  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|w\.?lab|wbeauty|wcollection|medirite|makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
+  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|w\.?lab|wbeauty|wcollection|medirite|makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo|dis-?chem|biogen|lifestyle\s*food|clicks|sorbet)\b/i;
 
 const PNP_BRANDED_RE = /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection)\b/i;
 const CHECKERS_BRANDED_RE = /\b(checkers|forage\s*(?:&|and)\s*feast|simple\s*truth|housebrand)\b/i;
 const SHOPRITE_BRANDED_RE = /\b(shoprite|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold)\b/i;
 const WOOLWORTHS_BRANDED_RE = /\b(woolworths|w\.?lab|wbeauty|wcollection)\b/i;
 const MAKRO_BRANDED_RE = /\b(makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
+const DISCHEM_BRANDED_RE = /\b(dis-?chem)\b/i;
+const CLICKS_BRANDED_RE = /\b(clicks)\b/i;
 
 const HOTLINK_STOP_WORDS = new Set([
   'and', 'the', 'with', 'for', 'in', 'of', 'on', 'or', 'pack', 'ea', 'each',
@@ -30,7 +32,12 @@ const OPTIONAL_DESCRIPTOR_WORDS = new Set([
   'signature', 'limited', 'edition', 'men', 'women', 'bites', 'toffee', 'candy',
   'sweets', 'slabs', 'cream', 'filled', 'biscuit', 'biscuits', 'flavoured', 'flavored',
   'fruit', 'fruits', 'single', 'white', 'mini', 'econo', 'refill', 'concentrated',
-  'laundry', 'frozen', 'crumbed', 'kg',
+  'laundry', 'frozen', 'crumbed', 'kg', 'adult', 'adults', 'children', 'chil', 'kids',
+  'sensitive', 'gentle', 'unscented', 'daily', 'intensive', 'extra', 'ultra', 'advanced',
+  'formula', 'care', 'active', 'total', 'triple', 'protective', 'invisible', 'tablet',
+  'tablets', 'tabs', 'capsule', 'capsules', 'caps', 'softgel', 'softgels', 'sachet',
+  'sachets', 'hydrating', 'moisturising', 'moisturizing', 'combination', 'oily', 'dry',
+  'touch', 'light', 'shade', 'repair', 'velvety', 'spf50', 'spf30', 'spf15', 'spf',
 ]);
 
 const SEASONING_OR_SAUCE_RE =
@@ -54,6 +61,8 @@ function hasCompetingPrivateBrand(candidateName, targetStore) {
   ) {
     return true;
   }
+  if (targetStore !== 'dischem' && DISCHEM_BRANDED_RE.test(candidateName)) return true;
+  if (targetStore !== 'clicks' && CLICKS_BRANDED_RE.test(candidateName)) return true;
   return false;
 }
 
@@ -66,11 +75,14 @@ function collapseSlashVariants(raw) {
 
 function stripPossessivesAndSpacing(raw) {
   return raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[™®©]/g, '')
     .replace(/['’]s\b/gi, '')
     .replace(/['’]/g, '')
-    .replace(/\b(\d+(?:[.,]\d+)?)\s+(kg|g|ml|l|ℓ)\b/gi, '$1$2')
-    .replace(/\b(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?(?:kg|g|ml|l|ℓ))\b/gi, '$1x$2');
+    .replace(/\b(\d+),(\d+)\s*(kg|g|ml|l|ℓ)\b/gi, '$1.$2$3')
+    .replace(/\b(\d+(?:\.\d+)?)\s+(kg|g|ml|l|ℓ)\b/gi, '$1$2')
+    .replace(/\b(\d+)\s*[x×]\s*(\d+(?:\.\d+)?(?:kg|g|ml|l|ℓ))\b/gi, '$1x$2');
 }
 
 function cleanSearchTerm(raw, compact = false, stripStorePrefix = false) {
@@ -84,13 +96,15 @@ function cleanSearchTerm(raw, compact = false, stripStorePrefix = false) {
       ' '
     )
     .replace(/\b\d+\s*-\s*\d+\s*kg\b/gi, ' ')
+    .replace(/([a-z]{3,})\+([a-z]{3,})/gi, '$1 $2')
     .replace(/[/|–—-]+/g, ' ')
     .replace(/\s+/g, ' ')
+    .replace(/^([a-z0-9'-]+)\s+\1\b/i, '$1')
     .trim();
 
   if (stripStorePrefix) {
     cleaned = cleaned
-      .replace(/^(?:woolworths|checkers|shoprite|pick\s*n\s*pay|pnp|makro)\s+/i, '')
+      .replace(/^(?:woolworths|checkers|shoprite|pick\s*n\s*pay|pnp|makro|dis-?chem|clicks)\s+/i, '')
       .trim();
   }
 
@@ -177,7 +191,7 @@ function isStrictMatch(queryName, candidateName, store, candidateStore) {
   const cTokens = new Set(cTokensList);
   if (!qTokens.length || !cTokens.size) return false;
 
-  const storeLeadRe = /^(?:woolworth|checkers|shoprite|makro|pnp|medirite)$/i;
+  const storeLeadRe = /^(?:woolworth|checker|checkers|shoprite|makro|pnp|medirite|dischem|click|clicks)$/i;
   const leadCandidates =
     storeLeadRe.test(qTokens[0]) && qTokens.length > 1
       ? [qTokens[0], qTokens[1]]
@@ -313,6 +327,39 @@ async function queryOpenFoodFacts(name, store, compact = false) {
   return null;
 }
 
+async function queryOpenBeautyFacts(name, store, compact = false) {
+  const term = cleanSearchTerm(name, compact, true);
+  if (term.length < 3) return null;
+  try {
+    const res = await fetch(
+      `https://world.openbeautyfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
+        term
+      )}&search_simple=1&action=process&json=1&page_size=5`,
+      {
+        headers: {Accept: 'application/json', 'User-Agent': 'GroceryBuddyZA/1.0'},
+        signal: AbortSignal.timeout(2200),
+      }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    for (const p of data.products || []) {
+      const candidate =
+        p.image_front_url || p.image_front_small_url || p.image_url;
+      if (
+        p.product_name &&
+        candidate &&
+        /^https:\/\/images\.openbeautyfacts\.org\//i.test(candidate) &&
+        isStrictMatch(name, p.product_name, store)
+      ) {
+        return candidate;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 let promoFomoCooldownUntil = 0;
 let promoFomoInFlight = 0;
 const PROMOFOMO_MAX_CONCURRENT = 16;
@@ -380,6 +427,7 @@ async function queryPromoFomo(name, store, compact = false) {
     const match = cards.find((c) => isStrictMatch(name, c.title, store, c.cardStore));
     return match ? match.img : null;
   } catch {
+    promoFomoCooldownUntil = Date.now() + 5 * 60_000;
     return null;
   } finally {
     releasePromoFomoSlot();
@@ -436,6 +484,23 @@ async function resolveDeep(item) {
     return queryPromoFomo(item.name, item.store, true);
   }
 
+  if (item.store === 'dischem' || item.store === 'clicks') {
+    const fastHit = await firstValid([
+      queryTakealot(item.name, item.store, false),
+      queryPnp(item.name, item.store, false),
+      queryOpenBeautyFacts(item.name, item.store, false),
+    ]);
+    if (fastHit) return fastHit;
+
+    return firstValid([
+      queryTakealot(item.name, item.store, true),
+      queryPnp(item.name, item.store, true),
+      queryOpenBeautyFacts(item.name, item.store, true),
+      queryOpenFoodFacts(item.name, item.store, true),
+      queryPromoFomo(item.name, item.store, true),
+    ]);
+  }
+
   // Tier 1: fast PnP + Takealot + OpenFoodFacts in parallel
   const fastHit = await firstValid([
     queryPnp(item.name, item.store, false),
@@ -476,7 +541,7 @@ const PRIORITY_KEYWORDS = [
   'formula', 'wipes', 'dog food', 'cat food', 'huski', 'whiskas', 'pedigree',
 ];
 
-const STORES = ['pnp', 'checkers', 'shoprite', 'woolworths', 'makro'];
+const STORES = ['pnp', 'checkers', 'shoprite', 'woolworths', 'makro', 'dischem', 'clicks'];
 
 async function main() {
   const indexRaw = await fs.readFile(path.join(ROOT, 'public/catalogue-index.json'), 'utf8');
@@ -593,8 +658,13 @@ async function main() {
       const k = `${it.store}:${it.name.toLowerCase().trim()}`;
       if (exact[k] || attemptedMisses.has(k)) return false;
       if (/\s\+\s/.test(it.name)) return false;
-      // Skip Woolworths items that are Woolworths private brand (no public non-blocked endpoint)
-      if (it.store === 'woolworths' && isPrivateStoreBrandName(it.name)) return false;
+      // Skip private-brand items for retailers without a public unblocked API
+      if (
+        (it.store === 'woolworths' || it.store === 'dischem' || it.store === 'clicks') &&
+        isPrivateStoreBrandName(it.name)
+      ) {
+        return false;
+      }
       return true;
     })
     .slice(0, MAX_WARM);

@@ -4,6 +4,8 @@ import {
   CLASSIFICATION_ORDER,
   MULTI_ALC_BUNDLE_RE,
   NON_ALCOHOLIC_BEV_RE,
+  NON_DAIRY_CONTEXT_RE,
+  NON_FROZEN_CONTEXT_RE,
   NON_LIQUOR_CONTEXT_RE,
   SHOPS,
 } from '../data/categories';
@@ -632,6 +634,8 @@ export function classifyProduct(
 ): CategoryKey | ProductClassification {
   let detected: CategoryKey = 'other';
   for (const key of CLASSIFICATION_ORDER) {
+    if (key === 'frozen' && NON_FROZEN_CONTEXT_RE.test(name)) continue;
+    if (key === 'dairy' && NON_DAIRY_CONTEXT_RE.test(name)) continue;
     if (key === 'liquor') {
       if (NON_LIQUOR_CONTEXT_RE.test(name)) continue;
       if (NON_ALCOHOLIC_BEV_RE.test(name) && !MULTI_ALC_BUNDLE_RE.test(name)) {

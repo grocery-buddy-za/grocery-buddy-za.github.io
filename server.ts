@@ -262,7 +262,7 @@ const HOTLINK_MANIFEST_TTL_MS = 1000 * 60 * 60 * 24 * 7;
 const HOTLINK_MISS_TTL_MS = 1000 * 60 * 30;
 const HOTLINK_BLOCK_COOLDOWN_MS = 1000 * 60 * 10;
 const HOTLINK_CACHE_MAX = 15000;
-const HOTLINK_CACHE_DISK_PATH = '/tmp/gbza-hotlink-cache-v4.json';
+const HOTLINK_CACHE_DISK_PATH = '/tmp/gbza-hotlink-cache-v5.json';
 let hotlinkCacheSaveTimer: ReturnType<typeof setTimeout> | null = null;
 let hotlinkCacheLoaded = false;
 let localIndexLookup: LocalIndexLookup = buildLocalIndexLookup({}, {});
@@ -281,6 +281,7 @@ const ALLOWED_IMAGE_PROXY_HOSTS = new Set([
   'rukmini1.flixcart.com',
   'rukmini2.flixcart.com',
   'images.openfoodfacts.org',
+  'images.openbeautyfacts.org',
   'catalog.sixty60.co.za',
   'cdn.sixty60.co.za',
   'www.checkers.co.za',
@@ -567,6 +568,7 @@ async function queryPromoFomoHotlink(
     );
     return match ? match.img : null;
   } catch {
+    HOTLINK_STORE_BLOCKED_UNTIL.promofomo = Date.now() + 1000 * 60 * 5;
     return null;
   }
 }
@@ -673,6 +675,53 @@ async function queryOpenFoodFactsHotlink(
   return null;
 }
 
+async function queryOpenBeautyFactsHotlink(
+  productName: string,
+  targetStore: HotlinkStore,
+  compactMode = false
+): Promise<string | null> {
+  const term = cleanHotlinkSearchTerm(productName, compactMode, true);
+  if (term.length < 3) return null;
+  try {
+    const res = await fetch(
+      `https://world.openbeautyfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
+        term
+      )}&search_simple=1&action=process&json=1&page_size=5`,
+      {
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'GroceryBuddyZA/1.0',
+        },
+        signal: AbortSignal.timeout(2200),
+      }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      products?: Array<{
+        product_name?: string;
+        image_front_url?: string;
+        image_front_small_url?: string;
+        image_url?: string;
+      }>;
+    };
+    for (const p of data.products || []) {
+      const img =
+        p.image_front_url || p.image_front_small_url || p.image_url;
+      if (
+        p.product_name &&
+        img &&
+        /^https:\/\/images\.openbeautyfacts\.org\//i.test(img) &&
+        isStrictHotlinkMatch(productName, p.product_name, targetStore)
+      ) {
+        return img;
+      }
+    }
+  } catch {
+    // Ignore transient timeout
+  }
+  return null;
+}
+
 async function tryRetailerEndpointIfUnblocked(
   store: 'checkers' | 'shoprite',
   productName: string
@@ -712,23 +761,58 @@ async function tryRetailerEndpointIfUnblocked(
   }
 }
 
+const TAKEALOT_MAX_CONCURRENT = 4;
+let takealotInFlight = 0;
+const takealotWaiters: Array<() => void> = [];
+
+function acquireTakealotSlot(): Promise<void> {
+  if (takealotInFlight < TAKEALOT_MAX_CONCURRENT) {
+    takealotInFlight++;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    takealotWaiters.push(resolve);
+  });
+}
+
+function releaseTakealotSlot(): void {
+  takealotInFlight = Math.max(0, takealotInFlight - 1);
+  const next = takealotWaiters.shift();
+  if (next) {
+    takealotInFlight++;
+    next();
+  }
+}
+
 async function queryTakealotHotlink(
   productName: string,
-  targetStore: HotlinkStore
+  targetStore: HotlinkStore,
+  compactMode = false
 ): Promise<string | null> {
-  const term = cleanHotlinkSearchTerm(productName, false, true);
+  const term = cleanHotlinkSearchTerm(productName, compactMode, true);
   if (term.length < 3) return null;
+  await acquireTakealotSlot();
   try {
     const apiUrl = `https://api.takealot.com/rest/v-1-11-0/searches/products,filters?qsearch=${encodeURIComponent(
       term
     )}`;
-    const res = await fetch(apiUrl, {
+    const reqInit = {
       headers: {
         Accept: 'application/json',
         'User-Agent': 'GroceryBuddyZA/1.0',
       },
-      signal: AbortSignal.timeout(1200),
+    };
+    let res = await fetch(apiUrl, {
+      ...reqInit,
+      signal: AbortSignal.timeout(2000),
     });
+    if (res.status === 429) {
+      await new Promise((r) => setTimeout(r, 250));
+      res = await fetch(apiUrl, {
+        ...reqInit,
+        signal: AbortSignal.timeout(2000),
+      });
+    }
     if (!res.ok) return null;
     const data = (await res.json()) as {
       sections?: {
@@ -757,6 +841,8 @@ async function queryTakealotHotlink(
     }
   } catch {
     // Timeout or transient failure — ignore cleanly
+  } finally {
+    releaseTakealotSlot();
   }
   return null;
 }
@@ -827,8 +913,9 @@ async function resolveStoreProductHotlink(
       } else if (store === 'dischem' || store === 'clicks') {
         primaryTasks.push(queryPromoFomoHotlink(name, store, false));
         if (!privateBrand) {
+          primaryTasks.push(queryTakealotHotlink(name, store, false));
           primaryTasks.push(queryPnpHotlink(name, store, false));
-          primaryTasks.push(queryTakealotHotlink(name, store));
+          primaryTasks.push(queryOpenBeautyFactsHotlink(name, store, false));
         }
       }
 
@@ -843,7 +930,11 @@ async function resolveStoreProductHotlink(
           fallbackTasks.push(queryPnpHotlink(name, store, true));
         }
         if (!privateBrand) {
+          fallbackTasks.push(queryTakealotHotlink(name, store, true));
           fallbackTasks.push(queryOpenFoodFactsHotlink(name, store));
+          if (store === 'dischem' || store === 'clicks') {
+            fallbackTasks.push(queryOpenBeautyFactsHotlink(name, store, true));
+          }
         }
         resolvedUrl = await firstValidHotlink(fallbackTasks);
       }

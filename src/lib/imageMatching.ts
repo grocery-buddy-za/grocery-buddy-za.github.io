@@ -117,6 +117,51 @@ const OPTIONAL_DESCRIPTOR_WORDS = new Set([
   'frozen',
   'crumbed',
   'kg',
+  'adult',
+  'adults',
+  'children',
+  'chil',
+  'kids',
+  'sensitive',
+  'gentle',
+  'unscented',
+  'daily',
+  'intensive',
+  'extra',
+  'ultra',
+  'advanced',
+  'formula',
+  'care',
+  'active',
+  'total',
+  'triple',
+  'protective',
+  'invisible',
+  'tablet',
+  'tablets',
+  'tabs',
+  'capsule',
+  'capsules',
+  'caps',
+  'softgel',
+  'softgels',
+  'sachet',
+  'sachets',
+  'hydrating',
+  'moisturising',
+  'moisturizing',
+  'combination',
+  'oily',
+  'dry',
+  'touch',
+  'light',
+  'shade',
+  'repair',
+  'velvety',
+  'spf50',
+  'spf30',
+  'spf15',
+  'spf',
 ]);
 
 const SEASONING_OR_SAUCE_RE =
@@ -171,11 +216,14 @@ function collapseSlashVariants(raw: string): string {
 
 export function stripPossessivesAndSpacing(raw: string): string {
   return raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[™®©]/g, '')
     .replace(/['’]s\b/gi, '')
     .replace(/['’]/g, '')
-    .replace(/\b(\d+(?:[.,]\d+)?)\s+(kg|g|ml|l|ℓ)\b/gi, '$1$2')
-    .replace(/\b(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?(?:kg|g|ml|l|ℓ))\b/gi, '$1x$2');
+    .replace(/\b(\d+),(\d+)\s*(kg|g|ml|l|ℓ)\b/gi, '$1.$2$3')
+    .replace(/\b(\d+(?:\.\d+)?)\s+(kg|g|ml|l|ℓ)\b/gi, '$1$2')
+    .replace(/\b(\d+)\s*[x×]\s*(\d+(?:\.\d+)?(?:kg|g|ml|l|ℓ))\b/gi, '$1x$2');
 }
 
 export function cleanHotlinkSearchTerm(
@@ -193,14 +241,16 @@ export function cleanHotlinkSearchTerm(
       ' '
     )
     .replace(/\b\d+\s*-\s*\d+\s*kg\b/gi, ' ')
+    .replace(/([a-z]{3,})\+([a-z]{3,})/gi, '$1 $2')
     .replace(/[/|–—-]+/g, ' ')
     .replace(/\s+/g, ' ')
+    .replace(/^([a-z0-9'-]+)\s+\1\b/i, '$1')
     .trim();
 
   if (stripStorePrefix) {
     cleaned = cleaned
       .replace(
-        /^(?:woolworths|checkers|shoprite|pick\s*n\s*pay|pnp|makro|dis-?chem)\s+/i,
+        /^(?:woolworths|checkers|shoprite|pick\s*n\s*pay|pnp|makro|dis-?chem|clicks)\s+/i,
         ''
       )
       .trim();
@@ -300,7 +350,7 @@ export function isStrictHotlinkMatch(
   const cTokens = new Set(cTokensList);
   if (!qTokens.length || !cTokens.size) return false;
 
-  const storeLeadRe = /^(?:woolworth|checkers|shoprite|makro|pnp|medirite|dischem|clicks)$/i;
+  const storeLeadRe = /^(?:woolworth|checker|checkers|shoprite|makro|pnp|medirite|dischem|click|clicks)$/i;
   const leadCandidates =
     storeLeadRe.test(qTokens[0]) && qTokens.length > 1
       ? [qTokens[0], qTokens[1]]

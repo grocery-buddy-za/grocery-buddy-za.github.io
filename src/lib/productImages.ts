@@ -8,7 +8,7 @@ import {
   tokenizeHotlinkName,
 } from './imageMatching';
 
-const STORAGE_KEY = 'gbza_hotlink_cache_v4';
+const STORAGE_KEY = 'gbza_hotlink_cache_v5';
 const DATA_SAVER_STORAGE_KEY = 'gb_za_data_saver_images_v1';
 const HIT_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 const MISS_TTL_MS = 1000 * 60 * 15; // 15 minutes
@@ -31,6 +31,7 @@ const PROXY_ALLOWLIST_HOSTS = new Set([
   'rukmini1.flixcart.com',
   'rukmini2.flixcart.com',
   'images.openfoodfacts.org',
+  'images.openbeautyfacts.org',
   'catalog.sixty60.co.za',
   'cdn.sixty60.co.za',
   'www.checkers.co.za',
@@ -461,7 +462,66 @@ async function queryStaticOpenFoodFactsFallback(name: string): Promise<string | 
       ) {
         continue;
       }
-      const cLower = hit.product_name.toLowerCase();
+      const cLower = hit.product_name
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+      if (!cLower.includes(qTokens[0])) continue;
+      const hits = qTokens.filter((t) => cLower.includes(t)).length;
+      if (hits >= Math.min(2, qTokens.length) && hits / qTokens.length >= 0.55) {
+        return candidate;
+      }
+    }
+  } catch {
+    // Offline or timeout — fall back silently to SVG tile
+  }
+  return null;
+}
+
+async function queryStaticOpenBeautyFactsFallback(name: string): Promise<string | null> {
+  if (/\s\+\s/.test(name) || isPrivateStoreBrandName(name)) {
+    return null;
+  }
+  const cleaned = cleanStaticSearchName(name);
+  if (cleaned.length < 3) return null;
+
+  const qTokens = cleaned
+    .toLowerCase()
+    .replace(/[^\w\s]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 2 && !/^\d+(?:g|kg|ml|l|ℓ|pk|s)?$/i.test(t));
+  if (!qTokens.length) return null;
+
+  try {
+    const res = await fetch(
+      `https://world.openbeautyfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
+        cleaned
+      )}&search_simple=1&action=process&json=1&page_size=5`,
+      {signal: AbortSignal.timeout(2500)}
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      products?: Array<{
+        product_name?: string;
+        image_front_url?: string;
+        image_front_small_url?: string;
+        image_url?: string;
+      }>;
+    };
+    for (const hit of data.products || []) {
+      const candidate =
+        hit.image_front_url || hit.image_front_small_url || hit.image_url;
+      if (
+        !hit.product_name ||
+        !candidate ||
+        !/^https:\/\/images\.openbeautyfacts\.org\//i.test(candidate)
+      ) {
+        continue;
+      }
+      const cLower = hit.product_name
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
       if (!cLower.includes(qTokens[0])) continue;
       const hits = qTokens.filter((t) => cLower.includes(t)).length;
       if (hits >= Math.min(2, qTokens.length) && hits / qTokens.length >= 0.55) {
@@ -480,7 +540,12 @@ async function resolveEntriesViaStaticFallback(entries: QueuedLookup[]) {
     const slice = entries.slice(i, i + CONCURRENCY);
     await Promise.all(
       slice.map(async (entry) => {
-        const url = await queryStaticOpenFoodFactsFallback(entry.name);
+        const isPharmacy = entry.store === 'dischem' || entry.store === 'clicks';
+        const url = isPharmacy
+          ? (await queryStaticOpenBeautyFactsFallback(entry.name)) ||
+            (await queryStaticOpenFoodFactsFallback(entry.name))
+          : (await queryStaticOpenFoodFactsFallback(entry.name)) ||
+            (await queryStaticOpenBeautyFactsFallback(entry.name));
         const safeUrl =
           isValidImageUrl(url) && !failedUrls.has(url) ? url : null;
         setCachedEntry(entry.key, safeUrl, entry.name);

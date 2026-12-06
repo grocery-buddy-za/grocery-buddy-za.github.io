@@ -2867,7 +2867,7 @@ export function BuddyView({
                 <span>{t(language, 'quick_item_title')}</span>
               </h2>
               <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
-                Type 1 item to see Checkers, Pick n Pay &amp; Shoprite side by side — cheapest highlighted.
+                Type 1 item to see all 7 SA stores side by side — cheapest highlighted.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
