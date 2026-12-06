@@ -293,6 +293,7 @@ const COMPARE_NOISE_WORDS = new Set([
   'smart',
   'shopper',
   'wrewards',
+  'clubcard',
   'selected',
   'assorted',
 ]);

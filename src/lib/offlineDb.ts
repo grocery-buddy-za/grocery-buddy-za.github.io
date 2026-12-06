@@ -176,7 +176,14 @@ export const DEFAULT_APP_STATE: PersistedAppState = {
   spendingHistory: [],
   monthlyBudgetGoal: 3500,
   familyCode: null,
-  ownedCards: ['xtra', 'smart_shopper', 'wrewards', 'mcard'],
+  ownedCards: [
+    'xtra',
+    'smart_shopper',
+    'wrewards',
+    'mcard',
+    'better_rewards',
+    'clubcard',
+  ],
   costPerExtraStore: 40,
 };
 
@@ -416,6 +423,9 @@ const VALID_CARDS = new Set<LoyaltyCardKey>([
   'smart_shopper',
   'wrewards',
   'mcard',
+  'better_rewards',
+  'clubcard',
+  'vitality',
 ]);
 
 const VALID_SHOP_MODES = new Set<ShopMode>([

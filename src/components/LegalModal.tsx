@@ -179,7 +179,9 @@ export function LegalModal({
                 <p>
                   Promotional prices often depend on active store loyalty cards
                   (such as Checkers &amp; Shoprite Xtra Savings, Pick n Pay
-                  Smart Shopper, Woolworths WRewards, or Makro mCard),
+                  Smart Shopper, Woolworths WRewards, Makro mCard, Dis-Chem
+                  Better Rewards, Clicks ClubCard, or linked Discovery Vitality
+                  HealthyCare / HealthyFood benefits),
                   regional store participation, multi-buy bundle quantities, and
                   in-store stock limits. Prices may differ in store — always
                   verify final shelf and till prices at the retailer before
@@ -419,7 +421,8 @@ export function LegalModal({
                 </h3>
                 <p>
                   All supermarket names, loyalty marks (including Xtra Savings,
-                  Smart Shopper, WRewards, and Makro mCard), product names,
+                  Smart Shopper, WRewards, Makro mCard, Dis-Chem Better Rewards,
+                  Clicks ClubCard, and Discovery Vitality), product names,
                   and flyer covers belong to their respective owners and are
                   displayed strictly to identify whose price is shown. Grocery
                   Buddy ZA never uses retailer logos as its own branding.

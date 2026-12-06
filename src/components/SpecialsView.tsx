@@ -22,7 +22,11 @@ import {
 } from '../data/categories';
 import {CATEGORY_FALLBACK_TILES} from '../data/tileFallbacks';
 import {getApiJson} from '../lib/api';
-import {formatZar, getShopFreshness} from '../lib/format';
+import {
+  formatZar,
+  getShopFreshness,
+  getStoreLoyaltyProgram,
+} from '../lib/format';
 import {t} from '../lib/i18n';
 import {writeLastViewedCategory} from '../lib/tillSlipCache';
 import {
@@ -1451,6 +1455,37 @@ export function SpecialsView({
           </button>
         )}
       </div>
+
+      {selectedShop !== 'all' &&
+        (selectedShop === 'dischem' ||
+          selectedShop === 'clicks' ||
+          (ownedCards.includes('vitality') &&
+            Boolean(getStoreLoyaltyProgram(selectedShop).vitality))) && (() => {
+          const loyalty = getStoreLoyaltyProgram(selectedShop);
+          return (
+            <div
+              className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-[11px] leading-snug ${loyalty.surfaceClass} ${loyalty.borderClass} text-zinc-700 dark:text-zinc-200`}
+            >
+              <ShieldCheck
+                className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${loyalty.textClass}`}
+                aria-hidden="true"
+              />
+              <p className="min-w-0">
+                <strong className={loyalty.textClass}>{loyalty.name}:</strong>{' '}
+                {loyalty.shortBenefit}
+                {loyalty.vitality && (
+                  <>
+                    {' '}
+                    <strong className="text-rose-700 dark:text-rose-300">
+                      Vitality {loyalty.vitality.program}:
+                    </strong>{' '}
+                    {loyalty.vitality.headline} on marked &ldquo;V&rdquo; items (link your {loyalty.name}).
+                  </>
+                )}
+              </p>
+            </div>
+          );
+        })()}
 
       {/* Product Grid */}
       {catalogueStatus === 'loading' && catalogue.length <= 30 ? (

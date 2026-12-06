@@ -1,5 +1,11 @@
 import {SHOPS} from '../data/categories';
-import type {ShopKey, ShopMeta} from '../types/grocery';
+import type {
+  CategoryKey,
+  LoyaltyCardKey,
+  LoyaltyProgramName,
+  ShopKey,
+  ShopMeta,
+} from '../types/grocery';
 
 export function formatZar(amount: number): string {
   const safe = Number.isFinite(amount) ? amount : 0;
@@ -80,22 +86,29 @@ export function getShopFreshness(meta?: ShopMeta): {
   };
 }
 
+export interface VitalityPartnerInfo {
+  program: 'HealthyCare' | 'HealthyFood';
+  headline: string;
+  detail: string;
+  linkedCardName: LoyaltyProgramName;
+}
+
 export interface LoyaltyProgramInfo {
-  name:
-    | 'Xtra Savings'
-    | 'Smart Shopper'
-    | 'WRewards'
-    | 'Makro mCard'
-    | 'No card needed';
+  name: LoyaltyProgramName;
+  cardKey: Exclude<LoyaltyCardKey, 'vitality'>;
+  shortBenefit: string;
   textClass: string;
   surfaceClass: string;
   borderClass: string;
+  vitality?: VitalityPartnerInfo;
 }
 
 export function getStoreLoyaltyProgram(store: ShopKey): LoyaltyProgramInfo {
   if (store === 'pnp') {
     return {
       name: 'Smart Shopper',
+      cardKey: 'smart_shopper',
+      shortBenefit: 'Instant Smart Price deals & points on groceries (no longer a Vitality partner).',
       textClass: 'text-blue-700 dark:text-blue-300',
       surfaceClass: 'bg-blue-50/70 dark:bg-blue-950/30',
       borderClass: 'border-blue-200 dark:border-blue-900/60',
@@ -104,6 +117,8 @@ export function getStoreLoyaltyProgram(store: ShopKey): LoyaltyProgramInfo {
   if (store === 'shoprite') {
     return {
       name: 'Xtra Savings',
+      cardKey: 'xtra',
+      shortBenefit: 'Instant card-only price cuts and multi-buy specials at the till.',
       textClass: 'text-red-700 dark:text-red-300',
       surfaceClass: 'bg-red-50/70 dark:bg-red-950/25',
       borderClass: 'border-red-200 dark:border-red-900/60',
@@ -112,14 +127,25 @@ export function getStoreLoyaltyProgram(store: ShopKey): LoyaltyProgramInfo {
   if (store === 'woolworths') {
     return {
       name: 'WRewards',
+      cardKey: 'wrewards',
+      shortBenefit: 'Instant member savings on selected Woolworths items.',
       textClass: 'text-zinc-800 dark:text-zinc-200',
       surfaceClass: 'bg-zinc-100/80 dark:bg-zinc-800/50',
       borderClass: 'border-zinc-300 dark:border-zinc-700',
+      vitality: {
+        program: 'HealthyFood',
+        headline: 'Up to 25% back in Discovery Miles (up to 75% w/ Discovery Bank)',
+        detail:
+          'Applies to qualifying HealthyFood items in-store, online & Dash when your WRewards card is linked (10% base or secondary partner).',
+        linkedCardName: 'WRewards',
+      },
     };
   }
   if (store === 'makro') {
     return {
       name: 'Makro mCard',
+      cardKey: 'mcard',
+      shortBenefit: 'Digital Makro card for bulk deals and member specials.',
       textClass: 'text-sky-700 dark:text-sky-300',
       surfaceClass: 'bg-sky-50/70 dark:bg-sky-950/25',
       borderClass: 'border-sky-200 dark:border-sky-900/60',
@@ -127,24 +153,87 @@ export function getStoreLoyaltyProgram(store: ShopKey): LoyaltyProgramInfo {
   }
   if (store === 'dischem') {
     return {
-      name: 'No card needed',
+      name: 'Better Rewards',
+      cardKey: 'better_rewards',
+      shortBenefit:
+        'Instant 10% off 10 000+ items across 140+ brands (+5% for 30 days after a dispensary purchase; stackable with Capitec).',
       textClass: 'text-emerald-700 dark:text-emerald-300',
       surfaceClass: 'bg-emerald-50/70 dark:bg-emerald-950/25',
       borderClass: 'border-emerald-200 dark:border-emerald-900/60',
+      vitality: {
+        program: 'HealthyCare',
+        headline: 'Up to 25% back in Discovery Miles (up to 50% w/ Discovery Bank)',
+        detail:
+          'Applies to qualifying HealthyCare "V" items when linked to your Dis-Chem Better Rewards card (primary partner gets max rate; 10% base/secondary).',
+        linkedCardName: 'Better Rewards',
+      },
     };
   }
   if (store === 'clicks') {
     return {
-      name: 'No card needed',
+      name: 'ClubCard',
+      cardKey: 'clubcard',
+      shortBenefit:
+        '2% cashback on qualifying spend plus instant 10% off selected health & beauty, BabyClub extras & SeniorsClub double cashback Wednesdays.',
       textClass: 'text-indigo-700 dark:text-indigo-300',
       surfaceClass: 'bg-indigo-50/70 dark:bg-indigo-950/25',
       borderClass: 'border-indigo-200 dark:border-indigo-900/60',
+      vitality: {
+        program: 'HealthyCare',
+        headline: 'Up to 25% back in Discovery Miles (up to 50% w/ Discovery Bank)',
+        detail:
+          'Applies to qualifying HealthyCare "V" items when linked to your Clicks ClubCard (primary partner gets max rate; 10% base/secondary).',
+        linkedCardName: 'ClubCard',
+      },
     };
   }
   return {
     name: 'Xtra Savings',
+    cardKey: 'xtra',
+    shortBenefit: 'Instant card-only price cuts and multi-buy specials at Checkers & Sixty60.',
     textClass: 'text-teal-700 dark:text-teal-300',
     surfaceClass: 'bg-teal-50/70 dark:bg-teal-950/25',
     borderClass: 'border-teal-200 dark:border-teal-900/60',
+    vitality: {
+      program: 'HealthyFood',
+      headline: 'Up to 25% back in Discovery Miles (up to 75% w/ Discovery Bank)',
+      detail:
+        'Applies to qualifying HealthyFood items in-store & on Sixty60 when your Xtra Savings card is linked (10% base or secondary partner).',
+      linkedCardName: 'Xtra Savings',
+    },
   };
+}
+
+const HEALTHYCARE_CATEGORIES = new Set<CategoryKey>([
+  'health',
+  'personal',
+  'baby',
+]);
+
+const HEALTHYFOOD_CATEGORIES = new Set<CategoryKey>([
+  'produce',
+  'meat',
+  'dairy',
+  'pantry',
+]);
+
+export function getProductVitalityInfo(
+  store: ShopKey,
+  category: CategoryKey
+): VitalityPartnerInfo | null {
+  const program = getStoreLoyaltyProgram(store);
+  if (!program.vitality) return null;
+  if (
+    program.vitality.program === 'HealthyCare' &&
+    HEALTHYCARE_CATEGORIES.has(category)
+  ) {
+    return program.vitality;
+  }
+  if (
+    program.vitality.program === 'HealthyFood' &&
+    HEALTHYFOOD_CATEGORIES.has(category)
+  ) {
+    return program.vitality;
+  }
+  return null;
 }

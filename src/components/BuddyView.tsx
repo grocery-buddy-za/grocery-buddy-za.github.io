@@ -183,6 +183,20 @@ const LOYALTY_CARDS: Array<{
     activeClass:
       'bg-sky-100/80 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300',
   },
+  {
+    key: 'better_rewards',
+    label: 'Better Rewards',
+    storeHint: 'Dis-Chem',
+    activeClass:
+      'bg-emerald-100/80 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300',
+  },
+  {
+    key: 'clubcard',
+    label: 'ClubCard',
+    storeHint: 'Clicks',
+    activeClass:
+      'bg-indigo-100/80 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-300',
+  },
 ];
 
 const EXTRA_STOP_OPTIONS = [
@@ -2113,11 +2127,16 @@ export function BuddyView({
               </div>
 
               {/* Loyalty Cards */}
-              <div className="space-y-2">
-                <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
-                  Your loyalty cards (basket uses prices you qualify for)
-                </p>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="space-y-2.5">
+                <div>
+                  <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                    Your loyalty cards (basket uses prices you qualify for)
+                  </p>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Free store cards across all 7 SA shops
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {LOYALTY_CARDS.map((card) => {
                     const checked = ownedCards.includes(card.key);
                     return (
@@ -2127,7 +2146,7 @@ export function BuddyView({
                         role="checkbox"
                         aria-checked={checked}
                         onClick={() => onToggleCard(card.key)}
-                        className={`flex min-h-[42px] items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${
+                        className={`flex min-h-[46px] items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${
                           checked
                             ? card.activeClass
                             : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
@@ -2142,11 +2161,92 @@ export function BuddyView({
                         >
                           {checked && <Check className="h-3 w-3" aria-hidden="true" />}
                         </span>
-                        <span className="min-w-0 truncate">{card.label}</span>
+                        <span className="min-w-0 leading-tight">
+                          <span className="block truncate">{card.label}</span>
+                          <span className="block truncate text-[10px] font-medium opacity-75">
+                            {card.storeHint}
+                          </span>
+                        </span>
                       </button>
                     );
                   })}
                 </div>
+
+                {/* Discovery Vitality partner rewards toggle */}
+                {(() => {
+                  const hasVitality = ownedCards.includes('vitality');
+                  const missingCareCard =
+                    hasVitality &&
+                    !ownedCards.includes('clubcard') &&
+                    !ownedCards.includes('better_rewards');
+                  return (
+                    <div className="space-y-1.5">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={hasVitality}
+                        onClick={() => onToggleCard('vitality')}
+                        className={`flex w-full min-h-[48px] items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                          hasVitality
+                            ? 'bg-rose-50/90 dark:bg-rose-950/35 border-rose-200 dark:border-rose-900/60 text-rose-900 dark:text-rose-200'
+                            : 'bg-zinc-50 dark:bg-zinc-800/60 border-zinc-200/80 dark:border-zinc-700/70 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100/80 dark:hover:bg-zinc-800'
+                        }`}
+                      >
+                        <span
+                          className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded ${
+                            hasVitality
+                              ? 'bg-rose-600 text-white'
+                              : 'bg-zinc-200/90 dark:bg-zinc-700'
+                          }`}
+                        >
+                          {hasVitality && <Check className="h-3 w-3" aria-hidden="true" />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-bold">
+                            <span>Discovery Vitality</span>
+                            <span className="text-[10px] font-semibold opacity-80">
+                              Discovery Miles cashback partner
+                            </span>
+                          </span>
+                          <span className="mt-0.5 block text-[11px] font-normal leading-snug opacity-85">
+                            <strong>HealthyCare:</strong> Clicks &amp; Dis-Chem (up to 25% back, up to 50% w/ Discovery Bank) ·{' '}
+                            <strong>HealthyFood:</strong> Checkers &amp; Woolworths (up to 25% back, up to 75% w/ Discovery Bank). Not deducted from till totals.
+                          </span>
+                        </span>
+                      </button>
+
+                      {missingCareCard && (
+                        <p className="px-1 text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                          Tip: Enable Clicks ClubCard or Dis-Chem Better Rewards above — Vitality HealthyCare requires a linked store card.
+                        </p>
+                      )}
+
+                      <details className="rounded-xl bg-zinc-50 dark:bg-zinc-800/40 px-3 py-2 text-[11px] text-zinc-600 dark:text-zinc-400">
+                        <summary className="cursor-pointer select-none font-semibold text-zinc-700 dark:text-zinc-300">
+                          How Clicks, Dis-Chem &amp; Vitality rewards work
+                        </summary>
+                        <ul className="mt-2 space-y-1.5 leading-snug">
+                          <li>
+                            <strong className="text-indigo-700 dark:text-indigo-300">Clicks ClubCard:</strong>{' '}
+                            Free card. Earn 2% cashback on qualifying spend plus instant 10% ClubCard deals on selected health &amp; beauty, BabyClub extras, and double cashback Wednesdays for Seniors (60+).
+                          </li>
+                          <li>
+                            <strong className="text-emerald-700 dark:text-emerald-300">Dis-Chem Better Rewards:</strong>{' '}
+                            Free instant-discount card (replaced Benefit points). Get 10% off 10 000+ items across 140+ brands at the till, +5% extra for 30 days after a dispensary/script purchase, and extra stackable savings with Capitec.
+                          </li>
+                          <li>
+                            <strong className="text-rose-700 dark:text-rose-300">Discovery Vitality HealthyCare:</strong>{' '}
+                            Applies at <strong>both Clicks &amp; Dis-Chem</strong> on marked &ldquo;V&rdquo; items (toiletries, oral care, sunscreen, baby care &amp; select OTC). Choose one primary partner in the Discovery app for up to 25% back in Discovery Miles (10% base/secondary; up to 50% w/ Discovery Bank).
+                          </li>
+                          <li>
+                            <strong className="text-rose-700 dark:text-rose-300">Discovery Vitality HealthyFood:</strong>{' '}
+                            Applies at <strong>Checkers</strong> (incl. Sixty60) &amp; <strong>Woolworths</strong> (in-store &amp; Dash). Pick n Pay is no longer a Vitality partner.
+                          </li>
+                        </ul>
+                      </details>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Plain-Language Extra Store Stop Allowance */}
@@ -2565,12 +2665,25 @@ export function BuddyView({
                               getStoreLoyaltyProgram(row.store).textClass
                             }`}
                           >
-                            {row.requiredCard
+                            {row.requiredCard &&
+                            row.store !== 'dischem' &&
+                            row.store !== 'clicks'
                               ? `${row.loyaltyProgram} saves you `
                               : 'Specials save you '}
                             {formatZar(row.loyaltySaved)}
                           </p>
                         )}
+
+                        {ownedCards.includes('vitality') &&
+                          getStoreLoyaltyProgram(row.store).vitality && (
+                            <p className="mt-1 text-[11px] font-medium text-rose-700 dark:text-rose-300">
+                              Vitality{' '}
+                              {getStoreLoyaltyProgram(row.store).vitality!.program}{' '}
+                              partner ·{' '}
+                              {getStoreLoyaltyProgram(row.store).vitality!.headline}{' '}
+                              on qualifying items
+                            </p>
+                          )}
 
                         {row.potentialCardSavings > 0 && row.requiredCard && (
                           <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-300 tabular-nums">
@@ -3097,6 +3210,12 @@ export function BuddyView({
                             }`}
                           >
                             {fresh.label}
+                            {ownedCards.includes('vitality') && loyalty.vitality && (
+                              <span className="text-rose-700 dark:text-rose-300">
+                                {' '}
+                                · Vitality {loyalty.vitality.program}
+                              </span>
+                            )}
                           </p>
 
                           {offers.length > 0 ? (

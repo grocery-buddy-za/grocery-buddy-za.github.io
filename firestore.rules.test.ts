@@ -114,11 +114,22 @@ export const DIRTY_DOZEN_CASES: RuleTestCase[] = [
   },
   {
     id: 10,
-    name: 'Array overflow attack (> 4 loyalty cards)',
+    name: 'Array overflow attack (> 7 loyalty cards)',
     actor: 'uidA_verified',
     operation: 'update',
     path: 'users/uidA',
-    payload: {ownedCards: ['xtra', 'smart_shopper', 'wrewards', 'mcard', 'xtra']},
+    payload: {
+      ownedCards: [
+        'xtra',
+        'smart_shopper',
+        'wrewards',
+        'mcard',
+        'better_rewards',
+        'clubcard',
+        'vitality',
+        'xtra',
+      ],
+    },
     expected: 'PERMISSION_DENIED',
   },
   {

@@ -46,8 +46,9 @@ service cloud.firestore {
 
     function isValidCardsList(cards) {
       return cards is list
-        && cards.size() <= 4
-        && (cards.size() == 0 || (cards[0] is string && cards[0] in ['xtra', 'smart_shopper', 'wrewards', 'mcard']));
+        && cards.size() <= 7
+        && cards.hasOnly(['xtra', 'smart_shopper', 'wrewards', 'mcard', 'better_rewards', 'clubcard', 'vitality'])
+        && (cards.size() == 0 || (cards[0] is string && cards[0] in ['xtra', 'smart_shopper', 'wrewards', 'mcard', 'better_rewards', 'clubcard', 'vitality']));
     }
 
     function isValidStringArray(arr, maxLen, maxItemLen) {

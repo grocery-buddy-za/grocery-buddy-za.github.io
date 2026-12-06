@@ -29,7 +29,7 @@
         },
         "ownedCards": {
           "type": "array",
-          "description": "Loyalty cards owned by the user (xtra, smart_shopper, wrewards, mcard)."
+          "description": "Loyalty and rewards cards owned by the user (xtra, smart_shopper, wrewards, mcard, better_rewards, clubcard, vitality)."
         },
         "costPerExtraStore": {
           "type": "number",

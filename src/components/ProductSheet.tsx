@@ -20,6 +20,7 @@ import {
 import {CATEGORIES} from '../data/categories';
 import {
   formatZar,
+  getProductVitalityInfo,
   getShopFreshness,
   getShopInfo,
   getStoreLoyaltyProgram,
@@ -301,6 +302,39 @@ export function ProductSheet({
             {shopInfo.limitedNote || 'Limited items available right now — more deals will be added soon.'}
           </div>
         )}
+
+        {(() => {
+          const vitality = getProductVitalityInfo(product.store, product.category);
+          const hasVitality = ownedCards.includes('vitality');
+          const showPharmacyCardInfo =
+            product.store === 'dischem' || product.store === 'clicks';
+          const showVitalityNote =
+            Boolean(vitality) && (hasVitality || showPharmacyCardInfo);
+          if (!showPharmacyCardInfo && !showVitalityNote) return null;
+          const hasStoreCard = ownedCards.includes(loyalty.cardKey);
+          return (
+            <div className="mt-3 space-y-1.5 rounded-xl border border-zinc-200/70 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/50 px-3 py-2.5 text-[11px] leading-snug text-zinc-700 dark:text-zinc-300">
+              {showPharmacyCardInfo && (
+                <p>
+                  <span className={`font-bold ${loyalty.textClass}`}>
+                    {shopInfo.label} {loyalty.name}
+                    {hasStoreCard ? ' (active)' : ''}:
+                  </span>{' '}
+                  {loyalty.shortBenefit}
+                </p>
+              )}
+              {showVitalityNote && vitality && (
+                <p className="text-rose-800 dark:text-rose-300">
+                  <span className="font-bold">
+                    Discovery Vitality {vitality.program}
+                    {hasVitality ? ' (active)' : ''}:
+                  </span>{' '}
+                  {vitality.headline}. Check for the Vitality &ldquo;V&rdquo; tag in store and swipe your linked {vitality.linkedCardName} card.
+                </p>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Price History & Real Special Check */}
         {history && (

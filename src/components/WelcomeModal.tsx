@@ -30,7 +30,7 @@ const ONBOARDING_STEPS = [
       'Stop paging through weekly catalogues. Type one item or scan a barcode to see Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem, and Clicks side by side — with the cheapest store highlighted immediately.',
     highlights: [
       'Spots the cheapest store per item at a glance',
-      'Applies your Xtra Savings, Smart Shopper, WRewards & mCard prices',
+      'Supports Xtra Savings, Smart Shopper, WRewards, mCard, Better Rewards, ClubCard & Vitality',
     ],
   },
   {

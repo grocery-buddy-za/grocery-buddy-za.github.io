@@ -10,7 +10,21 @@ export type ComingSoonShopKey = 'spar' | 'boxer';
 export type ShopMode = 'mix' | ShopKey;
 export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'signin';
 export type SortOption = 'p-asc' | 'p-desc' | 'u-asc' | 's-asc' | 's-desc' | 'v';
-export type LoyaltyCardKey = 'xtra' | 'smart_shopper' | 'wrewards' | 'mcard';
+export type LoyaltyCardKey =
+  | 'xtra'
+  | 'smart_shopper'
+  | 'wrewards'
+  | 'mcard'
+  | 'better_rewards'
+  | 'clubcard'
+  | 'vitality';
+export type LoyaltyProgramName =
+  | 'Xtra Savings'
+  | 'Smart Shopper'
+  | 'WRewards'
+  | 'Makro mCard'
+  | 'Better Rewards'
+  | 'ClubCard';
 export type LanguageCode =
   | 'en'
   | 'af'
@@ -241,12 +255,7 @@ export interface SubstituteSuggestion {
 export interface ShopComparisonRow {
   store: ShopKey;
   label: string;
-  loyaltyProgram:
-    | 'Xtra Savings'
-    | 'Smart Shopper'
-    | 'WRewards'
-    | 'Makro mCard'
-    | 'No card needed';
+  loyaltyProgram: LoyaltyProgramName;
   requiredCard: LoyaltyCardKey | null;
   loyaltySaved: number;
   potentialCardSavings: number;

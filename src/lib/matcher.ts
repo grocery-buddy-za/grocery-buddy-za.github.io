@@ -20,6 +20,7 @@ import type {
   IndexedProduct,
   ListNeed,
   LoyaltyCardKey,
+  LoyaltyProgramName,
   MultiBuyRule,
   ParsedSize,
   RawCatalogueItem,
@@ -37,6 +38,8 @@ export const ALL_LOYALTY_CARDS: LoyaltyCardKey[] = [
   'smart_shopper',
   'wrewards',
   'mcard',
+  'better_rewards',
+  'clubcard',
 ];
 
 function round2(n: number): number {
@@ -48,6 +51,8 @@ export function storeDefaultCard(store: ShopKey): LoyaltyCardKey | null {
   if (store === 'pnp') return 'smart_shopper';
   if (store === 'woolworths') return 'wrewards';
   if (store === 'makro') return 'mcard';
+  if (store === 'dischem') return 'better_rewards';
+  if (store === 'clicks') return 'clubcard';
   return null;
 }
 
@@ -2128,12 +2133,7 @@ export function matchShoppingList(
 export interface SingleItemStoreResult {
   store: ShopKey;
   label: string;
-  loyaltyProgram:
-    | 'Xtra Savings'
-    | 'Smart Shopper'
-    | 'WRewards'
-    | 'Makro mCard'
-    | 'No card needed';
+  loyaltyProgram: LoyaltyProgramName;
   best: IndexedProduct | null;
   alternatives: IndexedProduct[];
   bestSaving: number;
@@ -2150,6 +2150,8 @@ export interface SingleItemSearchResult {
   smartShopperAmount: number;
   wRewardsAmount: number;
   makroMCardAmount: number;
+  betterRewardsAmount: number;
+  clubCardAmount: number;
   perStore: SingleItemStoreResult[];
   allMatches: IndexedProduct[];
 }
@@ -2243,21 +2245,18 @@ export function searchSingleItemComparison(
       seenNames.add(item.lowerName);
       uniqueHits.push(item);
     }
-    const loyaltyProgram:
-      | 'Xtra Savings'
-      | 'Smart Shopper'
-      | 'WRewards'
-      | 'Makro mCard'
-      | 'No card needed' =
+    const loyaltyProgram: LoyaltyProgramName =
       shop.key === 'pnp'
         ? 'Smart Shopper'
         : shop.key === 'woolworths'
           ? 'WRewards'
           : shop.key === 'makro'
             ? 'Makro mCard'
-            : shop.key === 'dischem' || shop.key === 'clicks'
-              ? 'No card needed'
-              : 'Xtra Savings';
+            : shop.key === 'dischem'
+              ? 'Better Rewards'
+              : shop.key === 'clicks'
+                ? 'ClubCard'
+                : 'Xtra Savings';
     const topOffers = uniqueHits.slice(0, 4);
     const best = topOffers[0] || null;
     let sizeNote: string | undefined;
@@ -2380,6 +2379,24 @@ export function searchSingleItemComparison(
     )
   );
 
+  const betterRewardsAmount = round2(
+    Math.max(
+      0,
+      ...perStore
+        .filter((r) => r.loyaltyProgram === 'Better Rewards')
+        .map((r) => r.bestSaving)
+    )
+  );
+
+  const clubCardAmount = round2(
+    Math.max(
+      0,
+      ...perStore
+        .filter((r) => r.loyaltyProgram === 'ClubCard')
+        .map((r) => r.bestSaving)
+    )
+  );
+
   return {
     query: trimmed,
     cheapestProduct,
@@ -2389,6 +2406,8 @@ export function searchSingleItemComparison(
     smartShopperAmount,
     wRewardsAmount,
     makroMCardAmount,
+    betterRewardsAmount,
+    clubCardAmount,
     perStore,
     allMatches: relevant.slice(0, 12).map((x) => x.c),
   };
@@ -2562,9 +2581,11 @@ export function compareShopsForNeeds(
             ? ('WRewards' as const)
             : shop.key === 'makro'
               ? ('Makro mCard' as const)
-              : shop.key === 'dischem' || shop.key === 'clicks'
-                ? ('No card needed' as const)
-                : ('Xtra Savings' as const),
+              : shop.key === 'dischem'
+                ? ('Better Rewards' as const)
+                : shop.key === 'clicks'
+                  ? ('ClubCard' as const)
+                  : ('Xtra Savings' as const),
       requiredCard: reqCard,
       loyaltySaved: round2(loyaltySaved),
       potentialCardSavings: round2(potentialCardSavings),

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import {lazy, Suspense, useMemo, useState} from 'react';
 import {SHOPS} from '../data/categories';
-import {formatZar, getShopInfo} from '../lib/format';
+import {formatZar, getShopInfo, getStoreLoyaltyProgram} from '../lib/format';
 import {t} from '../lib/i18n';
 import {summarizeMonthlySpending} from '../lib/insights';
 import {
@@ -486,6 +486,23 @@ export function OrderView({
                         Limited range · more soon
                       </span>
                     )}
+                    {(() => {
+                      const loyalty = getStoreLoyaltyProgram(shop.key);
+                      const hasCard = ownedCards.includes(loyalty.cardKey);
+                      const hasVitality =
+                        ownedCards.includes('vitality') && Boolean(loyalty.vitality);
+                      return (
+                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                          · {hasCard ? `Swipe ${loyalty.name}` : loyalty.name}
+                          {hasVitality && (
+                            <span className="text-rose-700 dark:text-rose-300">
+                              {' '}
+                              + Vitality {loyalty.vitality!.program}
+                            </span>
+                          )}
+                        </span>
+                      );
+                    })()}
                   </div>
                   <span className="font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
                     {formatZar(shopSubtotal)}

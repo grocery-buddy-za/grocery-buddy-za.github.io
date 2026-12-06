@@ -293,6 +293,9 @@ const VALID_CARDS = new Set<LoyaltyCardKey>([
   'smart_shopper',
   'wrewards',
   'mcard',
+  'better_rewards',
+  'clubcard',
+  'vitality',
 ]);
 
 const VALID_SHOP_MODES = new Set<ShopMode>([
@@ -313,8 +316,17 @@ function sanitizeShopMode(mode: unknown): ShopMode {
 }
 
 function sanitizeCards(cards: LoyaltyCardKey[] | undefined): LoyaltyCardKey[] {
-  if (!Array.isArray(cards)) return ['xtra', 'smart_shopper', 'wrewards', 'mcard'];
-  return Array.from(new Set(cards.filter((c) => VALID_CARDS.has(c)))).slice(0, 4);
+  if (!Array.isArray(cards)) {
+    return [
+      'xtra',
+      'smart_shopper',
+      'wrewards',
+      'mcard',
+      'better_rewards',
+      'clubcard',
+    ];
+  }
+  return Array.from(new Set(cards.filter((c) => VALID_CARDS.has(c)))).slice(0, 7);
 }
 
 function clampBudget(n: number | undefined, max = 100000, fallback = 1000): number {
