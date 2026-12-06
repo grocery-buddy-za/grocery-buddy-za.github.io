@@ -744,9 +744,10 @@ function normalizeRawItem(entry: RawCatalogueItem | RawCatalogueTuple): RawCatal
       price: Number(price) || 0,
       image: typeof image === 'string' && image.trim() ? image.trim() : undefined,
       combo:
-        packQty && packQty > 1
+        (packQty && packQty > 1) ||
+        (singleEst && Number(singleEst) > Number(price))
           ? {
-              packQty: Number(packQty),
+              packQty: packQty && packQty > 0 ? Number(packQty) : 1,
               singleEst: singleEst ? Number(singleEst) : undefined,
             }
           : undefined,
@@ -1069,9 +1070,13 @@ export function computeProductCostForQty(
   };
 }
 
-export function computeComboInfo(item: RawCatalogueItem): ComboInfo {
+export function computeComboInfo(
+  item: RawCatalogueItem,
+  options?: {allowMultiBuy?: boolean}
+): ComboInfo {
   const price = Number(item.price) || 0;
-  if (item.combo && item.combo.packQty > 1) {
+  const allowMultiBuy = options?.allowMultiBuy !== false;
+  if (allowMultiBuy && item.combo && item.combo.packQty > 1) {
     const qty = item.combo.packQty;
     const singleEst = Number(item.combo.singleEst) || price * 1.18;
     const saving = Math.round((singleEst - price) * 100) / 100;
@@ -1081,6 +1086,7 @@ export function computeComboInfo(item: RawCatalogueItem): ComboInfo {
       packQty: qty,
       unitPrice,
       saving,
+      ...(singleEst > price ? {regularPrice: round2(singleEst)} : {}),
       bestChoice: saving > 0 ? 'combo' : 'single',
       badgeText: saving > 0 ? `Saves ${formatZar(saving)}` : `Combo (${qty}x)`,
       detailText:
@@ -1088,21 +1094,53 @@ export function computeComboInfo(item: RawCatalogueItem): ComboInfo {
         `${qty} items for ${formatZar(price)} (${formatZar(unitPrice)} each)`,
     };
   }
-  const m = item.name.match(/\b(?:buy(?:\s+any)?|pack\s+of)\s+(\d+)\b/i);
-  if (m && Number(m[1]) > 1) {
-    const qty = Number(m[1]);
-    const estSingle = (price * 1.18) / qty;
-    const saving = Math.round((estSingle * qty - price) * 100) / 100;
-    return {
-      isCombo: true,
-      packQty: qty,
-      unitPrice: price / qty,
-      saving,
-      bestChoice: saving > 0 ? 'combo' : 'single',
-      badgeText:
-        saving > 0 ? `Saves ~${formatZar(saving)}` : `Multi-buy (${qty}x)`,
-      detailText: `${qty} for ${formatZar(price)} (${formatZar(price / qty)} each)`,
-    };
+  if (item.combo) {
+    const rawSingleEst = Number(item.combo.singleEst);
+    const hasRegularPrice =
+      Number.isFinite(rawSingleEst) && rawSingleEst > price;
+    const isCardOnlyNote =
+      typeof item.cardPrice === 'number' &&
+      item.cardPrice > 0 &&
+      item.cardPrice < price &&
+      !hasRegularPrice;
+    const note =
+      typeof item.combo.note === 'string' ? item.combo.note.trim() : '';
+    if (hasRegularPrice || (note && !isCardOnlyNote)) {
+      const regularPrice = hasRegularPrice ? round2(rawSingleEst) : undefined;
+      const saving = regularPrice ? round2(regularPrice - price) : 0;
+      return {
+        isCombo: false,
+        packQty: 1,
+        unitPrice: price,
+        saving,
+        ...(regularPrice ? {regularPrice} : {}),
+        bestChoice: 'single',
+        badgeText: saving > 0 ? `Save ${formatZar(saving)}` : '',
+        detailText:
+          note ||
+          (regularPrice
+            ? `Was ${formatZar(regularPrice)} · Save ${formatZar(saving)}`
+            : ''),
+      };
+    }
+  }
+  if (allowMultiBuy) {
+    const m = item.name.match(/\b(?:buy(?:\s+any)?|pack\s+of)\s+(\d+)\b/i);
+    if (m && Number(m[1]) > 1) {
+      const qty = Number(m[1]);
+      const estSingle = (price * 1.18) / qty;
+      const saving = Math.round((estSingle * qty - price) * 100) / 100;
+      return {
+        isCombo: true,
+        packQty: qty,
+        unitPrice: price / qty,
+        saving,
+        bestChoice: saving > 0 ? 'combo' : 'single',
+        badgeText:
+          saving > 0 ? `Saves ~${formatZar(saving)}` : `Multi-buy (${qty}x)`,
+        detailText: `${qty} for ${formatZar(price)} (${formatZar(price / qty)} each)`,
+      };
+    }
   }
   return {
     isCombo: false,
@@ -1136,14 +1174,19 @@ export function indexCatalogue(
       const item = normalizeRawItem(rawEntry);
       const price = Number(item.price) || 0;
       if (!item.name || price <= 0) return;
+      const isNoCardOrMultiBuy = shop.key === 'dischem';
       const size = parseSize(item.name);
-      const combo = computeComboInfo(item);
-      const multiBuy = deriveMultiBuy({...item, price});
+      const combo = computeComboInfo(item, {allowMultiBuy: !isNoCardOrMultiBuy});
+      const multiBuy = isNoCardOrMultiBuy ? null : deriveMultiBuy({...item, price});
       const cardPrice =
-        typeof item.cardPrice === 'number' && item.cardPrice > 0
+        !isNoCardOrMultiBuy &&
+        typeof item.cardPrice === 'number' &&
+        item.cardPrice > 0
           ? item.cardPrice
           : price;
-      const card = item.card ?? (cardPrice < price ? storeDefaultCard(shop.key) : null);
+      const card = isNoCardOrMultiBuy
+        ? null
+        : (item.card ?? (cardPrice < price ? storeDefaultCard(shop.key) : null));
       const packCount = parsePackCount(item.name);
       const unitPrice = computeUnitPrice(
         item.name,
@@ -1198,27 +1241,44 @@ export function indexCatalogue(
 function hydrateCompactEntry(entry: CompactIndexEntry): IndexedProduct {
   const shopInfo = SHOPS.find((s) => s.key === entry.store);
   const price = Number(entry.price) || 0;
+  const isNoCardOrMultiBuy = entry.store === 'dischem';
   const cardPrice =
-    typeof entry.cardPrice === 'number' && entry.cardPrice > 0
+    !isNoCardOrMultiBuy &&
+    typeof entry.cardPrice === 'number' &&
+    entry.cardPrice > 0
       ? entry.cardPrice
       : price;
-  const card =
-    entry.card ?? (cardPrice < price ? storeDefaultCard(entry.store) : null);
+  const card = isNoCardOrMultiBuy
+    ? null
+    : (entry.card ?? (cardPrice < price ? storeDefaultCard(entry.store) : null));
   const size = parseSize(entry.name);
-  const multiBuy = entry.multiBuy ?? null;
+  const multiBuy = isNoCardOrMultiBuy ? null : (entry.multiBuy ?? null);
   const packCount = parsePackCount(entry.name);
-  const combo = computeComboInfo({
-    name: entry.name,
-    price,
-    multiBuy: multiBuy ?? undefined,
-    combo: multiBuy
-      ? {
-          packQty: multiBuy.qty,
-          singleEst: round2(multiBuy.singlePrice * multiBuy.qty),
-          note: entry.comboNote || multiBuy.note,
-        }
-      : undefined,
-  });
+  const hasSingleDiscount =
+    (typeof entry.regularPrice === 'number' && entry.regularPrice > price) ||
+    Boolean(entry.comboNote);
+  const combo = computeComboInfo(
+    {
+      name: entry.name,
+      price,
+      cardPrice: cardPrice < price ? cardPrice : undefined,
+      multiBuy: multiBuy ?? undefined,
+      combo: multiBuy
+        ? {
+            packQty: multiBuy.qty,
+            singleEst: round2(multiBuy.singlePrice * multiBuy.qty),
+            note: entry.comboNote || multiBuy.note,
+          }
+        : hasSingleDiscount
+          ? {
+              packQty: 1,
+              singleEst: entry.regularPrice,
+              note: entry.comboNote,
+            }
+          : undefined,
+    },
+    {allowMultiBuy: !isNoCardOrMultiBuy}
+  );
   const unitPrice = computeUnitPrice(
     entry.name,
     price,
@@ -1304,7 +1364,12 @@ export function mergeCategoryChunk(
       image_url: rich.image_url || item.image_url,
       url: rich.url || item.url,
       multiBuy: rich.multiBuy ?? item.multiBuy,
-      combo: rich.combo.isCombo ? rich.combo : item.combo,
+      combo:
+        rich.combo.isCombo ||
+        rich.combo.saving > 0 ||
+        Boolean(rich.combo.detailText)
+          ? rich.combo
+          : item.combo,
       eans: rich.eans || item.eans,
       packCount: rich.packCount ?? item.packCount,
       searchTokenSet: rich.searchTokenSet ?? item.searchTokenSet,
@@ -2059,7 +2124,12 @@ export function matchShoppingList(
 export interface SingleItemStoreResult {
   store: ShopKey;
   label: string;
-  loyaltyProgram: 'Xtra Savings' | 'Smart Shopper' | 'WRewards' | 'Makro mCard';
+  loyaltyProgram:
+    | 'Xtra Savings'
+    | 'Smart Shopper'
+    | 'WRewards'
+    | 'Makro mCard'
+    | 'No card needed';
   best: IndexedProduct | null;
   alternatives: IndexedProduct[];
   bestSaving: number;
@@ -2173,14 +2243,17 @@ export function searchSingleItemComparison(
       | 'Xtra Savings'
       | 'Smart Shopper'
       | 'WRewards'
-      | 'Makro mCard' =
+      | 'Makro mCard'
+      | 'No card needed' =
       shop.key === 'pnp'
         ? 'Smart Shopper'
         : shop.key === 'woolworths'
           ? 'WRewards'
           : shop.key === 'makro'
             ? 'Makro mCard'
-            : 'Xtra Savings';
+            : shop.key === 'dischem'
+              ? 'No card needed'
+              : 'Xtra Savings';
     const topOffers = uniqueHits.slice(0, 4);
     const best = topOffers[0] || null;
     let sizeNote: string | undefined;
@@ -2465,12 +2538,10 @@ export function compareShopsForNeeds(
         const maxPeerCost = maxCostByNeed.get(n.id) ?? calc.cost;
         const vsDearest = Math.max(0, maxPeerCost - calc.cost);
         const comboSave =
-          item.combo.isCombo && item.combo.saving > 0
-            ? item.combo.saving * qty
-            : 0;
+          item.combo.saving > 0 ? item.combo.saving * qty : 0;
         const itemSaving = calc.cardSaved > 0 ? calc.cardSaved : comboSave > 0 ? comboSave : vsDearest;
         loyaltySaved += itemSaving;
-        if (comboSave > 0 || calc.multiBuyApplied) {
+        if ((item.combo.isCombo && comboSave > 0) || calc.multiBuyApplied) {
           comboWins.push(n.need);
         }
       }
@@ -2487,7 +2558,9 @@ export function compareShopsForNeeds(
             ? ('WRewards' as const)
             : shop.key === 'makro'
               ? ('Makro mCard' as const)
-              : ('Xtra Savings' as const),
+              : shop.key === 'dischem'
+                ? ('No card needed' as const)
+                : ('Xtra Savings' as const),
       requiredCard: reqCard,
       loyaltySaved: round2(loyaltySaved),
       potentialCardSavings: round2(potentialCardSavings),

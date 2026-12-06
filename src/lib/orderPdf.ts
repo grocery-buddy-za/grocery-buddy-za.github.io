@@ -151,6 +151,7 @@ export function buildOrderPdfSummary({
     shoprite: [],
     woolworths: [],
     makro: [],
+    dischem: [],
   };
 
   for (const [id, qty] of Object.entries(order)) {
@@ -194,7 +195,7 @@ export function buildOrderPdfSummary({
       const lineSaved =
         calc.cardSaved > 0
           ? calc.cardSaved
-          : item.combo.isCombo && item.combo.saving > 0
+          : item.combo.saving > 0
             ? item.combo.saving * qty
             : calc.cost * 0.1;
 
@@ -212,6 +213,14 @@ export function buildOrderPdfSummary({
             ? 'Card price'
             : `Shelf (${formatZar(item.cardPrice)} w/ card)`
         );
+      } else if (!item.multiBuy && item.combo.detailText) {
+        notes.push(item.combo.detailText);
+      } else if (
+        !item.multiBuy &&
+        item.combo.regularPrice &&
+        item.combo.regularPrice > item.price
+      ) {
+        notes.push(`Was ${formatZar(item.combo.regularPrice)}`);
       }
 
       rawSubtotal += calc.cost;

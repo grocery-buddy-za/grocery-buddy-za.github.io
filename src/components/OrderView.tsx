@@ -119,6 +119,7 @@ export function OrderView({
       shoprite: [],
       woolworths: [],
       makro: [],
+      dischem: [],
     };
     for (const [id, qty] of Object.entries(order)) {
       if (qty <= 0) continue;
@@ -157,7 +158,7 @@ export function OrderView({
         saved +=
           calc.cardSaved > 0
             ? calc.cardSaved
-            : p.combo.isCombo && p.combo.saving > 0
+            : p.combo.saving > 0
               ? p.combo.saving * qty
               : calc.cost * 0.1;
       }

@@ -35,6 +35,7 @@ const STORE_BORDER_CLASS: Record<ShopKey, string> = {
   shoprite: 'border-l-4 border-l-red-600',
   woolworths: 'border-l-4 border-l-zinc-900',
   makro: 'border-l-4 border-l-sky-700',
+  dischem: 'border-l-4 border-l-emerald-700',
 };
 
 export function OrderPdfModal({

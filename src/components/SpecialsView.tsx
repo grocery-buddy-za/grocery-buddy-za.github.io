@@ -119,6 +119,16 @@ export const CATALOGUES: StoreCatalogueCard[] = [
     image: '/catalogue-makro.jpg',
     expiresOn: '2026-12-15',
   },
+  {
+    storeKey: 'dischem',
+    store: 'Dis-Chem',
+    title: 'Save More',
+    validLabel: '17 Nov – 13 Dec 2026',
+    url: 'https://www.dischem.co.za',
+    color: '#007A33',
+    image: '/catalogue-dischem.jpg',
+    expiresOn: '2026-12-13',
+  },
 ];
 
 export interface SeasonalCardItem {
@@ -351,7 +361,8 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
       parsed.selectedShop === 'pnp' ||
       parsed.selectedShop === 'shoprite' ||
       parsed.selectedShop === 'woolworths' ||
-      parsed.selectedShop === 'makro';
+      parsed.selectedShop === 'makro' ||
+      parsed.selectedShop === 'dischem';
     const validSort =
       parsed.sortBy === 'p-asc' ||
       parsed.sortBy === 'p-desc' ||
@@ -517,7 +528,7 @@ export function SpecialsView({
         for (const item of res.catalogues) {
           if (
             item.storeKey &&
-            ['pnp', 'shoprite', 'checkers', 'woolworths', 'makro'].includes(item.storeKey) &&
+            ['pnp', 'shoprite', 'checkers', 'woolworths', 'makro', 'dischem'].includes(item.storeKey) &&
             typeof item.image === 'string' &&
             /^https:\/\/[^/\s]+/i.test(item.image)
           ) {
@@ -1549,16 +1560,23 @@ export function SpecialsView({
                           ({unitText})
                         </span>
                       )}
-                      {item.card && item.cardPrice < item.price && (
+                      {item.card && item.cardPrice < item.price ? (
                         <span className="text-[10px] font-semibold text-[#005AA9] dark:text-sky-300 whitespace-nowrap">
                           {ownedCards.includes(item.card)
                             ? `Was ${formatZar(item.price)}`
                             : `Card ${formatZar(item.cardPrice)}`}
                         </span>
+                      ) : (
+                        item.combo.regularPrice &&
+                        item.combo.regularPrice > item.price && (
+                          <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400 line-through tabular-nums whitespace-nowrap">
+                            {formatZar(item.combo.regularPrice)}
+                          </span>
+                        )
                       )}
                     </div>
 
-                    {/* Multi-buy / Combo promo strip */}
+                    {/* Multi-buy / Combo / Sale promo strip */}
                     {item.multiBuy ? (
                       <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[#EEF5FC] dark:bg-sky-950/50 px-2 py-0.5 text-[11px] font-semibold italic text-[#005AA9] dark:text-sky-300 tabular-nums">
                         <span className="truncate">
@@ -1566,10 +1584,20 @@ export function SpecialsView({
                         </span>
                         <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
                       </div>
+                    ) : item.combo.isCombo ? (
+                      <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[#EEF5FC] dark:bg-sky-950/50 px-2 py-0.5 text-[11px] font-semibold italic text-[#005AA9] dark:text-sky-300">
+                        <span className="truncate">{item.combo.badgeText}</span>
+                        <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      </div>
                     ) : (
-                      item.combo.isCombo && (
-                        <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[#EEF5FC] dark:bg-sky-950/50 px-2 py-0.5 text-[11px] font-semibold italic text-[#005AA9] dark:text-sky-300">
-                          <span className="truncate">{item.combo.badgeText}</span>
+                      (item.combo.saving > 0 || Boolean(item.combo.detailText)) && (
+                        <div
+                          title={item.combo.detailText || undefined}
+                          className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/45 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 tabular-nums"
+                        >
+                          <span className="truncate">
+                            {item.combo.badgeText || item.combo.detailText}
+                          </span>
                           <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
                         </div>
                       )

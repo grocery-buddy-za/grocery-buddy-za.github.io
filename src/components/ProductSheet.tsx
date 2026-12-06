@@ -263,11 +263,18 @@ export function ProductSheet({
               <span className="font-mono text-2xl font-bold text-zinc-900 dark:text-zinc-100">
                 {formatZar(getEffectivePrice(product, ownedCards))}
               </span>
-              {product.card && product.cardPrice < product.price && (
+              {product.card && product.cardPrice < product.price ? (
                 <span className="rounded-md bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 text-[11px] font-semibold text-teal-800 dark:text-teal-300">
                   {loyalty.name}: {formatZar(product.cardPrice)} · Shelf:{' '}
                   {formatZar(product.price)}
                 </span>
+              ) : (
+                product.combo.regularPrice &&
+                product.combo.regularPrice > product.price && (
+                  <span className="text-sm font-medium text-zinc-500 dark:text-zinc-400 line-through">
+                    {formatZar(product.combo.regularPrice)}
+                  </span>
+                )
               )}
               {product.unitDisplay && (
                 <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
@@ -366,16 +373,26 @@ export function ProductSheet({
           </div>
         )}
 
-        {product.combo.isCombo && (
+        {(product.combo.isCombo ||
+          product.combo.saving > 0 ||
+          Boolean(product.combo.detailText)) && (
           <div className="mt-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 p-3 text-xs">
             <p className="font-semibold text-emerald-800 dark:text-emerald-300">
               {product.combo.saving > 0
-                ? `${loyalty.name} saves you ${formatZar(product.combo.saving)}`
-                : `${loyalty.name} · ${product.combo.badgeText}`}
+                ? `${product.card ? loyalty.name : 'Special'} saves you ${formatZar(product.combo.saving)}${
+                    !product.combo.isCombo && product.combo.regularPrice
+                      ? ` (was ${formatZar(product.combo.regularPrice)})`
+                      : ''
+                  }`
+                : product.card
+                  ? `${loyalty.name} · ${product.combo.badgeText || 'Special'}`
+                  : product.combo.badgeText || 'Special offer'}
             </p>
-            <p className="mt-0.5 text-emerald-700 dark:text-emerald-400">
-              {product.combo.detailText}
-            </p>
+            {product.combo.detailText && (
+              <p className="mt-0.5 text-emerald-700 dark:text-emerald-400">
+                {product.combo.detailText}
+              </p>
+            )}
           </div>
         )}
 

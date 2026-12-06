@@ -177,7 +177,9 @@ function MapsStoreFinderInner({
               ? 'Woolworths Food'
               : storeKey === 'makro'
                 ? 'Makro'
-                : `${shop.label} supermarket`;
+                : storeKey === 'dischem'
+                  ? 'Dis-Chem Pharmacy'
+                  : `${shop.label} supermarket`;
           const queryText = userCoords
             ? placeLabel
             : `${placeLabel} near ${areaQuery.trim()}, South Africa`;
@@ -368,10 +370,10 @@ export function NearbyStoresCard({
   const [branches, setBranches] = useState<StoreBranchResult[]>([]);
 
   const targetStores = useMemo<ShopKey[]>(() => {
-    if (showAllChains) return ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'];
+    if (showAllChains) return ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem'];
     if (mode !== 'mix') return [mode];
     if (activeSplitStores.length > 0) return activeSplitStores;
-    return ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'];
+    return ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem'];
   }, [mode, activeSplitStores, showAllChains]);
 
   // Re-run nearby search automatically when shop selection changes and location is already known
@@ -426,7 +428,7 @@ export function NearbyStoresCard({
         ? activeSplitStores
             .map((k) => SHOPS.find((s) => s.key === k)?.label || k)
             .join(', ')
-        : 'Checkers, Pick n Pay, Shoprite, Woolworths & Makro'
+        : 'Checkers, Pick n Pay, Shoprite, Woolworths, Makro & Dis-Chem'
       : SHOPS.find((s) => s.key === mode)?.label || 'Selected shop';
 
   const canUseEmbeddedMaps = Boolean(mapsApiKey) && !mapsQuotaExceeded;
@@ -534,7 +536,7 @@ export function NearbyStoresCard({
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
             Showing nearest branches for:{' '}
             <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-              {showAllChains ? 'Checkers, Pick n Pay, Shoprite, Woolworths & Makro' : selectedShopLabel}
+              {showAllChains ? 'Checkers, Pick n Pay, Shoprite, Woolworths, Makro & Dis-Chem' : selectedShopLabel}
             </span>
           </p>
         </div>
@@ -544,7 +546,7 @@ export function NearbyStoresCard({
           onClick={() => setShowAllChains((v) => !v)}
           className="min-h-[34px] rounded-lg bg-zinc-100 dark:bg-zinc-800/80 px-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
         >
-          {showAllChains ? 'Match selected shop' : 'Show all 5 chains'}
+          {showAllChains ? 'Match selected shop' : 'Show all 6 chains'}
         </button>
       </div>
 

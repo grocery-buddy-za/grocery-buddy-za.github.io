@@ -164,7 +164,7 @@ export function LegalModal({
                 <p>
                   Grocery Buddy ZA is an independent tool and is not owned by,
                   affiliated with, or endorsed by Checkers, Shoprite, Medirite,
-                  Pick n Pay, Woolworths, or Makro. Retailer names and marks are
+                  Pick n Pay, Woolworths, Makro, or Dis-Chem. Retailer names and marks are
                   used strictly to identify whose price or special is shown.
                   Comparisons span{' '}
                   {catalogueCount.toLocaleString('en-ZA')} indexed items

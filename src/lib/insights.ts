@@ -115,11 +115,13 @@ export function getProductPriceHistory(
   const h = hashSeed(product.id + product.name);
   const typicalPremium = 1.08 + ((h % 16) / 100);
   const estimatedRegular =
-    peerMedian > product.price
-      ? Math.max(peerMedian, product.price * 1.07)
-      : product.combo.isCombo && product.combo.saving > 0
-        ? product.price + product.combo.saving
-        : product.price * typicalPremium;
+    product.combo.regularPrice && product.combo.regularPrice > product.price
+      ? product.combo.regularPrice
+      : peerMedian > product.price
+        ? Math.max(peerMedian, product.price * 1.07)
+        : product.combo.saving > 0
+          ? product.price + product.combo.saving
+          : product.price * typicalPremium;
 
   const basePoints: Array<{label: string; price: number}> =
     recordedPoints.length >= 4
@@ -201,7 +203,14 @@ export interface BasketSplitPlan {
   hasSplitBenefit: boolean;
 }
 
-const STORE_ORDER: ShopKey[] = ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'];
+const STORE_ORDER: ShopKey[] = [
+  'checkers',
+  'pnp',
+  'shoprite',
+  'woolworths',
+  'makro',
+  'dischem',
+];
 
 export function computeBasketSplit(
   needs: ListNeed[],

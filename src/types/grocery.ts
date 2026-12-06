@@ -1,4 +1,10 @@
-export type ShopKey = 'checkers' | 'pnp' | 'shoprite' | 'woolworths' | 'makro';
+export type ShopKey =
+  | 'checkers'
+  | 'pnp'
+  | 'shoprite'
+  | 'woolworths'
+  | 'makro'
+  | 'dischem';
 export type ComingSoonShopKey = 'spar' | 'boxer';
 export type ShopMode = 'mix' | ShopKey;
 export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'signin';
@@ -110,6 +116,7 @@ export interface CompactIndexEntry {
   aisle?: string;
   eans?: string[];
   multiBuy?: MultiBuyRule | null;
+  regularPrice?: number;
   comboNote?: string;
   image?: string;
   image_web?: string;
@@ -138,6 +145,7 @@ export interface ComboInfo {
   packQty: number;
   unitPrice: number;
   saving: number;
+  regularPrice?: number;
   bestChoice: 'combo' | 'single';
   badgeText: string;
   detailText: string;
@@ -232,7 +240,12 @@ export interface SubstituteSuggestion {
 export interface ShopComparisonRow {
   store: ShopKey;
   label: string;
-  loyaltyProgram: 'Xtra Savings' | 'Smart Shopper' | 'WRewards' | 'Makro mCard';
+  loyaltyProgram:
+    | 'Xtra Savings'
+    | 'Smart Shopper'
+    | 'WRewards'
+    | 'Makro mCard'
+    | 'No card needed';
   requiredCard: LoyaltyCardKey | null;
   loyaltySaved: number;
   potentialCardSavings: number;

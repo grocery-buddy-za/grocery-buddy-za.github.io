@@ -302,6 +302,7 @@ const VALID_SHOP_MODES = new Set<ShopMode>([
   'shoprite',
   'woolworths',
   'makro',
+  'dischem',
 ]);
 
 function sanitizeShopMode(mode: unknown): ShopMode {

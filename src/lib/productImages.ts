@@ -23,6 +23,8 @@ const PROXY_ALLOWLIST_HOSTS = new Set([
   'promofomo.co.za',
   'www.promofomo.co.za',
   'www.makro.co.za',
+  'www.dischem.co.za',
+  'cdn.dischem.co.za',
   'rukmini1.flixcart.com',
   'rukmini2.flixcart.com',
   'images.openfoodfacts.org',
@@ -41,6 +43,8 @@ const PROXY_ALLOWLIST_HOSTS = new Set([
 // go directly through /api/image-proxy to avoid failing a direct <img> request first.
 const PROXY_FIRST_HOSTS = new Set([
   'www.makro.co.za',
+  'www.dischem.co.za',
+  'cdn.dischem.co.za',
   'rukmini1.flixcart.com',
   'rukmini2.flixcart.com',
   'catalog.sixty60.co.za',

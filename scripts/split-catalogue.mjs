@@ -12,6 +12,7 @@ const SHOPS = [
   {key: 'shoprite', url: 'https://www.shoprite.co.za'},
   {key: 'woolworths', url: 'https://www.woolworths.co.za'},
   {key: 'makro', url: 'https://www.makro.co.za'},
+  {key: 'dischem', url: 'https://www.dischem.co.za'},
 ];
 
 const ALL_CATEGORIES = [
@@ -103,9 +104,10 @@ function normalizeEntry(rawEntry) {
       price: Number(price) || 0,
       image: typeof image === 'string' && image.trim() ? image.trim() : undefined,
       combo:
-        packQty && packQty > 1
+        (packQty && packQty > 1) ||
+        (singleEst && Number(singleEst) > Number(price))
           ? {
-              packQty: Number(packQty),
+              packQty: packQty && packQty > 0 ? Number(packQty) : 1,
               singleEst: singleEst ? Number(singleEst) : undefined,
             }
           : undefined,
@@ -191,16 +193,33 @@ async function main() {
       const price = Number(item.price) || 0;
       if (!item.name || price <= 0) return;
 
+      const isNoCardOrMultiBuy = shop.key === 'dischem';
       const category = classifyProduct(item.name, regexMap);
-      const multiBuy = deriveMultiBuy(item);
-      const rawCardPrice = item.cardPrice ?? item.card_price;
+      const multiBuy = isNoCardOrMultiBuy ? null : deriveMultiBuy(item);
+      const rawCardPrice = isNoCardOrMultiBuy
+        ? undefined
+        : (item.cardPrice ?? item.card_price);
       const cardPrice =
         typeof rawCardPrice === 'number' && rawCardPrice > 0
           ? rawCardPrice
           : undefined;
-      const card = item.card || undefined;
+      const card = isNoCardOrMultiBuy ? undefined : (item.card || undefined);
       const eans = Array.isArray(item.eans) && item.eans.length > 0 ? item.eans : undefined;
-      const comboNote = item.combo?.note || undefined;
+      const comboNote =
+        typeof item.combo?.note === 'string' && item.combo.note.trim()
+          ? item.combo.note.trim()
+          : undefined;
+      const rawSingleEst = Number(item.combo?.singleEst);
+      const regularPrice =
+        !multiBuy &&
+        Number.isFinite(rawSingleEst) &&
+        rawSingleEst > price
+          ? round2(rawSingleEst)
+          : undefined;
+      const hasSingleItemNote =
+        Boolean(comboNote) &&
+        !multiBuy &&
+        !(cardPrice && cardPrice < price && !regularPrice);
 
       const image =
         typeof item.image === 'string' && item.image.trim()
@@ -227,6 +246,8 @@ async function main() {
         ...(eans ? {eans} : {}),
         ...(imageWeb ? {image_web: imageWeb} : {}),
         ...(imageUrl ? {image_url: imageUrl} : {}),
+        ...(regularPrice ? {regularPrice} : {}),
+        ...(hasSingleItemNote ? {comboNote} : {}),
         ...(multiBuy
           ? {
               multiBuy: {

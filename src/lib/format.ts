@@ -81,7 +81,12 @@ export function getShopFreshness(meta?: ShopMeta): {
 }
 
 export interface LoyaltyProgramInfo {
-  name: 'Xtra Savings' | 'Smart Shopper' | 'WRewards' | 'Makro mCard';
+  name:
+    | 'Xtra Savings'
+    | 'Smart Shopper'
+    | 'WRewards'
+    | 'Makro mCard'
+    | 'No card needed';
   textClass: string;
   surfaceClass: string;
   borderClass: string;
@@ -118,6 +123,14 @@ export function getStoreLoyaltyProgram(store: ShopKey): LoyaltyProgramInfo {
       textClass: 'text-sky-700 dark:text-sky-300',
       surfaceClass: 'bg-sky-50/70 dark:bg-sky-950/25',
       borderClass: 'border-sky-200 dark:border-sky-900/60',
+    };
+  }
+  if (store === 'dischem') {
+    return {
+      name: 'No card needed',
+      textClass: 'text-emerald-700 dark:text-emerald-300',
+      surfaceClass: 'bg-emerald-50/70 dark:bg-emerald-950/25',
+      borderClass: 'border-emerald-200 dark:border-emerald-900/60',
     };
   }
   return {

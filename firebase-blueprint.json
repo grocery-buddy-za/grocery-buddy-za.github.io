@@ -117,7 +117,7 @@
         "mode": {
           "type": "string",
           "description": "Selected shop strategy or store key.",
-          "enum": ["mix", "checkers", "pnp", "shoprite", "woolworths", "makro"]
+          "enum": ["mix", "checkers", "pnp", "shoprite", "woolworths", "makro", "dischem"]
         },
         "needs": {
           "type": "array",
@@ -232,7 +232,7 @@
         "mode": {
           "type": "string",
           "description": "Selected shop strategy.",
-          "enum": ["mix", "checkers", "pnp", "shoprite", "woolworths", "makro"]
+          "enum": ["mix", "checkers", "pnp", "shoprite", "woolworths", "makro", "dischem"]
         },
         "needs": {
           "type": "array",

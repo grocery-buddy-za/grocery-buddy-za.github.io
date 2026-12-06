@@ -1129,7 +1129,7 @@ export function BuddyView({
           <div className="mx-auto max-w-xl text-center space-y-5">
             <div className="space-y-2.5">
               <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                Checkers · Pick n Pay · Shoprite · Woolworths · Makro
+                Checkers · Pick n Pay · Shoprite · Woolworths · Makro · Dis-Chem
               </p>
               <h1
                 id="compare-welcome-title"
@@ -2565,7 +2565,9 @@ export function BuddyView({
                               getStoreLoyaltyProgram(row.store).textClass
                             }`}
                           >
-                            {row.loyaltyProgram} saves you{' '}
+                            {row.requiredCard
+                              ? `${row.loyaltyProgram} saves you `
+                              : 'Specials save you '}
                             {formatZar(row.loyaltySaved)}
                           </p>
                         )}
@@ -2761,11 +2763,13 @@ export function BuddyView({
                                     </span>
                                   </>
                                 ) : (
-                                  item.combo.isCombo &&
                                   item.combo.saving > 0 && (
                                     <>
                                       <span aria-hidden="true">·</span>
-                                      <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                                      <span
+                                        title={item.combo.detailText || undefined}
+                                        className="font-medium text-emerald-700 dark:text-emerald-400"
+                                      >
                                         {item.combo.badgeText}
                                       </span>
                                     </>

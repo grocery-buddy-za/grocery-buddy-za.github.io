@@ -170,7 +170,7 @@ const mealPlanResponseSchema = {
           item: {
             type: Type.STRING,
             description:
-              'Simple grocery search term suitable for Checkers/Pick n Pay/Shoprite/Woolworths/Makro matching (e.g. "onions", "tomato paste", "garlic").',
+              'Simple grocery search term suitable for Checkers/Pick n Pay/Shoprite/Woolworths/Makro/Dis-Chem matching (e.g. "onions", "tomato paste", "garlic").',
           },
           reason: {
             type: Type.STRING,
@@ -246,7 +246,7 @@ function parseGeminiError(err: unknown): {status: number; message: string} {
   };
 }
 
-type HotlinkStore = 'checkers' | 'pnp' | 'shoprite' | 'woolworths' | 'makro';
+type HotlinkStore = 'checkers' | 'pnp' | 'shoprite' | 'woolworths' | 'makro' | 'dischem';
 
 interface CachedHotlinkEntry {
   url: string | null;
@@ -273,6 +273,8 @@ const ALLOWED_IMAGE_PROXY_HOSTS = new Set([
   'promofomo.co.za',
   'www.promofomo.co.za',
   'www.makro.co.za',
+  'www.dischem.co.za',
+  'cdn.dischem.co.za',
   'rukmini1.flixcart.com',
   'rukmini2.flixcart.com',
   'images.openfoodfacts.org',
@@ -819,6 +821,12 @@ async function resolveStoreProductHotlink(
           primaryTasks.push(queryPnpHotlink(name, 'woolworths', false));
           primaryTasks.push(queryTakealotHotlink(name, 'woolworths'));
         }
+      } else if (store === 'dischem') {
+        primaryTasks.push(queryPromoFomoHotlink(name, 'dischem', false));
+        if (!privateBrand) {
+          primaryTasks.push(queryPnpHotlink(name, 'dischem', false));
+          primaryTasks.push(queryTakealotHotlink(name, 'dischem'));
+        }
       }
 
       resolvedUrl = await firstValidHotlink(primaryTasks);
@@ -894,6 +902,7 @@ const OSM_STORE_META: Record<HotlinkStore, {queryTerm: string; label: string}> =
   shoprite: {queryTerm: 'Shoprite', label: 'Shoprite'},
   woolworths: {queryTerm: 'Woolworths', label: 'Woolworths'},
   makro: {queryTerm: 'Makro', label: 'Makro'},
+  dischem: {queryTerm: 'Dis-Chem', label: 'Dis-Chem'},
 };
 
 const WEEKDAY_TOKENS: Record<string, number> = {
@@ -1823,6 +1832,139 @@ async function fetchLiveKimbinoMakro(
   }
 }
 
+async function fetchLiveMyCatalogueDischem(
+  todayInfo: {year: number; isoDate: string}
+): Promise<LiveStoreCatalogue | null> {
+  try {
+    const res = await fetch('https://my-catalogue.co.za/dis-chem', {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+        Accept: 'text/html',
+      },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const blocks = html.split(/<div[^>]+class=["']leaflet-detail["'][^>]*>/i).slice(1);
+    const candidates: Array<LiveStoreCatalogue & {score: number}> = [];
+
+    for (const block of blocks) {
+      const chunk = block.slice(0, 2400);
+      const rawImg = chunk.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1] || '';
+      if (!rawImg || /logo/i.test(rawImg)) continue;
+      const image = rawImg.startsWith('/')
+        ? `https://my-catalogue.co.za${rawImg}`
+        : rawImg;
+      if (!/^https:\/\/my-catalogue\.co\.za\/public\/gimg\//i.test(image)) {
+        continue;
+      }
+
+      const rawName = decodeHtmlEntities(
+        chunk.match(/leaflet-title-2-lines[^>]*>([\s\S]*?)<\/div>/i)?.[1] || ''
+      )
+        .replace(/^Dis-?Chem\s+catalogue\s*[-–:]\s*/i, '')
+        .replace(/^Dis-?Chem\s+catalogue$/i, '')
+        .trim();
+      const title = rawName || 'Dis-Chem Specials';
+
+      const smallDate = decodeHtmlEntities(
+        chunk.match(/<small>([\s\S]*?)<\/small>/i)?.[1] || ''
+      );
+      const titleAttrDate = decodeHtmlEntities(
+        chunk.match(/title=["']([^"']+)["']/i)?.[1] || ''
+      );
+      const dateSource = /\d{1,2}\/\d{1,2}/.test(smallDate)
+        ? smallDate
+        : titleAttrDate;
+
+      const {validLabel, expiresOn} = parseCatalogueDateRange(
+        dateSource,
+        todayInfo.year
+      );
+      if (expiresOn && expiresOn < todayInfo.isoDate) continue;
+
+      let score = 0;
+      if (/save|specials|deals|health|wellness|beauty|festive|summer|month|pharmacy|gifting/i.test(title)) {
+        score += 25;
+      }
+      if (rawName) score += 10;
+      if (/-600-100000\./i.test(image)) score += 10;
+      if (expiresOn) score += 10;
+
+      candidates.push({
+        storeKey: 'dischem',
+        store: 'Dis-Chem',
+        title,
+        validLabel: validLabel || 'Specials catalogue',
+        url: 'https://www.dischem.co.za',
+        color: '#007A33',
+        image,
+        expiresOn,
+        source: 'live',
+        score,
+      });
+    }
+
+    candidates.sort((a, b) => b.score - a.score);
+    if (!candidates.length) return null;
+    const {score: _score, ...best} = candidates[0];
+    return best;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchLiveKimbinoDischem(
+  todayInfo: {year: number; isoDate: string}
+): Promise<LiveStoreCatalogue | null> {
+  try {
+    const res = await fetch('https://www.kimbino.co.za/dis-chem/', {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+        Accept: 'text/html',
+      },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const matches = [
+      ...html.matchAll(
+        /<img[^>]+src=["'](https:\/\/eu\.kimbicdn\.com\/[^"']+)["'][^>]*alt=["']([^"']*Dis-?Chem[^"']*)["']/gi
+      ),
+    ];
+
+    for (const m of matches) {
+      const image = m[1];
+      const alt = decodeHtmlEntities(m[2]);
+      if (/logo\.png/i.test(image) || /^Dis-?Chem$/i.test(alt.trim())) continue;
+      const dateMatch = alt.match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
+      let validLabel = 'Specials catalogue';
+      if (dateMatch) {
+        const [d, mo, y] = dateMatch[1].split('/').map(Number);
+        if (mo >= 1 && mo <= 12) {
+          validLabel = `From ${d} ${SHORT_MONTHS[mo]} ${y}`;
+        }
+      }
+      return {
+        storeKey: 'dischem',
+        store: 'Dis-Chem',
+        title: 'Dis-Chem Specials',
+        validLabel,
+        url: 'https://www.dischem.co.za',
+        color: '#007A33',
+        image,
+        expiresOn: todayInfo.isoDate,
+        source: 'live',
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchLiveMyCatalogueFallback(
   storeKey: 'pnp' | 'shoprite' | 'checkers',
   todayInfo: {year: number; isoDate: string}
@@ -1941,11 +2083,12 @@ async function getLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
     return liveCatalogueCache.data;
   }
   const todayInfo = getJhbNowInfo();
-  const [pnpDirect, guzzleMap, myCatWoolworths, myCatMakro] = await Promise.all([
+  const [pnpDirect, guzzleMap, myCatWoolworths, myCatMakro, myCatDischem] = await Promise.all([
     fetchLivePnpCatalogue(todayInfo),
     fetchLiveGuzzleCatalogues(todayInfo),
     fetchLiveMyCatalogueWoolworths(todayInfo),
     fetchLiveMyCatalogueMakro(todayInfo),
+    fetchLiveMyCatalogueDischem(todayInfo),
   ]);
 
   const [pnpFallback, shopriteFallback, checkersFallback] = await Promise.all([
@@ -1968,6 +2111,7 @@ async function getLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
     (await fetchLiveKimbinoWoolworths(todayInfo));
 
   const makro = myCatMakro || (await fetchLiveKimbinoMakro(todayInfo));
+  const dischem = myCatDischem || (await fetchLiveKimbinoDischem(todayInfo));
 
   const ordered: LiveStoreCatalogue[] = [];
   if (pnp) ordered.push(pnp);
@@ -1975,6 +2119,7 @@ async function getLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
   if (checkers) ordered.push(checkers);
   if (woolworths) ordered.push(woolworths);
   if (makro) ordered.push(makro);
+  if (dischem) ordered.push(dischem);
 
   if (ordered.length > 0) {
     liveCatalogueCache = {
@@ -2136,17 +2281,17 @@ async function startServer() {
     let area = String(req.query.area || '').trim().slice(0, 80);
 
     const requestedStores = String(
-      req.query.stores || 'checkers,pnp,shoprite,woolworths,makro'
+      req.query.stores || 'checkers,pnp,shoprite,woolworths,makro,dischem'
     )
       .split(',')
       .map((s) => s.trim() as HotlinkStore)
       .filter((s): s is HotlinkStore =>
-        ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'].includes(s)
+        ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem'].includes(s)
       );
 
     const stores = requestedStores.length
       ? Array.from(new Set(requestedStores))
-      : (['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'] as HotlinkStore[]);
+      : (['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem'] as HotlinkStore[]);
 
     if (!coords && !area) {
       return res.status(400).json({error: 'Location coordinates or suburb/area name required.'});
@@ -2212,7 +2357,7 @@ async function startServer() {
   app.get('/api/product-image', async (req, res) => {
     const rawStore = String(req.query.store || '').trim() as HotlinkStore;
     const rawName = String(req.query.name || '').trim().slice(0, 140);
-    if (!['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'].includes(rawStore) || !rawName) {
+    if (!['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem'].includes(rawStore) || !rawName) {
       return res.status(400).json({error: 'Valid store and name are required.'});
     }
     const url = await resolveStoreProductHotlink(rawStore, rawName);
@@ -2230,7 +2375,7 @@ async function startServer() {
           Boolean(
             x &&
               typeof x === 'object' &&
-              ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'].includes((x as {store?: string}).store || '') &&
+              ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem'].includes((x as {store?: string}).store || '') &&
               typeof (x as {name?: unknown}).name === 'string' &&
               (x as {name: string}).name.trim().length > 1
           )
@@ -2263,7 +2408,7 @@ async function startServer() {
           Boolean(
             x &&
               typeof x === 'object' &&
-              ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro'].includes((x as {store?: string}).store || '') &&
+              ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem'].includes((x as {store?: string}).store || '') &&
               typeof (x as {name?: unknown}).name === 'string' &&
               (x as {name: string}).name.trim().length > 1
           )
@@ -2695,7 +2840,7 @@ Strict rules:
     const safeStore = rawStore === 'woolworths' ? 'woolies' : rawStore;
     const file = String(req.params.file || '');
     if (
-      !['checkers', 'woolies', 'shoprite', 'pnp', 'makro'].includes(safeStore) ||
+      !['checkers', 'woolies', 'shoprite', 'pnp', 'makro', 'dischem'].includes(safeStore) ||
       !/^[a-f0-9]{16}\.(?:webp|jpg|jpeg|png)$/i.test(file)
     ) {
       return next();

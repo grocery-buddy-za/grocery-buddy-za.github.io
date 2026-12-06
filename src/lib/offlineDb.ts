@@ -239,6 +239,17 @@ export const SEED_CATALOGUE: RawCataloguePayload = {
         ['Bokomo Corn Flakes Box 1 kg', 54.95],
       ],
     },
+    dischem: {
+      validFrom: '2026-12-06',
+      validUntil: '2027-01-15',
+      items: [
+        ['Nivea Sun Protect & Moisture SPF50+ 200ml', 199.99],
+        ['Bio-Oil Skincare Oil 200ml', 249.99],
+        ['Colgate Total Toothpaste 75ml', 44.99],
+        ['USN Whey Protein 2kg', 749.99],
+        ['Vichy Ideal Soleil Spf50+ Hydrating Milk For Adults And Chil', 592.99],
+      ],
+    },
   },
 };
 
@@ -403,6 +414,7 @@ const VALID_SHOP_MODES = new Set<ShopMode>([
   'shoprite',
   'woolworths',
   'makro',
+  'dischem',
 ]);
 
 function sanitizeShopMode(mode: unknown): ShopMode {

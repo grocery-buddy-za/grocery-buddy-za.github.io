@@ -51,6 +51,13 @@ export const SHOPS: ShopConfig[] = [
     url: 'https://www.makro.co.za',
     color: '#004B93',
   },
+  {
+    key: 'dischem',
+    label: 'Dis-Chem',
+    logo: '/store-dischem.svg',
+    url: 'https://www.dischem.co.za',
+    color: '#007A33',
+  },
 ];
 
 export interface ComingSoonShopConfig {

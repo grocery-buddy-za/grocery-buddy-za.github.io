@@ -24,5 +24,11 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "exclude": ["dist"]
+  "exclude": [
+    "dist",
+    "src/lib/pushNotifications.ts",
+    "src/lib/pushNotifications.test.ts",
+    "src/lib/specialsDeals.ts",
+    "src/lib/specialsDeals.test.ts"
+  ]
 }

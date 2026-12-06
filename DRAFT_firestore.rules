@@ -37,7 +37,7 @@ service cloud.firestore {
     }
 
     function isValidShopMode(mode) {
-      return mode is string && mode in ['mix', 'checkers', 'pnp', 'shoprite', 'woolworths', 'makro'];
+      return mode is string && mode in ['mix', 'checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem'];
     }
 
     function isValidLanguage(lang) {

@@ -1,7 +1,7 @@
 import type {ShopKey} from '../types/grocery';
 
 export const PRIVATE_BRAND_RE =
-  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|w\.?lab|wbeauty|wcollection|medirite|makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
+  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|w\.?lab|wbeauty|wcollection|medirite|makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo|dis-?chem|biogen|lifestyle\s*food)\b/i;
 
 const PNP_BRANDED_RE =
   /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection)\b/i;
@@ -12,6 +12,7 @@ const SHOPRITE_BRANDED_RE =
 const WOOLWORTHS_BRANDED_RE = /\b(woolworths|w\.?lab|wbeauty|wcollection)\b/i;
 const MAKRO_BRANDED_RE =
   /\b(makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
+const DISCHEM_BRANDED_RE = /\b(dis-?chem)\b/i;
 
 const HOTLINK_STOP_WORDS = new Set([
   'and',
@@ -151,6 +152,9 @@ export function hasCompetingPrivateBrand(
   ) {
     return true;
   }
+  if (targetStore !== 'dischem' && DISCHEM_BRANDED_RE.test(candidateName)) {
+    return true;
+  }
   return false;
 }
 
@@ -192,7 +196,7 @@ export function cleanHotlinkSearchTerm(
   if (stripStorePrefix) {
     cleaned = cleaned
       .replace(
-        /^(?:woolworths|checkers|shoprite|pick\s*n\s*pay|pnp|makro)\s+/i,
+        /^(?:woolworths|checkers|shoprite|pick\s*n\s*pay|pnp|makro|dis-?chem)\s+/i,
         ''
       )
       .trim();
@@ -292,7 +296,7 @@ export function isStrictHotlinkMatch(
   const cTokens = new Set(cTokensList);
   if (!qTokens.length || !cTokens.size) return false;
 
-  const storeLeadRe = /^(?:woolworth|checkers|shoprite|makro|pnp|medirite)$/i;
+  const storeLeadRe = /^(?:woolworth|checkers|shoprite|makro|pnp|medirite|dischem)$/i;
   const leadCandidates =
     storeLeadRe.test(qTokens[0]) && qTokens.length > 1
       ? [qTokens[0], qTokens[1]]
