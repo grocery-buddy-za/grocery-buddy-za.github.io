@@ -7,6 +7,7 @@ import {
   X,
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
+import {swapToPlaceholderImage} from '../lib/imgUrl';
 
 export {
   hasSeenCurrentWelcome,
@@ -109,6 +110,7 @@ export function WelcomeModal({
             <img
               src="/favicon.svg"
               alt="Grocery Buddy ZA"
+              onError={(e) => swapToPlaceholderImage(e.currentTarget)}
               className="h-9 w-9 rounded-xl shrink-0 shadow-xs"
             />
             <span className="truncate font-display text-sm font-bold text-zinc-900 dark:text-zinc-100">

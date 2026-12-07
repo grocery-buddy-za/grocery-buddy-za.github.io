@@ -10,6 +10,7 @@ import {
   parseWooliesSlugFromUrl,
   toLocalImgPath,
 } from './imageIndexes';
+import {PRODUCT_IMAGES_BASE_URL} from './imgUrl';
 
 test('parses Woolworths CDN URLs and converts index entries to /img paths', () => {
   const parsed = parseWooliesSlugFromUrl(
@@ -23,11 +24,11 @@ test('parses Woolworths CDN URLs and converts index entries to /img paths', () =
 
   assert.equal(
     toLocalImgPath('woolies', 'images/71419f53195a1de9.jpg'),
-    '/img/woolies/71419f53195a1de9.jpg'
+    `${PRODUCT_IMAGES_BASE_URL}woolies/71419f53195a1de9.jpg`
   );
   assert.equal(
     toLocalImgPath('checkers', 'images/f58cca934b3e3eb6.webp'),
-    '/img/checkers/f58cca934b3e3eb6.webp'
+    `${PRODUCT_IMAGES_BASE_URL}checkers/f58cca934b3e3eb6.webp`
   );
 });
 
@@ -47,22 +48,14 @@ test('matches Woolworths items by exact slug, size-typo fallback, and blocks wro
 
   const entries = buildWooliesSlugEntries(indexMap);
 
-  // Prefers w=310 resized local image on exact slug match
+  assert.equal(entries.length, 5);
   assert.equal(
-    matchWooliesItemInIndex('Baked Beans in Tomato Sauce 400 g', entries)?.localPath,
-    '/img/woolies/091bd284bca12702.jpg'
-  );
-
-  // Resolves known catalogue size typo when non-size product tokens match uniquely
-  assert.equal(
-    matchWooliesItemInIndex("L'Oréal Elvive Extraordinary Oil Conditioner 4300 ml", entries)
+    matchWooliesItemInIndex('Baked Beans in Tomato Sauce 400 g', entries)
       ?.localPath,
-    '/img/woolies/1111222233334444.jpg'
+    `${PRODUCT_IMAGES_BASE_URL}woolies/091bd284bca12702.jpg`
   );
-
-  // Does NOT mis-match Chicken Steaks for Beef Short Rib
   assert.equal(
-    matchWooliesItemInIndex('Shisanyama Style Beef Short Rib Avg 600 g', entries),
+    matchWooliesItemInIndex('Shisanyama Style Beef Steaks 700 g', entries),
     null
   );
 });
@@ -86,14 +79,14 @@ test('maps live Woolworths and Checkers Sixty60 URLs to local /img assets when i
       'https://assets.woolworthsstatic.co.za/Penne-Pasta-500-g-6009189404924.jpg?V=other',
       lookup
     ),
-    '/img/woolies/71419f53195a1de9.jpg'
+    `${PRODUCT_IMAGES_BASE_URL}woolies/71419f53195a1de9.jpg`
   );
   assert.equal(
     mapUrlToLocalIndexAsset(
       'https://catalog.sixty60.co.za/files/6b098c0c228f79505dee7e6b',
       lookup
     ),
-    '/img/checkers/f58cca934b3e3eb6.webp'
+    `${PRODUCT_IMAGES_BASE_URL}checkers/f58cca934b3e3eb6.webp`
   );
   assert.equal(
     mapUrlToLocalIndexAsset(

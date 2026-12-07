@@ -5,8 +5,9 @@ import {
   getPreferredImageSrc,
   getProxyImageUrl,
   hasImageFailed,
-  isValidImageUrl,
+  isHostedProductImageUrl,
   markHotlinkFailed,
+  resolveProductImageSrc,
   useDataSaverImages,
   useProductImage,
 } from '../lib/productImages';
@@ -62,52 +63,75 @@ export function ItemTile({
   const photosBlocked = dataSaverImages && !forceLoad;
 
   const [containerRef, inView] = useInView<HTMLDivElement>({
-    rootMargin: '650px',
+    rootMargin: '300px',
     disabled: priority,
   });
 
-  const hasExplicitFields =
-    isValidImageUrl(imageWeb) ||
-    isValidImageUrl(imageUrl) ||
-    isValidImageUrl(image);
+  const hasExplicitFields = Boolean(
+    resolveProductImageSrc(imageWeb, store) ||
+      resolveProductImageSrc(imageUrl, store) ||
+      resolveProductImageSrc(image, store)
+  );
 
   const explicitCandidates = useMemo<ImageCandidate[]>(() => {
     const list: ImageCandidate[] = [];
     const seen = new Set<string>();
     const add = (raw: string | undefined, allowProxy: boolean) => {
-      if (!isValidImageUrl(raw)) return;
-      const trimmed = raw.trim();
-      if (seen.has(trimmed) || hasImageFailed(trimmed)) return;
-      seen.add(trimmed);
-      list.push({url: trimmed, allowProxy});
+      const resolved = resolveProductImageSrc(raw, store);
+      if (!resolved) return;
+      if (seen.has(resolved) || hasImageFailed(resolved)) return;
+      seen.add(resolved);
+      list.push({
+        url: resolved,
+        allowProxy: allowProxy && !isHostedProductImageUrl(resolved),
+      });
     };
     add(imageWeb, false);
     add(imageUrl, true);
     add(image, true);
     return list;
-  }, [imageWeb, imageUrl, image]);
+  }, [imageWeb, imageUrl, image, store]);
+
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const [explicitIndex, setExplicitIndex] = useState(0);
+  const [explicitExhausted, setExplicitExhausted] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+  const [srcMode, setSrcMode] = useState<'auto' | 'direct' | 'proxy'>('auto');
+
+  const usingExplicit =
+    hasExplicitFields &&
+    !explicitExhausted &&
+    explicitIndex < explicitCandidates.length;
 
   const {imageUrl: resolvedImageUrl, cacheKey} = useProductImage(
     name,
     store,
     undefined,
-    Boolean(tileOverride) || (!inView && !priority) || photosBlocked || hasExplicitFields,
+    Boolean(tileOverride) ||
+      (!inView && !priority) ||
+      photosBlocked ||
+      usingExplicit,
     priority
   );
 
-  const imgRef = useRef<HTMLImageElement | null>(null);
-  const [explicitIndex, setExplicitIndex] = useState(0);
-  const [imgLoaded, setImgLoaded] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
-  const [srcMode, setSrcMode] = useState<'auto' | 'direct' | 'proxy'>('auto');
-
   const activeCandidate = useMemo<ImageCandidate | null>(() => {
-    if (hasExplicitFields) {
+    if (usingExplicit) {
       return explicitCandidates[explicitIndex] ?? null;
     }
-    if (!resolvedImageUrl) return null;
-    return {url: resolvedImageUrl, allowProxy: true};
-  }, [hasExplicitFields, explicitCandidates, explicitIndex, resolvedImageUrl]);
+    const normalized = resolveProductImageSrc(resolvedImageUrl, store);
+    if (!normalized || hasImageFailed(normalized)) return null;
+    return {
+      url: normalized,
+      allowProxy: !isHostedProductImageUrl(normalized),
+    };
+  }, [
+    usingExplicit,
+    explicitCandidates,
+    explicitIndex,
+    resolvedImageUrl,
+    store,
+  ]);
 
   const preferred = useMemo(() => {
     if (!activeCandidate) return null;
@@ -129,10 +153,19 @@ export function ItemTile({
 
   useEffect(() => {
     setExplicitIndex(0);
+    setExplicitExhausted(false);
     setImgFailed(false);
     setSrcMode('auto');
     setImgLoaded(false);
-  }, [imageWeb, imageUrl, image, resolvedImageUrl]);
+  }, [imageWeb, imageUrl, image, store]);
+
+  useEffect(() => {
+    if (!usingExplicit) {
+      setImgFailed(false);
+      setSrcMode('auto');
+      setImgLoaded(false);
+    }
+  }, [resolvedImageUrl, usingExplicit]);
 
   useEffect(() => {
     const img = imgRef.current;
@@ -184,11 +217,15 @@ export function ItemTile({
     if (activeCandidate) {
       markHotlinkFailed(
         activeCandidate.url,
-        hasExplicitFields ? undefined : cacheKey
+        usingExplicit ? undefined : cacheKey
       );
     }
-    if (hasExplicitFields && explicitIndex + 1 < explicitCandidates.length) {
-      setExplicitIndex((idx) => idx + 1);
+    if (usingExplicit) {
+      if (explicitIndex + 1 < explicitCandidates.length) {
+        setExplicitIndex((idx) => idx + 1);
+      } else {
+        setExplicitExhausted(true);
+      }
       setSrcMode('auto');
       setImgLoaded(false);
       return;
@@ -238,7 +275,7 @@ export function ItemTile({
           ref={imgRef}
           src={activeImageSrc}
           alt={name}
-          loading={priority || inView ? 'eager' : 'lazy'}
+          loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={priority ? 'high' : 'auto'}
           referrerPolicy="no-referrer"

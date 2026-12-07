@@ -2,6 +2,7 @@ import {Download, X} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {useOnlineStatus} from '../hooks/useOnlineStatus';
 import {usePWAInstall} from '../hooks/usePWAInstall';
+import {swapToPlaceholderImage} from '../lib/imgUrl';
 import {IOSInstallGuideModal} from './IOSInstallGuideModal';
 
 interface MobileInstallBannerProps {
@@ -78,6 +79,7 @@ export function MobileInstallBanner({
             <img
               src="/icon-48.png"
               alt=""
+              onError={(e) => swapToPlaceholderImage(e.currentTarget)}
               className="h-9 w-9 shrink-0 rounded-xl shadow-xs"
             />
             <div className="min-w-0">

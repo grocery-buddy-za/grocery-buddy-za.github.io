@@ -43,7 +43,10 @@ export function GoogleSignIn({
   const isEmbeddedIframe =
     typeof window !== 'undefined' && window.self !== window.top;
 
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
   useEffect(() => {
+    setAvatarFailed(false);
     if (user) {
       setInlineError(null);
       setLastErrorCode('');
@@ -113,11 +116,12 @@ export function GoogleSignIn({
       return (
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-zinc-100/90 dark:bg-zinc-800/70 p-3.5">
           <div className="flex min-w-0 items-center gap-3">
-            {user.picture ? (
+            {user.picture && !avatarFailed ? (
               <img
                 src={user.picture}
                 alt=""
                 referrerPolicy="no-referrer"
+                onError={() => setAvatarFailed(true)}
                 className="h-11 w-11 rounded-full object-cover shrink-0"
               />
             ) : (
@@ -250,11 +254,12 @@ export function GoogleSignIn({
         title={label}
         className="flex h-10 items-center gap-0.5 sm:gap-1 rounded-full bg-zinc-100 dark:bg-zinc-800/90 p-1 pr-1.5 shrink-0"
       >
-        {user.picture ? (
+        {user.picture && !avatarFailed ? (
           <img
             src={user.picture}
             alt=""
             referrerPolicy="no-referrer"
+            onError={() => setAvatarFailed(true)}
             className="h-7 w-7 sm:h-8 sm:w-8 rounded-full object-cover"
           />
         ) : (

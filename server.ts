@@ -13,10 +13,14 @@ import {
 } from './src/lib/imageMatching';
 import {
   buildLocalIndexLookup,
-  extractHashFromLocalValue,
   mapUrlToLocalIndexAsset,
   type LocalIndexLookup,
 } from './src/lib/imageIndexes';
+import {imgUrl, resolveProductImageSrc} from './src/lib/imgUrl';
+import {
+  createBoundedTtlSet,
+  shouldRunCompactFallbackQuery,
+} from './src/lib/imageCache';
 import {sanitizeGeneratedCaptions} from './src/lib/contentPost';
 import {createHash} from 'crypto';
 import {
@@ -28,6 +32,7 @@ import {
   type ScoredFlyerSlide,
   type StoreFlyerSlide,
 } from './src/lib/storeFlyers';
+import {createImageFinderRouter} from './server/imageFinderRoutes';
 
 dotenv.config();
 
@@ -277,12 +282,17 @@ interface CachedHotlinkEntry {
 const HOTLINK_CACHE = new Map<string, CachedHotlinkEntry>();
 const BRAND_HOTLINK_CACHE = new Map<string, CachedHotlinkEntry>();
 const HOTLINK_INFLIGHT = new Map<string, Promise<string | null>>();
+const BRAND_HOTLINK_INFLIGHT = new Map<string, Promise<string | null>>();
+const IMAGE_PROXY_FAIL_CACHE = createBoundedTtlSet({
+  maxEntries: 2000,
+  defaultTtlMs: 1000 * 60 * 30, // 30 minutes
+});
 const HOTLINK_STORE_BLOCKED_UNTIL: Partial<Record<HotlinkStore | 'promofomo' | 'makro_web', number>> = {};
 const HOTLINK_HIT_TTL_MS = 1000 * 60 * 60 * 24;
 const HOTLINK_MANIFEST_TTL_MS = 1000 * 60 * 60 * 24 * 7;
-const HOTLINK_MISS_TTL_MS = 1000 * 60 * 30;
-const HOTLINK_BLOCK_COOLDOWN_MS = 1000 * 60 * 10;
-const HOTLINK_CACHE_MAX = 15000;
+const HOTLINK_MISS_TTL_MS = 1000 * 60 * 60 * 6; // 6 hours
+const HOTLINK_BLOCK_COOLDOWN_MS = 1000 * 60 * 15; // 15 minutes
+const HOTLINK_CACHE_MAX = 35000;
 const HOTLINK_CACHE_DISK_PATH = '/tmp/gbza-hotlink-cache-v5.json';
 let hotlinkCacheSaveTimer: ReturnType<typeof setTimeout> | null = null;
 let hotlinkCacheLoaded = false;
@@ -318,37 +328,16 @@ async function ensureHotlinkCacheLoaded() {
   if (hotlinkCacheLoaded) return;
   hotlinkCacheLoaded = true;
   const manifestExpiresAt = Date.now() + HOTLINK_MANIFEST_TTL_MS;
-  const availableImgUrls = new Set<string>();
-  const wooliesHashes = new Set<string>();
-  const checkersHashes = new Set<string>();
 
-  try {
-    const [woolDir, checkersDir] = await Promise.all([
-      fs.readdir(path.join(__dirname, 'public', 'img', 'woolies')).catch(() => []),
-      fs.readdir(path.join(__dirname, 'public', 'img', 'checkers')).catch(() => []),
-    ]);
-    for (const file of woolDir) {
-      const lower = file.toLowerCase();
-      availableImgUrls.add(`/img/woolies/${lower}`);
-      const hash = extractHashFromLocalValue(lower);
-      if (hash) wooliesHashes.add(hash);
-    }
-    for (const file of checkersDir) {
-      const lower = file.toLowerCase();
-      availableImgUrls.add(`/img/checkers/${lower}`);
-      const hash = extractHashFromLocalValue(lower);
-      if (hash) checkersHashes.add(hash);
-    }
-  } catch {
-    // Optional local img directories
-  }
-
-  const isUsableResolvedUrl = (url: string | null | undefined): url is string => {
-    if (!url || typeof url !== 'string') return false;
-    if (url.startsWith('/img/')) {
-      return availableImgUrls.has(url.toLowerCase());
-    }
-    return /^https:\/\//i.test(url);
+  const normalizeCachedUrl = (
+    url: string | null | undefined,
+    store?: string
+  ): string | null => {
+    if (!url || typeof url !== 'string') return null;
+    const mapped = mapUrlToLocalIndexAsset(url, localIndexLookup);
+    const resolved = resolveProductImageSrc(mapped || url, store);
+    if (!resolved || !/^https:\/\//i.test(resolved)) return null;
+    return resolved;
   };
 
   try {
@@ -368,11 +357,10 @@ async function ensureHotlinkCacheLoaded() {
     ]);
     localIndexLookup = buildLocalIndexLookup(
       JSON.parse(woolRaw) as Record<string, string>,
-      JSON.parse(checkersRaw) as Record<string, string>,
-      {woolies: wooliesHashes, checkers: checkersHashes}
+      JSON.parse(checkersRaw) as Record<string, string>
     );
   } catch {
-    // Optional local asset indexes
+    // Optional asset indexes
   }
   try {
     const manifestRaw = await fs.readFile(
@@ -385,20 +373,18 @@ async function ensureHotlinkCacheLoaded() {
     };
     if (manifest.brand) {
       for (const [bk, url] of Object.entries(manifest.brand)) {
-        if (typeof url === 'string' && /^(?:https:\/\/|\/img\/)/i.test(url)) {
-          const normalized = mapUrlToLocalIndexAsset(url, localIndexLookup) || url;
-          if (!isUsableResolvedUrl(normalized)) continue;
-          BRAND_HOTLINK_CACHE.set(bk, {url: normalized, expiresAt: manifestExpiresAt});
-        }
+        const normalized = normalizeCachedUrl(url);
+        if (!normalized) continue;
+        BRAND_HOTLINK_CACHE.set(bk, {url: normalized, expiresAt: manifestExpiresAt});
       }
     }
     if (manifest.exact) {
       for (const [k, url] of Object.entries(manifest.exact)) {
-        if (typeof url === 'string' && /^(?:https:\/\/|\/img\/)/i.test(url)) {
-          const normalized = mapUrlToLocalIndexAsset(url, localIndexLookup) || url;
-          if (!isUsableResolvedUrl(normalized)) continue;
-          HOTLINK_CACHE.set(k, {url: normalized, expiresAt: manifestExpiresAt});
-        }
+        const colonIdx = k.indexOf(':');
+        const storeKey = colonIdx > -1 ? k.slice(0, colonIdx) : undefined;
+        const normalized = normalizeCachedUrl(url, storeKey);
+        if (!normalized) continue;
+        HOTLINK_CACHE.set(k, {url: normalized, expiresAt: manifestExpiresAt});
       }
     }
   } catch {
@@ -412,15 +398,14 @@ async function ensureHotlinkCacheLoaded() {
     for (const [k, v] of Object.entries(parsed)) {
       if (v && typeof v.expiresAt === 'number' && v.expiresAt > now) {
         if (HOTLINK_CACHE.has(k) && !v.url) continue;
-        const normalizedUrl = v.url
-          ? mapUrlToLocalIndexAsset(v.url, localIndexLookup) || v.url
-          : null;
-        if (normalizedUrl && !isUsableResolvedUrl(normalizedUrl)) {
+        const colonIdx = k.indexOf(':');
+        const storeKey = colonIdx > -1 ? k.slice(0, colonIdx) : undefined;
+        const normalizedUrl = v.url ? normalizeCachedUrl(v.url, storeKey) : null;
+        if (v.url && !normalizedUrl) {
           prunedStaleDiskEntry = true;
           continue;
         }
         HOTLINK_CACHE.set(k, {url: normalizedUrl, expiresAt: v.expiresAt});
-        const colonIdx = k.indexOf(':');
         if (normalizedUrl && colonIdx > -1) {
           const itemName = k.slice(colonIdx + 1);
           if (!isPrivateStoreBrandName(itemName)) {
@@ -884,12 +869,22 @@ async function resolveStoreProductHotlink(
   const brandKey = !privateBrand ? makeBrandCacheKey(name) : '';
   if (brandKey) {
     const brandCached = BRAND_HOTLINK_CACHE.get(brandKey);
-    if (brandCached && brandCached.expiresAt > now && brandCached.url) {
+    if (brandCached && brandCached.expiresAt > now) {
       HOTLINK_CACHE.set(key, {
         url: brandCached.url,
-        expiresAt: now + HOTLINK_HIT_TTL_MS,
+        expiresAt: brandCached.expiresAt,
       });
       return brandCached.url;
+    }
+    const brandInflight = BRAND_HOTLINK_INFLIGHT.get(brandKey);
+    if (brandInflight) {
+      const sharedUrl = await brandInflight;
+      HOTLINK_CACHE.set(key, {
+        url: sharedUrl,
+        expiresAt:
+          Date.now() + (sharedUrl ? HOTLINK_HIT_TTL_MS : HOTLINK_MISS_TTL_MS),
+      });
+      return sharedUrl;
     }
   }
 
@@ -942,22 +937,30 @@ async function resolveStoreProductHotlink(
 
       resolvedUrl = await firstValidHotlink(primaryTasks);
 
-      // Compact fallback tier only if all parallel primary providers missed
+      // Compact fallback tier only when the shortened query actually differs
       if (!resolvedUrl) {
-        const fallbackTasks: Array<Promise<string | null>> = [
-          queryPromoFomoHotlink(name, store, true),
-        ];
-        if (store === 'pnp' || !privateBrand) {
-          fallbackTasks.push(queryPnpHotlink(name, store, true));
+        const primaryTerm = cleanHotlinkSearchTerm(name, false, false);
+        const compactTerm = cleanHotlinkSearchTerm(name, true, false);
+        const runCompact = shouldRunCompactFallbackQuery(primaryTerm, compactTerm);
+        const fallbackTasks: Array<Promise<string | null>> = [];
+        if (runCompact) {
+          fallbackTasks.push(queryPromoFomoHotlink(name, store, true));
+          if (store === 'pnp' || !privateBrand) {
+            fallbackTasks.push(queryPnpHotlink(name, store, true));
+          }
+          if (!privateBrand) {
+            fallbackTasks.push(queryTakealotHotlink(name, store, true));
+          }
         }
         if (!privateBrand) {
-          fallbackTasks.push(queryTakealotHotlink(name, store, true));
           fallbackTasks.push(queryOpenFoodFactsHotlink(name, store));
-          if (store === 'dischem' || store === 'clicks') {
+          if (runCompact && (store === 'dischem' || store === 'clicks')) {
             fallbackTasks.push(queryOpenBeautyFactsHotlink(name, store, true));
           }
         }
-        resolvedUrl = await firstValidHotlink(fallbackTasks);
+        if (fallbackTasks.length > 0) {
+          resolvedUrl = await firstValidHotlink(fallbackTasks);
+        }
       }
     }
 
@@ -975,7 +978,11 @@ async function resolveStoreProductHotlink(
       url: resolvedUrl,
       expiresAt,
     });
-    if (resolvedUrl && brandKey) {
+    if (brandKey) {
+      if (BRAND_HOTLINK_CACHE.size >= HOTLINK_CACHE_MAX) {
+        const firstBrandKey = BRAND_HOTLINK_CACHE.keys().next().value;
+        if (firstBrandKey) BRAND_HOTLINK_CACHE.delete(firstBrandKey);
+      }
       BRAND_HOTLINK_CACHE.set(brandKey, {url: resolvedUrl, expiresAt});
     }
     scheduleHotlinkDiskFlush();
@@ -983,10 +990,16 @@ async function resolveStoreProductHotlink(
   })();
 
   HOTLINK_INFLIGHT.set(key, task);
+  if (brandKey) {
+    BRAND_HOTLINK_INFLIGHT.set(brandKey, task);
+  }
   try {
     return await task;
   } finally {
     HOTLINK_INFLIGHT.delete(key);
+    if (brandKey && BRAND_HOTLINK_INFLIGHT.get(brandKey) === task) {
+      BRAND_HOTLINK_INFLIGHT.delete(brandKey);
+    }
   }
 }
 
@@ -2058,17 +2071,21 @@ async function startServer() {
       typeof rawOrigin === 'string'
         ? rawOrigin.trim().replace(/\/+$/, '')
         : '';
-    if (
+    const isAdminRoute = req.path.startsWith('/admin/');
+    const originAllowed =
       origin &&
-      (allowedOrigins.length === 0 ||
-        allowedOrigins.includes(origin) ||
-        isSameHostOrigin(origin, req.get('host')))
-    ) {
+      (allowedOrigins.includes(origin) ||
+        isSameHostOrigin(origin, req.get('host')) ||
+        (!isAdminRoute && allowedOrigins.length === 0));
+    if (originAllowed) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
     }
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      isAdminRoute ? 'Content-Type,Authorization' : 'Content-Type'
+    );
     if (req.method === 'OPTIONS') {
       return res.sendStatus(204);
     }
@@ -2355,21 +2372,38 @@ async function startServer() {
     if (parsed.protocol !== 'https:' || !ALLOWED_IMAGE_PROXY_HOSTS.has(parsed.hostname)) {
       return res.status(403).send('Image host not allowlisted.');
     }
+    const targetUrl = parsed.toString();
+    await ensureHotlinkCacheLoaded();
+    const hosted = mapUrlToLocalIndexAsset(targetUrl, localIndexLookup);
+    if (hosted) {
+      res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+      return res.redirect(302, hosted);
+    }
+    if (IMAGE_PROXY_FAIL_CACHE.has(targetUrl)) {
+      res.setHeader('Cache-Control', 'public, max-age=1800');
+      return res.status(404).send('Upstream image unavailable.');
+    }
     try {
-      const upstream = await fetch(parsed.toString(), {
+      const upstream = await fetch(targetUrl, {
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
           Referer: `${parsed.origin}/`,
           Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
         },
-        signal: AbortSignal.timeout(6000),
+        signal: AbortSignal.timeout(5000),
       });
       if (!upstream.ok) {
+        if (upstream.status === 403 || upstream.status === 404 || upstream.status === 410) {
+          IMAGE_PROXY_FAIL_CACHE.add(targetUrl);
+          res.setHeader('Cache-Control', 'public, max-age=1800');
+        }
         return res.status(502).send('Upstream image unavailable.');
       }
       const contentType = upstream.headers.get('content-type') || '';
       if (!contentType.toLowerCase().startsWith('image/')) {
+        IMAGE_PROXY_FAIL_CACHE.add(targetUrl);
+        res.setHeader('Cache-Control', 'public, max-age=1800');
         return res.status(415).send('Upstream response is not an image.');
       }
       const lenHeader = Number(upstream.headers.get('content-length') || '0');
@@ -2378,6 +2412,7 @@ async function startServer() {
       }
       const buf = Buffer.from(await upstream.arrayBuffer());
       if (buf.byteLength === 0 || buf.byteLength > 5 * 1024 * 1024) {
+        IMAGE_PROXY_FAIL_CACHE.add(targetUrl);
         return res.status(502).send('Invalid upstream image payload.');
       }
       res.setHeader('Content-Type', contentType);
@@ -2385,6 +2420,7 @@ async function startServer() {
       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       return res.send(buf);
     } catch {
+      IMAGE_PROXY_FAIL_CACHE.add(targetUrl, Date.now(), 1000 * 60 * 5);
       return res.status(504).send('Image proxy timeout.');
     }
   });
@@ -2775,61 +2811,27 @@ Strict rules:
     }
   });
 
+  app.use(
+    '/api/admin/image-finder',
+    createImageFinderRouter({
+      rootDir: __dirname,
+      createGeminiClient,
+      modelNames: MODEL_NAMES,
+    })
+  );
+
   app.use('/api', (_req, res) => {
     res.status(404).json({error: 'API route not found.'});
   });
 
   const isProd = process.env.NODE_ENV === 'production';
 
-  app.get('/img/:store/:file', async (req, res, next) => {
-    const rawStore = String(req.params.store || '').toLowerCase();
-    const safeStore = rawStore === 'woolworths' ? 'woolies' : rawStore;
-    const file = String(req.params.file || '');
-    if (
-      !['checkers', 'woolies', 'shoprite', 'pnp', 'makro', 'dischem', 'clicks'].includes(safeStore) ||
-      !/^[a-f0-9]{16}\.(?:webp|jpg|jpeg|png)$/i.test(file)
-    ) {
-      return next();
+  app.get('/img/:store/:file', (req, res) => {
+    const target = imgUrl(String(req.params.store || ''), String(req.params.file || ''));
+    if (!target) {
+      return res.sendStatus(404);
     }
-
-    const localCandidates = [
-      path.resolve(__dirname, isProd ? 'dist' : 'public', 'img', safeStore, file),
-      path.resolve(__dirname, 'public', 'img', safeStore, file),
-    ];
-    for (const candidate of localCandidates) {
-      try {
-        await fs.access(candidate);
-        return res.sendFile(candidate);
-      } catch {
-        // try next candidate or GitHub raw fallback
-      }
-    }
-
-    try {
-      const upstream = await fetch(
-        `https://raw.githubusercontent.com/grocery-buddy-za/grocery-buddy-za.github.io/main/public/img/${safeStore}/${file}`,
-        {signal: AbortSignal.timeout(5000)}
-      );
-      if (!upstream.ok) {
-        return res.sendStatus(404);
-      }
-      const ext = path.extname(file).toLowerCase();
-      const contentType =
-        ext === '.webp'
-          ? 'image/webp'
-          : ext === '.png'
-            ? 'image/png'
-            : 'image/jpeg';
-      const buf = Buffer.from(await upstream.arrayBuffer());
-      if (buf.byteLength === 0) {
-        return res.sendStatus(404);
-      }
-      res.setHeader('Content-Type', contentType);
-      res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
-      return res.send(buf);
-    } catch {
-      return res.sendStatus(504);
-    }
+    return res.redirect(302, target);
   });
 
   if (!isProd) {

@@ -8,6 +8,11 @@ import {
   normalizeWordToken,
   tokenizeHotlinkName,
 } from './imageMatching';
+import {
+  imgUrl,
+  isHostedProductImageUrl,
+  resolveProductImageSrc,
+} from './imgUrl';
 
 export interface WooliesSlugEntry {
   url: string;
@@ -40,7 +45,7 @@ export function toLocalImgPath(
 ): string | null {
   const m = String(indexValue || '').trim().match(SAFE_IMG_FILE_RE);
   if (!m) return null;
-  return `/img/${store}/${m[1].toLowerCase()}`;
+  return imgUrl(store, m[1].toLowerCase()) || null;
 }
 
 export function extractHashFromLocalValue(indexValue: string): string | null {
@@ -269,7 +274,9 @@ export function mapUrlToLocalIndexAsset(
 ): string | null {
   if (!url) return null;
   const trimmed = url.trim();
-  if (trimmed.startsWith('/img/')) return trimmed;
+  if (trimmed.startsWith('/img/') || isHostedProductImageUrl(trimmed)) {
+    return resolveProductImageSrc(trimmed);
+  }
 
   if (/^https:\/\/assets\.woolworthsstatic\.co\.za\//i.test(trimmed)) {
     return (

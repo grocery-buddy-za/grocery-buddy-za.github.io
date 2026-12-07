@@ -32,6 +32,11 @@ const ContentStudioPage = lazy(() =>
     default: m.ContentStudioPage,
   }))
 );
+const ImageFinderPage = lazy(() =>
+  import('./components/ImageFinderPage').then((m) => ({
+    default: m.ImageFinderPage,
+  }))
+);
 const FamilySyncModal = lazy(() =>
   import('./components/FamilySyncModal').then((m) => ({
     default: m.FamilySyncModal,
@@ -90,11 +95,13 @@ import {
   resolveInitialAppView,
 } from './lib/authHelpers';
 import {isContentAdminPath} from './lib/contentPost';
+import {isImageFinderAdminPath} from './lib/imageFinder';
 import {formatZar} from './lib/format';
 import {type GoogleUser, readStoredUser, storeUser} from './lib/google';
 import {
   preloadProductImagesManifest,
   setDataSaverImages,
+  swapToPlaceholderImage,
   useDataSaverImages,
 } from './lib/productImages';
 import {t} from './lib/i18n';
@@ -262,6 +269,9 @@ export default function App() {
   const isContentRoute =
     typeof window !== 'undefined' &&
     isContentAdminPath(window.location.pathname);
+  const isImageFinderRoute =
+    typeof window !== 'undefined' &&
+    isImageFinderAdminPath(window.location.pathname);
   const [user, setUser] = useState<GoogleUser | null>(() => readStoredUser());
   const userKey = user?.sub ?? null;
 
@@ -395,7 +405,7 @@ export default function App() {
   }, [quickItemQuery]);
 
   useEffect(() => {
-    if (isContentRoute) {
+    if (isContentRoute || isImageFinderRoute) {
       return;
     }
     const url = new URL(window.location.href);
@@ -456,6 +466,12 @@ export default function App() {
     }
     return map;
   }, [catalogue]);
+
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.picture]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -1602,6 +1618,14 @@ export default function App() {
     {key: 'order', label: `${t(language, 'nav_order')} (${orderCount})`},
   ];
 
+  if (isImageFinderRoute) {
+    return (
+      <Suspense fallback={<ViewSkeleton />}>
+        <ImageFinderPage />
+      </Suspense>
+    );
+  }
+
   if (isContentRoute) {
     return (
       <Suspense fallback={<ViewSkeleton />}>
@@ -1692,6 +1716,7 @@ export default function App() {
               src="/favicon.svg"
               alt="Grocery Buddy ZA logo"
               referrerPolicy="no-referrer"
+              onError={(e) => swapToPlaceholderImage(e.currentTarget)}
               className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg shrink-0 shadow-xs"
             />
             <span>Grocery Buddy ZA</span>
@@ -1734,11 +1759,12 @@ export default function App() {
               className="flex min-h-[48px] items-center gap-2 rounded-full bg-zinc-100 dark:bg-zinc-800/90 pl-2 pr-3 sm:px-3.5 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
             >
               {user ? (
-                user.picture ? (
+                user.picture && !avatarFailed ? (
                   <img
                     src={user.picture}
                     alt=""
                     referrerPolicy="no-referrer"
+                    onError={() => setAvatarFailed(true)}
                     className="h-8 w-8 rounded-full object-cover shrink-0"
                   />
                 ) : (

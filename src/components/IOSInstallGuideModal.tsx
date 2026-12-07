@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
+import {swapToPlaceholderImage} from '../lib/imgUrl';
 
 interface IOSInstallGuideModalProps {
   open: boolean;
@@ -82,6 +83,7 @@ export function IOSInstallGuideModal({
             <img
               src="/apple-touch-icon.png"
               alt="Grocery Buddy ZA app icon"
+              onError={(e) => swapToPlaceholderImage(e.currentTarget)}
               className="h-11 w-11 rounded-xl shrink-0 shadow-xs"
             />
             <div className="min-w-0">

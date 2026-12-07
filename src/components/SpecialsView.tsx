@@ -1398,7 +1398,7 @@ export function SpecialsView({
           onTouchStart={() => setSeasonalPaused(true)}
           onTouchEnd={() => setSeasonalPaused(false)}
         >
-          {activeSeasonalRows.map((row) => {
+          {activeSeasonalRows.map((row, rowIdx) => {
             if (row.requires18Plus && !confirmed18Plus) {
               return (
                 <button
@@ -1465,7 +1465,7 @@ export function SpecialsView({
                         imageWeb={activeOffer.image_web}
                         imageUrl={activeOffer.image_url}
                         size="card"
-                        priority={cardIdx < 3}
+                        priority={rowIdx === 0 && cardIdx < 3}
                         className="group-hover:scale-[1.02]"
                       />
                     )}

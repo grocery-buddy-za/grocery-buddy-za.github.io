@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  extractImageFilename,
+  imgUrl,
+  isHostedProductImageUrl,
+  PLACEHOLDER_IMAGE_URL,
+  PRODUCT_IMAGES_BASE_URL,
+  resolveProductImageSrc,
+  SHOP_FOLDERS,
+} from './imgUrl';
+
+test('SHOP_FOLDERS maps lowercase shop names to hosted repo folders', () => {
+  assert.deepEqual(SHOP_FOLDERS, {
+    checkers: 'checkers',
+    pnp: 'pnp',
+    makro: 'makro',
+    shoprite: 'shoprite',
+    woolworths: 'woolies',
+    woolies: 'woolies',
+  });
+});
+
+test('imgUrl builds encoded GitHub Pages URLs and strips full paths to filename', () => {
+  assert.equal(
+    imgUrl('checkers', 'f58cca934b3e3eb6.webp'),
+    `${PRODUCT_IMAGES_BASE_URL}checkers/f58cca934b3e3eb6.webp`
+  );
+  assert.equal(
+    imgUrl('Checkers', '/img/checkers/f58cca934b3e3eb6.webp'),
+    `${PRODUCT_IMAGES_BASE_URL}checkers/f58cca934b3e3eb6.webp`
+  );
+  assert.equal(
+    imgUrl('pnp', 'public/img/pnp/clover milk (2L) + bonus.jpg?v=3'),
+    `${PRODUCT_IMAGES_BASE_URL}pnp/clover%20milk%20(2L)%20%2B%20bonus.jpg`
+  );
+  assert.equal(
+    imgUrl('pnp', 'public/img/pnp/clover milk 2L.jpg'),
+    `${PRODUCT_IMAGES_BASE_URL}pnp/clover%20milk%202L.jpg`
+  );
+  // Avoids double-encoding already percent-encoded filenames
+  assert.equal(
+    imgUrl('makro', 'img\\makro\\sugar%20free%20bar.png'),
+    `${PRODUCT_IMAGES_BASE_URL}makro/sugar%20free%20bar.png`
+  );
+  assert.equal(
+    imgUrl('shoprite', '/img/shoprite/006aa25d4b55c627.webp'),
+    `${PRODUCT_IMAGES_BASE_URL}shoprite/006aa25d4b55c627.webp`
+  );
+  assert.equal(
+    imgUrl('woolworths', '000d8d6c3eb706fd.jpg'),
+    `${PRODUCT_IMAGES_BASE_URL}woolies/000d8d6c3eb706fd.jpg`
+  );
+  assert.equal(
+    imgUrl('woolies', '/img/woolies/091bd284bca12702.jpg'),
+    `${PRODUCT_IMAGES_BASE_URL}woolies/091bd284bca12702.jpg`
+  );
+  // Unmapped shops and empty/invalid filenames return ''
+  assert.equal(imgUrl('dischem', 'abc.webp'), '');
+  assert.equal(imgUrl('clicks', 'abc.webp'), '');
+  assert.equal(imgUrl('checkers', ''), '');
+  assert.equal(imgUrl('checkers', '/img/checkers/..'), '');
+});
+
+test('extractImageFilename handles bare filenames, Unix/Windows paths, and URLs', () => {
+  assert.equal(extractImageFilename('abc.webp'), 'abc.webp');
+  assert.equal(extractImageFilename('images/abc.webp'), 'abc.webp');
+  assert.equal(extractImageFilename('/img/pnp/abc.jpg?w=400#top'), 'abc.jpg');
+  assert.equal(extractImageFilename('C:\\imgs\\makro\\item 1.png'), 'item 1.png');
+  assert.equal(
+    extractImageFilename(
+      'https://raw.githubusercontent.com/org/repo/main/public/img/checkers/a1b2.webp'
+    ),
+    'a1b2.webp'
+  );
+});
+
+test('resolveProductImageSrc rewrites local/repo paths via imgUrl and drops unmapped local shops', () => {
+  const expectedCheckers = `${PRODUCT_IMAGES_BASE_URL}checkers/f58cca934b3e3eb6.webp`;
+  assert.equal(
+    resolveProductImageSrc('/img/checkers/f58cca934b3e3eb6.webp'),
+    expectedCheckers
+  );
+  assert.equal(
+    resolveProductImageSrc('public/img/checkers/f58cca934b3e3eb6.webp'),
+    expectedCheckers
+  );
+  assert.equal(
+    resolveProductImageSrc(
+      'https://raw.githubusercontent.com/grocery-buddy-za/grocery-buddy-za.github.io/main/public/img/checkers/f58cca934b3e3eb6.webp'
+    ),
+    expectedCheckers
+  );
+  assert.equal(
+    resolveProductImageSrc('images/f58cca934b3e3eb6.webp', 'checkers'),
+    expectedCheckers
+  );
+  assert.equal(
+    resolveProductImageSrc('item photo.jpg', 'pnp'),
+    `${PRODUCT_IMAGES_BASE_URL}pnp/item%20photo.jpg`
+  );
+  assert.equal(
+    resolveProductImageSrc('/img/woolies/091bd284bca12702.jpg'),
+    `${PRODUCT_IMAGES_BASE_URL}woolies/091bd284bca12702.jpg`
+  );
+  assert.equal(
+    resolveProductImageSrc('/img/shoprite/006aa25d4b55c627.webp'),
+    `${PRODUCT_IMAGES_BASE_URL}shoprite/006aa25d4b55c627.webp`
+  );
+  // Unmapped local shop path returns null even if a different shop context is passed
+  assert.equal(
+    resolveProductImageSrc('/img/dischem/091bd284bca12702.jpg', 'checkers'),
+    null
+  );
+  // External third-party CDN URLs are preserved
+  const pnpCdn = 'https://cdn-prd-02.pnp.co.za/sys-master/images/abc_400Wx400H';
+  assert.equal(resolveProductImageSrc(pnpCdn, 'pnp'), pnpCdn);
+  assert.equal(isHostedProductImageUrl(expectedCheckers), true);
+  assert.equal(isHostedProductImageUrl(pnpCdn), false);
+  assert.ok(PLACEHOLDER_IMAGE_URL.startsWith('data:image/svg+xml'));
+});

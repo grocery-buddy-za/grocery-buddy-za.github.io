@@ -7,15 +7,40 @@ import {
   makeBrandCacheKey,
   tokenizeHotlinkName,
 } from './imageMatching';
+import {createBoundedTtlSet} from './imageCache';
+import {
+  imgUrl,
+  isHostedProductImageUrl,
+  PLACEHOLDER_IMAGE_URL,
+  PRODUCT_IMAGES_BASE_URL,
+  resolveProductImageSrc,
+  SHOP_FOLDERS,
+  swapToPlaceholderImage,
+} from './imgUrl';
+
+export {
+  imgUrl,
+  isHostedProductImageUrl,
+  PLACEHOLDER_IMAGE_URL,
+  PRODUCT_IMAGES_BASE_URL,
+  resolveProductImageSrc,
+  SHOP_FOLDERS,
+  swapToPlaceholderImage,
+};
 
 const STORAGE_KEY = 'gbza_hotlink_cache_v5';
+const FAILED_URLS_STORAGE_KEY = 'gbza_failed_img_urls_v1';
 const DATA_SAVER_STORAGE_KEY = 'gb_za_data_saver_images_v1';
 const HIT_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
-const MISS_TTL_MS = 1000 * 60 * 15; // 15 minutes
-const MAX_CACHE_ENTRIES = 5000;
-const BATCH_DELAY_MS = 5;
-const BATCH_CHUNK_SIZE = 10;
-const MAX_CONCURRENT_STREAMS = 4;
+const MISS_TTL_MS = 1000 * 60 * 60 * 6; // 6 hours
+const FAILED_URL_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
+const MAX_MEMORY_CACHE_ENTRIES = 35000;
+const MAX_PERSISTED_CACHE_ENTRIES = 4000;
+const MAX_FAILED_URLS = 2000;
+const MANIFEST_WAIT_CAP_MS = 2500;
+const BATCH_DELAY_MS = 60;
+const BATCH_CHUNK_SIZE = 20;
+const MAX_CONCURRENT_STREAMS = 2;
 
 const PROXY_ALLOWLIST_HOSTS = new Set([
   'cdn-prd-02.pnp.co.za',
@@ -68,6 +93,7 @@ const PROXY_FIRST_HOSTS = new Set([
 interface CacheRecord {
   url: string | null;
   expiresAt: number;
+  fromManifest?: boolean;
 }
 
 interface QueuedLookup {
@@ -75,12 +101,20 @@ interface QueuedLookup {
   store: ShopKey;
   name: string;
   priority: boolean;
+  waiters: number;
   resolve: (url: string | null) => void;
 }
 
 const memoryCache = new Map<string, CacheRecord>();
 const brandCache = new Map<string, string>();
-const failedUrls = new Set<string>();
+const brandMissCache = createBoundedTtlSet({
+  maxEntries: 6000,
+  defaultTtlMs: MISS_TTL_MS,
+});
+const failedUrls = createBoundedTtlSet({
+  maxEntries: MAX_FAILED_URLS,
+  defaultTtlMs: FAILED_URL_TTL_MS,
+});
 const inflightRequests = new Map<string, Promise<string | null>>();
 const pendingQueue = new Map<string, QueuedLookup>();
 const manifestListeners = new Set<() => void>();
@@ -90,7 +124,9 @@ let cacheHydrated = false;
 let backendDisabled = false;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let saveFailedTimer: ReturnType<typeof setTimeout> | null = null;
 let manifestLoadPromise: Promise<void> | null = null;
+let manifestLoadSettled = false;
 let dataSaverState: boolean | null = null;
 
 function readInitialDataSaver(): boolean {
@@ -166,13 +202,15 @@ export function isValidImageUrl(url?: string | null): url is string {
   if (!url) return false;
   const trimmed = url.trim();
   if (!trimmed) return false;
-  return /^(https?:\/\/|\/)/i.test(trimmed);
+  if (/^(https?:\/\/|\/)/i.test(trimmed)) return true;
+  return /\.(?:webp|png|jpe?g|gif|avif|svg)(?:[?#].*)?$/i.test(trimmed);
 }
 
 export function isOwnHostedImageUrl(url?: string | null): boolean {
   if (!url) return false;
   const trimmed = url.trim();
   if (!trimmed) return false;
+  if (isHostedProductImageUrl(trimmed)) return true;
   if (trimmed.startsWith('/')) return true;
   try {
     const parsed = new URL(trimmed);
@@ -198,6 +236,7 @@ export function isOwnHostedImageUrl(url?: string | null): boolean {
 
 export function hasImageFailed(url?: string | null): boolean {
   if (!url) return false;
+  hydrateCache();
   return failedUrls.has(url.trim());
 }
 
@@ -213,7 +252,7 @@ export function getProxyImageUrl(url: string): string | null {
     const parsed = new URL(url);
     if (!PROXY_ALLOWLIST_HOSTS.has(parsed.hostname)) return null;
     const proxied = apiUrl(`/api/image-proxy?url=${encodeURIComponent(url)}`);
-    return failedUrls.has(proxied) ? null : proxied;
+    return hasImageFailed(proxied) ? null : proxied;
   } catch {
     return null;
   }
@@ -250,21 +289,40 @@ export function getPreferredImageSrc(
 function hydrateCache() {
   if (cacheHydrated || typeof window === 'undefined') return;
   cacheHydrated = true;
+  const now = Date.now();
+  try {
+    const rawFailed = window.localStorage.getItem(FAILED_URLS_STORAGE_KEY);
+    if (rawFailed) {
+      const parsedFailed = JSON.parse(rawFailed) as Record<string, unknown>;
+      failedUrls.hydrate(parsedFailed, now);
+    }
+  } catch {
+    // Ignore corrupt failed-URL cache
+  }
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
     const parsed = JSON.parse(raw) as Record<string, CacheRecord>;
-    const now = Date.now();
     for (const [k, rec] of Object.entries(parsed)) {
       if (rec && typeof rec.expiresAt === 'number' && rec.expiresAt > now) {
-        memoryCache.set(k, rec);
         const colonIdx = k.indexOf(':');
-        if (rec.url && colonIdx > -1) {
+        const storeKey = colonIdx > -1 ? k.slice(0, colonIdx) : undefined;
+        const normalizedUrl = rec.url
+          ? resolveProductImageSrc(rec.url, storeKey)
+          : null;
+        if (rec.url && !normalizedUrl) continue;
+        if (normalizedUrl && failedUrls.has(normalizedUrl, now)) continue;
+        memoryCache.set(k, {url: normalizedUrl, expiresAt: rec.expiresAt});
+        if (colonIdx > -1) {
           const itemName = k.slice(colonIdx + 1);
           if (!isPrivateStoreBrandName(itemName)) {
             const bk = makeBrandCacheKey(itemName);
-            if (bk && !brandCache.has(bk)) {
-              brandCache.set(bk, rec.url);
+            if (bk) {
+              if (normalizedUrl && !brandCache.has(bk)) {
+                brandCache.set(bk, normalizedUrl);
+              } else if (normalizedUrl === null && !brandCache.has(bk)) {
+                brandMissCache.add(bk, now, Math.max(1000, rec.expiresAt - now));
+              }
             }
           }
         }
@@ -275,26 +333,47 @@ function hydrateCache() {
   }
 }
 
+function scheduleSaveFailedUrls() {
+  if (typeof window === 'undefined' || saveFailedTimer) return;
+  saveFailedTimer = setTimeout(() => {
+    saveFailedTimer = null;
+    try {
+      window.localStorage.setItem(
+        FAILED_URLS_STORAGE_KEY,
+        JSON.stringify(failedUrls.serialize())
+      );
+    } catch {
+      // Ignore quota exceeded
+    }
+  }, 400);
+}
+
 function scheduleSaveCache() {
   if (typeof window === 'undefined' || saveTimer) return;
   saveTimer = setTimeout(() => {
     saveTimer = null;
     try {
       const now = Date.now();
-      const obj: Record<string, CacheRecord> = {};
-      const entries = Array.from(memoryCache.entries());
-      const start = Math.max(0, entries.length - MAX_CACHE_ENTRIES);
-      for (let i = start; i < entries.length; i++) {
-        const [k, rec] = entries[i];
-        if (rec.expiresAt > now) {
-          obj[k] = rec;
+      const dynamicEntries: Array<[string, CacheRecord]> = [];
+      for (const [k, rec] of memoryCache.entries()) {
+        if (!rec.fromManifest && rec.expiresAt > now) {
+          dynamicEntries.push([k, rec]);
         }
+      }
+      const start = Math.max(
+        0,
+        dynamicEntries.length - MAX_PERSISTED_CACHE_ENTRIES
+      );
+      const obj: Record<string, {url: string | null; expiresAt: number}> = {};
+      for (let i = start; i < dynamicEntries.length; i++) {
+        const [k, rec] = dynamicEntries[i];
+        obj[k] = {url: rec.url, expiresAt: rec.expiresAt};
       }
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
     } catch {
       // Ignore quota exceeded on localStorage
     }
-  }, 400);
+  }, 500);
 }
 
 function setCachedEntry(
@@ -304,18 +383,24 @@ function setCachedEntry(
   persist = true
 ) {
   hydrateCache();
-  if (memoryCache.size >= MAX_CACHE_ENTRIES) {
+  if (memoryCache.size >= MAX_MEMORY_CACHE_ENTRIES) {
     const oldest = memoryCache.keys().next().value;
     if (oldest) memoryCache.delete(oldest);
   }
+  const now = Date.now();
   memoryCache.set(key, {
     url,
-    expiresAt: Date.now() + (url ? HIT_TTL_MS : MISS_TTL_MS),
+    expiresAt: now + (url ? HIT_TTL_MS : MISS_TTL_MS),
   });
-  if (url && nameForBrand && !isPrivateStoreBrandName(nameForBrand)) {
+  if (nameForBrand && !isPrivateStoreBrandName(nameForBrand)) {
     const bk = makeBrandCacheKey(nameForBrand);
     if (bk) {
-      brandCache.set(bk, url);
+      if (url) {
+        brandCache.set(bk, url);
+        brandMissCache.delete(bk);
+      } else if (!brandCache.has(bk)) {
+        brandMissCache.add(bk, now);
+      }
     }
   }
   if (persist) {
@@ -329,7 +414,7 @@ function lookupCachedUrl(store: ShopKey, name: string): string | null {
   const now = Date.now();
   const exact = memoryCache.get(key);
   if (exact && exact.expiresAt > now) {
-    if (exact.url && !failedUrls.has(exact.url)) {
+    if (exact.url && !failedUrls.has(exact.url, now)) {
       return exact.url;
     }
     if (exact.url === null) {
@@ -340,7 +425,7 @@ function lookupCachedUrl(store: ShopKey, name: string): string | null {
     const bk = makeBrandCacheKey(name);
     if (bk) {
       const shared = brandCache.get(bk);
-      if (shared && !failedUrls.has(shared)) {
+      if (shared && !failedUrls.has(shared, now)) {
         return shared;
       }
     }
@@ -354,7 +439,7 @@ function hasFreshCacheEntry(store: ShopKey, name: string): boolean {
   const now = Date.now();
   const exact = memoryCache.get(key);
   if (exact && exact.expiresAt > now) {
-    if (!exact.url || !failedUrls.has(exact.url)) {
+    if (!exact.url || !failedUrls.has(exact.url, now)) {
       return true;
     }
   }
@@ -362,7 +447,10 @@ function hasFreshCacheEntry(store: ShopKey, name: string): boolean {
     const bk = makeBrandCacheKey(name);
     if (bk) {
       const shared = brandCache.get(bk);
-      if (shared && !failedUrls.has(shared)) {
+      if (shared && !failedUrls.has(shared, now)) {
+        return true;
+      }
+      if (brandMissCache.has(bk, now)) {
         return true;
       }
     }
@@ -387,17 +475,26 @@ export function preloadProductImagesManifest(): Promise<void> {
       const expiresAt = now + HIT_TTL_MS;
       if (data.brand) {
         for (const [bk, url] of Object.entries(data.brand)) {
-          if (isValidImageUrl(url) && !failedUrls.has(url)) {
-            brandCache.set(bk, url);
+          const normalized = resolveProductImageSrc(url);
+          if (normalized && !failedUrls.has(normalized, now)) {
+            brandCache.set(bk, normalized);
+            brandMissCache.delete(bk);
           }
         }
       }
       if (data.exact) {
         for (const [k, url] of Object.entries(data.exact)) {
-          if (isValidImageUrl(url) && !failedUrls.has(url)) {
+          const colonIdx = k.indexOf(':');
+          const storeKey = colonIdx > -1 ? k.slice(0, colonIdx) : undefined;
+          const normalized = resolveProductImageSrc(url, storeKey);
+          if (normalized && !failedUrls.has(normalized, now)) {
             const existing = memoryCache.get(k);
             if (!existing || !existing.url || existing.expiresAt <= now) {
-              memoryCache.set(k, {url, expiresAt});
+              memoryCache.set(k, {
+                url: normalized,
+                expiresAt,
+                fromManifest: true,
+              });
             }
           }
         }
@@ -407,6 +504,8 @@ export function preloadProductImagesManifest(): Promise<void> {
       }
     } catch {
       // Optional warm manifest may not exist in dev/offline edge cases
+    } finally {
+      manifestLoadSettled = true;
     }
   })();
 
@@ -414,7 +513,11 @@ export function preloadProductImagesManifest(): Promise<void> {
 }
 
 export function markHotlinkFailed(url: string, cacheKey?: string) {
-  failedUrls.add(url);
+  const trimmed = url.trim();
+  if (!trimmed) return;
+  hydrateCache();
+  failedUrls.add(trimmed);
+  scheduleSaveFailedUrls();
   if (cacheKey) {
     setCachedEntry(cacheKey, null);
   }
@@ -569,11 +672,12 @@ async function resolveChunkViaJsonFallback(chunk: QueuedLookup[]) {
 
     const resolvedMap = response?.images || {};
     for (const item of chunk) {
-      const candidate = resolvedMap[item.key] ?? null;
+      const candidate = resolveProductImageSrc(
+        resolvedMap[item.key] ?? null,
+        item.store
+      );
       const safeUrl =
-        isValidImageUrl(candidate) && !failedUrls.has(candidate)
-          ? candidate
-          : null;
+        candidate && !failedUrls.has(candidate) ? candidate : null;
       setCachedEntry(item.key, safeUrl, item.name);
       item.resolve(safeUrl);
     }
@@ -636,10 +740,9 @@ async function processStreamChunk(chunk: QueuedLookup[]) {
         const item = itemByKey.get(parsed.key);
         if (!item || !unresolvedKeys.has(parsed.key)) return;
         unresolvedKeys.delete(parsed.key);
+        const candidate = resolveProductImageSrc(parsed.url, item.store);
         const safeUrl =
-          isValidImageUrl(parsed.url) && !failedUrls.has(parsed.url)
-            ? parsed.url
-            : null;
+          candidate && !failedUrls.has(candidate) ? candidate : null;
         setCachedEntry(item.key, safeUrl, item.name);
         item.resolve(safeUrl);
       } catch {
@@ -684,14 +787,61 @@ async function processStreamChunk(chunk: QueuedLookup[]) {
   }
 }
 
+async function waitBrieflyForManifest() {
+  if (manifestLoadSettled) return;
+  const promise = manifestLoadPromise ?? preloadProductImagesManifest();
+  await Promise.race([
+    promise,
+    new Promise<void>((resolve) => setTimeout(resolve, MANIFEST_WAIT_CAP_MS)),
+  ]);
+}
+
 async function flushQueue() {
   flushTimer = null;
   if (pendingQueue.size === 0) return;
 
-  const entries = Array.from(pendingQueue.values()).sort((a, b) =>
+  // Wait briefly for the warm product-images.json manifest so initial page load
+  // never fires duplicate API scrapes for products we already have locally cached.
+  await waitBrieflyForManifest();
+  if (pendingQueue.size === 0) return;
+
+  const rawEntries = Array.from(pendingQueue.values()).sort((a, b) =>
     a.priority === b.priority ? 0 : a.priority ? -1 : 1
   );
   pendingQueue.clear();
+
+  // Re-check cache after manifest load and dedupe identical national-brand lookups in this batch.
+  const entries: QueuedLookup[] = [];
+  const brandPeers = new Map<string, QueuedLookup[]>();
+  for (const entry of rawEntries) {
+    if (hasFreshCacheEntry(entry.store, entry.name)) {
+      entry.resolve(lookupCachedUrl(entry.store, entry.name));
+      continue;
+    }
+    if (!isPrivateStoreBrandName(entry.name)) {
+      const bk = makeBrandCacheKey(entry.name);
+      if (bk) {
+        const existingPeers = brandPeers.get(bk);
+        if (existingPeers) {
+          existingPeers.push(entry);
+          continue;
+        }
+        const peers: QueuedLookup[] = [];
+        brandPeers.set(bk, peers);
+        const origResolve = entry.resolve;
+        entry.resolve = (url) => {
+          origResolve(url);
+          for (const peer of peers) {
+            setCachedEntry(peer.key, url, peer.name, false);
+            peer.resolve(url);
+          }
+        };
+      }
+    }
+    entries.push(entry);
+  }
+
+  if (entries.length === 0) return;
 
   if (backendDisabled) {
     await resolveEntriesViaStaticFallback(entries);
@@ -717,6 +867,18 @@ async function flushQueue() {
   );
 }
 
+function cancelPendingProductImage(store: ShopKey, name: string): void {
+  const key = makeImageCacheKey(store, name);
+  const queued = pendingQueue.get(key);
+  if (!queued || queued.priority) return;
+  queued.waiters -= 1;
+  if (queued.waiters <= 0) {
+    pendingQueue.delete(key);
+    inflightRequests.delete(key);
+    queued.resolve(null);
+  }
+}
+
 export function resolveProductImage(
   store: ShopKey,
   name: string,
@@ -729,9 +891,10 @@ export function resolveProductImage(
   const key = makeImageCacheKey(store, name);
   const inflight = inflightRequests.get(key);
   if (inflight) {
-    if (priority) {
-      const queued = pendingQueue.get(key);
-      if (queued) queued.priority = true;
+    const queued = pendingQueue.get(key);
+    if (queued) {
+      queued.waiters += 1;
+      if (priority) queued.priority = true;
     }
     return inflight;
   }
@@ -742,6 +905,7 @@ export function resolveProductImage(
       store,
       name,
       priority,
+      waiters: 1,
       resolve: (url) => {
         inflightRequests.delete(key);
         resolve(url);
@@ -771,9 +935,9 @@ export function prefetchProductImages(
   if (typeof window === 'undefined' || getDataSaverImages()) return;
   for (const item of items) {
     if (
-      isValidImageUrl(item.image_web) ||
-      isValidImageUrl(item.image_url) ||
-      isValidImageUrl(item.image)
+      resolveProductImageSrc(item.image_web, item.store) ||
+      resolveProductImageSrc(item.image_url, item.store) ||
+      resolveProductImageSrc(item.image, item.store)
     ) {
       continue;
     }
@@ -793,9 +957,10 @@ export function useProductImage(
   imageUrl: string | null;
   cacheKey?: string;
 } {
+  const resolvedExplicit = resolveProductImageSrc(explicitImage, store);
   const validExplicit =
-    isValidImageUrl(explicitImage) && !failedUrls.has(explicitImage.trim())
-      ? explicitImage.trim()
+    resolvedExplicit && !hasImageFailed(resolvedExplicit)
+      ? resolvedExplicit
       : null;
 
   const effectiveStore: ShopKey | undefined =
@@ -813,10 +978,11 @@ export function useProductImage(
       return lookupCachedUrl(effectiveStore, name);
     }
     if (!store && name.trim() && !isPrivateStoreBrandName(name)) {
+      hydrateCache();
       const bk = makeBrandCacheKey(name);
       if (bk) {
         const shared = brandCache.get(bk);
-        if (shared && !failedUrls.has(shared)) return shared;
+        if (shared && !hasImageFailed(shared)) return shared;
       }
     }
     return null;
@@ -864,6 +1030,7 @@ export function useProductImage(
 
     return () => {
       cancelled = true;
+      cancelPendingProductImage(effectiveStore, name);
     };
   }, [name, store, effectiveStore, validExplicit, skipLookup, priority, manifestTick]);
 
