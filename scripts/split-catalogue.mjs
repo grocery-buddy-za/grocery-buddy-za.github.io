@@ -257,6 +257,9 @@ async function main() {
         ...(imageUrl ? {image_url: imageUrl} : {}),
         ...(regularPrice ? {regularPrice} : {}),
         ...(hasSingleItemNote ? {comboNote} : {}),
+        ...(typeof item.validUntil === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.validUntil.trim())
+          ? {validUntil: item.validUntil.trim()}
+          : {}),
         ...(multiBuy
           ? {
               multiBuy: {

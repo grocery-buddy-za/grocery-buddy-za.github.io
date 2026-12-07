@@ -32,3 +32,9 @@ Open `http://localhost:3000`.
 
 - **GitHub Pages (Static Frontend):** Pushes to `main` run `.github/workflows/deploy.yml`, building `./dist` with offline Pantry-first meal planning, barcode lookup, GitHub Issue feedback reporting, and cross-phone portable sync links.
 - **Cloud Run / Node Full-Stack (Recommended):** Set `GEMINI_API_KEY` and deploy using `Dockerfile` (`npm run build && npm start`) to enable Gemini AI meal generation (`/api/meal-plan`), cross-device Google account sync (`/api/account/state`), shared family codes (`/api/family-lists`), and server feedback logging (`/api/feedback`). Optional: set `VITE_API_BASE` during static builds to point GitHub Pages at your Cloud Run backend URL.
+
+## Store Flyers & Promo Dates Convention
+
+- **Multi-Flyer Rotation:** Whenever a retailer runs multiple active promotional leaflets simultaneously — especially **Shoprite** (e.g. *Christmas Favourites*, *Clover Dairy Cheese Savings*, *Cash & Carry Stokvel / Mid-Month / Weekend Rush*, and *LiquorShop Festive Savings*) — keep **all** distinct active flyers in `/api/store-catalogues` (`flyers[]`) and in the offline fallback `CATALOGUES` list so the store's flyer card automatically rotates through them (with pause-on-hover and manual previous/next/dot controls).
+- **Extended Promo Dates:** On every catalogue sync, verify active and extended store flyer dates across all supported retailers (`checkers`, `pnp`, `shoprite`, `woolworths`, `makro`, `dischem`, `clicks`) and update each store's `validFrom` / `validUntil` in `public/catalogue.json` (plus per-item `validUntil` where provided) before running `npm run split-catalogue`.
+

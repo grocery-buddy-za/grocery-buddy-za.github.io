@@ -30,11 +30,13 @@ import {
 import {t} from '../lib/i18n';
 import {writeLastViewedCategory} from '../lib/tillSlipCache';
 import {
-  getProxyImageUrl,
-  isImageBackendUnavailable,
   prefetchProductImages,
   useDataSaverImages,
 } from '../lib/productImages';
+import {
+  isFlyerSlideActive,
+  type StoreFlyerSlide,
+} from '../lib/storeFlyers';
 import {
   ALL_LOYALTY_CARDS,
   CATEGORY_AISLE_MAP,
@@ -56,9 +58,9 @@ import type {
   WatchedItem,
 } from '../types/grocery';
 import {ItemTile} from './ItemTile';
-import {LazyImage} from './LazyImage';
 import {ShopLogo} from './ShopLogo';
 import {SpecialsGridSkeleton} from './ViewSkeleton';
+import {StoreFlyerCard} from './StoreFlyerCard';
 
 export interface StoreCatalogueCard {
   storeKey?: ShopKey;
@@ -70,38 +72,118 @@ export interface StoreCatalogueCard {
   image?: string;
   expiresOn?: string; // Inclusive YYYY-MM-DD in Africa/Johannesburg
   limitedBadge?: string;
+  flyers?: StoreFlyerSlide[];
 }
 
+/**
+ * Store Flyers Convention (saved preference):
+ * Keep all distinct active flyers per store (especially Shoprite's concurrent
+ * Christmas, Clover Dairy, Cash & Carry Stokvel/Mid-Month, and LiquorShop
+ * leaflets) in `flyers[]` so each store card rotates through them offline and
+ * on static hosting whenever `/api/store-catalogues` is unavailable.
+ */
 export const CATALOGUES: StoreCatalogueCard[] = [
   {
     storeKey: 'pnp',
     store: 'Pick n Pay',
-    title: 'Pick n Pay Weekly Specials',
-    validLabel: '30 Nov – 6 Dec 2026',
+    title: 'Weekly Specials',
+    validLabel: '7 – 13 Dec 2026',
     url: 'https://www.pnp.co.za',
     color: '#003876',
     image: '/catalogue-pnp.jpg',
-    expiresOn: '2026-12-06',
+    expiresOn: '2026-12-27',
+    flyers: [
+      {
+        title: 'Weekly Specials',
+        validLabel: '7 – 13 Dec 2026',
+        image: '/catalogue-pnp.jpg',
+        expiresOn: '2026-12-13',
+      },
+      {
+        title: 'Festive Specials',
+        validLabel: '30 Nov – 13 Dec 2026',
+        image: '/catalogue-pnp-festive.jpg',
+        expiresOn: '2026-12-13',
+      },
+      {
+        title: 'Festive & Gifting Specials',
+        validLabel: '23 Nov – 24 Dec 2026',
+        image: '/catalogue-pnp-gifting.jpg',
+        expiresOn: '2026-12-24',
+      },
+    ],
   },
   {
     storeKey: 'shoprite',
     store: 'Shoprite',
-    title: 'Christmas Guaranteed With Our Low Prices',
-    validLabel: '23 Nov – 6 Dec 2026',
+    title: 'Christmas Favourites',
+    validLabel: '30 Nov – 27 Dec 2026',
     url: 'https://www.shoprite.co.za',
     color: '#D9261C',
     image: '/catalogue-shoprite.webp',
-    expiresOn: '2026-12-06',
+    expiresOn: '2026-12-27',
+    flyers: [
+      {
+        title: 'Christmas Favourites',
+        validLabel: '30 Nov – 27 Dec 2026',
+        image: '/catalogue-shoprite.webp',
+        expiresOn: '2026-12-27',
+      },
+      {
+        title: 'Stokvel Promotion',
+        validLabel: '30 Nov – 20 Dec 2026',
+        image: '/catalogue-shoprite-stokvel.webp',
+        expiresOn: '2026-12-20',
+      },
+      {
+        title: 'LiquorShop Festive Savings',
+        validLabel: '23 Nov – 13 Dec 2026',
+        image: '/catalogue-shoprite-liquor.jpg',
+        expiresOn: '2026-12-13',
+      },
+      {
+        title: 'Wholesale LiquorShop Savings',
+        validLabel: '23 Nov – 13 Dec 2026',
+        image: '/catalogue-shoprite-liquor-wholesale.jpg',
+        expiresOn: '2026-12-13',
+      },
+      {
+        title: 'Cash & Carry Weekend Rush Gauteng',
+        validLabel: '3 – 7 Dec 2026',
+        image: '/catalogue-shoprite-weekend.jpg',
+        expiresOn: '2026-12-07',
+      },
+    ],
   },
   {
     storeKey: 'checkers',
     store: 'Checkers',
-    title: 'Month End Promotion',
-    validLabel: '23 Nov – 6 Dec 2026',
+    title: 'Festive Entertaining, But Better',
+    validLabel: '30 Nov – 27 Dec 2026',
     url: 'https://www.checkers.co.za',
     color: '#007B7F',
     image: '/catalogue-checkers.webp',
-    expiresOn: '2026-12-06',
+    expiresOn: '2026-12-27',
+    flyers: [
+      {
+        title: 'Festive Entertaining, But Better',
+        validLabel: '30 Nov – 27 Dec 2026',
+        image: '/catalogue-checkers.webp',
+        expiresOn: '2026-12-27',
+      },
+      {
+        title: 'November Month-End Promotion',
+        validLabel: '23 Nov – 8 Dec 2026',
+        image: '/catalogue-checkers-monthend.jpg',
+        expiresOn: '2026-12-08',
+      },
+      {
+        title: 'Hyper: Gifting, But Better',
+        validLabel: '30 Nov – 27 Dec 2026',
+        image: '/catalogue-checkers-hyper.webp',
+        expiresOn: '2026-12-27',
+      },
+    ],
   },
   {
     storeKey: 'woolworths',
@@ -121,7 +203,27 @@ export const CATALOGUES: StoreCatalogueCard[] = [
     url: 'https://www.makro.co.za',
     color: '#004B93',
     image: '/catalogue-makro.jpg',
-    expiresOn: '2026-12-15',
+    expiresOn: '2026-12-31',
+    flyers: [
+      {
+        title: 'From Start to Festive',
+        validLabel: '1 – 15 Dec 2026',
+        image: '/catalogue-makro.jpg',
+        expiresOn: '2026-12-15',
+      },
+      {
+        title: 'From first guest to final toast',
+        validLabel: '1 – 15 Dec 2026',
+        image: '/catalogue-makro-liquor.jpg',
+        expiresOn: '2026-12-15',
+      },
+      {
+        title: 'Festive Year-End Specials',
+        validLabel: '27 Nov – 31 Dec 2026',
+        image: '/catalogue-makro-yearend.jpg',
+        expiresOn: '2026-12-31',
+      },
+    ],
   },
   {
     storeKey: 'dischem',
@@ -131,7 +233,21 @@ export const CATALOGUES: StoreCatalogueCard[] = [
     url: 'https://www.dischem.co.za',
     color: '#007A33',
     image: '/catalogue-dischem.jpg',
-    expiresOn: '2026-12-13',
+    expiresOn: '2026-12-24',
+    flyers: [
+      {
+        title: 'Save More',
+        validLabel: '17 Nov – 13 Dec 2026',
+        image: '/catalogue-dischem.jpg',
+        expiresOn: '2026-12-13',
+      },
+      {
+        title: 'Better Gifting Collection',
+        validLabel: '18 Nov – 24 Dec 2026',
+        image: '/catalogue-dischem-gifting.jpg',
+        expiresOn: '2026-12-24',
+      },
+    ],
   },
   {
     storeKey: 'clicks',
@@ -142,6 +258,14 @@ export const CATALOGUES: StoreCatalogueCard[] = [
     color: '#11468F',
     image: '/catalogue-clicks.jpg',
     expiresOn: '2026-12-24',
+    flyers: [
+      {
+        title: 'Gift Guide',
+        validLabel: '27 Oct – 24 Dec 2026',
+        image: '/catalogue-clicks.jpg',
+        expiresOn: '2026-12-24',
+      },
+    ],
   },
 ];
 
@@ -456,7 +580,6 @@ export function SpecialsView({
     Partial<Record<ShopKey, StoreCatalogueCard>>
   >({});
   const [failedCoverUrls, setFailedCoverUrls] = useState<Record<string, true>>({});
-  const [proxiedCoverUrls, setProxiedCoverUrls] = useState<Record<string, string>>({});
   const [seasonalCycleTick, setSeasonalCycleTick] = useState(0);
   const [seasonalPaused, setSeasonalPaused] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
@@ -542,12 +665,35 @@ export function SpecialsView({
         const next: Partial<Record<ShopKey, StoreCatalogueCard>> = {};
         for (const item of res.catalogues) {
           if (
-            item.storeKey &&
-            ['pnp', 'shoprite', 'checkers', 'woolworths', 'makro', 'dischem', 'clicks'].includes(item.storeKey) &&
-            typeof item.image === 'string' &&
-            /^https:\/\/[^/\s]+/i.test(item.image)
+            !item.storeKey ||
+            ![
+              'pnp',
+              'shoprite',
+              'checkers',
+              'woolworths',
+              'makro',
+              'dischem',
+              'clicks',
+            ].includes(item.storeKey)
           ) {
-            next[item.storeKey] = item;
+            continue;
+          }
+          const validFlyers = Array.isArray(item.flyers)
+            ? item.flyers.filter(
+                (f) =>
+                  f &&
+                  typeof f.image === 'string' &&
+                  /^https:\/\/[^/\s]+/i.test(f.image)
+              )
+            : [];
+          const hasPrimaryImg =
+            typeof item.image === 'string' &&
+            /^https:\/\/[^/\s]+/i.test(item.image);
+          if (validFlyers.length > 0 || hasPrimaryImg) {
+            next[item.storeKey] = {
+              ...item,
+              ...(validFlyers.length > 0 ? {flyers: validFlyers} : {}),
+            };
           }
         }
         if (Object.keys(next).length > 0) {
@@ -562,45 +708,74 @@ export function SpecialsView({
     };
   }, []);
 
-  const mergedCatalogues = useMemo(
-    () =>
-      CATALOGUES.map((baseCat) => {
-        const liveCat = baseCat.storeKey
-          ? liveByStore[baseCat.storeKey]
-          : undefined;
-        const shopMeta = baseCat.storeKey
-          ? catalogueMeta?.shops[baseCat.storeKey]
-          : undefined;
-        const freshLabel = shopMeta?.validUntil
-          ? getShopFreshness(shopMeta).label
-          : baseCat.validLabel;
-        const expiresOn = shopMeta?.validUntil || liveCat?.expiresOn || baseCat.expiresOn;
+  const mergedCatalogues = useMemo(() => {
+    const {isoDate: todayIso} = getJohannesburgTimeParts(now);
+    return CATALOGUES.map((baseCat) => {
+      const liveCat = baseCat.storeKey
+        ? liveByStore[baseCat.storeKey]
+        : undefined;
+      const shopMeta = baseCat.storeKey
+        ? catalogueMeta?.shops[baseCat.storeKey]
+        : undefined;
+      const freshness = shopMeta?.validUntil
+        ? getShopFreshness(shopMeta)
+        : null;
+      const freshLabel = freshness ? freshness.label : baseCat.validLabel;
+      const expiresOn =
+        shopMeta?.validUntil || liveCat?.expiresOn || baseCat.expiresOn;
 
-        if (
-          liveCat?.image &&
-          !failedCoverUrls[liveCat.image] &&
-          isCatalogueCoverActive({...liveCat, expiresOn}, now)
-        ) {
-          const resolvedSrc = proxiedCoverUrls[liveCat.image] || liveCat.image;
-          return {
-            ...baseCat,
-            ...liveCat,
-            expiresOn,
-            validLabel: shopMeta?.validUntil ? freshLabel : liveCat.validLabel,
-            image: resolvedSrc,
-            store: baseCat.store,
-            url: baseCat.url,
-            color: baseCat.color,
-          };
-        }
-        return {
-          ...baseCat,
-          expiresOn,
-          validLabel: freshLabel,
-        };
-      }),
-    [liveByStore, failedCoverUrls, proxiedCoverUrls, now, catalogueMeta]
-  );
+      const rawLiveSlides: StoreFlyerSlide[] = liveCat
+        ? liveCat.flyers && liveCat.flyers.length > 0
+          ? liveCat.flyers
+          : liveCat.image
+            ? [
+                {
+                  title: liveCat.title,
+                  validLabel: liveCat.validLabel,
+                  image: liveCat.image,
+                  expiresOn: liveCat.expiresOn,
+                },
+              ]
+            : []
+        : [];
+
+      const activeLiveSlides = rawLiveSlides.filter(
+        (s) => !failedCoverUrls[s.image] && isFlyerSlideActive(s, todayIso)
+      );
+
+      const rawBaseSlides: StoreFlyerSlide[] =
+        baseCat.flyers && baseCat.flyers.length > 0
+          ? baseCat.flyers
+          : baseCat.image
+            ? [
+                {
+                  title: baseCat.title,
+                  validLabel: baseCat.validLabel,
+                  image: baseCat.image,
+                  expiresOn: baseCat.expiresOn,
+                },
+              ]
+            : [];
+
+      const activeBaseSlides = rawBaseSlides.filter(
+        (s) => !failedCoverUrls[s.image] && isFlyerSlideActive(s, todayIso)
+      );
+
+      const slides =
+        activeLiveSlides.length > 0 ? activeLiveSlides : activeBaseSlides;
+      const primary = slides[0];
+
+      return {
+        ...baseCat,
+        title: primary?.title || baseCat.title,
+        validLabel: primary?.validLabel || freshLabel,
+        image: primary?.image,
+        expiresOn,
+        slides,
+        shopEndedLabel: freshness?.ended ? freshness.label : undefined,
+      };
+    });
+  }, [liveByStore, failedCoverUrls, now, catalogueMeta]);
 
   const activeSeasonalRows = useMemo(() => getActiveRows(now), [now]);
   const seasonalOffersMap = useMemo(() => {
@@ -655,14 +830,8 @@ export function SpecialsView({
     return () => window.clearInterval(id);
   }, [seasonalPaused]);
   const hasAnyActiveCatalogueImage = useMemo(
-    () =>
-      mergedCatalogues.some(
-        (cat) =>
-          isCatalogueCoverActive(cat, now) &&
-          Boolean(cat.image) &&
-          !failedCoverUrls[cat.image!]
-      ),
-    [mergedCatalogues, now, failedCoverUrls]
+    () => mergedCatalogues.some((cat) => cat.slides.length > 0),
+    [mergedCatalogues]
   );
 
   const watchedQueries = useMemo(
@@ -1336,88 +1505,26 @@ export function SpecialsView({
           </span>
         </div>
         <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 scrollbar-none pb-1">
-          {mergedCatalogues.map((cat) => {
-            const showCover =
-              isCatalogueCoverActive(cat, now) &&
-              Boolean(cat.image) &&
-              !failedCoverUrls[cat.image!];
-            return (
-              <a
-                key={cat.store}
-                href={cat.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group snap-start shrink-0 w-[47%] min-w-[160px] sm:w-[205px] lg:w-[220px] rounded-2xl bg-white dark:bg-zinc-900 overflow-hidden shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none transition-transform hover:-translate-y-0.5 flex flex-col justify-between"
-              >
-                {showCover && cat.image && (
-                  <LazyImage
-                    src={cat.image}
-                    alt={`${cat.store} ${cat.title} flyer`}
-                    priority
-                    containerClassName="h-40 sm:h-44 w-full bg-white p-1.5"
-                    className="h-full w-full object-contain rounded-lg transition-transform duration-200 group-hover:scale-[1.02]"
-                    onError={() => {
-                      const currentUrl = cat.image;
-                      if (!currentUrl) return;
-                      const liveUrl = cat.storeKey
-                        ? liveByStore[cat.storeKey]?.image
-                        : undefined;
-                      if (
-                        liveUrl &&
-                        currentUrl === liveUrl &&
-                        !isImageBackendUnavailable() &&
-                        !proxiedCoverUrls[liveUrl]
-                      ) {
-                        const proxyUrl = getProxyImageUrl(liveUrl);
-                        if (proxyUrl) {
-                          setProxiedCoverUrls((prev) => ({
-                            ...prev,
-                            [liveUrl]: proxyUrl,
-                          }));
-                          return;
-                        }
-                      }
-                      if (liveUrl && (currentUrl === liveUrl || currentUrl === proxiedCoverUrls[liveUrl])) {
-                        setFailedCoverUrls((prev) =>
-                          prev[liveUrl] ? prev : {...prev, [liveUrl]: true}
-                        );
-                        return;
-                      }
-                      setFailedCoverUrls((prev) =>
-                        prev[currentUrl] ? prev : {...prev, [currentUrl]: true}
-                      );
-                    }}
-                  />
-                )}
-                <div className="p-2.5 sm:p-3 space-y-2">
-                  <div className="flex items-start gap-2 min-w-0">
-                    <span
-                      aria-hidden="true"
-                      className="mt-0.5 h-7 w-1 shrink-0 rounded-full"
-                      style={{backgroundColor: cat.color}}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
-                        {cat.store}
-                      </p>
-                      <p className="text-[11px] text-zinc-600 dark:text-zinc-400 truncate">
-                        {showCover ? cat.validLabel : cat.title}
-                      </p>
-                      {cat.limitedBadge && (
-                        <p className="mt-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400 truncate">
-                          {cat.limitedBadge}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex min-h-[36px] items-center justify-center gap-1 rounded-xl bg-orange-600 px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold text-white group-hover:bg-orange-700 transition-colors whitespace-nowrap">
-                    <span>Browse website</span>
-                    <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  </div>
-                </div>
-              </a>
-            );
-          })}
+          {mergedCatalogues.map((cat, idx) => (
+            <StoreFlyerCard
+              key={cat.store}
+              store={cat.store}
+              color={cat.color}
+              url={cat.url}
+              fallbackTitle={cat.title}
+              fallbackValidLabel={cat.validLabel}
+              slides={cat.slides}
+              limitedBadge={cat.limitedBadge}
+              shopEndedLabel={cat.shopEndedLabel}
+              cardIndex={idx}
+              failedCoverUrls={failedCoverUrls}
+              onMarkUrlFailed={(rawUrl) => {
+                setFailedCoverUrls((prev) =>
+                  prev[rawUrl] ? prev : {...prev, [rawUrl]: true}
+                );
+              }}
+            />
+          ))}
         </div>
       </section>
 

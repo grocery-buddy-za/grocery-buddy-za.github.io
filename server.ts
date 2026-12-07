@@ -18,13 +18,19 @@ import {
   type LocalIndexLookup,
 } from './src/lib/imageIndexes';
 import {sanitizeGeneratedCaptions} from './src/lib/contentPost';
+import {
+  dedupeAndOrderFlyerSlides,
+  type ScoredFlyerSlide,
+  type StoreFlyerSlide,
+} from './src/lib/storeFlyers';
 
 dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT =
+  process.env.NODE_ENV === 'production' ? Number(process.env.PORT) || 3000 : 3000;
 // Models are tried in order. Override with GEMINI_MODELS="modelA,modelB,modelC".
 const MODEL_NAMES = (
   process.env.GEMINI_MODELS ||
@@ -1339,6 +1345,7 @@ interface LiveStoreCatalogue {
   color: string;
   image?: string;
   expiresOn?: string;
+  flyers?: StoreFlyerSlide[];
   source: 'live';
 }
 
@@ -1422,7 +1429,10 @@ function parseCatalogueDateRange(
   rawText: string,
   refYear: number
 ): {validLabel: string; expiresOn?: string} {
-  const clean = decodeHtmlEntities(rawText).replace(/^valid\s+(?:from\s+)?/i, '').trim();
+  const clean = decodeHtmlEntities(rawText)
+    .replace(/^valid\s+(?:from\s+)?/i, '')
+    .replace(/\s*[.,;:]+\s*$/g, '')
+    .trim();
 
   const slashRange = clean.match(
     /(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\s*[-–to]+\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/i
@@ -1481,9 +1491,107 @@ function parseCatalogueDateRange(
   return {validLabel, expiresOn};
 }
 
-async function fetchLivePnpCatalogue(
+const STORE_CATALOGUE_META: Record<
+  HotlinkStore,
+  {
+    slug: string;
+    store: string;
+    url: string;
+    color: string;
+    defaultTitle: string;
+    defaultValidLabel: string;
+    stripPrefix: RegExp;
+    kimbinoAltRe: RegExp;
+  }
+> = {
+  pnp: {
+    slug: 'pick-n-pay',
+    store: 'Pick n Pay',
+    url: 'https://www.pnp.co.za',
+    color: '#003876',
+    defaultTitle: 'Pick n Pay Weekly Specials',
+    defaultValidLabel: 'Weekly specials',
+    stripPrefix: /^Pick\s*n\s*Pay\s+catalogue\s*[-–:]?\s*/i,
+    kimbinoAltRe: /Pick\s*n\s*Pay/i,
+  },
+  shoprite: {
+    slug: 'shoprite',
+    store: 'Shoprite',
+    url: 'https://www.shoprite.co.za',
+    color: '#D9261C',
+    defaultTitle: 'Shoprite Specials',
+    defaultValidLabel: 'Weekly specials',
+    stripPrefix: /^Shoprite\s+catalogue\s*[-–:]?\s*/i,
+    kimbinoAltRe: /Shoprite/i,
+  },
+  checkers: {
+    slug: 'checkers',
+    store: 'Checkers',
+    url: 'https://www.checkers.co.za',
+    color: '#007B7F',
+    defaultTitle: 'Checkers Specials',
+    defaultValidLabel: 'Weekly specials',
+    stripPrefix: /^Checkers\s+catalogue\s*[-–:]?\s*/i,
+    kimbinoAltRe: /Checkers/i,
+  },
+  woolworths: {
+    slug: 'woolworths',
+    store: 'Woolworths',
+    url: 'https://www.woolworths.co.za/content/look/wconnect-store-catalogue/_/A-cmp216143',
+    color: '#18181B',
+    defaultTitle: 'Daily Difference',
+    defaultValidLabel: 'Weekly specials',
+    stripPrefix: /^Woolworths\s+catalogue\s*[-–:]?\s*/i,
+    kimbinoAltRe: /Woolworths/i,
+  },
+  makro: {
+    slug: 'makro',
+    store: 'Makro',
+    url: 'https://www.makro.co.za',
+    color: '#004B93',
+    defaultTitle: 'Makro Specials',
+    defaultValidLabel: 'Specials catalogue',
+    stripPrefix: /^Makro\s+catalogue\s*[-–:]?\s*/i,
+    kimbinoAltRe: /Makro/i,
+  },
+  dischem: {
+    slug: 'dis-chem',
+    store: 'Dis-Chem',
+    url: 'https://www.dischem.co.za',
+    color: '#007A33',
+    defaultTitle: 'Dis-Chem Specials',
+    defaultValidLabel: 'Specials catalogue',
+    stripPrefix: /^Dis-?Chem\s+catalogue\s*[-–:]?\s*/i,
+    kimbinoAltRe: /Dis-?Chem/i,
+  },
+  clicks: {
+    slug: 'clicks',
+    store: 'Clicks',
+    url: 'https://clicks.co.za',
+    color: '#11468F',
+    defaultTitle: 'Clicks Specials',
+    defaultValidLabel: 'Specials catalogue',
+    stripPrefix: /^Clicks\s+catalogue\s*[-–:]?\s*/i,
+    kimbinoAltRe: /Clicks/i,
+  },
+};
+
+const STORE_CATALOGUE_ORDER: HotlinkStore[] = [
+  'pnp',
+  'shoprite',
+  'checkers',
+  'woolworths',
+  'makro',
+  'dischem',
+  'clicks',
+];
+
+const FLYER_BROWSER_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36';
+
+async function fetchLivePnpSlides(
   todayInfo: {year: number; isoDate: string}
-): Promise<LiveStoreCatalogue | null> {
+): Promise<ScoredFlyerSlide[]> {
   try {
     const res = await fetch(
       'https://www.pnp.co.za/pnphybris/v2/pnp-spa/cms/pages?pageType=ContentPage&pageLabelOrId=/catalogues&fields=FULL',
@@ -1492,7 +1600,7 @@ async function fetchLivePnpCatalogue(
         signal: AbortSignal.timeout(6000),
       }
     );
-    if (!res.ok) return null;
+    if (!res.ok) return [];
     const json = (await res.json()) as {
       contentSlots?: {
         contentSlot?: Array<{
@@ -1512,7 +1620,7 @@ async function fetchLivePnpCatalogue(
         (s) => s.components?.component || []
       ) || [];
 
-    const candidates: Array<LiveStoreCatalogue & {score: number}> = [];
+    const candidates: ScoredFlyerSlide[] = [];
     for (const comp of components) {
       if (
         comp.typeCode !== 'BannerComponent' ||
@@ -1530,7 +1638,9 @@ async function fetchLivePnpCatalogue(
       const html = comp.content || '';
       const rawTitle = decodeHtmlEntities(
         html.match(/<h2[^>]*>(.*?)<\/h2>/i)?.[1] || 'Weekly specials'
-      );
+      )
+        .replace(/^Pick\s*n\s*Pay\s+/i, '')
+        .trim() || 'Weekly specials';
       const rawValidity = decodeHtmlEntities(
         html.match(/cat-validity-date[^>]*>(.*?)<\/p>/i)?.[1] || ''
       );
@@ -1539,49 +1649,43 @@ async function fetchLivePnpCatalogue(
         todayInfo.year
       );
       if (expiresOn && expiresOn < todayInfo.isoDate) continue;
+      if (/\bcellular\b/i.test(rawTitle)) continue;
 
-      let score = 0;
+      let score = 40;
       if (/featured/i.test(comp.styleClassOverride || '')) score += 20;
-      if (/weekly specials/i.test(rawTitle)) score += 15;
-      if (/black friday/i.test(rawTitle)) score += 12;
-      if (!/hyper|cellular|liquor|health|beauty/i.test(rawTitle)) score += 10;
+      if (/weekly specials/i.test(rawTitle)) score += 30;
+      if (/festive specials/i.test(rawTitle) && !/hyper/i.test(rawTitle)) score += 24;
+      if (/gifting/i.test(rawTitle) && !/hyper/i.test(rawTitle)) score += 18;
+      if (/hypermarket festive/i.test(rawTitle)) score += 14;
+      if (/liquor/i.test(rawTitle)) score += 10;
+      if (/bulk|outdoor/i.test(rawTitle)) score += 6;
+      if (/\bday\s+specials\b/i.test(rawTitle)) score += 2;
 
       candidates.push({
-        storeKey: 'pnp',
-        store: 'Pick n Pay',
         title: rawTitle,
         validLabel,
-        url: 'https://www.pnp.co.za',
-        color: '#003876',
+        url: STORE_CATALOGUE_META.pnp.url,
         image: imageUrl,
         expiresOn,
-        source: 'live',
         score,
       });
     }
 
-    candidates.sort((a, b) => b.score - a.score);
-    if (!candidates.length) return null;
-    const {score: _score, ...best} = candidates[0];
-    return best;
+    return candidates;
   } catch {
-    return null;
+    return [];
   }
 }
 
-async function fetchLiveGuzzleCatalogues(
+async function fetchLiveGuzzleSlides(
   todayInfo: {year: number; isoDate: string}
-): Promise<Partial<Record<'shoprite' | 'checkers' | 'woolworths', LiveStoreCatalogue>>> {
-  const out: Partial<Record<'shoprite' | 'checkers' | 'woolworths', LiveStoreCatalogue>> = {};
+): Promise<Partial<Record<HotlinkStore, ScoredFlyerSlide[]>>> {
+  const out: Partial<Record<HotlinkStore, ScoredFlyerSlide[]>> = {};
   try {
     const res = await fetch(
       'https://www.guzzle.co.za/specials/latest-online-catalogues',
       {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-          Accept: 'text/html',
-        },
+        headers: {'User-Agent': FLYER_BROWSER_UA, Accept: 'text/html'},
         signal: AbortSignal.timeout(6000),
       }
     );
@@ -1593,31 +1697,24 @@ async function fetchLiveGuzzleCatalogues(
       ),
     ];
 
-    for (const storeKey of ['shoprite', 'checkers', 'woolworths'] as const) {
-      const label =
-        storeKey === 'shoprite'
-          ? 'Shoprite'
-          : storeKey === 'checkers'
-            ? 'Checkers'
-            : 'Woolworths';
-      const color =
-        storeKey === 'shoprite'
-          ? '#D9261C'
-          : storeKey === 'checkers'
-            ? '#007B7F'
-            : '#18181B';
-      const url =
-        storeKey === 'shoprite'
-          ? 'https://www.shoprite.co.za'
-          : storeKey === 'checkers'
-            ? 'https://www.checkers.co.za'
-            : 'https://www.woolworths.co.za';
+    const narrowRegionalBrandRe =
+      /\b(?:northern cape|eastern cape|kwazulu-?natal|free state)\b/i;
+    const narrowSingleBrandRe =
+      /\b(?:maggi|english blazer|white star|gillette|fair cape|alette'?s rusks|krush|old spice|golden cloud|darling olives|rhodes jelly|sir fruit|vocca|pro2|steri stumpie|cherry|farm yard|hamba)\b/i;
 
-      const candidates: Array<LiveStoreCatalogue & {score: number}> = [];
+    for (const storeKey of STORE_CATALOGUE_ORDER) {
+      if (storeKey === 'pnp') continue;
+      const cfg = STORE_CATALOGUE_META[storeKey];
+      const prefixRe =
+        storeKey === 'dischem' ? /^Dis-?Chem\b/i : new RegExp(`^${cfg.store}\\b`, 'i');
+
+      const general: ScoredFlyerSlide[] = [];
+      const secondary: ScoredFlyerSlide[] = [];
+
       for (const m of matches) {
         const image = m[1];
         const alt = decodeHtmlEntities(m[2]);
-        if (!new RegExp(`^${label}\\b`, 'i').test(alt)) continue;
+        if (!prefixRe.test(alt)) continue;
 
         const dateParen = alt.match(/\(([^)]+)\)\s*$/)?.[1] || '';
         const {validLabel, expiresOn} = parseCatalogueDateRange(
@@ -1626,36 +1723,58 @@ async function fetchLiveGuzzleCatalogues(
         );
         if (expiresOn && expiresOn < todayInfo.isoDate) continue;
 
-        let score = 0;
-        if (/gauteng|national/i.test(alt)) score += 20;
-        if (/food|grocery|wrewards|black friday|weekly|month end|specials/i.test(alt)) score += 10;
-        if (!/liquor|outdoor|little me|medirite|petshop|country road|trenery|witchery/i.test(alt)) score += 10;
+        const cleanTitle =
+          alt
+            .replace(prefixRe, '')
+            .replace(/\s*\([^)]+\)\s*$/, '')
+            .replace(/^\s*(?:western cape|gauteng|eastern cape|kwazulu-?natal|northern cape(?:\s*&\s*free state)?)\s*[:|-]?\s*/i, '')
+            .split(':')
+            .pop()
+            ?.trim() || cfg.defaultTitle;
 
-        const cleanTitle = alt
-          .replace(new RegExp(`^${label}\\s+`, 'i'), '')
-          .replace(/\s*\([^)]+\)\s*$/, '')
-          .split(':')
-          .pop()
-          ?.trim() || 'Weekly specials';
+        const isOutOfRegionSingleBrand =
+          narrowSingleBrandRe.test(alt) ||
+          (narrowRegionalBrandRe.test(alt) && !/stokvel|festive|christmas|hyper value|bulk|liquor|month[- ]?end|clover/i.test(alt));
 
-        candidates.push({
-          storeKey,
-          store: label,
+        let score = 20;
+        if (/gauteng|national/i.test(alt) || !/western cape|eastern cape|kwazulu-?natal|northern cape/i.test(alt)) {
+          score += 22;
+        }
+        if (/christmas|festive entertaining|save more|daily difference|weekly|month[- ]?end/i.test(alt)) {
+          score += 22;
+        }
+        if (/stokvel|cash\s*&\s*carry|mid[- ]?month|bulk|hyper/i.test(alt)) {
+          score += 14;
+        }
+        if (/gifting|glow up|clover|dairy|cheese/i.test(alt)) {
+          score += 12;
+        }
+        if (/liquor/i.test(alt)) {
+          score += 10;
+        }
+        if (/country road|trenery|witchery|little me/i.test(alt)) {
+          continue;
+        }
+
+        const slide: ScoredFlyerSlide = {
           title: cleanTitle,
           validLabel,
-          url,
-          color,
+          url: cfg.url,
           image,
           expiresOn,
-          source: 'live',
           score,
-        });
+        };
+        if (isOutOfRegionSingleBrand) {
+          secondary.push({...slide, score: score - 25});
+        } else {
+          general.push(slide);
+        }
       }
 
-      candidates.sort((a, b) => b.score - a.score);
-      if (candidates.length > 0) {
-        const {score: _score, ...best} = candidates[0];
-        out[storeKey] = best;
+      if (general.length > 0) {
+        out[storeKey] = general;
+      } else if (secondary.length > 0) {
+        out[storeKey] = secondary.slice(0, 2);
       }
     }
   } catch {
@@ -1664,579 +1783,20 @@ async function fetchLiveGuzzleCatalogues(
   return out;
 }
 
-async function fetchLiveMyCatalogueWoolworths(
+async function fetchLiveMyCatalogueSlides(
+  storeKey: HotlinkStore,
   todayInfo: {year: number; isoDate: string}
-): Promise<LiveStoreCatalogue | null> {
-  try {
-    const res = await fetch('https://my-catalogue.co.za/woolworths', {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-        Accept: 'text/html',
-      },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return null;
-    const html = await res.text();
-    const blocks = html.split(/<div[^>]+class=["']leaflet-detail["'][^>]*>/i).slice(1);
-    const candidates: Array<LiveStoreCatalogue & {score: number}> = [];
-
-    for (const block of blocks) {
-      const chunk = block.slice(0, 2400);
-      const rawImg = chunk.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1] || '';
-      if (!rawImg || /logo/i.test(rawImg)) continue;
-      const image = rawImg.startsWith('/')
-        ? `https://my-catalogue.co.za${rawImg}`
-        : rawImg;
-      if (!/^https:\/\/my-catalogue\.co\.za\/public\/gimg\//i.test(image)) {
-        continue;
-      }
-
-      const rawName = decodeHtmlEntities(
-        chunk.match(/leaflet-title-2-lines[^>]*>([\s\S]*?)<\/div>/i)?.[1] || ''
-      )
-        .replace(/^Woolworths\s+catalogue\s*[-–:]\s*/i, '')
-        .trim();
-      const title = rawName || 'Daily Difference';
-
-      const smallDate = decodeHtmlEntities(
-        chunk.match(/<small>([\s\S]*?)<\/small>/i)?.[1] || ''
-      );
-      const titleAttrDate = decodeHtmlEntities(
-        chunk.match(/title=["']([^"']+)["']/i)?.[1] || ''
-      );
-      const dateSource = /\d{1,2}\/\d{1,2}/.test(smallDate)
-        ? smallDate
-        : titleAttrDate;
-
-      const {validLabel, expiresOn} = parseCatalogueDateRange(
-        dateSource,
-        todayInfo.year
-      );
-      if (expiresOn && expiresOn < todayInfo.isoDate) continue;
-
-      let score = 0;
-      if (/daily difference/i.test(title)) score += 30;
-      if (/food|specials|wrewards|black friday/i.test(title)) score += 15;
-      if (/-600-100000\./i.test(image)) score += 10;
-      if (expiresOn) score += 10;
-      if (/taste/i.test(title)) score -= 10;
-
-      candidates.push({
-        storeKey: 'woolworths',
-        store: 'Woolworths',
-        title,
-        validLabel: validLabel || 'Weekly specials',
-        url: 'https://www.woolworths.co.za/content/look/wconnect-store-catalogue/_/A-cmp216143',
-        color: '#18181B',
-        image,
-        expiresOn,
-        source: 'live',
-        score,
-      });
-    }
-
-    candidates.sort((a, b) => b.score - a.score);
-    if (!candidates.length) return null;
-    const {score: _score, ...best} = candidates[0];
-    return best;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchLiveKimbinoWoolworths(
-  todayInfo: {year: number; isoDate: string}
-): Promise<LiveStoreCatalogue | null> {
-  try {
-    const res = await fetch('https://www.kimbino.co.za/woolworths/', {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-        Accept: 'text/html',
-      },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return null;
-    const html = await res.text();
-    const matches = [
-      ...html.matchAll(
-        /<img[^>]+src=["'](https:\/\/eu\.kimbicdn\.com\/[^"']+)["'][^>]*alt=["']([^"']*Woolworths[^"']*)["']/gi
-      ),
-    ];
-
-    for (const m of matches) {
-      const image = m[1];
-      const alt = decodeHtmlEntities(m[2]);
-      if (/logo\.png/i.test(image) || alt === 'Woolworths') continue;
-      const dateMatch = alt.match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
-      let validLabel = 'Weekly specials';
-      if (dateMatch) {
-        const [d, mo, y] = dateMatch[1].split('/').map(Number);
-        if (mo >= 1 && mo <= 12) {
-          validLabel = `From ${d} ${SHORT_MONTHS[mo]} ${y}`;
-        }
-      }
-      return {
-        storeKey: 'woolworths',
-        store: 'Woolworths',
-        title: 'Daily Difference',
-        validLabel,
-        url: 'https://www.woolworths.co.za/content/look/wconnect-store-catalogue/_/A-cmp216143',
-        color: '#18181B',
-        image,
-        expiresOn: todayInfo.isoDate,
-        source: 'live',
-      };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchLiveMyCatalogueMakro(
-  todayInfo: {year: number; isoDate: string}
-): Promise<LiveStoreCatalogue | null> {
-  try {
-    const res = await fetch('https://my-catalogue.co.za/makro', {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-        Accept: 'text/html',
-      },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return null;
-    const html = await res.text();
-    const blocks = html.split(/<div[^>]+class=["']leaflet-detail["'][^>]*>/i).slice(1);
-    const candidates: Array<LiveStoreCatalogue & {score: number}> = [];
-
-    for (const block of blocks) {
-      const chunk = block.slice(0, 2400);
-      const rawImg = chunk.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1] || '';
-      if (!rawImg || /logo/i.test(rawImg)) continue;
-      const image = rawImg.startsWith('/')
-        ? `https://my-catalogue.co.za${rawImg}`
-        : rawImg;
-      if (!/^https:\/\/my-catalogue\.co\.za\/public\/gimg\//i.test(image)) {
-        continue;
-      }
-
-      const rawName = decodeHtmlEntities(
-        chunk.match(/leaflet-title-2-lines[^>]*>([\s\S]*?)<\/div>/i)?.[1] || ''
-      )
-        .replace(/^Makro\s+catalogue\s*[-–:]\s*/i, '')
-        .trim();
-      const title = rawName || 'Specials';
-
-      const smallDate = decodeHtmlEntities(
-        chunk.match(/<small>([\s\S]*?)<\/small>/i)?.[1] || ''
-      );
-      const titleAttrDate = decodeHtmlEntities(
-        chunk.match(/title=["']([^"']+)["']/i)?.[1] || ''
-      );
-      const dateSource = /\d{1,2}\/\d{1,2}/.test(smallDate)
-        ? smallDate
-        : titleAttrDate;
-
-      const {validLabel, expiresOn} = parseCatalogueDateRange(
-        dateSource,
-        todayInfo.year
-      );
-      if (expiresOn && expiresOn < todayInfo.isoDate) continue;
-
-      let score = 0;
-      if (/grocery|food|liquor|butchery|specials|deals|black friday|month/i.test(title)) {
-        score += 25;
-      }
-      if (!/liquor\s+only/i.test(title)) score += 10;
-      if (/-600-100000\./i.test(image)) score += 10;
-      if (expiresOn) score += 10;
-
-      candidates.push({
-        storeKey: 'makro',
-        store: 'Makro',
-        title,
-        validLabel: validLabel || 'Weekly specials',
-        url: 'https://www.makro.co.za',
-        color: '#004B93',
-        image,
-        expiresOn,
-        source: 'live',
-        score,
-      });
-    }
-
-    candidates.sort((a, b) => b.score - a.score);
-    if (!candidates.length) return null;
-    const {score: _score, ...best} = candidates[0];
-    return best;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchLiveKimbinoMakro(
-  todayInfo: {year: number; isoDate: string}
-): Promise<LiveStoreCatalogue | null> {
-  try {
-    const res = await fetch('https://www.kimbino.co.za/makro/', {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-        Accept: 'text/html',
-      },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return null;
-    const html = await res.text();
-    const matches = [
-      ...html.matchAll(
-        /<img[^>]+src=["'](https:\/\/eu\.kimbicdn\.com\/[^"']+)["'][^>]*alt=["']([^"']*Makro[^"']*)["']/gi
-      ),
-    ];
-
-    for (const m of matches) {
-      const image = m[1];
-      const alt = decodeHtmlEntities(m[2]);
-      if (/logo\.png/i.test(image) || alt === 'Makro') continue;
-      const dateMatch = alt.match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
-      let validLabel = 'Weekly specials';
-      if (dateMatch) {
-        const [d, mo, y] = dateMatch[1].split('/').map(Number);
-        if (mo >= 1 && mo <= 12) {
-          validLabel = `From ${d} ${SHORT_MONTHS[mo]} ${y}`;
-        }
-      }
-      return {
-        storeKey: 'makro',
-        store: 'Makro',
-        title: 'Makro Specials',
-        validLabel,
-        url: 'https://www.makro.co.za',
-        color: '#004B93',
-        image,
-        expiresOn: todayInfo.isoDate,
-        source: 'live',
-      };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchLiveMyCatalogueDischem(
-  todayInfo: {year: number; isoDate: string}
-): Promise<LiveStoreCatalogue | null> {
-  try {
-    const res = await fetch('https://my-catalogue.co.za/dis-chem', {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-        Accept: 'text/html',
-      },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return null;
-    const html = await res.text();
-    const blocks = html.split(/<div[^>]+class=["']leaflet-detail["'][^>]*>/i).slice(1);
-    const candidates: Array<LiveStoreCatalogue & {score: number}> = [];
-
-    for (const block of blocks) {
-      const chunk = block.slice(0, 2400);
-      const rawImg = chunk.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1] || '';
-      if (!rawImg || /logo/i.test(rawImg)) continue;
-      const image = rawImg.startsWith('/')
-        ? `https://my-catalogue.co.za${rawImg}`
-        : rawImg;
-      if (!/^https:\/\/my-catalogue\.co\.za\/public\/gimg\//i.test(image)) {
-        continue;
-      }
-
-      const rawName = decodeHtmlEntities(
-        chunk.match(/leaflet-title-2-lines[^>]*>([\s\S]*?)<\/div>/i)?.[1] || ''
-      )
-        .replace(/^Dis-?Chem\s+catalogue\s*[-–:]\s*/i, '')
-        .replace(/^Dis-?Chem\s+catalogue$/i, '')
-        .trim();
-      const title = rawName || 'Dis-Chem Specials';
-
-      const smallDate = decodeHtmlEntities(
-        chunk.match(/<small>([\s\S]*?)<\/small>/i)?.[1] || ''
-      );
-      const titleAttrDate = decodeHtmlEntities(
-        chunk.match(/title=["']([^"']+)["']/i)?.[1] || ''
-      );
-      const dateSource = /\d{1,2}\/\d{1,2}/.test(smallDate)
-        ? smallDate
-        : titleAttrDate;
-
-      const {validLabel, expiresOn} = parseCatalogueDateRange(
-        dateSource,
-        todayInfo.year
-      );
-      if (expiresOn && expiresOn < todayInfo.isoDate) continue;
-
-      let score = 0;
-      if (/save|specials|deals|health|wellness|beauty|festive|summer|month|pharmacy|gifting/i.test(title)) {
-        score += 25;
-      }
-      if (rawName) score += 10;
-      if (/-600-100000\./i.test(image)) score += 10;
-      if (expiresOn) score += 10;
-
-      candidates.push({
-        storeKey: 'dischem',
-        store: 'Dis-Chem',
-        title,
-        validLabel: validLabel || 'Specials catalogue',
-        url: 'https://www.dischem.co.za',
-        color: '#007A33',
-        image,
-        expiresOn,
-        source: 'live',
-        score,
-      });
-    }
-
-    candidates.sort((a, b) => b.score - a.score);
-    if (!candidates.length) return null;
-    const {score: _score, ...best} = candidates[0];
-    return best;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchLiveKimbinoDischem(
-  todayInfo: {year: number; isoDate: string}
-): Promise<LiveStoreCatalogue | null> {
-  try {
-    const res = await fetch('https://www.kimbino.co.za/dis-chem/', {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-        Accept: 'text/html',
-      },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return null;
-    const html = await res.text();
-    const matches = [
-      ...html.matchAll(
-        /<img[^>]+src=["'](https:\/\/eu\.kimbicdn\.com\/[^"']+)["'][^>]*alt=["']([^"']*Dis-?Chem[^"']*)["']/gi
-      ),
-    ];
-
-    for (const m of matches) {
-      const image = m[1];
-      const alt = decodeHtmlEntities(m[2]);
-      if (/logo\.png/i.test(image) || /^Dis-?Chem$/i.test(alt.trim())) continue;
-      const dateMatch = alt.match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
-      let validLabel = 'Specials catalogue';
-      if (dateMatch) {
-        const [d, mo, y] = dateMatch[1].split('/').map(Number);
-        if (mo >= 1 && mo <= 12) {
-          validLabel = `From ${d} ${SHORT_MONTHS[mo]} ${y}`;
-        }
-      }
-      return {
-        storeKey: 'dischem',
-        store: 'Dis-Chem',
-        title: 'Dis-Chem Specials',
-        validLabel,
-        url: 'https://www.dischem.co.za',
-        color: '#007A33',
-        image,
-        expiresOn: todayInfo.isoDate,
-        source: 'live',
-      };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchLiveMyCatalogueClicks(
-  todayInfo: {year: number; isoDate: string}
-): Promise<LiveStoreCatalogue | null> {
-  try {
-    const res = await fetch('https://my-catalogue.co.za/clicks', {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-        Accept: 'text/html',
-      },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return null;
-    const html = await res.text();
-    const blocks = html.split(/<div[^>]+class=["']leaflet-detail["'][^>]*>/i).slice(1);
-    const candidates: Array<LiveStoreCatalogue & {score: number}> = [];
-
-    for (const block of blocks) {
-      const chunk = block.slice(0, 2400);
-      const rawImg = chunk.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1] || '';
-      if (!rawImg || /logo/i.test(rawImg)) continue;
-      const image = rawImg.startsWith('/')
-        ? `https://my-catalogue.co.za${rawImg}`
-        : rawImg;
-      if (!/^https:\/\/my-catalogue\.co\.za\/public\/gimg\//i.test(image)) {
-        continue;
-      }
-
-      const rawName = decodeHtmlEntities(
-        chunk.match(/leaflet-title-2-lines[^>]*>([\s\S]*?)<\/div>/i)?.[1] || ''
-      )
-        .replace(/^Clicks\s+catalogue\s*[-–:]\s*/i, '')
-        .replace(/^Clicks\s+catalogue$/i, '')
-        .trim();
-      const title = rawName || 'Clicks Specials';
-
-      const smallDate = decodeHtmlEntities(
-        chunk.match(/<small>([\s\S]*?)<\/small>/i)?.[1] || ''
-      );
-      const titleAttrDate = decodeHtmlEntities(
-        chunk.match(/title=["']([^"']+)["']/i)?.[1] || ''
-      );
-      const dateSource = /\d{1,2}\/\d{1,2}/.test(smallDate)
-        ? smallDate
-        : titleAttrDate;
-
-      const {validLabel, expiresOn} = parseCatalogueDateRange(
-        dateSource,
-        todayInfo.year
-      );
-      if (expiresOn && expiresOn < todayInfo.isoDate) continue;
-
-      let score = 0;
-      if (/save|specials|deals|health|wellness|beauty|festive|summer|month|pharmacy|gift|3\s*for\s*2/i.test(title)) {
-        score += 25;
-      }
-      if (rawName) score += 10;
-      if (/-600-100000\./i.test(image)) score += 10;
-      if (expiresOn) score += 10;
-
-      candidates.push({
-        storeKey: 'clicks',
-        store: 'Clicks',
-        title,
-        validLabel: validLabel || 'Specials catalogue',
-        url: 'https://clicks.co.za',
-        color: '#11468F',
-        image,
-        expiresOn,
-        source: 'live',
-        score,
-      });
-    }
-
-    candidates.sort((a, b) => b.score - a.score);
-    if (!candidates.length) return null;
-    const {score: _score, ...best} = candidates[0];
-    return best;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchLiveKimbinoClicks(
-  todayInfo: {year: number; isoDate: string}
-): Promise<LiveStoreCatalogue | null> {
-  try {
-    const res = await fetch('https://www.kimbino.co.za/clicks/', {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-        Accept: 'text/html',
-      },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return null;
-    const html = await res.text();
-    const matches = [
-      ...html.matchAll(
-        /<img[^>]+src=["'](https:\/\/eu\.kimbicdn\.com\/[^"']+)["'][^>]*alt=["']([^"']*Clicks[^"']*)["']/gi
-      ),
-    ];
-
-    for (const m of matches) {
-      const image = m[1];
-      const alt = decodeHtmlEntities(m[2]);
-      if (/logo\.png/i.test(image) || /^Clicks$/i.test(alt.trim())) continue;
-      const dateMatch = alt.match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
-      let validLabel = 'Specials catalogue';
-      if (dateMatch) {
-        const [d, mo, y] = dateMatch[1].split('/').map(Number);
-        if (mo >= 1 && mo <= 12) {
-          validLabel = `From ${d} ${SHORT_MONTHS[mo]} ${y}`;
-        }
-      }
-      return {
-        storeKey: 'clicks',
-        store: 'Clicks',
-        title: 'Clicks Specials',
-        validLabel,
-        url: 'https://clicks.co.za',
-        color: '#11468F',
-        image,
-        expiresOn: todayInfo.isoDate,
-        source: 'live',
-      };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchLiveMyCatalogueFallback(
-  storeKey: 'pnp' | 'shoprite' | 'checkers',
-  todayInfo: {year: number; isoDate: string}
-): Promise<LiveStoreCatalogue | null> {
-  const meta: Record<
-    'pnp' | 'shoprite' | 'checkers',
-    {slug: string; store: string; url: string; color: string; stripPrefix: RegExp}
-  > = {
-    pnp: {
-      slug: 'pick-n-pay',
-      store: 'Pick n Pay',
-      url: 'https://www.pnp.co.za',
-      color: '#003876',
-      stripPrefix: /^Pick\s*n\s*Pay\s+catalogue\s*[-–:]\s*/i,
-    },
-    shoprite: {
-      slug: 'shoprite',
-      store: 'Shoprite',
-      url: 'https://www.shoprite.co.za',
-      color: '#D9261C',
-      stripPrefix: /^Shoprite\s+catalogue\s*[-–:]\s*/i,
-    },
-    checkers: {
-      slug: 'checkers',
-      store: 'Checkers',
-      url: 'https://www.checkers.co.za',
-      color: '#007B7F',
-      stripPrefix: /^Checkers\s+catalogue\s*[-–:]\s*/i,
-    },
-  };
-  const cfg = meta[storeKey];
+): Promise<ScoredFlyerSlide[]> {
+  const cfg = STORE_CATALOGUE_META[storeKey];
   try {
     const res = await fetch(`https://my-catalogue.co.za/${cfg.slug}`, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-        Accept: 'text/html',
-      },
+      headers: {'User-Agent': FLYER_BROWSER_UA, Accept: 'text/html'},
       signal: AbortSignal.timeout(6000),
     });
-    if (!res.ok) return null;
+    if (!res.ok) return [];
     const html = await res.text();
     const blocks = html.split(/<div[^>]+class=["']leaflet-detail["'][^>]*>/i).slice(1);
-    const candidates: Array<LiveStoreCatalogue & {score: number}> = [];
+    const candidates: ScoredFlyerSlide[] = [];
 
     for (const block of blocks) {
       const chunk = block.slice(0, 2400);
@@ -2253,8 +1813,11 @@ async function fetchLiveMyCatalogueFallback(
         chunk.match(/leaflet-title-2-lines[^>]*>([\s\S]*?)<\/div>/i)?.[1] || ''
       )
         .replace(cfg.stripPrefix, '')
+        .replace(/([A-Za-z])&\s+([A-Za-z])/g, '$1 & $2')
+        .replace(/([A-Za-z])\s+&([A-Za-z])/g, '$1 & $2')
+        .replace(/\s+/g, ' ')
         .trim();
-      const title = rawName || 'Weekly specials';
+      const title = rawName || cfg.defaultTitle;
 
       const smallDate = decodeHtmlEntities(
         chunk.match(/<small>([\s\S]*?)<\/small>/i)?.[1] || ''
@@ -2271,86 +1834,169 @@ async function fetchLiveMyCatalogueFallback(
         todayInfo.year
       );
       if (expiresOn && expiresOn < todayInfo.isoDate) continue;
+      if (/\bcellular|chanukah\b/i.test(title)) continue;
 
-      let score = 0;
-      if (/weekly|grocery|savings|month|specials|gauteng|festive/i.test(title)) {
-        score += 20;
+      let score = 20;
+      if (storeKey === 'shoprite') {
+        if (/christmas favourites|christmas guaranteed/i.test(title)) score += 35;
+        else if (/clover|dairy|cheese/i.test(title)) score += 30;
+        else if (/stokvel|mid[- ]?month/i.test(title)) score += 26;
+        else if (/cash\s*&\s*carry|weekend rush/i.test(title)) score += 22;
+        else if (/liquorshop festive savings/i.test(title)) score += 20;
+        else if (/liquor/i.test(title)) score += 16;
+      } else if (storeKey === 'woolworths') {
+        if (/daily difference/i.test(title)) score += 35;
+        else if (/food|specials|wrewards|festive/i.test(title)) score += 20;
+        else if (/taste/i.test(title)) score -= 5;
+      } else {
+        if (/weekly|from start to festive|save more|festive specials|month[- ]?end|gift/i.test(title)) {
+          score += 28;
+        }
+        if (/savings|grocery|food|gauteng|bulk|liquor|toast|specials/i.test(title)) {
+          score += 14;
+        }
       }
-      if (!/liquor|outdoor|petshop|medirite|cellular|chanukah/i.test(title)) {
-        score += 12;
-      }
-      if (/-600-100000\./i.test(image)) score += 10;
-      if (expiresOn) score += 10;
+      if (rawName) score += 6;
+      if (/-600-100000\./i.test(image)) score += 4;
+      if (expiresOn) score += 8;
+
+      // Skip year-long generic Dis-Chem/Makro placeholder brochures when real dated promos exist
+      const isYearLong =
+        /23\/01\s*-\s*31\/12/i.test(dateSource) ||
+        (!expiresOn && storeKey === 'dischem' && /summer/i.test(title));
+      if (isYearLong) score -= 20;
 
       candidates.push({
-        storeKey,
-        store: cfg.store,
         title,
-        validLabel: validLabel || 'Weekly specials',
+        validLabel: validLabel || cfg.defaultValidLabel,
         url: cfg.url,
-        color: cfg.color,
         image,
         expiresOn,
-        source: 'live',
         score,
       });
     }
 
-    candidates.sort((a, b) => b.score - a.score);
-    if (!candidates.length) return null;
-    const {score: _score, ...best} = candidates[0];
-    return best;
+    return candidates;
   } catch {
-    return null;
+    return [];
   }
 }
 
+async function fetchLiveKimbinoFallback(
+  storeKey: HotlinkStore,
+  todayInfo: {year: number; isoDate: string}
+): Promise<ScoredFlyerSlide[]> {
+  const cfg = STORE_CATALOGUE_META[storeKey];
+  try {
+    const res = await fetch(`https://www.kimbino.co.za/${cfg.slug}/`, {
+      headers: {'User-Agent': FLYER_BROWSER_UA, Accept: 'text/html'},
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return [];
+    const html = await res.text();
+    const matches = [
+      ...html.matchAll(
+        /<img[^>]+src=["'](https:\/\/eu\.kimbicdn\.com\/[^"']+)["'][^>]*alt=["']([^"']+)["']/gi
+      ),
+    ];
+
+    const out: ScoredFlyerSlide[] = [];
+    for (const m of matches) {
+      const image = m[1];
+      const alt = decodeHtmlEntities(m[2]);
+      if (/logo\.png/i.test(image) || !cfg.kimbinoAltRe.test(alt)) continue;
+      if (alt.trim().toLowerCase() === cfg.store.toLowerCase()) continue;
+      const dateMatch = alt.match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
+      let validLabel = cfg.defaultValidLabel;
+      if (dateMatch) {
+        const [d, mo, y] = dateMatch[1].split('/').map(Number);
+        if (mo >= 1 && mo <= 12) {
+          validLabel = `From ${d} ${SHORT_MONTHS[mo]} ${y}`;
+        }
+      }
+      out.push({
+        title: cfg.defaultTitle,
+        validLabel,
+        url: cfg.url,
+        image,
+        expiresOn: todayInfo.isoDate,
+        score: 5,
+      });
+      if (out.length >= 4) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Store Flyers Convention (saved user preference):
+ * Whenever a store has multiple active flyers (especially Shoprite: Christmas
+ * Favourites, Clover Dairy, Cash & Carry Stokvel/Mid-Month/Weekend Rush, and
+ * LiquorShop leaflets), keep all distinct active flyers in `flyers[]` so the
+ * Specials view rotates through them automatically. Keep top-level `title`,
+ * `validLabel`, `image`, and `expiresOn` pointing to `flyers[0]`.
+ */
 async function getLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
   const now = Date.now();
   if (liveCatalogueCache && liveCatalogueCache.expiresAt > now) {
     return liveCatalogueCache.data;
   }
   const todayInfo = getJhbNowInfo();
-  const [pnpDirect, guzzleMap, myCatWoolworths, myCatMakro, myCatDischem, myCatClicks] = await Promise.all([
-    fetchLivePnpCatalogue(todayInfo),
-    fetchLiveGuzzleCatalogues(todayInfo),
-    fetchLiveMyCatalogueWoolworths(todayInfo),
-    fetchLiveMyCatalogueMakro(todayInfo),
-    fetchLiveMyCatalogueDischem(todayInfo),
-    fetchLiveMyCatalogueClicks(todayInfo),
+  const [pnpDirect, guzzleMap, myCatResults] = await Promise.all([
+    fetchLivePnpSlides(todayInfo),
+    fetchLiveGuzzleSlides(todayInfo),
+    Promise.all(
+      STORE_CATALOGUE_ORDER.map(async (storeKey) => {
+        const slides = await fetchLiveMyCatalogueSlides(storeKey, todayInfo);
+        return [storeKey, slides] as const;
+      })
+    ),
   ]);
 
-  const [pnpFallback, shopriteFallback, checkersFallback] = await Promise.all([
-    pnpDirect ? Promise.resolve(null) : fetchLiveMyCatalogueFallback('pnp', todayInfo),
-    guzzleMap.shoprite
-      ? Promise.resolve(null)
-      : fetchLiveMyCatalogueFallback('shoprite', todayInfo),
-    guzzleMap.checkers
-      ? Promise.resolve(null)
-      : fetchLiveMyCatalogueFallback('checkers', todayInfo),
-  ]);
-
-  const pnp = pnpDirect || pnpFallback;
-  const shoprite = guzzleMap.shoprite || shopriteFallback;
-  const checkers = guzzleMap.checkers || checkersFallback;
-
-  const woolworths =
-    myCatWoolworths ||
-    guzzleMap.woolworths ||
-    (await fetchLiveKimbinoWoolworths(todayInfo));
-
-  const makro = myCatMakro || (await fetchLiveKimbinoMakro(todayInfo));
-  const dischem = myCatDischem || (await fetchLiveKimbinoDischem(todayInfo));
-  const clicks = myCatClicks || (await fetchLiveKimbinoClicks(todayInfo));
+  const myCatMap = Object.fromEntries(myCatResults) as Record<
+    HotlinkStore,
+    ScoredFlyerSlide[]
+  >;
 
   const ordered: LiveStoreCatalogue[] = [];
-  if (pnp) ordered.push(pnp);
-  if (shoprite) ordered.push(shoprite);
-  if (checkers) ordered.push(checkers);
-  if (woolworths) ordered.push(woolworths);
-  if (makro) ordered.push(makro);
-  if (dischem) ordered.push(dischem);
-  if (clicks) ordered.push(clicks);
+  for (const storeKey of STORE_CATALOGUE_ORDER) {
+    const cfg = STORE_CATALOGUE_META[storeKey];
+    let combined: ScoredFlyerSlide[] = [];
+
+    if (storeKey === 'pnp') {
+      // Official PnP CMS API carries full-res verified flyers with exact dates
+      combined = pnpDirect.length > 0 ? [...pnpDirect] : [...(myCatMap.pnp || [])];
+    } else {
+      combined = [
+        ...(myCatMap[storeKey] || []),
+        ...(guzzleMap[storeKey] || []),
+      ];
+    }
+
+    let flyers = dedupeAndOrderFlyerSlides(combined, todayInfo.isoDate, 6);
+    if (flyers.length === 0) {
+      const kimbinoSlides = await fetchLiveKimbinoFallback(storeKey, todayInfo);
+      flyers = dedupeAndOrderFlyerSlides(kimbinoSlides, todayInfo.isoDate, 4);
+    }
+
+    if (flyers.length > 0) {
+      const primary = flyers[0];
+      ordered.push({
+        storeKey,
+        store: cfg.store,
+        title: primary.title,
+        validLabel: primary.validLabel,
+        url: cfg.url,
+        color: cfg.color,
+        image: primary.image,
+        expiresOn: primary.expiresOn,
+        flyers,
+        source: 'live',
+      });
+    }
+  }
 
   if (ordered.length > 0) {
     liveCatalogueCache = {
