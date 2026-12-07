@@ -129,7 +129,7 @@ export function ProductSheet({
 
   const shopInfo = getShopInfo(product.store);
   const loyalty = getStoreLoyaltyProgram(product.store);
-  const fresh = getShopFreshness(shopMeta);
+  const fresh = getShopFreshness(shopMeta, product);
   const inOrder = orderQty > 0;
   const categoryLabel =
     CATEGORIES.find((c) => c.key === product.category)?.label || 'Specials';

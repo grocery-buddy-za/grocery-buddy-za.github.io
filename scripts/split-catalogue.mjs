@@ -1,6 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {
+  CLASSIFICATION_ORDER,
+  classifyCategory,
+} from '../src/lib/categoriser.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,82 +20,7 @@ const SHOPS = [
   {key: 'clicks', url: 'https://clicks.co.za'},
 ];
 
-const ALL_CATEGORIES = [
-  'toys',
-  'devices',
-  'frozen',
-  'outdoor',
-  'pet',
-  'baby',
-  'household',
-  'appliances',
-  'health',
-  'personal',
-  'liquor',
-  'hot',
-  'drinks',
-  'bakery',
-  'dairy',
-  'deli',
-  'meat',
-  'snacks',
-  'pantry',
-  'produce',
-  'other',
-];
-
-const NON_ALCOHOLIC_BEV_RE =
-  /\b(?:ginger\s*beer|ginger-?beer|ginger\s*ale|root\s*beer|birch\s*beer|cream\s*soda|creme\s*soda|non[- ]?alcoholic|alcohol[- ]?free|de[- ]?alcoholi[sz]ed|0[.,]0\s*%|zero\s*alcohol|corona\s*cero)\b/i;
-
-const MULTI_ALC_BUNDLE_RE =
-  /\b(?:lager\s*\/\s*(?:silver\s*\/\s*)?non[- ]?alcoholic|corona\s+extra\s+or\s+cero)\b/i;
-
-const NON_LIQUOR_CONTEXT_RE =
-  /\b(?:vinegar|wine\s*gums?|gums?|chocolate|ice\s*cream|yoghurt|yogurt|cake|fruit\s*cake|biscuits?|cookies?|pudding|tart|sauce|glaze|marinade|chutney|mustard|jelly|sweets|candy|toffee|fudge|turkish\s*delight|deodorant|anti-?perspirant|roll[- ]?on|body\s*spray|body\s*spritzer|oh\s*so\s*heavenly|lotion|soap|shampoo|conditioner|toilet|tissue|bathroom|perfume|eau\s*de|gift\s*set|sushi|salmon|spice|masala|cough\s*syrup|lozenges|lipstick|lip\s*(?:gloss|liner|tint|balm|stain)|nail\s*polish|deborah\s*milano|red\s*mat|lifestyle\s*food\s*apple\s*cider|apple\s*cider\s*(?:organic|ginger|turmeric|caps|capsules|gummies))\b/i;
-
-const NON_FROZEN_CONTEXT_RE =
-  /^sorbet\b|\b(?:oral[- ]?b|toothbrush|power\s*brush|protein\s*(?:bar|powder|shake)|whey|mass\s*gainer|nail\s*(?:polish|enamel|gel|file|buffer)|emery\s*board|cuticle|pro\s*gel\s*effect|sorbet\s+(?:man|age|salon|skin|body|face|hand|foot|drybar|long\s*wear|pro|nail|lip|eye|hydro|radiance|firming|vitamin|spf|tinted|plumping|bb|cc|lash|brow|hair|shave|post|3\s*in\s*1|deodorant|lotion|cream|serum|gel|scrub|wash|mask|mist|oil|balm|soap|bath|foam|wipes|sponge|brush|gift|beauty|cosmetic|glow|matte|primer|foundation|concealer|mascara|polish|botanical|therapy|get\s*glowing|salon\s*pro|dry\s*bar|bb\s*cream|micellar|cleanser|toner|moisturis)|litchi\s*sorbet|day\s*cream|night\s*cream|face\s*wash|shave\s*gel|shower\s*gel|body\s*lotion|spf\s*\d+|moisturiser|moisturizer|eyeshadow|lipstick|lip\s*gloss|body\s*mist|hand\s*cream)\b/i;
-
-const NON_DAIRY_CONTEXT_RE =
-  /\b(?:peanut\s*butter|almond\s*butter|cashew\s*butter|macadamia\s*butter|nut\s*butter|cream\s*relaxer|pro[- ]?aging\s*cream|lid\s*cream|hand\s*cream|face\s*cream|day\s*cream|night\s*cream|eye\s*cream|body\s*cream|tinted\s*cream|foot\s*cream|bum\s*cream|barrier\s*cream|moisturis(?:ing|er)\s*cream|soothing\s*cream|repair\s*cream|sun\s*cream|bb\s*cream|cc\s*cream|shave\s*cream|hair\s*cream|styling\s*cream|curl\s*cream|hair\s*butter|body\s*butter|shea\s*butter|cocoa\s*butter|lip\s*butter|cleansing\s*milk|hydrating\s*milk|body\s*milk|sun\s*milk|moisturising\s*milk|spf\+?\d*|photoderm|soleil|cetaphil|bioderma|eucerin|olay|la\s*roche|bionike|nilotiqa|vichy|av[eè]ne|cerave|portia\s*m|natures\s*nourishment|payot|dermactin|sof\s*n\s*free|anti[- ]?(?:wrinkle|age|ageing|aging|imperfection|acne|blemish)|unscented|dermatolog|healing\s*hands|npl\s*cream\s*of\s*rice|cream\s*of\s*rice)\b/i;
-
-function extractCategoryRegexes(categoriesTs) {
-  const regexMap = {};
-  for (const key of ALL_CATEGORIES) {
-    if (key === 'other') continue;
-    const blockRe = new RegExp(
-      `key:\\s*'${key}'[\\s\\S]*?regex:\\s*([\\s\\S]*?),\\s*\\n\\s*\\}`,
-      'm'
-    );
-    const m = categoriesTs.match(blockRe);
-    if (!m) {
-      throw new Error(`Could not extract category regex for ${key}`);
-    }
-    // Evaluate the RegExp literal cleanly from categories.ts
-    const lit = m[1].trim();
-    const lastSlash = lit.lastIndexOf('/');
-    const pattern = lit.slice(1, lastSlash);
-    const flags = lit.slice(lastSlash + 1);
-    regexMap[key] = new RegExp(pattern, flags);
-  }
-  return regexMap;
-}
-
-function classifyProduct(name, regexMap) {
-  for (const key of ALL_CATEGORIES) {
-    if (key === 'other') continue;
-    if (key === 'frozen' && NON_FROZEN_CONTEXT_RE.test(name)) continue;
-    if (key === 'dairy' && NON_DAIRY_CONTEXT_RE.test(name)) continue;
-    if (key === 'liquor') {
-      if (NON_LIQUOR_CONTEXT_RE.test(name)) continue;
-      if (NON_ALCOHOLIC_BEV_RE.test(name) && !MULTI_ALC_BUNDLE_RE.test(name)) {
-        continue;
-      }
-    }
-    if (regexMap[key]?.test(name)) return key;
-  }
-  return 'other';
-}
+const ALL_CATEGORIES = [...CLASSIFICATION_ORDER, 'other'];
 
 function round2(n) {
   return Math.round(n * 100) / 100;
@@ -155,7 +84,7 @@ function deriveMultiBuy(item) {
   } else if (item.combo?.singleEst && item.combo.singleEst > price) {
     singlePrice = round2(Number(item.combo.singleEst) / qty);
   } else {
-    singlePrice = round2((price * 1.18) / qty);
+    singlePrice = round2(price / qty);
   }
 
   return {
@@ -167,12 +96,6 @@ function deriveMultiBuy(item) {
 }
 
 async function main() {
-  const categoriesTs = await fs.readFile(
-    path.join(ROOT, 'src/data/categories.ts'),
-    'utf8'
-  );
-  const regexMap = extractCategoryRegexes(categoriesTs);
-
   const rawText = await fs.readFile(
     path.join(ROOT, 'public/catalogue.json'),
     'utf8'
@@ -203,7 +126,7 @@ async function main() {
       if (!item.name || price <= 0) return;
 
       const isNoCardOrMultiBuy = shop.key === 'dischem' || shop.key === 'clicks';
-      const category = classifyProduct(item.name, regexMap);
+      const category = classifyCategory(item.name);
       const multiBuy = isNoCardOrMultiBuy ? null : deriveMultiBuy(item);
       const rawCardPrice = isNoCardOrMultiBuy
         ? undefined

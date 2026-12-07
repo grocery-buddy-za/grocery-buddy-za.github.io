@@ -405,10 +405,10 @@ export function findWatchlistMatches(
       )
       .sort((a, b) => {
         const aEnded = catalogueMeta
-          ? getShopFreshness(catalogueMeta.shops[a.store]).ended
+          ? getShopFreshness(catalogueMeta.shops[a.store], a).ended
           : false;
         const bEnded = catalogueMeta
-          ? getShopFreshness(catalogueMeta.shops[b.store]).ended
+          ? getShopFreshness(catalogueMeta.shops[b.store], b).ended
           : false;
         if (aEnded !== bEnded) return aEnded ? 1 : -1;
         return (
@@ -422,7 +422,7 @@ export function findWatchlistMatches(
       const effectivePrice = getSingleUnitPrice(best, ownedCards);
       const underTarget =
         !watch.targetPrice || effectivePrice <= watch.targetPrice;
-      const freshness = getShopFreshness(catalogueMeta?.shops[best.store]);
+      const freshness = getShopFreshness(catalogueMeta?.shops[best.store], best);
       results.push({
         watch,
         bestProduct: best,

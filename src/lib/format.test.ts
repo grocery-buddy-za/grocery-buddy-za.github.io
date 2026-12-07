@@ -79,3 +79,27 @@ test('getShopInfo resolves major SA retailers cleanly', () => {
   assert.equal(getShopInfo('pnp').label, 'Pick n Pay');
   assert.equal(getShopInfo('shoprite').label, 'Shoprite');
 });
+
+test('getShopFreshness prefers valid per-item validUntil over shopMeta validUntil', () => {
+  const endedShop = {
+    validFrom: '2026-11-23',
+    validUntil: '2026-12-06',
+    itemCount: 50,
+  };
+  const extendedItem = getShopFreshness(
+    endedShop,
+    {validUntil: '2026-12-27'},
+    '2026-12-07'
+  );
+  assert.equal(extendedItem.ended, false);
+  assert.equal(extendedItem.validUntil, '2026-12-27');
+  assert.equal(extendedItem.daysLeft, 20);
+
+  const fallbackItem = getShopFreshness(
+    endedShop,
+    {validUntil: 'not-a-date'},
+    '2026-12-07'
+  );
+  assert.equal(fallbackItem.ended, true);
+  assert.equal(fallbackItem.validUntil, '2026-12-06');
+});

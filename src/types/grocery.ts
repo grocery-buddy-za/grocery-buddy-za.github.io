@@ -96,6 +96,7 @@ export interface RawCatalogueItem {
   image_web?: string;
   image_url?: string;
   url?: string;
+  validUntil?: string;
 }
 
 export type RawCatalogueTuple = [
@@ -137,6 +138,7 @@ export interface CompactIndexEntry {
   image_web?: string;
   image_url?: string;
   url?: string;
+  validUntil?: string;
 }
 
 export interface CatalogueSplitIndexPayload {
@@ -201,6 +203,8 @@ export interface IndexedProduct {
   image?: string;
   image_web?: string;
   image_url?: string;
+  /** Optional per-item promo expiry (YYYY-MM-DD) overriding store-level validUntil */
+  validUntil?: string;
 }
 
 export interface ShopMeta {

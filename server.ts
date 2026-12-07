@@ -18,6 +18,11 @@ import {
   type LocalIndexLookup,
 } from './src/lib/imageIndexes';
 import {sanitizeGeneratedCaptions} from './src/lib/contentPost';
+import {createHash} from 'crypto';
+import {
+  buildCompactRefinePlan,
+  createTtlCache,
+} from './src/lib/aiHelpers';
 import {
   dedupeAndOrderFlyerSlides,
   type ScoredFlyerSlide,
@@ -31,14 +36,24 @@ const __dirname = path.dirname(__filename);
 
 const PORT =
   process.env.NODE_ENV === 'production' ? Number(process.env.PORT) || 3000 : 3000;
-// Models are tried in order. Override with GEMINI_MODELS="modelA,modelB,modelC".
+// Cheapest suitable model tried first. Override with GEMINI_MODELS="modelA,modelB".
 const MODEL_NAMES = (
-  process.env.GEMINI_MODELS ||
-  'gemini-4-hydrogen,gemini-2.5-flash,gemini-2.5-flash-lite'
+  process.env.GEMINI_MODELS || 'gemini-3.1-flash-lite,gemini-4-hydrogen'
 )
   .split(',')
   .map((m) => m.trim())
   .filter(Boolean);
+
+const AI_RESPONSE_CACHE = createTtlCache<Record<string, unknown>>({
+  ttlMs: 1000 * 60 * 15,
+  maxEntries: 200,
+});
+
+function makeAiCacheKey(route: string, payload: unknown): string {
+  return `${route}:${createHash('sha256')
+    .update(JSON.stringify(payload))
+    .digest('hex')}`;
+}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const isBusyError = (err: unknown) =>
@@ -2418,13 +2433,30 @@ async function startServer() {
             .join('\n')}`
         : '';
 
+    const cleanFocus = String(dietaryFocus || 'Family & Budget-friendly')
+      .trim()
+      .slice(0, 80);
+    const cleanPrefs = String(preferences || 'None').trim().slice(0, 300);
+    const cacheKey = makeAiCacheKey('meal-plan', {
+      safeDays,
+      safeServings,
+      cleanFocus,
+      cleanPrefs,
+      pantrySummary,
+      specialsHint,
+    });
+    const cached = AI_RESPONSE_CACHE.get(cacheKey);
+    if (cached) {
+      return res.json({...cached, cached: true});
+    }
+
     const prompt = `Create a practical ${safeDays}-day South African meal plan for ${safeServings} people using the pantry items already on hand.
 
 Pantry items available right now:
 ${pantrySummary}
 
-Meal style / dietary focus: ${String(dietaryFocus || 'Family & Budget-friendly')}
-Extra user notes: ${String(preferences || 'None')}${specialsHint}
+Meal style / dietary focus: ${cleanFocus}
+Extra user notes: ${cleanPrefs}${specialsHint}
 
 Rules:
 1. Prioritize using the pantry items listed above so the user buys as few extra groceries as possible.
@@ -2432,6 +2464,8 @@ Rules:
 3. Use natural South African everyday food terms where appropriate (e.g., pap, boerewors, chakalaka, sarmies, pilchards, samp, mince, vetkoek, etc. when ingredients match).
 4. List exact pantry items used in pantryIngredientsUsed, and only genuinely missing items in missingIngredients.
 5. Keep consolidatedShoppingList concise with clean grocery item names so they match South African supermarket searches.`;
+
+    const maxOutputTokens = Math.min(2800, 700 + safeDays * 320);
 
     try {
       const response = await generateWithFallback(ai, {
@@ -2441,12 +2475,15 @@ Rules:
             'You are Grocery Buddy ZA Meal Planner, a warm, practical South African home-cook assistant. You maximize ingredients already in the user pantry, minimize grocery spend, and give clear step-by-step home recipes.',
           responseMimeType: 'application/json',
           responseSchema: mealPlanResponseSchema,
+          maxOutputTokens,
         },
       });
 
       const rawText = (response.text ?? '{}').trim();
       const parsed = JSON.parse(rawText);
-      return res.json({...parsed, generatedAt: Date.now()});
+      const result = {...parsed, generatedAt: Date.now()};
+      AI_RESPONSE_CACHE.set(cacheKey, result);
+      return res.json(result);
     } catch (err) {
       const {status, message} = parseGeminiError(err);
       return res.status(status).json({error: message});
@@ -2479,17 +2516,32 @@ Rules:
           .join('\n')
       : '';
 
+    const cleanInstruction = String(instruction).trim().slice(0, 400);
+    const compactPlan = buildCompactRefinePlan(currentPlan);
+    const planDays = Math.min(7, Math.max(1, compactPlan.days.length || 3));
+    const cacheKey = makeAiCacheKey('meal-plan-refine', {
+      cleanInstruction,
+      pantrySummary,
+      compactPlan,
+    });
+    const cached = AI_RESPONSE_CACHE.get(cacheKey);
+    if (cached) {
+      return res.json({...cached, cached: true});
+    }
+
     const prompt = `Update this existing meal plan according to the user's request while continuing to prioritize their pantry items.
 
-User request: "${String(instruction).trim()}"
+User request: "${cleanInstruction}"
 
 Current pantry:
 ${pantrySummary}
 
-Current meal plan JSON:
-${JSON.stringify(currentPlan)}
+Current meal plan summary (JSON):
+${JSON.stringify(compactPlan)}
 
-Return the complete updated meal plan JSON and explain what changed in buddyReply.`;
+Return the complete updated meal plan JSON (concise 3-step recipes) and explain what changed in buddyReply.`;
+
+    const maxOutputTokens = Math.min(2800, 700 + planDays * 320);
 
     try {
       const response = await generateWithFallback(ai, {
@@ -2499,12 +2551,15 @@ Return the complete updated meal plan JSON and explain what changed in buddyRepl
             'You are Grocery Buddy ZA Meal Planner. Update the meal plan accurately according to the user feedback while keeping pantry-first cooking and clear South African supermarket ingredient names.',
           responseMimeType: 'application/json',
           responseSchema: mealPlanResponseSchema,
+          maxOutputTokens,
         },
       });
 
       const rawText = (response.text ?? '{}').trim();
       const parsed = JSON.parse(rawText);
-      return res.json({...parsed, generatedAt: Date.now()});
+      const result = {...parsed, generatedAt: Date.now()};
+      AI_RESPONSE_CACHE.set(cacheKey, result);
+      return res.json(result);
     } catch (err) {
       const {status, message} = parseGeminiError(err);
       return res.status(status).json({error: message});
@@ -2582,6 +2637,17 @@ Strict rules:
    - instagram: punchy, crisp scannable lines with price breakdown
    - tiktok: 2-second spoken/text-on-screen opening hook + snappy short caption`;
 
+    const cacheKey = makeAiCacheKey('content-captions', {
+      cleanName,
+      cleanSize,
+      cleanValid,
+      priceLines,
+    });
+    const cached = AI_RESPONSE_CACHE.get(cacheKey);
+    if (cached) {
+      return res.json({...cached, cached: true});
+    }
+
     try {
       const response = await generateWithFallback(ai, {
         contents: prompt,
@@ -2590,13 +2656,16 @@ Strict rules:
             'You are the social media content writer for Grocery Buddy ZA (www.grocerybuddyza.co.za). You write warm, witty South African copy in Rands using strictly verified prices, never inventing savings or fake stats, with max 4 hashtags per platform.',
           responseMimeType: 'application/json',
           responseSchema: contentCaptionsResponseSchema,
+          maxOutputTokens: 650,
         },
       });
 
       const rawText = (response.text ?? '{}').trim();
       const parsed = JSON.parse(rawText);
       const sanitized = sanitizeGeneratedCaptions(parsed);
-      return res.json({...sanitized, generatedAt: Date.now()});
+      const result = {...sanitized, generatedAt: Date.now()};
+      AI_RESPONSE_CACHE.set(cacheKey, result);
+      return res.json(result);
     } catch (err) {
       const {status, message} = parseGeminiError(err);
       return res.status(status).json({error: message});

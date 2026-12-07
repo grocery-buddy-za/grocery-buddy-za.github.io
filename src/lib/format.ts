@@ -36,53 +36,81 @@ export function getShopInfo(key: ShopKey) {
   return SHOPS.find((s) => s.key === key) || SHOPS[0];
 }
 
-function getJhbTodayIso(): string {
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+let cachedJhbIso = '';
+let cachedJhbAt = 0;
+
+export function getJhbTodayIso(): string {
+  const now = Date.now();
+  if (cachedJhbIso && now - cachedJhbAt < 60_000) {
+    return cachedJhbIso;
+  }
   try {
-    return new Intl.DateTimeFormat('en-CA', {
+    cachedJhbIso = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Africa/Johannesburg',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
-    }).format(new Date());
+    }).format(new Date(now));
   } catch {
-    return new Date().toISOString().slice(0, 10);
+    cachedJhbIso = new Date(now).toISOString().slice(0, 10);
   }
+  cachedJhbAt = now;
+  return cachedJhbIso;
 }
 
-export function getShopFreshness(meta?: ShopMeta): {
+export function getShopFreshness(
+  meta?: ShopMeta,
+  item?: {validUntil?: string} | null,
+  todayOverride?: string
+): {
   label: string;
   ended: boolean;
   expiringSoon: boolean;
   daysLeft: number | null;
+  validUntil: string;
 } {
-  if (!meta || !meta.validUntil) {
+  const itemValid =
+    typeof item?.validUntil === 'string' && ISO_DATE_RE.test(item.validUntil.trim())
+      ? item.validUntil.trim()
+      : '';
+  const effectiveValidUntil = itemValid || meta?.validUntil || '';
+  if (!effectiveValidUntil) {
     return {
       label: 'Weekly specials',
       ended: false,
       expiringSoon: false,
       daysLeft: null,
+      validUntil: '',
     };
   }
-  const today = getJhbTodayIso();
+  const today =
+    todayOverride && ISO_DATE_RE.test(todayOverride)
+      ? todayOverride
+      : getJhbTodayIso();
   const todayMs = Date.parse(`${today}T00:00:00Z`);
-  const untilMs = Date.parse(`${meta.validUntil}T00:00:00Z`);
+  const untilMs = Date.parse(`${effectiveValidUntil}T00:00:00Z`);
   const daysLeft =
     Number.isFinite(todayMs) && Number.isFinite(untilMs)
       ? Math.round((untilMs - todayMs) / 86_400_000)
       : null;
-  const ended = daysLeft !== null ? daysLeft < 0 : meta.validUntil < today;
+  const ended =
+    daysLeft !== null ? daysLeft < 0 : effectiveValidUntil < today;
   const expiringSoon = daysLeft !== null && daysLeft >= 0 && daysLeft <= 2;
-  const formattedUntil = formatShortDate(meta.validUntil);
+  const formattedUntil = formatShortDate(effectiveValidUntil);
   let label = ended
     ? `Prices ended ${formattedUntil}`
     : `Prices valid until ${formattedUntil}`;
   if (daysLeft === 0) label = `Prices valid until today (${formattedUntil})`;
-  else if (daysLeft === 1) label = `Prices valid until tomorrow (${formattedUntil})`;
+  else if (daysLeft === 1)
+    label = `Prices valid until tomorrow (${formattedUntil})`;
   return {
     label,
     ended,
     expiringSoon,
     daysLeft,
+    validUntil: effectiveValidUntil,
   };
 }
 

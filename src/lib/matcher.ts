@@ -1,14 +1,12 @@
 import {
   AISLE_KEYWORDS,
   CATEGORIES,
-  CLASSIFICATION_ORDER,
   MULTI_ALC_BUNDLE_RE,
   NON_ALCOHOLIC_BEV_RE,
-  NON_DAIRY_CONTEXT_RE,
-  NON_FROZEN_CONTEXT_RE,
   NON_LIQUOR_CONTEXT_RE,
   SHOPS,
 } from '../data/categories';
+import {classifyCategory} from './categoriser';
 import {formatZar} from './format';
 import type {
   CatalogueCategoryChunkPayload,
@@ -637,22 +635,7 @@ export function classifyProduct(
   name: string,
   options?: {includeAisle?: boolean}
 ): CategoryKey | ProductClassification {
-  let detected: CategoryKey = 'other';
-  for (const key of CLASSIFICATION_ORDER) {
-    if (key === 'frozen' && NON_FROZEN_CONTEXT_RE.test(name)) continue;
-    if (key === 'dairy' && NON_DAIRY_CONTEXT_RE.test(name)) continue;
-    if (key === 'liquor') {
-      if (NON_LIQUOR_CONTEXT_RE.test(name)) continue;
-      if (NON_ALCOHOLIC_BEV_RE.test(name) && !MULTI_ALC_BUNDLE_RE.test(name)) {
-        continue;
-      }
-    }
-    const def = CATEGORIES.find((c) => c.key === key);
-    if (def?.regex && def.regex.test(name)) {
-      detected = key;
-      break;
-    }
-  }
+  const detected = classifyCategory(name);
 
   if (options?.includeAisle) {
     const {aisleKey, aisle} = getAisleForCategory(name, detected);
@@ -827,7 +810,7 @@ export function deriveMultiBuy(item: {
   } else if (item.combo?.singleEst && item.combo.singleEst > price) {
     singlePrice = round2(Number(item.combo.singleEst) / qty);
   } else {
-    singlePrice = round2((price * 1.18) / qty);
+    singlePrice = round2(price / qty);
   }
 
   return {
@@ -848,16 +831,27 @@ export function computeUnitPrice(
 ): UnitPriceInfo | null {
   if (price <= 0) return null;
 
+  const hasExplicitMultiBuyPhrase = (rule: MultiBuyRule) =>
+    /\b(?:buy(?:\s+any)?\s+\d+|any\s+\d+\s+for|\d+\s+for\s+r)/i.test(name) ||
+    /\b(?:buy(?:\s+any)?\s+\d+|\d+\s+for\s+r)/i.test(rule.note || '');
+
   if (size && size.base > 0) {
-    // If price is a multi-buy bundle for single-pack items (e.g. "Coca-Cola 2L (Buy 2)" R44), scale base by multiBuy.qty
+    const isEchoedSingleShrinkPack =
+      Boolean(multiBuy && size.packCount && size.packCount > 1) &&
+      multiBuy!.qty === size.packCount &&
+      !hasExplicitMultiBuyPhrase(multiBuy!);
     const totalBase =
-      multiBuy && multiBuy.qty > 1 && !(size.packCount && size.packCount > 1)
+      multiBuy && multiBuy.qty > 1 && !isEchoedSingleShrinkPack
         ? size.base * multiBuy.qty
         : size.base;
     const per100Div = totalBase / 100;
     if (per100Div <= 0) return null;
-    const unitCost = round2(price / per100Div);
-    const cardUnitCost = round2((cardPrice || price) / per100Div);
+    const basePrice =
+      multiBuy && multiBuy.qty > 1 && multiBuy.bundlePrice > 0
+        ? multiBuy.bundlePrice
+        : price;
+    const unitCost = round2(basePrice / per100Div);
+    const cardUnitCost = round2((cardPrice || basePrice) / per100Div);
     const metric = size.vol ? '100ml' : '100g';
     return {
       unitKind: size.vol ? 'volume' : 'mass',
@@ -869,17 +863,26 @@ export function computeUnitPrice(
     };
   }
 
-  const count =
-    multiBuy && multiBuy.qty > 1
-      ? multiBuy.qty
-      : packCount && packCount > 1
-        ? packCount
-        : /\b(?:each|loaf|tub|tin|jar|bottle|pack)\b/i.test(name)
-          ? 1
-          : 0;
+  let count = 0;
+  if (multiBuy && multiBuy.qty > 1) {
+    const innerPack = packCount && packCount > 1 ? packCount : 1;
+    const isEchoedPack =
+      innerPack > 1 &&
+      multiBuy.qty === innerPack &&
+      !hasExplicitMultiBuyPhrase(multiBuy);
+    count = isEchoedPack ? innerPack : innerPack * multiBuy.qty;
+  } else if (packCount && packCount > 1) {
+    count = packCount;
+  } else if (/\b(?:each|loaf|tub|tin|jar|bottle|pack)\b/i.test(name)) {
+    count = 1;
+  }
   if (count > 0) {
-    const unitCost = round2(price / count);
-    const cardUnitCost = round2((cardPrice || price) / count);
+    const basePrice =
+      multiBuy && multiBuy.qty > 1 && multiBuy.bundlePrice > 0
+        ? multiBuy.bundlePrice
+        : price;
+    const unitCost = round2(basePrice / count);
+    const cardUnitCost = round2((cardPrice || basePrice) / count);
     return {
       unitKind: 'count',
       unitMetric: 'item',
@@ -891,6 +894,55 @@ export function computeUnitPrice(
   }
 
   return null;
+}
+
+/**
+ * Compares two offers without numerically mixing incompatible unit metrics
+ * (R/100g vs R/100ml vs R/item vs unsized raw price).
+ */
+export function compareOffersByValue(
+  a: IndexedProduct,
+  b: IndexedProduct,
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS,
+  preferredKind?: UnitPriceInfo['unitKind'] | null
+): number {
+  const aKind = a.unitPrice?.unitKind ?? null;
+  const bKind = b.unitPrice?.unitKind ?? null;
+  if (aKind && bKind && aKind === bKind) {
+    return (
+      getEffectiveUnitCost(a, ownedCards) -
+        getEffectiveUnitCost(b, ownedCards) ||
+      getSingleUnitPrice(a, ownedCards) - getSingleUnitPrice(b, ownedCards)
+    );
+  }
+  if (preferredKind) {
+    const aMatch = aKind === preferredKind;
+    const bMatch = bKind === preferredKind;
+    if (aMatch !== bMatch) return aMatch ? -1 : 1;
+  }
+  return getSingleUnitPrice(a, ownedCards) - getSingleUnitPrice(b, ownedCards);
+}
+
+function getMajorityUnitKind(
+  products: IndexedProduct[]
+): UnitPriceInfo['unitKind'] | null {
+  const counts: Record<UnitPriceInfo['unitKind'], number> = {
+    mass: 0,
+    volume: 0,
+    count: 0,
+  };
+  for (const p of products) {
+    if (p.unitPrice?.unitKind) counts[p.unitPrice.unitKind] += 1;
+  }
+  let bestKind: UnitPriceInfo['unitKind'] | null = null;
+  let bestCount = 0;
+  for (const kind of ['volume', 'mass', 'count'] as const) {
+    if (counts[kind] > bestCount) {
+      bestCount = counts[kind];
+      bestKind = kind;
+    }
+  }
+  return bestCount >= 2 ? bestKind : null;
 }
 
 export function getEffectivePrice(
@@ -965,6 +1017,53 @@ export interface MultiBuyNudge {
   label: string;
 }
 
+function resolveMultiBuyBundlePrice(
+  product: IndexedProduct,
+  rule: NonNullable<IndexedProduct['multiBuy']>,
+  qualifies: boolean
+): number {
+  if (
+    !qualifies ||
+    !(product.cardPrice > 0) ||
+    product.cardPrice >= rule.bundlePrice
+  ) {
+    return rule.bundlePrice;
+  }
+  const single = rule.singlePrice > 0 ? rule.singlePrice : product.price;
+  // Guard against a single-unit/per-each cardPrice being mistaken for the full bundle total
+  if (
+    single > 0 &&
+    rule.qty >= 2 &&
+    product.cardPrice <= single &&
+    rule.bundlePrice > single * 1.1
+  ) {
+    return rule.bundlePrice;
+  }
+  return product.cardPrice;
+}
+
+export function getProductSavingAmount(
+  product: IndexedProduct,
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+): number {
+  const qualifies = !product.card || ownedCards.includes(product.card);
+  if (!qualifies) return 0;
+  if (product.multiBuy && product.multiBuy.qty > 1) {
+    const rule = product.multiBuy;
+    const bundlePrice = resolveMultiBuyBundlePrice(product, rule, true);
+    const single = rule.singlePrice > 0 ? rule.singlePrice : product.price;
+    const bundleSave = round2(rule.qty * single - bundlePrice);
+    if (bundleSave > 0) return bundleSave;
+    return product.combo.saving > 0 ? round2(product.combo.saving) : 0;
+  }
+  const cardSave =
+    product.cardPrice > 0 && product.cardPrice < product.price
+      ? round2(product.price - product.cardPrice)
+      : 0;
+  const comboSave = product.combo.saving > 0 ? round2(product.combo.saving) : 0;
+  return Math.max(cardSave, comboSave);
+}
+
 export function getMultiBuyNudge(
   product: IndexedProduct,
   qty: number,
@@ -980,10 +1079,7 @@ export function getMultiBuyNudge(
   const addQty = rule.qty - rem;
   if (addQty > 2) return null;
 
-  const bundlePrice =
-    product.cardPrice > 0 && product.cardPrice < rule.bundlePrice
-      ? product.cardPrice
-      : rule.bundlePrice;
+  const bundlePrice = resolveMultiBuyBundlePrice(product, rule, true);
   const singlePrice = rule.singlePrice > 0 ? rule.singlePrice : product.price;
   const savingVsSingles = round2(rule.qty * singlePrice - bundlePrice);
   if (savingVsSingles < 1) return null;
@@ -1028,10 +1124,7 @@ export function computeProductCostForQty(
 
   if (product.multiBuy && product.multiBuy.qty > 1) {
     const rule = product.multiBuy;
-    const bundlePrice =
-      qualifies && product.cardPrice > 0 && product.cardPrice < rule.bundlePrice
-        ? product.cardPrice
-        : rule.bundlePrice;
+    const bundlePrice = resolveMultiBuyBundlePrice(product, rule, qualifies);
     const single = rule.singlePrice > 0 ? rule.singlePrice : shelfSingle;
 
     if (qualifies) {
@@ -1041,7 +1134,7 @@ export function computeProductCostForQty(
       const noCardCost = round2(q * single);
       const cardSaved = product.card
         ? Math.max(0, round2(noCardCost - cost))
-        : Math.max(0, round2(q * single - cost));
+        : 0;
       return {
         cost,
         cardSaved,
@@ -1053,7 +1146,8 @@ export function computeProductCostForQty(
       const cost = round2(q * single);
       const bundles = Math.floor(q / rule.qty);
       const rem = q % rule.qty;
-      const withCardCost = round2(bundles * bundlePrice + rem * single);
+      const withCardBundle = resolveMultiBuyBundlePrice(product, rule, true);
+      const withCardCost = round2(bundles * withCardBundle + rem * single);
       return {
         cost,
         cardSaved: 0,
@@ -1087,15 +1181,16 @@ export function computeComboInfo(
   const allowMultiBuy = options?.allowMultiBuy !== false;
   if (allowMultiBuy && item.combo && item.combo.packQty > 1) {
     const qty = item.combo.packQty;
-    const singleEst = Number(item.combo.singleEst) || price * 1.18;
-    const saving = Math.round((singleEst - price) * 100) / 100;
+    const rawSingleEst = Number(item.combo.singleEst);
+    const hasRegularPrice = Number.isFinite(rawSingleEst) && rawSingleEst > price;
+    const saving = hasRegularPrice ? round2(rawSingleEst - price) : 0;
     const unitPrice = price / qty;
     return {
       isCombo: true,
       packQty: qty,
       unitPrice,
       saving,
-      ...(singleEst > price ? {regularPrice: round2(singleEst)} : {}),
+      ...(hasRegularPrice ? {regularPrice: round2(rawSingleEst)} : {}),
       bestChoice: saving > 0 ? 'combo' : 'single',
       badgeText: saving > 0 ? `Saves ${formatZar(saving)}` : `Combo (${qty}x)`,
       detailText:
@@ -1134,19 +1229,16 @@ export function computeComboInfo(
     }
   }
   if (allowMultiBuy) {
-    const m = item.name.match(/\b(?:buy(?:\s+any)?|pack\s+of)\s+(\d+)\b/i);
+    const m = item.name.match(/\bbuy(?:\s+any)?\s+(\d+)\b/i);
     if (m && Number(m[1]) > 1) {
       const qty = Number(m[1]);
-      const estSingle = (price * 1.18) / qty;
-      const saving = Math.round((estSingle * qty - price) * 100) / 100;
       return {
         isCombo: true,
         packQty: qty,
         unitPrice: price / qty,
-        saving,
-        bestChoice: saving > 0 ? 'combo' : 'single',
-        badgeText:
-          saving > 0 ? `Saves ~${formatZar(saving)}` : `Multi-buy (${qty}x)`,
+        saving: 0,
+        bestChoice: 'single',
+        badgeText: `Multi-buy (${qty}x)`,
         detailText: `${qty} for ${formatZar(price)} (${formatZar(price / qty)} each)`,
       };
     }
@@ -1232,6 +1324,10 @@ export function indexCatalogue(
         image: item.image,
         image_web: item.image_web,
         image_url: item.image_url,
+        ...(typeof item.validUntil === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(item.validUntil.trim())
+          ? {validUntil: item.validUntil.trim()}
+          : {}),
       });
     });
   }
@@ -1328,6 +1424,10 @@ function hydrateCompactEntry(entry: CompactIndexEntry): IndexedProduct {
     image: entry.image,
     image_web: entry.image_web,
     image_url: entry.image_url,
+    ...(typeof entry.validUntil === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(entry.validUntil.trim())
+      ? {validUntil: entry.validUntil.trim()}
+      : {}),
   };
 }
 
@@ -1372,6 +1472,9 @@ export function mergeCategoryChunk(
       image_web: rich.image_web || item.image_web,
       image_url: rich.image_url || item.image_url,
       url: rich.url || item.url,
+      ...(rich.validUntil || item.validUntil
+        ? {validUntil: rich.validUntil || item.validUntil}
+        : {}),
       multiBuy: rich.multiBuy ?? item.multiBuy,
       combo:
         rich.combo.isCombo ||
@@ -1593,22 +1696,34 @@ interface ParsedQuery {
   breadColorWant: 'white' | 'brown' | null;
 }
 
-function parseSingleQuery(raw: string): ParsedQuery {
+const LEADING_MULTIPACK_SIZE_RE = new RegExp(
+  `^\\d+\\s*[x×]\\s*\\d+(?:[.,]\\d+)?\\s*${SIZE_UNIT_RE_SRC}\\b`,
+  'i'
+);
+const TRAILING_MULTIPACK_SIZE_RE = new RegExp(
+  `\\b\\d+(?:[.,]\\d+)?\\s*${SIZE_UNIT_RE_SRC}\\s*[x×]\\s*\\d+$`,
+  'i'
+);
+
+export function parseSingleQuery(raw: string): ParsedQuery {
   let qty = 1;
   let rest = raw.trim();
   let wantPackCount: number | null = null;
 
-  const explicitMult =
-    rest.match(/^(\d+)\s*[x×]\s*(.+)$/i) ||
-    rest.match(/^(.+?)\s*[x×]\s*(\d+)$/i);
-  if (explicitMult) {
-    if (/^\d/.test(explicitMult[1])) {
-      qty = Math.min(99, Number(explicitMult[1]) || 1);
-      rest = explicitMult[2].trim();
-    } else {
-      qty = Math.min(99, Number(explicitMult[2]) || 1);
-      rest = explicitMult[1].trim();
-    }
+  // Keep multipack sizes ("6 x 1L milk", "milk 1L x 6") intact for parseSize()
+  const leadingMult = !LEADING_MULTIPACK_SIZE_RE.test(rest)
+    ? rest.match(/^(\d+)\s*[x×]\s*(.+)$/i)
+    : null;
+  const trailingMult =
+    !leadingMult && !TRAILING_MULTIPACK_SIZE_RE.test(rest)
+      ? rest.match(/^(.+?)\s*[x×]\s*(\d+)$/i)
+      : null;
+  if (leadingMult) {
+    qty = Math.min(99, Number(leadingMult[1]) || 1);
+    rest = leadingMult[2].trim();
+  } else if (trailingMult) {
+    qty = Math.min(99, Number(trailingMult[2]) || 1);
+    rest = trailingMult[1].trim();
   }
 
   // Handle "half dozen eggs", "dozen eggs", "tray of 30 eggs"
@@ -1651,7 +1766,7 @@ function parseSingleQuery(raw: string): ParsedQuery {
       if (PACK_COUNT_NOUN_RE.test(afterNum) || leadingNum >= 6) {
         wantPackCount = wantPackCount ?? leadingNum;
         rest = afterNum;
-      } else if (!explicitMult) {
+      } else if (!leadingMult && !trailingMult) {
         qty = Math.min(99, leadingNum || 1);
         rest = afterNum;
       }
@@ -1715,9 +1830,11 @@ function parseSingleQuery(raw: string): ParsedQuery {
     .filter(
       (t) =>
         t &&
+        t !== 'x' &&
+        t !== '×' &&
         !STOP_WORDS.has(t) &&
         !/^\d+$/.test(t) &&
-        !/^\d+(?:[.,]\d+)?(?:kgs?|kilos?|gr|gms?|grams?|g|ml|ltrs?|lt|litres?|l)$/.test(
+        !/^(?:\d+[x×])?\d+(?:[.,]\d+)?(?:kgs?|kilos?|gr|gms?|grams?|g|ml|ltrs?|lt|litres?|l)(?:[x×]\d+)?$/.test(
           t
         )
     )
@@ -1898,13 +2015,22 @@ function scoreCandidatesForQuery(
     }
 
     if (wantSize && c.size) {
-      const diff =
-        Math.abs(c.size.base - wantSize.base) / Math.max(wantSize.base, 1);
-      if (diff < 0.05) score += 14;
-      else if (diff < 0.25) score += 7;
-      else if (diff < 0.6) score += 2;
-      else score -= 4;
-      if (c.size.vol === wantSize.vol) score += 2;
+      if (c.size.vol !== wantSize.vol) {
+        score -= 8;
+      } else {
+        const diff =
+          Math.abs(c.size.base - wantSize.base) / Math.max(wantSize.base, 1);
+        if (diff < 0.05) score += 14;
+        else if (diff < 0.25) score += 7;
+        else if (diff < 0.6) score += 2;
+        else score -= 4;
+        score += 2;
+        if (wantSize.packCount && wantSize.packCount > 1) {
+          score += c.size.packCount === wantSize.packCount ? 6 : -4;
+        } else if (c.size.packCount && c.size.packCount > 1) {
+          score -= 2;
+        }
+      }
     }
 
     if (wantPackCount) {
@@ -1937,8 +2063,7 @@ function scoreCandidatesForQuery(
   return results.sort(
     (a, b) =>
       b.score - a.score ||
-      a.unitCost - b.unitCost ||
-      a.singlePrice - b.singlePrice
+      compareOffersByValue(a.c, b.c, ownedCards)
   );
 }
 
@@ -2232,8 +2357,7 @@ export function searchSingleItemComparison(
         }
         return (
           b.score - a.score ||
-          a.unitCost - b.unitCost ||
-          a.singlePrice - b.singlePrice
+          compareOffersByValue(a.c, b.c, ownedCards)
         );
       })
       .map((x) => x.c);
@@ -2270,17 +2394,28 @@ export function searchSingleItemComparison(
         }
       }
     }
-    const maxComboSave = topOffers.reduce(
-      (max, item) => Math.max(max, item.combo.saving > 0 ? item.combo.saving : 0),
+    const maxOfferSave = topOffers.reduce(
+      (max, item) => Math.max(max, getProductSavingAmount(item, ownedCards)),
       0
     );
+    const maxLoyaltyCardSave = topOffers.reduce((max, item) => {
+      if (!item.card || !ownedCards.includes(item.card)) return max;
+      const saved =
+        item.multiBuy && item.multiBuy.qty > 1
+          ? computeProductCostForQty(item, item.multiBuy.qty, ownedCards).cardSaved
+          : item.cardPrice > 0 && item.cardPrice < item.price
+            ? round2(item.price - item.cardPrice)
+            : 0;
+      return Math.max(max, saved);
+    }, 0);
     return {
       store: shop.key,
       label: shop.label,
       loyaltyProgram,
       best,
       alternatives: topOffers.slice(1, 4),
-      bestSaving: round2(maxComboSave),
+      bestSaving: round2(maxOfferSave),
+      loyaltyCardSaving: round2(maxLoyaltyCardSave),
       vsDearestSaving: 0,
       ...(sizeNote ? {sizeNote} : {}),
     };
@@ -2298,8 +2433,17 @@ export function searchSingleItemComparison(
     ? Math.min(...bestSinglePrices)
     : 0;
 
+  const allBestOffers = perStoreRaw
+    .map((r) => r.best)
+    .filter((p): p is IndexedProduct => Boolean(p));
+  const preferredUnitKind = getMajorityUnitKind(allBestOffers);
+
+  const loyaltySavingByStore = new Map<ShopKey, number>(
+    perStoreRaw.map((r) => [r.store, r.loyaltyCardSaving])
+  );
+
   const perStore: SingleItemStoreResult[] = perStoreRaw
-    .map((row) => {
+    .map(({loyaltyCardSaving: _lc, ...row}) => {
       const singleP = row.best ? getSingleUnitPrice(row.best, ownedCards) : 0;
       const vsDearest =
         row.best && dearestPriceEff > singleP + 0.01
@@ -2314,11 +2458,11 @@ export function searchSingleItemComparison(
     })
     .sort((a, b) => {
       if (a.best && b.best) {
-        return (
-          getEffectiveUnitCost(a.best, ownedCards) -
-            getEffectiveUnitCost(b.best, ownedCards) ||
-          getSingleUnitPrice(a.best, ownedCards) -
-            getSingleUnitPrice(b.best, ownedCards)
+        return compareOffersByValue(
+          a.best,
+          b.best,
+          ownedCards,
+          preferredUnitKind
         );
       }
       if (a.best) return -1;
@@ -2329,12 +2473,8 @@ export function searchSingleItemComparison(
   const bestPrices = perStore
     .map((r) => r.best)
     .filter((p): p is IndexedProduct => Boolean(p))
-    .sort(
-      (a, b) =>
-        getEffectiveUnitCost(a, ownedCards) -
-          getEffectiveUnitCost(b, ownedCards) ||
-        getSingleUnitPrice(a, ownedCards) -
-          getSingleUnitPrice(b, ownedCards)
+    .sort((a, b) =>
+      compareOffersByValue(a, b, ownedCards, preferredUnitKind)
     );
 
   const cheapestProduct = bestPrices[0] || null;
@@ -2343,59 +2483,22 @@ export function searchSingleItemComparison(
       ? round2(dearestPriceEff - cheapestPriceEff)
       : 0;
 
-  const xtraSavingsAmount = round2(
-    Math.max(
-      0,
-      ...perStore
-        .filter((r) => r.loyaltyProgram === 'Xtra Savings')
-        .map((r) => r.bestSaving)
-    )
-  );
+  const maxLoyaltyFor = (program: LoyaltyProgramName) =>
+    round2(
+      Math.max(
+        0,
+        ...perStore
+          .filter((r) => r.loyaltyProgram === program)
+          .map((r) => loyaltySavingByStore.get(r.store) ?? 0)
+      )
+    );
 
-  const smartShopperAmount = round2(
-    Math.max(
-      0,
-      ...perStore
-        .filter((r) => r.loyaltyProgram === 'Smart Shopper')
-        .map((r) => r.bestSaving)
-    )
-  );
-
-  const wRewardsAmount = round2(
-    Math.max(
-      0,
-      ...perStore
-        .filter((r) => r.loyaltyProgram === 'WRewards')
-        .map((r) => r.bestSaving)
-    )
-  );
-
-  const makroMCardAmount = round2(
-    Math.max(
-      0,
-      ...perStore
-        .filter((r) => r.loyaltyProgram === 'Makro mCard')
-        .map((r) => r.bestSaving)
-    )
-  );
-
-  const betterRewardsAmount = round2(
-    Math.max(
-      0,
-      ...perStore
-        .filter((r) => r.loyaltyProgram === 'Better Rewards')
-        .map((r) => r.bestSaving)
-    )
-  );
-
-  const clubCardAmount = round2(
-    Math.max(
-      0,
-      ...perStore
-        .filter((r) => r.loyaltyProgram === 'ClubCard')
-        .map((r) => r.bestSaving)
-    )
-  );
+  const xtraSavingsAmount = maxLoyaltyFor('Xtra Savings');
+  const smartShopperAmount = maxLoyaltyFor('Smart Shopper');
+  const wRewardsAmount = maxLoyaltyFor('WRewards');
+  const makroMCardAmount = maxLoyaltyFor('Makro mCard');
+  const betterRewardsAmount = maxLoyaltyFor('Better Rewards');
+  const clubCardAmount = maxLoyaltyFor('ClubCard');
 
   return {
     query: trimmed,
@@ -2499,7 +2602,6 @@ export function compareShopsForNeeds(
   ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
 ): {mixTotal: number; rows: ShopComparisonRow[]} {
   let mixTotal = 0;
-  const maxCostByNeed = new Map<string, number>();
   const sizeMismatchByNeed = new Map<string, Partial<Record<ShopKey, string>>>();
 
   for (const n of needs) {
@@ -2511,10 +2613,7 @@ export function compareShopsForNeeds(
       const costs = candidates.map(
         (c) => computeProductCostForQty(c, qty, ownedCards).cost
       );
-      const minCost = Math.min(...costs);
-      const maxCost = Math.max(...costs);
-      mixTotal += minCost;
-      maxCostByNeed.set(n.id, maxCost);
+      mixTotal += Math.min(...costs);
     }
     sizeMismatchByNeed.set(n.id, getNeedSizeMismatches(n, byId));
   }
@@ -2558,13 +2657,16 @@ export function compareShopsForNeeds(
         totalWithSubstitutes += calc.cost;
         potentialCardSavings += calc.potentialCardSaving;
 
-        const maxPeerCost = maxCostByNeed.get(n.id) ?? calc.cost;
-        const vsDearest = Math.max(0, maxPeerCost - calc.cost);
-        const comboSave =
-          item.combo.saving > 0 ? item.combo.saving * qty : 0;
-        const itemSaving = calc.cardSaved > 0 ? calc.cardSaved : comboSave > 0 ? comboSave : vsDearest;
-        loyaltySaved += itemSaving;
-        if ((item.combo.isCombo && comboSave > 0) || calc.multiBuyApplied) {
+        const isNoCardStore = shop.key === 'dischem' || shop.key === 'clicks';
+        const verifiedSinglePromoSave =
+          isNoCardStore && !item.multiBuy && item.combo.saving > 0
+            ? round2(item.combo.saving * qty)
+            : 0;
+        loyaltySaved += isNoCardStore ? verifiedSinglePromoSave : calc.cardSaved;
+        if (
+          calc.multiBuyApplied ||
+          (!item.multiBuy && item.combo.isCombo && item.combo.saving > 0)
+        ) {
           comboWins.push(n.need);
         }
       }

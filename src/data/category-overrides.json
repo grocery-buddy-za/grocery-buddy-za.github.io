@@ -1,0 +1,11 @@
+{
+  "_comment": "Manual product category overrides checked BEFORE regex rules (first match wins). Each entry supports exactly one matcher: exact (full name, case-insensitive), contains (substring, case-insensitive), or regex (JS regex pattern, case-insensitive). Edit this file and re-run `npm run split-catalogue` to update categories without touching code.",
+  "overrides": [
+    { "contains": "microwave popcorn", "category": "snacks" },
+    { "contains": "kettle crunchy popcorn", "category": "snacks" },
+    { "contains": "iron brew", "category": "drinks" },
+    { "contains": "pigs in blankets", "category": "meat" },
+    { "contains": "christmas crackers", "category": "appliances" },
+    { "contains": "beauty blender", "category": "personal" }
+  ]
+}

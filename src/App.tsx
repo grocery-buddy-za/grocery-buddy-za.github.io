@@ -756,10 +756,17 @@ export default function App() {
       cache: 'no-cache',
     }).catch(() => null);
 
+    const splitSignature = (p: CatalogueSplitIndexPayload | undefined) =>
+      p
+        ? `${p.v}|${p.updated}|${p.totalItems ?? p.items?.length ?? 0}|${JSON.stringify(p.shops || {})}`
+        : '';
+
     const cachedSplit = await readCachedSplitIndex();
     if (!isActive()) return;
+    let cachedSplitSig = '';
     if (cachedSplit?.payload?.items?.length) {
       hasCachedData = true;
+      cachedSplitSig = splitSignature(cachedSplit.payload);
       const indexed = indexSplitCatalogue(
         cachedSplit.payload,
         'cache',
@@ -786,6 +793,14 @@ export default function App() {
       if (res && res.ok) {
         const splitPayload = (await res.json()) as CatalogueSplitIndexPayload;
         if (isActive() && splitPayload?.items?.length) {
+          const nextSig = splitSignature(splitPayload);
+          if (cachedSplitSig && nextSig === cachedSplitSig) {
+            setCatalogueMeta((prev) =>
+              prev ? {...prev, source: 'network', lastSyncedAt: Date.now()} : prev
+            );
+            setCatalogueStatus('ready');
+            return;
+          }
           const indexed = indexSplitCatalogue(
             splitPayload,
             'network',

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import {useMemo, useState} from 'react';
 import {PANTRY_QUICK_STAPLES} from '../data/categories';
+import {selectRelevantFoodSpecials} from '../lib/aiHelpers';
 import {postApiJson} from '../lib/api';
 import {formatZar, getShopInfo} from '../lib/format';
 import {t} from '../lib/i18n';
@@ -132,18 +133,21 @@ export function PantryMealBuddyView({
     [pantryItems]
   );
 
+  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
+
   const missingSpecialsMap = useMemo(() => {
     const map = new Map<string, IndexedProduct>();
     if (!mealPlan?.consolidatedShoppingList?.length || !catalogue.length) {
       return map;
     }
+    const byId = new Map(catalogue.map((p) => [p.id, p]));
     const query = mealPlan.consolidatedShoppingList
       .map((x) => x.item)
       .join(', ');
     const {needs} = matchShoppingList(query, catalogue);
     for (const need of needs) {
       const options = Object.values(need.picks)
-        .map((id) => catalogue.find((p) => p.id === id))
+        .map((id) => (id ? byId.get(id) : undefined))
         .filter((p): p is IndexedProduct => Boolean(p))
         .sort((a, b) => a.price - b.price);
       if (options[0]) {
@@ -172,14 +176,14 @@ export function PantryMealBuddyView({
     }
     setIsGenerating(true);
     setErrorMessage(null);
+    setFallbackNotice(null);
 
     try {
-      const specialsSample = catalogue
-        .slice(0, 18)
-        .map(
-          (c) =>
-            `${c.name} (${formatZar(c.price)} at ${getShopInfo(c.store).label})`
-        );
+      const specialsSample = selectRelevantFoodSpecials(
+        catalogue,
+        pantryItems,
+        18
+      );
 
       const data = await postApiJson<MealPlanResult>('/api/meal-plan', {
         pantryItems,
@@ -193,8 +197,12 @@ export function PantryMealBuddyView({
       setSelectedDayIdx(0);
       setExpandedSteps({});
       onNotify('AI Meal Plan ready!');
-    } catch {
-      // Automatic client-side SA Meal Planner fallback for static GitHub Pages & offline use
+    } catch (err) {
+      const reason =
+        err instanceof Error && err.message.trim()
+          ? err.message.trim()
+          : 'Live AI service could not be reached.';
+      // Automatic client-side SA Meal Planner fallback for static/offline use
       const localPlan = generateLocalMealPlan({
         pantryItems,
         days,
@@ -206,7 +214,10 @@ export function PantryMealBuddyView({
       onSaveMealPlan(localPlan);
       setSelectedDayIdx(0);
       setExpandedSteps({});
-      onNotify('Meal Plan ready from your pantry!');
+      setFallbackNotice(
+        `Built with the offline pantry planner because live AI was unavailable (${reason}).`
+      );
+      onNotify('AI unavailable — built an offline pantry plan.');
     } finally {
       setIsGenerating(false);
     }
@@ -217,6 +228,7 @@ export function PantryMealBuddyView({
     if (!mealPlan || !instruction) return;
     setIsRefining(true);
     setErrorMessage(null);
+    setFallbackNotice(null);
 
     try {
       const data = await postApiJson<MealPlanResult>('/api/meal-plan/refine', {
@@ -227,7 +239,11 @@ export function PantryMealBuddyView({
       onSaveMealPlan(data);
       setRefineText('');
       onNotify('Meal plan updated!');
-    } catch {
+    } catch (err) {
+      const reason =
+        err instanceof Error && err.message.trim()
+          ? err.message.trim()
+          : 'Live AI service could not be reached.';
       const refined = refineLocalMealPlan({
         currentPlan: mealPlan,
         pantryItems,
@@ -235,7 +251,10 @@ export function PantryMealBuddyView({
       });
       onSaveMealPlan(refined);
       setRefineText('');
-      onNotify('Meal plan updated!');
+      setFallbackNotice(
+        `Updated with the offline planner because live AI was unavailable (${reason}).`
+      );
+      onNotify('AI unavailable — updated plan offline.');
     } finally {
       setIsRefining(false);
     }
@@ -594,6 +613,23 @@ export function PantryMealBuddyView({
             <div className="mt-4 rounded-xl bg-red-50 dark:bg-red-950/30 p-3.5 text-sm text-red-700 dark:text-red-300">
               <p className="font-semibold">Could not create meal plan</p>
               <p className="mt-0.5 text-xs">{errorMessage}</p>
+            </div>
+          )}
+
+          {fallbackNotice && !errorMessage && (
+            <div
+              role="status"
+              className="mt-4 flex items-start justify-between gap-2 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/30 p-3 text-xs text-amber-900 dark:text-amber-200"
+            >
+              <p>{fallbackNotice}</p>
+              <button
+                type="button"
+                onClick={() => setFallbackNotice(null)}
+                aria-label="Dismiss offline planner notice"
+                className="shrink-0 rounded-md p-0.5 text-amber-700 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-900/50"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
             </div>
           )}
         </section>

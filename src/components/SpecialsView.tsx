@@ -15,7 +15,7 @@ import {
   Store,
   X,
 } from 'lucide-react';
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
 import {
   CATEGORIES,
   SHOPS,
@@ -24,6 +24,7 @@ import {CATEGORY_FALLBACK_TILES} from '../data/tileFallbacks';
 import {getApiJson} from '../lib/api';
 import {
   formatZar,
+  getJhbTodayIso,
   getShopFreshness,
   getStoreLoyaltyProgram,
 } from '../lib/format';
@@ -44,6 +45,7 @@ import {
   getEffectivePrice,
   getEffectiveUnitCost,
   getGranularAislesForCategory,
+  getProductSavingAmount,
   inferAisleForQuery,
   searchSingleItemComparison,
 } from '../lib/matcher';
@@ -474,6 +476,7 @@ interface SavedSpecialsFilters {
   selectedShop: 'all' | ShopKey;
   sortBy: SortOption;
   combosOnly: boolean;
+  hideEnded: boolean;
   visibleLimit: number;
 }
 
@@ -485,6 +488,7 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
     selectedShop: 'all',
     sortBy: 'p-asc',
     combosOnly: false,
+    hideEnded: false,
     visibleLimit: PAGE_SIZE,
   };
   if (typeof window === 'undefined') return defaults;
@@ -522,6 +526,7 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
       selectedShop: validShop ? parsed.selectedShop! : 'all',
       sortBy: validSort ? parsed.sortBy! : 'p-asc',
       combosOnly: Boolean(parsed.combosOnly),
+      hideEnded: Boolean(parsed.hideEnded),
       visibleLimit:
         typeof parsed.visibleLimit === 'number' && parsed.visibleLimit >= PAGE_SIZE
           ? parsed.visibleLimit
@@ -561,6 +566,7 @@ export function SpecialsView({
     readSavedSpecialsFilters()
   );
   const [searchQuery, setSearchQuery] = useState(initialFilters.searchQuery);
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedCategory, setSelectedCategory] = useState<CategoryKey>(
     initialFilters.selectedCategory
   );
@@ -572,6 +578,7 @@ export function SpecialsView({
   );
   const [sortBy, setSortBy] = useState<SortOption>(initialFilters.sortBy);
   const [combosOnly, setCombosOnly] = useState(initialFilters.combosOnly);
+  const [hideEnded, setHideEnded] = useState(initialFilters.hideEnded);
   const [visibleLimit, setVisibleLimit] = useState(initialFilters.visibleLimit);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [confirmed18Plus, setConfirmed18Plus] = useState(false);
@@ -588,7 +595,10 @@ export function SpecialsView({
   const filterDidMountRef = useRef(false);
 
   const activeFilterCount =
-    (sortBy !== 'p-asc' ? 1 : 0) + (combosOnly ? 1 : 0) + (!unitPricesEnabled ? 1 : 0);
+    (sortBy !== 'p-asc' ? 1 : 0) +
+    (combosOnly ? 1 : 0) +
+    (hideEnded ? 1 : 0) +
+    (!unitPricesEnabled ? 1 : 0);
 
   useEffect(() => {
     try {
@@ -601,6 +611,7 @@ export function SpecialsView({
           selectedShop,
           sortBy,
           combosOnly,
+          hideEnded,
           visibleLimit,
         })
       );
@@ -614,6 +625,7 @@ export function SpecialsView({
     selectedShop,
     sortBy,
     combosOnly,
+    hideEnded,
     visibleLimit,
   ]);
 
@@ -847,8 +859,8 @@ export function SpecialsView({
     );
 
   const inferredAisle = useMemo(
-    () => inferAisleForQuery(searchQuery, catalogue),
-    [searchQuery, catalogue]
+    () => inferAisleForQuery(deferredSearchQuery, catalogue),
+    [deferredSearchQuery, catalogue]
   );
 
   const inferredAisleLabel = useMemo(() => {
@@ -860,14 +872,20 @@ export function SpecialsView({
 
   const granularAisleOptions = useMemo(() => {
     if (selectedCategory === 'all') return [];
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+    const todayIso = hideEnded ? getJhbTodayIso() : '';
+    const shopMetas = catalogueMeta?.shops;
     const counts = new Map<string, number>();
 
     for (const item of catalogue) {
       if (item.category !== selectedCategory) continue;
       if (selectedShop !== 'all' && item.store !== selectedShop) continue;
       if (combosOnly && !item.combo.isCombo) continue;
+      if (hideEnded) {
+        const until = item.validUntil || shopMetas?.[item.store]?.validUntil || '';
+        if (until && until < todayIso) continue;
+      }
       if (tokens.length > 0 && !tokens.every((t) => item.lowerName.includes(t))) {
         continue;
       }
@@ -893,11 +911,21 @@ export function SpecialsView({
       }
     }
     return options;
-  }, [catalogue, selectedCategory, selectedShop, combosOnly, searchQuery]);
+  }, [
+    catalogue,
+    catalogueMeta,
+    selectedCategory,
+    selectedShop,
+    combosOnly,
+    hideEnded,
+    deferredSearchQuery,
+  ]);
 
   const filteredProducts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+    const todayIso = hideEnded ? getJhbTodayIso() : '';
+    const shopMetas = catalogueMeta?.shops;
 
     const filtered = catalogue.filter((item) => {
       if (selectedShop !== 'all' && item.store !== selectedShop) return false;
@@ -912,6 +940,10 @@ export function SpecialsView({
         return false;
       }
       if (combosOnly && !item.combo.isCombo) return false;
+      if (hideEnded) {
+        const until = item.validUntil || shopMetas?.[item.store]?.validUntil || '';
+        if (until && until < todayIso) return false;
+      }
       if (tokens.length > 0) {
         for (const t of tokens) {
           if (!item.lowerName.includes(t)) return false;
@@ -921,9 +953,19 @@ export function SpecialsView({
     });
 
     const sorted = [...filtered];
-    if (sortBy === 'p-asc') sorted.sort((a, b) => a.price - b.price);
-    else if (sortBy === 'p-desc') sorted.sort((a, b) => b.price - a.price);
-    else if (sortBy === 'u-asc') {
+    if (sortBy === 'p-asc') {
+      sorted.sort(
+        (a, b) =>
+          getEffectivePrice(a, ownedCards) - getEffectivePrice(b, ownedCards) ||
+          a.price - b.price
+      );
+    } else if (sortBy === 'p-desc') {
+      sorted.sort(
+        (a, b) =>
+          getEffectivePrice(b, ownedCards) - getEffectivePrice(a, ownedCards) ||
+          b.price - a.price
+      );
+    } else if (sortBy === 'u-asc') {
       sorted.sort((a, b) => {
         const aHas = a.unitPrice ? 0 : 1;
         const bHas = b.unitPrice ? 0 : 1;
@@ -939,16 +981,23 @@ export function SpecialsView({
     } else if (sortBy === 's-asc') sorted.sort((a, b) => a.name.localeCompare(b.name));
     else if (sortBy === 's-desc') sorted.sort((a, b) => b.name.localeCompare(a.name));
     else if (sortBy === 'v') {
-      sorted.sort((a, b) => b.combo.saving - a.combo.saving || a.price - b.price);
+      sorted.sort(
+        (a, b) =>
+          getProductSavingAmount(b, ownedCards) -
+            getProductSavingAmount(a, ownedCards) ||
+          getEffectivePrice(a, ownedCards) - getEffectivePrice(b, ownedCards)
+      );
     }
     return sorted;
   }, [
     catalogue,
-    searchQuery,
+    catalogueMeta,
+    deferredSearchQuery,
     selectedCategory,
     selectedAisle,
     selectedShop,
     combosOnly,
+    hideEnded,
     sortBy,
     ownedCards,
   ]);
@@ -960,11 +1009,12 @@ export function SpecialsView({
     }
     setVisibleLimit(PAGE_SIZE);
   }, [
-    searchQuery,
+    deferredSearchQuery,
     selectedCategory,
     selectedAisle,
     selectedShop,
     combosOnly,
+    hideEnded,
     sortBy,
   ]);
 
@@ -1153,6 +1203,21 @@ export function SpecialsView({
               }`}
             >
               {t(language, 'combos_only')}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setHideEnded((v) => !v)}
+              aria-pressed={hideEnded}
+              title="Hide specials whose catalogue validity date has passed"
+              className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                hideEnded
+                  ? 'bg-red-700 text-white'
+                  : 'bg-zinc-100/90 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700'
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Hide ended</span>
             </button>
 
             <span className="w-full sm:w-auto sm:ml-auto text-[11px] text-zinc-500 dark:text-zinc-400">
@@ -1645,6 +1710,7 @@ export function SpecialsView({
                 setSelectedAisle('all');
                 setSelectedShop('all');
                 setCombosOnly(false);
+                setHideEnded(false);
               }}
               className="min-h-[48px] rounded-xl bg-zinc-900 dark:bg-zinc-100 px-5 py-2 text-xs font-semibold text-white dark:text-zinc-900"
             >
@@ -1658,7 +1724,7 @@ export function SpecialsView({
             const qty = order[item.id] || 0;
             const inOrder = qty > 0;
             const watched = isProductWatched(item);
-            const fresh = getShopFreshness(catalogueMeta?.shops[item.store]);
+            const fresh = getShopFreshness(catalogueMeta?.shops[item.store], item);
             const unitText = unitPricesEnabled
               ? formatEffectiveUnitPrice(item, ownedCards)
               : '';
@@ -1669,7 +1735,9 @@ export function SpecialsView({
                 className={`group flex flex-col justify-between overflow-hidden rounded-2xl p-2.5 sm:p-3 transition-all ${
                   inOrder
                     ? 'bg-emerald-50/80 dark:bg-emerald-950/30 shadow-sm'
-                    : 'bg-white dark:bg-zinc-900 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none'
+                    : fresh.ended
+                      ? 'bg-zinc-50/90 dark:bg-zinc-900/70 ring-1 ring-red-200/80 dark:ring-red-900/50'
+                      : 'bg-white dark:bg-zinc-900 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none'
                 }`}
               >
                 <div>
@@ -1757,7 +1825,7 @@ export function SpecialsView({
                     )}
 
                     <p
-                      className={`mt-1 text-[10px] font-medium ${
+                      className={`mt-1 flex flex-wrap items-center gap-1 text-[10px] font-medium ${
                         fresh.ended
                           ? 'text-red-700 dark:text-red-400 font-semibold'
                           : fresh.expiringSoon
@@ -1765,7 +1833,12 @@ export function SpecialsView({
                             : 'text-zinc-500 dark:text-zinc-400'
                       }`}
                     >
-                      {fresh.label}
+                      {fresh.ended && (
+                        <span className="rounded bg-red-100 dark:bg-red-950/70 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-red-800 dark:text-red-300">
+                          Ended
+                        </span>
+                      )}
+                      <span>{fresh.label}</span>
                     </p>
 
                     <h3 className="mt-1 line-clamp-2 min-h-[2.35rem] text-xs sm:text-sm font-medium leading-snug text-zinc-800 dark:text-zinc-200">

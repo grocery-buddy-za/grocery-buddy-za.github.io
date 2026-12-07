@@ -1108,7 +1108,7 @@ export function selectTillSlipPoolFromCatalogue(
     size: p.size,
     url: p.url,
     validFrom: meta?.shops[p.store]?.validFrom,
-    validTo: meta?.shops[p.store]?.validUntil,
+    validTo: p.validUntil || meta?.shops[p.store]?.validUntil,
   }));
 
   return selectTillSlipPool(
