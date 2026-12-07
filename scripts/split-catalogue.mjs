@@ -5,6 +5,7 @@ import {
   CLASSIFICATION_ORDER,
   classifyCategory,
 } from '../src/lib/categoriser.ts';
+import {normalizeCataloguePromoItem} from '../src/lib/promoNormalizer.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -121,7 +122,7 @@ async function main() {
     };
 
     items.forEach((rawEntry, idx) => {
-      const item = normalizeEntry(rawEntry);
+      const item = normalizeCataloguePromoItem(normalizeEntry(rawEntry), shop.key);
       const price = Number(item.price) || 0;
       if (!item.name || price <= 0) return;
 

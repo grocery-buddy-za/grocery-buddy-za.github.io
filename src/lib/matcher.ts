@@ -8,6 +8,7 @@ import {
 } from '../data/categories';
 import {classifyCategory} from './categoriser';
 import {formatZar} from './format';
+import {normalizeCataloguePromoItem} from './promoNormalizer';
 import type {
   CatalogueCategoryChunkPayload,
   CatalogueMeta,
@@ -1042,6 +1043,17 @@ function resolveMultiBuyBundlePrice(
   return product.cardPrice;
 }
 
+/** Resolves the effective bundle total for a multi-buy product given the user's loyalty cards */
+export function getEffectiveMultiBuyBundlePrice(
+  product: IndexedProduct,
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+): number {
+  const rule = product.multiBuy;
+  if (!rule || rule.qty <= 1) return getEffectivePrice(product, ownedCards);
+  const qualifies = !product.card || ownedCards.includes(product.card);
+  return resolveMultiBuyBundlePrice(product, rule, qualifies);
+}
+
 export function getProductSavingAmount(
   product: IndexedProduct,
   ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
@@ -1272,7 +1284,10 @@ export function indexCatalogue(
     };
 
     items.forEach((rawEntry, idx) => {
-      const item = normalizeRawItem(rawEntry);
+      const item = normalizeCataloguePromoItem(
+        normalizeRawItem(rawEntry),
+        shop.key
+      );
       const price = Number(item.price) || 0;
       if (!item.name || price <= 0) return;
       const isNoCardOrMultiBuy = shop.key === 'dischem' || shop.key === 'clicks';

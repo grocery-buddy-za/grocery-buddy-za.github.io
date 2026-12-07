@@ -105,7 +105,6 @@ import {
   classifyProduct,
   compareShopsForNeeds,
   computeProductCostForQty,
-  getEffectivePrice,
   getSingleUnitPrice,
   indexCatalogue,
   indexSplitCatalogue,
@@ -1079,7 +1078,7 @@ export default function App() {
           [prod.id]: (prev.order[prod.id] || 0) + 1,
         },
       }));
-      const eff = getEffectivePrice(prod, ownedCards);
+      const eff = getSingleUnitPrice(prod, ownedCards);
       notify(`Added ${prod.name} (${formatZar(eff)}) to My Order`);
     },
     [notify, ownedCards, updateState]

@@ -42,10 +42,11 @@ import {
   ALL_LOYALTY_CARDS,
   CATEGORY_AISLE_MAP,
   formatEffectiveUnitPrice,
-  getEffectivePrice,
+  getEffectiveMultiBuyBundlePrice,
   getEffectiveUnitCost,
   getGranularAislesForCategory,
   getProductSavingAmount,
+  getSingleUnitPrice,
   inferAisleForQuery,
   searchSingleItemComparison,
 } from '../lib/matcher';
@@ -956,14 +957,14 @@ export function SpecialsView({
     if (sortBy === 'p-asc') {
       sorted.sort(
         (a, b) =>
-          getEffectivePrice(a, ownedCards) - getEffectivePrice(b, ownedCards) ||
-          a.price - b.price
+          getSingleUnitPrice(a, ownedCards) -
+            getSingleUnitPrice(b, ownedCards) || a.price - b.price
       );
     } else if (sortBy === 'p-desc') {
       sorted.sort(
         (a, b) =>
-          getEffectivePrice(b, ownedCards) - getEffectivePrice(a, ownedCards) ||
-          b.price - a.price
+          getSingleUnitPrice(b, ownedCards) -
+            getSingleUnitPrice(a, ownedCards) || b.price - a.price
       );
     } else if (sortBy === 'u-asc') {
       sorted.sort((a, b) => {
@@ -972,10 +973,10 @@ export function SpecialsView({
         if (aHas !== bHas) return aHas - bHas;
         const aCost = a.unitPrice
           ? getEffectiveUnitCost(a, ownedCards)
-          : getEffectivePrice(a, ownedCards);
+          : getSingleUnitPrice(a, ownedCards);
         const bCost = b.unitPrice
           ? getEffectiveUnitCost(b, ownedCards)
-          : getEffectivePrice(b, ownedCards);
+          : getSingleUnitPrice(b, ownedCards);
         return aCost - bCost || a.price - b.price;
       });
     } else if (sortBy === 's-asc') sorted.sort((a, b) => a.name.localeCompare(b.name));
@@ -985,7 +986,7 @@ export function SpecialsView({
         (a, b) =>
           getProductSavingAmount(b, ownedCards) -
             getProductSavingAmount(a, ownedCards) ||
-          getEffectivePrice(a, ownedCards) - getEffectivePrice(b, ownedCards)
+          getSingleUnitPrice(a, ownedCards) - getSingleUnitPrice(b, ownedCards)
       );
     }
     return sorted;
@@ -1488,7 +1489,7 @@ export function SpecialsView({
                       <>
                         <div className="mt-1.5 flex items-baseline gap-1.5">
                           <span className="font-mono text-lg font-extrabold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                            {formatZar(getEffectivePrice(activeOffer, ownedCards))}
+                            {formatZar(getSingleUnitPrice(activeOffer, ownedCards))}
                           </span>
                           {isCheapestOffer && (
                             <span className="text-[10px] font-bold text-[#005AA9] dark:text-sky-300">
@@ -1496,15 +1497,28 @@ export function SpecialsView({
                             </span>
                           )}
                         </div>
-                        {activeOffer.multiBuy && (
-                          <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[#EEF5FC] dark:bg-sky-950/50 px-2 py-0.5 text-[11px] font-semibold italic text-[#005AA9] dark:text-sky-300 tabular-nums">
-                            <span className="truncate">
-                              {activeOffer.multiBuy.qty} For{' '}
-                              {formatZar(activeOffer.multiBuy.bundlePrice)}
-                            </span>
-                            <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-                          </div>
-                        )}
+                        {activeOffer.multiBuy &&
+                          (() => {
+                            const bundleTotal = getEffectiveMultiBuyBundlePrice(
+                              activeOffer,
+                              ownedCards
+                            );
+                            const eachPrice = bundleTotal / activeOffer.multiBuy.qty;
+                            const needsCard =
+                              Boolean(activeOffer.card) &&
+                              !ownedCards.includes(activeOffer.card!);
+                            return (
+                              <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[#EEF5FC] dark:bg-sky-950/50 px-2 py-0.5 text-[11px] font-semibold italic text-[#005AA9] dark:text-sky-300 tabular-nums">
+                                <span className="truncate">
+                                  {needsCard ? 'Card: ' : ''}
+                                  {activeOffer.multiBuy.qty} For{' '}
+                                  {formatZar(bundleTotal)} · {formatZar(eachPrice)}{' '}
+                                  ea
+                                </span>
+                                <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              </div>
+                            );
+                          })()}
                         <p className="mt-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2 min-h-[2rem] leading-snug">
                           {activeOffer.name}
                         </p>
@@ -1774,37 +1788,51 @@ export function SpecialsView({
                     {/* Prominent tabular price + optional unit price alongside */}
                     <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                       <span className="font-mono text-lg sm:text-xl font-extrabold text-zinc-900 dark:text-zinc-100 tabular-nums shrink-0">
-                        {formatZar(getEffectivePrice(item, ownedCards))}
+                        {formatZar(getSingleUnitPrice(item, ownedCards))}
                       </span>
                       {unitText && (
                         <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
                           ({unitText})
                         </span>
                       )}
-                      {item.card && item.cardPrice < item.price ? (
-                        <span className="text-[10px] font-semibold text-[#005AA9] dark:text-sky-300 whitespace-nowrap">
-                          {ownedCards.includes(item.card)
-                            ? `Was ${formatZar(item.price)}`
-                            : `Card ${formatZar(item.cardPrice)}`}
-                        </span>
-                      ) : (
-                        item.combo.regularPrice &&
-                        item.combo.regularPrice > item.price && (
-                          <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400 line-through tabular-nums whitespace-nowrap">
-                            {formatZar(item.combo.regularPrice)}
+                      {!item.multiBuy &&
+                        (item.card && item.cardPrice < item.price ? (
+                          <span className="text-[10px] font-semibold text-[#005AA9] dark:text-sky-300 whitespace-nowrap">
+                            {ownedCards.includes(item.card)
+                              ? `Was ${formatZar(item.price)}`
+                              : `Card ${formatZar(item.cardPrice)}`}
                           </span>
-                        )
-                      )}
+                        ) : (
+                          item.combo.regularPrice &&
+                          item.combo.regularPrice > item.price && (
+                            <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400 line-through tabular-nums whitespace-nowrap">
+                              {formatZar(item.combo.regularPrice)}
+                            </span>
+                          )
+                        ))}
                     </div>
 
                     {/* Multi-buy / Combo / Sale promo strip */}
                     {item.multiBuy ? (
-                      <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[#EEF5FC] dark:bg-sky-950/50 px-2 py-0.5 text-[11px] font-semibold italic text-[#005AA9] dark:text-sky-300 tabular-nums">
-                        <span className="truncate">
-                          {item.multiBuy.qty} For {formatZar(item.multiBuy.bundlePrice)}
-                        </span>
-                        <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      </div>
+                      (() => {
+                        const bundleTotal = getEffectiveMultiBuyBundlePrice(
+                          item,
+                          ownedCards
+                        );
+                        const eachPrice = bundleTotal / item.multiBuy.qty;
+                        const needsCard =
+                          Boolean(item.card) && !ownedCards.includes(item.card!);
+                        return (
+                          <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[#EEF5FC] dark:bg-sky-950/50 px-2 py-0.5 text-[11px] font-semibold italic text-[#005AA9] dark:text-sky-300 tabular-nums">
+                            <span className="truncate">
+                              {needsCard ? 'Card: ' : ''}
+                              {item.multiBuy.qty} For {formatZar(bundleTotal)} ·{' '}
+                              {formatZar(eachPrice)} ea
+                            </span>
+                            <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          </div>
+                        );
+                      })()
                     ) : item.combo.isCombo ? (
                       <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[#EEF5FC] dark:bg-sky-950/50 px-2 py-0.5 text-[11px] font-semibold italic text-[#005AA9] dark:text-sky-300">
                         <span className="truncate">{item.combo.badgeText}</span>
