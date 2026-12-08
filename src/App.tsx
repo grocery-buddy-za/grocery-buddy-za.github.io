@@ -4,6 +4,7 @@ import {
   ChevronRight,
   CircleUserRound,
   FileText,
+  Laptop,
   ListChecks,
   ShoppingCart,
   Tag,
@@ -63,6 +64,11 @@ const ProductSheet = lazy(() =>
 );
 const ProfileModal = lazy(() =>
   import('./components/ProfileModal').then((m) => ({default: m.ProfileModal}))
+);
+const SaveTechCacheView = lazy(() =>
+  import('./components/SaveTechCacheView').then((m) => ({
+    default: m.SaveTechCacheView,
+  }))
 );
 const SignInScreen = lazy(() =>
   import('./components/SignInScreen').then((m) => ({default: m.SignInScreen}))
@@ -1635,11 +1641,16 @@ export default function App() {
 
   const language: LanguageCode = appState.language || 'en';
 
-  const navItems: Array<{key: AppView; label: string}> = [
+  const navItems: Array<{key: AppView; label: string; ariaLabel?: string}> = [
     {key: 'buddy', label: t(language, 'nav_buddy')},
     {key: 'pantry', label: t(language, 'nav_pantry')},
     {key: 'specials', label: t(language, 'nav_specials')},
     {key: 'order', label: `${t(language, 'nav_order')} (${orderCount})`},
+    {
+      key: 'tech',
+      label: 'SaveTechCache',
+      ariaLabel: 'SaveTechCache ZA — Coming soon',
+    },
   ];
 
   if (isImageFinderRoute) {
@@ -1749,7 +1760,7 @@ export default function App() {
           {/* Zone 2: Spacious Desktop Single-Line Navigation */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-2 lg:gap-3"
+            className="hidden md:flex items-center gap-1 lg:gap-2.5"
           >
             {navItems.map((item) => {
               const active = view === item.key;
@@ -1757,8 +1768,9 @@ export default function App() {
                 <button
                   key={item.key}
                   type="button"
+                  aria-label={item.ariaLabel}
                   onClick={() => handleNavigate(item.key)}
-                  className={`relative min-h-[44px] rounded-xl px-4 py-2 text-[15px] font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
+                  className={`relative min-h-[44px] rounded-xl px-2.5 lg:px-4 py-2 text-sm lg:text-[15px] font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
                     active
                       ? 'bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300'
                       : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100/90 dark:hover:bg-zinc-800/70 hover:text-zinc-900 dark:hover:text-zinc-100'
@@ -2108,6 +2120,22 @@ export default function App() {
             onNotify={notify}
           />
         )}
+
+        {view === 'tech' && (
+          <SaveTechCacheView
+            user={user}
+            authUid={user ? auth.currentUser?.uid ?? null : null}
+            existingTechItemCount={catalogue.reduce(
+              (count, item) =>
+                item.category === 'appliances' || item.category === 'devices'
+                  ? count + 1
+                  : count,
+              0
+            )}
+            onBrowseSpecials={() => handleNavigate('specials')}
+            onRequestSignIn={() => handleNavigate('signin')}
+          />
+        )}
         </Suspense>
 
       </main>
@@ -2320,13 +2348,19 @@ export default function App() {
       {/* MOBILE BOTTOM NAV (BIGGER THUMB TARGETS) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-30 flex md:hidden items-center justify-around gap-1 px-2 shadow-[0_-2px_10px_rgba(15,23,42,0.06)] dark:shadow-none bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md pb-safe"
+        className="fixed bottom-0 inset-x-0 z-30 flex md:hidden items-center justify-around gap-0.5 px-1.5 shadow-[0_-2px_10px_rgba(15,23,42,0.06)] dark:shadow-none bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md pb-safe"
       >
         {[
           {key: 'buddy' as const, label: t(language, 'nav_buddy_short'), icon: ListChecks},
           {key: 'pantry' as const, label: t(language, 'nav_pantry_short'), icon: ChefHat},
           {key: 'specials' as const, label: t(language, 'nav_specials_short'), icon: Tag},
           {key: 'order' as const, label: t(language, 'nav_order_short'), icon: ShoppingCart},
+          {
+            key: 'tech' as const,
+            label: 'Tech',
+            ariaLabel: 'SaveTechCache ZA coming soon',
+            icon: Laptop,
+          },
         ].map((item) => {
           const Icon = item.icon;
           const active = view === item.key;
@@ -2337,9 +2371,13 @@ export default function App() {
               type="button"
               onClick={() => handleNavigate(item.key)}
               aria-label={
-                badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label
+                'ariaLabel' in item && item.ariaLabel
+                  ? item.ariaLabel
+                  : badgeCount > 0
+                    ? `${item.label} (${badgeCount})`
+                    : item.label
               }
-              className={`my-1 flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1.5 text-xs font-semibold transition-colors ${
+              className={`my-1 flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] sm:text-xs font-semibold transition-colors ${
                 active
                   ? 'bg-orange-50/90 dark:bg-orange-950/45 text-orange-700 dark:text-orange-300'
                   : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50'

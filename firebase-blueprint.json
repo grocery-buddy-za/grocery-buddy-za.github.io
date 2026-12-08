@@ -269,6 +269,59 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "TechWaitlistEntry": {
+      "title": "TechWaitlistEntry",
+      "description": "Launch alert signup and category interest vote for the upcoming SaveTechCache ZA companion app.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "appKey": {
+          "type": "string",
+          "description": "Identifier for the upcoming companion app.",
+          "enum": ["savetechcache-za"]
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address for the one-time SaveTechCache ZA launch alert.",
+          "minLength": 5,
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "categories": {
+          "type": "array",
+          "description": "Selected product categories of interest (appliances, phones, laptops, pc, tv_audio, gaming)."
+        },
+        "suggestedStore": {
+          "type": "string",
+          "description": "Optional South African tech or appliance retailer suggested by the user.",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "appKey",
+        "email",
+        "categories",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -287,6 +340,10 @@
     "/familyLists/{code}": {
       "schema": { "$ref": "#/entities/FamilyList" },
       "description": "Shared household grocery lists accessed strictly by exact share code."
+    },
+    "/techWaitlist/{userId}": {
+      "schema": { "$ref": "#/entities/TechWaitlistEntry" },
+      "description": "PII-isolated SaveTechCache ZA launch alert signups (owner read/write/delete; app-owner list access only)."
     }
   }
 }

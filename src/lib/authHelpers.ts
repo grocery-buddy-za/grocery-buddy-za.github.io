@@ -84,7 +84,7 @@ export function formatGoogleSignInError(
   }
 }
 
-export type EntryAppView = 'buddy' | 'pantry' | 'specials' | 'order' | 'signin';
+export type EntryAppView = 'buddy' | 'pantry' | 'specials' | 'order' | 'tech' | 'signin';
 
 export function parseValidAppView(raw: string | null): EntryAppView | null {
   if (
@@ -92,6 +92,7 @@ export function parseValidAppView(raw: string | null): EntryAppView | null {
     raw === 'pantry' ||
     raw === 'specials' ||
     raw === 'order' ||
+    raw === 'tech' ||
     raw === 'signin'
   ) {
     return raw;

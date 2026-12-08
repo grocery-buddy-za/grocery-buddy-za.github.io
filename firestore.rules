@@ -36,6 +36,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email == 'mathe.simphiwe.1990@gmail.com';
+    }
+
     function isValidShopMode(mode) {
       return mode is string && mode in ['mix', 'checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem', 'clicks'];
     }
@@ -49,6 +53,13 @@ service cloud.firestore {
         && cards.size() <= 7
         && cards.hasOnly(['xtra', 'smart_shopper', 'wrewards', 'mcard', 'better_rewards', 'clubcard', 'vitality'])
         && (cards.size() == 0 || (cards[0] is string && cards[0] in ['xtra', 'smart_shopper', 'wrewards', 'mcard', 'better_rewards', 'clubcard', 'vitality']));
+    }
+
+    function isValidWaitlistCategories(categories) {
+      return categories is list
+        && categories.size() <= 6
+        && categories.hasOnly(['appliances', 'phones', 'laptops', 'pc', 'tv_audio', 'gaming'])
+        && (categories.size() == 0 || (categories[0] is string && categories[0] in ['appliances', 'phones', 'laptops', 'pc', 'tv_audio', 'gaming']));
     }
 
     function isValidStringArray(arr, maxLen, maxItemLen) {
@@ -233,6 +244,38 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidTechWaitlistEntry(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'appKey',
+          'email',
+          'categories',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'appKey',
+          'email',
+          'categories',
+          'suggestedStore',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.appKey is string
+        && data.appKey == 'savetechcache-za'
+        && data.email is string
+        && data.email.size() >= 5
+        && data.email.size() <= 254
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && isValidWaitlistCategories(data.categories)
+        && (!('suggestedStore' in data) || (data.suggestedStore is string && data.suggestedStore.size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // 2. Owner-only User Profiles (PII isolated)
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -365,6 +408,31 @@ service cloud.firestore {
           ])
         );
       allow delete: if isValidFamilyCode(code) && isSignedIn() && existing().ownerUid == request.auth.uid;
+    }
+
+    // 4. SaveTechCache ZA Waitlist Signups (PII isolated to owner & app admin)
+    match /techWaitlist/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidTechWaitlistEntry(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidTechWaitlistEntry(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().appKey == existing().appKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email',
+          'categories',
+          'suggestedStore',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
     }
   }
 }

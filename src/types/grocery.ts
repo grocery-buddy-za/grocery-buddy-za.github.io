@@ -8,7 +8,7 @@ export type ShopKey =
   | 'clicks';
 export type ComingSoonShopKey = 'spar' | 'boxer';
 export type ShopMode = 'mix' | ShopKey;
-export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'signin';
+export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'tech' | 'signin';
 export type SortOption = 'p-asc' | 'p-desc' | 'u-asc' | 's-asc' | 's-desc' | 'v';
 export type LoyaltyCardKey =
   | 'xtra'

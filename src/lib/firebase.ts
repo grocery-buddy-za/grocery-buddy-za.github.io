@@ -21,6 +21,7 @@ import {
   getDocs,
   getFirestore,
   initializeFirestore,
+  limit,
   query,
   serverTimestamp,
   setDoc,
@@ -791,4 +792,189 @@ export async function deleteUserAccountAndData(uid: string): Promise<void> {
     throw err;
   }
 }
+
+export type TechWaitlistCategoryKey =
+  | 'appliances'
+  | 'phones'
+  | 'laptops'
+  | 'pc'
+  | 'tv_audio'
+  | 'gaming';
+
+export const TECH_WAITLIST_CATEGORY_KEYS: readonly TechWaitlistCategoryKey[] = [
+  'appliances',
+  'phones',
+  'laptops',
+  'pc',
+  'tv_audio',
+  'gaming',
+] as const;
+
+export const TECH_WAITLIST_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const TECH_WAITLIST_STORE_MAX_LEN = 80;
+export const TECH_WAITLIST_ADMIN_EMAIL = 'mathe.simphiwe.1990@gmail.com';
+
+export interface TechWaitlistEntry {
+  uid: string;
+  appKey: 'savetechcache-za';
+  email: string;
+  categories: TechWaitlistCategoryKey[];
+  suggestedStore?: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export function isTechWaitlistAdmin(email?: string | null): boolean {
+  return (
+    typeof email === 'string' &&
+    email.trim().toLowerCase() === TECH_WAITLIST_ADMIN_EMAIL
+  );
+}
+
+function sanitizeWaitlistCategories(
+  categories: readonly string[]
+): TechWaitlistCategoryKey[] {
+  const allowed = new Set<string>(TECH_WAITLIST_CATEGORY_KEYS);
+  const out: TechWaitlistCategoryKey[] = [];
+  for (const c of categories) {
+    if (allowed.has(c) && !out.includes(c as TechWaitlistCategoryKey)) {
+      out.push(c as TechWaitlistCategoryKey);
+    }
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+function parseWaitlistDoc(
+  uid: string,
+  data: Record<string, unknown>
+): TechWaitlistEntry {
+  const createdAt =
+    data.createdAt instanceof Timestamp ? data.createdAt.toMillis() : Date.now();
+  const updatedAt =
+    data.updatedAt instanceof Timestamp ? data.updatedAt.toMillis() : createdAt;
+  const rawStore =
+    typeof data.suggestedStore === 'string'
+      ? data.suggestedStore.trim().slice(0, TECH_WAITLIST_STORE_MAX_LEN)
+      : '';
+  return {
+    uid: typeof data.uid === 'string' ? data.uid : uid,
+    appKey: 'savetechcache-za',
+    email: typeof data.email === 'string' ? data.email : '',
+    categories: Array.isArray(data.categories)
+      ? sanitizeWaitlistCategories(
+          data.categories.filter((v): v is string => typeof v === 'string')
+        )
+      : [],
+    ...(rawStore ? {suggestedStore: rawStore} : {}),
+    createdAtMs: createdAt,
+    updatedAtMs: updatedAt,
+  };
+}
+
+export async function getMyTechWaitlistEntry(
+  uid: string
+): Promise<TechWaitlistEntry | null> {
+  const path = `techWaitlist/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'techWaitlist', uid));
+    if (!snap.exists()) return null;
+    return parseWaitlistDoc(uid, snap.data() as Record<string, unknown>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveTechWaitlistEntry(
+  uid: string,
+  input: {
+    email: string;
+    categories: TechWaitlistCategoryKey[];
+    suggestedStore?: string;
+  }
+): Promise<TechWaitlistEntry> {
+  const cleanEmail = input.email.trim().toLowerCase().slice(0, 254);
+  if (cleanEmail.length < 5 || !TECH_WAITLIST_EMAIL_RE.test(cleanEmail)) {
+    throw new Error('Please enter a valid email address.');
+  }
+  const cleanCategories = sanitizeWaitlistCategories(input.categories);
+  const cleanStore = (input.suggestedStore || '')
+    .trim()
+    .slice(0, TECH_WAITLIST_STORE_MAX_LEN);
+
+  const ref = doc(db, 'techWaitlist', uid);
+  const path = `techWaitlist/${uid}`;
+  try {
+    const existingSnap = await getDoc(ref);
+    if (existingSnap.exists()) {
+      await updateDoc(ref, {
+        email: cleanEmail,
+        categories: cleanCategories,
+        suggestedStore: cleanStore,
+        updatedAt: serverTimestamp(),
+      });
+      const existingData = existingSnap.data() as Record<string, unknown>;
+      const createdAtMs =
+        existingData.createdAt instanceof Timestamp
+          ? existingData.createdAt.toMillis()
+          : Date.now();
+      return {
+        uid,
+        appKey: 'savetechcache-za',
+        email: cleanEmail,
+        categories: cleanCategories,
+        ...(cleanStore ? {suggestedStore: cleanStore} : {}),
+        createdAtMs,
+        updatedAtMs: Date.now(),
+      };
+    }
+
+    await setDoc(ref, {
+      uid,
+      appKey: 'savetechcache-za',
+      email: cleanEmail,
+      categories: cleanCategories,
+      ...(cleanStore ? {suggestedStore: cleanStore} : {}),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    const now = Date.now();
+    return {
+      uid,
+      appKey: 'savetechcache-za',
+      email: cleanEmail,
+      categories: cleanCategories,
+      ...(cleanStore ? {suggestedStore: cleanStore} : {}),
+      createdAtMs: now,
+      updatedAtMs: now,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function removeTechWaitlistEntry(uid: string): Promise<void> {
+  const path = `techWaitlist/${uid}`;
+  try {
+    await deleteDoc(doc(db, 'techWaitlist', uid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function listTechWaitlistEntries(
+  maxRows = 200
+): Promise<TechWaitlistEntry[]> {
+  const path = 'techWaitlist';
+  try {
+    const q = query(collection(db, 'techWaitlist'), limit(maxRows));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => parseWaitlistDoc(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
 

@@ -67,6 +67,7 @@ const VIEW_LABELS: Record<AppView, string> = {
   pantry: 'Pantry & AI',
   specials: 'Specials',
   order: 'My Order',
+  tech: 'SaveTechCache ZA',
   signin: 'Sign-In Flyer',
 };
 
