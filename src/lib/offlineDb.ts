@@ -225,8 +225,8 @@ export const SEED_CATALOGUE: RawCataloguePayload = {
       ],
     },
     woolworths: {
-      validFrom: '2026-11-23',
-      validUntil: '2026-12-06',
+      validFrom: '2026-12-08',
+      validUntil: '2026-12-20',
       items: [
         ['Woolworths Full Cream Milk 2L', 35.99],
         ['Woolworths Free Range Large Eggs 18-Pack', 69.99],

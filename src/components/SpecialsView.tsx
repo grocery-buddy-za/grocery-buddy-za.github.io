@@ -195,11 +195,11 @@ export const CATALOGUES: StoreCatalogueCard[] = [
     storeKey: 'woolworths',
     store: 'Woolworths',
     title: 'Daily Difference',
-    validLabel: '23 Nov – 6 Dec 2026',
+    validLabel: '8 – 20 Dec 2026',
     url: 'https://www.woolworths.co.za/content/look/wconnect-store-catalogue/_/A-cmp216143',
     color: '#18181B',
     image: '/catalogue-woolworths.jpg',
-    expiresOn: '2026-12-06',
+    expiresOn: '2026-12-20',
   },
   {
     storeKey: 'makro',
