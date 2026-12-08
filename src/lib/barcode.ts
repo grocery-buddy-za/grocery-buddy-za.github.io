@@ -12,10 +12,33 @@ export interface BarcodeLookupResult {
   name: string;
   quantity: string;
   storage: PantryStorage;
-  source: 'catalogue' | 'sa-local' | 'openfoodfacts' | 'manual';
+  source: 'catalogue' | 'sa-local' | 'openfoodfacts' | 'openbeautyfacts' | 'manual';
   matchedProduct?: IndexedProduct;
   comparison?: SingleItemSearchResult | null;
 }
+
+export type BarcodeLookupOutcome =
+  | {
+      status: 'found';
+      barcode: string;
+      result: BarcodeLookupResult;
+    }
+  | {
+      status: 'not-found';
+      barcode: string;
+      catalogueHasEans: boolean;
+    }
+  | {
+      status: 'network-error';
+      barcode: string;
+      offline: boolean;
+      reason: string;
+    }
+  | {
+      status: 'invalid';
+      barcode: string;
+      reason: string;
+    };
 
 // Common South African supermarket EAN-13 barcodes for instant offline recognition
 const SA_BARCODE_DIRECTORY: Record<
@@ -43,6 +66,8 @@ export const SAMPLE_BARCODES = [
   {barcode: '6001067100119', label: 'Ricoffy 750g'},
 ];
 
+const EXTERNAL_LOOKUP_TIMEOUT_MS = 8_000;
+
 function inferStorage(name: string): PantryStorage {
   const cat = classifyProduct(name);
   if (cat === 'dairy' || cat === 'drinks') return 'fridge';
@@ -56,18 +81,134 @@ function inferQuantityLabel(name: string): string {
   return '1 pack';
 }
 
-export async function lookupBarcodeProduct(
+function getBarcodeVariants(code: string): string[] {
+  const variants = new Set<string>([code]);
+  // UPC-A (12 digits) is equivalent to 0-prefixed EAN-13 (13 digits)
+  if (code.length === 12) variants.add(`0${code}`);
+  if (code.length === 13 && code.startsWith('0')) variants.add(code.slice(1));
+  return Array.from(variants);
+}
+
+type OpenFactsFetchResult =
+  | {
+      kind: 'found';
+      name: string;
+      quantity: string;
+      source: 'openfoodfacts' | 'openbeautyfacts';
+    }
+  | {kind: 'not-found'}
+  | {kind: 'network-error'; reason: string};
+
+async function fetchOpenFactsProduct(
+  host: 'world.openfoodfacts.org' | 'world.openbeautyfacts.org',
+  source: 'openfoodfacts' | 'openbeautyfacts',
+  code: string,
+  fetchImpl: typeof fetch,
+  timeoutMs: number
+): Promise<OpenFactsFetchResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl(
+      `https://${host}/api/v2/product/${encodeURIComponent(code)}.json`,
+      {
+        headers: {Accept: 'application/json'},
+        signal: controller.signal,
+      }
+    );
+    if (res.status === 404) {
+      return {kind: 'not-found'};
+    }
+    if (!res.ok) {
+      return {
+        kind: 'network-error',
+        reason: `Barcode service returned HTTP ${res.status}.`,
+      };
+    }
+    const json = (await res.json()) as {
+      status?: number;
+      product?: {
+        product_name?: string;
+        product_name_en?: string;
+        brands?: string;
+        quantity?: string;
+      };
+    };
+    const prod = json?.product;
+    const baseName = (
+      prod?.product_name_en ||
+      prod?.product_name ||
+      ''
+    ).trim();
+    if (json?.status === 1 && baseName) {
+      const brand = prod?.brands?.split(',')[0]?.trim();
+      const fullName =
+        brand && !baseName.toLowerCase().includes(brand.toLowerCase())
+          ? `${brand} ${baseName}`
+          : baseName;
+      const qty = (prod?.quantity || '1 pack').trim();
+      const displayName =
+        qty && !fullName.toLowerCase().includes(qty.toLowerCase())
+          ? `${fullName} ${qty}`
+          : fullName;
+      return {
+        kind: 'found',
+        name: displayName,
+        quantity: qty,
+        source,
+      };
+    }
+    return {kind: 'not-found'};
+  } catch (err) {
+    const isAbort =
+      err instanceof Error &&
+      (err.name === 'AbortError' || /abort|timed out/i.test(err.message));
+    return {
+      kind: 'network-error',
+      reason: isAbort
+        ? 'Barcode lookup timed out. Check your internet connection and retry.'
+        : 'Could not reach the online barcode database. Check your connection and retry.',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function lookupBarcodeDetailed(
   rawCode: string,
   catalogue: IndexedProduct[] = [],
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
-): Promise<BarcodeLookupResult | null> {
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS,
+  options?: {
+    fetchImpl?: typeof fetch;
+    timeoutMs?: number;
+    isOnline?: boolean;
+  }
+): Promise<BarcodeLookupOutcome> {
   const code = rawCode.replace(/\D/g, '').trim();
-  if (!code) return null;
+  if (!code) {
+    return {
+      status: 'invalid',
+      barcode: '',
+      reason: 'Enter the digits printed below the barcode (e.g. 6001087358125).',
+    };
+  }
+  if (code.length < 6 || code.length > 14) {
+    return {
+      status: 'invalid',
+      barcode: code,
+      reason: `Barcode "${code}" has ${code.length} digits. Standard EAN-8, UPC-E, UPC-A and EAN-13 barcodes are 6 to 14 digits.`,
+    };
+  }
+
+  const variants = getBarcodeVariants(code);
+  const catalogueHasEans = catalogue.some(
+    (p) => Array.isArray(p.eans) && p.eans.length > 0
+  );
 
   // 1. Direct EAN match inside the indexed SA specials catalogue
-  if (catalogue.length > 0) {
+  if (catalogueHasEans) {
     const catalogueHits = catalogue
-      .filter((p) => p.eans?.includes(code))
+      .filter((p) => p.eans?.some((ean) => variants.includes(ean)))
       .sort(
         (a, b) =>
           getSingleUnitPrice(a, ownedCards) -
@@ -81,84 +222,145 @@ export async function lookupBarcodeProduct(
         ownedCards
       );
       return {
+        status: 'found',
         barcode: code,
-        name: best.name,
-        quantity: inferQuantityLabel(best.name),
-        storage: inferStorage(best.name),
-        source: 'catalogue',
-        matchedProduct: comparison?.cheapestProduct || best,
-        comparison,
+        result: {
+          barcode: code,
+          name: best.name,
+          quantity: inferQuantityLabel(best.name),
+          storage: inferStorage(best.name),
+          source: 'catalogue',
+          matchedProduct: comparison?.cheapestProduct || best,
+          comparison,
+        },
       };
     }
   }
 
-  // 2. SA Staple offline EAN directory + match to live 5-store specials
-  const localHit = SA_BARCODE_DIRECTORY[code];
-  if (localHit) {
-    const comparison =
-      catalogue.length > 0
-        ? searchSingleItemComparison(localHit.name, catalogue, ownedCards)
-        : null;
-    const liveMatch = comparison?.cheapestProduct || undefined;
+  // 2. SA staple offline EAN directory + match to 7-store specials
+  for (const variant of variants) {
+    const localHit = SA_BARCODE_DIRECTORY[variant];
+    if (localHit) {
+      const comparison =
+        catalogue.length > 0
+          ? searchSingleItemComparison(localHit.name, catalogue, ownedCards)
+          : null;
+      const liveMatch = comparison?.cheapestProduct || undefined;
+      return {
+        status: 'found',
+        barcode: code,
+        result: {
+          barcode: code,
+          ...localHit,
+          source: 'sa-local',
+          matchedProduct: liveMatch,
+          comparison,
+        },
+      };
+    }
+  }
+
+  // 3. Offline detection before hitting external open databases
+  const online =
+    options?.isOnline !== undefined
+      ? options.isOnline
+      : typeof navigator === 'undefined' || navigator.onLine !== false;
+  if (!online) {
     return {
+      status: 'network-error',
       barcode: code,
-      ...localHit,
-      source: 'sa-local',
-      matchedProduct: liveMatch,
-      comparison,
+      offline: true,
+      reason:
+        'You appear to be offline. Reconnect to look up this barcode online, or search by product name below.',
     };
   }
 
-  // 3. Open Food Facts lookup + cross-match to 5-store SA specials
-  try {
-    const res = await fetch(
-      `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`,
-      {headers: {Accept: 'application/json'}}
-    );
-    if (res.ok) {
-      const json = (await res.json()) as {
-        status?: number;
-        product?: {
-          product_name?: string;
-          product_name_en?: string;
-          brands?: string;
-          quantity?: string;
-        };
-      };
-      const prod = json?.product;
-      const baseName = (
-        prod?.product_name_en ||
-        prod?.product_name ||
-        ''
-      ).trim();
-      if (json?.status === 1 && baseName) {
-        const brand = prod?.brands?.split(',')[0]?.trim();
-        const fullName =
-          brand && !baseName.toLowerCase().includes(brand.toLowerCase())
-            ? `${brand} ${baseName}`
-            : baseName;
-        const qty = (prod?.quantity || '1 pack').trim();
-        const displayName =
-          qty && !fullName.includes(qty) ? `${fullName} ${qty}` : fullName;
-        const comparison =
-          catalogue.length > 0
-            ? searchSingleItemComparison(displayName, catalogue, ownedCards)
-            : null;
-        const liveMatch = comparison?.cheapestProduct || undefined;
-        return {
-          barcode: code,
-          name: displayName,
-          quantity: qty,
-          storage: inferStorage(fullName),
-          source: 'openfoodfacts',
-          matchedProduct: liveMatch,
-          comparison,
-        };
-      }
-    }
-  } catch {
-    // offline or CORS issue — fall through to null
+  const fetchImpl = options?.fetchImpl || fetch;
+  const timeoutMs = options?.timeoutMs ?? EXTERNAL_LOOKUP_TIMEOUT_MS;
+
+  // 4. Open Food Facts lookup (free, no API key)
+  const offRes = await fetchOpenFactsProduct(
+    'world.openfoodfacts.org',
+    'openfoodfacts',
+    code,
+    fetchImpl,
+    timeoutMs
+  );
+  if (offRes.kind === 'found') {
+    const comparison =
+      catalogue.length > 0
+        ? searchSingleItemComparison(offRes.name, catalogue, ownedCards)
+        : null;
+    return {
+      status: 'found',
+      barcode: code,
+      result: {
+        barcode: code,
+        name: offRes.name,
+        quantity: offRes.quantity,
+        storage: inferStorage(offRes.name),
+        source: 'openfoodfacts',
+        matchedProduct: comparison?.cheapestProduct || undefined,
+        comparison,
+      },
+    };
   }
 
-  return null;
+  // 5. Fallback to Open Beauty Facts for toiletries/pharmacy items (Clicks / Dis-Chem)
+  if (offRes.kind === 'not-found') {
+    const obfRes = await fetchOpenFactsProduct(
+      'world.openbeautyfacts.org',
+      'openbeautyfacts',
+      code,
+      fetchImpl,
+      Math.min(timeoutMs, 5_000)
+    );
+    if (obfRes.kind === 'found') {
+      const comparison =
+        catalogue.length > 0
+          ? searchSingleItemComparison(obfRes.name, catalogue, ownedCards)
+          : null;
+      return {
+        status: 'found',
+        barcode: code,
+        result: {
+          barcode: code,
+          name: obfRes.name,
+          quantity: obfRes.quantity,
+          storage: inferStorage(obfRes.name),
+          source: 'openbeautyfacts',
+          matchedProduct: comparison?.cheapestProduct || undefined,
+          comparison,
+        },
+      };
+    }
+    if (obfRes.kind === 'network-error') {
+      return {
+        status: 'not-found',
+        barcode: code,
+        catalogueHasEans,
+      };
+    }
+    return {
+      status: 'not-found',
+      barcode: code,
+      catalogueHasEans,
+    };
+  }
+
+  return {
+    status: 'network-error',
+    barcode: code,
+    offline: false,
+    reason: offRes.reason,
+  };
+}
+
+export async function lookupBarcodeProduct(
+  rawCode: string,
+  catalogue: IndexedProduct[] = [],
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+): Promise<BarcodeLookupResult | null> {
+  const outcome = await lookupBarcodeDetailed(rawCode, catalogue, ownedCards);
+  return outcome.status === 'found' ? outcome.result : null;
 }

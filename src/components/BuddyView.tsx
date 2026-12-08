@@ -32,6 +32,7 @@ import {
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {CATEGORIES, QUICK_PRESETS} from '../data/categories';
 import {
+  formatShortDate,
   formatZar,
   formatZarWhole,
   getShopFreshness,
@@ -137,6 +138,7 @@ interface BuddyViewProps {
   onSingleQueryChange: (next: string) => void;
   quickSearchNonce: number;
   catalogueStatus?: 'loading' | 'ready' | 'error';
+  catalogueWarning?: string | null;
   onRetryLoad?: () => void;
 }
 
@@ -469,6 +471,7 @@ export function BuddyView({
   onSingleQueryChange,
   quickSearchNonce,
   catalogueStatus = 'ready',
+  catalogueWarning = null,
   onRetryLoad,
 }: BuddyViewProps) {
   const [step, setStep] = useState<BuddyStep>(() =>
@@ -499,6 +502,11 @@ export function BuddyView({
     Boolean(singleQuery.trim())
   );
   const [showMoreTools, setShowMoreTools] = useState(false);
+  const [expandedStores, setExpandedStores] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setExpandedStores({});
+  }, [singleQuery]);
 
   const [watchQuery, setWatchQuery] = useState('');
   const [watchTarget, setWatchTarget] = useState('');
@@ -1505,7 +1513,7 @@ export function BuddyView({
                     {isVoiceListening && !voiceConfirmOpen ? (
                       <span>Listening...</span>
                     ) : (
-                      <span className="hidden sm:inline">Voice</span>
+                      <span className="hidden md:inline">Voice</span>
                     )}
                   </button>
                 )}
@@ -1513,11 +1521,11 @@ export function BuddyView({
                 <button
                   type="button"
                   onClick={onOpenBarcodeScanner}
-                  aria-label="Scan barcode"
-                  className="inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/70 whitespace-nowrap"
+                  aria-label="Scan barcode for 7-store price check"
+                  className="inline-flex min-h-[48px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/70 whitespace-nowrap"
                 >
-                  <ScanBarcode className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">Scan</span>
+                  <ScanBarcode className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="hidden md:inline">Scan</span>
                 </button>
               </form>
 
@@ -3034,14 +3042,32 @@ export function BuddyView({
             <button
               type="button"
               onClick={onOpenBarcodeScanner}
-              aria-label="Scan barcode for 5-store price check"
-              className="inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3.5 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/65 transition-colors whitespace-nowrap"
+              aria-label="Scan barcode for 7-store price check"
+              className="inline-flex min-h-[48px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/65 transition-colors whitespace-nowrap"
             >
-              <ScanBarcode className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Scan barcode</span>
-              <span className="sm:hidden">Scan</span>
+              <ScanBarcode className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="hidden md:inline">Scan barcode</span>
+              <span className="hidden sm:inline md:hidden">Scan</span>
             </button>
           </form>
+
+          {catalogueWarning && (
+            <div
+              role="status"
+              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/35 px-3 py-2 text-xs text-amber-900 dark:text-amber-200"
+            >
+              <span>{catalogueWarning}</span>
+              {onRetryLoad && (
+                <button
+                  type="button"
+                  onClick={onRetryLoad}
+                  className="min-h-[32px] rounded-lg bg-white dark:bg-zinc-900 px-2.5 text-[11px] font-semibold text-zinc-800 dark:text-zinc-100"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
+          )}
 
           {singleQuery.trim() && catalogueStatus === 'loading' && catalogue.length <= 30 ? (
             <div className="mt-4">
@@ -3064,19 +3090,29 @@ export function BuddyView({
             </div>
           ) : singleResult ? (
             <div className="gb-fade-slide-in mt-4 space-y-3">
+              {singleResult.fuzzyCorrectedQuery && (
+                <p
+                  role="status"
+                  className="rounded-xl bg-sky-50/90 dark:bg-sky-950/35 border border-sky-200/80 dark:border-sky-900/60 px-3.5 py-2 text-xs text-sky-950 dark:text-sky-200"
+                >
+                  No exact match for &ldquo;{singleResult.query}&rdquo; — showing closest matches for{' '}
+                  <strong>&ldquo;{singleResult.fuzzyCorrectedQuery}&rdquo;</strong>.
+                </p>
+              )}
+
               {singleResult.cheapestProduct ? (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/35 border border-emerald-200/70 dark:border-emerald-900/50 px-4 py-3">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <ShopLogo
                         store={singleResult.cheapestProduct.store}
                         size="md"
                       />
-                      <div>
+                      <div className="min-w-0">
                         <span className="inline-flex items-center rounded-md bg-emerald-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
                           Cheapest
                         </span>
-                        <p className="mt-1 text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                        <p className="mt-1 text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100 tabular-nums break-words">
                           <span className="font-mono">
                             {formatZar(
                               getSingleUnitPrice(
@@ -3100,7 +3136,7 @@ export function BuddyView({
                           at{' '}
                           {getShopInfo(singleResult.cheapestProduct.store).label}
                         </p>
-                        <div className="flex flex-wrap items-center gap-x-2 text-xs text-zinc-600 dark:text-zinc-300 tabular-nums">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-600 dark:text-zinc-300 tabular-nums">
                           {singleResult.saveVsDearest > 0 && (
                             <span className="font-semibold text-emerald-800 dark:text-emerald-300">
                               Save {formatZar(singleResult.saveVsDearest)} vs dearest
@@ -3116,6 +3152,11 @@ export function BuddyView({
                               ).label
                             }
                           </span>
+                          {catalogueMeta?.updated && (
+                            <span>
+                              · Updated {formatShortDate(catalogueMeta.updated)}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -3123,7 +3164,10 @@ export function BuddyView({
                       <button
                         type="button"
                         onClick={() => {
-                          onSearchList(singleResult.query, needs.length > 0);
+                          onSearchList(
+                            singleResult.fuzzyCorrectedQuery || singleResult.query,
+                            needs.length > 0
+                          );
                           setStep('results');
                         }}
                         className="min-h-[48px] rounded-xl bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-none hover:bg-emerald-100/70 dark:hover:bg-emerald-950/50"
@@ -3143,7 +3187,25 @@ export function BuddyView({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  {/* Store count summary & expired-catalogue transparency */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <span>
+                      Matched in{' '}
+                      <strong className="text-zinc-800 dark:text-zinc-200">
+                        {singleResult.perStore.filter((r) => Boolean(r.best)).length} of{' '}
+                        {singleResult.perStore.length}
+                      </strong>{' '}
+                      loaded stores (all {singleResult.perStore.length} shown below · SPAR &amp; Boxer coming soon)
+                    </span>
+                    {catalogueMeta?.updated && (
+                      <span>Snapshot updated {formatShortDate(catalogueMeta.updated)}</span>
+                    )}
+                  </div>
+
+                  <div
+                    data-testid="single-item-store-grid"
+                    className="grid grid-cols-1 gap-3 lg:grid-cols-2"
+                  >
                     {singleResult.perStore.map((row) => {
                       const isCheapest =
                         row.best &&
@@ -3152,14 +3214,22 @@ export function BuddyView({
                       const loyalty = getStoreLoyaltyProgram(row.store);
                       const shopInfo = getShopInfo(row.store);
                       const fresh = getShopFreshness(catalogueMeta?.shops[row.store]);
-                      const offers = row.best
-                        ? [row.best, ...row.alternatives].slice(0, 3)
+                      const allStoreOffers = row.best
+                        ? [row.best, ...row.alternatives]
                         : [];
+                      const isExpanded = Boolean(expandedStores[row.store]);
+                      const offers = isExpanded
+                        ? allStoreOffers
+                        : allStoreOffers.slice(0, 3);
+                      const hiddenCount = Math.max(0, allStoreOffers.length - offers.length);
+                      const storeLoadedCount =
+                        catalogueMeta?.shops[row.store]?.itemCount ?? 0;
 
                       return (
                         <div
                           key={row.store}
-                          className={`rounded-xl p-3.5 sm:p-4 border ${
+                          data-store-card={row.store}
+                          className={`min-w-0 rounded-xl p-3.5 sm:p-4 border ${
                             isCheapest
                               ? 'bg-emerald-50/75 dark:bg-emerald-950/25 border-emerald-200/80 dark:border-emerald-900/50'
                               : 'bg-zinc-50 dark:bg-zinc-950/50 border-zinc-200/50 dark:border-zinc-800/70'
@@ -3201,7 +3271,7 @@ export function BuddyView({
                           </div>
 
                           <p
-                            className={`text-[11px] font-medium ${
+                            className={`text-[11px] font-medium flex flex-wrap items-center gap-x-1.5 gap-y-0.5 ${
                               fresh.ended
                                 ? 'text-red-700 dark:text-red-400'
                                 : fresh.expiringSoon
@@ -3209,10 +3279,19 @@ export function BuddyView({
                                   : 'text-zinc-500 dark:text-zinc-400'
                             }`}
                           >
-                            {fresh.label}
+                            {fresh.ended && (
+                              <span className="rounded bg-red-100 dark:bg-red-950/70 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-red-800 dark:text-red-300">
+                                Expired
+                              </span>
+                            )}
+                            <span>{fresh.label}</span>
+                            {catalogueMeta?.updated && (
+                              <span className="text-zinc-400 dark:text-zinc-500">
+                                · Updated {formatShortDate(catalogueMeta.updated)}
+                              </span>
+                            )}
                             {ownedCards.includes('vitality') && loyalty.vitality && (
                               <span className="text-rose-700 dark:text-rose-300">
-                                {' '}
                                 · Vitality {loyalty.vitality.program}
                               </span>
                             )}
@@ -3261,18 +3340,36 @@ export function BuddyView({
                                             <span>{offer.unitDisplay}</span>
                                           )}
                                           {hasCardDiscount && (
-                                            <span>
-                                              Card {formatZar(offer.cardPrice)} ·
-                                              Shelf {formatZar(offer.price)}
+                                            <span className="font-semibold text-teal-800 dark:text-teal-300">
+                                              {ownedCards.includes(offer.card!)
+                                                ? `${loyalty.name}: ${formatZar(offer.cardPrice)}`
+                                                : `Requires ${loyalty.name}: ${formatZar(offer.cardPrice)}`}{' '}
+                                              <span className="font-normal text-zinc-500 dark:text-zinc-400">
+                                                · Reg {formatZar(offer.price)}
+                                              </span>
                                             </span>
                                           )}
                                           {!hasCardDiscount && (
-                                            <span>{formatZar(effPrice)}</span>
+                                            <span className="font-semibold text-zinc-700 dark:text-zinc-200">
+                                              {formatZar(effPrice)}
+                                              {offer.combo.regularPrice &&
+                                                offer.combo.regularPrice > offer.price && (
+                                                  <span className="ml-1 font-normal line-through text-zinc-400">
+                                                    {formatZar(offer.combo.regularPrice)}
+                                                  </span>
+                                                )}
+                                            </span>
+                                          )}
+                                          {offer.multiBuy && (
+                                            <span className="font-semibold text-[#005AA9] dark:text-sky-300">
+                                              {offer.multiBuy.qty} for{' '}
+                                              {formatZar(offer.multiBuy.bundlePrice)}
+                                            </span>
                                           )}
                                         </div>
                                       </div>
 
-                                      <div className="flex items-center justify-between gap-2 sm:justify-end shrink-0">
+                                      <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end shrink-0">
                                         <button
                                           type="button"
                                           onClick={() => onOpenProduct(offer.id)}
@@ -3311,14 +3408,40 @@ export function BuddyView({
                                     </div>
                                   );
                                 })}
+
+                                {(hiddenCount > 0 || isExpanded) &&
+                                  allStoreOffers.length > 3 && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedStores((prev) => ({
+                                          ...prev,
+                                          [row.store]: !prev[row.store],
+                                        }))
+                                      }
+                                      className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-white dark:bg-zinc-900 px-2.5 text-[11px] font-semibold text-orange-700 dark:text-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950/40"
+                                    >
+                                      {isExpanded
+                                        ? 'Show fewer'
+                                        : `Show ${hiddenCount} more at ${row.label}`}
+                                      {(row.totalMatches ?? allStoreOffers.length) >
+                                      allStoreOffers.length && !isExpanded
+                                        ? ` (${row.totalMatches} total)`
+                                        : ''}
+                                    </button>
+                                  )}
                               </div>
                             </div>
                           ) : (
                             <p className="mt-2.5 text-xs text-zinc-500 dark:text-zinc-400">
-                              No matching special listed at {row.label}
-                              {shopInfo.limitedSelection
-                                ? ' right now (limited range loaded).'
-                                : ''}
+                              {storeLoadedCount === 0
+                                ? `${row.label} catalogue could not be loaded in this snapshot.`
+                                : `No matching item in the current ${row.label} catalogue snapshot`}
+                              {shopInfo.limitedSelection && storeLoadedCount > 0
+                                ? ' (limited range loaded).'
+                                : storeLoadedCount > 0
+                                  ? '.'
+                                  : ''}
                             </p>
                           )}
                         </div>
@@ -3327,9 +3450,20 @@ export function BuddyView({
                   </div>
                 </>
               ) : (
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  No specials matched &ldquo;{singleQuery}&rdquo; right now. Try a shorter word like &ldquo;milk&rdquo;, &ldquo;bread&rdquo;, or &ldquo;eggs&rdquo;.
-                </p>
+                <div className="rounded-xl bg-zinc-50 dark:bg-zinc-950/50 p-4 text-xs text-zinc-600 dark:text-zinc-400 space-y-1">
+                  <p className="font-semibold text-zinc-800 dark:text-zinc-200">
+                    {/^\s*\d{6,14}\s*$/.test(singleQuery)
+                      ? `Barcode "${singleQuery.trim()}" was not found in store catalogues.`
+                      : /\b(?:spar|boxer)\b/i.test(singleQuery)
+                        ? 'SPAR and Boxer catalogues are not loaded yet (coming soon).'
+                        : `No specials matched “${singleQuery.trim()}” right now.`}
+                  </p>
+                  <p>
+                    {/^\s*\d{6,14}\s*$/.test(singleQuery)
+                      ? 'Our current store snapshots do not include EAN barcode numbers yet — try typing the product name instead (e.g. Sunfoil 2L, milk, bread).'
+                      : 'Check the spelling or try a shorter name like “milk”, “bread”, “Sunfoil”, or “eggs”.'}
+                  </p>
+                </div>
               )}
             </div>
           ) : null}

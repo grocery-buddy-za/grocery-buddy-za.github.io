@@ -306,6 +306,7 @@ export default function App() {
   );
   const [catalogueStatus, setCatalogueStatus] =
     useState<CatalogueLoadStatus>('loading');
+  const [catalogueWarning, setCatalogueWarning] = useState<string | null>(null);
   const [appState, setAppState] = useState<PersistedAppState>(() => {
     setStorageUser(userKey);
     return readAppStateSync(userKey);
@@ -751,24 +752,38 @@ export default function App() {
     try {
       const res = await fetch(`/catalogue-cat-${category}.json`, {
         cache: 'no-cache',
+        signal: AbortSignal.timeout(10_000),
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        loadedChunksRef.current.delete(category);
+        setCatalogueWarning(
+          `Couldn't refresh extra details for the ${category} aisle (HTTP ${res.status}). Showing core catalogue prices.`
+        );
+        return;
+      }
       const chunk = (await res.json()) as CatalogueCategoryChunkPayload;
       if (chunk?.items?.length) {
         setCatalogue((prev) => mergeCategoryChunk(prev, chunk));
         void writeCachedCategoryChunk(category, chunk);
       }
     } catch {
-      // Offline fallback retains index + any cached chunk
+      loadedChunksRef.current.delete(category);
+      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+        setCatalogueWarning(
+          `Couldn't load extra details for the ${category} aisle right now. Tap Retry to refresh.`
+        );
+      }
     }
   }, []);
 
   const loadCatalogueData = useCallback(async (isActive: () => boolean) => {
     setCatalogueStatus('loading');
+    setCatalogueWarning(null);
     let hasCachedData = false;
 
     const indexFetchPromise = fetch('/catalogue-index.json', {
       cache: 'no-cache',
+      signal: AbortSignal.timeout(12_000),
     }).catch(() => null);
 
     const splitSignature = (p: CatalogueSplitIndexPayload | undefined) =>
@@ -864,7 +879,16 @@ export default function App() {
     }
 
     if (isActive()) {
-      setCatalogueStatus(hasCachedData ? 'ready' : 'error');
+      if (hasCachedData) {
+        setCatalogueStatus('ready');
+        setCatalogueWarning(
+          typeof navigator !== 'undefined' && navigator.onLine === false
+            ? 'Showing saved offline prices because your device is offline.'
+            : 'Couldn’t reach the server for the latest catalogue — showing previously saved prices.'
+        );
+      } else {
+        setCatalogueStatus('error');
+      }
     }
   }, []);
 
@@ -1912,6 +1936,7 @@ export default function App() {
             onSingleQueryChange={setQuickItemQuery}
             quickSearchNonce={quickSearchNonce}
             catalogueStatus={catalogueStatus}
+            catalogueWarning={catalogueWarning}
             onRetryLoad={() => void loadCatalogueData(() => true)}
           />
         )}
@@ -1954,6 +1979,7 @@ export default function App() {
             catalogue={catalogue}
             catalogueMeta={catalogueMeta}
             catalogueStatus={catalogueStatus}
+            catalogueWarning={catalogueWarning}
             onRetryLoad={() => void loadCatalogueData(() => true)}
             order={appState.order}
             ownedCards={ownedCards}

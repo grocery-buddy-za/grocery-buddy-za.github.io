@@ -1,20 +1,26 @@
 import {
+  AlertTriangle,
   Camera,
   Check,
+  Flashlight,
+  FlashlightOff,
+  Info,
   Loader2,
   PackagePlus,
   Plus,
+  RefreshCw,
   ScanBarcode,
   Search,
+  WifiOff,
   X,
 } from 'lucide-react';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {
   type BarcodeLookupResult,
-  lookupBarcodeProduct,
+  lookupBarcodeDetailed,
   SAMPLE_BARCODES,
 } from '../lib/barcode';
-import {formatZar, getShopInfo} from '../lib/format';
+import {formatZar, getShopInfo, getStoreLoyaltyProgram} from '../lib/format';
 import {
   ALL_LOYALTY_CARDS,
   getSingleUnitPrice,
@@ -56,6 +62,36 @@ type BarcodeDetectorCtor = new (opts?: {
   formats?: string[];
 }) => BarcodeDetectorInstance;
 
+type ScannerNotice = {
+  kind: 'camera-error' | 'could-not-read' | 'not-found' | 'network-error' | 'invalid';
+  title: string;
+  detail: string;
+  barcode?: string;
+};
+
+const CAMERA_START_TIMEOUT_MS = 10_000;
+const SCAN_STALL_HINT_MS = 12_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const id = window.setTimeout(() => {
+      const err = new Error('Camera startup timed out');
+      err.name = 'TimeoutError';
+      reject(err);
+    }, ms);
+    promise.then(
+      (v) => {
+        window.clearTimeout(id);
+        resolve(v);
+      },
+      (e) => {
+        window.clearTimeout(id);
+        reject(e);
+      }
+    );
+  });
+}
+
 export function BarcodeScannerModal({
   open,
   onClose,
@@ -70,9 +106,13 @@ export function BarcodeScannerModal({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const zxingControlsRef = useRef<{stop: () => void} | null>(null);
+  const customNameRef = useRef<HTMLInputElement | null>(null);
+
   const [cameraActive, setCameraActive] = useState(false);
   const [startingCamera, setStartingCamera] = useState(false);
-  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [notice, setNotice] = useState<ScannerNotice | null>(null);
   const [manualBarcode, setManualBarcode] = useState('');
   const [lookingUp, setLookingUp] = useState(false);
   const [result, setResult] = useState<BarcodeLookupResult | null>(null);
@@ -98,46 +138,109 @@ export function BarcodeScannerModal({
     }
     setCameraActive(false);
     setStartingCamera(false);
+    setTorchSupported(false);
+    setTorchOn(false);
   }, []);
 
   useEffect(() => {
     if (!open) {
       stopCamera();
-      setCameraError(null);
+      setNotice(null);
     }
     return () => stopCamera();
   }, [open, stopCamera]);
 
+  const toggleTorch = useCallback(async () => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track || !torchSupported) return;
+    const next = !torchOn;
+    try {
+      await track.applyConstraints({
+        advanced: [{torch: next} as MediaTrackConstraintSet],
+      });
+      setTorchOn(next);
+    } catch {
+      setTorchSupported(false);
+      setTorchOn(false);
+    }
+  }, [torchOn, torchSupported]);
+
   const handleLookupCode = useCallback(
     async (code: string) => {
       const clean = code.replace(/\D/g, '').trim();
-      if (!clean) return;
+      if (!clean) {
+        setNotice({
+          kind: 'invalid',
+          title: "Couldn't read barcode digits",
+          detail: 'Enter the 6 to 14 digits printed below the barcode (e.g. 6001087358125).',
+        });
+        return;
+      }
       stopCamera();
+      setManualBarcode(clean);
       setLookingUp(true);
-      setCameraError(null);
-      const hit = await lookupBarcodeProduct(clean, catalogue, ownedCards);
+      setNotice(null);
+
+      const outcome = await lookupBarcodeDetailed(clean, catalogue, ownedCards);
       setLookingUp(false);
-      if (hit) {
+
+      if (outcome.status === 'found') {
+        const hit = outcome.result;
         setResult(hit);
         setCustomName(hit.name);
         setCustomQty(hit.quantity);
         setCustomStorage(hit.storage);
-      } else {
-        setResult({
-          barcode: clean,
-          name: '',
-          quantity: '1 pack',
-          storage: 'pantry',
-          source: 'manual',
+        if (!hit.matchedProduct && mode === 'price-check') {
+          setNotice({
+            kind: 'not-found',
+            barcode: hit.barcode,
+            title: `Product recognised, no active store special matched`,
+            detail: `Barcode ${hit.barcode} is "${hit.name}", but no current special matched it automatically. Edit the name or tap Search to check nearby matches.`,
+          });
+        }
+        return;
+      }
+
+      if (outcome.status === 'invalid') {
+        setResult(null);
+        setNotice({
+          kind: 'invalid',
+          barcode: outcome.barcode || undefined,
+          title: "Couldn't read barcode",
+          detail: outcome.reason,
         });
-        setCustomName('');
-        setCustomQty('1 pack');
-        setCustomStorage('pantry');
-        setCameraError(
-          mode === 'price-check'
-            ? `Barcode ${clean} scanned — enter a product name below to check prices across stores.`
-            : `Barcode ${clean} scanned — enter a product name below to save it to your pantry.`
-        );
+        return;
+      }
+
+      setResult({
+        barcode: outcome.barcode,
+        name: '',
+        quantity: '1 pack',
+        storage: 'pantry',
+        source: 'manual',
+      });
+      setCustomName('');
+      setCustomQty('1 pack');
+      setCustomStorage('pantry');
+
+      if (outcome.status === 'network-error') {
+        setNotice({
+          kind: 'network-error',
+          barcode: outcome.barcode,
+          title: outcome.offline
+            ? `Offline — couldn't look up barcode ${outcome.barcode}`
+            : `Network error looking up barcode ${outcome.barcode}`,
+          detail: outcome.reason,
+        });
+      } else {
+        setNotice({
+          kind: 'not-found',
+          barcode: outcome.barcode,
+          title: `Product not found for barcode ${outcome.barcode}`,
+          detail: outcome.catalogueHasEans
+            ? 'This barcode was read successfully but is not in our store specials or Open Food Facts yet. Search using the barcode or enter the product name below.'
+            : 'The barcode was read successfully, but store catalogues in this snapshot do not carry EAN barcode numbers and it was not found in Open Food Facts. Search below or type the product name.',
+        });
       }
     },
     [stopCamera, catalogue, ownedCards, mode]
@@ -151,6 +254,18 @@ export function BarcodeScannerModal({
     const stream = streamRef.current;
     let cancelled = false;
     let rafId = 0;
+
+    // Show a helpful "Couldn't read barcode yet" tip after 12s without stopping camera
+    const stallTimer = window.setTimeout(() => {
+      if (!cancelled) {
+        setNotice({
+          kind: 'could-not-read',
+          title: "Couldn't read barcode yet",
+          detail:
+            'Hold your phone 12–20 cm away, keep the barcode flat inside the orange box, and avoid glare. You can also turn on the flash (if supported) or type the digits below.',
+        });
+      }
+    }, SCAN_STALL_HINT_MS);
 
     videoEl.srcObject = stream;
     void videoEl.play().catch(() => {
@@ -174,6 +289,7 @@ export function BarcodeScannerModal({
                 const codes = await detector.detect(videoRef.current);
                 if (codes.length > 0 && codes[0].rawValue) {
                   cancelled = true;
+                  window.clearTimeout(stallTimer);
                   void handleLookupCode(codes[0].rawValue);
                   return;
                 }
@@ -227,6 +343,7 @@ export function BarcodeScannerModal({
             const text = scanResult?.getText();
             if (text) {
               cancelled = true;
+              window.clearTimeout(stallTimer);
               void handleLookupCode(text);
             }
           }
@@ -238,9 +355,12 @@ export function BarcodeScannerModal({
         }
       } catch {
         if (!cancelled) {
-          setCameraError(
-            'Camera preview is open, but auto-scan could not start on this browser. Enter the barcode digits below.'
-          );
+          setNotice({
+            kind: 'could-not-read',
+            title: "Couldn't read barcode automatically on this browser",
+            detail:
+              'Camera preview is open, but auto-scan could not start. Type the barcode digits printed below the lines instead.',
+          });
         }
       }
     };
@@ -249,6 +369,7 @@ export function BarcodeScannerModal({
 
     return () => {
       cancelled = true;
+      window.clearTimeout(stallTimer);
       if (rafId) cancelAnimationFrame(rafId);
       if (zxingControlsRef.current) {
         try {
@@ -268,34 +389,42 @@ export function BarcodeScannerModal({
       window.location.hostname !== 'localhost' &&
       window.location.hostname !== '127.0.0.1'
     ) {
-      setCameraError(
-        'Camera access requires a secure HTTPS connection. Open the HTTPS site or enter barcode digits below.'
-      );
+      setNotice({
+        kind: 'camera-error',
+        title: 'Camera requires a secure HTTPS connection',
+        detail:
+          'Open the HTTPS link or enter the barcode digits manually below.',
+      });
       return;
     }
 
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError(
-        'Camera access is unavailable in this browser. Type a barcode below.'
-      );
+      setNotice({
+        kind: 'camera-error',
+        title: 'Camera access is unavailable in this browser',
+        detail: 'Type the barcode digits printed below the lines instead.',
+      });
       return;
     }
 
     stopCamera();
-    setCameraError(null);
+    setNotice(null);
     setStartingCamera(true);
 
     try {
       let stream: MediaStream;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: {ideal: 'environment'},
-            width: {ideal: 1280},
-            height: {ideal: 720},
-          },
-          audio: false,
-        });
+        stream = await withTimeout(
+          navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: {ideal: 'environment'},
+              width: {ideal: 1280},
+              height: {ideal: 720},
+            },
+            audio: false,
+          }),
+          CAMERA_START_TIMEOUT_MS
+        );
       } catch (constraintErr) {
         const name =
           constraintErr instanceof Error ? constraintErr.name : '';
@@ -303,12 +432,38 @@ export function BarcodeScannerModal({
           name === 'OverconstrainedError' ||
           name === 'ConstraintNotSatisfiedError'
         ) {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: true,
-            audio: false,
-          });
+          stream = await withTimeout(
+            navigator.mediaDevices.getUserMedia({
+              video: true,
+              audio: false,
+            }),
+            CAMERA_START_TIMEOUT_MS
+          );
         } else {
           throw constraintErr;
+        }
+      }
+
+      // Apply continuous autofocus & detect torch support when exposed by mobile rear cameras
+      const track = stream.getVideoTracks()[0];
+      if (track && typeof track.getCapabilities === 'function') {
+        try {
+          const caps = track.getCapabilities() as MediaTrackCapabilities & {
+            focusMode?: string[];
+            torch?: boolean;
+          };
+          if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+            await track
+              .applyConstraints({
+                advanced: [{focusMode: 'continuous'} as MediaTrackConstraintSet],
+              })
+              .catch(() => {
+                // Ignore devices that reject advanced focus constraints
+              });
+          }
+          setTorchSupported(Boolean(caps.torch));
+        } catch {
+          setTorchSupported(false);
         }
       }
 
@@ -318,30 +473,50 @@ export function BarcodeScannerModal({
     } catch (err) {
       const errName = err instanceof Error ? err.name : '';
       if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
-        setCameraError(
-          'Camera permission was denied. Check your browser site settings (lock icon near the address bar) and allow Camera, then tap Start camera scan again.'
-        );
+        setNotice({
+          kind: 'camera-error',
+          title: 'Camera permission was denied',
+          detail:
+            'Open your browser site settings (tap the lock or tune icon beside the address bar), set Camera to Allow, then tap Start camera scan again — or type the barcode digits below.',
+        });
       } else if (
         errName === 'NotReadableError' ||
         errName === 'TrackStartError'
       ) {
-        setCameraError(
-          'Camera is currently busy in another app or tab. Close other camera apps and try again.'
-        );
+        setNotice({
+          kind: 'camera-error',
+          title: 'Camera is busy in another app',
+          detail:
+            'Close other apps or tabs using your camera and tap Start camera scan again.',
+        });
       } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
-        setCameraError(
-          'No camera was found on this device. Enter the barcode digits below.'
-        );
+        setNotice({
+          kind: 'camera-error',
+          title: 'No camera found on this device',
+          detail: 'Type the barcode digits printed below the lines instead.',
+        });
+      } else if (errName === 'TimeoutError') {
+        setNotice({
+          kind: 'camera-error',
+          title: 'Camera took too long to start',
+          detail:
+            'Tap Start camera scan to try again, or enter the barcode digits manually below.',
+        });
       } else {
-        setCameraError(
-          'Could not start camera. Allow camera permission or enter the barcode digits manually.'
-        );
+        setNotice({
+          kind: 'camera-error',
+          title: 'Could not start camera',
+          detail:
+            'Allow camera permission in your browser settings or enter the barcode digits manually below.',
+        });
       }
       stopCamera();
     }
   };
 
   if (!open) return null;
+
+  const prefilledSearchQuery = customName.trim() || result?.barcode || '';
 
   return (
     <div
@@ -353,26 +528,24 @@ export function BarcodeScannerModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-2xl"
+        className="max-h-[92vh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl bg-white dark:bg-zinc-900 p-4 sm:p-6 shadow-2xl"
       >
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300">
               <ScanBarcode className="h-5 w-5" aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2
                 id="barcode-modal-title"
-                className="text-base font-bold text-zinc-900 dark:text-zinc-100"
+                className="text-base font-bold text-zinc-900 dark:text-zinc-100 leading-tight"
               >
                 {mode === 'price-check'
                   ? 'Scan for 7-Store Price Check'
                   : 'Scan Grocery Barcode'}
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                {mode === 'price-check'
-                  ? 'Scan a product barcode to compare live SA specials across 7 stores'
-                  : 'Scan EAN-13 camera barcode or enter digits for Pantry & prices'}
+                Supports EAN-13, EAN-8, UPC-A &amp; UPC-E
               </p>
             </div>
           </div>
@@ -380,16 +553,16 @@ export function BarcodeScannerModal({
             type="button"
             onClick={onClose}
             aria-label="Close barcode scanner"
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Camera viewport */}
-        <div className="mt-4 overflow-hidden rounded-xl bg-zinc-950">
+        {/* Camera viewport — height-capped in landscape so controls stay accessible */}
+        <div className="mt-3.5 overflow-hidden rounded-xl bg-zinc-950">
           {cameraActive ? (
-            <div className="relative aspect-video w-full">
+            <div className="relative aspect-video max-h-[38vh] sm:max-h-[44vh] w-full">
               <video
                 ref={videoRef}
                 autoPlay
@@ -398,24 +571,42 @@ export function BarcodeScannerModal({
                 className="h-full w-full object-cover"
               />
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="h-24 w-64 rounded-xl border-2 border-orange-400/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
+                <div className="h-20 sm:h-24 w-56 sm:w-64 max-w-[82%] rounded-xl border-2 border-orange-400/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
               </div>
-              <span className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white">
-                Align barcode inside the box
+              <span className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-lg bg-black/75 px-2.5 py-1 text-[11px] font-medium text-white">
+                Align barcode inside box
               </span>
-              <button
-                type="button"
-                onClick={stopCamera}
-                className="absolute bottom-3 right-3 rounded-lg bg-zinc-900/90 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
-              >
-                Stop camera
-              </button>
+              <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
+                {torchSupported && (
+                  <button
+                    type="button"
+                    onClick={() => void toggleTorch()}
+                    aria-pressed={torchOn}
+                    aria-label={torchOn ? 'Turn off flashlight' : 'Turn on flashlight'}
+                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-zinc-900/90 px-2.5 text-xs font-semibold text-white hover:bg-zinc-800"
+                  >
+                    {torchOn ? (
+                      <FlashlightOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Flashlight className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span className="hidden sm:inline">{torchOn ? 'Flash off' : 'Flash'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={stopCamera}
+                  className="min-h-[34px] rounded-lg bg-zinc-900/90 px-3 text-xs font-semibold text-white hover:bg-zinc-800"
+                >
+                  Stop
+                </button>
+              </div>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center gap-2.5 py-7 px-4 text-center">
-              <Camera className="h-7 w-7 text-zinc-400" aria-hidden="true" />
+            <div className="flex flex-col items-center justify-center gap-2 py-5 sm:py-7 px-4 text-center">
+              <Camera className="h-6 w-6 sm:h-7 sm:w-7 text-zinc-400" aria-hidden="true" />
               <p className="text-xs text-zinc-300">
-                Point your rear phone camera at the product barcode.
+                Point your rear camera at the product barcode.
               </p>
               <button
                 type="button"
@@ -442,7 +633,7 @@ export function BarcodeScannerModal({
             e.preventDefault();
             void handleLookupCode(manualBarcode);
           }}
-          className="mt-4 flex gap-2"
+          className="mt-3.5 flex gap-2"
         >
           <input
             type="text"
@@ -451,20 +642,20 @@ export function BarcodeScannerModal({
             onChange={(e) => setManualBarcode(e.target.value)}
             placeholder="Enter barcode digits (e.g. 6001087358125)"
             aria-label="Manual barcode number"
-            className="min-h-[44px] flex-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3.5 font-mono text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+            className="min-h-[44px] min-w-0 flex-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3.5 font-mono text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
           />
           <button
             type="submit"
             disabled={lookingUp || !manualBarcode.trim()}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 disabled:opacity-50 whitespace-nowrap"
           >
-            {lookingUp && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {lookingUp && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
             <span>Lookup</span>
           </button>
         </form>
 
         {/* Quick SA barcodes */}
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
             Test SA barcodes:
           </span>
@@ -483,18 +674,64 @@ export function BarcodeScannerModal({
           ))}
         </div>
 
-        {cameraError && (
-          <p className="mt-3 rounded-xl bg-amber-50 dark:bg-amber-950/35 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-            {cameraError}
-          </p>
+        {/* Distinct status/error alerts: couldn't read vs not found vs network error vs camera error */}
+        {notice && (
+          <div
+            role="alert"
+            className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs space-y-2 ${
+              notice.kind === 'network-error'
+                ? 'border-red-200 dark:border-red-900/60 bg-red-50/90 dark:bg-red-950/35 text-red-900 dark:text-red-200'
+                : notice.kind === 'not-found'
+                  ? 'border-sky-200 dark:border-sky-900/60 bg-sky-50/90 dark:bg-sky-950/35 text-sky-950 dark:text-sky-200'
+                  : 'border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200'
+            }`}
+          >
+            <div className="flex items-start gap-2">
+              {notice.kind === 'network-error' ? (
+                <WifiOff className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+              ) : notice.kind === 'not-found' ? (
+                <Info className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+              ) : (
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="font-bold">{notice.title}</p>
+                <p className="mt-0.5 text-[11px] opacity-90">{notice.detail}</p>
+              </div>
+            </div>
+            {(notice.kind === 'network-error' || notice.kind === 'camera-error') && (
+              <div className="flex flex-wrap gap-2 pl-6">
+                {notice.kind === 'network-error' && notice.barcode && (
+                  <button
+                    type="button"
+                    onClick={() => void handleLookupCode(notice.barcode!)}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-red-800 dark:bg-red-200 px-3 text-[11px] font-semibold text-white dark:text-red-950"
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    <span>Retry lookup</span>
+                  </button>
+                )}
+                {notice.kind === 'camera-error' && (
+                  <button
+                    type="button"
+                    onClick={() => void startCamera()}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-amber-900 dark:bg-amber-200 px-3 text-[11px] font-semibold text-white dark:text-amber-950"
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    <span>Try camera again</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         )}
 
-        {/* Scanned Result Editor & 5-Store Price Breakdown */}
+        {/* Scanned Result Editor & 7-Store Price Breakdown */}
         {result && (
-          <div className="mt-4 rounded-xl bg-emerald-50/75 dark:bg-emerald-950/25 p-4 space-y-3">
-            <div className="flex items-center gap-3">
+          <div className="mt-4 rounded-xl bg-emerald-50/75 dark:bg-emerald-950/25 p-3.5 sm:p-4 space-y-3">
+            <div className="flex items-start gap-3">
               <ItemTile
-                name={customName || 'Grocery item'}
+                name={customName || `Barcode ${result.barcode}`}
                 store={result.matchedProduct?.store}
                 image={result.matchedProduct?.image}
                 imageWeb={result.matchedProduct?.image_web}
@@ -503,15 +740,20 @@ export function BarcodeScannerModal({
                 priority
               />
               <div className="min-w-0 flex-1">
-                <p className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                  EAN {result.barcode} ·{' '}
-                  {result.source === 'catalogue'
-                    ? 'SA Catalogue Match'
-                    : result.source === 'sa-local'
-                      ? 'SA Staple Match'
-                      : result.source === 'openfoodfacts'
-                        ? 'Open Food Facts'
-                        : 'Custom entry'}
+                <p className="font-mono text-xs font-semibold text-zinc-700 dark:text-zinc-300 break-all">
+                  Barcode {result.barcode}{' '}
+                  <span className="font-sans text-[11px] font-normal text-zinc-500 dark:text-zinc-400">
+                    ·{' '}
+                    {result.source === 'catalogue'
+                      ? 'SA Catalogue Match'
+                      : result.source === 'sa-local'
+                        ? 'SA Staple Match'
+                        : result.source === 'openfoodfacts'
+                          ? 'Open Food Facts'
+                          : result.source === 'openbeautyfacts'
+                            ? 'Open Beauty Facts'
+                            : 'Not matched yet'}
+                  </span>
                 </p>
                 {result.matchedProduct && (
                   <p className="mt-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
@@ -528,12 +770,13 @@ export function BarcodeScannerModal({
                   </p>
                 )}
                 <input
+                  ref={customNameRef}
                   type="text"
                   value={customName}
                   onChange={(e) => setCustomName(e.target.value)}
-                  placeholder="Product name"
+                  placeholder="Type product name to search (e.g. Sunfoil 2L)"
                   aria-label="Scanned product name"
-                  className="mt-1 min-h-[38px] w-full rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                  className="mt-1.5 min-h-[40px] w-full rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
                 />
               </div>
             </div>
@@ -541,9 +784,9 @@ export function BarcodeScannerModal({
             {result.comparison &&
               result.comparison.perStore.some((row) => Boolean(row.best)) && (
                 <div className="rounded-xl bg-white/90 dark:bg-zinc-950/60 p-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-[11px] font-bold text-zinc-800 dark:text-zinc-200">
-                      5-Store Price Check
+                      7-Store Price Check
                     </p>
                     {result.comparison.saveVsDearest > 0 && (
                       <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
@@ -558,7 +801,7 @@ export function BarcodeScannerModal({
                         return (
                           <div
                             key={row.store}
-                            className="flex items-center justify-between gap-2 rounded-lg bg-zinc-50/80 dark:bg-zinc-900/50 px-2.5 py-1.5 text-[11px] text-zinc-400 dark:text-zinc-500"
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-zinc-50/80 dark:bg-zinc-900/50 px-2.5 py-1.5 text-[11px] text-zinc-500 dark:text-zinc-400"
                           >
                             <ShopLogo store={row.store} size="sm" />
                             <span>No active special</span>
@@ -568,10 +811,14 @@ export function BarcodeScannerModal({
                       const isCheapest =
                         result.matchedProduct?.id === best.id;
                       const singleP = getSingleUnitPrice(best, ownedCards);
+                      const loyalty = getStoreLoyaltyProgram(row.store);
+                      const hasCardDiscount = Boolean(
+                        best.card && best.cardPrice < best.price
+                      );
                       return (
                         <div
                           key={row.store}
-                          className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 ${
+                          className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-2 ${
                             isCheapest
                               ? 'bg-emerald-50/90 dark:bg-emerald-950/40'
                               : 'bg-zinc-50/90 dark:bg-zinc-900/60'
@@ -587,17 +834,20 @@ export function BarcodeScannerModal({
                                     onOpenProduct(best.id);
                                     onClose();
                                   }}
-                                  className="block max-w-full truncate text-left text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:text-orange-700 dark:hover:text-orange-300"
+                                  className="block max-w-full text-left text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:text-orange-700 dark:hover:text-orange-300 break-words"
                                 >
                                   {best.name}
                                 </button>
                               ) : (
-                                <p className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                                <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 break-words">
                                   {best.name}
                                 </p>
                               )}
-                              <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate tabular-nums">
+                              <p className="text-[10px] text-zinc-500 dark:text-zinc-400 tabular-nums break-words">
                                 {best.unitDisplay || row.label}
+                                {hasCardDiscount
+                                  ? ` · ${loyalty.name}: ${formatZar(best.cardPrice)} (shelf ${formatZar(best.price)})`
+                                  : ''}
                                 {best.multiBuy
                                   ? ` · ${best.multiBuy.qty} for ${formatZar(best.multiBuy.bundlePrice)}`
                                   : ''}
@@ -605,7 +855,7 @@ export function BarcodeScannerModal({
                               </p>
                             </div>
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-2 shrink-0 ml-auto">
                             <span
                               className={`font-mono text-xs font-bold tabular-nums ${
                                 isCheapest
@@ -622,7 +872,7 @@ export function BarcodeScannerModal({
                                   onAddScannedToOrder(best);
                                   onClose();
                                 }}
-                                className="inline-flex min-h-[30px] items-center gap-0.5 rounded-lg bg-orange-700 px-2 text-[11px] font-semibold text-white hover:bg-orange-800 whitespace-nowrap"
+                                className="inline-flex min-h-[32px] items-center gap-0.5 rounded-lg bg-orange-700 px-2.5 text-[11px] font-semibold text-white hover:bg-orange-800 whitespace-nowrap"
                               >
                                 <Plus className="h-3 w-3" aria-hidden="true" />
                                 <span>Add</span>
@@ -679,17 +929,21 @@ export function BarcodeScannerModal({
                       <span>Add cheapest to Order</span>
                     </button>
                   )}
-                  {onCompareInBuddy && customName.trim() && (
+                  {onCompareInBuddy && prefilledSearchQuery && (
                     <button
                       type="button"
                       onClick={() => {
-                        onCompareInBuddy(customName.trim());
+                        onCompareInBuddy(prefilledSearchQuery);
                         onClose();
                       }}
-                      className="flex flex-1 min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 whitespace-nowrap"
+                      className="flex flex-1 min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200"
                     >
-                      <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Compare in List Buddy</span>
+                      <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">
+                        {customName.trim()
+                          ? `Search "${customName.trim()}"`
+                          : `Search barcode ${result.barcode}`}
+                      </span>
                     </button>
                   )}
                   {onAddScannedItem && customName.trim() && (
@@ -746,17 +1000,21 @@ export function BarcodeScannerModal({
                       <span>Add to Order</span>
                     </button>
                   )}
-                  {onCompareInBuddy && customName.trim() && (
+                  {onCompareInBuddy && prefilledSearchQuery && (
                     <button
                       type="button"
                       onClick={() => {
-                        onCompareInBuddy(customName.trim());
+                        onCompareInBuddy(prefilledSearchQuery);
                         onClose();
                       }}
-                      className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none hover:bg-zinc-100 whitespace-nowrap"
+                      className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none hover:bg-zinc-100"
                     >
-                      <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>5-Store Compare</span>
+                      <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">
+                        {customName.trim()
+                          ? '7-Store Compare'
+                          : `Search ${result.barcode}`}
+                      </span>
                     </button>
                   )}
                 </>

@@ -49,13 +49,15 @@ async function parseApiResponse<T>(res: Response): Promise<T> {
 
 export async function getApiJson<T>(
   path: string,
-  headers?: Record<string, string>
+  headers?: Record<string, string>,
+  signal?: AbortSignal
 ): Promise<T> {
   const res = await fetch(apiUrl(path), {
     method: 'GET',
     headers: {
       ...(headers || {}),
     },
+    ...(signal ? {signal} : {}),
   });
   return parseApiResponse<T>(res);
 }

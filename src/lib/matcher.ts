@@ -1828,7 +1828,7 @@ export function parseSingleQuery(raw: string): ParsedQuery {
     /\btomato\s+sauce\b|\bketchup\b/i.test(normalizedRest);
   const wantsPlainBread =
     /\b(?:bread|loaf)\b/i.test(normalizedRest) &&
-    !/\b(?:garlic|crumbs?|breadcrumbs?|banana|ginger|premix|mix|maker|toaster|bin|board|knife)\b/i.test(
+    !/\b(?:garlic|crumbs?|breadcrumbs?|banana|ginger|premix|mix|maker|toaster|bin|board|knife|flour)\b/i.test(
       normalizedRest
     );
   const breadColorWant: 'white' | 'brown' | null = wantsPlainBread
@@ -1889,7 +1889,114 @@ const COOKING_OIL_EXCLUDE_RE =
 const COOKING_OIL_BOOST_RE =
   /\b(?:sunflower|canola|vegetable|cooking|sunfoil|excella|b-?well|nola|d'?lite)\b/i;
 const SPECIALTY_BREAD_EXCLUDE_RE =
-  /\b(?:garlic|breadcrumbs?|crumbs?|croutons?|banana\s*bread|ginger\s*bread|premix|bread\s*mix|bread\s*maker|toaster|bread\s*bin|bread\s*board)\b/i;
+  /\b(?:garlic|breadcrumbs?|crumbs?|croutons?|banana\s*bread|ginger\s*bread|premix|bread\s*mix|bread\s*maker|toaster|bread\s*bin|bread\s*board|bread\s*knife|flour)\b/i;
+
+const vocabCache = new WeakMap<IndexedProduct[], Map<string, number>>();
+
+function getCatalogueVocabulary(catalogue: IndexedProduct[]): Map<string, number> {
+  const existing = vocabCache.get(catalogue);
+  if (existing) return existing;
+  const counts = new Map<string, number>();
+  for (const item of catalogue) {
+    const words = item.lowerName.match(/[a-z]{3,}/g);
+    if (!words) continue;
+    for (const w of words) {
+      counts.set(w, (counts.get(w) || 0) + 1);
+    }
+  }
+  vocabCache.set(catalogue, counts);
+  return counts;
+}
+
+function damerauLevenshtein(a: string, b: string, maxDist: number): number {
+  const la = a.length;
+  const lb = b.length;
+  if (Math.abs(la - lb) > maxDist) return maxDist + 1;
+  if (a === b) return 0;
+
+  const dp: number[][] = Array.from({length: la + 1}, () =>
+    new Array<number>(lb + 1).fill(0)
+  );
+  for (let i = 0; i <= la; i++) dp[i][0] = i;
+  for (let j = 0; j <= lb; j++) dp[0][j] = j;
+
+  for (let i = 1; i <= la; i++) {
+    let rowMin = maxDist + 1;
+    for (let j = 1; j <= lb; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let val = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
+      );
+      if (
+        i > 1 &&
+        j > 1 &&
+        a[i - 1] === b[j - 2] &&
+        a[i - 2] === b[j - 1]
+      ) {
+        val = Math.min(val, dp[i - 2][j - 2] + 1);
+      }
+      dp[i][j] = val;
+      if (val < rowMin) rowMin = val;
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+  }
+  return dp[la][lb];
+}
+
+export function suggestFuzzyTokenCorrections(
+  tokens: string[],
+  catalogue: IndexedProduct[]
+): {correctedTokens: string[]; changed: boolean} {
+  if (!tokens.length || !catalogue.length) {
+    return {correctedTokens: tokens, changed: false};
+  }
+  const vocab = getCatalogueVocabulary(catalogue);
+  let changed = false;
+  const correctedTokens = tokens.map((tok) => {
+    const clean = tok.toLowerCase().trim();
+    // Skip short words, digits, sizes, and mixed alphanumeric nonsense like "xyznonsense999"
+    if (clean.length < 4 || !/^[a-z]+$/.test(clean)) return tok;
+    if (vocab.has(clean)) return tok;
+
+    // Allow 1 edit for 4-6 char words (covers transpositions like "mlik"->"milk", "bred"->"bread")
+    // Allow up to 2 edits for 7+ char words with matching first letter & stricter length bound
+    const maxDist = clean.length >= 7 ? 2 : 1;
+    let bestWord = tok;
+    let bestDist = maxDist + 1;
+    let bestFreq = 0;
+
+    for (const [word, freq] of vocab.entries()) {
+      if (word.length < 3) continue;
+      if (Math.abs(word.length - clean.length) > maxDist) continue;
+      // For distance-2 candidates, require matching first character and avoid single-occurrence noise
+      const localMax =
+        maxDist === 2 && word[0] === clean[0] && freq >= 2 ? 2 : 1;
+      if (localMax === 1 && Math.abs(word.length - clean.length) > 1) continue;
+      const d = damerauLevenshtein(clean, word, localMax);
+      if (d <= localMax) {
+        // Require either same first char, or a transposition of the first 2 chars, so random words don't cross-match
+        const firstOk =
+          word[0] === clean[0] ||
+          (d === 1 && word[0] === clean[1] && word[1] === clean[0]);
+        if (!firstOk) continue;
+        if (d < bestDist || (d === bestDist && freq > bestFreq)) {
+          bestDist = d;
+          bestWord = word;
+          bestFreq = freq;
+        }
+      }
+    }
+
+    if (bestWord !== tok) {
+      changed = true;
+    }
+    return bestWord;
+  });
+
+  return {correctedTokens, changed};
+}
 
 function scoreCandidatesForQuery(
   parsed: ParsedQuery,
@@ -2243,6 +2350,20 @@ export function matchShoppingList(
       scored = scoreCandidatesForQuery(parsed, catalogue, false, ownedCards);
     }
     if (!scored.length) {
+      const fuzzy = suggestFuzzyTokenCorrections(parsed.tokens, catalogue);
+      if (fuzzy.changed) {
+        const fuzzyParsed = {
+          ...parsed,
+          tokens: fuzzy.correctedTokens,
+          normalizedRest: fuzzy.correctedTokens.join(' '),
+        };
+        scored = scoreCandidatesForQuery(fuzzyParsed, catalogue, true, ownedCards);
+        if (!scored.length) {
+          scored = scoreCandidatesForQuery(fuzzyParsed, catalogue, false, ownedCards);
+        }
+      }
+    }
+    if (!scored.length) {
       missed.push(raw);
       return;
     }
@@ -2276,6 +2397,7 @@ export interface SingleItemStoreResult {
   loyaltyProgram: LoyaltyProgramName;
   best: IndexedProduct | null;
   alternatives: IndexedProduct[];
+  totalMatches?: number;
   bestSaving: number;
   vsDearestSaving: number;
   sizeNote?: string;
@@ -2283,6 +2405,7 @@ export interface SingleItemStoreResult {
 
 export interface SingleItemSearchResult {
   query: string;
+  fuzzyCorrectedQuery?: string;
   cheapestProduct: IndexedProduct | null;
   dearestPrice: number;
   saveVsDearest: number;
@@ -2304,12 +2427,91 @@ export function searchSingleItemComparison(
   const trimmed = rawQuery.trim();
   if (!trimmed) return null;
 
-  const parsed = parseSingleQuery(trimmed);
+  // Support direct barcode digit searches (6-14 digits) pre-filled from Barcode Scanner
+  const digitsOnly = trimmed.replace(/\s+/g, '');
+  if (/^\d{6,14}$/.test(digitsOnly)) {
+    const variants = new Set<string>([digitsOnly]);
+    if (digitsOnly.length === 12) variants.add(`0${digitsOnly}`);
+    if (digitsOnly.length === 13 && digitsOnly.startsWith('0')) {
+      variants.add(digitsOnly.slice(1));
+    }
+    const eanMatches = catalogue.filter((p) =>
+      p.eans?.some((ean) => variants.has(ean))
+    );
+    if (eanMatches.length > 0) {
+      return searchSingleItemComparison(eanMatches[0].name, catalogue, ownedCards);
+    }
+    return {
+      query: trimmed,
+      cheapestProduct: null,
+      dearestPrice: 0,
+      saveVsDearest: 0,
+      xtraSavingsAmount: 0,
+      smartShopperAmount: 0,
+      wRewardsAmount: 0,
+      makroMCardAmount: 0,
+      betterRewardsAmount: 0,
+      clubCardAmount: 0,
+      perStore: SHOPS.map((shop) => ({
+        store: shop.key,
+        label: shop.label,
+        loyaltyProgram:
+          shop.key === 'pnp'
+            ? 'Smart Shopper'
+            : shop.key === 'woolworths'
+              ? 'WRewards'
+              : shop.key === 'makro'
+                ? 'Makro mCard'
+                : shop.key === 'dischem'
+                  ? 'Better Rewards'
+                  : shop.key === 'clicks'
+                    ? 'ClubCard'
+                    : 'Xtra Savings',
+        best: null,
+        alternatives: [],
+        totalMatches: 0,
+        bestSaving: 0,
+        vsDearestSaving: 0,
+      })),
+      allMatches: [],
+    };
+  }
+
+  let parsed = parseSingleQuery(trimmed);
   if (!parsed.tokens.length) return null;
 
+  let fuzzyCorrectedQuery: string | undefined;
   let scored = scoreCandidatesForQuery(parsed, catalogue, true, ownedCards);
   if (!scored.length) {
     scored = scoreCandidatesForQuery(parsed, catalogue, false, ownedCards);
+  }
+  if (!scored.length) {
+    const fuzzy = suggestFuzzyTokenCorrections(parsed.tokens, catalogue);
+    if (fuzzy.changed) {
+      const rebuilt = parsed.wantSize
+        ? `${fuzzy.correctedTokens.join(' ')} ${formatSizeShort(parsed.wantSize)}`
+        : fuzzy.correctedTokens.join(' ');
+      const fuzzyParsed = parseSingleQuery(rebuilt);
+      let fuzzyScored = scoreCandidatesForQuery(
+        fuzzyParsed,
+        catalogue,
+        true,
+        ownedCards
+      );
+      if (!fuzzyScored.length) {
+        fuzzyScored = scoreCandidatesForQuery(
+          fuzzyParsed,
+          catalogue,
+          false,
+          ownedCards
+        );
+      }
+      if (fuzzyScored.length > 0) {
+        parsed = fuzzyParsed;
+        scored = fuzzyScored;
+        fuzzyCorrectedQuery = rebuilt.trim();
+      }
+    }
   }
 
   const cleanMatches = scored.filter((x) => x.offTopic === 0);
@@ -2396,7 +2598,7 @@ export function searchSingleItemComparison(
               : shop.key === 'clicks'
                 ? 'ClubCard'
                 : 'Xtra Savings';
-    const topOffers = uniqueHits.slice(0, 4);
+    const topOffers = uniqueHits.slice(0, 20);
     const best = topOffers[0] || null;
     let sizeNote: string | undefined;
     if (best?.size && anchorSize) {
@@ -2428,7 +2630,8 @@ export function searchSingleItemComparison(
       label: shop.label,
       loyaltyProgram,
       best,
-      alternatives: topOffers.slice(1, 4),
+      alternatives: topOffers.slice(1, 20),
+      totalMatches: uniqueHits.length,
       bestSaving: round2(maxOfferSave),
       loyaltyCardSaving: round2(maxLoyaltyCardSave),
       vsDearestSaving: 0,
@@ -2517,6 +2720,7 @@ export function searchSingleItemComparison(
 
   return {
     query: trimmed,
+    ...(fuzzyCorrectedQuery ? {fuzzyCorrectedQuery} : {}),
     cheapestProduct,
     dearestPrice: round2(dearestPriceEff),
     saveVsDearest,
@@ -2527,7 +2731,7 @@ export function searchSingleItemComparison(
     betterRewardsAmount,
     clubCardAmount,
     perStore,
-    allMatches: relevant.slice(0, 12).map((x) => x.c),
+    allMatches: relevant.slice(0, 40).map((x) => x.c),
   };
 }
 

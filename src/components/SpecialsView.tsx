@@ -18,11 +18,13 @@ import {
 import {useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
 import {
   CATEGORIES,
+  COMING_SOON_SHOPS,
   SHOPS,
 } from '../data/categories';
 import {CATEGORY_FALLBACK_TILES} from '../data/tileFallbacks';
 import {getApiJson} from '../lib/api';
 import {
+  formatShortDate,
   formatZar,
   getJhbTodayIso,
   getShopFreshness,
@@ -49,6 +51,7 @@ import {
   getSingleUnitPrice,
   inferAisleForQuery,
   searchSingleItemComparison,
+  suggestFuzzyTokenCorrections,
 } from '../lib/matcher';
 import type {
   CatalogueMeta,
@@ -452,6 +455,7 @@ interface SpecialsViewProps {
   catalogue: IndexedProduct[];
   catalogueMeta: CatalogueMeta | null;
   catalogueStatus?: 'loading' | 'ready' | 'error';
+  catalogueWarning?: string | null;
   onRetryLoad?: () => void;
   order: Record<string, number>;
   ownedCards?: LoyaltyCardKey[];
@@ -543,6 +547,7 @@ export function SpecialsView({
   catalogue,
   catalogueMeta,
   catalogueStatus = 'ready',
+  catalogueWarning = null,
   onRetryLoad,
   order,
   ownedCards = ALL_LOYALTY_CARDS,
@@ -558,6 +563,7 @@ export function SpecialsView({
 }: SpecialsViewProps) {
   const dataSaverImages = useDataSaverImages();
   const [localShowUnitPrices, setLocalShowUnitPrices] = useState(true);
+  const [comingSoonNotice, setComingSoonNotice] = useState<string | null>(null);
   const unitPricesEnabled = showUnitPrices ?? localShowUnitPrices;
   const handleToggleUnitPrices = () => {
     if (onToggleUnitPrices) onToggleUnitPrices();
@@ -922,13 +928,13 @@ export function SpecialsView({
     deferredSearchQuery,
   ]);
 
-  const filteredProducts = useMemo(() => {
+  const {filteredProducts, fuzzyUsedQuery} = useMemo(() => {
     const q = deferredSearchQuery.trim().toLowerCase();
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
     const todayIso = hideEnded ? getJhbTodayIso() : '';
     const shopMetas = catalogueMeta?.shops;
 
-    const filtered = catalogue.filter((item) => {
+    const matchesBaseFilters = (item: IndexedProduct) => {
       if (selectedShop !== 'all' && item.store !== selectedShop) return false;
       if (selectedCategory !== 'all' && item.category !== selectedCategory) {
         return false;
@@ -945,13 +951,32 @@ export function SpecialsView({
         const until = item.validUntil || shopMetas?.[item.store]?.validUntil || '';
         if (until && until < todayIso) return false;
       }
-      if (tokens.length > 0) {
-        for (const t of tokens) {
-          if (!item.lowerName.includes(t)) return false;
+      return true;
+    };
+
+    const runTokenFilter = (activeTokens: string[]) =>
+      catalogue.filter((item) => {
+        if (!matchesBaseFilters(item)) return false;
+        if (activeTokens.length > 0) {
+          for (const tk of activeTokens) {
+            if (!item.lowerName.includes(tk)) return false;
+          }
+        }
+        return true;
+      });
+
+    let filtered = runTokenFilter(tokens);
+    let corrected: string | null = null;
+    if (filtered.length === 0 && tokens.length > 0) {
+      const fuzzy = suggestFuzzyTokenCorrections(tokens, catalogue);
+      if (fuzzy.changed) {
+        const fuzzyHits = runTokenFilter(fuzzy.correctedTokens);
+        if (fuzzyHits.length > 0) {
+          filtered = fuzzyHits;
+          corrected = fuzzy.correctedTokens.join(' ');
         }
       }
-      return true;
-    });
+    }
 
     const sorted = [...filtered];
     if (sortBy === 'p-asc') {
@@ -989,7 +1014,7 @@ export function SpecialsView({
           getSingleUnitPrice(a, ownedCards) - getSingleUnitPrice(b, ownedCards)
       );
     }
-    return sorted;
+    return {filteredProducts: sorted, fuzzyUsedQuery: corrected};
   }, [
     catalogue,
     catalogueMeta,
@@ -1105,11 +1130,11 @@ export function SpecialsView({
             <button
               type="button"
               onClick={onOpenBarcodeScanner}
-              aria-label="Scan barcode for 5-store price check"
-              className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/65 transition-colors whitespace-nowrap"
+              aria-label="Scan barcode for 7-store price check"
+              className="inline-flex min-h-[48px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/65 transition-colors whitespace-nowrap"
             >
-              <ScanBarcode className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Scan</span>
+              <ScanBarcode className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="hidden md:inline">Scan</span>
             </button>
           )}
 
@@ -1118,25 +1143,28 @@ export function SpecialsView({
             onClick={() => setFiltersOpen((v) => !v)}
             aria-expanded={filtersOpen}
             aria-label="Toggle sort and filters"
-            className={`inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`inline-flex min-h-[48px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
               filtersOpen || activeFilterCount > 0
                 ? 'bg-orange-600 text-white'
                 : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/70 dark:hover:bg-zinc-700'
             }`}
           >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Filters</span>
+            <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="hidden md:inline">Filters</span>
             {activeFilterCount > 0 && (
               <span className="font-mono tabular-nums">({activeFilterCount})</span>
             )}
           </button>
         </div>
 
-        {/* Slim single-row store selector */}
+        {/* Store selector strip (all 7 active stores + honest coming-soon status for SPAR & Boxer) */}
         <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
           <button
             type="button"
-            onClick={() => setSelectedShop('all')}
+            onClick={() => {
+              setSelectedShop('all');
+              setComingSoonNotice(null);
+            }}
             className={`min-h-[40px] shrink-0 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
               selectedShop === 'all'
                 ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
@@ -1145,21 +1173,76 @@ export function SpecialsView({
           >
             {t(language, 'all_stores')}
           </button>
-          {SHOPS.map((shop) => (
+          {SHOPS.map((shop) => {
+            const count = catalogueMeta?.shops[shop.key]?.itemCount;
+            const fresh = getShopFreshness(catalogueMeta?.shops[shop.key]);
+            return (
+              <button
+                key={shop.key}
+                type="button"
+                onClick={() => {
+                  setSelectedShop(shop.key);
+                  setComingSoonNotice(null);
+                }}
+                className={`inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  selectedShop === shop.key
+                    ? 'bg-orange-600 text-white shadow-2xs'
+                    : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+                }`}
+              >
+                <span>{shop.label}</span>
+                {typeof count === 'number' && count > 0 && (
+                  <span className="font-mono text-[10px] opacity-75 tabular-nums">
+                    ({count.toLocaleString('en-ZA')})
+                  </span>
+                )}
+                {fresh.ended && (
+                  <span
+                    className={`rounded px-1 py-0.5 text-[9px] font-bold uppercase ${
+                      selectedShop === shop.key
+                        ? 'bg-white/20 text-white'
+                        : 'bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300'
+                    }`}
+                  >
+                    Ended
+                  </span>
+                )}
+              </button>
+            );
+          })}
+          {COMING_SOON_SHOPS.map((cs) => (
             <button
-              key={shop.key}
+              key={cs.key}
               type="button"
-              onClick={() => setSelectedShop(shop.key)}
-              className={`min-h-[40px] shrink-0 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-                selectedShop === shop.key
-                  ? 'bg-orange-600 text-white shadow-2xs'
-                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
-              }`}
+              onClick={() =>
+                setComingSoonNotice(
+                  `${cs.label} specials are not loaded in the catalogue yet (0 items — coming soon).`
+                )
+              }
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 px-3 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50 whitespace-nowrap"
             >
-              {shop.label}
+              <span>{cs.label}</span>
+              <span className="text-[10px] opacity-75">(Soon)</span>
             </button>
           ))}
         </div>
+
+        {comingSoonNotice && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 py-2 text-xs text-zinc-700 dark:text-zinc-200"
+          >
+            <span>{comingSoonNotice}</span>
+            <button
+              type="button"
+              onClick={() => setComingSoonNotice(null)}
+              aria-label="Dismiss store notice"
+              className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-700"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Collapsible secondary filters */}
         {filtersOpen && (
@@ -1673,6 +1756,34 @@ export function SpecialsView({
           );
         })()}
 
+      {catalogueWarning && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/35 px-3.5 py-2 text-xs text-amber-900 dark:text-amber-200"
+        >
+          <span>{catalogueWarning}</span>
+          {onRetryLoad && (
+            <button
+              type="button"
+              onClick={onRetryLoad}
+              className="min-h-[32px] rounded-lg bg-white dark:bg-zinc-900 px-2.5 text-[11px] font-semibold text-zinc-800 dark:text-zinc-100"
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      )}
+
+      {fuzzyUsedQuery && (
+        <p
+          role="status"
+          className="rounded-xl border border-sky-200/80 dark:border-sky-900/60 bg-sky-50/90 dark:bg-sky-950/35 px-3.5 py-2 text-xs text-sky-950 dark:text-sky-200"
+        >
+          No exact match for &ldquo;{deferredSearchQuery.trim()}&rdquo; — showing closest matches for{' '}
+          <strong>&ldquo;{fuzzyUsedQuery}&rdquo;</strong>.
+        </p>
+      )}
+
       {/* Product Grid */}
       {catalogueStatus === 'loading' && catalogue.length <= 30 ? (
         <SpecialsGridSkeleton />
@@ -1797,10 +1908,10 @@ export function SpecialsView({
                       )}
                       {!item.multiBuy &&
                         (item.card && item.cardPrice < item.price ? (
-                          <span className="text-[10px] font-semibold text-[#005AA9] dark:text-sky-300 whitespace-nowrap">
+                          <span className="text-[10px] font-semibold text-[#005AA9] dark:text-sky-300">
                             {ownedCards.includes(item.card)
-                              ? `Was ${formatZar(item.price)}`
-                              : `Card ${formatZar(item.cardPrice)}`}
+                              ? `${getStoreLoyaltyProgram(item.store).name} · Was ${formatZar(item.price)}`
+                              : `${getStoreLoyaltyProgram(item.store).name}: ${formatZar(item.cardPrice)}`}
                           </span>
                         ) : (
                           item.combo.regularPrice &&
@@ -1867,6 +1978,11 @@ export function SpecialsView({
                         </span>
                       )}
                       <span>{fresh.label}</span>
+                      {catalogueMeta?.updated && (
+                        <span className="text-zinc-400 dark:text-zinc-500">
+                          · Upd {formatShortDate(catalogueMeta.updated)}
+                        </span>
+                      )}
                     </p>
 
                     <h3 className="mt-1 line-clamp-2 min-h-[2.35rem] text-xs sm:text-sm font-medium leading-snug text-zinc-800 dark:text-zinc-200">
@@ -1926,7 +2042,11 @@ export function SpecialsView({
       )}
 
       {visibleLimit < filteredProducts.length && (
-        <div ref={loadMoreRef} className="pt-2 flex justify-center">
+        <div ref={loadMoreRef} className="pt-3 flex flex-col items-center gap-1.5">
+          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+            Showing {visibleProducts.length.toLocaleString('en-ZA')} of{' '}
+            {filteredProducts.length.toLocaleString('en-ZA')} specials
+          </p>
           <button
             type="button"
             onClick={() =>
@@ -1934,9 +2054,9 @@ export function SpecialsView({
                 Math.min(prev + PAGE_SIZE, filteredProducts.length)
               )
             }
-            className="min-h-[44px] rounded-xl bg-white dark:bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none hover:bg-zinc-50 dark:hover:bg-zinc-800"
+            className="min-h-[48px] rounded-xl bg-white dark:bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-700 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none hover:bg-zinc-50 dark:hover:bg-zinc-800"
           >
-            Load more specials ({filteredProducts.length - visibleLimit} remaining)
+            Load more specials ({(filteredProducts.length - visibleLimit).toLocaleString('en-ZA')} remaining)
           </button>
         </div>
       )}

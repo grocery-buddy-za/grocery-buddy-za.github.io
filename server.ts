@@ -1265,10 +1265,16 @@ async function reverseGeocodeAreaZa(lat: number, lng: number): Promise<string | 
 async function searchNominatimStoreBranch(
   store: HotlinkStore,
   coords: {lat: number; lng: number} | null,
-  area: string
-): Promise<OsmNearbyStoreBranch | null> {
+  area: string,
+  timeoutMs = 4000
+): Promise<{branch: OsmNearbyStoreBranch | null; failed: boolean}> {
   const meta = OSM_STORE_META[store];
-  const q = area ? `${meta.queryTerm}, ${area}, South Africa` : `${meta.queryTerm}, South Africa`;
+  const isPostcode = /^\d{4}$/.test(area.trim());
+  const q = area
+    ? isPostcode
+      ? `${meta.queryTerm}, ${area.trim()}, South Africa`
+      : `${meta.queryTerm}, ${area}, South Africa`
+    : `${meta.queryTerm}, South Africa`;
   const params = new URLSearchParams({
     q,
     format: 'jsonv2',
@@ -1293,9 +1299,9 @@ async function searchNominatimStoreBranch(
         'User-Agent': NOMINATIM_USER_AGENT,
         Accept: 'application/json',
       },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(Math.max(1200, timeoutMs)),
     });
-    if (!res.ok) return null;
+    if (!res.ok) return {branch: null, failed: true};
     const hits = (await res.json()) as Array<{
       lat?: string;
       lon?: string;
@@ -1314,7 +1320,7 @@ async function searchNominatimStoreBranch(
         town?: string;
       };
     }>;
-    if (!Array.isArray(hits) || hits.length === 0) return null;
+    if (!Array.isArray(hits) || hits.length === 0) return {branch: null, failed: false};
 
     const scored = hits
       .map((h) => {
@@ -1337,7 +1343,7 @@ async function searchNominatimStoreBranch(
       .sort((a, b) => b.score - a.score);
 
     const best = scored[0];
-    if (!best) return null;
+    if (!best) return {branch: null, failed: false};
     const {h, hLat, hLng, dist} = best;
     const parsedHours = parseOsmOpeningHours(h.extratags?.opening_hours);
     const addrParts = [
@@ -1350,17 +1356,20 @@ async function searchNominatimStoreBranch(
       (h.display_name ? h.display_name.split(',').slice(0, 3).join(',').trim() : area || 'South Africa');
 
     return {
-      store,
-      name: h.name?.trim() || `${meta.label}${area ? ` ${area}` : ''}`,
-      address,
-      lat: hLat,
-      lng: hLng,
-      distanceKm: dist !== undefined ? Number(dist.toFixed(1)) : undefined,
-      ...parsedHours,
-      directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${hLat},${hLng}`,
+      branch: {
+        store,
+        name: h.name?.trim() || `${meta.label}${area ? ` ${area}` : ''}`,
+        address,
+        lat: hLat,
+        lng: hLng,
+        distanceKm: dist !== undefined ? Number(dist.toFixed(1)) : undefined,
+        ...parsedHours,
+        directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${hLat},${hLng}`,
+      },
+      failed: false,
     };
   } catch {
-    return null;
+    return {branch: null, failed: true};
   }
 }
 
@@ -2219,36 +2228,55 @@ async function startServer() {
       });
     }
 
+    const deadlineAt = Date.now() + 8500;
     if (coords && !area) {
       area = (await reverseGeocodeAreaZa(coords.lat, coords.lng)) || '';
     }
 
     const branches: OsmNearbyStoreBranch[] = [];
-    // Respect Nominatim rate limits: run 2 queries at a time
+    const failedStores: HotlinkStore[] = [];
+    // Respect Nominatim rate limits (2 queries at a time) while honoring an overall 8.5s deadline
     for (let i = 0; i < stores.length; i += 2) {
       const slice = stores.slice(i, i + 2);
+      const remaining = deadlineAt - Date.now();
+      if (remaining < 1000) {
+        failedStores.push(...stores.slice(i));
+        break;
+      }
+      const perQueryTimeout = Math.min(3500, remaining);
       const found = await Promise.all(
-        slice.map((store) => searchNominatimStoreBranch(store, coords, area))
+        slice.map(async (store) => ({
+          store,
+          result: await searchNominatimStoreBranch(store, coords, area, perQueryTimeout),
+        }))
       );
-      for (const b of found) {
-        if (b) branches.push(b);
+      for (const entry of found) {
+        if (entry.result.branch) {
+          branches.push(entry.result.branch);
+        } else if (entry.result.failed) {
+          failedStores.push(entry.store);
+        }
       }
     }
 
     branches.sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999));
 
-    if (NEARBY_STORES_CACHE.size > 400) {
-      const oldest = NEARBY_STORES_CACHE.keys().next().value;
-      if (oldest) NEARBY_STORES_CACHE.delete(oldest);
+    if (failedStores.length === 0) {
+      if (NEARBY_STORES_CACHE.size > 400) {
+        const oldest = NEARBY_STORES_CACHE.keys().next().value;
+        if (oldest) NEARBY_STORES_CACHE.delete(oldest);
+      }
+      NEARBY_STORES_CACHE.set(cacheKey, {
+        branches,
+        resolvedArea: area || undefined,
+        expiresAt: now + NEARBY_STORES_TTL_MS,
+      });
     }
-    NEARBY_STORES_CACHE.set(cacheKey, {
-      branches,
-      resolvedArea: area || undefined,
-      expiresAt: now + NEARBY_STORES_TTL_MS,
-    });
 
     return res.json({
       branches,
+      failedStores,
+      partial: failedStores.length > 0,
       area: area || undefined,
       source: 'osm-nominatim',
     });
