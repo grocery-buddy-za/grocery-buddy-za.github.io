@@ -1140,7 +1140,7 @@ export function BuddyView({
               </h1>
               <p className="mx-auto max-w-md text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
                 Compare {catalogue.length.toLocaleString('en-ZA')} weekly
-                specials across SA supermarkets — search one item below or build your list.
+                specials across SA supermarkets — works offline during load-shedding.
               </p>
             </div>
 
@@ -1204,7 +1204,7 @@ export function BuddyView({
                     type="button"
                     onClick={() => setStep('welcome')}
                     aria-label="Back to welcome"
-                    className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
+                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
                   >
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -1212,7 +1212,7 @@ export function BuddyView({
                   <button
                     type="button"
                     onClick={() => setStep('results')}
-                    className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Results</span>
@@ -1235,7 +1235,7 @@ export function BuddyView({
                 <button
                   type="button"
                   onClick={() => setShowSavedLists((v) => !v)}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
                 >
                   <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Saved ({savedLists.length})</span>
@@ -1244,7 +1244,7 @@ export function BuddyView({
                   type="button"
                   onClick={onOpenFamilySync}
                   aria-label={t(language, 'family_share_btn')}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
                 >
                   <Users
                     className="h-3.5 w-3.5 text-orange-700 dark:text-orange-300"
@@ -1267,7 +1267,7 @@ export function BuddyView({
                   <button
                     type="button"
                     onClick={() => setShowNewListForm((v) => !v)}
-                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-white dark:bg-zinc-900 px-2.5 text-xs font-semibold text-orange-700 dark:text-orange-300 shadow-[0_1px_2px_rgba(15,23,42,0.05)]"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-orange-700 dark:text-orange-300 shadow-[0_1px_2px_rgba(15,23,42,0.05)]"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>New list</span>
@@ -1403,7 +1403,7 @@ export function BuddyView({
                       type="button"
                       onClick={() => selectStarterPreset(preset.id)}
                       aria-pressed={isSelected}
-                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                         isSelected
                           ? 'bg-orange-700 text-white shadow-xs'
                           : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
@@ -1533,7 +1533,7 @@ export function BuddyView({
                   <button
                     type="button"
                     onClick={handleStopVoice}
-                    className="shrink-0 rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-700"
+                    className="min-h-[44px] shrink-0 rounded-xl bg-orange-600 px-3.5 text-xs font-semibold text-white hover:bg-orange-700"
                   >
                     Done
                   </button>
@@ -1553,7 +1553,7 @@ export function BuddyView({
                     type="button"
                     onClick={() => setVoiceError(null)}
                     aria-label="Dismiss voice message"
-                    className="shrink-0 rounded-lg p-1 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50"
+                    className="flex h-11 w-11 -mr-2 -mt-2 shrink-0 items-center justify-center rounded-xl text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -1597,7 +1597,7 @@ export function BuddyView({
                     key={staple}
                     type="button"
                     onClick={() => addItemsToDraft(staple)}
-                    className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-800/80 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-orange-50 dark:hover:bg-orange-950/40 hover:text-orange-800 dark:hover:text-orange-200 transition-colors whitespace-nowrap"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-800/80 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-orange-50 dark:hover:bg-orange-950/40 hover:text-orange-800 dark:hover:text-orange-200 transition-colors whitespace-nowrap"
                   >
                     <Plus className="h-3 w-3 text-orange-700 dark:text-orange-300" aria-hidden="true" />
                     <span>{staple}</span>
@@ -1616,7 +1616,7 @@ export function BuddyView({
                   <button
                     type="button"
                     onClick={handleClearEverything}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-zinc-500 hover:text-red-600 dark:text-zinc-400 dark:hover:text-red-400 transition-colors"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-zinc-500 hover:text-red-600 dark:text-zinc-400 dark:hover:text-red-400 transition-colors"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Clear list</span>
@@ -1751,7 +1751,7 @@ export function BuddyView({
                   <button
                     type="button"
                     onClick={handleResultsVoiceStart}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/70 whitespace-nowrap"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/70 whitespace-nowrap"
                   >
                     <Mic className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Speak list</span>
@@ -1763,7 +1763,7 @@ export function BuddyView({
                     setDraftItems(needsToDraft(needs));
                     setStep('build');
                   }}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 whitespace-nowrap"
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Edit list</span>
@@ -3012,7 +3012,7 @@ export function BuddyView({
                               <button
                                 type="button"
                                 onClick={() => onUpdateNeedQty(n.id, nudge.addQty)}
-                                className="inline-flex min-h-[28px] items-center gap-1 rounded-lg bg-emerald-100/90 dark:bg-emerald-950/50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60 transition-colors tabular-nums"
+                                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-emerald-100/90 dark:bg-emerald-950/50 px-3 py-1 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60 transition-colors tabular-nums"
                               >
                                 <span>{nudge.label}</span>
                               </button>
@@ -3033,7 +3033,7 @@ export function BuddyView({
               type="button"
               onClick={() => setShowQuickCheck((v) => !v)}
               aria-expanded={showQuickCheck}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 shadow-[0_1px_4px_rgba(15,23,42,0.05)] dark:shadow-none hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 shadow-[0_1px_4px_rgba(15,23,42,0.05)] dark:shadow-none hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
               <Search className="h-3.5 w-3.5 text-orange-700 dark:text-orange-300" aria-hidden="true" />
               <span>{t(language, 'quick_item_title')}</span>
@@ -3042,7 +3042,7 @@ export function BuddyView({
               type="button"
               onClick={() => setShowMoreTools((v) => !v)}
               aria-expanded={showMoreTools}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 shadow-[0_1px_4px_rgba(15,23,42,0.05)] dark:shadow-none hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 shadow-[0_1px_4px_rgba(15,23,42,0.05)] dark:shadow-none hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
               <MapPin className="h-3.5 w-3.5 text-orange-700 dark:text-orange-300" aria-hidden="true" />
               <span>Price alerts &amp; nearest shops</span>
@@ -3142,7 +3142,7 @@ export function BuddyView({
                 <button
                   type="button"
                   onClick={onRetryLoad}
-                  className="min-h-[32px] rounded-lg bg-white dark:bg-zinc-900 px-2.5 text-[11px] font-semibold text-zinc-800 dark:text-zinc-100"
+                  className="min-h-[44px] rounded-xl bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100"
                 >
                   Retry
                 </button>

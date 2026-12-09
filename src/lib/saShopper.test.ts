@@ -4,6 +4,7 @@ import {
   buildStoreComparisonRows,
   extractTopBrands,
   isItemOnSpecial,
+  isVatZeroRatedItem,
   itemMatchesBrand,
   TRAVEL_DELIVERY_PRESETS,
 } from './saShopper';
@@ -177,4 +178,85 @@ test('buildStoreComparisonRows ranks stores cheapest first, honours EAN matches,
 test('TRAVEL_DELIVERY_PRESETS includes key SA delivery and travel options', () => {
   const amounts = TRAVEL_DELIVERY_PRESETS.map((p) => p.amount);
   assert.deepEqual(amounts, [0, 25, 35, 45, 60]);
+});
+
+test('isVatZeroRatedItem flags official SA 0%-VAT staples without false positives', () => {
+  // Zero-rated staples
+  assert.equal(isVatZeroRatedItem('Albany Superior Brown Bread 700g', 'bakery'), true);
+  assert.equal(isVatZeroRatedItem('Ace Super Maize Meal 5kg', 'pantry'), true);
+  assert.equal(isVatZeroRatedItem('Tastic Long Grain Parboiled Rice 2kg', 'pantry'), true);
+  assert.equal(isVatZeroRatedItem('Clover Full Cream Milk 2L', 'dairy'), true);
+  assert.equal(isVatZeroRatedItem('Parmalat Everfresh Long Life Milk 6 x 1L', 'dairy'), true);
+  assert.equal(isVatZeroRatedItem('Woolworths Free Range Large Eggs 18-Pack', 'dairy'), true);
+  assert.equal(isVatZeroRatedItem('Sunfoil Sunflower Oil 2L', 'pantry'), true);
+  assert.equal(isVatZeroRatedItem('Lucky Star Pilchards in Tomato Sauce 400g', 'pantry'), true);
+  assert.equal(isVatZeroRatedItem('Snowflake Cake Wheat Flour 2.5kg', 'pantry'), true);
+  assert.equal(isVatZeroRatedItem('PnP All Purpose Potatoes 2kg', 'produce'), true);
+  assert.equal(isVatZeroRatedItem('Stayfree Maxi Pads 10s', 'personal'), true);
+
+  // Standard 15% VAT items (must remain false)
+  assert.equal(isVatZeroRatedItem('Albany White Bread 700g', 'bakery'), false);
+  assert.equal(isVatZeroRatedItem('Cadbury Dairy Milk Chocolate 80g', 'snacks'), false);
+  assert.equal(isVatZeroRatedItem('Woolworths Olive Oil 750ml', 'pantry'), false);
+  assert.equal(isVatZeroRatedItem('Vichy Hydrating Milk SPF50+ 200ml', 'health'), false);
+  assert.equal(isVatZeroRatedItem('Koo Baked Beans in Tomato Sauce 410g', 'pantry'), false);
+  assert.equal(isVatZeroRatedItem('Beacon Easter Chocolate Eggs 120g', 'snacks'), false);
+  assert.equal(isVatZeroRatedItem('Blue Diamond Almond Milk 1L', 'dairy'), false);
+  assert.equal(isVatZeroRatedItem('Bio-Oil Skincare Oil 200ml', 'personal'), false);
+  assert.equal(
+    isVatZeroRatedItem({name: 'Essentials Orange Duster Cloth 35 x 35cm', category: 'produce'}),
+    false
+  );
+  assert.equal(
+    isVatZeroRatedItem({name: 'Big Apple Body Sponge 3-Pack', category: 'produce'}),
+    false
+  );
+  assert.equal(
+    isVatZeroRatedItem({name: 'Kiwi Black Shoe Polish 50ml', category: 'produce'}),
+    false
+  );
+  assert.equal(
+    isVatZeroRatedItem({name: 'Jolly Tots Milk Powder Container 0 Months +', category: 'baby'}),
+    false
+  );
+  assert.equal(
+    isVatZeroRatedItem({name: 'Pasta Regalo Hand Rolled Egg Linguini 350g Bag', category: 'dairy'}),
+    false
+  );
+  assert.equal(
+    isVatZeroRatedItem({name: 'Robertsons Black Pepper 50g', category: 'produce'}),
+    false
+  );
+  assert.equal(
+    isVatZeroRatedItem({name: 'Fresh Cut Watermelon 320g', category: 'produce'}),
+    true
+  );
+  assert.equal(
+    isVatZeroRatedItem({name: "Robertson's Crushed Chillies 1 x 7 g", category: 'pantry'}),
+    false
+  );
+  assert.equal(
+    isVatZeroRatedItem({name: 'Victoria Gardens Milk & Honey Ginger Biscuits 41g', category: 'snacks'}),
+    false
+  );
+  assert.equal(
+    isVatZeroRatedItem({name: 'Royco Chilli Beef & Green Pepper 45 g', category: 'pantry'}),
+    false
+  );
+  assert.equal(
+    isVatZeroRatedItem({name: 'Fresh Deli Cabbage & Pap', category: 'deli'}),
+    false
+  );
+  assert.equal(
+    isVatZeroRatedItem({name: 'PnP Pineapple Jelly 80g', category: 'pantry'}),
+    false
+  );
+  assert.equal(
+    isVatZeroRatedItem({name: 'Mini Spinach & South African Feta Puff', category: 'bakery'}),
+    false
+  );
+  assert.equal(
+    isVatZeroRatedItem({name: 'Reboost Watermelon Splash Energy Drink 500ml', category: 'drinks'}),
+    false
+  );
 });

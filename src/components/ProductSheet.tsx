@@ -37,7 +37,10 @@ import {
   getSingleUnitPrice,
 } from '../lib/matcher';
 import {useDataSaverImages} from '../lib/productImages';
-import {buildStoreComparisonRows} from '../lib/saShopper';
+import {
+  buildStoreComparisonRows,
+  isVatZeroRatedItem,
+} from '../lib/saShopper';
 import type {
   IndexedProduct,
   LoyaltyCardKey,
@@ -329,6 +332,16 @@ export function ProductSheet({
                       topic="unitPrice"
                       ariaLabel="Explain unit price per 100g, 100ml or item"
                       className="-my-2 -mr-2"
+                    />
+                  </span>
+                )}
+                {isVatZeroRatedItem(product) && (
+                  <span className="inline-flex items-center text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    <span>0% VAT essential</span>
+                    <InfoTooltip
+                      topic="vatZero"
+                      ariaLabel="Explain 0% VAT basic essentials"
+                      className="-my-2 -mx-1"
                     />
                   </span>
                 )}

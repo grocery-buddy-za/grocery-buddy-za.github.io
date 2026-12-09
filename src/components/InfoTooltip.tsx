@@ -1,7 +1,12 @@
 import {Info, X} from 'lucide-react';
 import {useEffect, useId, useState} from 'react';
 
-export type SaTooltipTopic = 'unitPrice' | 'wasNow' | 'loyalty' | 'province';
+export type SaTooltipTopic =
+  | 'unitPrice'
+  | 'wasNow'
+  | 'loyalty'
+  | 'province'
+  | 'vatZero';
 
 export interface TooltipCopy {
   title: string;
@@ -25,12 +30,17 @@ export const SA_PRICE_TOOLTIPS: Record<SaTooltipTopic, TooltipCopy> = {
     title: 'Prices may differ by store or province',
     body: 'Flyer and online prices can vary between provinces (inland vs coastal), Hyper vs Express branches, and while stocks last. Confirm the shelf tag before paying.',
   },
+  vatZero: {
+    title: '0% VAT basic essentials (South Africa)',
+    body: 'South Africa charges 0% VAT on essential staples including brown bread, maize meal, samp, rice, dried beans & lentils, tinned pilchards/sardines, plain milk/amasi, eggs, fresh veg & fruit, vegetable cooking oil (excl. olive oil), wheat flour, and sanitary pads.',
+  },
 };
 
 const ALL_TOPICS: SaTooltipTopic[] = [
   'unitPrice',
   'wasNow',
   'loyalty',
+  'vatZero',
   'province',
 ];
 

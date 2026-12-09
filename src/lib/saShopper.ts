@@ -669,3 +669,187 @@ export const TRAVEL_DELIVERY_PRESETS: TravelDeliveryPreset[] = [
     hint: 'R60 trip',
   },
 ];
+
+const VAT_ZERO_NON_FOOD_CATEGORIES = new Set([
+  'personal',
+  'health',
+  'pet',
+  'household',
+  'liquor',
+  'appliances',
+  'devices',
+]);
+
+/**
+ * Identifies South African 0%-VAT essential goods (Schedule 2 Part B of the SA
+ * VAT Act + 2019 extensions: brown bread, maize meal, samp, mealie rice, rice,
+ * dried beans/lentils, tinned pilchards/sardines, plain milk/amasi/milk powder,
+ * hen eggs, vegetable cooking oil excl. olive oil, fresh fruit & vegetables,
+ * wheat/cake/bread flour, and sanitary pads).
+ */
+export function isVatZeroRatedItem(
+  itemOrName:
+    | string
+    | {name: string; lowerName?: string; category?: string},
+  explicitCategory?: string
+): boolean {
+  const raw =
+    typeof itemOrName === 'string'
+      ? itemOrName
+      : itemOrName.lowerName || itemOrName.name;
+  const text = raw.toLowerCase().trim();
+  if (!text) return false;
+
+  const category =
+    explicitCategory ??
+    (typeof itemOrName === 'string' ? undefined : itemOrName.category);
+
+  // Sanitary pads / towels (0% VAT since April 2019, even inside personal care)
+  if (
+    /\b(sanitary\s+(?:pad|pads|towel|towels)|maxi\s+pads?|ultra\s+thin\s+pads?|always\s+ultra|stayfree\s+(?:maxi|ultra|pads?)|lil[-\s]?lets\s+pads?|kotex\s+(?:maxi|ultra|pads?))\b/.test(
+      text
+    ) &&
+    !/\b(tampon|pantyliner|liner|wash|wipe)\b/.test(text)
+  ) {
+    return true;
+  }
+
+  // Non-food categories cannot qualify via food keywords (e.g. "Vichy Hydrating Milk")
+  if (category && VAT_ZERO_NON_FOOD_CATEGORIES.has(category)) {
+    return false;
+  }
+
+  // Non-food items & household/hardware containers (even if upstream misclassified as produce)
+  if (
+    /\b(cloth|duster|sponge|scourer|glove|nail\s+brush|shoe\s+polish|polish|dishwashing|detergent|bleach|cleaner|carry\s+bag|shopping\s+bag|container|dispenser|saver\s+with\s+lid|stainless\s+steel|tumbler|thermos|flask|candle|firelighter|charcoal|fertilis|compost|seedling|bouquet|flower)\b/.test(
+      text
+    )
+  ) {
+    return false;
+  }
+
+  // Global processed-food / pasta / confectionery / condiment exclusions
+  if (
+    /\b(chocolates?|fairy\s+eggs|easter|marshmallows?|kinder|candy|sweets?|biscuits?|rusks?|cookies?|wafers?|muffins?|chips|crisps|snacks?|flavoured|flavored|flavour|milkshakes?|ice\s*cream|custard|dessert|pudding|jelly|jellies|puffs?|pastry|pastries|quiches?|pies?|samoosas?|samosas?|swiss\s+roll|cakes?(?!\s+(?:wheat\s+)?flour)|yoghurt|yogurt|cheese|butter|margarine|spreading|spread|ghee|cream(?!\s+milk)|condensed|evaporated|creamer|cremora|ellis\s+brown|mayo|mayonnaise|sauce(?!\s*(?:\d|tin|can))|chutney|jam|marmalade|curd|compote|harissa|dukkah|vinaigrette|dressing|paste|puree|sun[-\s]?dried|soup|royco|knorrox|cook[-\s]?in|deli\b|juice|nectar|smoothie|cordial|oros|soda|coke|fanta|sprite|energade|energy\s+drinks?|sparkling|splash|tea|coffee|nescafe|ricoffy|pasta|linguini|linguine|spaghetti|macaroni|penne|fusilli|tagliatelle|noodles?|risotto|spices?|grinder|seasoning|crushed\s+chillies|chilli\s+flakes|curried|three\s+bean\s+salad|bean\s+salad|biltong|salted|roasted|beef|chicken|pork|lamb|mutton|bacon|boerewors|sausage|mince)\b/.test(
+      text
+    ) &&
+    !/\b(pilchards?|sardines?)\b.*\btomato\s+sauce\b/.test(text)
+  ) {
+    return false;
+  }
+
+  // 1. Brown & wholewheat bread (white bread, rolls, buns, croissants remain 15% VAT)
+  if (
+    /\b(brown\s+(?:bread|loaf|toast|sliced)|whole\s*wheat\s+bread|wholegrain\s+bread|low\s+gi\s+brown)\b/.test(
+      text
+    ) &&
+    !/\b(roll|rolls|bun|buns|croissant|brioche|garlic|crumpet|muffin|cake|white\s+bread)\b/.test(
+      text
+    )
+  ) {
+    return true;
+  }
+
+  // 2. Maize meal, samp, mealie rice & dried mealies
+  if (
+    /\b(maize\s*meal|mielie\s*meal|mealie\s*meal|super\s+maize|braai\s*pap|pap\s+meal|samp|mealie\s*rice|mielie\s*rice|dried\s+mealies)\b/.test(
+      text
+    ) &&
+    !/\b(instant\s+porridge|flavoured|flavored|ready\s+to\s+eat)\b/.test(text)
+  ) {
+    return true;
+  }
+
+  // 3. Rice (excluding rice cakes, rice krispies, rice noodles, rice pudding)
+  if (
+    /\b(parboiled\s+rice|long\s+grain\s+rice|basmati\s+rice|jasmine\s+rice|brown\s+rice|white\s+rice|savoury\s+rice(?=\s+\d)|tastic.*rice|spekko.*rice|rice\s+\d+(?:g|kg))\b/.test(
+      text
+    ) &&
+    !/\b(cake|cakes|crisp|krispies|cracker|puff|puffed|noodle|noodles|vinegar|milk|pudding|risotto|savoury\s+rice\s+mix)\b/.test(
+      text
+    )
+  ) {
+    return true;
+  }
+
+  // 4. Wheat flour & brown wheaten meal (cake flour, white/brown bread flour)
+  if (
+    /\b(cake\s+(?:wheat\s+)?flour|white\s+bread\s+flour|brown\s+bread\s+flour|whole\s*wheat\s+flour|brown\s+wheaten\s+meal|all\s+purpose\s+flour|bread\s+flour)\b/.test(
+      text
+    ) &&
+    !/\b(self[-\s]?raising|premix|mix|pancake|flapjack|waffle|muffin|banana)\b/.test(
+      text
+    )
+  ) {
+    return true;
+  }
+
+  // 5. Dried beans, lentils & split peas (tinned baked beans in tomato sauce are 15% VAT)
+  if (
+    /\b(lentils|split\s+peas|dried\s+beans|dry\s+beans|sugar\s+beans|speckled\s+beans|butter\s+beans|haricot\s+beans)\b/.test(
+      text
+    ) &&
+    !/\b(baked\s+beans|in\s+tomato|tomato\s+sauce|chilli|curry|canned|tinned)\b/.test(
+      text
+    )
+  ) {
+    return true;
+  }
+
+  // 6. Tinned pilchards & sardines
+  if (/\b(pilchards?|sardines?)\b/.test(text) && !/\b(paste|risotto|pasta)\b/.test(text)) {
+    return true;
+  }
+
+  // 7. Hen eggs (pack of 6, 12, 18, 30, free range eggs etc.)
+  if (
+    /\b(eggs?)\b/.test(text) &&
+    !/\b(eggplant|roll|rolls|fried\s+rice|salad|benedict|tart|custard|nog|tub\s+600)\b/.test(
+      text
+    )
+  ) {
+    return true;
+  }
+
+  // 8. Milk (cow's milk — fresh, UHT/long-life, low-fat, skim, amasi/maas, milk powder)
+  if (
+    /\b(full\s+cream\s+milk|low\s+fat\s+milk|fat\s+free\s+milk|skim\s+milk|fresh\s+milk|long\s+life\s+milk|uht\s+(?:full\s+cream\s+|low\s+fat\s+|fat\s+free\s+)?milk|everfresh.*milk|milk\s+powder|dairy\s+(?:powder\s+)?blend|amasi|maas|inkomazi)\b/.test(
+      text
+    ) ||
+    (/\bmilk\b/.test(text) &&
+      /\b(\d+\s*(?:ml|l)|6\s*x\s*1\s*l)\b/.test(text) &&
+      !/\b(almond|oat|soy|soya|coconut|rice|macadamia|cashew|body|skin|sun|spf|lotion|cleans|hydrat|baby\s+formula|lactogen|nan\b|s-?26|similac)\b/.test(
+        text
+      ))
+  ) {
+    return true;
+  }
+
+  // 9. Vegetable cooking oil (sunflower, canola, soya, maize/corn — excl. olive oil)
+  if (
+    /\b(sunflower\s+(?:cooking\s+)?oil|canola\s+oil|cooking\s+oil|vegetable\s+oil|soya\s+oil|maize\s+oil|corn\s+oil)\b/.test(
+      text
+    ) &&
+    !/\b(olive|coconut|avocado|sesame|truffle|chilli|chili|bio|baby|body|hair|essential|blend\s+.*olive)\b/.test(
+      text
+    )
+  ) {
+    return true;
+  }
+
+  // 10. Fresh fruit & vegetables (explicit produce items — not tinned, pickled, dried, herbs/seeds/spices)
+  const freshProduceMatch =
+    /\b(potatoes|sweet\s+potatoes|onions|spring\s+onions|tomatoes|cherry\s+tomatoes|carrots|butternut|gem\s+squash|baby\s+marrows?|courgettes?|zucchini|cabbage|spinach|baby\s+spinach|kale|lettuce|broccoli|cauliflower|cucumber|beetroot|celery|leeks|green\s+beans|sugar\s+snap|mangetout|peas|sweetcorn|mealies|mushrooms|avocados?|bananas|apples|pears|oranges|naartjies|mandarins|clemengold|lemons|limes|grapefruit|grapes|plums|peaches|nectarines|apricots|mangoes?|pawpaw|papaya|pineapples?|watermelon|melon|strawberries|blueberries|raspberries|blackberries|kiwi(?:fruit)?|figs|pomegranate|green\s+peppers?|red\s+peppers?|yellow\s+peppers?|sweet\s+peppers?|robot\s+peppers?|fresh\s+chillies|jalapenos|fresh\s+garlic|fresh\s+ginger|ginger\s+root|fresh\s+coriander|fresh\s+parsley)\b/.test(
+      text
+    ) &&
+    !/\b(canned|tinned|pickled|in\s+brine|vinegar|dried|dehydrated|seeds|powder|flakes|crushed|ground|fries|wedges|pie|tart|crouton|glaze|herb\s+butter|garlic\s+butter|traybake|battered|crumbed|stew|black\s+pepper|white\s+pepper|cayenne|peppercorn|fruit\s+salad|melon\s+medley|soup|mixed\s+vegetables\s+410g)\b/.test(
+      text
+    );
+
+  if (freshProduceMatch) {
+    return true;
+  }
+
+  return false;
+}
+

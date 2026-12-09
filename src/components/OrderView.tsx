@@ -24,6 +24,7 @@ import {
   getMultiBuyNudge,
   getSingleUnitPrice,
 } from '../lib/matcher';
+import {isVatZeroRatedItem} from '../lib/saShopper';
 import type {
   AppView,
   CustomListItem,
@@ -320,9 +321,9 @@ export function OrderView({
                     type="button"
                     onClick={() => onRemoveSpendEntry(entry.id)}
                     aria-label="Remove logged shop"
-                    className="text-zinc-400 hover:text-red-600"
+                    className="flex h-11 w-11 -mr-2 shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:text-red-600 dark:hover:text-red-400"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -595,13 +596,18 @@ export function OrderView({
                                     · {ownedCards.includes(item.card) ? 'Card price' : `Shelf (${formatZar(item.cardPrice)} w/ card)`}
                                   </span>
                                 )}
+                                {isVatZeroRatedItem(item) && (
+                                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                                    · 0% VAT
+                                  </span>
+                                )}
                               </div>
                             </button>
                             {nudge && (
                               <button
                                 type="button"
                                 onClick={() => onUpdateQty(item.id, nudge.addQty)}
-                                className="mt-1.5 inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-emerald-100/90 dark:bg-emerald-950/50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60 transition-colors tabular-nums"
+                                className="mt-1.5 inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-emerald-100/90 dark:bg-emerald-950/50 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60 transition-colors tabular-nums"
                               >
                                 <span>{nudge.label}</span>
                               </button>
@@ -609,24 +615,24 @@ export function OrderView({
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between sm:justify-end gap-2 pl-10 sm:pl-0 shrink-0">
+                        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 pl-2 sm:pl-0 shrink-0">
                           <div className="flex items-center rounded-xl bg-white dark:bg-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none overflow-hidden">
                             <button
                               type="button"
                               onClick={() => onUpdateQty(item.id, -1)}
                               aria-label={`Decrease ${item.name} quantity`}
-                              className="flex h-11 w-11 items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                              className="flex h-11 w-11 shrink-0 items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                             >
                               <Minus className="h-3.5 w-3.5" />
                             </button>
-                            <span className="w-7 text-center font-mono text-xs font-semibold tabular-nums">
+                            <span className="w-7 shrink-0 text-center font-mono text-xs font-semibold tabular-nums">
                               {qty}
                             </span>
                             <button
                               type="button"
                               onClick={() => onUpdateQty(item.id, 1)}
                               aria-label={`Increase ${item.name} quantity`}
-                              className="flex h-11 w-11 items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                              className="flex h-11 w-11 shrink-0 items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                             >
                               <Plus className="h-3.5 w-3.5" />
                             </button>
@@ -677,7 +683,7 @@ export function OrderView({
                 value={customName}
                 onChange={(e) => setCustomName(e.target.value)}
                 placeholder="Add extra item (e.g. Fresh coriander)"
-                className="min-h-[42px] flex-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                className="min-h-[44px] flex-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
               />
               <input
                 type="number"
@@ -686,11 +692,11 @@ export function OrderView({
                 value={customPrice}
                 onChange={(e) => setCustomPrice(e.target.value)}
                 placeholder="Est. R"
-                className="min-h-[42px] w-full sm:w-28 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 font-mono text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                className="min-h-[44px] w-full sm:w-28 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 font-mono text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
               />
               <button
                 type="submit"
-                className="min-h-[42px] rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 whitespace-nowrap"
+                className="min-h-[44px] rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 whitespace-nowrap"
               >
                 + Add item
               </button>
@@ -707,13 +713,20 @@ export function OrderView({
                       <button
                         type="button"
                         onClick={() => onToggleCustomChecked(c.id)}
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors ${
-                          c.checked
-                            ? 'bg-emerald-700 text-white'
-                            : 'bg-zinc-200/80 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700'
+                        aria-label={`Mark ${c.name} as ${
+                          c.checked ? 'unchecked' : 'in trolley'
                         }`}
+                        className="flex h-11 w-11 -ml-2 shrink-0 items-center justify-center rounded-xl"
                       >
-                        {c.checked && <Check className="h-3.5 w-3.5" />}
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center rounded-md transition-colors ${
+                            c.checked
+                              ? 'bg-emerald-700 text-white'
+                              : 'bg-zinc-200/80 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700'
+                          }`}
+                        >
+                          {c.checked && <Check className="h-3.5 w-3.5" />}
+                        </span>
                       </button>
                       <ItemTile name={c.name} size="xs" />
                       <span
@@ -726,7 +739,7 @@ export function OrderView({
                         {c.name}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1 shrink-0">
                       <span className="font-mono text-xs font-semibold tabular-nums">
                         {formatZar(c.estimatedPrice * c.qty)}
                       </span>
@@ -734,7 +747,7 @@ export function OrderView({
                         type="button"
                         onClick={() => onRemoveCustomItem(c.id)}
                         aria-label={`Remove ${c.name}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:text-red-600"
+                        className="flex h-11 w-11 -mr-1 items-center justify-center rounded-xl text-zinc-400 hover:text-red-600 dark:hover:text-red-400"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>

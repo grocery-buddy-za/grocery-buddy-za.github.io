@@ -45,6 +45,7 @@ import {
 import {
   extractTopBrands,
   isItemOnSpecial,
+  isVatZeroRatedItem,
   itemMatchesBrand,
 } from '../lib/saShopper';
 import {
@@ -494,6 +495,7 @@ interface SavedSpecialsFilters {
   selectedBrand: string;
   sortBy: SortOption;
   onSpecialOnly: boolean;
+  vatZeroOnly: boolean;
   combosOnly: boolean;
   hideEnded: boolean;
   visibleLimit: number;
@@ -508,6 +510,7 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
     selectedBrand: 'all',
     sortBy: 'p-asc',
     onSpecialOnly: false,
+    vatZeroOnly: false,
     combosOnly: false,
     hideEnded: false,
     visibleLimit: PAGE_SIZE,
@@ -551,6 +554,7 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
           : 'all',
       sortBy: validSort ? parsed.sortBy! : 'p-asc',
       onSpecialOnly: Boolean(parsed.onSpecialOnly),
+      vatZeroOnly: Boolean(parsed.vatZeroOnly),
       combosOnly: Boolean(parsed.combosOnly),
       hideEnded: Boolean(parsed.hideEnded),
       visibleLimit:
@@ -609,6 +613,7 @@ export function SpecialsView({
   );
   const [sortBy, setSortBy] = useState<SortOption>(initialFilters.sortBy);
   const [onSpecialOnly, setOnSpecialOnly] = useState(initialFilters.onSpecialOnly);
+  const [vatZeroOnly, setVatZeroOnly] = useState(initialFilters.vatZeroOnly);
   const [combosOnly, setCombosOnly] = useState(initialFilters.combosOnly);
   const [hideEnded, setHideEnded] = useState(initialFilters.hideEnded);
   const [visibleLimit, setVisibleLimit] = useState(initialFilters.visibleLimit);
@@ -629,6 +634,7 @@ export function SpecialsView({
   const activeFilterCount =
     (sortBy !== 'p-asc' ? 1 : 0) +
     (onSpecialOnly ? 1 : 0) +
+    (vatZeroOnly ? 1 : 0) +
     (selectedBrand !== 'all' ? 1 : 0) +
     (combosOnly ? 1 : 0) +
     (hideEnded ? 1 : 0) +
@@ -646,6 +652,7 @@ export function SpecialsView({
           selectedBrand,
           sortBy,
           onSpecialOnly,
+          vatZeroOnly,
           combosOnly,
           hideEnded,
           visibleLimit,
@@ -662,6 +669,7 @@ export function SpecialsView({
     selectedBrand,
     sortBy,
     onSpecialOnly,
+    vatZeroOnly,
     combosOnly,
     hideEnded,
     visibleLimit,
@@ -920,6 +928,7 @@ export function SpecialsView({
       if (item.category !== selectedCategory) continue;
       if (selectedShop !== 'all' && item.store !== selectedShop) continue;
       if (onSpecialOnly && !isItemOnSpecial(item)) continue;
+      if (vatZeroOnly && !isVatZeroRatedItem(item)) continue;
       if (combosOnly && !item.combo.isCombo) continue;
       if (selectedBrand !== 'all' && !itemMatchesBrand(item, selectedBrand)) continue;
       if (hideEnded) {
@@ -966,6 +975,7 @@ export function SpecialsView({
     selectedShop,
     selectedBrand,
     onSpecialOnly,
+    vatZeroOnly,
     combosOnly,
     hideEnded,
     deferredSearchQuery,
@@ -990,6 +1000,7 @@ export function SpecialsView({
         return false;
       }
       if (onSpecialOnly && !isItemOnSpecial(item)) return false;
+      if (vatZeroOnly && !isVatZeroRatedItem(item)) return false;
       if (combosOnly && !item.combo.isCombo) return false;
       if (hideEnded) {
         const until = item.validUntil || shopMetas?.[item.store]?.validUntil || '';
@@ -1036,6 +1047,7 @@ export function SpecialsView({
     selectedAisle,
     selectedShop,
     onSpecialOnly,
+    vatZeroOnly,
     combosOnly,
     hideEnded,
   ]);
@@ -1045,6 +1057,7 @@ export function SpecialsView({
     selectedCategory !== 'all' ||
     selectedShop !== 'all' ||
     onSpecialOnly ||
+    vatZeroOnly ||
     combosOnly ||
     selectedBrand !== 'all';
 
@@ -1148,6 +1161,7 @@ export function SpecialsView({
     selectedShop,
     selectedBrand,
     onSpecialOnly,
+    vatZeroOnly,
     combosOnly,
     hideEnded,
     sortBy,
@@ -1367,6 +1381,20 @@ export function SpecialsView({
           >
             <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>On special</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setVatZeroOnly((v) => !v)}
+            aria-pressed={vatZeroOnly}
+            title="Show South African 0% VAT basic essentials (brown bread, maize meal, rice, plain milk, eggs, fresh veg & fruit, sanitary pads)"
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              vatZeroOnly
+                ? 'bg-emerald-700 text-white shadow-2xs'
+                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
+            }`}
+          >
+            <span>0% VAT basics</span>
           </button>
 
           <button
@@ -2106,6 +2134,7 @@ export function SpecialsView({
                 setSelectedShop('all');
                 setSelectedBrand('all');
                 setOnSpecialOnly(false);
+                setVatZeroOnly(false);
                 setCombosOnly(false);
                 setHideEnded(false);
               }}
@@ -2124,6 +2153,7 @@ export function SpecialsView({
             const shopMetaForItem = catalogueMeta?.shops[item.store];
             const fresh = getShopFreshness(shopMetaForItem, item);
             const updateAge = getShopUpdateAge(shopMetaForItem);
+            const isVatZero = isVatZeroRatedItem(item);
             const unitText = unitPricesEnabled
               ? formatEffectiveUnitPrice(item, ownedCards)
               : '';
@@ -2261,6 +2291,11 @@ export function SpecialsView({
                           }
                         >
                           · {updateAge.compactCardLabel}
+                        </span>
+                      )}
+                      {isVatZero && (
+                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                          · 0% VAT
                         </span>
                       )}
                     </p>

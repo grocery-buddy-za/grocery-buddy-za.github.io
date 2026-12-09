@@ -325,12 +325,12 @@ export function FeedbackSection({
             </div>
 
             {onOpenLegal && (
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 Reports are used only to fix bugs and update specials. View our{' '}
                 <button
                   type="button"
                   onClick={() => onOpenLegal('privacy')}
-                  className="font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
+                  className="inline-flex min-h-[44px] items-center px-1 font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
                 >
                   Privacy Policy
                 </button>{' '}
@@ -338,7 +338,7 @@ export function FeedbackSection({
                 <button
                   type="button"
                   onClick={() => onOpenLegal('terms')}
-                  className="font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
+                  className="inline-flex min-h-[44px] items-center px-1 font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
                 >
                   Terms of Service
                 </button>

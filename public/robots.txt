@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /image-finder
+Disallow: /content
+
+Sitemap: https://www.grocerybuddyza.co.za/sitemap.xml

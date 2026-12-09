@@ -208,7 +208,7 @@ export function FamilySyncModal({
           <button
             type="button"
             onClick={() => setTab('family')}
-            className={`flex-1 min-h-[38px] rounded-lg text-xs font-semibold transition-colors ${
+            className={`flex-1 min-h-[44px] rounded-lg text-xs font-semibold transition-colors ${
               tab === 'family'
                 ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-xs'
                 : 'text-zinc-600 dark:text-zinc-400'
@@ -219,7 +219,7 @@ export function FamilySyncModal({
           <button
             type="button"
             onClick={() => setTab('account')}
-            className={`flex-1 min-h-[38px] rounded-lg text-xs font-semibold transition-colors ${
+            className={`flex-1 min-h-[44px] rounded-lg text-xs font-semibold transition-colors ${
               tab === 'account'
                 ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-xs'
                 : 'text-zinc-600 dark:text-zinc-400'
@@ -244,7 +244,7 @@ export function FamilySyncModal({
                   onChange={(e) => setFamilyName(e.target.value)}
                   placeholder="List name (e.g. Shabangu Weekly Shop)"
                   aria-label="Family list name"
-                  className="min-h-[40px] w-full rounded-xl bg-white dark:bg-zinc-900 px-3 text-sm text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl bg-white dark:bg-zinc-900 px-3 text-sm text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
                 />
               )}
               <button
@@ -271,7 +271,7 @@ export function FamilySyncModal({
                     <button
                       type="button"
                       onClick={() => copyText(activeFamilyUrl, 'Family link')}
-                      className="flex-1 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                      className="flex-1 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:bg-zinc-100 dark:hover:bg-zinc-800"
                     >
                       {copiedLabel === 'Family link' ? (
                         <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -286,7 +286,7 @@ export function FamilySyncModal({
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
+                      className="flex-1 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
                     >
                       <span>Share on WhatsApp</span>
                     </a>
@@ -302,20 +302,20 @@ export function FamilySyncModal({
               >
                 Or join with a family code (e.g. FAM-4A9C)
               </label>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap sm:flex-nowrap gap-2">
                 <input
                   id="family-join-code"
                   type="text"
                   value={joinCode}
                   onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                   placeholder="FAM-XXXX"
-                  className="min-h-[42px] flex-1 rounded-xl bg-white dark:bg-zinc-900 px-3 font-mono text-sm uppercase text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-xl bg-white dark:bg-zinc-900 px-3 font-mono text-sm uppercase text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
                 />
                 <button
                   type="button"
                   disabled={busy || !joinCode.trim()}
                   onClick={handleJoinFamily}
-                  className="min-h-[42px] rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 disabled:opacity-50"
+                  className="min-h-[44px] shrink-0 whitespace-nowrap rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 disabled:opacity-50"
                 >
                   Load list
                 </button>
@@ -340,7 +340,7 @@ export function FamilySyncModal({
                 <button
                   type="button"
                   onClick={() => copyText(portableSyncUrl, 'Transfer link')}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-orange-700 px-3.5 text-xs font-semibold text-white hover:bg-orange-800"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-orange-700 px-3.5 text-xs font-semibold text-white hover:bg-orange-800"
                 >
                   <Copy className="h-3.5 w-3.5" />
                   <span>Copy transfer link for other phone</span>
@@ -348,7 +348,7 @@ export function FamilySyncModal({
                 <button
                   type="button"
                   onClick={() => copyText(portableSyncCode, 'Sync code')}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:bg-zinc-100 dark:hover:bg-zinc-800"
                 >
                   <span>Copy backup code</span>
                 </button>
@@ -374,7 +374,7 @@ export function FamilySyncModal({
                 type="button"
                 disabled={!syncInput.trim()}
                 onClick={handleImportSyncCode}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 disabled:opacity-50"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Import lists &amp; pantry</span>
@@ -383,16 +383,16 @@ export function FamilySyncModal({
           </div>
         )}
         {onOpenLegal && (
-          <div className="mt-4 pt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+          <div className="mt-4 pt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
             <span>Synced data follows POPIA minimisation rules.</span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => {
                   onClose();
                   onOpenLegal('privacy');
                 }}
-                className="font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
+                className="inline-flex min-h-[44px] items-center px-1.5 font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
               >
                 Privacy Policy
               </button>
@@ -403,7 +403,7 @@ export function FamilySyncModal({
                   onClose();
                   onOpenLegal('terms');
                 }}
-                className="font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
+                className="inline-flex min-h-[44px] items-center px-1.5 font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
               >
                 Terms of Service
               </button>

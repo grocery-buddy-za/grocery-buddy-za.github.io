@@ -4,6 +4,7 @@ import {
   ChevronRight,
   CircleUserRound,
   FileText,
+  Info,
   Laptop,
   ListChecks,
   ShoppingCart,
@@ -112,6 +113,7 @@ import {
 } from './lib/productImages';
 import {t} from './lib/i18n';
 import {recordCatalogueSnapshot} from './lib/insights';
+import {applySeoMetadata} from './lib/seo';
 import {
   ALL_LOYALTY_CARDS,
   buildOrderFromMode,
@@ -170,6 +172,29 @@ const VIEW_STORAGE_KEY = 'gb_za_active_view';
 const SIGNIN_DISMISSED_STORAGE_KEY = 'gb_za_signin_dismissed_v1';
 const QUICK_QUERY_STORAGE_KEY = 'gb_za_quick_query';
 const UNIT_PRICES_STORAGE_KEY = 'gb_za_show_unit_prices';
+const LARGE_TEXT_STORAGE_KEY = 'gb_za_large_text_v1';
+
+function readLargeText(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(LARGE_TEXT_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeLargeText(enabled: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (enabled) {
+      window.localStorage.setItem(LARGE_TEXT_STORAGE_KEY, '1');
+    } else {
+      window.localStorage.removeItem(LARGE_TEXT_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function readSignInDismissed(): boolean {
   try {
@@ -322,11 +347,21 @@ export default function App() {
   const [familySyncOpen, setFamilySyncOpen] = useState(false);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(() => {
     const param = new URLSearchParams(window.location.search).get('legal');
-    if (param === 'terms' || param === 'privacy' || param === 'disclaimers') {
+    if (
+      param === 'about' ||
+      param === 'terms' ||
+      param === 'privacy' ||
+      param === 'disclaimers'
+    ) {
       return param;
     }
     const hash = window.location.hash.replace(/^#/, '').toLowerCase();
-    if (hash === 'terms' || hash === 'privacy' || hash === 'disclaimers') {
+    if (
+      hash === 'about' ||
+      hash === 'terms' ||
+      hash === 'privacy' ||
+      hash === 'disclaimers'
+    ) {
       return hash;
     }
     return null;
@@ -372,6 +407,7 @@ export default function App() {
       return next;
     });
   }, []);
+  const [largeText, setLargeText] = useState<boolean>(() => readLargeText());
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadedChunksRef = useRef<Set<CategoryKey>>(new Set());
   const catalogueBootStartedRef = useRef(false);
@@ -441,6 +477,7 @@ export default function App() {
 
       const nextLegal = st?.legalTab ?? urlParams.get('legal');
       if (
+        nextLegal === 'about' ||
         nextLegal === 'terms' ||
         nextLegal === 'privacy' ||
         nextLegal === 'disclaimers'
@@ -456,6 +493,10 @@ export default function App() {
     // Run once on mount to initialize history state and popstate handler
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    applySeoMetadata(view);
+  }, [view]);
 
   const notify = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -488,8 +529,10 @@ export default function App() {
     } else {
       root.classList.remove('dark');
     }
+    root.classList.toggle('gb-large-text', largeText);
+    writeLargeText(largeText);
     root.lang = `${appState.language || 'en'}-ZA`;
-  }, [appState.theme, appState.language]);
+  }, [appState.theme, appState.language, largeText]);
 
   useEffect(() => {
     const onQuotaExceeded = () => setMapsQuotaExceeded(true);
@@ -1535,7 +1578,9 @@ export default function App() {
     const url = new URL(window.location.href);
     if (
       url.searchParams.has('legal') ||
-      ['#terms', '#privacy', '#disclaimers'].includes(url.hash.toLowerCase())
+      ['#about', '#terms', '#privacy', '#disclaimers'].includes(
+        url.hash.toLowerCase()
+      )
     ) {
       url.searchParams.delete('legal');
       url.hash = '';
@@ -2228,7 +2273,27 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={() => handleOpenLegal('terms')}
+                onClick={() => handleOpenLegal('about')}
+                className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl px-2 -mx-2 py-3 text-left hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <Info
+                    className="h-5 w-5 shrink-0 text-zinc-400 dark:text-zinc-500"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate text-[15px] font-medium text-zinc-900 dark:text-zinc-100">
+                    About, data sources &amp; contact
+                  </span>
+                </span>
+                <ChevronRight
+                  className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500"
+                  aria-hidden="true"
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleOpenLegal('privacy')}
                 className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl px-2 -mx-2 py-3 text-left hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
               >
                 <span className="flex min-w-0 items-center gap-3">
@@ -2237,7 +2302,7 @@ export default function App() {
                     aria-hidden="true"
                   />
                   <span className="truncate text-[15px] font-medium text-zinc-900 dark:text-zinc-100">
-                    Terms, Privacy &amp; Disclaimers
+                    Terms, Privacy (POPIA) &amp; Disclaimers
                   </span>
                 </span>
                 <ChevronRight
@@ -2493,12 +2558,13 @@ export default function App() {
         <Suspense fallback={null}>
           <LegalModal
             open={legalTab !== null}
-            activeTab={legalTab || 'terms'}
+            activeTab={legalTab || 'about'}
             onTabChange={(next) => handleOpenLegal(next)}
             onClose={handleCloseLegal}
             onOpenFeedback={() => setFeedbackExpanded(true)}
             catalogueCount={catalogue.length}
             lastUpdated={catalogueMeta?.updated}
+            shopsMeta={catalogueMeta?.shops}
             user={user}
             onDeleteAccount={async () => {
               const uid = auth.currentUser?.uid || user?.sub;
@@ -2545,6 +2611,8 @@ export default function App() {
             onThemeChange={(nextTheme) =>
               updateState((prev) => ({...prev, theme: nextTheme}))
             }
+            largeText={largeText}
+            onToggleLargeText={() => setLargeText((v) => !v)}
             dataSaverImages={dataSaverImages}
             onToggleDataSaverImages={() => setDataSaverImages(!dataSaverImages)}
             onOpenReportBug={() => setFeedbackExpanded(true)}

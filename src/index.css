@@ -47,6 +47,9 @@
     overflow-x: clip;
     max-width: 100%;
   }
+  html.gb-large-text {
+    font-size: 112.5%;
+  }
   body {
     background-color: var(--gb-canvas);
     color: #18181B;

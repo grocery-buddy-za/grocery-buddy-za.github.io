@@ -30,6 +30,8 @@ interface ProfileModalProps {
   onLanguageChange: (lang: LanguageCode) => void;
   theme: 'light' | 'dark';
   onThemeChange: (next: 'light' | 'dark') => void;
+  largeText: boolean;
+  onToggleLargeText: () => void;
   dataSaverImages: boolean;
   onToggleDataSaverImages: () => void;
   onOpenReportBug: () => void;
@@ -52,6 +54,8 @@ export function ProfileModal({
   onLanguageChange,
   theme,
   onThemeChange,
+  largeText,
+  onToggleLargeText,
   dataSaverImages,
   onToggleDataSaverImages,
   onOpenReportBug,
@@ -138,7 +142,7 @@ export function ProfileModal({
                   onClose();
                   onOpenSignInScreen();
                 }}
-                className="flex min-h-[40px] w-full items-center justify-between rounded-xl px-3 text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                className="flex min-h-[44px] w-full items-center justify-between rounded-xl px-3 text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
               >
                 <span>Open Sign-In flyer screen</span>
                 <ChevronRight className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
@@ -186,8 +190,9 @@ export function ProfileModal({
                 <div className="mt-1.5 grid grid-cols-2 gap-1.5 rounded-xl bg-zinc-200/70 dark:bg-zinc-900/90 p-1">
                   <button
                     type="button"
+                    aria-pressed={theme === 'light'}
                     onClick={() => onThemeChange('light')}
-                    className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors ${
                       theme === 'light'
                         ? 'bg-white text-zinc-900 shadow-xs'
                         : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
@@ -198,8 +203,9 @@ export function ProfileModal({
                   </button>
                   <button
                     type="button"
+                    aria-pressed={theme === 'dark'}
                     onClick={() => onThemeChange('dark')}
-                    className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors ${
                       theme === 'dark'
                         ? 'bg-zinc-800 text-zinc-100 shadow-xs'
                         : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
@@ -211,7 +217,44 @@ export function ProfileModal({
                 </div>
               </div>
 
-              {/* Data Saver */}
+              {/* Accessibility Text Size */}
+              <div>
+                <span className="block text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                  Text size
+                </span>
+                <div className="mt-1.5 grid grid-cols-2 gap-1.5 rounded-xl bg-zinc-200/70 dark:bg-zinc-900/90 p-1">
+                  <button
+                    type="button"
+                    aria-pressed={!largeText}
+                    onClick={() => {
+                      if (largeText) onToggleLargeText();
+                    }}
+                    className={`flex min-h-[44px] items-center justify-center rounded-lg text-xs font-semibold transition-colors ${
+                      !largeText
+                        ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                    }`}
+                  >
+                    Standard
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={largeText}
+                    onClick={() => {
+                      if (!largeText) onToggleLargeText();
+                    }}
+                    className={`flex min-h-[44px] items-center justify-center rounded-lg text-sm font-semibold transition-colors ${
+                      largeText
+                        ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                    }`}
+                  >
+                    Large (Aa)
+                  </button>
+                </div>
+              </div>
+
+              {/* Data Saver & Offline */}
               <div className="pt-1 border-t border-zinc-200/70 dark:border-zinc-700/50">
                 <button
                   type="button"
@@ -229,7 +272,7 @@ export function ProfileModal({
                         Data saver (hide item photos)
                       </span>
                       <span className="block text-[11px] text-zinc-600 dark:text-zinc-400">
-                        Keep illustrated tiles on mobile data to save bandwidth
+                        Hides photos to save data. Specials, lists &amp; pantry stay cached offline during load-shedding.
                       </span>
                     </span>
                   </span>

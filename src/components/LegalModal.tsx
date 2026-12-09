@@ -1,8 +1,21 @@
-import {FileText, Loader2, Mail, Scale, ShieldCheck, Trash2, X} from 'lucide-react';
+import {
+  FileText,
+  Info,
+  Loader2,
+  Mail,
+  Scale,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {useEffect, useState} from 'react';
+import {SHOPS} from '../data/categories';
+import {getShopFreshness, getShopUpdateAge} from '../lib/format';
 import type {GoogleUser} from '../lib/google';
+import type {ShopKey, ShopMeta} from '../types/grocery';
+import {ShopLogo} from './ShopLogo';
 
-export type LegalTab = 'terms' | 'privacy' | 'disclaimers';
+export type LegalTab = 'about' | 'terms' | 'privacy' | 'disclaimers';
 
 interface LegalModalProps {
   open: boolean;
@@ -12,6 +25,7 @@ interface LegalModalProps {
   onOpenFeedback: () => void;
   catalogueCount: number;
   lastUpdated?: string;
+  shopsMeta?: Partial<Record<ShopKey, ShopMeta>>;
   user?: GoogleUser | null;
   onDeleteAccount?: () => Promise<void>;
 }
@@ -19,11 +33,13 @@ interface LegalModalProps {
 const TABS: Array<{
   key: LegalTab;
   label: string;
+  shortLabel: string;
   icon: typeof FileText;
 }> = [
-  {key: 'terms', label: 'Terms of Service', icon: Scale},
-  {key: 'privacy', label: 'Privacy Policy', icon: ShieldCheck},
-  {key: 'disclaimers', label: 'Disclaimers', icon: FileText},
+  {key: 'about', label: 'About & Sources', shortLabel: 'About', icon: Info},
+  {key: 'terms', label: 'Terms of Service', shortLabel: 'Terms', icon: Scale},
+  {key: 'privacy', label: 'Privacy (POPIA)', shortLabel: 'Privacy', icon: ShieldCheck},
+  {key: 'disclaimers', label: 'Disclaimers', shortLabel: 'Notes', icon: FileText},
 ];
 
 export function LegalModal({
@@ -34,6 +50,7 @@ export function LegalModal({
   onOpenFeedback,
   catalogueCount,
   lastUpdated,
+  shopsMeta,
   user,
   onDeleteAccount,
 }: LegalModalProps) {
@@ -83,22 +100,22 @@ export function LegalModal({
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-5 pt-3 sm:pt-5 pb-3">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 pt-3 sm:pt-5 pb-3">
           <div className="min-w-0">
             <h2
               id="legal-modal-title"
               className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 truncate"
             >
-              Terms, Privacy &amp; Disclaimers
+              About, Sources &amp; Privacy
             </h2>
             <p className="text-xs text-zinc-600 dark:text-zinc-400">
-              Grocery Buddy ZA · South Africa (POPIA) · Effective November 2026
+              Grocery Buddy ZA · South Africa (POPIA) · Effective Nov 2026
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close legal and privacy details"
+            aria-label="Close about, legal and privacy details"
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -106,11 +123,11 @@ export function LegalModal({
         </div>
 
         {/* Segmented Tab Bar */}
-        <div className="px-5 py-3 bg-zinc-50/80 dark:bg-zinc-950/40">
+        <div className="px-4 sm:px-5 py-2.5 bg-zinc-50/80 dark:bg-zinc-950/40">
           <div
             role="tablist"
-            aria-label="Legal sections"
-            className="grid grid-cols-3 gap-1.5 rounded-xl bg-zinc-200/70 dark:bg-zinc-800 p-1"
+            aria-label="Trust and legal sections"
+            className="grid grid-cols-4 gap-1 rounded-xl bg-zinc-200/70 dark:bg-zinc-800 p-1"
           >
             {TABS.map((tab) => {
               const Icon = tab.icon;
@@ -122,14 +139,15 @@ export function LegalModal({
                   role="tab"
                   aria-selected={selected}
                   onClick={() => onTabChange(tab.key)}
-                  className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-1.5 sm:px-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                     selected
                       ? 'bg-white dark:bg-zinc-900 text-orange-700 dark:text-orange-300 shadow-xs'
                       : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{tab.label}</span>
+                  <Icon className="h-3.5 w-3.5 shrink-0 hidden sm:inline" aria-hidden="true" />
+                  <span className="truncate sm:hidden">{tab.shortLabel}</span>
+                  <span className="truncate hidden sm:inline">{tab.label}</span>
                 </button>
               );
             })}
@@ -137,7 +155,128 @@ export function LegalModal({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-5 space-y-5 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+          {activeTab === 'about' && (
+            <>
+              <section className="space-y-1.5">
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                  How Grocery Buddy ZA Works
+                </h3>
+                <p>
+                  Grocery Buddy ZA helps South African households stretch their
+                  monthly grocery budget without paging through seven separate
+                  store flyers. Build a basket or search an item across{' '}
+                  <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+                    {catalogueCount.toLocaleString('en-ZA')} indexed items
+                  </strong>
+                  {lastUpdated ? ` (latest catalogue sync ${lastUpdated})` : ''},
+                  compare unit prices per 100g/100ml, factor in your loyalty
+                  cards, and check whether 1-stop shopping or splitting stores
+                  after petrol/delivery fees saves more.
+                </p>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                  Built to stay fast on slow mobile data and during load-shedding:
+                  lists, pantry stock, and loaded specials are cached locally on
+                  your device so you can keep ticking off items offline.
+                </p>
+              </section>
+
+              <section className="space-y-2.5">
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                  Retailer Data Sources &amp; Last Updated Dates
+                </h3>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                  Prices come from published South African retailer catalogues,
+                  weekly promotional flyers, and barcode indexes. Any store older
+                  than 7 days is automatically flagged with an amber warning so
+                  you know to double-check the shelf tag.
+                </p>
+                <div className="divide-y divide-zinc-200/80 dark:divide-zinc-800 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50">
+                  {SHOPS.map((shop) => {
+                    const meta = shopsMeta?.[shop.key];
+                    const age = getShopUpdateAge(meta);
+                    const fresh = getShopFreshness(meta);
+                    return (
+                      <div
+                        key={shop.key}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <ShopLogo store={shop.key} size="sm" />
+                          <span className="font-mono text-zinc-600 dark:text-zinc-400 tabular-nums">
+                            {typeof meta?.itemCount === 'number'
+                              ? `${meta.itemCount.toLocaleString('en-ZA')} items`
+                              : 'Indexed'}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {age.shortLabel && (
+                            <span
+                              className={
+                                age.isStale
+                                  ? 'font-semibold text-amber-800 dark:text-amber-300'
+                                  : 'text-zinc-600 dark:text-zinc-400'
+                              }
+                            >
+                              {age.shortLabel}
+                              {age.isStale && age.daysAgo !== null
+                                ? ` (${age.daysAgo}d old — verify)`
+                                : ''}
+                            </span>
+                          )}
+                          <span
+                            className={`rounded-md px-2 py-0.5 font-semibold ${
+                              fresh.ended
+                                ? 'bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300'
+                                : 'bg-zinc-200/70 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200'
+                            }`}
+                          >
+                            {fresh.label}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                  Community &amp; map helpers: Open Food Facts (barcode lookups)
+                  and Google Maps / OpenStreetMap Nominatim (nearby store
+                  branches &amp; trading hours).
+                </p>
+              </section>
+
+              <section className="space-y-2 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 p-4">
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                  Contact, Feedback &amp; Corrections
+                </h3>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                  Spotted an outdated flyer, wrong barcode, or missing local
+                  store? Reach out directly by email or via the in-app report
+                  form — no account needed.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenFeedback();
+                    }}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-orange-700 px-4 text-xs font-semibold text-white hover:bg-orange-800 transition-colors"
+                  >
+                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Open feedback &amp; support form</span>
+                  </button>
+                  <a
+                    href="mailto:simphiwe@grocerybuddyza.co.za"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-zinc-200/80 dark:bg-zinc-800 px-4 text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:bg-zinc-300/80 dark:hover:bg-zinc-700 transition-colors"
+                  >
+                    <span>simphiwe@grocerybuddyza.co.za</span>
+                  </a>
+                </div>
+              </section>
+            </>
+          )}
+
           {activeTab === 'terms' && (
             <>
               <section className="space-y-1.5">
@@ -164,9 +303,9 @@ export function LegalModal({
                 <p>
                   Grocery Buddy ZA is an independent tool and is not owned by,
                   affiliated with, or endorsed by Checkers, Shoprite, Medirite,
-                  Pick n Pay, Woolworths, Makro, Dis-Chem, or Clicks. Retailer names and marks are
-                  used strictly to identify whose price or special is shown.
-                  Comparisons span{' '}
+                  Pick n Pay, Woolworths, Makro, Dis-Chem, or Clicks. Retailer
+                  names and marks are used strictly to identify whose price or
+                  special is shown. Comparisons span{' '}
                   {catalogueCount.toLocaleString('en-ZA')} indexed items
                   {lastUpdated ? ` (catalogue updated ${lastUpdated})` : ''}.
                 </p>
@@ -181,11 +320,10 @@ export function LegalModal({
                   (such as Checkers &amp; Shoprite Xtra Savings, Pick n Pay
                   Smart Shopper, Woolworths WRewards, Makro mCard, Dis-Chem
                   Better Rewards, Clicks ClubCard, or linked Discovery Vitality
-                  HealthyCare / HealthyFood benefits),
-                  regional store participation, multi-buy bundle quantities, and
-                  in-store stock limits. Prices may differ in store — always
-                  verify final shelf and till prices at the retailer before
-                  purchasing.
+                  HealthyCare / HealthyFood benefits), regional store
+                  participation, multi-buy bundle quantities, and in-store stock
+                  limits. Prices may differ in store — always verify final shelf
+                  and till prices at the retailer before purchasing.
                 </p>
               </section>
 
@@ -245,11 +383,11 @@ export function LegalModal({
                   You can use Grocery Buddy ZA in Guest mode without signing in.
                   If you choose to sign in with Google, authentication is
                   handled by Google Firebase Authentication, and we receive only
-                  your Firebase User ID, display name, email address, and profile
-                  photo URL. We store that profile metadata alongside your saved
-                  shopping lists, pantry items, price watchlist, and spend log
-                  in Google Cloud Firestore strictly to sync your data across
-                  your devices.
+                  your Firebase User ID, display name, email address, and
+                  profile photo URL. We store that profile metadata alongside
+                  your saved shopping lists, pantry items, price watchlist, and
+                  spend log in Google Cloud Firestore strictly to sync your data
+                  across your devices.
                 </p>
               </section>
 
@@ -277,10 +415,10 @@ export function LegalModal({
                   cookies. Standard server health checks do not sell or share
                   your browsing activity. When you tap &ldquo;Use my
                   location&rdquo; or enter a suburb, coordinates or the suburb
-                  name are sent to OpenStreetMap Nominatim to find nearby store
-                  branches and opening hours. Camera access for barcode scanning
-                  stays on-device except when looking up unmatched barcodes in
-                  Open Food Facts.
+                  name are sent to Google Maps / OpenStreetMap Nominatim to find
+                  nearby store branches and opening hours. Camera access for
+                  barcode scanning stays on-device except when looking up
+                  unmatched barcodes in Open Food Facts.
                 </p>
               </section>
 
@@ -293,34 +431,32 @@ export function LegalModal({
                   deletion of personal information we hold. You can clear local
                   browser data or sign out of Google at any time, delete saved
                   lists directly in the app, or permanently delete your Google
-                  Sign-In account and synced cloud data below. You can also view
-                  our standalone{' '}
+                  Sign-In account and synced cloud data below.
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <a
                     href="/privacy.html"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-semibold text-orange-700 dark:text-orange-300 underline"
+                    className="inline-flex min-h-[44px] items-center rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
                   >
                     Privacy Policy page
-                  </a>{' '}
-                  and{' '}
+                  </a>
                   <a
                     href="/delete-account.html"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-semibold text-orange-700 dark:text-orange-300 underline"
+                    className="inline-flex min-h-[44px] items-center rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
                   >
                     Account Deletion page
-                  </a>{' '}
-                  or email{' '}
+                  </a>
                   <a
                     href="mailto:simphiwe@grocerybuddyza.co.za"
-                    className="font-semibold text-orange-700 dark:text-orange-300 underline"
+                    className="inline-flex min-h-[44px] items-center rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
                   >
                     simphiwe@grocerybuddyza.co.za
                   </a>
-                  .
-                </p>
+                </div>
 
                 {user && onDeleteAccount ? (
                   <div className="rounded-xl bg-red-50/70 dark:bg-red-950/30 p-3.5 space-y-2.5">
@@ -329,7 +465,7 @@ export function LegalModal({
                         <p className="text-xs font-bold text-red-900 dark:text-red-200">
                           Signed in as {user.email || user.name || 'Google account'}
                         </p>
-                        <p className="text-[11px] text-red-800/80 dark:text-red-300/80">
+                        <p className="text-xs text-red-800/85 dark:text-red-300/85">
                           Permanently deletes your Firebase Auth user and all synced Firestore lists, pantry, and history.
                         </p>
                       </div>
@@ -340,7 +476,7 @@ export function LegalModal({
                             setDeleteError(null);
                             setConfirmDeleteOpen(true);
                           }}
-                          className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-red-700 px-3.5 text-xs font-semibold text-white hover:bg-red-800 transition-colors whitespace-nowrap"
+                          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-red-700 px-3.5 text-xs font-semibold text-white hover:bg-red-800 transition-colors whitespace-nowrap"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Delete account &amp; data</span>
@@ -378,7 +514,7 @@ export function LegalModal({
                                 setDeletingAccount(false);
                               }
                             }}
-                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-red-700 px-3.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-60"
+                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-red-700 px-3.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-60"
                           >
                             {deletingAccount ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -396,7 +532,7 @@ export function LegalModal({
                               setConfirmDeleteOpen(false);
                               setDeleteError(null);
                             }}
-                            className="min-h-[40px] rounded-xl bg-white dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700"
+                            className="min-h-[44px] rounded-xl bg-white dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700"
                           >
                             Cancel
                           </button>
@@ -448,9 +584,9 @@ export function LegalModal({
                   3. Store Opening Hours &amp; Estimates
                 </h3>
                 <p>
-                  Store opening and closing times are sourced live from
-                  OpenStreetMap community data when available and may omit
-                  public-holiday changes. Basket totals, unit prices, and
+                  Store opening and closing times are sourced live from Google
+                  Maps or OpenStreetMap community data when available and may
+                  omit public-holiday changes. Basket totals, unit prices, and
                   monthly spend logs are household budgeting aids only.
                 </p>
               </section>
@@ -470,7 +606,7 @@ export function LegalModal({
                       onClose();
                       onOpenFeedback();
                     }}
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-orange-700 px-4 py-2 text-xs font-semibold text-white hover:bg-orange-800 transition-colors"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-orange-700 px-4 py-2 text-xs font-semibold text-white hover:bg-orange-800 transition-colors"
                   >
                     <Mail className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Open feedback &amp; support form</span>
@@ -479,7 +615,7 @@ export function LegalModal({
                     href="https://www.facebook.com/share/1NZUmTZ9mL/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-zinc-200/80 dark:bg-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:bg-zinc-300/80 dark:hover:bg-zinc-700 transition-colors"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-zinc-200/80 dark:bg-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:bg-zinc-300/80 dark:hover:bg-zinc-700 transition-colors"
                   >
                     <svg
                       className="h-3.5 w-3.5 shrink-0"
@@ -495,7 +631,7 @@ export function LegalModal({
                     href="https://www.instagram.com/grocerybuddyza/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-zinc-200/80 dark:bg-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:bg-zinc-300/80 dark:hover:bg-zinc-700 transition-colors"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-zinc-200/80 dark:bg-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:bg-zinc-300/80 dark:hover:bg-zinc-700 transition-colors"
                   >
                     <svg
                       className="h-3.5 w-3.5 shrink-0"
@@ -517,7 +653,7 @@ export function LegalModal({
                     href="https://www.tiktok.com/@grocerybuddyza"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-zinc-200/80 dark:bg-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:bg-zinc-300/80 dark:hover:bg-zinc-700 transition-colors"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-zinc-200/80 dark:bg-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:bg-zinc-300/80 dark:hover:bg-zinc-700 transition-colors"
                   >
                     <svg
                       className="h-3.5 w-3.5 shrink-0"
@@ -533,7 +669,7 @@ export function LegalModal({
                     href="https://whatsapp.com/channel/0029Vb8vU1DCMY0NL8eqyw0Y"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-zinc-200/80 dark:bg-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:bg-zinc-300/80 dark:hover:bg-zinc-700 transition-colors"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-zinc-200/80 dark:bg-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:bg-zinc-300/80 dark:hover:bg-zinc-700 transition-colors"
                   >
                     <svg
                       className="h-3.5 w-3.5 shrink-0"
@@ -552,14 +688,14 @@ export function LegalModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between gap-3 px-5 py-3.5 bg-zinc-50 dark:bg-zinc-950/50">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 bg-zinc-50 dark:bg-zinc-950/50">
           <span className="text-xs text-zinc-500 dark:text-zinc-400">
             Grocery Buddy ZA
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[42px] rounded-xl bg-zinc-900 dark:bg-zinc-100 px-5 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
+            className="min-h-[44px] rounded-xl bg-zinc-900 dark:bg-zinc-100 px-5 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors"
           >
             Done
           </button>
