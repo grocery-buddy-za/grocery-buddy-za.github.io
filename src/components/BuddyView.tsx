@@ -2997,7 +2997,7 @@ export function BuddyView({
                   key={example}
                   type="button"
                   onClick={() => onSingleQueryChange(example)}
-                  className={`min-h-[40px] rounded-xl px-3 text-xs font-semibold transition-colors ${
+                  className={`min-h-[44px] rounded-xl px-3.5 text-xs font-semibold transition-colors ${
                     singleQuery.toLowerCase() === example.toLowerCase()
                       ? 'bg-orange-600 text-white'
                       : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'

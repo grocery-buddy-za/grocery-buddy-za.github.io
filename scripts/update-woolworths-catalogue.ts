@@ -17,8 +17,28 @@ const ROOT = path.resolve(__dirname, '..');
 interface RawWooliesRow {
   store?: string;
   product_name?: string;
+  barcode?: string | number;
   regular_price?: number | string;
   combo_sales_bonus?: string;
+}
+
+function normalizeBarcode(raw: unknown): string | null {
+  const digits = String(raw ?? '').replace(/\D+/g, '').trim();
+  if (digits.length >= 6 && digits.length <= 14) {
+    return digits;
+  }
+  return null;
+}
+
+function mergeEans(primary?: string[], secondary?: string[]): string[] | undefined {
+  const out: string[] = [];
+  for (const list of [primary, secondary]) {
+    if (!Array.isArray(list)) continue;
+    for (const code of list) {
+      if (code && !out.includes(code)) out.push(code);
+    }
+  }
+  return out.length > 0 ? out : undefined;
 }
 
 interface ParsedMultiBuy {
@@ -154,9 +174,12 @@ function convertWoolworthsRow(
   const reg = round2(Number(row.regular_price) || 0);
   if (!name || !Number.isFinite(reg) || reg <= 0) return null;
 
+  const barcode = normalizeBarcode(row.barcode);
+  const eansField = barcode ? {eans: [barcode]} : {};
+
   const rawBonus = String(row.combo_sales_bonus || '').trim();
   if (!rawBonus) {
-    return {name, price: reg};
+    return {name, price: reg, ...eansField};
   }
 
   const rawClauses = rawBonus
@@ -174,7 +197,7 @@ function convertWoolworthsRow(
   }
 
   if (clauses.length === 0) {
-    return {name, price: reg};
+    return {name, price: reg, ...eansField};
   }
 
   let salePrice: number | null = null;
@@ -235,6 +258,7 @@ function convertWoolworthsRow(
         price: g.bundlePrice,
         cardPrice: d.bundlePrice,
         card: 'wrewards',
+        ...eansField,
         multiBuy: {
           qty: g.qty,
           bundlePrice: g.bundlePrice,
@@ -255,6 +279,7 @@ function convertWoolworthsRow(
       return {
         name,
         price: g.bundlePrice,
+        ...eansField,
         multiBuy: {
           qty: g.qty,
           bundlePrice: g.bundlePrice,
@@ -277,6 +302,7 @@ function convertWoolworthsRow(
       name,
       price: d.bundlePrice,
       card: 'wrewards',
+      ...eansField,
       multiBuy: {
         qty: d.qty,
         bundlePrice: d.bundlePrice,
@@ -296,6 +322,7 @@ function convertWoolworthsRow(
     return {
       name,
       price: salePrice,
+      ...eansField,
       combo: {
         packQty: 1,
         singleEst: reg,
@@ -309,6 +336,7 @@ function convertWoolworthsRow(
   return {
     name,
     price: reg,
+    ...eansField,
     combo: {
       packQty: 1,
       singleEst: reg,
@@ -320,7 +348,7 @@ function convertWoolworthsRow(
 }
 
 async function main() {
-  const inputArg = process.argv[2] || 'public/assets/aistudio/woolworths_deals_34b70c5b.txt';
+  const inputArg = process.argv[2] || 'data/imports/woolworths_deals_f2c4c14c.txt';
   const validFrom = process.argv[3] || '2026-12-08';
   const validUntil = process.argv[4] || '2026-12-20';
   const inputPath = path.isAbsolute(inputArg) ? inputArg : path.join(ROOT, inputArg);
@@ -371,8 +399,15 @@ async function main() {
     const nextUnit = effectiveUnitPrice(item);
     const prevHasPromo = Boolean(prev.multiBuy || prev.combo || prev.card);
     const nextHasPromo = Boolean(item.multiBuy || item.combo || item.card);
-    if (nextUnit < prevUnit - 0.005 || (Math.abs(nextUnit - prevUnit) <= 0.005 && nextHasPromo && !prevHasPromo)) {
-      byKey.set(key, item);
+    const pickNext =
+      nextUnit < prevUnit - 0.005 ||
+      (Math.abs(nextUnit - prevUnit) <= 0.005 && nextHasPromo && !prevHasPromo);
+    if (pickNext) {
+      const merged = mergeEans(item.eans, prev.eans);
+      byKey.set(key, merged ? {...item, eans: merged} : item);
+    } else {
+      const merged = mergeEans(prev.eans, item.eans);
+      if (merged) prev.eans = merged;
     }
   }
 
@@ -390,7 +425,7 @@ async function main() {
   let imageSummary = '';
   try {
     const manifestPath = path.join(ROOT, 'public/product-images.json');
-    const woolIdxPath = path.join(ROOT, 'public/assets/aistudio/images_index_6bbad947.json');
+    const woolIdxPath = path.join(ROOT, 'data/indexes/images_index_6bbad947.json');
     const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8')) as {
       v?: number;
       updated?: string;

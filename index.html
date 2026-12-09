@@ -179,6 +179,15 @@
     <script>
       (function () {
         var el = document.getElementById('gb-splash');
+        window.__gbDismissSplash = function () {
+          if (window.__gbSplashDone) return;
+          window.__gbSplashDone = true;
+          var node = document.getElementById('gb-splash');
+          if (node && node.parentNode) {
+            node.parentNode.removeChild(node);
+          }
+          window.dispatchEvent(new CustomEvent('gb-splash-done'));
+        };
         if (!el) {
           window.__gbSplashDone = true;
           return;
@@ -188,26 +197,16 @@
             /^\/content\/?$/i.test(window.location.pathname) ||
             window.sessionStorage.getItem('splashSeen') === '1'
           ) {
-            el.remove();
-            window.__gbSplashDone = true;
+            window.__gbDismissSplash();
             return;
           }
           window.sessionStorage.setItem('splashSeen', '1');
         } catch (e) {
-          el.remove();
-          window.__gbSplashDone = true;
+          window.__gbDismissSplash();
           return;
         }
-        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        var holdMs = reduced ? 150 : 450;
-        setTimeout(function () {
-          el.classList.add('gb-splash-fading');
-          setTimeout(function () {
-            if (el.parentNode) el.parentNode.removeChild(el);
-            window.__gbSplashDone = true;
-            window.dispatchEvent(new CustomEvent('gb-splash-done'));
-          }, 190);
-        }, holdMs);
+        // Safety fallback in case the JS bundle fails to mount
+        setTimeout(window.__gbDismissSplash, 2500);
       })();
     </script>
     <div id="root"></div>

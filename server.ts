@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import fs from 'fs/promises';
 import path from 'path';
 import {fileURLToPath} from 'url';
@@ -344,13 +345,13 @@ async function ensureHotlinkCacheLoaded() {
     const [woolRaw, checkersRaw] = await Promise.all([
       fs
         .readFile(
-          path.join(__dirname, 'public/assets/aistudio/images_index_6bbad947.json'),
+          path.join(__dirname, 'data/indexes/images_index_6bbad947.json'),
           'utf8'
         )
         .catch(() => '{}'),
       fs
         .readFile(
-          path.join(__dirname, 'public/assets/aistudio/images_index_c90e93ea.json'),
+          path.join(__dirname, 'data/indexes/images_index_c90e93ea.json'),
           'utf8'
         )
         .catch(() => '{}'),
@@ -2046,7 +2047,39 @@ async function getLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
   app.set('trust proxy', 1); // Render sits behind a proxy; needed for correct client IPs
+
+  app.use(
+    compression({
+      threshold: 1024,
+      filter: (req, res) => {
+        if (req.path === '/api/product-images-stream') {
+          return false;
+        }
+        return compression.filter(req, res);
+      },
+    })
+  );
+
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader(
+      'Permissions-Policy',
+      'camera=(self), geolocation=(self), microphone=(self)'
+    );
+    if (
+      process.env.NODE_ENV === 'production' &&
+      (req.secure || req.headers['x-forwarded-proto'] === 'https')
+    ) {
+      res.setHeader(
+        'Strict-Transport-Security',
+        'max-age=31536000; includeSubDomains'
+      );
+    }
+    return next();
+  });
 
   app.use(
     createProxyMiddleware({
@@ -2082,10 +2115,9 @@ async function startServer() {
         : '';
     const isAdminRoute = req.path.startsWith('/admin/');
     const originAllowed =
-      origin &&
+      Boolean(origin) &&
       (allowedOrigins.includes(origin) ||
-        isSameHostOrigin(origin, req.get('host')) ||
-        (!isAdminRoute && allowedOrigins.length === 0));
+        isSameHostOrigin(origin, req.get('host')));
     if (originAllowed) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
@@ -2181,6 +2213,7 @@ async function startServer() {
   app.use('/api/image-proxy', rateLimit(360, 60_000));
   app.use('/api/store-catalogues', rateLimit(30, 60_000));
   app.use('/api/nearby-stores', rateLimit(30, 60_000));
+  app.use(['/api/catalogue/download', '/api/logos/download'], rateLimit(15, 60_000));
 
   app.get('/api/health', (_req, res) => {
     res.json({ok: true});
@@ -2411,28 +2444,70 @@ async function startServer() {
       res.setHeader('Cache-Control', 'public, max-age=1800');
       return res.status(404).send('Upstream image unavailable.');
     }
+    const ALLOWED_RASTER_TYPES = new Set([
+      'image/jpeg',
+      'image/jpg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+      'image/avif',
+    ]);
     try {
-      const upstream = await fetch(targetUrl, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-          Referer: `${parsed.origin}/`,
-          Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-        },
-        signal: AbortSignal.timeout(5000),
-      });
-      if (!upstream.ok) {
-        if (upstream.status === 403 || upstream.status === 404 || upstream.status === 410) {
+      let currentUrl = parsed;
+      let upstream: Response | null = null;
+      const MAX_REDIRECTS = 2;
+      for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+        upstream = await fetch(currentUrl.toString(), {
+          redirect: 'manual',
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+            Referer: `${currentUrl.origin}/`,
+            Accept: 'image/avif,image/webp,image/apng,image/png,image/jpeg,image/gif;q=0.8',
+          },
+          signal: AbortSignal.timeout(5000),
+        });
+        if (
+          upstream.status >= 300 &&
+          upstream.status < 400 &&
+          upstream.headers.get('location')
+        ) {
+          if (hop === MAX_REDIRECTS) {
+            return res.status(502).send('Too many image redirects.');
+          }
+          let nextUrl: URL;
+          try {
+            nextUrl = new URL(upstream.headers.get('location')!, currentUrl);
+          } catch {
+            return res.status(502).send('Invalid image redirect.');
+          }
+          if (
+            nextUrl.protocol !== 'https:' ||
+            !ALLOWED_IMAGE_PROXY_HOSTS.has(nextUrl.hostname)
+          ) {
+            return res.status(403).send('Redirected image host not allowlisted.');
+          }
+          currentUrl = nextUrl;
+          continue;
+        }
+        break;
+      }
+      if (!upstream || !upstream.ok) {
+        if (
+          upstream &&
+          (upstream.status === 403 || upstream.status === 404 || upstream.status === 410)
+        ) {
           IMAGE_PROXY_FAIL_CACHE.add(targetUrl);
           res.setHeader('Cache-Control', 'public, max-age=1800');
         }
         return res.status(502).send('Upstream image unavailable.');
       }
-      const contentType = upstream.headers.get('content-type') || '';
-      if (!contentType.toLowerCase().startsWith('image/')) {
+      const rawContentType = (upstream.headers.get('content-type') || '').trim();
+      const mimeOnly = rawContentType.split(';')[0].trim().toLowerCase();
+      if (!ALLOWED_RASTER_TYPES.has(mimeOnly)) {
         IMAGE_PROXY_FAIL_CACHE.add(targetUrl);
         res.setHeader('Cache-Control', 'public, max-age=1800');
-        return res.status(415).send('Upstream response is not an image.');
+        return res.status(415).send('Unsupported upstream image format.');
       }
       const lenHeader = Number(upstream.headers.get('content-length') || '0');
       if (lenHeader > 5 * 1024 * 1024) {
@@ -2443,7 +2518,8 @@ async function startServer() {
         IMAGE_PROXY_FAIL_CACHE.add(targetUrl);
         return res.status(502).send('Invalid upstream image payload.');
       }
-      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Type', mimeOnly);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       return res.send(buf);
@@ -2876,16 +2952,32 @@ Strict rules:
     });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
+    const distAssetsPrefix = path.join(distDir, 'assets') + path.sep;
+    app.use(
+      '/.well-known',
+      express.static(path.join(distDir, '.well-known'), {
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('assetlinks.json')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      })
+    );
     app.use(
       express.static(distDir, {
-        dotfiles: 'allow',
+        dotfiles: 'ignore',
         setHeaders: (res, filePath) => {
           if (
             filePath.endsWith('sw.js') ||
             filePath.endsWith('manifest.webmanifest') ||
-            filePath.endsWith('assetlinks.json')
+            filePath.endsWith('index.html')
           ) {
             res.setHeader('Cache-Control', 'no-cache');
+          } else if (filePath.startsWith(distAssetsPrefix)) {
+            res.setHeader(
+              'Cache-Control',
+              'public, max-age=31536000, immutable'
+            );
           }
         },
       })

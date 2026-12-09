@@ -279,20 +279,20 @@ export function PantryMealBuddyView({
             <button
               type="button"
               onClick={() => setScannerOpen(true)}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-orange-700 px-3 text-xs font-semibold text-white hover:bg-orange-800 whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-orange-700 px-3.5 text-xs font-semibold text-white hover:bg-orange-800 whitespace-nowrap"
             >
-              <ScanBarcode className="h-3.5 w-3.5" aria-hidden="true" />
+              <ScanBarcode className="h-4 w-4" aria-hidden="true" />
               <span>{t(language, 'scan_barcode')}</span>
             </button>
           </div>
         </div>
 
-        <div className="mt-2 flex items-center justify-end">
+        <div className="mt-1 flex items-center justify-end">
           {pantryItems.length > 0 ? (
             <button
               type="button"
               onClick={onClearPantry}
-              className="min-h-[30px] rounded-lg px-2 text-xs font-medium text-zinc-500 hover:text-red-600 dark:text-zinc-400 dark:hover:text-red-400 whitespace-nowrap"
+              className="min-h-[44px] rounded-lg px-2.5 text-xs font-medium text-zinc-600 hover:text-red-600 dark:text-zinc-400 dark:hover:text-red-400 whitespace-nowrap"
             >
               Clear all
             </button>
@@ -300,7 +300,7 @@ export function PantryMealBuddyView({
             <button
               type="button"
               onClick={onResetStarterPantry}
-              className="min-h-[30px] rounded-lg px-2 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline whitespace-nowrap"
+              className="min-h-[44px] rounded-lg px-2.5 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline whitespace-nowrap"
             >
               Load starter staples
             </button>
@@ -331,13 +331,13 @@ export function PantryMealBuddyView({
               onChange={(e) => setItemQty(e.target.value)}
               placeholder="Qty (e.g. 1 loaf)"
               aria-label="Item quantity"
-              className="min-h-[40px] min-w-0 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-xs text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+              className="min-h-[44px] min-w-0 rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-xs text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
             />
             <select
               value={itemStorage}
               onChange={(e) => setItemStorage(e.target.value as PantryStorage)}
               aria-label="Storage location"
-              className="min-h-[40px] rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-2.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+              className="min-h-[44px] rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-2.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
             >
               <option value="pantry">Pantry</option>
               <option value="fridge">Fridge</option>
@@ -345,7 +345,7 @@ export function PantryMealBuddyView({
             </select>
             <button
               type="submit"
-              className="flex min-h-[40px] items-center justify-center gap-1 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-3.5 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 whitespace-nowrap"
+              className="flex min-h-[44px] items-center justify-center gap-1 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-3.5 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Add</span>
@@ -370,9 +370,9 @@ export function PantryMealBuddyView({
                   onClick={() =>
                     onAddPantryItem(staple.name, staple.quantity, staple.storage)
                   }
-                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-orange-50 dark:hover:bg-orange-950/30 hover:text-orange-800 dark:hover:text-orange-300 transition-colors"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-orange-50 dark:hover:bg-orange-950/30 hover:text-orange-800 dark:hover:text-orange-300 transition-colors"
                 >
-                  <Plus className="h-3 w-3" aria-hidden="true" />
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{staple.name.replace(/\s+\d+(g|kg|ml|l|s)$/i, '')}</span>
                 </button>
               ))}
@@ -393,7 +393,7 @@ export function PantryMealBuddyView({
               key={tab.key}
               type="button"
               onClick={() => setStorageFilter(tab.key)}
-              className={`flex-1 min-h-[34px] rounded-lg px-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`flex-1 min-h-[44px] rounded-lg px-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                 storageFilter === tab.key
                   ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-xs'
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
@@ -416,16 +416,16 @@ export function PantryMealBuddyView({
             onChange={(e) => setPantrySearch(e.target.value)}
             placeholder="Search pantry items..."
             aria-label="Search pantry items"
-            className="min-h-[40px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 pl-9 pr-9 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+            className="min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 pl-9 pr-11 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
           />
           {pantrySearch && (
             <button
               type="button"
               onClick={() => setPantrySearch('')}
               aria-label="Clear pantry search"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 hover:text-zinc-700 dark:hover:text-zinc-200"
+              className="absolute right-0.5 top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 hover:text-zinc-700 dark:hover:text-zinc-200"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -485,7 +485,7 @@ export function PantryMealBuddyView({
                   type="button"
                   onClick={() => onRemovePantryItem(item.id)}
                   aria-label={`Remove ${item.name} from pantry`}
-                  className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-red-600 dark:hover:text-red-400"
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-red-600 dark:hover:text-red-400"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -546,7 +546,7 @@ export function PantryMealBuddyView({
                 id="plan-days"
                 value={days}
                 onChange={(e) => setDays(Number(e.target.value))}
-                className="mt-1 min-h-[42px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
               >
                 <option value={1}>1 Day (Today)</option>
                 <option value={3}>3 Days</option>
@@ -566,7 +566,7 @@ export function PantryMealBuddyView({
                 id="plan-servings"
                 value={servings}
                 onChange={(e) => setServings(Number(e.target.value))}
-                className="mt-1 min-h-[42px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
               >
                 {[1, 2, 3, 4, 5, 6].map((n) => (
                   <option key={n} value={n}>
@@ -587,7 +587,7 @@ export function PantryMealBuddyView({
                 id="plan-style"
                 value={dietaryFocus}
                 onChange={(e) => setDietaryFocus(e.target.value)}
-                className="mt-1 min-h-[42px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
               >
                 {DIETARY_STYLES.map((style) => (
                   <option key={style} value={style}>
@@ -605,7 +605,7 @@ export function PantryMealBuddyView({
               onChange={(e) => setPreferences(e.target.value)}
               placeholder="Optional note (e.g. use chicken first, no spicy food for kids, packable lunches)"
               aria-label="Extra meal plan notes"
-              className="min-h-[42px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3.5 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3.5 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
             />
           </div>
 
@@ -856,7 +856,7 @@ export function PantryMealBuddyView({
                       );
                       onNavigate('buddy');
                     }}
-                    className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800 whitespace-nowrap"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800 whitespace-nowrap"
                   >
                     <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                     <span>Add All to List Buddy</span>

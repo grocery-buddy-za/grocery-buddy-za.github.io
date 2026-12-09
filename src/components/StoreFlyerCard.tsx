@@ -94,9 +94,10 @@ export function StoreFlyerCard({
     [rawImageUrl, overrideSrcByRaw]
   );
 
-  // Preload the upcoming (and previous) flyer cover so slide transitions are instant
+  // Preload adjacent flyer cover only for top visible cards after interaction/rotation
   useEffect(() => {
     if (!hasMultiple || typeof window === 'undefined') return;
+    if (cardIndex >= 2 && !paused && slideIndex === 0) return;
     const indicesToPreload = [
       stepFlyerIndex(safeIndex, 1, total),
       stepFlyerIndex(safeIndex, -1, total),
@@ -175,7 +176,7 @@ export function StoreFlyerCard({
             <img
               src={resolvedSrc}
               alt={`${store} ${displayTitle} flyer`}
-              loading="eager"
+              loading={cardIndex < 2 ? 'eager' : 'lazy'}
               decoding="async"
               onError={handleImageError}
               className="h-full w-full object-contain rounded-lg bg-white transition-transform duration-300 group-hover:scale-[1.02]"
@@ -186,7 +187,7 @@ export function StoreFlyerCard({
             <>
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-2 right-2 rounded-md bg-zinc-900/75 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white tabular-nums"
+                className="pointer-events-none absolute top-2 right-2 rounded-md bg-zinc-950/90 px-2 py-0.5 text-xs font-semibold leading-none text-white tabular-nums shadow-xs"
               >
                 {safeIndex + 1}/{total}
               </span>
@@ -198,9 +199,11 @@ export function StoreFlyerCard({
                   e.stopPropagation();
                   setSlideIndex((prev) => stepFlyerIndex(prev, -1, total));
                 }}
-                className="absolute left-1.5 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/92 text-zinc-800 shadow-sm ring-1 ring-zinc-900/12 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-opacity"
+                className="absolute left-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center rounded-full text-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-opacity"
               >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/95 shadow-sm ring-1 ring-zinc-900/15 hover:bg-white">
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                </span>
               </button>
 
               <button
@@ -210,32 +213,24 @@ export function StoreFlyerCard({
                   e.stopPropagation();
                   setSlideIndex((prev) => stepFlyerIndex(prev, 1, total));
                 }}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/92 text-zinc-800 shadow-sm ring-1 ring-zinc-900/12 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-opacity"
+                className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center rounded-full text-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-opacity"
               >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/95 shadow-sm ring-1 ring-zinc-900/15 hover:bg-white">
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </span>
               </button>
 
               <div
-                role="group"
-                aria-label={`${store} flyer pages`}
-                className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-zinc-900/60 px-1.5 py-1 backdrop-blur-[2px]"
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-zinc-950/75 px-2 py-1"
               >
                 {visibleSlides.map((slide, idx) => {
                   const isActive = idx === safeIndex;
                   return (
-                    <button
+                    <span
                       key={`${slide.image}-${idx}`}
-                      type="button"
-                      aria-label={`Show ${store} flyer ${idx + 1} of ${total}: ${slide.title}`}
-                      aria-pressed={isActive}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSlideIndex(idx);
-                      }}
-                      className={`h-1.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white ${
-                        isActive
-                          ? 'w-3.5 bg-white'
-                          : 'w-1.5 bg-white/55 hover:bg-white/85'
+                      className={`h-1.5 rounded-full transition-all ${
+                        isActive ? 'w-3.5 bg-white' : 'w-1.5 bg-white/60'
                       }`}
                     />
                   );
@@ -259,15 +254,15 @@ export function StoreFlyerCard({
             </p>
             <p
               title={displayTitle}
-              className="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 truncate"
+              className="text-xs font-medium text-zinc-700 dark:text-zinc-300 truncate"
             >
               {displayTitle}
             </p>
-            <p className="text-[10.5px] text-zinc-500 dark:text-zinc-400 truncate">
+            <p className="text-xs text-zinc-600 dark:text-zinc-400 truncate">
               {displayValidLabel}
             </p>
             {limitedBadge && (
-              <p className="mt-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400 truncate">
+              <p className="mt-0.5 text-xs font-semibold text-amber-700 dark:text-amber-400 truncate">
                 {limitedBadge}
               </p>
             )}
@@ -277,10 +272,10 @@ export function StoreFlyerCard({
           href={targetUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-[36px] items-center justify-center gap-1 rounded-xl bg-orange-600 px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold text-white hover:bg-orange-700 transition-colors whitespace-nowrap"
+          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-orange-600 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-700 transition-colors whitespace-nowrap"
         >
           <span>Browse website</span>
-          <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         </a>
       </div>
     </article>

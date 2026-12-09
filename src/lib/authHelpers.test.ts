@@ -76,8 +76,8 @@ test('formatGoogleSignInError gives actionable guidance for iframe vs top-level'
   assert.match(unauth, /localhost/);
 });
 
-test('resolveInitialAppView activates flyer signin screen on signed-out preview boot while honoring bypasses and deep links', () => {
-  // Fresh signed-out preview boot opens signin even if savedView was buddy before deploy
+test('resolveInitialAppView lands shoppers straight in the app while honoring explicit ?view=signin and deep links', () => {
+  // Fresh signed-out boot opens main app directly instead of blocking behind sign-in
   assert.equal(
     resolveInitialAppView({
       search: '',
@@ -86,7 +86,17 @@ test('resolveInitialAppView activates flyer signin screen on signed-out preview 
       hasDismissedSignIn: false,
       savedView: 'buddy',
     }),
-    'signin'
+    'buddy'
+  );
+  assert.equal(
+    resolveInitialAppView({
+      search: '',
+      hash: '',
+      isSignedIn: false,
+      hasDismissedSignIn: false,
+      savedView: null,
+    }),
+    'buddy'
   );
 
   // Guest who already tapped "Continue without signing in" returns to saved main view

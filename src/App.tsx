@@ -374,6 +374,7 @@ export default function App() {
   }, []);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadedChunksRef = useRef<Set<CategoryKey>>(new Set());
+  const catalogueBootStartedRef = useRef(false);
   const viewRef = useRef<AppView>(view);
   viewRef.current = view;
   const openProductIdRef = useRef<string | null>(openProductId);
@@ -898,9 +899,14 @@ export default function App() {
     }
   }, []);
 
-  // Boot fast from split index (/catalogue-index.json), then defer image manifest preload until idle
+  // Boot fast from split index (/catalogue-index.json) only after entering an app view
+  // (avoids downloading multi-MB JSON on ?view=signin before the shopper enters).
+  const shouldLoadCatalogue = view !== 'signin';
   useEffect(() => {
+    if (!shouldLoadCatalogue || catalogueBootStartedRef.current) return;
+    catalogueBootStartedRef.current = true;
     let active = true;
+    let cancelIdle: (() => void) | undefined;
     void loadCatalogueData(() => active).finally(() => {
       if (!active || dataSaverImages) return;
       const idleWin = window as Window & {
@@ -914,17 +920,19 @@ export default function App() {
           },
           {timeout: 1500}
         );
-        return () => idleWin.cancelIdleCallback?.(idleId);
+        cancelIdle = () => idleWin.cancelIdleCallback?.(idleId);
+        return;
       }
       const timer = window.setTimeout(() => {
         if (active) void preloadProductImagesManifest();
       }, 900);
-      return () => window.clearTimeout(timer);
+      cancelIdle = () => window.clearTimeout(timer);
     });
     return () => {
       active = false;
+      cancelIdle?.();
     };
-  }, [loadCatalogueData, dataSaverImages]);
+  }, [shouldLoadCatalogue, loadCatalogueData, dataSaverImages]);
 
   // Persist locally + debounce Cloud Firestore account sync when signed in
   useEffect(() => {
@@ -1681,7 +1689,9 @@ export default function App() {
           <SignInScreen
             catalogue={catalogueStatus === 'error' ? [] : catalogue}
             catalogueMeta={catalogueMeta}
-            catalogueStatus={catalogueStatus}
+            catalogueStatus={
+              catalogueBootStartedRef.current ? catalogueStatus : 'ready'
+            }
             watchedQueries={appState.watchedItems.map((w) => w.query)}
             activeNeedQueries={appState.needs.map((n) => n.need)}
             user={user}
@@ -1760,7 +1770,7 @@ export default function App() {
           {/* Zone 2: Spacious Desktop Single-Line Navigation */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-1 lg:gap-2.5"
+            className="hidden lg:flex items-center gap-1.5 xl:gap-2.5"
           >
             {navItems.map((item) => {
               const active = view === item.key;
@@ -1825,7 +1835,7 @@ export default function App() {
       </header>
 
       {/* MAIN CONTENT */}
-      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 overflow-x-clip px-3 py-3 sm:px-6 sm:py-6 pb-8 md:pb-10">
+      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 overflow-x-clip px-3 py-3 sm:px-6 sm:py-6 pb-8 lg:pb-10">
         <Suspense fallback={<ViewSkeleton />}>
         {view === 'buddy' && (
           <BuddyView
@@ -2141,7 +2151,7 @@ export default function App() {
       </main>
 
       {/* SETTINGS & INFO + CONNECT WITH US FOOTER */}
-      <footer className="mt-8 bg-white dark:bg-zinc-900/90 pt-7 pb-28 md:pb-10 shadow-[0_-1px_12px_rgba(15,23,42,0.03)] dark:shadow-none">
+      <footer className="mt-8 bg-white dark:bg-zinc-900/90 pt-7 pb-28 lg:pb-10 shadow-[0_-1px_12px_rgba(15,23,42,0.03)] dark:shadow-none">
         <div className="mx-auto max-w-3xl px-4 sm:px-6 space-y-7">
           {/* Settings & Info */}
           <section aria-labelledby="footer-settings-heading">
@@ -2366,7 +2376,7 @@ export default function App() {
       {/* MOBILE BOTTOM NAV (BIGGER THUMB TARGETS) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-30 flex md:hidden items-center justify-around gap-0.5 px-1.5 shadow-[0_-2px_10px_rgba(15,23,42,0.06)] dark:shadow-none bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md pb-safe"
+        className="fixed bottom-0 inset-x-0 z-30 flex lg:hidden items-center justify-around gap-0.5 px-1.5 shadow-[0_-2px_10px_rgba(15,23,42,0.06)] dark:shadow-none bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md pb-safe"
       >
         {[
           {key: 'buddy' as const, label: t(language, 'nav_buddy_short'), icon: ListChecks},
@@ -2643,7 +2653,7 @@ export default function App() {
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-[70] rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 py-2.5 text-xs font-semibold text-white dark:text-zinc-900 shadow-lg"
+          className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-[70] rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 py-2.5 text-xs font-semibold text-white dark:text-zinc-900 shadow-lg"
         >
           {toastMessage}
         </div>

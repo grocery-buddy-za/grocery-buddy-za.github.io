@@ -233,6 +233,11 @@ export function OrderView({
 
   return (
     <div className="space-y-5">
+      <div className="flex items-baseline justify-between gap-2 px-0.5">
+        <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+          {t(language, 'nav_order')}
+        </h1>
+      </div>
       {/* Monthly Spending & Savings Tracker */}
       <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

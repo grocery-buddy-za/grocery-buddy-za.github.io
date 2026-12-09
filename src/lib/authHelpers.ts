@@ -135,10 +135,6 @@ export function resolveInitialAppView(input: InitialAppViewInput): EntryAppView 
     return fallbackMainView;
   }
 
-  if (!input.isSignedIn && !input.hasDismissedSignIn) {
-    return 'signin';
-  }
-
   return fallbackMainView;
 }
 

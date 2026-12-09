@@ -305,7 +305,7 @@ export function SignInScreen({
   };
 
   return (
-    <div
+    <main
       data-testid="signin-flyer-screen"
       className="min-h-screen w-full bg-[#FFD600] text-[#111111] flex flex-col justify-between lg:items-center lg:justify-center lg:p-8"
     >
@@ -702,6 +702,6 @@ export function SignInScreen({
           </div>
         </section>
       </div>
-    </div>
+    </main>
   );
 }

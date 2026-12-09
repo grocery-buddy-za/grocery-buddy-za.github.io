@@ -44,3 +44,7 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </ErrorBoundary>
 );
+
+if (typeof window !== 'undefined') {
+  (window as Window & {__gbDismissSplash?: () => void}).__gbDismissSplash?.();
+}

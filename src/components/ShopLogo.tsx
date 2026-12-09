@@ -28,6 +28,8 @@ export function ShopLogo({store, size = 'sm'}: ShopLogoProps) {
       <img
         src={info.logo}
         alt={info.label}
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
         className={

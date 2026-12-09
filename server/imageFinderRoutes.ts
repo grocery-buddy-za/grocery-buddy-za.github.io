@@ -534,17 +534,11 @@ export function createImageFinderRouter(options: ImageFinderRouterOptions) {
   router.get('/auth/status', async (_req, res) => {
     const envConfigured = Boolean(getEnvPasscode());
     const claimed = envConfigured ? null : await readClaimedCredential();
-    const adminEmail = getAdminEmail();
-    const [localPart = '', domain = ''] = adminEmail.split('@');
-    const maskedEmail =
-      localPart.length > 2
-        ? `${localPart.slice(0, 2)}***@${domain}`
-        : `***@${domain}`;
     res.json({
       envConfigured,
       claimed: Boolean(claimed),
-      needsClaim: !envConfigured && !claimed,
-      adminEmailHint: maskedEmail,
+      needsClaim: false,
+      adminEmailHint: '',
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
     });
   });
@@ -554,6 +548,19 @@ export function createImageFinderRouter(options: ImageFinderRouterOptions) {
     if (getEnvPasscode()) {
       return res.status(409).json({
         error: 'Admin passcode is already configured via environment settings.',
+      });
+    }
+    const authHeader = String(req.headers.authorization || '').trim();
+    const bearerToken = authHeader.startsWith('Bearer ')
+      ? authHeader.slice(7).trim()
+      : '';
+    const verifiedAdmin = bearerToken
+      ? await verifyFirebaseAdminToken(bearerToken)
+      : null;
+    if (!verifiedAdmin) {
+      return res.status(403).json({
+        error:
+          'Sign in with the admin Google account first, or set IMAGE_FINDER_ADMIN_PASSCODE in server environment settings.',
       });
     }
     const existing = await readClaimedCredential();

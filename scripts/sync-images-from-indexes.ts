@@ -262,15 +262,15 @@ async function main() {
     fs.readFile(path.join(ROOT, 'public/catalogue.json'), 'utf8'),
     fs.readFile(path.join(ROOT, 'public/product-images.json'), 'utf8'),
     fs.readFile(
-      path.join(ROOT, 'public/assets/aistudio/images_index_6bbad947.json'),
+      path.join(ROOT, 'data/indexes/images_index_6bbad947.json'),
       'utf8'
     ),
     fs.readFile(
-      path.join(ROOT, 'public/assets/aistudio/images_index_c90e93ea.json'),
+      path.join(ROOT, 'data/indexes/images_index_c90e93ea.json'),
       'utf8'
     ),
     fs.readFile(
-      path.join(ROOT, 'public/assets/aistudio/images_index_e7696499.json'),
+      path.join(ROOT, 'data/indexes/images_index_e7696499.json'),
       'utf8'
     ),
     fetchGitHubPublicImgHashes(),
