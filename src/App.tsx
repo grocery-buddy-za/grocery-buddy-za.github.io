@@ -2435,6 +2435,7 @@ export default function App() {
             product={openProduct}
             catalogue={catalogue}
             shopMeta={catalogueMeta?.shops[openProduct.store]}
+            allShopMetas={catalogueMeta?.shops}
             ownedCards={ownedCards}
             priceSnapshots={appState.priceSnapshots}
             isWatched={openProductWatched}

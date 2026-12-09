@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  buildStoreComparisonRows,
+  extractTopBrands,
+  isItemOnSpecial,
+  itemMatchesBrand,
+  TRAVEL_DELIVERY_PRESETS,
+} from './saShopper';
+import {ALL_LOYALTY_CARDS} from './matcher';
+import type {IndexedProduct, ShopKey, ShopMeta} from '../types/grocery';
+
+function makeProduct(overrides: Partial<IndexedProduct>): IndexedProduct {
+  const name = overrides.name || 'Clover Full Cream Milk 2L';
+  const price = overrides.price ?? 39.99;
+  return {
+    id: overrides.id || `${overrides.store || 'checkers'}-${name.toLowerCase().replace(/\s+/g, '-')}`,
+    name,
+    lowerName: name.toLowerCase(),
+    normalizedKey: name.toLowerCase(),
+    price,
+    cardPrice: overrides.cardPrice ?? price,
+    card: overrides.card ?? null,
+    store: overrides.store || 'checkers',
+    category: overrides.category || 'dairy',
+    aisleKey: overrides.aisleKey || 'milk',
+    aisle: overrides.aisle || 'Milk & Cream',
+    size: overrides.size ?? {base: 2000, vol: true},
+    combo: overrides.combo || {
+      isCombo: false,
+      packQty: 1,
+      unitPrice: price,
+      saving: 0,
+      bestChoice: 'single',
+      badgeText: '',
+      detailText: '',
+    },
+    multiBuy: overrides.multiBuy ?? null,
+    unitPrice: overrides.unitPrice ?? {
+      unitKind: 'volume',
+      unitMetric: '100ml',
+      totalQuantity: 20,
+      unitCost: price / 20,
+      cardUnitCost: (overrides.cardPrice ?? price) / 20,
+      display: `R${(price / 20).toFixed(2)}/100ml`,
+    },
+    unitDisplay: overrides.unitDisplay ?? `R${(price / 20).toFixed(2)}/100ml`,
+    eans: overrides.eans,
+    url: overrides.url || 'https://example.com',
+  };
+}
+
+test('isItemOnSpecial detects card promos, multi-buys, combos, savings, and was-prices', () => {
+  const plain = makeProduct({price: 39.99});
+  assert.equal(isItemOnSpecial(plain), false);
+
+  const cardDeal = makeProduct({price: 44.99, cardPrice: 34.99, card: 'xtra'});
+  assert.equal(isItemOnSpecial(cardDeal), true);
+
+  const multiBuyDeal = makeProduct({
+    price: 32,
+    multiBuy: {qty: 2, bundlePrice: 55, singlePrice: 32},
+  });
+  assert.equal(isItemOnSpecial(multiBuyDeal), true);
+
+  const wasNowDeal = makeProduct({
+    price: 69.99,
+    combo: {
+      isCombo: false,
+      packQty: 1,
+      unitPrice: 69.99,
+      saving: 0,
+      regularPrice: 89.99,
+      bestChoice: 'single',
+      badgeText: '',
+      detailText: '',
+    },
+  });
+  assert.equal(isItemOnSpecial(wasNowDeal), true);
+
+  const comboDeal = makeProduct({
+    price: 99,
+    combo: {
+      isCombo: true,
+      packQty: 2,
+      unitPrice: 49.5,
+      saving: 15,
+      bestChoice: 'combo',
+      badgeText: 'Combo deal',
+      detailText: 'Save R15',
+    },
+  });
+  assert.equal(isItemOnSpecial(comboDeal), true);
+});
+
+test('extractTopBrands returns only curated SA brands and filters accurately', () => {
+  const items = [
+    makeProduct({id: '1', name: 'Fresh Large Free Range Clover Full Cream Milk 2L'}),
+    makeProduct({id: '2', name: 'Clover Low Fat Milk 2L'}),
+    makeProduct({id: '3', name: 'Clover Tropika Orange 2L'}),
+    makeProduct({id: '4', name: 'Parmalat Full Cream Milk 2L'}),
+    makeProduct({id: '5', name: 'Parmalat Gouda Cheese 400g'}),
+    makeProduct({id: '6', name: 'Sunfoil Sunflower Oil 2L'}),
+    makeProduct({id: '7', name: 'Buy Any Fresh Large Value Bread'}),
+  ];
+
+  const brands = extractTopBrands(items, 10, 2);
+  assert.equal(brands[0].label, 'Clover');
+  assert.equal(brands[0].count, 3);
+  assert.equal(brands.some((b) => b.label === 'Fresh' || b.label === 'Large' || b.label === 'Buy'), false);
+
+  assert.equal(itemMatchesBrand(items[0], 'clover'), true);
+  assert.equal(itemMatchesBrand(items[3], 'clover'), false);
+  assert.equal(itemMatchesBrand(items[5], 'sunfoil'), true);
+  assert.equal(itemMatchesBrand(items[6], 'all'), true);
+});
+
+test('buildStoreComparisonRows ranks stores cheapest first, honours EAN matches, and calculates savings + staleness', () => {
+  const checkers = makeProduct({
+    id: 'chk-1',
+    store: 'checkers',
+    name: 'Clover Full Cream UHT Milk 1L',
+    size: {base: 1000, vol: true},
+    price: 24.99,
+    cardPrice: 19.99,
+    card: 'xtra',
+    eans: ['6001299001122'],
+  });
+  const woolies = makeProduct({
+    id: 'ww-1',
+    store: 'woolworths',
+    name: 'Clover Full Cream Long Life Milk 1L',
+    size: {base: 1000, vol: true},
+    price: 25.0,
+    eans: ['6001299001122'],
+  });
+  const pnp = makeProduct({
+    id: 'pnp-1',
+    store: 'pnp',
+    name: 'Clover Full Cream UHT Milk 1L',
+    size: {base: 1000, vol: true},
+    price: 22.99,
+  });
+
+  const metas: Partial<Record<ShopKey, ShopMeta>> = {
+    checkers: {validFrom: '2026-11-23', validUntil: '2026-12-06', itemCount: 100},
+    pnp: {validFrom: '2026-11-30', validUntil: '2026-12-06', itemCount: 100},
+    woolworths: {validFrom: '2026-12-08', validUntil: '2026-12-20', itemCount: 100},
+  };
+
+  const result = buildStoreComparisonRows(
+    woolies,
+    [checkers, woolies, pnp],
+    ALL_LOYALTY_CARDS,
+    metas,
+    '2026-12-08'
+  );
+
+  assert.equal(result.rows.length, 3);
+  assert.equal(result.rows[0].store, 'checkers');
+  assert.equal(result.rows[0].isCheapest, true);
+  assert.equal(result.rows[0].exactBarcodeMatch, true);
+  assert.equal(result.rows[0].effectivePrice, 19.99);
+  assert.equal(result.rows[0].isStale, true);
+
+  assert.equal(result.rows[1].store, 'pnp');
+  assert.equal(result.rows[1].diffRand, 3);
+  assert.equal(result.rows[1].isStale, true);
+
+  assert.equal(result.rows[2].store, 'woolworths');
+  assert.equal(result.rows[2].isCurrent, true);
+  assert.equal(result.rows[2].isStale, false);
+  assert.equal(result.maxSavingRand, 5.01);
+  assert.equal(result.maxSavingPct, 20);
+});
+
+test('TRAVEL_DELIVERY_PRESETS includes key SA delivery and travel options', () => {
+  const amounts = TRAVEL_DELIVERY_PRESETS.map((p) => p.amount);
+  assert.deepEqual(amounts, [0, 25, 35, 45, 60]);
+});

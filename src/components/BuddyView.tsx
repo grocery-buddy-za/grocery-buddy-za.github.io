@@ -51,11 +51,13 @@ import {
   searchSingleItemComparison,
 } from '../lib/matcher';
 import {buildCompressedListShareUrl} from '../lib/offlineDb';
+import {TRAVEL_DELIVERY_PRESETS} from '../lib/saShopper';
 import {parseShoppingList, type ListItem} from '../lib/voiceListParser';
 import {
   getSpeechRecognitionCtor,
   VoiceRecognitionController,
 } from '../lib/voiceRecognition';
+import {InfoTooltip} from './InfoTooltip';
 import type {
   AppView,
   CatalogueMeta,
@@ -200,29 +202,6 @@ const LOYALTY_CARDS: Array<{
       'bg-indigo-100/80 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-300',
   },
 ];
-
-const EXTRA_STOP_OPTIONS = [
-  {
-    amount: 200,
-    label: '1 store only',
-    hint: 'Avoid extra stops',
-  },
-  {
-    amount: 20,
-    label: 'Nearby shops',
-    hint: '~R20 petrol',
-  },
-  {
-    amount: 40,
-    label: 'Worth the drive',
-    hint: 'R40+ saving',
-  },
-  {
-    amount: 0,
-    label: 'Max savings',
-    hint: 'R0 travel penalty',
-  },
-] as const;
 
 const BUDGET_TIERS = [
   {amount: 500, tag: 'Tight', label: formatZarWhole(500)},
@@ -1898,26 +1877,61 @@ export function BuddyView({
                 {/* Clear split comparison explanation */}
                 <div className="space-y-2">
                   {needs.length > 1 && basketSplit.rawSavedVsBestSingle > 0 && (
-                    <p className="text-sm text-zinc-600 dark:text-zinc-300 tabular-nums">
-                      {basketSplit.recommendedIsSplit ? (
-                        <>
-                          You could save{' '}
-                          <strong className="font-semibold text-emerald-700 dark:text-emerald-400">
-                            {formatZar(basketSplit.savedVsBestSingle)}
-                          </strong>{' '}
-                          by splitting across {basketSplit.storeCountUsed} stores (
-                          {formatZar(basketSplit.splitTotal)} goods · with a{' '}
-                          {formatZarWhole(costPerExtraStore)} extra-stop
-                          allowance)
-                        </>
-                      ) : (
-                        <>
-                          Staying at {basketSplit.bestSingleLabel} beats
-                          splitting once you allow{' '}
-                          {formatZarWhole(costPerExtraStore)} for an extra stop.
-                        </>
-                      )}
-                    </p>
+                    <div className="space-y-2">
+                      <p className="text-sm text-zinc-600 dark:text-zinc-300 tabular-nums">
+                        {basketSplit.recommendedIsSplit ? (
+                          <>
+                            You could save{' '}
+                            <strong className="font-semibold text-emerald-700 dark:text-emerald-400">
+                              {formatZar(basketSplit.savedVsBestSingle)}
+                            </strong>{' '}
+                            by splitting across {basketSplit.storeCountUsed} stores (
+                            {formatZar(basketSplit.splitTotal)} goods · net{' '}
+                            <strong className="font-semibold text-emerald-700 dark:text-emerald-400">
+                              {formatZar(basketSplit.netSavingVsBestSingle)}
+                            </strong>{' '}
+                            after {formatZarWhole(costPerExtraStore)}/extra stop)
+                          </>
+                        ) : (
+                          <>
+                            Staying at {basketSplit.bestSingleLabel} beats
+                            splitting once you allow{' '}
+                            {formatZarWhole(costPerExtraStore)} for an extra stop
+                            (raw saving {formatZar(basketSplit.rawSavedVsBestSingle)}).
+                          </>
+                        )}
+                      </p>
+                      <div
+                        className="flex flex-wrap items-center gap-1.5"
+                        role="group"
+                        aria-label="Extra store travel or delivery fee presets"
+                      >
+                        <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mr-0.5">
+                          Extra stop fee:
+                        </span>
+                        {TRAVEL_DELIVERY_PRESETS.map((preset) => {
+                          const active = costPerExtraStore === preset.amount;
+                          return (
+                            <button
+                              key={preset.amount}
+                              type="button"
+                              aria-pressed={active}
+                              title={`${preset.label} (${preset.hint} per extra store)`}
+                              onClick={() =>
+                                onCostPerExtraStoreChange(preset.amount)
+                              }
+                              className={`min-h-[44px] rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
+                                active
+                                  ? 'bg-orange-600 text-white shadow-2xs'
+                                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+                              }`}
+                            >
+                              {preset.shortLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   )}
 
                   {lastSummary?.note && (
@@ -2266,39 +2280,48 @@ export function BuddyView({
                   >
                     Extra store stop preference
                   </label>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
                     Only recommend splitting across multiple stores when savings
-                    beat your petrol &amp; time allowance
+                    beat your travel or delivery fee per extra store
                   </p>
                 </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {EXTRA_STOP_OPTIONS.map((opt) => {
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {[
+                    ...TRAVEL_DELIVERY_PRESETS,
+                    {
+                      amount: 200,
+                      label: '1 store only',
+                      shortLabel: '1 store',
+                      hint: 'Avoid extra stops',
+                    },
+                  ].map((opt) => {
                     const active = costPerExtraStore === opt.amount;
                     return (
                       <button
                         key={opt.amount}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => onCostPerExtraStoreChange(opt.amount)}
                         className={`flex min-h-[48px] flex-col items-start justify-center rounded-xl px-3 py-2 text-left transition-colors ${
                           active
-                            ? 'bg-orange-100 dark:bg-orange-950/50 text-orange-900 dark:text-orange-200'
+                            ? 'bg-orange-100 dark:bg-orange-950/50 text-orange-900 dark:text-orange-200 ring-1 ring-orange-400/60 dark:ring-orange-700'
                             : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
                         }`}
                       >
                         <span className="text-xs font-semibold leading-tight">
                           {opt.label}
                         </span>
-                        <span className="text-[11px] opacity-80 tabular-nums">
+                        <span className="text-xs opacity-80 tabular-nums">
                           {opt.hint}
                         </span>
                       </button>
                     );
                   })}
                 </div>
-                <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                  <span>Or custom petrol allowance:</span>
-                  <div className="inline-flex h-8 items-center rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 focus-within:ring-2 focus-within:ring-orange-600">
-                    <span className="font-mono text-xs text-zinc-500 mr-0.5">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+                  <span>Or custom petrol / delivery fee:</span>
+                  <div className="inline-flex min-h-[44px] items-center rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 focus-within:ring-2 focus-within:ring-orange-600">
+                    <span className="font-mono text-xs text-zinc-500 mr-1">
                       R
                     </span>
                     <input
@@ -2317,7 +2340,7 @@ export function BuddyView({
                         )
                       }
                       aria-label="Custom extra store stop cost in Rand"
-                      className="w-12 bg-transparent font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none tabular-nums"
+                      className="w-16 bg-transparent font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none tabular-nums"
                     />
                   </div>
                 </div>
@@ -2365,7 +2388,7 @@ export function BuddyView({
                 {/* Exact Basket Optimiser Across Store Combinations */}
                 <div className="rounded-xl bg-orange-50/80 dark:bg-orange-950/25 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       <Split
                         className="h-4 w-4 text-orange-700 dark:text-orange-300"
                         aria-hidden="true"
@@ -2373,6 +2396,11 @@ export function BuddyView({
                       <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
                         {t(language, 'split_breakdown_title')}
                       </span>
+                      <InfoTooltip
+                        mode="guide"
+                        ariaLabel="How South African grocery prices and loyalty cards work"
+                        className="-my-2"
+                      />
                     </div>
                     <span className="font-mono text-base font-bold text-orange-800 dark:text-orange-300 tabular-nums">
                       {formatZar(basketSplit.splitTotal)}
@@ -2386,6 +2414,59 @@ export function BuddyView({
                         ? `1-stop at ${basketSplit.bestSingleLabel} wins: multi-store raw saving is only ${formatZar(basketSplit.rawSavedVsBestSingle)}, below your ${formatZarWhole(costPerExtraStore)} extra store stop cost.`
                         : `Best total across ${basketSplit.storeCountUsed} ${basketSplit.storeCountUsed === 1 ? 'store' : 'stores'}.`}
                   </p>
+
+                  {/* One-tap delivery & travel fee presets right next to basket split */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mr-0.5">
+                      Travel / delivery:
+                    </span>
+                    {TRAVEL_DELIVERY_PRESETS.map((preset) => {
+                      const active = costPerExtraStore === preset.amount;
+                      return (
+                        <button
+                          key={preset.amount}
+                          type="button"
+                          aria-pressed={active}
+                          title={`${preset.label} (${preset.hint} per extra store)`}
+                          onClick={() =>
+                            onCostPerExtraStoreChange(preset.amount)
+                          }
+                          className={`min-h-[44px] rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
+                            active
+                              ? 'bg-orange-600 text-white shadow-2xs'
+                              : 'bg-white/90 dark:bg-zinc-900/90 text-zinc-700 dark:text-zinc-200 hover:bg-white dark:hover:bg-zinc-800'
+                          }`}
+                        >
+                          {preset.shortLabel}
+                        </button>
+                      );
+                    })}
+                    <div className="inline-flex min-h-[44px] items-center rounded-xl bg-white/90 dark:bg-zinc-900/90 px-2.5 focus-within:ring-2 focus-within:ring-orange-600">
+                      <span className="font-mono text-xs text-zinc-500 mr-0.5">
+                        R
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={500}
+                        step={5}
+                        value={costPerExtraStore}
+                        onChange={(e) =>
+                          onCostPerExtraStoreChange(
+                            Math.max(
+                              0,
+                              Math.min(
+                                500,
+                                Math.round(Number(e.target.value) || 0)
+                              )
+                            )
+                          )
+                        }
+                        aria-label="Custom travel or delivery cost per extra store in Rand"
+                        className="w-12 bg-transparent font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none tabular-nums"
+                      />
+                    </div>
+                  </div>
 
                   {bestOneStopWithSubs && (
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

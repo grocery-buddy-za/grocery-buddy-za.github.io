@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ArrowRight,
   Bell,
   BellRing,
@@ -6,6 +7,7 @@ import {
   ChevronRight,
   Clock,
   ExternalLink,
+  ImageOff,
   Plus,
   Scale,
   ScanBarcode,
@@ -13,6 +15,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Store,
+  Tag,
   X,
 } from 'lucide-react';
 import {useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
@@ -28,18 +31,27 @@ import {
   formatZar,
   getJhbTodayIso,
   getShopFreshness,
+  getShopInfo,
+  getShopUpdateAge,
   getStoreLoyaltyProgram,
 } from '../lib/format';
 import {t} from '../lib/i18n';
 import {writeLastViewedCategory} from '../lib/tillSlipCache';
 import {
   prefetchProductImages,
+  setDataSaverImages,
   useDataSaverImages,
 } from '../lib/productImages';
+import {
+  extractTopBrands,
+  isItemOnSpecial,
+  itemMatchesBrand,
+} from '../lib/saShopper';
 import {
   isFlyerSlideActive,
   type StoreFlyerSlide,
 } from '../lib/storeFlyers';
+import {InfoTooltip} from './InfoTooltip';
 import {
   ALL_LOYALTY_CARDS,
   CATEGORY_AISLE_MAP,
@@ -479,7 +491,9 @@ interface SavedSpecialsFilters {
   selectedCategory: CategoryKey;
   selectedAisle: string;
   selectedShop: 'all' | ShopKey;
+  selectedBrand: string;
   sortBy: SortOption;
+  onSpecialOnly: boolean;
   combosOnly: boolean;
   hideEnded: boolean;
   visibleLimit: number;
@@ -491,7 +505,9 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
     selectedCategory: 'all',
     selectedAisle: 'all',
     selectedShop: 'all',
+    selectedBrand: 'all',
     sortBy: 'p-asc',
+    onSpecialOnly: false,
     combosOnly: false,
     hideEnded: false,
     visibleLimit: PAGE_SIZE,
@@ -529,7 +545,12 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
           ? parsed.selectedAisle
           : 'all',
       selectedShop: validShop ? parsed.selectedShop! : 'all',
+      selectedBrand:
+        typeof parsed.selectedBrand === 'string' && parsed.selectedBrand.trim()
+          ? parsed.selectedBrand
+          : 'all',
       sortBy: validSort ? parsed.sortBy! : 'p-asc',
+      onSpecialOnly: Boolean(parsed.onSpecialOnly),
       combosOnly: Boolean(parsed.combosOnly),
       hideEnded: Boolean(parsed.hideEnded),
       visibleLimit:
@@ -583,7 +604,11 @@ export function SpecialsView({
   const [selectedShop, setSelectedShop] = useState<'all' | ShopKey>(
     initialFilters.selectedShop
   );
+  const [selectedBrand, setSelectedBrand] = useState<string>(
+    initialFilters.selectedBrand
+  );
   const [sortBy, setSortBy] = useState<SortOption>(initialFilters.sortBy);
+  const [onSpecialOnly, setOnSpecialOnly] = useState(initialFilters.onSpecialOnly);
   const [combosOnly, setCombosOnly] = useState(initialFilters.combosOnly);
   const [hideEnded, setHideEnded] = useState(initialFilters.hideEnded);
   const [visibleLimit, setVisibleLimit] = useState(initialFilters.visibleLimit);
@@ -603,6 +628,8 @@ export function SpecialsView({
 
   const activeFilterCount =
     (sortBy !== 'p-asc' ? 1 : 0) +
+    (onSpecialOnly ? 1 : 0) +
+    (selectedBrand !== 'all' ? 1 : 0) +
     (combosOnly ? 1 : 0) +
     (hideEnded ? 1 : 0) +
     (!unitPricesEnabled ? 1 : 0);
@@ -616,7 +643,9 @@ export function SpecialsView({
           selectedCategory,
           selectedAisle,
           selectedShop,
+          selectedBrand,
           sortBy,
+          onSpecialOnly,
           combosOnly,
           hideEnded,
           visibleLimit,
@@ -630,7 +659,9 @@ export function SpecialsView({
     selectedCategory,
     selectedAisle,
     selectedShop,
+    selectedBrand,
     sortBy,
+    onSpecialOnly,
     combosOnly,
     hideEnded,
     visibleLimit,
@@ -888,7 +919,9 @@ export function SpecialsView({
     for (const item of catalogue) {
       if (item.category !== selectedCategory) continue;
       if (selectedShop !== 'all' && item.store !== selectedShop) continue;
+      if (onSpecialOnly && !isItemOnSpecial(item)) continue;
       if (combosOnly && !item.combo.isCombo) continue;
+      if (selectedBrand !== 'all' && !itemMatchesBrand(item, selectedBrand)) continue;
       if (hideEnded) {
         const until = item.validUntil || shopMetas?.[item.store]?.validUntil || '';
         if (until && until < todayIso) continue;
@@ -931,12 +964,14 @@ export function SpecialsView({
     catalogueMeta,
     selectedCategory,
     selectedShop,
+    selectedBrand,
+    onSpecialOnly,
     combosOnly,
     hideEnded,
     deferredSearchQuery,
   ]);
 
-  const {filteredProducts, fuzzyUsedQuery} = useMemo(() => {
+  const {productsBeforeBrand, fuzzyUsedQuery} = useMemo(() => {
     const q = deferredSearchQuery.trim().toLowerCase();
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
     const todayIso = hideEnded ? getJhbTodayIso() : '';
@@ -954,6 +989,7 @@ export function SpecialsView({
       ) {
         return false;
       }
+      if (onSpecialOnly && !isItemOnSpecial(item)) return false;
       if (combosOnly && !item.combo.isCombo) return false;
       if (hideEnded) {
         const until = item.validUntil || shopMetas?.[item.store]?.validUntil || '';
@@ -991,8 +1027,44 @@ export function SpecialsView({
         }
       }
     }
+    return {productsBeforeBrand: filtered, fuzzyUsedQuery: corrected};
+  }, [
+    catalogue,
+    catalogueMeta,
+    deferredSearchQuery,
+    selectedCategory,
+    selectedAisle,
+    selectedShop,
+    onSpecialOnly,
+    combosOnly,
+    hideEnded,
+  ]);
 
-    const sorted = [...filtered];
+  const showBrandChips =
+    deferredSearchQuery.trim().length > 0 ||
+    selectedCategory !== 'all' ||
+    selectedShop !== 'all' ||
+    onSpecialOnly ||
+    combosOnly ||
+    selectedBrand !== 'all';
+
+  const topBrands = useMemo(() => {
+    if (!showBrandChips || productsBeforeBrand.length === 0) return [];
+    const slice =
+      productsBeforeBrand.length > 4500
+        ? productsBeforeBrand.slice(0, 4500)
+        : productsBeforeBrand;
+    return extractTopBrands(slice, 10, 2);
+  }, [showBrandChips, productsBeforeBrand]);
+
+  const filteredProducts = useMemo(() => {
+    const base =
+      selectedBrand !== 'all'
+        ? productsBeforeBrand.filter((item) =>
+            itemMatchesBrand(item, selectedBrand)
+          )
+        : productsBeforeBrand;
+    const sorted = [...base];
     if (sortBy === 'p-asc') {
       sorted.sort(
         (a, b) =>
@@ -1028,19 +1100,40 @@ export function SpecialsView({
           getSingleUnitPrice(a, ownedCards) - getSingleUnitPrice(b, ownedCards)
       );
     }
-    return {filteredProducts: sorted, fuzzyUsedQuery: corrected};
-  }, [
-    catalogue,
-    catalogueMeta,
-    deferredSearchQuery,
-    selectedCategory,
-    selectedAisle,
-    selectedShop,
-    combosOnly,
-    hideEnded,
-    sortBy,
-    ownedCards,
-  ]);
+    return sorted;
+  }, [productsBeforeBrand, selectedBrand, sortBy, ownedCards]);
+
+  const staleShops = useMemo(() => {
+    if (!catalogueMeta?.shops) return [];
+    const out: Array<{
+      key: ShopKey;
+      label: string;
+      updatedLabel: string;
+      daysAgo: number;
+    }> = [];
+    for (const shop of SHOPS) {
+      const meta = catalogueMeta.shops[shop.key];
+      if (!meta || meta.itemCount <= 0) continue;
+      const age = getShopUpdateAge(meta);
+      if (age.isStale && age.daysAgo !== null) {
+        out.push({
+          key: shop.key,
+          label: shop.label,
+          updatedLabel: age.updatedLabel,
+          daysAgo: age.daysAgo,
+        });
+      }
+    }
+    return out;
+  }, [catalogueMeta]);
+
+  const selectedShopAge = useMemo(
+    () =>
+      selectedShop === 'all'
+        ? null
+        : getShopUpdateAge(catalogueMeta?.shops[selectedShop]),
+    [selectedShop, catalogueMeta]
+  );
 
   useEffect(() => {
     if (!filterDidMountRef.current) {
@@ -1053,6 +1146,8 @@ export function SpecialsView({
     selectedCategory,
     selectedAisle,
     selectedShop,
+    selectedBrand,
+    onSpecialOnly,
     combosOnly,
     hideEnded,
     sortBy,
@@ -1189,8 +1284,10 @@ export function SpecialsView({
             {t(language, 'all_stores')}
           </button>
           {SHOPS.map((shop) => {
-            const count = catalogueMeta?.shops[shop.key]?.itemCount;
-            const fresh = getShopFreshness(catalogueMeta?.shops[shop.key]);
+            const meta = catalogueMeta?.shops[shop.key];
+            const count = meta?.itemCount;
+            const fresh = getShopFreshness(meta);
+            const age = getShopUpdateAge(meta);
             return (
               <button
                 key={shop.key}
@@ -1211,7 +1308,7 @@ export function SpecialsView({
                     ({count.toLocaleString('en-ZA')})
                   </span>
                 )}
-                {fresh.ended && (
+                {fresh.ended ? (
                   <span
                     className={`rounded px-1.5 py-0.5 text-xs font-bold uppercase ${
                       selectedShop === shop.key
@@ -1221,6 +1318,20 @@ export function SpecialsView({
                   >
                     Ended
                   </span>
+                ) : (
+                  age.isStale &&
+                  age.daysAgo !== null && (
+                    <span
+                      title={`${shop.label} last updated ${age.updatedLabel} (${age.daysAgo} days ago)`}
+                      className={`rounded px-1.5 py-0.5 text-xs font-bold ${
+                        selectedShop === shop.key
+                          ? 'bg-white/20 text-white'
+                          : 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
+                      }`}
+                    >
+                      {age.daysAgo}d
+                    </span>
+                  )
                 )}
               </button>
             );
@@ -1240,6 +1351,99 @@ export function SpecialsView({
               <span className="text-xs opacity-80">(Soon)</span>
             </button>
           ))}
+        </div>
+
+        {/* Quick SA shopper toggles & dynamic brand chips */}
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+          <button
+            type="button"
+            onClick={() => setOnSpecialOnly((v) => !v)}
+            aria-pressed={onSpecialOnly}
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              onSpecialOnly
+                ? 'bg-emerald-700 text-white shadow-2xs'
+                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
+            }`}
+          >
+            <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>On special</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setDataSaverImages(!dataSaverImages)}
+            aria-pressed={dataSaverImages}
+            title="Hide product photos to save mobile data — tap Load photo on any item"
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              dataSaverImages
+                ? 'bg-sky-700 text-white shadow-2xs'
+                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
+            }`}
+          >
+            <ImageOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{dataSaverImages ? 'Data saver: On' : 'Data saver'}</span>
+          </button>
+
+          <InfoTooltip
+            mode="guide"
+            label="Price guide"
+            className="shrink-0 bg-zinc-100 dark:bg-zinc-800"
+          />
+
+          {(topBrands.length > 0 || selectedBrand !== 'all') && (
+            <>
+              <span
+                aria-hidden="true"
+                className="mx-0.5 h-5 w-px shrink-0 bg-zinc-200 dark:bg-zinc-700"
+              />
+              {selectedBrand !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedBrand('all')}
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl bg-zinc-200/90 dark:bg-zinc-700 px-3 text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:bg-zinc-300 dark:hover:bg-zinc-600 whitespace-nowrap"
+                >
+                  <span>All brands</span>
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+              {selectedBrand !== 'all' &&
+                !topBrands.some((b) => b.key === selectedBrand) && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBrand('all')}
+                    aria-pressed="true"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-3.5 text-xs font-semibold text-white dark:text-zinc-900 whitespace-nowrap capitalize"
+                  >
+                    <span>{selectedBrand.replace(/-/g, ' ')}</span>
+                  </button>
+                )}
+              {topBrands.map((brand) => {
+                const active = selectedBrand === brand.key;
+                return (
+                  <button
+                    key={brand.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      setSelectedBrand((prev) =>
+                        prev === brand.key ? 'all' : brand.key
+                      )
+                    }
+                    className={`inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                        : 'border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    <span>{brand.label}</span>
+                    <span className="font-mono text-xs opacity-70 tabular-nums">
+                      ({brand.count})
+                    </span>
+                  </button>
+                );
+              })}
+            </>
+          )}
         </div>
 
         {comingSoonNotice && (
@@ -1720,8 +1924,36 @@ export function SpecialsView({
             {filteredProducts.length.toLocaleString('en-ZA')}
           </span>
           <span aria-hidden="true">·</span>
-          <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-            Updated {catalogueMeta?.updated || 'recently'} · May differ in store
+          <span className="inline-flex flex-wrap items-center gap-1 text-xs text-zinc-600 dark:text-zinc-400">
+            {selectedShop !== 'all' && selectedShopAge?.shortLabel ? (
+              <span
+                className={
+                  selectedShopAge.isStale
+                    ? 'font-semibold text-amber-800 dark:text-amber-300'
+                    : ''
+                }
+              >
+                {selectedShopAge.shortLabel}
+                {selectedShopAge.isStale && selectedShopAge.daysAgo !== null
+                  ? ` (${selectedShopAge.daysAgo}d ago)`
+                  : ''}
+              </span>
+            ) : staleShops.length > 0 ? (
+              <span className="text-amber-800 dark:text-amber-300 font-medium">
+                Verify {staleShops.map((s) => s.label).join(', ')} (&gt;7d old)
+              </span>
+            ) : (
+              <span>
+                Updated {catalogueMeta?.updated ? formatShortDate(catalogueMeta.updated) : 'recently'}
+              </span>
+            )}
+            <span aria-hidden="true">·</span>
+            <span>Prices may differ by store/province</span>
+            <InfoTooltip
+              topic="province"
+              ariaLabel="Why prices may differ by store or province"
+              className="-my-2 -mx-1"
+            />
           </span>
         </div>
         {inferredAisleLabel && selectedCategory === 'all' && (
@@ -1733,12 +1965,35 @@ export function SpecialsView({
               setSelectedAisle('all');
               onSelectCategoryChunk?.(inferredAisle);
             }}
-            className="font-semibold text-orange-700 dark:text-orange-300 hover:underline"
+            className="min-h-[44px] inline-flex items-center font-semibold text-orange-700 dark:text-orange-300 hover:underline"
           >
             Jump to {inferredAisleLabel} aisle →
           </button>
         )}
       </div>
+
+      {selectedShop !== 'all' && selectedShopAge?.isStale && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-xl border border-amber-300/80 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-200"
+        >
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300"
+            aria-hidden="true"
+          />
+          <p className="min-w-0 leading-snug">
+            <strong className="font-semibold">
+              {getShopInfo(selectedShop).label}
+            </strong>{' '}
+            prices last updated{' '}
+            <strong className="font-semibold">
+              {selectedShopAge.updatedLabel}
+            </strong>{' '}
+            ({selectedShopAge.daysAgo} days ago) — older than 7 days, please verify
+            in store.
+          </p>
+        </div>
+      )}
 
       {selectedShop !== 'all' &&
         (selectedShop === 'dischem' ||
@@ -1748,7 +2003,7 @@ export function SpecialsView({
           const loyalty = getStoreLoyaltyProgram(selectedShop);
           return (
             <div
-              className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-[11px] leading-snug ${loyalty.surfaceClass} ${loyalty.borderClass} text-zinc-700 dark:text-zinc-200`}
+              className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs leading-snug ${loyalty.surfaceClass} ${loyalty.borderClass} text-zinc-700 dark:text-zinc-200`}
             >
               <ShieldCheck
                 className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${loyalty.textClass}`}
@@ -1781,7 +2036,7 @@ export function SpecialsView({
             <button
               type="button"
               onClick={onRetryLoad}
-              className="min-h-[32px] rounded-lg bg-white dark:bg-zinc-900 px-2.5 text-[11px] font-semibold text-zinc-800 dark:text-zinc-100"
+              className="min-h-[44px] rounded-xl bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100"
             >
               Retry
             </button>
@@ -1849,6 +2104,8 @@ export function SpecialsView({
                 setSelectedCategory('all');
                 setSelectedAisle('all');
                 setSelectedShop('all');
+                setSelectedBrand('all');
+                setOnSpecialOnly(false);
                 setCombosOnly(false);
                 setHideEnded(false);
               }}
@@ -1864,7 +2121,9 @@ export function SpecialsView({
             const qty = order[item.id] || 0;
             const inOrder = qty > 0;
             const watched = isProductWatched(item);
-            const fresh = getShopFreshness(catalogueMeta?.shops[item.store], item);
+            const shopMetaForItem = catalogueMeta?.shops[item.store];
+            const fresh = getShopFreshness(shopMetaForItem, item);
+            const updateAge = getShopUpdateAge(shopMetaForItem);
             const unitText = unitPricesEnabled
               ? formatEffectiveUnitPrice(item, ownedCards)
               : '';
@@ -1993,9 +2252,15 @@ export function SpecialsView({
                         </span>
                       )}
                       <span>{fresh.label}</span>
-                      {catalogueMeta?.updated && (
-                        <span className="text-zinc-500 dark:text-zinc-400">
-                          · Upd {formatShortDate(catalogueMeta.updated)}
+                      {updateAge.compactCardLabel && (
+                        <span
+                          className={
+                            updateAge.isStale
+                              ? 'font-semibold text-amber-800 dark:text-amber-300'
+                              : 'text-zinc-500 dark:text-zinc-400'
+                          }
+                        >
+                          · {updateAge.compactCardLabel}
                         </span>
                       )}
                     </p>

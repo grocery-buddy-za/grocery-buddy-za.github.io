@@ -1,0 +1,671 @@
+import {
+  getShopInfo,
+  getShopUpdateAge,
+  getStoreLoyaltyProgram,
+} from './format';
+import {
+  formatEffectiveUnitPrice,
+  getRelatedProducts,
+  getSingleUnitPrice,
+} from './matcher';
+import type {
+  IndexedProduct,
+  LoyaltyCardKey,
+  ShopKey,
+  ShopMeta,
+} from '../types/grocery';
+
+/**
+ * Curated South African grocery, household, pharmacy, baby & liquor brands.
+ * Keeps brand filter chips clean (never exposes generic words like "Fresh" or "Large").
+ */
+interface BrandDef {
+  key: string;
+  label: string;
+  patterns: RegExp[];
+}
+
+function escapeRe(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function makeBrand(label: string, aliases: string[] = []): BrandDef {
+  const key = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const all = [label, ...aliases];
+  const patterns = all.map(
+    (term) => new RegExp(`(?:^|[^a-z0-9])${escapeRe(term.toLowerCase())}(?:$|[^a-z0-9])`)
+  );
+  return {key, label, patterns};
+}
+
+export const SA_KNOWN_BRANDS: BrandDef[] = [
+  // Oils, pantry & maize/rice
+  makeBrand('Sunfoil'),
+  makeBrand('Excella'),
+  makeBrand('B-Well', ['b well']),
+  makeBrand('Tastic'),
+  makeBrand('Spekko'),
+  makeBrand('Aunt Caroline'),
+  makeBrand('Iwisa'),
+  makeBrand('White Star'),
+  makeBrand('Ace'),
+  makeBrand('Nyala'),
+  makeBrand('Sasko'),
+  makeBrand('Albany'),
+  makeBrand('Blue Ribbon'),
+  makeBrand('Snowflake'),
+  makeBrand('Golden Cloud'),
+  makeBrand('Koo'),
+  makeBrand('Rhodes'),
+  makeBrand('All Gold'),
+  makeBrand('Mrs Ball’s', ['mrs balls', "mrs ball's"]),
+  makeBrand('Wellington’s', ['wellingtons', "wellington's"]),
+  makeBrand('Nola'),
+  makeBrand('Crosse & Blackwell', ['crosse and blackwell']),
+  makeBrand('Hellmann’s', ['hellmanns', "hellmann's"]),
+  makeBrand('Steers'),
+  makeBrand('Nando’s', ['nandos', "nando's"]),
+  makeBrand('Jimmy’s', ['jimmys', "jimmy's"]),
+  makeBrand('Knorr'),
+  makeBrand('Knorrox'),
+  makeBrand('Robertsons'),
+  makeBrand('Rajah'),
+  makeBrand('Ina Paarman', ['ina paarman’s', "ina paarman's"]),
+  makeBrand('Royco'),
+  makeBrand('Fatti’s & Moni’s', ['fattis', "fatti's", 'fatti’s']),
+  makeBrand('Polana'),
+  makeBrand('Indomie'),
+  makeBrand('Maggi'),
+  makeBrand('Lucky Star'),
+  makeBrand('Glenryck'),
+  makeBrand('Bull Brand'),
+  makeBrand('Saldanha'),
+  makeBrand('Black Cat'),
+  makeBrand('Yum Yum'),
+  makeBrand('Selati'),
+  makeBrand('Huletts'),
+  makeBrand('Illovo'),
+  makeBrand('Marmite'),
+  makeBrand('Bovril'),
+  makeBrand('Nutella'),
+  // Dairy & spreads
+  makeBrand('Clover'),
+  makeBrand('Parmalat'),
+  makeBrand('Woodlands'),
+  makeBrand('First Choice'),
+  makeBrand('Fair Cape'),
+  makeBrand('Douglasdale'),
+  makeBrand('Dewfresh'),
+  makeBrand('Bonnita'),
+  makeBrand('Lancewood'),
+  makeBrand('Melrose'),
+  makeBrand('Danone'),
+  makeBrand('Nutriday'),
+  makeBrand('Activia'),
+  makeBrand('Yogi Sip'),
+  makeBrand('Crystal Valley'),
+  makeBrand('Rama'),
+  makeBrand('Stork'),
+  makeBrand('Flora'),
+  makeBrand('Lurpak'),
+  makeBrand('Kerrygold'),
+  makeBrand('President'),
+  // Meat & frozen
+  makeBrand('Eskort'),
+  makeBrand('Enterprise'),
+  makeBrand('Rainbow'),
+  makeBrand('County Fair'),
+  makeBrand('Farmer Brown'),
+  makeBrand('Goldi'),
+  makeBrand('Supreme'),
+  makeBrand('Sea Harvest'),
+  makeBrand('I&J', ['i & j']),
+  makeBrand('McCain'),
+  makeBrand('Fry’s', ["fry's", 'frys']),
+  makeBrand('Ola'),
+  makeBrand('Magnum'),
+  makeBrand('Dairymaid'),
+  makeBrand('Gatti'),
+  // Breakfast & hot drinks
+  makeBrand('Kellogg’s', ['kelloggs', "kellogg's"]),
+  makeBrand('Jungle'),
+  makeBrand('Bokomo'),
+  makeBrand('Weet-Bix', ['weetbix']),
+  makeBrand('ProNutro'),
+  makeBrand('Futurelife'),
+  makeBrand('Morvite'),
+  makeBrand('Taystee Wheat'),
+  makeBrand('Milo'),
+  makeBrand('Ricoffy'),
+  makeBrand('Nescafé', ['nescafe']),
+  makeBrand('Jacobs'),
+  makeBrand('Douwe Egberts'),
+  makeBrand('Frisco'),
+  makeBrand('Koffiehuis'),
+  makeBrand('L’OR', ["l'or"]),
+  makeBrand('Lavazza'),
+  makeBrand('Five Roses'),
+  makeBrand('Joko'),
+  makeBrand('Glen'),
+  makeBrand('Freshpak'),
+  makeBrand('Laager'),
+  makeBrand('Twinings'),
+  makeBrand('Cremora'),
+  makeBrand('Ellis Brown'),
+  // Drinks
+  makeBrand('Coca-Cola', ['coca cola', 'coke']),
+  makeBrand('Fanta'),
+  makeBrand('Sprite'),
+  makeBrand('Stoney'),
+  makeBrand('Sparletta'),
+  makeBrand('Schweppes'),
+  makeBrand('Pepsi'),
+  makeBrand('7Up', ['7 up']),
+  makeBrand('Twist'),
+  makeBrand('Jive'),
+  makeBrand('Liqui-Fruit', ['liqui fruit', 'liquifruit']),
+  makeBrand('Ceres'),
+  makeBrand('Rhodes'),
+  makeBrand('Tropika'),
+  makeBrand('Oros'),
+  makeBrand('Halls'),
+  makeBrand('Appletiser'),
+  makeBrand('Grapetiser'),
+  makeBrand('Red Bull'),
+  makeBrand('Monster'),
+  makeBrand('Score'),
+  makeBrand('Switch'),
+  makeBrand('Dragon'),
+  makeBrand('Energade'),
+  makeBrand('Powerade'),
+  makeBrand('Bonaqua'),
+  makeBrand('Valpré', ['valpre']),
+  makeBrand('Aquellé', ['aquelle']),
+  makeBrand('Lipton'),
+  makeBrand('Bos'),
+  // Snacks, biscuits & confectionery
+  makeBrand('Simba'),
+  makeBrand('Lay’s', ['lays', "lay's"]),
+  makeBrand('Doritos'),
+  makeBrand('NikNaks', ['nik naks']),
+  makeBrand('Fritos'),
+  makeBrand('Willards'),
+  makeBrand('Pringles'),
+  makeBrand('Bakers'),
+  makeBrand('Baumann’s', ['baumanns', "baumann's"]),
+  makeBrand('Oreo'),
+  makeBrand('Cadbury'),
+  makeBrand('Nestlé', ['nestle']),
+  makeBrand('Lindt'),
+  makeBrand('Beacon'),
+  makeBrand('Ferrero'),
+  makeBrand('KitKat', ['kit kat']),
+  makeBrand('Maynards'),
+  makeBrand('Manhattan'),
+  makeBrand('Stimorol'),
+  makeBrand('Dentyne'),
+  // Household & cleaning
+  makeBrand('Sunlight'),
+  makeBrand('Omo'),
+  makeBrand('Ariel'),
+  makeBrand('Surf'),
+  makeBrand('Skip'),
+  makeBrand('Maq'),
+  makeBrand('Sta-Soft', ['sta soft', 'stasoft']),
+  makeBrand('Comfort'),
+  makeBrand('Handy Andy'),
+  makeBrand('Domestos'),
+  makeBrand('Jik'),
+  makeBrand('Harpic'),
+  makeBrand('Mr Muscle'),
+  makeBrand('Vanish'),
+  makeBrand('Finish'),
+  makeBrand('Pine Gel'),
+  makeBrand('Air Wick', ['airwick']),
+  makeBrand('Glade'),
+  makeBrand('Doom'),
+  makeBrand('Mortein'),
+  makeBrand('Peaceful Sleep'),
+  makeBrand('Baby Soft', ['babysoft']),
+  makeBrand('Twinsaver'),
+  makeBrand('Kleenex'),
+  makeBrand('Cuddlers'),
+  // Personal care, baby & pharmacy
+  makeBrand('Dove'),
+  makeBrand('Nivea'),
+  makeBrand('Vaseline'),
+  makeBrand('Lux'),
+  makeBrand('Protex'),
+  makeBrand('Dettol'),
+  makeBrand('Lifebuoy'),
+  makeBrand('Palmolive'),
+  makeBrand('Shield'),
+  makeBrand('Rexona'),
+  makeBrand('Axe'),
+  makeBrand('Colgate'),
+  makeBrand('Aquafresh'),
+  makeBrand('Sensodyne'),
+  makeBrand('Oral-B', ['oral b']),
+  makeBrand('Listerine'),
+  makeBrand('Garnier'),
+  makeBrand('L’Oréal', ['loreal', "l'oreal", 'l oreal']),
+  makeBrand('Eucerin'),
+  makeBrand('Cetaphil'),
+  makeBrand('CeraVe'),
+  makeBrand('Bioderma'),
+  makeBrand('Neutrogena'),
+  makeBrand('Bio-Oil', ['bio oil']),
+  makeBrand('Ingram’s', ['ingrams', "ingram's"]),
+  makeBrand('Pond’s', ['ponds', "pond's"]),
+  makeBrand('Johnson’s', ['johnsons', "johnson's"]),
+  makeBrand('Pantene'),
+  makeBrand('Tresemmé', ['tresemme']),
+  makeBrand('Head & Shoulders'),
+  makeBrand('Dark & Lovely', ['dark and lovely']),
+  makeBrand('Gillette'),
+  makeBrand('Bic'),
+  makeBrand('Always'),
+  makeBrand('Lil-Lets', ['lil lets']),
+  makeBrand('Kotex'),
+  makeBrand('Huggies'),
+  makeBrand('Pampers'),
+  makeBrand('Purity'),
+  makeBrand('Cerelac'),
+  makeBrand('Nan'),
+  makeBrand('Panado'),
+  makeBrand('Grand-Pa', ['grandpa', 'grand pa']),
+  makeBrand('Disprin'),
+  makeBrand('Nurofen'),
+  makeBrand('Centrum'),
+  makeBrand('Bioplus'),
+  makeBrand('Berocca'),
+  makeBrand('Corenza'),
+  makeBrand('Med-Lemon', ['med lemon']),
+  makeBrand('Eno'),
+  makeBrand('Gaviscon'),
+  makeBrand('Rennie'),
+  makeBrand('Vicks'),
+  makeBrand('Elastoplast'),
+  // Pet
+  makeBrand('Bobtail'),
+  makeBrand('Husky'),
+  makeBrand('Montego'),
+  makeBrand('Pedigree'),
+  makeBrand('Whiskas'),
+  makeBrand('Pamper'),
+  makeBrand('Promeal'),
+  // Store private labels
+  makeBrand('Woolworths', ['ww']),
+  makeBrand('No Name'),
+  makeBrand('Ritebrand'),
+  makeBrand('Simple Truth'),
+  makeBrand('Forage & Feast'),
+  makeBrand('Housebrand'),
+  makeBrand('Clicks'),
+  makeBrand('Dis-Chem', ['dischem']),
+  // Liquor
+  makeBrand('Castle'),
+  makeBrand('Carling'),
+  makeBrand('Savanna'),
+  makeBrand('Hunter’s', ['hunters', "hunter's"]),
+  makeBrand('Heineken'),
+  makeBrand('Windhoek'),
+  makeBrand('Amstel'),
+  makeBrand('Corona'),
+  makeBrand('Brutal Fruit'),
+  makeBrand('Bernini'),
+  makeBrand('Klipdrift'),
+  makeBrand('Richelieu'),
+  makeBrand('KWV'),
+  makeBrand('Nederburg'),
+  makeBrand('Four Cousins'),
+  makeBrand('Robertson Winery'),
+  makeBrand('Smirnoff'),
+  makeBrand('Gordon’s', ['gordons', "gordon's"]),
+  makeBrand('Jameson'),
+  makeBrand('Johnnie Walker'),
+  makeBrand('Amarula'),
+];
+
+// Deduplicate brand definitions by key (keep first)
+const BRAND_MAP = new Map<string, BrandDef>();
+for (const def of SA_KNOWN_BRANDS) {
+  if (!BRAND_MAP.has(def.key)) {
+    BRAND_MAP.set(def.key, def);
+  }
+}
+const UNIQUE_BRANDS = Array.from(BRAND_MAP.values());
+
+/**
+ * Returns true if the product carries an active discount/promo signal:
+ * multi-buy bundle, combo deal, positive saving, card-only lower price,
+ * or explicit struck-through regular ("was") price above shelf price.
+ */
+export function isItemOnSpecial(item: IndexedProduct): boolean {
+  if (item.multiBuy) return true;
+  if (item.combo.isCombo) return true;
+  if (item.combo.saving > 0.01) return true;
+  if (item.card && item.cardPrice > 0 && item.cardPrice + 0.01 < item.price) {
+    return true;
+  }
+  if (
+    typeof item.combo.regularPrice === 'number' &&
+    item.combo.regularPrice > item.price + 0.01
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Checks whether an indexed product matches a known SA brand key.
+ */
+export function itemMatchesBrand(
+  item: IndexedProduct,
+  brandKey: string
+): boolean {
+  if (!brandKey || brandKey === 'all') return true;
+  const def = BRAND_MAP.get(brandKey);
+  if (!def) return false;
+  const text = item.lowerName;
+  return def.patterns.some((re) => re.test(text));
+}
+
+export interface BrandChipOption {
+  key: string;
+  label: string;
+  count: number;
+}
+
+/**
+ * Computes the most common recognised SA brands across a set of products.
+ * Scans up to `maxScan` items if the slice is huge to stay fast on budget phones.
+ */
+export function extractTopBrands(
+  items: IndexedProduct[],
+  maxBrands = 10,
+  minCount = 2
+): BrandChipOption[] {
+  if (items.length === 0) return [];
+  const counts = new Map<string, number>();
+
+  for (const item of items) {
+    const text = item.lowerName;
+    for (const def of UNIQUE_BRANDS) {
+      if (def.patterns.some((re) => re.test(text))) {
+        counts.set(def.key, (counts.get(def.key) || 0) + 1);
+      }
+    }
+  }
+
+  const effectiveMin = items.length <= 12 ? 1 : minCount;
+  const ranked: BrandChipOption[] = [];
+  for (const [key, count] of counts.entries()) {
+    if (count < effectiveMin) continue;
+    const def = BRAND_MAP.get(key);
+    if (!def) continue;
+    ranked.push({key, label: def.label, count});
+  }
+
+  ranked.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  return ranked.slice(0, maxBrands);
+}
+
+export interface StoreComparisonRow {
+  store: ShopKey;
+  storeLabel: string;
+  product: IndexedProduct;
+  normalPrice: number;
+  cardPrice: number;
+  effectivePrice: number;
+  hasCardDiscount: boolean;
+  loyaltyName: string;
+  unitDisplay: string;
+  isCurrent: boolean;
+  isCheapest: boolean;
+  exactBarcodeMatch: boolean;
+  diffRand: number;
+  diffPct: number;
+  isStale: boolean;
+  updatedShort: string;
+}
+
+export interface StoreComparisonResult {
+  rows: StoreComparisonRow[];
+  cheapestPrice: number;
+  cheapestStoreLabel: string;
+  dearestPrice: number;
+  dearestStoreLabel: string;
+  maxSavingRand: number;
+  maxSavingPct: number;
+}
+
+const STOP_WORDS = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'pack',
+  'assorted',
+  'each',
+  'per',
+  'buy',
+  'any',
+  'save',
+  'new',
+  'original',
+  'classic',
+  'value',
+  'combo',
+  'deal',
+  'special',
+  'select',
+  'selected',
+  'range',
+  'free',
+  'fresh',
+]);
+
+function significantTokens(name: string): string[] {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !STOP_WORDS.has(w) && !/^\d+(g|kg|ml|l|s|pk|x)?$/.test(w));
+}
+
+function sizeCloseEnough(a: IndexedProduct, b: IndexedProduct): boolean {
+  if (!a.size || !b.size) return true;
+  if (a.size.vol !== b.size.vol) return false;
+  const ratio = Math.max(a.size.base, b.size.base) / Math.max(1, Math.min(a.size.base, b.size.base));
+  return ratio <= 1.65;
+}
+
+/**
+ * Builds a side-by-side store comparison table for a product:
+ * includes the current item plus the closest match per rival store
+ * (exact EAN barcode match first, then high-overlap related products).
+ */
+export function buildStoreComparisonRows(
+  product: IndexedProduct,
+  catalogue: IndexedProduct[],
+  ownedCards: LoyaltyCardKey[],
+  shopMetas?: Partial<Record<ShopKey, ShopMeta>>,
+  todayOverride?: string
+): StoreComparisonResult {
+  const bestByStore = new Map<
+    ShopKey,
+    {item: IndexedProduct; exactBarcode: boolean; score: number}
+  >();
+  bestByStore.set(product.store, {
+    item: product,
+    exactBarcode: true,
+    score: 10_000,
+  });
+
+  // 1. Exact EAN / barcode matches across other stores
+  const baseEans = new Set((product.eans || []).map((e) => e.trim()).filter(Boolean));
+  if (baseEans.size > 0) {
+    for (const cand of catalogue) {
+      if (cand.store === product.store || cand.id === product.id) continue;
+      if (!cand.eans || cand.eans.length === 0) continue;
+      const hit = cand.eans.some((e) => baseEans.has(e.trim()));
+      if (!hit) continue;
+      const prev = bestByStore.get(cand.store);
+      const candPrice = getSingleUnitPrice(cand, ownedCards);
+      if (
+        !prev ||
+        !prev.exactBarcode ||
+        candPrice < getSingleUnitPrice(prev.item, ownedCards)
+      ) {
+        bestByStore.set(cand.store, {
+          item: cand,
+          exactBarcode: true,
+          score: 5_000,
+        });
+      }
+    }
+  }
+
+  // 2. Strong name/brand/size matches via getRelatedProducts
+  const baseTokens = new Set(significantTokens(product.name));
+  const related = getRelatedProducts(product, catalogue, 30);
+  for (const cand of related) {
+    if (cand.store === product.store) continue;
+    if (bestByStore.get(cand.store)?.exactBarcode) continue;
+    if (!sizeCloseEnough(product, cand)) continue;
+
+    const candTokens = significantTokens(cand.name);
+    let overlap = 0;
+    for (const tk of candTokens) {
+      if (baseTokens.has(tk)) overlap += 1;
+    }
+    const minNeeded = baseTokens.size >= 3 ? 2 : 1;
+    if (overlap < minNeeded) continue;
+
+    const sizeBonus =
+      product.size && cand.size && product.size.vol === cand.size.vol && product.size.base === cand.size.base
+        ? 3
+        : 0;
+    const aisleBonus = product.aisleKey === cand.aisleKey ? 1.5 : 0;
+    const jaccard =
+      overlap / Math.max(1, baseTokens.size + candTokens.length - overlap);
+    const score = overlap * 2 + jaccard * 4 + sizeBonus + aisleBonus;
+
+    const prev = bestByStore.get(cand.store);
+    if (!prev || score > prev.score) {
+      bestByStore.set(cand.store, {item: cand, exactBarcode: false, score});
+    }
+  }
+
+  const rawRows = Array.from(bestByStore.values()).map(({item, exactBarcode}) => {
+    const info = getShopInfo(item.store);
+    const loyalty = getStoreLoyaltyProgram(item.store);
+    const normalPrice = item.price;
+    const hasCardDiscount =
+      Boolean(item.card) && item.cardPrice > 0 && item.cardPrice + 0.01 < item.price;
+    const cardPrice = hasCardDiscount ? item.cardPrice : item.price;
+    const effectivePrice = getSingleUnitPrice(item, ownedCards);
+    const unitDisplay = formatEffectiveUnitPrice(item, ownedCards) || item.unitDisplay || '';
+    const age = getShopUpdateAge(shopMetas?.[item.store], todayOverride);
+
+    return {
+      store: item.store,
+      storeLabel: info.label,
+      product: item,
+      normalPrice,
+      cardPrice,
+      effectivePrice,
+      hasCardDiscount,
+      loyaltyName: loyalty.name,
+      unitDisplay,
+      isCurrent: item.id === product.id,
+      isCheapest: false,
+      exactBarcodeMatch: exactBarcode,
+      diffRand: 0,
+      diffPct: 0,
+      isStale: age.isStale,
+      updatedShort: age.compactCardLabel,
+    };
+  });
+
+  rawRows.sort(
+    (a, b) =>
+      a.effectivePrice - b.effectivePrice ||
+      a.normalPrice - b.normalPrice ||
+      a.storeLabel.localeCompare(b.storeLabel)
+  );
+
+  const cheapestPrice = rawRows[0]?.effectivePrice ?? 0;
+  const dearestRow = rawRows[rawRows.length - 1];
+  const dearestPrice = dearestRow?.effectivePrice ?? cheapestPrice;
+
+  for (const row of rawRows) {
+    const diff = Math.round((row.effectivePrice - cheapestPrice) * 100) / 100;
+    row.diffRand = diff > 0.005 ? diff : 0;
+    row.isCheapest = row.diffRand === 0;
+    row.diffPct =
+      row.diffRand > 0 && cheapestPrice > 0
+        ? Math.round((row.diffRand / cheapestPrice) * 100)
+        : 0;
+  }
+
+  const maxSavingRand =
+    rawRows.length >= 2
+      ? Math.max(0, Math.round((dearestPrice - cheapestPrice) * 100) / 100)
+      : 0;
+  const maxSavingPct =
+    maxSavingRand > 0 && dearestPrice > 0
+      ? Math.round((maxSavingRand / dearestPrice) * 100)
+      : 0;
+
+  return {
+    rows: rawRows,
+    cheapestPrice,
+    cheapestStoreLabel: rawRows[0]?.storeLabel || '',
+    dearestPrice,
+    dearestStoreLabel: dearestRow?.storeLabel || '',
+    maxSavingRand,
+    maxSavingPct,
+  };
+}
+
+export interface TravelDeliveryPreset {
+  amount: number;
+  label: string;
+  shortLabel: string;
+  hint: string;
+}
+
+export const TRAVEL_DELIVERY_PRESETS: TravelDeliveryPreset[] = [
+  {
+    amount: 0,
+    label: 'Same mall / walk',
+    shortLabel: 'Walk · R0',
+    hint: 'R0 extra',
+  },
+  {
+    amount: 25,
+    label: 'Nearby drive',
+    shortLabel: 'Drive · R25',
+    hint: 'R25 petrol',
+  },
+  {
+    amount: 35,
+    label: 'Sixty60 / Dash / ASAP',
+    shortLabel: 'App · R35',
+    hint: 'R35 fee',
+  },
+  {
+    amount: 45,
+    label: 'Standard delivery',
+    shortLabel: 'Delivery · R45',
+    hint: 'R45 fee',
+  },
+  {
+    amount: 60,
+    label: 'Taxi / Uber',
+    shortLabel: 'Taxi · R60',
+    hint: 'R60 trip',
+  },
+];

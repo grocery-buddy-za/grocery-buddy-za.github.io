@@ -6,6 +6,7 @@ import {
   formatZarWhole,
   getShopFreshness,
   getShopInfo,
+  getShopUpdateAge,
 } from './format';
 
 function jhbIsoOffsetDays(offsetDays: number): string {
@@ -103,3 +104,55 @@ test('getShopFreshness prefers valid per-item validUntil over shopMeta validUnti
   assert.equal(fallbackItem.ended, true);
   assert.equal(fallbackItem.validUntil, '2026-12-06');
 });
+
+test('getShopUpdateAge flags data older than 7 days as stale and treats 7 days as fresh', () => {
+  const missing = getShopUpdateAge(undefined, '2026-12-08');
+  assert.equal(missing.isStale, false);
+  assert.equal(missing.daysAgo, null);
+  assert.equal(missing.shortLabel, '');
+
+  const today = getShopUpdateAge(
+    {validFrom: '2026-12-08', validUntil: '2026-12-20', itemCount: 100},
+    '2026-12-08'
+  );
+  assert.equal(today.daysAgo, 0);
+  assert.equal(today.isStale, false);
+  assert.equal(today.shortLabel, 'Updated today');
+  assert.equal(today.compactCardLabel, 'Upd today');
+
+  const sevenDays = getShopUpdateAge(
+    {validFrom: '2026-12-01', validUntil: '2026-12-14', itemCount: 100},
+    '2026-12-08'
+  );
+  assert.equal(sevenDays.daysAgo, 7);
+  assert.equal(sevenDays.isStale, false);
+
+  const eightDays = getShopUpdateAge(
+    {validFrom: '2026-11-30', validUntil: '2026-12-06', itemCount: 100},
+    '2026-12-08'
+  );
+  assert.equal(eightDays.daysAgo, 8);
+  assert.equal(eightDays.isStale, true);
+  assert.match(eightDays.compactCardLabel, /\(8d ago\)$/);
+
+  const fifteenDays = getShopUpdateAge(
+    {validFrom: '2026-11-23', validUntil: '2026-12-06', itemCount: 100},
+    '2026-12-08'
+  );
+  assert.equal(fifteenDays.daysAgo, 15);
+  assert.equal(fifteenDays.isStale, true);
+
+  const overrideLastUpdated = getShopUpdateAge(
+    {
+      validFrom: '2026-11-23',
+      validUntil: '2026-12-20',
+      lastUpdated: '2026-12-07',
+      itemCount: 100,
+    },
+    '2026-12-08'
+  );
+  assert.equal(overrideLastUpdated.daysAgo, 1);
+  assert.equal(overrideLastUpdated.isStale, false);
+  assert.equal(overrideLastUpdated.shortLabel, 'Updated yesterday');
+});
+

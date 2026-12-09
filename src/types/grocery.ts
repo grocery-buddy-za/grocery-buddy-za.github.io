@@ -211,6 +211,7 @@ export interface ShopMeta {
   validFrom: string;
   validUntil: string;
   itemCount: number;
+  lastUpdated?: string;
 }
 
 export interface CatalogueMeta {

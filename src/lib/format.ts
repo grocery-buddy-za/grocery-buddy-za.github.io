@@ -114,6 +114,90 @@ export function getShopFreshness(
   };
 }
 
+export const STALE_PRICE_DAYS = 7;
+
+export interface ShopUpdateAge {
+  updatedDate: string;
+  updatedLabel: string;
+  daysAgo: number | null;
+  isStale: boolean;
+  shortLabel: string;
+  compactCardLabel: string;
+  ageText: string;
+}
+
+export function getShopUpdateAge(
+  meta?: ShopMeta,
+  todayOverride?: string
+): ShopUpdateAge {
+  const rawLast =
+    typeof meta?.lastUpdated === 'string' && ISO_DATE_RE.test(meta.lastUpdated.trim())
+      ? meta.lastUpdated.trim()
+      : '';
+  const rawFrom =
+    typeof meta?.validFrom === 'string' && ISO_DATE_RE.test(meta.validFrom.trim())
+      ? meta.validFrom.trim()
+      : '';
+  const updatedDate = rawLast || rawFrom;
+  if (!updatedDate) {
+    return {
+      updatedDate: '',
+      updatedLabel: '',
+      daysAgo: null,
+      isStale: false,
+      shortLabel: '',
+      compactCardLabel: '',
+      ageText: '',
+    };
+  }
+
+  const today =
+    todayOverride && ISO_DATE_RE.test(todayOverride)
+      ? todayOverride
+      : getJhbTodayIso();
+  const todayMs = Date.parse(`${today}T00:00:00Z`);
+  const updatedMs = Date.parse(`${updatedDate}T00:00:00Z`);
+  const daysAgo =
+    Number.isFinite(todayMs) && Number.isFinite(updatedMs)
+      ? Math.round((todayMs - updatedMs) / 86_400_000)
+      : null;
+  const isStale = daysAgo !== null && daysAgo > STALE_PRICE_DAYS;
+  const updatedLabel = formatShortDate(updatedDate);
+
+  let shortLabel = `Updated ${updatedLabel}`;
+  let compactCardLabel = `Upd ${updatedLabel}`;
+  let ageText = updatedLabel;
+
+  if (daysAgo === 0) {
+    shortLabel = 'Updated today';
+    compactCardLabel = 'Upd today';
+    ageText = 'today';
+  } else if (daysAgo === 1) {
+    shortLabel = 'Updated yesterday';
+    compactCardLabel = 'Upd yday';
+    ageText = 'yesterday';
+  } else if (daysAgo !== null && daysAgo > 1) {
+    ageText = `${daysAgo} days ago`;
+    if (isStale) {
+      compactCardLabel = `Upd ${updatedLabel} (${daysAgo}d ago)`;
+    }
+  } else if (daysAgo !== null && daysAgo < 0) {
+    shortLabel = `Starts ${updatedLabel}`;
+    compactCardLabel = `From ${updatedLabel}`;
+    ageText = `starts ${updatedLabel}`;
+  }
+
+  return {
+    updatedDate,
+    updatedLabel,
+    daysAgo,
+    isStale,
+    shortLabel,
+    compactCardLabel,
+    ageText,
+  };
+}
+
 export interface VitalityPartnerInfo {
   program: 'HealthyCare' | 'HealthyFood';
   headline: string;
