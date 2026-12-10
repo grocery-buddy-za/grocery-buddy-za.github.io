@@ -314,35 +314,14 @@ export function ProductSheet({
                       </span>
                     )
                   ))}
-                {!product.multiBuy && (hasCardDiscount || hasWasPrice) && (
-                  <InfoTooltip
-                    topic={hasCardDiscount ? 'loyalty' : 'wasNow'}
-                    ariaLabel={
-                      hasCardDiscount
-                        ? 'Explain loyalty card price vs shelf price'
-                        : 'Explain was and now special price'
-                    }
-                    className="-my-2 -mx-1"
-                  />
-                )}
                 {product.unitDisplay && (
-                  <span className="inline-flex items-center text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                    <span>{product.unitDisplay}</span>
-                    <InfoTooltip
-                      topic="unitPrice"
-                      ariaLabel="Explain unit price per 100g, 100ml or item"
-                      className="-my-2 -mr-2"
-                    />
+                  <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                    {product.unitDisplay}
                   </span>
                 )}
                 {isVatZeroRatedItem(product) && (
-                  <span className="inline-flex items-center text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                    <span>0% VAT essential</span>
-                    <InfoTooltip
-                      topic="vatZero"
-                      ariaLabel="Explain 0% VAT basic essentials"
-                      className="-my-2 -mx-1"
-                    />
+                  <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    0% VAT essential
                   </span>
                 )}
               </div>
@@ -364,37 +343,23 @@ export function ProductSheet({
                   const needsCard =
                     Boolean(product.card) && !ownedCards.includes(product.card!);
                   return (
-                    <div className="mt-1 flex flex-wrap items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                      <span>
-                        {needsCard ? `${loyalty.name} multi-buy: ` : 'Multi-buy: '}
-                        {product.multiBuy.qty} for {formatZar(bundleTotal)} (
-                        {formatZar(eachPrice)} each
-                        {bundleSaving > 0.01
-                          ? ` · Save ${formatZar(bundleSaving)}`
-                          : ''}
-                        )
-                      </span>
-                      <InfoTooltip
-                        topic={product.card ? 'loyalty' : 'wasNow'}
-                        ariaLabel="Explain multi-buy and card specials"
-                        className="-my-2 -mx-1"
-                      />
+                    <div className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                      {needsCard ? `${loyalty.name} multi-buy: ` : 'Multi-buy: '}
+                      {product.multiBuy.qty} for {formatZar(bundleTotal)} (
+                      {formatZar(eachPrice)} each
+                      {bundleSaving > 0.01
+                        ? ` · Save ${formatZar(bundleSaving)}`
+                        : ''}
+                      )
                     </div>
                   );
                 })()}
-              <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-zinc-600 dark:text-zinc-400">
-                <span>
-                  {effectiveValidUntil
-                    ? `Valid until ${formatShortDate(effectiveValidUntil)}`
-                    : fresh.label}{' '}
-                  · Prices may differ by store/province
-                </span>
-                <InfoTooltip
-                  topic="province"
-                  ariaLabel="Why prices may differ by store or province"
-                  className="-my-2 -mx-1"
-                />
-              </div>
+              <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+                {effectiveValidUntil
+                  ? `Valid until ${formatShortDate(effectiveValidUntil)}`
+                  : fresh.label}{' '}
+                · Prices may differ by store/province
+              </p>
             </div>
           </div>
 

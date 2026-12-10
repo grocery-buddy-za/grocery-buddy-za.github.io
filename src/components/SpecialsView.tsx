@@ -1875,12 +1875,14 @@ export function SpecialsView({
                   </>
                 );
               })()}
-            <span>Prices may differ by store/province</span>
-            <InfoTooltip
-              topic="province"
-              ariaLabel="Why prices may differ by store or province"
-              className="-my-2 -mx-1"
-            />
+            <span className="inline-flex items-center gap-0.5">
+              <span>Prices may differ by store/province</span>
+              <InfoTooltip
+                topic="province"
+                ariaLabel="Why prices may differ by store or province"
+                className="-my-2 -mx-1"
+              />
+            </span>
           </span>
         </div>
         {inferredAisleLabel && selectedCategory === 'all' && (
