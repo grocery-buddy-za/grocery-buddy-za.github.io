@@ -36,7 +36,9 @@ import {
 import type {GoogleUser} from './google';
 import type {PersistedAppState} from './offlineDb';
 import type {
+  AppView,
   FamilyListRecord,
+  FeedbackCategory,
   LoyaltyCardKey,
   SavedList,
   ShopMode,
@@ -683,17 +685,30 @@ export async function saveFamilyListToCloud(
         code,
         ownerUid: uid,
         ...mutableFields,
+        memberUids: [uid],
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } else {
-      const existingOwner = existing.data()?.ownerUid;
+      const existingData = existing.data() as Record<string, unknown> | undefined;
+      const existingOwner = existingData?.ownerUid;
       if (existingOwner === uid) {
         await updateDoc(ref, {
           ...mutableFields,
           updatedAt: serverTimestamp(),
         });
       } else {
+        const existingMembers = Array.isArray(existingData?.memberUids)
+          ? existingData.memberUids
+              .filter((v): v is string => typeof v === 'string' && v.length > 0)
+              .slice(0, 12)
+          : [];
+        if (!existingMembers.includes(uid)) {
+          await updateDoc(ref, {
+            memberUids: [...existingMembers.slice(0, 11), uid],
+            updatedAt: serverTimestamp(),
+          });
+        }
         const {name: _omitName, ...collabFields} = mutableFields;
         await updateDoc(ref, {
           ...collabFields,
@@ -812,7 +827,6 @@ export const TECH_WAITLIST_CATEGORY_KEYS: readonly TechWaitlistCategoryKey[] = [
 
 export const TECH_WAITLIST_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const TECH_WAITLIST_STORE_MAX_LEN = 80;
-export const TECH_WAITLIST_ADMIN_EMAIL = 'mathe.simphiwe.1990@gmail.com';
 
 export interface TechWaitlistEntry {
   uid: string;
@@ -822,13 +836,6 @@ export interface TechWaitlistEntry {
   suggestedStore?: string;
   createdAtMs: number;
   updatedAtMs: number;
-}
-
-export function isTechWaitlistAdmin(email?: string | null): boolean {
-  return (
-    typeof email === 'string' &&
-    email.trim().toLowerCase() === TECH_WAITLIST_ADMIN_EMAIL
-  );
 }
 
 function sanitizeWaitlistCategories(
@@ -977,4 +984,38 @@ export async function listTechWaitlistEntries(
   }
 }
 
-
+export async function saveFeedbackToCloud(
+  uid: string,
+  input: {
+    id?: string;
+    category: FeedbackCategory;
+    page: AppView;
+    summary: string;
+    details: string;
+    contact?: string;
+  }
+): Promise<string> {
+  const safeId =
+    input.id && /^[a-zA-Z0-9_-]{1,128}$/.test(input.id)
+      ? input.id
+      : `fb-${Date.now().toString(36)}`;
+  const cleanSummary = (input.summary.trim() || input.details.trim() || 'Feedback report').slice(0, 140);
+  const cleanDetails = input.details.trim().slice(0, 2000);
+  const cleanContact = (input.contact || '').trim().slice(0, 140);
+  const path = `feedback/${safeId}`;
+  try {
+    await setDoc(doc(db, 'feedback', safeId), {
+      id: safeId,
+      uid,
+      category: input.category,
+      page: input.page,
+      summary: cleanSummary,
+      details: cleanDetails,
+      ...(cleanContact ? {contact: cleanContact} : {}),
+      createdAt: serverTimestamp(),
+    });
+    return safeId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}

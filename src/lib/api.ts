@@ -1,4 +1,4 @@
-const RAW_API_BASE = (import.meta.env.VITE_API_BASE || '').trim();
+const RAW_API_BASE = (import.meta.env?.VITE_API_BASE || '').trim();
 const CANDIDATE_API_BASE = RAW_API_BASE.replace(/\/+$/, '');
 const NORMALIZED_API_BASE =
   /^https?:\/\//i.test(CANDIDATE_API_BASE) ||
@@ -93,3 +93,50 @@ export async function putApiJson<T>(
   });
   return parseApiResponse<T>(res);
 }
+
+let cachedAiToken: {token: string; expiresAt: number} | null = null;
+
+async function ensureAiToken(forceRefresh = false): Promise<string> {
+  const now = Date.now();
+  if (
+    !forceRefresh &&
+    cachedAiToken &&
+    cachedAiToken.expiresAt - 30_000 > now
+  ) {
+    return cachedAiToken.token;
+  }
+  const issued = await getApiJson<{token: string; expiresAt: number}>(
+    '/api/ai-token'
+  );
+  cachedAiToken = {
+    token: String(issued.token || ''),
+    expiresAt: Number(issued.expiresAt) || now + 5 * 60_000,
+  };
+  return cachedAiToken.token;
+}
+
+export async function postAiJson<T>(path: string, body: unknown): Promise<T> {
+  let token = await ensureAiToken(false);
+  let res = await fetch(apiUrl(path), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-AI-Token': token,
+    },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 401) {
+    cachedAiToken = null;
+    token = await ensureAiToken(true);
+    res = await fetch(apiUrl(path), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-AI-Token': token,
+      },
+      body: JSON.stringify(body),
+    });
+  }
+  return parseApiResponse<T>(res);
+}
+

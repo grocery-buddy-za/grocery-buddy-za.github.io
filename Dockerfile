@@ -3,7 +3,7 @@ FROM node:24-slim
 WORKDIR /app
 
 COPY package*.json ./
-RUN if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps --no-audit --no-fund; fi
+RUN npm ci --legacy-peer-deps
 
 COPY . .
 RUN npm run build

@@ -340,23 +340,31 @@ export function createImageFinderRouter(options: ImageFinderRouterOptions) {
     }
   }
 
-  async function requireAdmin(req: Request, res: Response, next: NextFunction) {
-    const authHeader = String(req.headers.authorization || '').trim();
+  async function verifyAdminBearerToken(authHeaderRaw: string): Promise<{ok: boolean; actor?: string}> {
+    const authHeader = String(authHeaderRaw || '').trim();
     if (!authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({error: 'Admin authorization required.'});
+      return {ok: false};
     }
     const token = authHeader.slice(7).trim();
     if (!token) {
-      return res.status(401).json({error: 'Admin authorization required.'});
+      return {ok: false};
     }
     const sess = sessions.get(token);
     if (sess && sess.expiresAt > Date.now()) {
-      return next();
+      return {ok: true, actor: sess.actor};
     }
     if (sess) sessions.delete(token);
 
     const fbEmail = await verifyFirebaseAdminToken(token);
     if (fbEmail) {
+      return {ok: true, actor: fbEmail};
+    }
+    return {ok: false};
+  }
+
+  async function requireAdmin(req: Request, res: Response, next: NextFunction) {
+    const verified = await verifyAdminBearerToken(String(req.headers.authorization || ''));
+    if (verified.ok) {
       return next();
     }
     return res.status(401).json({error: 'Invalid or expired admin session.'});
@@ -839,7 +847,7 @@ export function createImageFinderRouter(options: ImageFinderRouterOptions) {
       const response = await fetch(url, {
         signal: AbortSignal.timeout(7000),
         headers: {
-          'User-Agent': 'GroceryBuddyZA-ImageFinder/1.0 (contact: admin@grocerybuddy.co.za)',
+          'User-Agent': 'GroceryBuddyZA-ImageFinder/1.0 (contact: simphiwe@grocerybuddyza.co.za)',
           Accept: 'application/json',
         },
       });
@@ -1179,5 +1187,5 @@ export function createImageFinderRouter(options: ImageFinderRouterOptions) {
     res.send(JSON.stringify(payload, null, 2));
   });
 
-  return router;
+  return Object.assign(router, {verifyAdminBearerToken});
 }

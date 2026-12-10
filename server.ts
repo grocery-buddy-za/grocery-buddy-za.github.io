@@ -23,7 +23,8 @@ import {
   shouldRunCompactFallbackQuery,
 } from './src/lib/imageCache';
 import {sanitizeGeneratedCaptions} from './src/lib/contentPost';
-import {createHash} from 'crypto';
+import {createHash, randomBytes} from 'crypto';
+import {createSignedAiToken, verifySignedAiToken} from './src/lib/aiToken';
 import {
   buildCompactRefinePlan,
   createTtlCache,
@@ -2113,7 +2114,7 @@ async function startServer() {
       typeof rawOrigin === 'string'
         ? rawOrigin.trim().replace(/\/+$/, '')
         : '';
-    const isAdminRoute = req.path.startsWith('/admin/');
+    const isAdminRoute = req.path.startsWith('/admin/') || req.path === '/content-captions';
     const originAllowed =
       Boolean(origin) &&
       (allowedOrigins.includes(origin) ||
@@ -2125,7 +2126,9 @@ async function startServer() {
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      isAdminRoute ? 'Content-Type,Authorization' : 'Content-Type'
+      isAdminRoute
+        ? 'Content-Type,Authorization,X-AI-Token'
+        : 'Content-Type,X-AI-Token'
     );
     if (req.method === 'OPTIONS') {
       return res.sendStatus(204);
@@ -2165,6 +2168,23 @@ async function startServer() {
     for (const [k, v] of hits) if (v.reset < now) hits.delete(k);
   }, 60_000).unref();
 
+  const imageFinderRouter = createImageFinderRouter({
+    rootDir: __dirname,
+    createGeminiClient,
+    modelNames: MODEL_NAMES,
+  });
+
+  const AI_TOKEN_SECRET =
+    (process.env.AI_TOKEN_SECRET || '').trim() || randomBytes(32).toString('hex');
+
+  const getAiClientKey = (req: express.Request): string => {
+    const originHeader =
+      typeof req.headers.origin === 'string' && req.headers.origin.trim()
+        ? req.headers.origin.trim().replace(/\/+$/, '')
+        : `${req.protocol}://${req.get('host') || 'localhost'}`;
+    return `${req.ip || 'unknown'}|${originHeader.toLowerCase()}`;
+  };
+
   const requireMealPlanOrigin: express.RequestHandler = (req, res, next) => {
     const rawOrigin = req.headers.origin;
     const origin =
@@ -2184,6 +2204,33 @@ async function startServer() {
     }
     return next();
   };
+
+  const requireAiSessionToken: express.RequestHandler = (req, res, next) => {
+    const rawToken = String(req.headers['x-ai-token'] || '').trim();
+    if (!verifySignedAiToken(AI_TOKEN_SECRET, rawToken, getAiClientKey(req))) {
+      return res.status(401).json({
+        error: 'Session token missing or expired. Please try again.',
+      });
+    }
+    return next();
+  };
+
+  app.get(
+    '/api/ai-token',
+    requireMealPlanOrigin,
+    rateLimit(30, 60_000, {bucket: 'ai-token'}),
+    (req, res) => {
+      const issued = createSignedAiToken(AI_TOKEN_SECRET, getAiClientKey(req));
+      return res.json(issued);
+    }
+  );
+
+  app.get('/api/admin/status', rateLimit(30, 60_000), async (req, res) => {
+    const verified = await imageFinderRouter.verifyAdminBearerToken(
+      String(req.headers.authorization || '')
+    );
+    return res.json({isAdmin: Boolean(verified.ok)});
+  });
 
   app.use(
     ['/api/meal-plan', '/api/meal-plan/refine', '/api/content-captions'],
@@ -2213,7 +2260,7 @@ async function startServer() {
   app.use('/api/image-proxy', rateLimit(360, 60_000));
   app.use('/api/store-catalogues', rateLimit(30, 60_000));
   app.use('/api/nearby-stores', rateLimit(30, 60_000));
-  app.use(['/api/catalogue/download', '/api/logos/download'], rateLimit(15, 60_000));
+  app.use('/api/catalogue/download', rateLimit(15, 60_000));
 
   app.get('/api/health', (_req, res) => {
     res.json({ok: true});
@@ -2529,7 +2576,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/meal-plan', async (req, res) => {
+  app.post('/api/meal-plan', requireAiSessionToken, async (req, res) => {
     const ai = createGeminiClient();
     if (!ai) {
       return res.status(500).json({
@@ -2630,7 +2677,7 @@ Rules:
     }
   });
 
-  app.post('/api/meal-plan/refine', async (req, res) => {
+  app.post('/api/meal-plan/refine', requireAiSessionToken, async (req, res) => {
     const ai = createGeminiClient();
     if (!ai) {
       return res.status(500).json({
@@ -2707,6 +2754,14 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
   });
 
   app.post('/api/content-captions', async (req, res) => {
+    const verifiedAdmin = await imageFinderRouter.verifyAdminBearerToken(
+      String(req.headers.authorization || '')
+    );
+    if (!verifiedAdmin.ok) {
+      return res.status(401).json({
+        error: 'Admin authorization required to generate social captions.',
+      });
+    }
     const ai = createGeminiClient();
     if (!ai) {
       return res.status(500).json({
@@ -2889,40 +2944,11 @@ Strict rules:
     }
   });
 
-  app.get('/api/logos/download', async (_req, res) => {
-    const prodPath = path.resolve(
-      __dirname,
-      'dist',
-      'grocery-buddy-za-logos.zip'
-    );
-    const publicPath = path.resolve(
-      __dirname,
-      'public',
-      'grocery-buddy-za-logos.zip'
-    );
-    try {
-      await fs.access(publicPath);
-      return res.download(publicPath, 'grocery-buddy-za-logos.zip');
-    } catch {
-      try {
-        await fs.access(prodPath);
-        return res.download(prodPath, 'grocery-buddy-za-logos.zip');
-      } catch {
-        return res
-          .status(404)
-          .json({error: 'grocery-buddy-za-logos.zip not found.'});
-      }
-    }
+  app.get('/api/logos/download', (_req, res) => {
+    return res.status(410).json({error: 'Logo archive retired.'});
   });
 
-  app.use(
-    '/api/admin/image-finder',
-    createImageFinderRouter({
-      rootDir: __dirname,
-      createGeminiClient,
-      modelNames: MODEL_NAMES,
-    })
-  );
+  app.use('/api/admin/image-finder', imageFinderRouter);
 
   app.use('/api', (_req, res) => {
     res.status(404).json({error: 'API route not found.'});

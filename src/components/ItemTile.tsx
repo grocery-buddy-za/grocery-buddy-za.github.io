@@ -2,10 +2,8 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import {matchItemTile, type TileDefinition} from '../data/tileLibrary';
 import {useInView} from '../hooks/useIntersectionObserver';
 import {
-  getPreferredImageSrc,
-  getProxyImageUrl,
+  buildRepoFallbackUrl,
   hasImageFailed,
-  isHostedProductImageUrl,
   markHotlinkFailed,
   resolveProductImageSrc,
   useDataSaverImages,
@@ -27,11 +25,6 @@ interface ItemTileProps {
   className?: string;
 }
 
-interface ImageCandidate {
-  url: string;
-  allowProxy: boolean;
-}
-
 const SIZE_MAP = {
   xs: 'h-9 w-9 rounded-lg p-1',
   sm: 'h-11 w-11 rounded-xl p-1.5',
@@ -40,6 +33,18 @@ const SIZE_MAP = {
   xl: 'h-20 w-20 rounded-2xl p-2.5',
   card: 'w-full h-36 sm:h-40 lg:h-44 rounded-xl p-2',
 } as const;
+
+const IMAGE_DIMENSIONS: Record<
+  NonNullable<ItemTileProps['size']>,
+  {width: number; height: number}
+> = {
+  xs: {width: 36, height: 36},
+  sm: {width: 44, height: 44},
+  md: {width: 56, height: 56},
+  lg: {width: 64, height: 64},
+  xl: {width: 80, height: 80},
+  card: {width: 176, height: 176},
+};
 
 export function ItemTile({
   name,
@@ -73,22 +78,19 @@ export function ItemTile({
       resolveProductImageSrc(image, store)
   );
 
-  const explicitCandidates = useMemo<ImageCandidate[]>(() => {
-    const list: ImageCandidate[] = [];
+  const explicitCandidates = useMemo<string[]>(() => {
+    const list: string[] = [];
     const seen = new Set<string>();
-    const add = (raw: string | undefined, allowProxy: boolean) => {
+    const add = (raw: string | undefined) => {
       const resolved = resolveProductImageSrc(raw, store);
       if (!resolved) return;
       if (seen.has(resolved) || hasImageFailed(resolved)) return;
       seen.add(resolved);
-      list.push({
-        url: resolved,
-        allowProxy: allowProxy && !isHostedProductImageUrl(resolved),
-      });
+      list.push(resolved);
     };
-    add(imageWeb, false);
-    add(imageUrl, true);
-    add(image, true);
+    add(imageWeb);
+    add(imageUrl);
+    add(image);
     return list;
   }, [imageWeb, imageUrl, image, store]);
 
@@ -97,7 +99,7 @@ export function ItemTile({
   const [explicitExhausted, setExplicitExhausted] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
-  const [srcMode, setSrcMode] = useState<'auto' | 'direct' | 'proxy'>('auto');
+  const [tier, setTier] = useState<1 | 2>(1);
 
   const usingExplicit =
     hasExplicitFields &&
@@ -115,16 +117,13 @@ export function ItemTile({
     priority
   );
 
-  const activeCandidate = useMemo<ImageCandidate | null>(() => {
+  const activeCandidateUrl = useMemo<string | null>(() => {
     if (usingExplicit) {
       return explicitCandidates[explicitIndex] ?? null;
     }
     const normalized = resolveProductImageSrc(resolvedImageUrl, store);
     if (!normalized || hasImageFailed(normalized)) return null;
-    return {
-      url: normalized,
-      allowProxy: !isHostedProductImageUrl(normalized),
-    };
+    return normalized;
   }, [
     usingExplicit,
     explicitCandidates,
@@ -133,36 +132,33 @@ export function ItemTile({
     store,
   ]);
 
-  const preferred = useMemo(() => {
-    if (!activeCandidate) return null;
-    return getPreferredImageSrc(
-      activeCandidate.url,
-      !activeCandidate.allowProxy
-    );
-  }, [activeCandidate]);
+  const tier2RepoUrl = useMemo(() => {
+    if (!activeCandidateUrl || !store) return null;
+    const candidate = buildRepoFallbackUrl(store, activeCandidateUrl);
+    if (!candidate || candidate === activeCandidateUrl || hasImageFailed(candidate)) {
+      return null;
+    }
+    return candidate;
+  }, [activeCandidateUrl, store]);
 
   const activeImageSrc = useMemo(() => {
-    if (!activeCandidate || !preferred) return null;
-    if (!activeCandidate.allowProxy) {
-      return activeCandidate.url;
-    }
-    if (srcMode === 'proxy') return getProxyImageUrl(activeCandidate.url);
-    if (srcMode === 'direct') return activeCandidate.url;
-    return preferred.src;
-  }, [activeCandidate, preferred, srcMode]);
+    if (!activeCandidateUrl) return null;
+    if (tier === 2 && tier2RepoUrl) return tier2RepoUrl;
+    return activeCandidateUrl;
+  }, [activeCandidateUrl, tier, tier2RepoUrl]);
 
   useEffect(() => {
     setExplicitIndex(0);
     setExplicitExhausted(false);
     setImgFailed(false);
-    setSrcMode('auto');
+    setTier(1);
     setImgLoaded(false);
   }, [imageWeb, imageUrl, image, store]);
 
   useEffect(() => {
     if (!usingExplicit) {
       setImgFailed(false);
-      setSrcMode('auto');
+      setTier(1);
       setImgLoaded(false);
     }
   }, [resolvedImageUrl, usingExplicit]);
@@ -191,32 +187,20 @@ export function ItemTile({
     !imgFailed &&
     !tileOverride;
   const isCard = size === 'card';
+  const dims = IMAGE_DIMENSIONS[size];
 
   const handleImageError = () => {
-    if (
-      activeCandidate &&
-      activeCandidate.allowProxy &&
-      srcMode === 'auto' &&
-      preferred
-    ) {
-      if (preferred.isProxied) {
-        setSrcMode('direct');
-        setImgLoaded(false);
-        return;
-      }
-      const proxyUrl = getProxyImageUrl(activeCandidate.url);
-      if (proxyUrl) {
-        setSrcMode('proxy');
-        setImgLoaded(false);
-        return;
-      }
-    }
     if (activeImageSrc) {
       markHotlinkFailed(activeImageSrc, undefined);
     }
-    if (activeCandidate) {
+    if (tier === 1 && tier2RepoUrl) {
+      setTier(2);
+      setImgLoaded(false);
+      return;
+    }
+    if (activeCandidateUrl) {
       markHotlinkFailed(
-        activeCandidate.url,
+        activeCandidateUrl,
         usingExplicit ? undefined : cacheKey
       );
     }
@@ -226,7 +210,7 @@ export function ItemTile({
       } else {
         setExplicitExhausted(true);
       }
-      setSrcMode('auto');
+      setTier(1);
       setImgLoaded(false);
       return;
     }
@@ -275,6 +259,8 @@ export function ItemTile({
           ref={imgRef}
           src={activeImageSrc}
           alt={name}
+          width={dims.width}
+          height={dims.height}
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={priority ? 'high' : 'auto'}

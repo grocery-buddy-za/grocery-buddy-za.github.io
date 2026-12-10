@@ -11,7 +11,8 @@
     "split-catalogue": "tsx scripts/split-catalogue.mjs",
     "warm-images": "node scripts/warm-product-images.mjs",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "tsx --test src/lib/*.test.ts"
   },
   "overrides": {
     "rollup": "4.69.0"

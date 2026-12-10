@@ -207,6 +207,113 @@ export function hasCompetingPrivateBrand(
   return false;
 }
 
+const GENERIC_UNBRANDED_TOKENS = new Set([
+  'fresh','organic','free','range','selected','choice','value','everyday','classic','assorted',
+  'mini','large','medium','small','jumbo','baby','extra','super','regular','plain','sweet',
+  'hot','mild','spicy','smoked','salted','unsalted','roasted','grilled','cooked','raw','lean',
+  'fatty','boneless','skinless','sliced','diced','minced','shredded','grated','whole','half',
+  'quarter','split','loose','prepack','prepacked','pack','pk','rolls','roll','buns','bun',
+  'hamburger','hotdog','hot','dog','bread','maize','brown','white','seeded','rye','wholewheat',
+  'sourdough','ciabatta','baguette','croissant','croissants','loaf','loaves','muffin','muffins',
+  'scone','scones','doughnut','doughnuts','donut','donuts','vetkoek','rusk','rusks','cake',
+  'cakes','cupcake','cupcakes','tart','tarts','pie','pies','quiche','pastry','wraps','pita',
+  'naan','rotis','roti','french','garlic','herb','herbs','mince','steak','steaks','chop',
+  'chops','boerewors','wors','fillet','fillets','thigh','thighs','drumstick','drumsticks',
+  'wing','wings','breast','breasts','chicken','beef','pork','lamb','mutton','veal','venison',
+  'ostrich','turkey','duck','fish','hake','salmon','trout','snoek','calamari','prawns','bacon',
+  'ham','polony','vienna','viennas','sausage','sausages','russians','russian','biltong',
+  'droewors','patty','patties','burger','burgers','meatballs','sosaties','kebabs','ribs',
+  'belly','shoulder','brisket','roast','chuck','rump','sirloin','porterhouse','tbone','texan',
+  'grillers','griller','braai','stewing','stew','goulash','carrot','carrots','potato','potatoes',
+  'onion','onions','tomato','tomatoes','banana','bananas','apple','apples','orange','oranges',
+  'pear','pears','grape','grapes','avocado','avocados','pumpkin','butternut','cabbage',
+  'lettuce','spinach','broccoli','cauliflower','cucumber','mushroom','mushrooms','pepper',
+  'peppers','sweetcorn','corn','pineapple','watermelon','melon','strawberry','strawberries',
+  'blueberry','blueberries','lemon','lemons','lime','limes','peach','peaches','plum','plums',
+  'mango','mangoes','naartjie','naartjies','fruit','veg','vegetables','vegetable','egg','eggs',
+  'cheese','cheddar','gouda','mozzarella','feta','butter','cream','milk','yoghurt','yogurt',
+  'platter','salad','deli','bakery','liver','spread','south','african','baked','beans','tomato',
+  'sauce','marrow','brine'
+]);
+
+const GENERIC_CONNECTOR_TOKENS = new Set([
+  'and', 'or', 'of', 'with', 'in', 'on', 'for', 'to', 'per', 'the', 'no', 'a',
+]);
+
+/**
+ * Returns true for unbranded fresh produce, bakery rolls/bread, butchery cuts,
+ * or deli items whose name contains no packaged brand token so they never borrow
+ * a competing supermarket's product photo.
+ */
+export function isGenericUnbrandedItemName(raw: string): boolean {
+  const cleaned = cleanHotlinkSearchTerm(raw, false, true).toLowerCase();
+  if (!cleaned) return false;
+  const tokens = cleaned
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .filter(
+      (t) =>
+        !/^(?:\d+x)?\d+(?:[.,]\d+)?(?:g|kg|ml|l|ℓ|pk|s|m)?$/.test(t) &&
+        !GENERIC_CONNECTOR_TOKENS.has(t)
+    );
+  if (tokens.length === 0) return true;
+  return tokens.every((t) => GENERIC_UNBRANDED_TOKENS.has(t));
+}
+
+const COMPETING_STORE_URL_HINTS: ReadonlyArray<{
+  owners: readonly ShopKey[];
+  pattern: RegExp;
+}> = [
+  {
+    owners: ['woolworths'],
+    pattern: /woolworthsstatic\.co\.za|woolworths\.co\.za|\/img\/woolies\/|\/product_images\/woolworths\//i,
+  },
+  {
+    owners: ['pnp'],
+    pattern: /cdn-prd-02\.pnp\.co\.za|pnp\.co\.za|\/img\/pnp\/|\/product_images\/pnp\//i,
+  },
+  {
+    owners: ['checkers'],
+    pattern: /www\.checkers\.co\.za|\/img\/checkers\/|\/product_images\/checkers\//i,
+  },
+  {
+    owners: ['shoprite'],
+    pattern: /www\.shoprite\.co\.za|\/img\/shoprite\/|\/product_images\/shoprite\//i,
+  },
+  {
+    owners: ['checkers', 'shoprite'],
+    pattern: /catalog\.sixty60\.co\.za|cdn\.sixty60\.co\.za/i,
+  },
+  {
+    owners: ['makro'],
+    pattern: /makro\.co\.za|\/img\/makro\/|\/product_images\/makro\//i,
+  },
+  {
+    owners: ['dischem'],
+    pattern: /dischem\.co\.za|\/img\/dischem\/|\/product_images\/dischem\//i,
+  },
+  {
+    owners: ['clicks'],
+    pattern: /clicks\.co\.za|\/img\/clicks\/|\/product_images\/clicks\//i,
+  },
+];
+
+export function hasCompetingStoreUrlHost(
+  url?: string | null,
+  targetStore?: ShopKey
+): boolean {
+  if (!url || !targetStore) return false;
+  const normalized = url.trim();
+  if (!normalized) return false;
+  for (const hint of COMPETING_STORE_URL_HINTS) {
+    if (!hint.owners.includes(targetStore) && hint.pattern.test(normalized)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function collapseSlashVariants(raw: string): string {
   return raw.replace(
     /\s+\/\s+[^0-9]+?(?=\s+\d|\s+(?:bar|soap|milk|cheese|juice|bread|eggs?|rice|tea|coffee|drink|oil|wors|chicken|beef|pork|toilet|rolls?|pack)\b|$)/gi,
@@ -333,6 +440,9 @@ export function isStrictHotlinkMatch(
         (store === 'makro' && candidateStore === 'game'))
   );
   if (hasCompetingPrivateBrand(candidateName, store) && !sameStore) {
+    return false;
+  }
+  if (isGenericUnbrandedItemName(queryName) && !sameStore) {
     return false;
   }
 

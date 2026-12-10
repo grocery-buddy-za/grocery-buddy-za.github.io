@@ -5,7 +5,6 @@ import {
   CircleUserRound,
   FileText,
   Info,
-  Laptop,
   ListChecks,
   ShoppingCart,
   Tag,
@@ -44,6 +43,7 @@ const FamilySyncModal = lazy(() =>
     default: m.FamilySyncModal,
   }))
 );
+import type {FeedbackPrefill} from './components/FeedbackSection';
 const FeedbackSection = lazy(() =>
   import('./components/FeedbackSection').then((m) => ({
     default: m.FeedbackSection,
@@ -103,7 +103,7 @@ import {
 } from './lib/authHelpers';
 import {isContentAdminPath} from './lib/contentPost';
 import {isImageFinderAdminPath} from './lib/imageFinder';
-import {formatZar} from './lib/format';
+import {formatZar, getShopInfo} from './lib/format';
 import {type GoogleUser, readStoredUser, storeUser} from './lib/google';
 import {
   preloadProductImagesManifest,
@@ -367,6 +367,8 @@ export default function App() {
     return null;
   });
   const [feedbackExpanded, setFeedbackExpanded] = useState(false);
+  const [feedbackPrefill, setFeedbackPrefill] =
+    useState<FeedbackPrefill | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [priceCheckScannerOpen, setPriceCheckScannerOpen] = useState(false);
@@ -1699,11 +1701,6 @@ export default function App() {
     {key: 'pantry', label: t(language, 'nav_pantry')},
     {key: 'specials', label: t(language, 'nav_specials')},
     {key: 'order', label: `${t(language, 'nav_order')} (${orderCount})`},
-    {
-      key: 'tech',
-      label: 'SaveTechCache',
-      ariaLabel: 'SaveTechCache ZA — Coming soon',
-    },
   ];
 
   if (isImageFinderRoute) {
@@ -2315,7 +2312,10 @@ export default function App() {
             <div className="pt-2">
               <button
                 type="button"
-                onClick={() => setFeedbackExpanded(true)}
+                onClick={() => {
+                  setFeedbackPrefill(null);
+                  setFeedbackExpanded(true);
+                }}
                 className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl bg-orange-50/90 dark:bg-orange-950/35 px-3.5 py-3 text-left hover:bg-orange-100/80 dark:hover:bg-orange-950/55 transition-colors"
               >
                 <span className="flex min-w-0 items-center gap-3">
@@ -2448,12 +2448,6 @@ export default function App() {
           {key: 'pantry' as const, label: t(language, 'nav_pantry_short'), icon: ChefHat},
           {key: 'specials' as const, label: t(language, 'nav_specials_short'), icon: Tag},
           {key: 'order' as const, label: t(language, 'nav_order_short'), icon: ShoppingCart},
-          {
-            key: 'tech' as const,
-            label: 'Tech',
-            ariaLabel: 'SaveTechCache ZA coming soon',
-            icon: Laptop,
-          },
         ].map((item) => {
           const Icon = item.icon;
           const active = view === item.key;
@@ -2464,11 +2458,7 @@ export default function App() {
               type="button"
               onClick={() => handleNavigate(item.key)}
               aria-label={
-                'ariaLabel' in item && item.ariaLabel
-                  ? item.ariaLabel
-                  : badgeCount > 0
-                    ? `${item.label} (${badgeCount})`
-                    : item.label
+                badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label
               }
               className={`my-1 flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] sm:text-xs font-semibold transition-colors ${
                 active
@@ -2521,6 +2511,39 @@ export default function App() {
               )
             }
             onSelectProduct={handleOpenProduct}
+            onReportIssue={(prod) => {
+              const st = (window.history.state as AppHistoryState | null) ?? null;
+              if (st?.productId) {
+                window.history.replaceState(
+                  {view: viewRef.current} satisfies AppHistoryState,
+                  '',
+                  window.location.href
+                );
+              }
+              setOpenProductId(null);
+              const shopLabel = getShopInfo(prod.store).label;
+              const priceLabel = formatZar(getSingleUnitPrice(prod, ownedCards));
+              const effectiveValid =
+                prod.validUntil ||
+                catalogueMeta?.shops[prod.store]?.validUntil ||
+                '';
+              setFeedbackPrefill({
+                key: Date.now(),
+                category: 'tile_issue',
+                page: view,
+                summary: `${shopLabel}: ${prod.name} (${priceLabel})`,
+                details: [
+                  `Store: ${shopLabel}`,
+                  `Product: ${prod.name}`,
+                  `Displayed price: ${priceLabel}`,
+                  effectiveValid ? `Listed valid until: ${effectiveValid}` : null,
+                  'What needs fixing? (wrong price / wrong photo / expired special)',
+                ]
+                  .filter(Boolean)
+                  .join('\n'),
+              });
+              setFeedbackExpanded(true);
+            }}
           />
         </Suspense>
       )}
@@ -2561,7 +2584,10 @@ export default function App() {
             activeTab={legalTab || 'about'}
             onTabChange={(next) => handleOpenLegal(next)}
             onClose={handleCloseLegal}
-            onOpenFeedback={() => setFeedbackExpanded(true)}
+            onOpenFeedback={() => {
+              setFeedbackPrefill(null);
+              setFeedbackExpanded(true);
+            }}
             catalogueCount={catalogue.length}
             lastUpdated={catalogueMeta?.updated}
             shopsMeta={catalogueMeta?.shops}
@@ -2615,7 +2641,10 @@ export default function App() {
             onToggleLargeText={() => setLargeText((v) => !v)}
             dataSaverImages={dataSaverImages}
             onToggleDataSaverImages={() => setDataSaverImages(!dataSaverImages)}
-            onOpenReportBug={() => setFeedbackExpanded(true)}
+            onOpenReportBug={() => {
+              setFeedbackPrefill(null);
+              setFeedbackExpanded(true);
+            }}
             onOpenFamilySync={handleOpenFamilySync}
             onOpenWelcome={() => setWelcomeOpen(true)}
             onOpenLegal={handleOpenLegal}
@@ -2671,9 +2700,17 @@ export default function App() {
             language={language}
             userEmail={user?.email}
             isExpanded={feedbackExpanded}
-            onToggleExpand={setFeedbackExpanded}
-            onCloseModal={() => setFeedbackExpanded(false)}
+            prefill={feedbackPrefill}
+            onToggleExpand={(open) => {
+              if (!open) setFeedbackPrefill(null);
+              setFeedbackExpanded(open);
+            }}
+            onCloseModal={() => {
+              setFeedbackPrefill(null);
+              setFeedbackExpanded(false);
+            }}
             onOpenLegal={(tab) => {
+              setFeedbackPrefill(null);
               setFeedbackExpanded(false);
               handleOpenLegal(tab);
             }}

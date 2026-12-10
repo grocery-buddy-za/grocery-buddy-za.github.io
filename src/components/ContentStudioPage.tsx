@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {postApiJson} from '../lib/api';
+import {auth} from '../lib/firebase';
 import {
   buildThreeStoreSpecialsFromCatalogue,
   CANVAS_DIMENSIONS,
@@ -200,6 +201,14 @@ export function ContentStudioPage({
     setCaptionError(null);
     setCopiedPlatform(null);
     try {
+      const idToken = await auth.currentUser?.getIdToken().catch(() => '');
+      if (!idToken) {
+        setCaptionError(
+          'Sign in with an authorised admin account to generate social captions.'
+        );
+        setGenerating(false);
+        return;
+      }
       const raw = await postApiJson<GeneratedCaptionsResponse>(
         '/api/content-captions',
         {
@@ -211,7 +220,8 @@ export function ContentStudioPage({
             price: s.price,
             isCheapest: s.isCheapest,
           })),
-        }
+        },
+        {Authorization: `Bearer ${idToken}`}
       );
       setCaptions(sanitizeGeneratedCaptions(raw));
       setCaptionsForId(selectedItem.id);

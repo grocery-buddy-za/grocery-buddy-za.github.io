@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   cleanHotlinkSearchTerm,
+  hasCompetingStoreUrlHost,
+  isGenericUnbrandedItemName,
   isStrictHotlinkMatch,
   makeBrandCacheKey,
 } from './imageMatching';
@@ -79,6 +81,37 @@ test('rejects competing private-label images across stores while allowing same-s
       'No Name 1 Ply Single Toilet Tissue',
       'checkers',
       'pnp'
+    ),
+    false
+  );
+});
+
+test('blocks generic unbranded bakery/fresh/butchery items across stores and detects competing store CDN hosts', () => {
+  assert.equal(isGenericUnbrandedItemName('Brown Hamburger Roll'), true);
+  assert.equal(isGenericUnbrandedItemName('White Hamburger Rolls 6-Pack'), true);
+  assert.equal(isGenericUnbrandedItemName('Baked Beans in Tomato Sauce 400g'), true);
+  assert.equal(isGenericUnbrandedItemName('Sasko Premium Sliced Brown Bread 700g'), false);
+
+  assert.equal(
+    isStrictHotlinkMatch(
+      'Brown Hamburger Roll',
+      'White Hamburger Rolls 6 pk',
+      'shoprite',
+      'woolworths'
+    ),
+    false
+  );
+  assert.equal(
+    hasCompetingStoreUrlHost(
+      'https://assets.woolworthsstatic.co.za/White-Hamburger-Rolls.jpg',
+      'shoprite'
+    ),
+    true
+  );
+  assert.equal(
+    hasCompetingStoreUrlHost(
+      'https://assets.woolworthsstatic.co.za/White-Hamburger-Rolls.jpg',
+      'woolworths'
     ),
     false
   );

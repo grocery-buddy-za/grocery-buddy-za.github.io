@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildRepoFallbackUrl,
   extractImageFilename,
   imgUrl,
   isHostedProductImageUrl,
@@ -18,6 +19,8 @@ test('SHOP_FOLDERS maps lowercase shop names to hosted repo folders', () => {
     shoprite: 'shoprite',
     woolworths: 'woolies',
     woolies: 'woolies',
+    dischem: 'dischem',
+    clicks: 'clicks',
   });
 });
 
@@ -55,9 +58,15 @@ test('imgUrl builds encoded GitHub Pages URLs and strips full paths to filename'
     imgUrl('woolies', '/img/woolies/091bd284bca12702.jpg'),
     `${PRODUCT_IMAGES_BASE_URL}woolies/091bd284bca12702.jpg`
   );
-  // Unmapped shops and empty/invalid filenames return ''
-  assert.equal(imgUrl('dischem', 'abc.webp'), '');
-  assert.equal(imgUrl('clicks', 'abc.webp'), '');
+  assert.equal(
+    imgUrl('dischem', 'abc.webp'),
+    `${PRODUCT_IMAGES_BASE_URL}dischem/abc.webp`
+  );
+  assert.equal(
+    imgUrl('clicks', 'abc.webp'),
+    `${PRODUCT_IMAGES_BASE_URL}clicks/abc.webp`
+  );
+  assert.equal(imgUrl('unknownshop', 'abc.webp'), '');
   assert.equal(imgUrl('checkers', ''), '');
   assert.equal(imgUrl('checkers', '/img/checkers/..'), '');
 });
@@ -107,9 +116,28 @@ test('resolveProductImageSrc rewrites local/repo paths via imgUrl and drops unma
     resolveProductImageSrc('/img/shoprite/006aa25d4b55c627.webp'),
     `${PRODUCT_IMAGES_BASE_URL}shoprite/006aa25d4b55c627.webp`
   );
+  assert.equal(
+    resolveProductImageSrc('/img/dischem/091bd284bca12702.jpg', 'dischem'),
+    `${PRODUCT_IMAGES_BASE_URL}dischem/091bd284bca12702.jpg`
+  );
   // Unmapped local shop path returns null even if a different shop context is passed
   assert.equal(
-    resolveProductImageSrc('/img/dischem/091bd284bca12702.jpg', 'checkers'),
+    resolveProductImageSrc('/img/unknown/091bd284bca12702.jpg', 'checkers'),
+    null
+  );
+  // Tier-2 repo fallback derives hosted URL from failed retailer CDN URL
+  assert.equal(
+    buildRepoFallbackUrl(
+      'checkers',
+      'https://promofomo.co.za/product_images/checkers/10151456PK1.webp'
+    ),
+    `${PRODUCT_IMAGES_BASE_URL}checkers/10151456PK1.webp`
+  );
+  assert.equal(
+    buildRepoFallbackUrl(
+      'checkers',
+      `${PRODUCT_IMAGES_BASE_URL}checkers/10151456PK1.webp`
+    ),
     null
   );
   // External third-party CDN URLs are preserved

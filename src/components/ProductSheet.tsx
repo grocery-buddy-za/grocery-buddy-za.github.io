@@ -5,6 +5,7 @@ import {
   BellRing,
   Check,
   ExternalLink,
+  Flag,
   Image as ImageIcon,
   PackagePlus,
   Plus,
@@ -67,6 +68,7 @@ interface ProductSheetProps {
   onToggleWatch: (product: IndexedProduct) => void;
   onAddToPantry: (product: IndexedProduct) => void;
   onSelectProduct: (id: string) => void;
+  onReportIssue?: (product: IndexedProduct) => void;
 }
 
 export function ProductSheet({
@@ -84,6 +86,7 @@ export function ProductSheet({
   onToggleWatch,
   onAddToPantry,
   onSelectProduct,
+  onReportIssue,
 }: ProductSheetProps) {
   const sheetScrollRef = useRef<HTMLDivElement | null>(null);
   const expectedNextIdRef = useRef<string | null>(null);
@@ -623,6 +626,19 @@ export function ProductSheet({
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           </div>
+
+          {onReportIssue && (
+            <div className="mt-2.5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => onReportIssue(product)}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200 transition-colors duration-150"
+              >
+                <Flag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Report wrong price / photo</span>
+              </button>
+            </div>
+          )}
 
           {/* Side-by-side store comparison table */}
           {comparison && comparison.rows.length >= 2 && (

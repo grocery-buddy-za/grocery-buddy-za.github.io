@@ -93,6 +93,13 @@ export default defineConfig(() => {
               form_factor: 'wide',
               label: 'Grocery Buddy ZA multi-store specials and smart basket comparison',
             },
+            {
+              src: '/screenshot-mobile.png',
+              sizes: '390x844',
+              type: 'image/png',
+              form_factor: 'narrow',
+              label: 'Grocery Buddy ZA mobile specials comparison',
+            },
           ],
         },
         workbox: {
@@ -103,6 +110,7 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           globIgnores: [
             '**/og-preview.png',
+            '**/screenshot-mobile.png',
             '**/icon-512.png',
             '**/icon-maskable-512.png',
             'assets/aistudio/**',

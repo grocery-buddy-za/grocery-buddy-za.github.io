@@ -51,15 +51,13 @@ service cloud.firestore {
     function isValidCardsList(cards) {
       return cards is list
         && cards.size() <= 7
-        && cards.hasOnly(['xtra', 'smart_shopper', 'wrewards', 'mcard', 'better_rewards', 'clubcard', 'vitality'])
-        && (cards.size() == 0 || (cards[0] is string && cards[0] in ['xtra', 'smart_shopper', 'wrewards', 'mcard', 'better_rewards', 'clubcard', 'vitality']));
+        && cards.hasOnly(['xtra', 'smart_shopper', 'wrewards', 'mcard', 'better_rewards', 'clubcard', 'vitality']);
     }
 
     function isValidWaitlistCategories(categories) {
       return categories is list
         && categories.size() <= 6
-        && categories.hasOnly(['appliances', 'phones', 'laptops', 'pc', 'tv_audio', 'gaming'])
-        && (categories.size() == 0 || (categories[0] is string && categories[0] in ['appliances', 'phones', 'laptops', 'pc', 'tv_audio', 'gaming']));
+        && categories.hasOnly(['appliances', 'phones', 'laptops', 'pc', 'tv_audio', 'gaming']);
     }
 
     function isValidStringArray(arr, maxLen, maxItemLen) {
@@ -221,6 +219,7 @@ service cloud.firestore {
           'needs',
           'order',
           'customItems',
+          'memberUids',
           'createdAt',
           'updatedAt'
         ])
@@ -240,8 +239,40 @@ service cloud.firestore {
         && data.order is map
         && data.order.size() <= 120
         && isValidMapArray(data.customItems, 80)
+        && (!('memberUids' in data) || isValidStringArray(data.memberUids, 12, 128))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidFeedbackReport(data, feedbackId) {
+      return data.keys().hasAll([
+          'id',
+          'uid',
+          'category',
+          'page',
+          'summary',
+          'details',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'uid',
+          'category',
+          'page',
+          'summary',
+          'details',
+          'contact',
+          'createdAt'
+        ])
+        && data.id == feedbackId
+        && isValidId(data.id)
+        && data.uid == request.auth.uid
+        && data.category is string && data.category in ['bug', 'missing_item', 'tile_issue', 'meal_plan', 'suggestion']
+        && data.page is string && data.page in ['buddy', 'pantry', 'specials', 'order', 'tech', 'signin']
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 140
+        && data.details is string && data.details.size() <= 2000
+        && (!('contact' in data) || (data.contact is string && data.contact.size() <= 140))
+        && data.createdAt is timestamp;
     }
 
     function isValidTechWaitlistEntry(data, userId) {
@@ -379,6 +410,7 @@ service cloud.firestore {
         && isSignedIn()
         && isValidFamilyList(incoming(), code)
         && incoming().ownerUid == request.auth.uid
+        && (!('memberUids' in incoming()) || (incoming().memberUids.size() <= 1 && (incoming().memberUids.size() == 0 || incoming().memberUids[0] == request.auth.uid)))
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidFamilyCode(code)
@@ -396,16 +428,21 @@ service cloud.firestore {
             'needs',
             'order',
             'customItems',
+            'memberUids',
             'updatedAt'
           ])) ||
-          incoming().diff(existing()).affectedKeys().hasOnly([
+          ((!('memberUids' in existing()) || request.auth.uid in existing().memberUids) && incoming().diff(existing()).affectedKeys().hasOnly([
             'budget',
             'mode',
             'needs',
             'order',
             'customItems',
             'updatedAt'
-          ])
+          ])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly([
+            'memberUids',
+            'updatedAt'
+          ]) && 'memberUids' in incoming() && request.auth.uid in incoming().memberUids && (!('memberUids' in existing()) || incoming().memberUids.hasAll(existing().memberUids)))
         );
       allow delete: if isValidFamilyCode(code) && isSignedIn() && existing().ownerUid == request.auth.uid;
     }
@@ -433,6 +470,18 @@ service cloud.firestore {
           'updatedAt'
         ]);
       allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // 5. User Feedback & Wrong-Price/Photo Reports
+    match /feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && (isAdmin() || (resource == null || isOwner(existing().uid)));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(feedbackId)
+        && isSignedIn()
+        && isValidFeedbackReport(incoming(), feedbackId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(feedbackId) && (isAdmin() || isOwner(existing().uid));
     }
   }
 }

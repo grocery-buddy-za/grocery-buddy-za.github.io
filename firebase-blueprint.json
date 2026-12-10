@@ -246,6 +246,10 @@
           "type": "array",
           "description": "Manual non-catalogue items."
         },
+        "memberUids": {
+          "type": "array",
+          "description": "Firebase Auth UIDs of household collaborators allowed to sync this family list."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -322,6 +326,65 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "FeedbackReport": {
+      "title": "FeedbackReport",
+      "description": "User-submitted bug, wrong price/photo, or feature feedback report.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Report identifier matching document ID.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who submitted the report.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "category": {
+          "type": "string",
+          "description": "Report category.",
+          "enum": ["bug", "missing_item", "tile_issue", "meal_plan", "suggestion"]
+        },
+        "page": {
+          "type": "string",
+          "description": "App section where the report was raised.",
+          "enum": ["buddy", "pantry", "specials", "order", "tech", "signin"]
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short summary of the report or product affected.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "details": {
+          "type": "string",
+          "description": "Full details of the wrong price, wrong photo, or bug.",
+          "maxLength": 2000
+        },
+        "contact": {
+          "type": "string",
+          "description": "Optional reply email address.",
+          "maxLength": 140
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "category",
+        "page",
+        "summary",
+        "details",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -344,6 +407,10 @@
     "/techWaitlist/{userId}": {
       "schema": { "$ref": "#/entities/TechWaitlistEntry" },
       "description": "PII-isolated SaveTechCache ZA launch alert signups (owner read/write/delete; app-owner list access only)."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackReport" },
+      "description": "User-submitted bug and wrong-price/photo reports (creator and admin readable; immutable after creation)."
     }
   }
 }

@@ -418,7 +418,12 @@ export function LegalModal({
                   name are sent to Google Maps / OpenStreetMap Nominatim to find
                   nearby store branches and opening hours. Camera access for
                   barcode scanning stays on-device except when looking up
-                  unmatched barcodes in Open Food Facts.
+                  unmatched barcodes in Open Food Facts. When using the AI
+                  Pantry Meal Planner, only your pantry ingredients, servings,
+                  and dietary preferences are sent via our server to Google
+                  Gemini AI (never your account email or credentials). Any
+                  feedback or price/photo correction reports you submit are
+                  stored solely to fix catalogue inaccuracies.
                 </p>
               </section>
 

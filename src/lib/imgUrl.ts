@@ -9,6 +9,8 @@ export const SHOP_FOLDERS: Record<string, string> = {
   shoprite: 'shoprite',
   woolworths: 'woolies',
   woolies: 'woolies',
+  dischem: 'dischem',
+  clicks: 'clicks',
 };
 
 /** Inline SVG placeholder swapped in if any <img> fails to load. */
@@ -55,12 +57,29 @@ export function isHostedProductImageUrl(url?: string | null): boolean {
 }
 
 /**
+ * Builds the Tier-2 hosted GitHub Pages fallback URL when a Tier-1 retailer CDN
+ * image fails. Returns `null` if already hosted on the GitHub Pages repo, or if
+ * the URL has no extractable image filename or valid shop folder.
+ */
+export function buildRepoFallbackUrl(
+  shop?: string | null,
+  rawUrlOrFile?: string | null
+): string | null {
+  if (!shop || !rawUrlOrFile) return null;
+  const trimmed = rawUrlOrFile.trim();
+  if (!trimmed || /^data:/i.test(trimmed)) return null;
+  if (isHostedProductImageUrl(trimmed)) return null;
+  const built = imgUrl(shop, trimmed);
+  return built || null;
+}
+
+/**
  * Normalizes any product image reference into a loadable URL:
  * - Local `/img/<shop>/<file>`, `public/img/<shop>/<file>`, old GitHub raw, or
  *   already-hosted GitHub Pages URLs -> built via `imgUrl(shop, file)`
  * - Bare filenames or relative paths (e.g. `abc.webp`, `images/abc.webp`) -> built via `imgUrl(shop, file)`
  * - External third-party `https://` CDN URLs or `data:image/` URLs -> preserved as-is
- * - Unmapped local paths (e.g. `/img/woolies/...` when not in `SHOP_FOLDERS`) -> `null`
+ * - Unmapped local paths -> `null`
  */
 export function resolveProductImageSrc(
   raw?: string | null,

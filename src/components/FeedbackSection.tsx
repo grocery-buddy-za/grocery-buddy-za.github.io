@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {postApiJson} from '../lib/api';
+import {auth, saveFeedbackToCloud} from '../lib/firebase';
 import {t} from '../lib/i18n';
 import type {
   AppView,
@@ -17,6 +18,14 @@ import type {
   LanguageCode,
 } from '../types/grocery';
 import type {LegalTab} from './LegalModal';
+
+export interface FeedbackPrefill {
+  key: number;
+  category?: FeedbackCategory;
+  page?: AppView;
+  summary?: string;
+  details?: string;
+}
 
 interface FeedbackSectionProps {
   currentView: AppView;
@@ -28,6 +37,7 @@ interface FeedbackSectionProps {
   onNotify: (msg: string) => void;
   asModal?: boolean;
   onCloseModal?: () => void;
+  prefill?: FeedbackPrefill | null;
 }
 
 const CATEGORY_OPTIONS: Array<{
@@ -94,6 +104,7 @@ export function FeedbackSection({
   onNotify,
   asModal = false,
   onCloseModal,
+  prefill,
 }: FeedbackSectionProps) {
   const [category, setCategory] = useState<FeedbackCategory>('bug');
   const [page, setPage] = useState<AppView>(currentView);
@@ -112,6 +123,16 @@ export function FeedbackSection({
   useEffect(() => {
     setPage(currentView);
   }, [currentView]);
+
+  useEffect(() => {
+    if (!prefill) return;
+    if (prefill.category) setCategory(prefill.category);
+    if (prefill.page) setPage(prefill.page);
+    if (typeof prefill.summary === 'string') setSummary(prefill.summary);
+    if (typeof prefill.details === 'string') setDetails(prefill.details);
+    setError(null);
+    setLastSubmitted(null);
+  }, [prefill]);
 
   useEffect(() => {
     if (userEmail && !contact) {
@@ -143,40 +164,68 @@ export function FeedbackSection({
     setSubmitting(true);
     setError(null);
 
+    const cleanSummary = summary.trim();
+    const cleanDetails = details.trim();
+    const cleanContact = contact.trim();
+    const generatedId = `fb-${Date.now().toString(36)}`;
+    let deliveredViaServer = false;
+    let savedEntry: FeedbackSubmission = {
+      id: generatedId,
+      category,
+      page,
+      summary: cleanSummary || cleanDetails.slice(0, 80),
+      details: cleanDetails,
+      contact: cleanContact || undefined,
+      createdAt: Date.now(),
+    };
+
     try {
       const data = await postApiJson<{ok: boolean; entry: FeedbackSubmission}>(
         '/api/feedback',
         {
           category,
           page,
-          summary: summary.trim(),
-          details: details.trim(),
-          contact: contact.trim(),
+          summary: cleanSummary,
+          details: cleanDetails,
+          contact: cleanContact,
         }
       );
+      savedEntry = data.entry;
+      deliveredViaServer = true;
+    } catch {
+      // Static/offline fallback handled below
+    }
 
-      persistLocalEntry(data.entry);
+    const signedInUid = auth.currentUser?.uid;
+    let deliveredViaCloud = false;
+    if (signedInUid) {
+      try {
+        await saveFeedbackToCloud(signedInUid, {
+          id: savedEntry.id,
+          category,
+          page,
+          summary: savedEntry.summary,
+          details: cleanDetails,
+          contact: cleanContact || undefined,
+        });
+        deliveredViaCloud = true;
+      } catch {
+        // Non-fatal; local/server save still succeeds
+      }
+    }
+
+    if (deliveredViaServer || deliveredViaCloud) {
+      persistLocalEntry(savedEntry);
       setSummary('');
       setDetails('');
       onNotify('Feedback sent — thank you!');
-    } catch {
-      const localEntry: FeedbackSubmission = {
-        id: `fb-${Date.now().toString(36)}`,
-        category,
-        page,
-        summary: summary.trim() || details.trim().slice(0, 80),
-        details: details.trim(),
-        contact: contact.trim() || undefined,
-        deliveredVia: 'local',
-        createdAt: Date.now(),
-      };
-      persistLocalEntry(localEntry);
+    } else {
+      persistLocalEntry({...savedEntry, deliveredVia: 'local'});
       setSummary('');
       setDetails('');
       onNotify('Feedback saved on this device — thank you!');
-    } finally {
-      setSubmitting(false);
     }
+    setSubmitting(false);
   };
 
   useEffect(() => {

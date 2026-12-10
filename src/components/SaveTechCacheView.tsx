@@ -13,11 +13,12 @@ import {
 } from 'lucide-react';
 import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
 import heroPhoto from '../assets/images/savetechcache_hero_1796733424216.jpg';
+import {getApiJson} from '../lib/api';
 import {
   TECH_WAITLIST_EMAIL_RE,
   TECH_WAITLIST_STORE_MAX_LEN,
+  auth,
   getMyTechWaitlistEntry,
-  isTechWaitlistAdmin,
   listTechWaitlistEntries,
   removeTechWaitlistEntry,
   saveTechWaitlistEntry,
@@ -167,11 +168,34 @@ export function SaveTechCacheView({
     text: string;
   } | null>(null);
 
-  // App-owner waitlist viewer (only loaded on explicit button click)
-  const isAdmin = Boolean(authUid && isTechWaitlistAdmin(user?.email));
+  // App-owner waitlist viewer (verified server-side; only loaded on explicit button click)
+  const [isAdmin, setIsAdmin] = useState(false);
   const [adminRows, setAdminRows] = useState<TechWaitlistEntry[] | null>(null);
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminError, setAdminError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authUid || !auth.currentUser) {
+      setIsAdmin(false);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const idToken = await auth.currentUser?.getIdToken();
+        if (!idToken || cancelled) return;
+        const status = await getApiJson<{isAdmin: boolean}>('/api/admin/status', {
+          Authorization: `Bearer ${idToken}`,
+        });
+        if (!cancelled) setIsAdmin(Boolean(status.isAdmin));
+      } catch {
+        if (!cancelled) setIsAdmin(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authUid]);
 
   const emailInputRef = useRef<HTMLInputElement | null>(null);
   const storeInputRef = useRef<HTMLInputElement | null>(null);

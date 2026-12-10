@@ -176,8 +176,11 @@ export function StoreFlyerCard({
             <img
               src={resolvedSrc}
               alt={`${store} ${displayTitle} flyer`}
+              width={220}
+              height={176}
               loading={cardIndex < 2 ? 'eager' : 'lazy'}
               decoding="async"
+              referrerPolicy="no-referrer"
               onError={handleImageError}
               className="h-full w-full object-contain rounded-lg bg-white transition-transform duration-300 group-hover:scale-[1.02]"
             />

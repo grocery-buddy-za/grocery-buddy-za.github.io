@@ -17,7 +17,7 @@ import {
 import {useMemo, useState} from 'react';
 import {PANTRY_QUICK_STAPLES} from '../data/categories';
 import {selectRelevantFoodSpecials} from '../lib/aiHelpers';
-import {postApiJson} from '../lib/api';
+import {postAiJson} from '../lib/api';
 import {formatZar, getShopInfo} from '../lib/format';
 import {t} from '../lib/i18n';
 import {
@@ -185,7 +185,7 @@ export function PantryMealBuddyView({
         18
       );
 
-      const data = await postApiJson<MealPlanResult>('/api/meal-plan', {
+      const data = await postAiJson<MealPlanResult>('/api/meal-plan', {
         pantryItems,
         days,
         servings,
@@ -231,7 +231,7 @@ export function PantryMealBuddyView({
     setFallbackNotice(null);
 
     try {
-      const data = await postApiJson<MealPlanResult>('/api/meal-plan/refine', {
+      const data = await postAiJson<MealPlanResult>('/api/meal-plan/refine', {
         currentPlan: mealPlan,
         pantryItems,
         instruction,
