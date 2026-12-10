@@ -23,13 +23,15 @@ import {
 import type {GoogleUser} from '../lib/google';
 import {
   readCachedTillSlip,
-  writeCachedTillSlip,
+  writeCachedTillSlipPool,
 } from '../lib/tillSlipCache';
 import {
-  getExampleTillSlipForDay,
+  DAILY_CANDIDATE_POOL_LIMIT,
+  EXAMPLE_TILL_SLIPS,
   getJhbDateIso,
+  getJhbWeekdayIndex,
   MAX_SLIP_STORES,
-  selectDailyTillSlip,
+  selectTillSlipPoolFromCatalogue,
   type TillSlipSelection,
 } from '../lib/tillSlipPicker';
 import {shareTillSlip} from '../lib/tillSlipShare';
@@ -104,6 +106,7 @@ export function SignInScreen({
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [lastErrorCode, setLastErrorCode] = useState('');
   const [popupAttempts, setPopupAttempts] = useState(0);
+  const [poolOffset, setPoolOffset] = useState(0);
   const [sharePending, setSharePending] = useState(false);
   const [shareStatusText, setShareStatusText] = useState<string | null>(null);
   const shareTimerRef = useRef<number | null>(null);
@@ -148,40 +151,68 @@ export function SignInScreen({
     Boolean(catalogueMeta) &&
     catalogueMeta?.source !== 'seed';
 
-  const cataloguePick = useMemo<TillSlipSelection | null>(() => {
-    if (!hasLoadedCatalogue) return null;
-    return selectDailyTillSlip(catalogue, catalogueMeta, todayIso);
+  const livePool = useMemo<TillSlipSelection[]>(() => {
+    if (!hasLoadedCatalogue) return [];
+    const pool = selectTillSlipPoolFromCatalogue(
+      catalogue,
+      catalogueMeta,
+      {todayIso, catalogueUpdated: catalogueMeta?.updated},
+      DAILY_CANDIDATE_POOL_LIMIT
+    );
+    return pool.filter(
+      (item) =>
+        item &&
+        !item.isExample &&
+        item.kind === 'multi_store' &&
+        item.savingRand > 0
+    );
   }, [hasLoadedCatalogue, catalogue, catalogueMeta, todayIso]);
 
-  // Cache today's deterministic live pick once computed (never caches Example fallback)
+  // Cache today's deterministic live pool once computed (never caches Example fallback)
   useEffect(() => {
-    if (
-      cataloguePick &&
-      !cataloguePick.isExample &&
-      cataloguePick.sourceKind !== 'seed' &&
-      cataloguePick.kind === 'multi_store' &&
-      cataloguePick.savingRand > 0
-    ) {
-      writeCachedTillSlip(
-        cataloguePick,
+    if (livePool.length > 0) {
+      writeCachedTillSlipPool(
+        livePool,
         catalogueMeta?.updated || '',
         todayIso
       );
     }
-  }, [cataloguePick, catalogueMeta?.updated, todayIso]);
+  }, [livePool, catalogueMeta?.updated, todayIso]);
 
-  const effectiveSelection = useMemo<TillSlipSelection>(() => {
-    if (cataloguePick && !cataloguePick.isExample) {
-      return cataloguePick;
+  const examplePool = useMemo<TillSlipSelection[]>(() => {
+    const startIdx = getJhbWeekdayIndex(todayIso) % EXAMPLE_TILL_SLIPS.length;
+    return [
+      ...EXAMPLE_TILL_SLIPS.slice(startIdx),
+      ...EXAMPLE_TILL_SLIPS.slice(0, startIdx),
+    ];
+  }, [todayIso]);
+
+  const effectivePool = useMemo<TillSlipSelection[]>(() => {
+    if (livePool.length > 0) {
+      return livePool;
+    }
+    if (cachedRecord?.pool && cachedRecord.pool.length > 0) {
+      return cachedRecord.pool.map((item) => ({
+        ...item,
+        sourceKind: 'cache' as const,
+      }));
     }
     if (cachedRecord?.selection) {
-      return {
-        ...cachedRecord.selection,
-        sourceKind: 'cache',
-      };
+      return [
+        {
+          ...cachedRecord.selection,
+          sourceKind: 'cache' as const,
+        },
+      ];
     }
-    return getExampleTillSlipForDay(todayIso);
-  }, [cataloguePick, cachedRecord, todayIso]);
+    return examplePool;
+  }, [livePool, cachedRecord, examplePool]);
+
+  const effectiveSelection =
+    effectivePool[
+      ((poolOffset % effectivePool.length) + effectivePool.length) %
+        effectivePool.length
+    ];
 
   const showOfflineBadge = !effectiveSelection.isExample && isOffline;
 
@@ -421,40 +452,58 @@ export function SignInScreen({
                   </div>
                 </button>
 
-                {/* Slip utility footer: Compare hint + small Share button */}
-                <div className="mt-1 sm:mt-2.5 pt-1 sm:pt-2 border-t border-dashed border-[#111111]/20 flex items-center justify-between gap-2 font-sans">
+                {/* Slip utility footer: Compare hint + Next deal + Share button */}
+                <div className="mt-1 sm:mt-2.5 pt-1 sm:pt-2 border-t border-dashed border-[#111111]/20 flex items-center justify-between gap-1.5 font-sans">
                   <button
                     type="button"
                     onClick={() => onInspectProduct?.(effectiveSelection)}
-                    className="inline-flex min-h-[30px] sm:min-h-[36px] items-center gap-1 text-[11px] font-semibold text-[#52525B] hover:text-[#111111] transition-colors cursor-pointer"
+                    className="inline-flex min-h-[30px] sm:min-h-[36px] min-w-0 items-center gap-1 text-[11px] font-semibold text-[#52525B] hover:text-[#111111] transition-colors cursor-pointer"
                   >
-                    <span>Tap slip to compare</span>
+                    <span className="truncate">Tap slip to compare</span>
                     <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
                   </button>
 
-                  <button
-                    type="button"
-                    data-testid="till-slip-share-button"
-                    disabled={sharePending}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void handleShareSlip();
-                    }}
-                    aria-label="Share this till slip"
-                    className="inline-flex min-h-[30px] sm:min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-[#111111]/20 bg-[#F4F1E8]/80 px-2.5 py-0.5 sm:py-1 text-[11px] font-bold text-[#111111] hover:bg-[#111111] hover:text-[#FFD600] active:scale-[0.98] disabled:opacity-60 transition-colors cursor-pointer"
-                  >
-                    {shareStatusText ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>{shareStatusText}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>Share</span>
-                      </>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {effectivePool.length > 1 && (
+                      <button
+                        type="button"
+                        data-testid="till-slip-next-button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPoolOffset((prev) => prev + 1);
+                        }}
+                        aria-label="Show another special on the till slip"
+                        className="inline-flex min-h-[30px] sm:min-h-[36px] shrink-0 items-center gap-1 rounded-lg border border-[#111111]/20 bg-[#F4F1E8]/80 px-2 py-0.5 sm:py-1 text-[11px] font-bold text-[#111111] hover:bg-[#111111] hover:text-[#FFD600] active:scale-[0.98] transition-colors cursor-pointer"
+                      >
+                        <RefreshCw className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>Next</span>
+                      </button>
                     )}
-                  </button>
+
+                    <button
+                      type="button"
+                      data-testid="till-slip-share-button"
+                      disabled={sharePending}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleShareSlip();
+                      }}
+                      aria-label="Share this till slip"
+                      className="inline-flex min-h-[30px] sm:min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-[#111111]/20 bg-[#F4F1E8]/80 px-2.5 py-0.5 sm:py-1 text-[11px] font-bold text-[#111111] hover:bg-[#111111] hover:text-[#FFD600] active:scale-[0.98] disabled:opacity-60 transition-colors cursor-pointer"
+                    >
+                      {shareStatusText ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>{shareStatusText}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>Share</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
               <TornEdgeSvg position="bottom" />

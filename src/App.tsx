@@ -950,76 +950,53 @@ export default function App() {
     }
   }, []);
 
-  // Boot fast from split index (/catalogue-index.json) only after entering an app view
-  // (avoids downloading multi-MB JSON on ?view=signin before the shopper enters).
-  // On ?view=signin, hydrate silently from IndexedDB cache ONLY if present (0 network requests).
-  const shouldLoadCatalogue = view !== 'signin';
+  // Boot from local IndexedDB cache immediately, then sync /catalogue-index.json once per session
+  // (soft-deferred on ?view=signin so initial till-slip paint stays instant, then refreshes to live deals).
+  const isSigninView = view === 'signin';
   useEffect(() => {
-    if (shouldLoadCatalogue || catalogueBootStartedRef.current) return;
-    let active = true;
-    void (async () => {
-      const cachedSplit = await readCachedSplitIndex();
-      if (!active || catalogueBootStartedRef.current) return;
-      if (cachedSplit?.payload?.items?.length) {
-        const indexed = indexSplitCatalogue(
-          cachedSplit.payload,
-          'cache',
-          cachedSplit.cachedAt
-        );
-        setCatalogue(indexed.products);
-        setCatalogueMeta(indexed.meta);
-        setCatalogueStatus('ready');
-        return;
-      }
-      const cachedCat = await readCachedCatalogue();
-      if (!active || catalogueBootStartedRef.current) return;
-      if (cachedCat?.payload) {
-        const indexed = indexCatalogue(
-          cachedCat.payload,
-          'cache',
-          cachedCat.cachedAt
-        );
-        setCatalogue(indexed.products);
-        setCatalogueMeta(indexed.meta);
-        setCatalogueStatus('ready');
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [shouldLoadCatalogue]);
-
-  useEffect(() => {
-    if (!shouldLoadCatalogue || catalogueBootStartedRef.current) return;
-    catalogueBootStartedRef.current = true;
+    if (catalogueBootStartedRef.current) return;
     let active = true;
     let cancelIdle: (() => void) | undefined;
-    void loadCatalogueData(() => active).finally(() => {
-      if (!active || dataSaverImages) return;
-      const idleWin = window as Window & {
-        requestIdleCallback?: (cb: () => void, opts?: {timeout: number}) => number;
-        cancelIdleCallback?: (id: number) => void;
-      };
-      if (typeof idleWin.requestIdleCallback === 'function') {
-        const idleId = idleWin.requestIdleCallback(
-          () => {
-            if (active) void preloadProductImagesManifest();
-          },
-          {timeout: 1500}
-        );
-        cancelIdle = () => idleWin.cancelIdleCallback?.(idleId);
-        return;
-      }
-      const timer = window.setTimeout(() => {
-        if (active) void preloadProductImagesManifest();
-      }, 900);
-      cancelIdle = () => window.clearTimeout(timer);
-    });
+    let startTimer: number | undefined;
+
+    const startBoot = () => {
+      if (!active || catalogueBootStartedRef.current) return;
+      catalogueBootStartedRef.current = true;
+      void loadCatalogueData(() => active).finally(() => {
+        if (!active || dataSaverImages) return;
+        const idleWin = window as Window & {
+          requestIdleCallback?: (cb: () => void, opts?: {timeout: number}) => number;
+          cancelIdleCallback?: (id: number) => void;
+        };
+        if (typeof idleWin.requestIdleCallback === 'function') {
+          const idleId = idleWin.requestIdleCallback(
+            () => {
+              if (active) void preloadProductImagesManifest();
+            },
+            {timeout: 1500}
+          );
+          cancelIdle = () => idleWin.cancelIdleCallback?.(idleId);
+          return;
+        }
+        const timer = window.setTimeout(() => {
+          if (active) void preloadProductImagesManifest();
+        }, 900);
+        cancelIdle = () => window.clearTimeout(timer);
+      });
+    };
+
+    if (isSigninView) {
+      startTimer = window.setTimeout(startBoot, 120);
+    } else {
+      startBoot();
+    }
+
     return () => {
       active = false;
+      if (startTimer !== undefined) window.clearTimeout(startTimer);
       cancelIdle?.();
     };
-  }, [shouldLoadCatalogue, loadCatalogueData, dataSaverImages]);
+  }, [isSigninView, loadCatalogueData, dataSaverImages]);
 
   // Persist locally + debounce Cloud Firestore account sync when signed in
   useEffect(() => {

@@ -92,7 +92,7 @@ export function writeCachedTillSlipPool(
   const record: CachedTillSlipRecord = {
     dateIso: todayIso,
     selection: validPool[0],
-    pool: validPool.slice(0, 6),
+    pool: validPool.slice(0, 12),
     cachedAt: now,
     dayLabel: formatCachedDayLabel(now),
     catalogueUpdated,
