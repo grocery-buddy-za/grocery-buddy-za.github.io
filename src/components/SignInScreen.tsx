@@ -107,6 +107,12 @@ export function SignInScreen({
   const [lastErrorCode, setLastErrorCode] = useState('');
   const [popupAttempts, setPopupAttempts] = useState(0);
   const [poolOffset, setPoolOffset] = useState(0);
+  const [isSlipPaused, setIsSlipPaused] = useState(false);
+  const [isPageVisible, setIsPageVisible] = useState(() =>
+    typeof document !== 'undefined'
+      ? document.visibilityState === 'visible'
+      : true
+  );
   const [sharePending, setSharePending] = useState(false);
   const [shareStatusText, setShareStatusText] = useState<string | null>(null);
   const shareTimerRef = useRef<number | null>(null);
@@ -127,8 +133,11 @@ export function SignInScreen({
   useEffect(() => {
     const handleOnline = () => setIsOffline(false);
     const handleOffline = () => setIsOffline(true);
+    const handleVisibility = () =>
+      setIsPageVisible(document.visibilityState === 'visible');
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    document.addEventListener('visibilitychange', handleVisibility);
     const mq =
       typeof window.matchMedia === 'function'
         ? window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -138,6 +147,7 @@ export function SignInScreen({
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      document.removeEventListener('visibilitychange', handleVisibility);
       mq?.removeEventListener?.('change', handleMotion);
       if (shareTimerRef.current) {
         window.clearTimeout(shareTimerRef.current);
@@ -208,11 +218,33 @@ export function SignInScreen({
     return examplePool;
   }, [livePool, cachedRecord, examplePool]);
 
+  const hasLivePool = livePool.length > 0;
+  useEffect(() => {
+    if (hasLivePool) {
+      setPoolOffset(0);
+    }
+  }, [hasLivePool]);
+
   const effectiveSelection =
     effectivePool[
       ((poolOffset % effectivePool.length) + effectivePool.length) %
         effectivePool.length
     ];
+
+  useEffect(() => {
+    if (
+      effectivePool.length <= 1 ||
+      prefersReducedMotion ||
+      isSlipPaused ||
+      !isPageVisible
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setPoolOffset((prev) => prev + 1);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [effectivePool.length, prefersReducedMotion, isSlipPaused, isPageVisible]);
 
   const showOfflineBadge = !effectiveSelection.isExample && isOffline;
 
@@ -315,6 +347,14 @@ export function SignInScreen({
               data-testid="till-slip-card"
               role="region"
               aria-label={effectiveSelection.screenReaderSummary}
+              onMouseEnter={() => setIsSlipPaused(true)}
+              onMouseLeave={() => setIsSlipPaused(false)}
+              onFocusCapture={() => setIsSlipPaused(true)}
+              onBlurCapture={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setIsSlipPaused(false);
+                }
+              }}
               className={`${
                 prefersReducedMotion
                   ? '-rotate-1'
@@ -330,6 +370,10 @@ export function SignInScreen({
                   aria-label={`Compare prices for ${effectiveSelection.productName}. ${effectiveSelection.screenReaderSummary}`}
                   className="block w-full text-left rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] cursor-pointer group"
                 >
+                  <div
+                    key={effectiveSelection.itemId}
+                    className={prefersReducedMotion ? '' : 'gb-fade-slide-in'}
+                  >
                   {/* Receipt header strip */}
                   <div className="flex items-center justify-between gap-2 border-b-2 border-dashed border-[#111111]/25 pb-1.5 sm:pb-2 text-[10px] font-bold uppercase tracking-[0.08em] text-[#27272A]">
                     <span>TILL CHECK · SA</span>
@@ -450,10 +494,11 @@ export function SignInScreen({
                       </>
                     )}
                   </div>
+                  </div>
                 </button>
 
-                {/* Slip utility footer: Compare hint + Next deal + Share button */}
-                <div className="mt-1 sm:mt-2.5 pt-1 sm:pt-2 border-t border-dashed border-[#111111]/20 flex items-center justify-between gap-1.5 font-sans">
+                {/* Slip utility footer: Compare hint + Share button */}
+                <div className="mt-1 sm:mt-2.5 pt-1 sm:pt-2 border-t border-dashed border-[#111111]/20 flex items-center justify-between gap-2 font-sans">
                   <button
                     type="button"
                     onClick={() => onInspectProduct?.(effectiveSelection)}
@@ -463,47 +508,29 @@ export function SignInScreen({
                     <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
                   </button>
 
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {effectivePool.length > 1 && (
-                      <button
-                        type="button"
-                        data-testid="till-slip-next-button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setPoolOffset((prev) => prev + 1);
-                        }}
-                        aria-label="Show another special on the till slip"
-                        className="inline-flex min-h-[30px] sm:min-h-[36px] shrink-0 items-center gap-1 rounded-lg border border-[#111111]/20 bg-[#F4F1E8]/80 px-2 py-0.5 sm:py-1 text-[11px] font-bold text-[#111111] hover:bg-[#111111] hover:text-[#FFD600] active:scale-[0.98] transition-colors cursor-pointer"
-                      >
-                        <RefreshCw className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>Next</span>
-                      </button>
+                  <button
+                    type="button"
+                    data-testid="till-slip-share-button"
+                    disabled={sharePending}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleShareSlip();
+                    }}
+                    aria-label="Share this till slip"
+                    className="inline-flex min-h-[30px] sm:min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-[#111111]/20 bg-[#F4F1E8]/80 px-2.5 py-0.5 sm:py-1 text-[11px] font-bold text-[#111111] hover:bg-[#111111] hover:text-[#FFD600] active:scale-[0.98] disabled:opacity-60 transition-colors cursor-pointer"
+                  >
+                    {shareStatusText ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>{shareStatusText}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Share</span>
+                      </>
                     )}
-
-                    <button
-                      type="button"
-                      data-testid="till-slip-share-button"
-                      disabled={sharePending}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void handleShareSlip();
-                      }}
-                      aria-label="Share this till slip"
-                      className="inline-flex min-h-[30px] sm:min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-[#111111]/20 bg-[#F4F1E8]/80 px-2.5 py-0.5 sm:py-1 text-[11px] font-bold text-[#111111] hover:bg-[#111111] hover:text-[#FFD600] active:scale-[0.98] disabled:opacity-60 transition-colors cursor-pointer"
-                    >
-                      {shareStatusText ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span>{shareStatusText}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span>Share</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
+                  </button>
                 </div>
               </div>
               <TornEdgeSvg position="bottom" />
