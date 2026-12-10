@@ -117,6 +117,24 @@ test('resolveProductImageSrc rewrites local/repo paths via imgUrl and drops unma
     `${PRODUCT_IMAGES_BASE_URL}shoprite/006aa25d4b55c627.webp`
   );
   assert.equal(
+    resolveProductImageSrc('/img/shoprite/images/018a7bbf8cb14d9c.webp'),
+    `${PRODUCT_IMAGES_BASE_URL}shoprite/images/018a7bbf8cb14d9c.webp`
+  );
+  assert.equal(
+    resolveProductImageSrc('/img/pnp/images/74db4a07595c8b76.png'),
+    `${PRODUCT_IMAGES_BASE_URL}pnp/images/74db4a07595c8b76.png`
+  );
+  assert.equal(
+    resolveProductImageSrc(
+      `${PRODUCT_IMAGES_BASE_URL}pnp/images/74db4a07595c8b76.png`
+    ),
+    `${PRODUCT_IMAGES_BASE_URL}pnp/images/74db4a07595c8b76.png`
+  );
+  assert.equal(
+    resolveProductImageSrc('images/74db4a07595c8b76.png', 'pnp'),
+    `${PRODUCT_IMAGES_BASE_URL}pnp/images/74db4a07595c8b76.png`
+  );
+  assert.equal(
     resolveProductImageSrc('/img/dischem/091bd284bca12702.jpg', 'dischem'),
     `${PRODUCT_IMAGES_BASE_URL}dischem/091bd284bca12702.jpg`
   );

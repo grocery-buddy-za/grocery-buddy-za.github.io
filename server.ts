@@ -342,24 +342,28 @@ async function ensureHotlinkCacheLoaded() {
     return resolved;
   };
 
+  const readIndexJson = async (filename: string): Promise<string> => {
+    for (const dir of ['data/indexes', 'public/assets/aistudio']) {
+      try {
+        return await fs.readFile(path.join(__dirname, dir, filename), 'utf8');
+      } catch {
+        // try next directory
+      }
+    }
+    return '{}';
+  };
+
   try {
-    const [woolRaw, checkersRaw] = await Promise.all([
-      fs
-        .readFile(
-          path.join(__dirname, 'data/indexes/images_index_6bbad947.json'),
-          'utf8'
-        )
-        .catch(() => '{}'),
-      fs
-        .readFile(
-          path.join(__dirname, 'data/indexes/images_index_c90e93ea.json'),
-          'utf8'
-        )
-        .catch(() => '{}'),
+    const [woolRaw, checkersRaw, pnpRaw] = await Promise.all([
+      readIndexJson('images_index_6bbad947.json'),
+      readIndexJson('images_index_c90e93ea.json'),
+      readIndexJson('images_index_e7696499.json'),
     ]);
     localIndexLookup = buildLocalIndexLookup(
       JSON.parse(woolRaw) as Record<string, string>,
-      JSON.parse(checkersRaw) as Record<string, string>
+      JSON.parse(checkersRaw) as Record<string, string>,
+      undefined,
+      JSON.parse(pnpRaw) as Record<string, string>
     );
   } catch {
     // Optional asset indexes
@@ -2995,6 +2999,16 @@ Strict rules:
   });
 
   const isProd = process.env.NODE_ENV === 'production';
+
+  app.get('/img/:store/images/:file', (req, res) => {
+    const store = String(req.params.store || '');
+    const file = String(req.params.file || '');
+    const target = resolveProductImageSrc(`/img/${store}/images/${file}`, store);
+    if (!target) {
+      return res.sendStatus(404);
+    }
+    return res.redirect(302, target);
+  });
 
   app.get('/img/:store/:file', (req, res) => {
     const target = imgUrl(String(req.params.store || ''), String(req.params.file || ''));

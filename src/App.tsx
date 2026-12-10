@@ -18,6 +18,7 @@ import {getUserInitial} from './components/GoogleSignIn';
 import type {LegalTab} from './components/LegalModal';
 import {OfflineBanner} from './components/OfflineBanner';
 import type {CatalogueLoadStatus} from './components/SignInScreen';
+import type {TillSlipSelection} from './lib/tillSlipPicker';
 import {ViewSkeleton} from './components/ViewSkeleton';
 import {markWelcomeSeen} from './lib/welcomeState';
 
@@ -345,6 +346,10 @@ export default function App() {
   });
   const [hydrated, setHydrated] = useState(false);
   const [openProductId, setOpenProductId] = useState<string | null>(null);
+  const [slipPreviewData, setSlipPreviewData] = useState<{
+    productId: string;
+    products: IndexedProduct[];
+  } | null>(null);
   const [familySyncOpen, setFamilySyncOpen] = useState(false);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(() => {
     const param = new URLSearchParams(window.location.search).get('legal');
@@ -947,7 +952,43 @@ export default function App() {
 
   // Boot fast from split index (/catalogue-index.json) only after entering an app view
   // (avoids downloading multi-MB JSON on ?view=signin before the shopper enters).
+  // On ?view=signin, hydrate silently from IndexedDB cache ONLY if present (0 network requests).
   const shouldLoadCatalogue = view !== 'signin';
+  useEffect(() => {
+    if (shouldLoadCatalogue || catalogueBootStartedRef.current) return;
+    let active = true;
+    void (async () => {
+      const cachedSplit = await readCachedSplitIndex();
+      if (!active || catalogueBootStartedRef.current) return;
+      if (cachedSplit?.payload?.items?.length) {
+        const indexed = indexSplitCatalogue(
+          cachedSplit.payload,
+          'cache',
+          cachedSplit.cachedAt
+        );
+        setCatalogue(indexed.products);
+        setCatalogueMeta(indexed.meta);
+        setCatalogueStatus('ready');
+        return;
+      }
+      const cachedCat = await readCachedCatalogue();
+      if (!active || catalogueBootStartedRef.current) return;
+      if (cachedCat?.payload) {
+        const indexed = indexCatalogue(
+          cachedCat.payload,
+          'cache',
+          cachedCat.cachedAt
+        );
+        setCatalogue(indexed.products);
+        setCatalogueMeta(indexed.meta);
+        setCatalogueStatus('ready');
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [shouldLoadCatalogue]);
+
   useEffect(() => {
     if (!shouldLoadCatalogue || catalogueBootStartedRef.current) return;
     catalogueBootStartedRef.current = true;
@@ -1704,6 +1745,57 @@ export default function App() {
     {key: 'order', label: `${t(language, 'nav_order')} (${orderCount})`},
   ];
 
+  const handleInspectTillSlipProduct = useCallback(
+    (selection: TillSlipSelection) => {
+      if (selection.primaryProductId && byId.has(selection.primaryProductId)) {
+        setSlipPreviewData(null);
+        handleOpenProduct(selection.primaryProductId);
+        return;
+      }
+      const fullName = selection.sizeLabel
+        ? `${selection.productName} ${selection.sizeLabel}`
+        : selection.productName;
+      const shopsPayload = {} as RawCataloguePayload['shops'];
+      for (const row of selection.stores) {
+        shopsPayload[row.store] = {
+          validFrom: '',
+          validUntil: selection.validUntil || '',
+          items: [
+            {
+              name: fullName,
+              price: row.price,
+              validUntil: selection.validUntil || undefined,
+              image: selection.image,
+              image_web: selection.imageWeb,
+              image_url: selection.imageUrl,
+            },
+          ],
+        };
+      }
+      const payload: RawCataloguePayload = {
+        v: 2,
+        updated: selection.updatedDate || '',
+        shops: shopsPayload,
+      };
+      const indexed = indexCatalogue(
+        payload,
+        selection.isExample ? 'seed' : 'cache',
+        Date.now()
+      );
+      const firstStore = selection.stores[0]?.store;
+      const primary =
+        indexed.products.find((p) => p.store === firstStore) ||
+        indexed.products[0];
+      if (primary) {
+        setSlipPreviewData({
+          productId: primary.id,
+          products: indexed.products,
+        });
+      }
+    },
+    [byId, handleOpenProduct]
+  );
+
   if (isImageFinderRoute) {
     return (
       <Suspense fallback={<ViewSkeleton />}>
@@ -1725,6 +1817,16 @@ export default function App() {
     );
   }
 
+  const activeSlipPreviewProduct = slipPreviewData
+    ? slipPreviewData.products.find((p) => p.id === slipPreviewData.productId) ||
+      slipPreviewData.products[0] ||
+      null
+    : null;
+  const activeSigninProduct = openProduct || activeSlipPreviewProduct;
+  const activeSigninCatalogue = openProduct
+    ? catalogue
+    : slipPreviewData?.products || catalogue;
+
   if (view === 'signin') {
     return (
       <>
@@ -1739,6 +1841,7 @@ export default function App() {
             activeNeedQueries={appState.needs.map((n) => n.need)}
             user={user}
             onSignIn={(u) => {
+              setSlipPreviewData(null);
               storeUser(u);
               writeSignInDismissed(true);
               setUser((prev) =>
@@ -1753,13 +1856,73 @@ export default function App() {
               handleNavigate('buddy');
             }}
             onContinueAsGuest={() => {
+              setSlipPreviewData(null);
               writeSignInDismissed(true);
               handleNavigate('buddy');
             }}
+            onInspectProduct={handleInspectTillSlipProduct}
             onRetryLoad={() => void loadCatalogueData(() => true)}
             onError={(msg) => notify(msg || 'Gmail sign-in failed')}
           />
         </Suspense>
+        {activeSigninProduct && (
+          <Suspense fallback={null}>
+            <ProductSheet
+              product={activeSigninProduct}
+              catalogue={activeSigninCatalogue}
+              shopMeta={
+                openProduct ? catalogueMeta?.shops[activeSigninProduct.store] : undefined
+              }
+              allShopMetas={openProduct ? catalogueMeta?.shops : undefined}
+              ownedCards={ownedCards}
+              priceSnapshots={appState.priceSnapshots}
+              isWatched={appState.watchedItems.some((w) =>
+                w.query
+                  .toLowerCase()
+                  .split(/\s+/)
+                  .every(
+                    (tok) =>
+                      tok.length > 1 &&
+                      activeSigninProduct.lowerName.includes(tok)
+                  )
+              )}
+              orderQty={appState.order[activeSigninProduct.id] || 0}
+              inPantry={appState.pantryItems.some(
+                (p) =>
+                  p.name.toLowerCase() === activeSigninProduct.name.toLowerCase()
+              )}
+              onClose={() => {
+                if (openProduct) {
+                  handleCloseProduct();
+                } else {
+                  setSlipPreviewData(null);
+                }
+              }}
+              onToggleOrder={handleToggleOrder}
+              onToggleWatch={handleToggleWatchProduct}
+              onAddToPantry={(prod) =>
+                handleAddPantryItem(
+                  prod.name,
+                  'On hand',
+                  prod.category === 'dairy'
+                    ? 'fridge'
+                    : prod.category === 'meat'
+                      ? 'freezer'
+                      : 'pantry'
+                )
+              }
+              onSelectProduct={(id) => {
+                if (openProduct) {
+                  handleOpenProduct(id);
+                } else {
+                  setSlipPreviewData((prev) =>
+                    prev ? {...prev, productId: id} : prev
+                  );
+                }
+              }}
+            />
+          </Suspense>
+        )}
         {toastMessage && (
           <div
             role="status"

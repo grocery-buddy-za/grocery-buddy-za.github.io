@@ -1,10 +1,11 @@
 import type {CategoryKey} from '../types/grocery';
-import type {TillSlipSelection} from './tillSlipPicker';
+import {getJhbDateIso, type TillSlipSelection} from './tillSlipPicker';
 
-export const TILL_SLIP_CACHE_KEY = 'gb_za_till_slip_cache_v1';
+export const TILL_SLIP_CACHE_KEY = 'gb_za_till_slip_cache_v2';
 export const LAST_VIEWED_CATEGORY_KEY = 'gb_za_last_category';
 
 export interface CachedTillSlipRecord {
+  dateIso: string;
   selection: TillSlipSelection;
   pool?: TillSlipSelection[];
   cachedAt: number;
@@ -27,7 +28,13 @@ export function formatCachedDayLabel(timestamp: number): string {
   }
 }
 
-export function readCachedTillSlip(): CachedTillSlipRecord | null {
+/**
+ * Reads today's cached daily till slip if it belongs to the same calendar day in SAST.
+ * Never returns Example / seed slips or expired previous-day slips.
+ */
+export function readCachedTillSlip(
+  todayIso: string = getJhbDateIso()
+): CachedTillSlipRecord | null {
   try {
     const raw = window.localStorage.getItem(TILL_SLIP_CACHE_KEY);
     if (!raw) return null;
@@ -36,14 +43,26 @@ export function readCachedTillSlip(): CachedTillSlipRecord | null {
       !parsed ||
       !parsed.selection ||
       typeof parsed.cachedAt !== 'number' ||
-      parsed.selection.kind === 'empty'
+      parsed.dateIso !== todayIso ||
+      parsed.selection.kind !== 'multi_store' ||
+      parsed.selection.savingRand <= 0 ||
+      parsed.selection.isExample ||
+      parsed.selection.sourceKind === 'seed'
     ) {
       return null;
     }
     const validPool = Array.isArray(parsed.pool)
-      ? parsed.pool.filter((item) => item && item.kind !== 'empty')
+      ? parsed.pool.filter(
+          (item) =>
+            item &&
+            item.kind === 'multi_store' &&
+            item.savingRand > 0 &&
+            !item.isExample &&
+            item.sourceKind !== 'seed'
+        )
       : [];
     return {
+      dateIso: parsed.dateIso,
       selection: parsed.selection,
       pool: validPool.length > 0 ? validPool : [parsed.selection],
       cachedAt: parsed.cachedAt,
@@ -57,14 +76,21 @@ export function readCachedTillSlip(): CachedTillSlipRecord | null {
 
 export function writeCachedTillSlipPool(
   pool: TillSlipSelection[],
-  catalogueUpdated = ''
+  catalogueUpdated = '',
+  todayIso: string = getJhbDateIso()
 ): void {
   const validPool = pool.filter(
-    (s) => s && s.kind !== 'empty' && s.sourceKind !== 'seed'
+    (s) =>
+      s &&
+      s.kind === 'multi_store' &&
+      s.savingRand > 0 &&
+      !s.isExample &&
+      s.sourceKind !== 'seed'
   );
   if (validPool.length === 0) return;
   const now = Date.now();
   const record: CachedTillSlipRecord = {
+    dateIso: todayIso,
     selection: validPool[0],
     pool: validPool.slice(0, 6),
     cachedAt: now,
@@ -80,9 +106,10 @@ export function writeCachedTillSlipPool(
 
 export function writeCachedTillSlip(
   selection: TillSlipSelection,
-  catalogueUpdated = ''
+  catalogueUpdated = '',
+  todayIso: string = getJhbDateIso()
 ): void {
-  writeCachedTillSlipPool([selection], catalogueUpdated);
+  writeCachedTillSlipPool([selection], catalogueUpdated, todayIso);
 }
 
 export function readLastViewedCategory(): CategoryKey | null {

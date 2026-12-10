@@ -11,6 +11,7 @@ import {
 import {
   imgUrl,
   isHostedProductImageUrl,
+  PRODUCT_IMAGES_BASE_URL,
   resolveProductImageSrc,
 } from './imgUrl';
 
@@ -34,18 +35,25 @@ export interface LocalIndexLookup {
   wooliesBaseUrl: Map<string, string>;
   checkersExactUrl: Map<string, string>;
   checkersBaseUrl: Map<string, string>;
+  pnpExactUrl: Map<string, string>;
+  pnpBaseUrl: Map<string, string>;
 }
 
 const WOOLIES_URL_RE = /^https:\/\/assets\.woolworthsstatic\.co\.za\/([^/?#]+)\.jpg/i;
-const SAFE_IMG_FILE_RE = /^(?:images\/)?([a-f0-9]{16}\.(?:webp|jpg|jpeg|png))$/i;
+const SAFE_IMG_FILE_RE = /^(?:(images)\/)?([a-f0-9]{16}\.(?:webp|jpg|jpeg|png))$/i;
 
 export function toLocalImgPath(
-  store: 'checkers' | 'woolies',
+  store: 'checkers' | 'woolies' | 'pnp' | 'shoprite',
   indexValue: string
 ): string | null {
   const m = String(indexValue || '').trim().match(SAFE_IMG_FILE_RE);
   if (!m) return null;
-  return imgUrl(store, m[1].toLowerCase()) || null;
+  const hasImagesPrefix = Boolean(m[1]);
+  const filename = m[2].toLowerCase();
+  if ((store === 'pnp' || store === 'shoprite') && hasImagesPrefix) {
+    return `${PRODUCT_IMAGES_BASE_URL}${store}/images/${encodeURIComponent(filename)}`;
+  }
+  return imgUrl(store, filename) || null;
 }
 
 export function extractHashFromLocalValue(indexValue: string): string | null {
@@ -217,12 +225,15 @@ export function matchWooliesItemInIndex(
 export function buildLocalIndexLookup(
   wooliesIndex: Record<string, string>,
   checkersIndex: Record<string, string>,
-  availableHashes?: {woolies?: Set<string>; checkers?: Set<string>}
+  availableHashes?: {woolies?: Set<string>; checkers?: Set<string>; pnp?: Set<string>},
+  pnpIndex: Record<string, string> = {}
 ): LocalIndexLookup {
   const wooliesExactUrl = new Map<string, string>();
   const wooliesBaseUrl = new Map<string, string>();
   const checkersExactUrl = new Map<string, string>();
   const checkersBaseUrl = new Map<string, string>();
+  const pnpExactUrl = new Map<string, string>();
+  const pnpBaseUrl = new Map<string, string>();
 
   for (const [url, rawVal] of Object.entries(wooliesIndex || {})) {
     const hash = extractHashFromLocalValue(rawVal);
@@ -260,11 +271,31 @@ export function buildLocalIndexLookup(
     }
   }
 
+  for (const [url, rawVal] of Object.entries(pnpIndex || {})) {
+    const hash = extractHashFromLocalValue(rawVal);
+    const localPath = toLocalImgPath('pnp', rawVal);
+    if (!hash || !localPath) continue;
+    if (
+      availableHashes?.pnp &&
+      availableHashes.pnp.size > 0 &&
+      !availableHashes.pnp.has(hash)
+    ) {
+      continue;
+    }
+    pnpExactUrl.set(url, localPath);
+    const base = url.split('?')[0];
+    if (!pnpBaseUrl.has(base) || !url.includes('?')) {
+      pnpBaseUrl.set(base, localPath);
+    }
+  }
+
   return {
     wooliesExactUrl,
     wooliesBaseUrl,
     checkersExactUrl,
     checkersBaseUrl,
+    pnpExactUrl,
+    pnpBaseUrl,
   };
 }
 
@@ -289,6 +320,13 @@ export function mapUrlToLocalIndexAsset(
     return (
       lookup.checkersExactUrl.get(trimmed) ||
       lookup.checkersBaseUrl.get(trimmed.split('?')[0]) ||
+      null
+    );
+  }
+  if (/^https:\/\/cdn-prd-02\.pnp\.co\.za\//i.test(trimmed)) {
+    return (
+      lookup.pnpExactUrl.get(trimmed) ||
+      lookup.pnpBaseUrl.get(trimmed.split('?')[0]) ||
       null
     );
   }

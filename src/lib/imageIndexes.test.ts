@@ -30,6 +30,10 @@ test('parses Woolworths CDN URLs and converts index entries to /img paths', () =
     toLocalImgPath('checkers', 'images/f58cca934b3e3eb6.webp'),
     `${PRODUCT_IMAGES_BASE_URL}checkers/f58cca934b3e3eb6.webp`
   );
+  assert.equal(
+    toLocalImgPath('pnp', 'images/74db4a07595c8b76.png'),
+    `${PRODUCT_IMAGES_BASE_URL}pnp/images/74db4a07595c8b76.png`
+  );
 });
 
 test('matches Woolworths items by exact slug, size-typo fallback, and blocks wrong meats', () => {
@@ -60,7 +64,7 @@ test('matches Woolworths items by exact slug, size-typo fallback, and blocks wro
   );
 });
 
-test('maps live Woolworths and Checkers Sixty60 URLs to local /img assets when indexed', () => {
+test('maps live Woolworths, Checkers Sixty60, and PnP URLs to hosted assets when indexed', () => {
   const lookup = buildLocalIndexLookup(
     {
       'https://assets.woolworthsstatic.co.za/Penne-Pasta-500-g-6009189404924.jpg?V=3DA$&&w=310&q=85':
@@ -71,6 +75,11 @@ test('maps live Woolworths and Checkers Sixty60 URLs to local /img assets when i
         'images/f58cca934b3e3eb6.webp',
       'https://catalog.sixty60.co.za/v2/files/6932847e34ec1b4cf11ed529?width=110&height=110':
         'images/292b7fa58ca7e759.webp',
+    },
+    undefined,
+    {
+      'https://cdn-prd-02.pnp.co.za/sys-master/images/known_400Wx400H':
+        'images/74db4a07595c8b76.png',
     }
   );
 
@@ -87,6 +96,13 @@ test('maps live Woolworths and Checkers Sixty60 URLs to local /img assets when i
       lookup
     ),
     `${PRODUCT_IMAGES_BASE_URL}checkers/f58cca934b3e3eb6.webp`
+  );
+  assert.equal(
+    mapUrlToLocalIndexAsset(
+      'https://cdn-prd-02.pnp.co.za/sys-master/images/known_400Wx400H?v=1',
+      lookup
+    ),
+    `${PRODUCT_IMAGES_BASE_URL}pnp/images/74db4a07595c8b76.png`
   );
   assert.equal(
     mapUrlToLocalIndexAsset(

@@ -2,9 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildCanonicalProductKey,
+  buildTillSlipHeadline,
+  EXAMPLE_TILL_SLIPS,
   extractCanonicalSize,
+  getExampleTillSlipForDay,
+  selectDailyTillSlip,
   selectTillSlipPool,
   selectTillSlipSpecial,
+  TILL_SLIP_HEADLINE_TEMPLATES,
   type SpecialOfferInput,
 } from './tillSlipPicker';
 
@@ -485,4 +490,193 @@ test('selectTillSlipPool returns up to maxItems verified specials for fast conti
   const uniqueIds = new Set(pool.map((p) => p.itemId));
   assert.equal(uniqueIds.size, 4);
 });
+
+test('deterministic daily pick across top 30 candidates never repeats within 14 days and matches all visitors same day', () => {
+  const offers: SpecialOfferInput[] = Array.from({length: 36}, (_, idx) => {
+    const product = `Brand${idx} Maize Meal ${idx + 1}kg`;
+    return [
+      {
+        id: `c-${idx}`,
+        name: product,
+        price: 120 + idx,
+        store: 'checkers' as const,
+        category: 'pantry' as const,
+        validTo: '2027-01-31',
+        updated: '2026-12-09',
+      },
+      {
+        id: `s-${idx}`,
+        name: product,
+        price: 85 + idx,
+        store: 'shoprite' as const,
+        category: 'pantry' as const,
+        validTo: '2027-01-31',
+        updated: '2026-12-09',
+      },
+    ];
+  }).flat();
+
+  const dailyPicks: string[] = [];
+  for (let day = 1; day <= 30; day += 1) {
+    const dateIso = `2026-12-${String(day).padStart(2, '0')}`;
+    const pickA = selectTillSlipSpecial(offers, {todayIso: dateIso});
+    const pickB = selectTillSlipSpecial(offers, {todayIso: dateIso});
+    assert.equal(pickA.itemId, pickB.itemId, 'Every visitor on same day must see identical slip');
+    assert.equal(pickA.headline.text, pickB.headline.text);
+    dailyPicks.push(pickA.itemId);
+  }
+
+  for (let start = 0; start <= dailyPicks.length - 14; start += 1) {
+    const window14 = new Set(dailyPicks.slice(start, start + 14));
+    assert.equal(
+      window14.size,
+      14,
+      `Detected repeat inside 14-day window starting at day ${start + 1}`
+    );
+  }
+});
+
+test('headline templates have 10 contextual templates matching coffee, milk, and braai products', () => {
+  assert.equal(TILL_SLIP_HEADLINE_TEMPLATES.length, 10);
+  const coffee0 = buildTillSlipHeadline('Jacobs Krönung Coffee 200g', 0, {savingRand: 38});
+  const milk0 = buildTillSlipHeadline('Clover Full Cream Milk 2L', 0, {savingRand: 12});
+  const braai1 = buildTillSlipHeadline('Eskort Boerewors Braai Pack 1kg', 1, {savingRand: 25});
+  assert.equal(coffee0.text, 'Same coffee, different tills.');
+  assert.equal(milk0.text, 'Same milk, different tills.');
+  assert.equal(braai1.text, 'Braai week, different tills.');
+});
+
+test('uses Prices as of <date> when validUntil is missing and never invents dates when both are unknown', () => {
+  const noValidOffers: SpecialOfferInput[] = [
+    {
+      id: 'u-1',
+      name: 'Jacobs Gold Coffee 200g',
+      price: 159.99,
+      store: 'pnp',
+      category: 'hot',
+      updated: '2026-12-09',
+    },
+    {
+      id: 'u-2',
+      name: 'Jacobs Gold Coffee 200g',
+      price: 189.99,
+      store: 'checkers',
+      category: 'hot',
+      updated: '2026-12-09',
+    },
+  ];
+  const withUpdated = selectTillSlipSpecial(noValidOffers, {
+    todayIso: '2026-12-10',
+    catalogueUpdated: '2026-12-09',
+  });
+  assert.equal(withUpdated.validUntilLabel, 'Prices as of 9 Dec');
+
+  const noDateOffers: SpecialOfferInput[] = [
+    {
+      id: 'nd-1',
+      name: 'Jacobs Gold Coffee 200g',
+      price: 159.99,
+      store: 'pnp',
+      category: 'hot',
+    },
+    {
+      id: 'nd-2',
+      name: 'Jacobs Gold Coffee 200g',
+      price: 189.99,
+      store: 'checkers',
+      category: 'hot',
+    },
+  ];
+  const withoutAnyDate = selectTillSlipSpecial(noDateOffers, {
+    todayIso: '2026-12-10',
+  });
+  assert.ok(!/Valid until/i.test(withoutAnyDate.validUntilLabel));
+  assert.equal(withoutAnyDate.validUntilLabel, 'Weekly catalogue');
+});
+
+test('provides 7 weekday-rotating Example slips when catalogue is unavailable or has no good match', () => {
+  assert.equal(EXAMPLE_TILL_SLIPS.length, 7);
+  const seenWeekdays = new Set<string>();
+  for (let day = 6; day <= 12; day += 1) {
+    const dateIso = `2026-12-${String(day).padStart(2, '0')}`; // Sun 6 .. Sat 12
+    const ex = getExampleTillSlipForDay(dateIso);
+    assert.equal(ex.isExample, true);
+    assert.equal(ex.validUntilLabel, 'Example');
+    assert.ok(ex.savingRand > 0);
+    seenWeekdays.add(ex.itemId);
+  }
+  assert.equal(seenWeekdays.size, 7);
+
+  const fallback = selectDailyTillSlip([], null, '2026-12-10');
+  assert.equal(fallback.isExample, true);
+  assert.equal(fallback.validUntilLabel, 'Example');
+
+  const chipsHeadline = buildTillSlipHeadline(
+    "Lay's Nashville Hot Chicken Flavoured Potato Chips 120g",
+    0,
+    {savingRand: 9.52}
+  );
+  assert.equal(chipsHeadline.text, 'Same chips, different tills.');
+
+  const bodyCreamHeadline = buildTillSlipHeadline(
+    'NIVEA Cocoa Butter Body Cream 400ml',
+    7,
+    {savingRand: 16}
+  );
+  assert.equal(bodyCreamHeadline.text, "Today's till check: body cream.");
+  assert.ok(!/\bbutter\b/i.test(bodyCreamHeadline.text));
+
+  const peanutButterHeadline = buildTillSlipHeadline(
+    'Black Cat Smooth Peanut Butter 400g',
+    0,
+    {savingRand: 10}
+  );
+  assert.equal(peanutButterHeadline.text, 'Same peanut butter, different tills.');
+
+  const petFoodHeadline = buildTillSlipHeadline(
+    'Whiskas Chicken in Jelly Cat Food 12 x 85g',
+    0,
+    {savingRand: 18}
+  );
+  assert.equal(petFoodHeadline.text, 'Same pet food, different tills.');
+
+  // Ensure food staple Sunflower Oil still beats NIVEA Cocoa Butter Body Cream
+  const skinVsStaple: SpecialOfferInput[] = [
+    {
+      id: 'skin-c',
+      name: 'NIVEA Cocoa Butter Body Cream 400ml',
+      price: 69.99,
+      store: 'checkers',
+      category: 'personal',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'skin-p',
+      name: 'NIVEA Cocoa Butter Body Cream 400ml',
+      price: 49.99,
+      store: 'pnp',
+      category: 'personal',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'food-c',
+      name: 'Clover Full Cream Milk 2L',
+      price: 39.99,
+      store: 'checkers',
+      category: 'dairy',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'food-s',
+      name: 'Clover Full Cream Milk 2L',
+      price: 31.99,
+      store: 'shoprite',
+      category: 'dairy',
+      validTo: VALID_TO,
+    },
+  ];
+  const foodPick = selectTillSlipSpecial(skinVsStaple, {todayIso: TODAY});
+  assert.match(foodPick.productName, /Clover Full Cream Milk/i);
+});
+
 

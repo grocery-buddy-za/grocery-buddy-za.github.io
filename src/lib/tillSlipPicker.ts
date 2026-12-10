@@ -3,7 +3,7 @@ import {
   NON_ALCOHOLIC_BEV_RE,
   NON_LIQUOR_CONTEXT_RE,
 } from '../data/categories';
-import {formatShortDate, formatZar} from './format';
+import {formatShortDate, formatZar, formatZarWhole} from './format';
 import type {
   CatalogueMeta,
   CategoryKey,
@@ -25,6 +25,11 @@ export type TillSlipStore =
   | 'clicks';
 
 export const MAX_SLIP_STORES = 3;
+export const DAILY_CANDIDATE_POOL_LIMIT = 30;
+export const NON_REPEAT_WINDOW_DAYS = 14;
+export const RECENT_UPDATED_DAYS = 14;
+const DAILY_SHUFFLE_SEED = 0x5a711101;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const TILL_SLIP_STORES: readonly TillSlipStore[] = [
   'checkers',
@@ -59,6 +64,7 @@ export interface SpecialOfferInput {
   wasPrice?: number;
   validFrom?: string;
   validTo?: string;
+  updated?: string;
   inStock?: boolean;
   store: ShopKey;
   category?: CategoryKey;
@@ -67,11 +73,15 @@ export interface SpecialOfferInput {
   multiBuy?: MultiBuyRule | null;
   size?: ParsedSize | null;
   url?: string;
+  image?: string;
+  imageWeb?: string;
+  imageUrl?: string;
 }
 
 export interface TillSlipStoreRow {
   store: TillSlipStore;
   storeLabel: string;
+  productId?: string;
   price: number;
   formattedPrice: string;
   isCheapest: boolean;
@@ -93,6 +103,8 @@ export interface DeviceSlipPreferences {
 export interface TillSlipSelection {
   kind: 'multi_store' | 'single_store' | 'empty';
   itemId: string;
+  primaryProductId?: string;
+  primaryStore?: TillSlipStore;
   productName: string;
   shortProductLabel: string;
   sizeLabel: string;
@@ -104,12 +116,17 @@ export interface TillSlipSelection {
   savingPct: number;
   isTieForCheapest: boolean;
   validUntil: string;
+  updatedDate?: string;
   validUntilLabel: string;
   headline: TillSlipHeadline;
   screenReaderSummary: string;
   isStaple: boolean;
   matchedPreference: boolean;
   sourceKind: 'network' | 'cache' | 'seed';
+  isExample?: boolean;
+  image?: string;
+  imageWeb?: string;
+  imageUrl?: string;
 }
 
 export interface CanonicalSizeInfo {
@@ -120,6 +137,7 @@ export interface CanonicalSizeInfo {
 
 export interface PickTillSlipOptions {
   todayIso?: string;
+  catalogueUpdated?: string;
   shopMeta?: Partial<Record<ShopKey, ShopMeta>>;
   preferences?: DeviceSlipPreferences;
   sourceKind?: 'network' | 'cache' | 'seed';
@@ -143,22 +161,40 @@ const NON_FOOD_OIL_OR_CANDY_TRAP_RE =
   /\b(bath\s*oil|skin\s*oil|body\s*oil|massage\s*oil|hair\s*oil|baby\s*oil|beard\s*oil|essential\s*oil|motor\s*oil|engine\s*oil|tanning\s*oil|tissue\s*oil|bio-?oil|truffle|nougat|milk\s*chocolate|chocolate\s*bar|perfume|eau\s*de|deodorant|anti-?perspirant|shampoo|conditioner|face\s*wash|moisturi[sz]er|lip\s*balm|mascara|lipstick)\b/i;
 
 const STAPLE_TIER_3_RE =
-  /\b(milk(?!\s*chocolate|\s*tart)|bread|loaf|eggs?|maize\s*meal|maizemeal|samp|rice|sunflower(?:\s*seed)?\s*oil|cooking\s*oil|canola\s*oil|olive\s*oil|chicken|sugar|cake\s*flour|bread\s*flour|wheat\s*flour|self\s*raising\s*flour|butter|margarine|baked\s*beans|toilet\s*(?:paper|rolls?)|bathroom\s*tissue|rooibos|five\s*roses|joko|coffee|rico?ffy|nescaf[eé])\b/i;
+  /\b(milk(?!\s*chocolate|\s*tart)|bread|loaf|eggs?|maize\s*meal|maizemeal|samp|rice|sunflower(?:\s*seed)?\s*oil|cooking\s*oil|canola\s*oil|olive\s*oil|chicken|sugar|cake\s*flour|bread\s*flour|wheat\s*flour|self\s*raising\s*flour|butter|margarine|baked\s*beans|toilet\s*(?:paper|rolls?)|bathroom\s*tissue|rooibos|five\s*roses|joko|coffee|rico?ffy|nescaf[eé]|jacobs)\b/i;
 
 const STAPLE_TIER_2_RE =
-  /\b(cheese|cheddar|gouda|yoghurt|yogurt|amasi|maas|custard|beef|mince|boerewors|wors|sausage|pork|lamb|fish|hake|tuna|pilchards?|pasta|spaghetti|macaroni|oats|weet-?bix|corn\s*flakes|cornflakes|porridge|peanut\s*butter|jam|tomato\s*sauce|mayonnaise|mayo|chutney|soup|stock|washing\s*powder|dishwash(?:ing)?|bleach|jik|soap|toothpaste|potatoes?|onions?|tomatoes?|apples?|bananas?|polony|viennas?|bacon)\b/i;
+  /\b(cheese|cheddar|gouda|yoghurt|yogurt|amasi|maas|custard|beef|mince|boerewors|wors|sausage|pork|lamb|fish|hake|tuna|pilchards?|pasta|spaghetti|macaroni|oats|weet-?bix|corn\s*flakes|cornflakes|porridge|peanut\s*butter|jam|tomato\s*sauce|mayonnaise|mayo|chutney|soup|stock|washing\s*powder|dishwash(?:ing)?|bleach|jik|soap|toothpaste|potatoes?|onions?|tomatoes?|apples?|bananas?|polony|viennas?|bacon|charcoal|briquettes|braai)\b/i;
+
+const BRAAI_TOPIC_RE =
+  /\b(braai|boerewors|wors|steak|rump|sirloin|ribs?|chops?|bangers?|charcoal|briquettes|biltong|sosatie|chakalaka)\b/i;
+
+const FLAVOURED_SNACK_TRAP_RE =
+  /\b(flavoured|flavour|chips|crisps|niknaks|simba|lay'?s|doritos|pringles|noodles|stock\s*cubes?|soup|crackers|biscuits|wafer|popcorn|pretzels|rusks)\b/i;
+
+const PERSONAL_CARE_TRAP_RE =
+  /\b(cocoa\s*butter|shea\s*butter|body\s*(?:butter|cream|lotion)|hand\s*(?:cream|lotion)|face\s*(?:cream|lotion)|shower\s*gel|body\s*wash|roll-?on|lotion|vaseline)\b/i;
+
+const PET_FOOD_TRAP_RE =
+  /\b(dog\s*food|cat\s*food|pet\s*food|puppy|kitten|whiskas|pedigree|bobtail|montego|husky)\b/i;
 
 const SHORT_STAPLE_EXTRACTORS: Array<{regex: RegExp; label: string}> = [
+  {regex: /\b(dog|cat|pet)\s*food|whiskas|pedigree|bobtail|montego|husky\b/i, label: 'pet food'},
+  {regex: /\bpotato\s*chips|chips|crisps|doritos|niknaks\b/i, label: 'chips'},
+  {regex: /\b2\s*minute\s*noodles|instant\s*noodles|ramen|noodles\b/i, label: 'noodles'},
+  {regex: /\b(?:body|hand|face)\s*cream\b/i, label: 'body cream'},
+  {regex: /\b(?:body|hand|face)\s*lotion|\blotion\b/i, label: 'body lotion'},
+  {regex: /\b(?:cocoa|shea)\s*butter\b/i, label: 'skin care'},
   {regex: /\bsunflower(?:\s*seed)?\s*oil|cooking\s*oil\b/i, label: 'cooking oil'},
   {regex: /\bcanola\s*oil\b/i, label: 'canola oil'},
   {regex: /\bolive\s*oil\b/i, label: 'olive oil'},
-  {regex: /\bfull\s*cream\s*milk\b/i, label: 'full cream milk'},
-  {regex: /\blow\s*fat\s*milk\b/i, label: 'low fat milk'},
-  {regex: /\blong\s*life\s*milk|uht.*milk\b/i, label: 'long-life milk'},
+  {regex: /\bfull\s*cream\s*milk\b/i, label: 'milk'},
+  {regex: /\blow\s*fat\s*milk\b/i, label: 'milk'},
+  {regex: /\blong\s*life\s*milk|uht.*milk\b/i, label: 'milk'},
   {regex: /\balmond\s*milk\b/i, label: 'almond milk'},
   {regex: /\bmilk\b/i, label: 'milk'},
-  {regex: /\bbrown\s*bread\b/i, label: 'brown bread'},
-  {regex: /\bwhite\s*bread\b/i, label: 'white bread'},
+  {regex: /\bbrown\s*bread\b/i, label: 'bread'},
+  {regex: /\bwhite\s*bread\b/i, label: 'bread'},
   {regex: /\bbread|loaf\b/i, label: 'bread'},
   {regex: /\beggs?\b/i, label: 'eggs'},
   {regex: /\bmaize\s*meal|maizemeal\b/i, label: 'maize meal'},
@@ -167,10 +203,11 @@ const SHORT_STAPLE_EXTRACTORS: Array<{regex: RegExp; label: string}> = [
   {regex: /\bchicken\s*pies?\b/i, label: 'chicken pies'},
   {regex: /\bchicken\b/i, label: 'chicken'},
   {regex: /\bboerewors\b/i, label: 'boerewors'},
+  {regex: /\bbraai|charcoal|briquettes\b/i, label: 'braai supplies'},
   {regex: /\bbeef\s*mince|mince\b/i, label: 'beef mince'},
-  {regex: /\bcheddar\s*cheese\b/i, label: 'cheddar cheese'},
-  {regex: /\bcheese\b/i, label: 'cheese'},
+  {regex: /\bcheddar\s*cheese|\bgouda\s*cheese|\bcheese\b/i, label: 'cheese'},
   {regex: /\byoghurt|yogurt\b/i, label: 'yoghurt'},
+  {regex: /\bpeanut\s*butter\b/i, label: 'peanut butter'},
   {regex: /\bbutter\b/i, label: 'butter'},
   {regex: /\bmargarine\b/i, label: 'margarine'},
   {regex: /\bsugar\b/i, label: 'sugar'},
@@ -178,18 +215,17 @@ const SHORT_STAPLE_EXTRACTORS: Array<{regex: RegExp; label: string}> = [
   {regex: /\bpasta|spaghetti|macaroni\b/i, label: 'pasta'},
   {regex: /\boats\b/i, label: 'oats'},
   {regex: /\bcereal|cornflakes|weet-?bix\b/i, label: 'cereal'},
-  {regex: /\bpeanut\s*butter\b/i, label: 'peanut butter'},
-  {regex: /\bcoffee\b/i, label: 'coffee'},
+  {regex: /\bcoffee|nescaf[eé]|rico?ffy|jacobs\b/i, label: 'coffee'},
   {regex: /\btea|rooibos\b/i, label: 'tea'},
   {regex: /\btoilet\s*(?:paper|rolls?)|bathroom\s*tissue\b/i, label: 'toilet paper'},
   {regex: /\bwashing\s*powder\b/i, label: 'washing powder'},
-  {regex: /\bdishwash(?:ing)?(?:\s*liquid)?\b/i, label: 'dishwashing liquid'},
+  {regex: /\bdishwash(?:ing)?(?:\s*liquid)?\b/i, label: 'dish soap'},
   {regex: /\bpilchards?\b/i, label: 'pilchards'},
   {regex: /\btuna\b/i, label: 'tuna'},
-  {regex: /\bperi[- ]?peri\s*sauce\b/i, label: 'peri-peri sauce'},
+  {regex: /\bperi[- ]?peri\s*sauce\b/i, label: 'sauce'},
   {regex: /\btomato\s*sauce\b/i, label: 'tomato sauce'},
   {regex: /\bmayonnaise|mayo\b/i, label: 'mayonnaise'},
-  {regex: /\bbacon\b/i, label: 'bacon'},
+  {regex: /\bbacon|bangers?\b/i, label: 'breakfast meat'},
   {regex: /\bpotatoes?\b/i, label: 'potatoes'},
   {regex: /\bonions?\b/i, label: 'onions'},
 ];
@@ -216,8 +252,7 @@ function round2(value: number): number {
 }
 
 function formatTrimmedNumber(num: number): string {
-  const fixed = num.toFixed(2).replace(/\.?0+$/, '');
-  return fixed;
+  return num.toFixed(2).replace(/\.?0+$/, '');
 }
 
 function normalizeUnitFamily(raw: string): 'mass' | 'vol' {
@@ -234,7 +269,10 @@ function toBaseAmount(rawNum: string, rawUnit: string): {
   if (!Number.isFinite(numeric) || numeric <= 0) return null;
   const u = rawUnit.toLowerCase().replace('ℓ', 'l');
   const kind = normalizeUnitFamily(u);
-  const multiplier = u.startsWith('kg') || u.startsWith('kilo') || u === 'l' || u.startsWith('lt') ? 1000 : 1;
+  const multiplier =
+    u.startsWith('kg') || u.startsWith('kilo') || u === 'l' || u.startsWith('lt')
+      ? 1000
+      : 1;
   return {base: numeric * multiplier, kind};
 }
 
@@ -475,6 +513,26 @@ export function getJhbDateIso(date: Date = new Date()): string {
   }
 }
 
+export function getUtcDayNumber(dateIso: string): number {
+  if (ISO_DATE_RE.test(dateIso)) {
+    const ms = Date.parse(`${dateIso}T00:00:00Z`);
+    if (Number.isFinite(ms)) {
+      return Math.floor(ms / 86_400_000);
+    }
+  }
+  return Math.floor(Date.now() / 86_400_000);
+}
+
+export function getJhbWeekdayIndex(dateIso: string): number {
+  if (ISO_DATE_RE.test(dateIso)) {
+    const ms = Date.parse(`${dateIso}T12:00:00Z`);
+    if (Number.isFinite(ms)) {
+      return new Date(ms).getUTCDay();
+    }
+  }
+  return new Date().getDay();
+}
+
 export function hashString(input: string): number {
   let h = 2166136261;
   for (let i = 0; i < input.length; i += 1) {
@@ -482,6 +540,29 @@ export function hashString(input: string): number {
     h = Math.imul(h, 16777619);
   }
   return h >>> 0;
+}
+
+function createMulberry32(seed: number): () => number {
+  let t = seed >>> 0;
+  return () => {
+    t += 0x6d2b79f5;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Deterministic seeded Fisher-Yates shuffle (pure, returns a new array). */
+export function seededShuffle<T>(items: readonly T[], seed: number): T[] {
+  const copy = [...items];
+  const rand = createMulberry32(seed);
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
 }
 
 function getRelevanceScore(name: string, category: CategoryKey): {
@@ -494,10 +575,16 @@ function getRelevanceScore(name: string, category: CategoryKey): {
   ) {
     return {isStaple: false, score: 0};
   }
-  if (STAPLE_TIER_3_RE.test(name)) {
+  const isFlavouredSnackOrSeasoning =
+    category === 'snacks' || FLAVOURED_SNACK_TRAP_RE.test(name);
+  const isNonFoodStapleTrap =
+    PERSONAL_CARE_TRAP_RE.test(name) ||
+    category === 'pet' ||
+    PET_FOOD_TRAP_RE.test(name);
+  if (!isFlavouredSnackOrSeasoning && !isNonFoodStapleTrap && STAPLE_TIER_3_RE.test(name)) {
     return {isStaple: true, score: 30};
   }
-  if (STAPLE_TIER_2_RE.test(name)) {
+  if (!isFlavouredSnackOrSeasoning && !isNonFoodStapleTrap && STAPLE_TIER_2_RE.test(name)) {
     return {isStaple: true, score: 20};
   }
   if (
@@ -576,25 +663,60 @@ export function deriveShortProductLabel(productName: string): string {
   const words = cleaned.split(/\s+/).filter(Boolean);
   if (words.length === 0) return 'this staple';
 
-  // Prefer the last 2 descriptive noun words if brand comes first, capped <= 20 chars
   const tail = words.length > 2 ? words.slice(-2) : words;
   let candidate = tail.join(' ').toLowerCase();
-  if (candidate.length > 20) {
+  if (candidate.length > 18) {
     candidate = tail[tail.length - 1].toLowerCase();
   }
-  if (candidate.length > 20 || candidate.length < 3) {
+  if (candidate.length > 18 || candidate.length < 3) {
     return 'this item';
   }
   return candidate;
 }
 
+export interface HeadlineContext {
+  item: string;
+  weekTopic: string;
+  saveWhole: string;
+}
+
+/** 10 short contextual headline templates matching the picked product. */
+export const TILL_SLIP_HEADLINE_TEMPLATES: ReadonlyArray<
+  (ctx: HeadlineContext) => string
+> = [
+  (ctx) => `Same ${ctx.item}, different tills.`,
+  (ctx) => `${ctx.weekTopic} week, different tills.`,
+  (ctx) => `Who's cheapest for ${ctx.item}?`,
+  (ctx) => `Don't overpay for ${ctx.item} today.`,
+  (ctx) => `Compare ${ctx.item} before you tap.`,
+  (ctx) => `Better till price for ${ctx.item}.`,
+  (ctx) => `Save ${ctx.saveWhole} on ${ctx.item} today.`,
+  (ctx) => `Today's till check: ${ctx.item}.`,
+  (ctx) => `Spot the cheapest ${ctx.item} till.`,
+  (ctx) => `Pay less at the till for ${ctx.item}.`,
+];
+
+function resolveWeekTopic(productName: string, shortLabel: string): string {
+  if (BRAAI_TOPIC_RE.test(productName)) return 'Braai';
+  if (shortLabel === 'coffee') return 'Coffee';
+  if (shortLabel === 'milk') return 'Dairy';
+  if (shortLabel === 'bread') return 'Bakery';
+  if (shortLabel === 'breakfast meat' || shortLabel === 'eggs') {
+    return 'Breakfast';
+  }
+  if (shortLabel === 'toilet paper' || shortLabel === 'washing powder') {
+    return 'Household';
+  }
+  return 'Grocery';
+}
+
 export function buildTillSlipHeadline(
   productName: string,
   patternSeed: number,
-  options?: {isTie?: boolean; isSingleStore?: boolean}
+  options?: {isTie?: boolean; isSingleStore?: boolean; savingRand?: number}
 ): TillSlipHeadline {
   const label = deriveShortProductLabel(productName);
-  const safeLabel = label.length <= 20 ? label : 'this staple';
+  const safeLabel = label.length <= 18 ? label : 'this staple';
 
   if (options?.isSingleStore) {
     return {
@@ -612,18 +734,27 @@ export function buildTillSlipHeadline(
     };
   }
 
-  const patternIndex = Math.abs(patternSeed) % 3;
-  const templates = [
-    `Who's cheapest for ${safeLabel} this week?`,
-    `Same ${safeLabel}, different tills.`,
-    `Don't overpay for ${safeLabel} today.`,
-  ];
-  let chosen = templates[patternIndex];
+  const saveWhole =
+    options?.savingRand && options.savingRand >= 1
+      ? formatZarWhole(options.savingRand)
+      : 'rand';
+  const ctx: HeadlineContext = {
+    item: safeLabel,
+    weekTopic: resolveWeekTopic(productName, safeLabel),
+    saveWhole,
+  };
+
+  const templateIndex =
+    ((patternSeed % TILL_SLIP_HEADLINE_TEMPLATES.length) +
+      TILL_SLIP_HEADLINE_TEMPLATES.length) %
+    TILL_SLIP_HEADLINE_TEMPLATES.length;
+
+  let chosen = TILL_SLIP_HEADLINE_TEMPLATES[templateIndex](ctx);
   if (chosen.length > 48) {
-    chosen = `Who's cheapest for ${safeLabel}?`;
+    chosen = `Same ${safeLabel}, different tills.`;
   }
   return {
-    patternIndex,
+    patternIndex: templateIndex,
     text: chosen,
     highlightTerm: safeLabel,
   };
@@ -680,32 +811,92 @@ export function buildScreenReaderSummary(params: {
   return `${titleWithSize}: ${storePhrases.join(', ')}.${saveClause} ${validUntilLabel}.`;
 }
 
+function formatDateLabelShort(isoDate: string): string {
+  return formatShortDate(isoDate).replace(/^0(?=\d\s)/, '');
+}
+
 function resolveGroupValidUntil(
   offers: Array<{offer: SpecialOfferInput; singlePrice: number}>,
-  shopMeta?: Partial<Record<ShopKey, ShopMeta>>
-): {validUntil: string; label: string} {
-  const dates: string[] = [];
+  shopMeta?: Partial<Record<ShopKey, ShopMeta>>,
+  catalogueUpdated?: string
+): {validUntil: string; updatedDate: string; label: string} {
+  const validDates: string[] = [];
+  const updatedDates: string[] = [];
+
   for (const entry of offers) {
-    const d =
+    const validTo =
       entry.offer.validTo || shopMeta?.[entry.offer.store]?.validUntil || '';
-    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) {
-      dates.push(d);
+    if (validTo && ISO_DATE_RE.test(validTo)) {
+      validDates.push(validTo);
+    }
+    const upd =
+      entry.offer.updated ||
+      shopMeta?.[entry.offer.store]?.lastUpdated ||
+      catalogueUpdated ||
+      '';
+    if (upd && ISO_DATE_RE.test(upd)) {
+      updatedDates.push(upd);
     }
   }
-  if (dates.length === 0) {
-    return {validUntil: '', label: 'This week’s specials'};
+
+  updatedDates.sort();
+  const latestUpdated = updatedDates[updatedDates.length - 1] || '';
+
+  if (validDates.length > 0) {
+    validDates.sort();
+    const earliestValidUntil = validDates[0];
+    return {
+      validUntil: earliestValidUntil,
+      updatedDate: latestUpdated,
+      label: `Valid until ${formatDateLabelShort(earliestValidUntil)}`,
+    };
   }
-  dates.sort();
-  const earliestValidUntil = dates[0];
-  const shortDate = formatShortDate(earliestValidUntil).replace(/^0(?=\d\s)/, '');
+
+  if (latestUpdated) {
+    return {
+      validUntil: '',
+      updatedDate: latestUpdated,
+      label: `Prices as of ${formatDateLabelShort(latestUpdated)}`,
+    };
+  }
+
   return {
-    validUntil: earliestValidUntil,
-    label: `Valid until ${shortDate}`,
+    validUntil: '',
+    updatedDate: '',
+    label: 'Weekly catalogue',
   };
+}
+
+function resolveRecencyScore(
+  offers: Array<{offer: SpecialOfferInput}>,
+  todayIso: string,
+  shopMeta?: Partial<Record<ShopKey, ShopMeta>>,
+  catalogueUpdated?: string
+): number {
+  const todayDay = getUtcDayNumber(todayIso);
+  let bestDiff = Number.POSITIVE_INFINITY;
+  for (const entry of offers) {
+    const upd =
+      entry.offer.updated ||
+      shopMeta?.[entry.offer.store]?.lastUpdated ||
+      catalogueUpdated ||
+      '';
+    if (upd && ISO_DATE_RE.test(upd)) {
+      const diff = Math.max(0, todayDay - getUtcDayNumber(upd));
+      if (diff < bestDiff) bestDiff = diff;
+    }
+  }
+  if (!Number.isFinite(bestDiff)) return 1;
+  if (bestDiff <= 7) return 3;
+  if (bestDiff <= RECENT_UPDATED_DAYS) return 2;
+  if (bestDiff <= 30) return 1;
+  return 0;
 }
 
 interface ScoredGroupCandidate {
   itemId: string;
+  primaryProductId: string;
+  primaryStore: TillSlipStore;
   productName: string;
   shortProductLabel: string;
   sizeLabel: string;
@@ -717,10 +908,15 @@ interface ScoredGroupCandidate {
   savingPct: number;
   isTieForCheapest: boolean;
   validUntil: string;
+  updatedDate: string;
   validUntilLabel: string;
   isStaple: boolean;
   relevanceScore: number;
+  recencyScore: number;
   matchedPreference: boolean;
+  image?: string;
+  imageWeb?: string;
+  imageUrl?: string;
 }
 
 function buildEmptyTillSlip(
@@ -761,16 +957,22 @@ function candidateToSelection(
   sourceKind: 'network' | 'cache' | 'seed'
 ): TillSlipSelection {
   const isTie = kind === 'multi_store' && picked.savingRand <= 0;
+  const savingRand =
+    kind === 'multi_store' && picked.savingRand > 0 ? picked.savingRand : 0;
+  const savingPct =
+    kind === 'multi_store' && picked.savingRand > 0 ? picked.savingPct : 0;
+
   const headline = buildTillSlipHeadline(picked.productName, headlineSeed, {
     isTie,
     isSingleStore: kind === 'single_store',
+    savingRand,
   });
-  const savingRand = kind === 'multi_store' && picked.savingRand > 0 ? picked.savingRand : 0;
-  const savingPct = kind === 'multi_store' && picked.savingRand > 0 ? picked.savingPct : 0;
 
   return {
     kind,
     itemId: picked.itemId,
+    primaryProductId: picked.primaryProductId,
+    primaryStore: picked.primaryStore,
     productName: picked.productName,
     shortProductLabel: picked.shortProductLabel,
     sizeLabel: picked.sizeLabel,
@@ -782,6 +984,7 @@ function candidateToSelection(
     savingPct,
     isTieForCheapest: isTie ? true : picked.isTieForCheapest,
     validUntil: picked.validUntil,
+    updatedDate: picked.updatedDate,
     validUntilLabel: picked.validUntilLabel,
     headline,
     screenReaderSummary: buildScreenReaderSummary({
@@ -796,13 +999,183 @@ function candidateToSelection(
     isStaple: picked.isStaple,
     matchedPreference: picked.matchedPreference,
     sourceKind,
+    isExample: false,
+    image: picked.image,
+    imageWeb: picked.imageWeb,
+    imageUrl: picked.imageUrl,
   };
+}
+
+function makeExampleSlip(config: {
+  id: string;
+  productName: string;
+  sizeLabel: string;
+  category: CategoryKey;
+  headlineText: string;
+  patternIndex: number;
+  stores: Array<{store: TillSlipStore; price: number}>;
+}): TillSlipSelection {
+  const sorted = [...config.stores].sort((a, b) => a.price - b.price);
+  const lowestPrice = sorted[0].price;
+  const highestPrice = sorted[sorted.length - 1].price;
+  const savingRand = round2(highestPrice - lowestPrice);
+  const savingPct = highestPrice > 0 ? savingRand / highestPrice : 0;
+  const shortLabel = deriveShortProductLabel(config.productName);
+
+  const rows: TillSlipStoreRow[] = sorted.map((s) => ({
+    store: s.store,
+    storeLabel: TILL_SLIP_STORE_LABELS[s.store],
+    productId: `example-${config.id}-${s.store}`,
+    price: s.price,
+    formattedPrice: formatZar(s.price),
+    isCheapest: s.price === lowestPrice,
+    isSamePriceTie: false,
+  }));
+
+  return {
+    kind: 'multi_store',
+    itemId: `example::${config.id}`,
+    primaryProductId: rows[0].productId,
+    primaryStore: rows[0].store,
+    productName: config.productName,
+    shortProductLabel: shortLabel,
+    sizeLabel: config.sizeLabel,
+    category: config.category,
+    stores: rows,
+    highestPrice,
+    lowestPrice,
+    savingRand,
+    savingPct,
+    isTieForCheapest: false,
+    validUntil: '',
+    validUntilLabel: 'Example',
+    headline: {
+      patternIndex: config.patternIndex,
+      text: config.headlineText,
+      highlightTerm: shortLabel,
+    },
+    screenReaderSummary: buildScreenReaderSummary({
+      productName: config.productName,
+      sizeLabel: config.sizeLabel,
+      stores: rows,
+      savingRand,
+      isTieForCheapest: false,
+      validUntilLabel: 'Example comparison',
+      kind: 'multi_store',
+    }),
+    isStaple: true,
+    matchedPreference: false,
+    sourceKind: 'seed',
+    isExample: true,
+  };
+}
+
+/** 7 built-in weekday sample slips (Sunday = 0 .. Saturday = 6), labelled "Example". */
+export const EXAMPLE_TILL_SLIPS: readonly TillSlipSelection[] = [
+  makeExampleSlip({
+    id: 'sun-braai',
+    productName: 'Eskort Pork Bangers',
+    sizeLabel: '500g',
+    category: 'meat',
+    headlineText: 'Braai week, different tills.',
+    patternIndex: 1,
+    stores: [
+      {store: 'shoprite', price: 49.99},
+      {store: 'checkers', price: 59.99},
+      {store: 'pnp', price: 64.99},
+    ],
+  }),
+  makeExampleSlip({
+    id: 'mon-coffee',
+    productName: 'Jacobs Gold Instant Coffee',
+    sizeLabel: '200g',
+    category: 'hot',
+    headlineText: 'Same coffee, different tills.',
+    patternIndex: 0,
+    stores: [
+      {store: 'pnp', price: 159.99},
+      {store: 'checkers', price: 179.99},
+      {store: 'makro', price: 198.95},
+    ],
+  }),
+  makeExampleSlip({
+    id: 'tue-milk',
+    productName: 'Clover Full Cream Milk',
+    sizeLabel: '6 x 1L',
+    category: 'dairy',
+    headlineText: 'Same milk, different tills.',
+    patternIndex: 0,
+    stores: [
+      {store: 'shoprite', price: 99.99},
+      {store: 'checkers', price: 114.99},
+      {store: 'pnp', price: 124.99},
+    ],
+  }),
+  makeExampleSlip({
+    id: 'wed-oil',
+    productName: 'Sunfoil Pure Sunflower Oil',
+    sizeLabel: '2L',
+    category: 'pantry',
+    headlineText: "Who's cheapest for cooking oil?",
+    patternIndex: 2,
+    stores: [
+      {store: 'shoprite', price: 64.99},
+      {store: 'checkers', price: 74.99},
+      {store: 'pnp', price: 79.99},
+    ],
+  }),
+  makeExampleSlip({
+    id: 'thu-rice',
+    productName: 'Tastic Long Grain Rice',
+    sizeLabel: '2kg',
+    category: 'pantry',
+    headlineText: 'Better till price for rice.',
+    patternIndex: 5,
+    stores: [
+      {store: 'checkers', price: 32.99},
+      {store: 'shoprite', price: 34.99},
+      {store: 'pnp', price: 42.99},
+    ],
+  }),
+  makeExampleSlip({
+    id: 'fri-maize',
+    productName: 'Ace Super Maize Meal',
+    sizeLabel: '5kg',
+    category: 'pantry',
+    headlineText: "Don't overpay for maize meal today.",
+    patternIndex: 3,
+    stores: [
+      {store: 'shoprite', price: 69.99},
+      {store: 'pnp', price: 79.99},
+      {store: 'checkers', price: 84.99},
+    ],
+  }),
+  makeExampleSlip({
+    id: 'sat-eggs',
+    productName: 'Nulaid Large Eggs',
+    sizeLabel: '18 eggs',
+    category: 'dairy',
+    headlineText: 'Compare eggs before you tap.',
+    patternIndex: 4,
+    stores: [
+      {store: 'checkers', price: 54.99},
+      {store: 'shoprite', price: 59.99},
+      {store: 'pnp', price: 68.99},
+    ],
+  }),
+];
+
+export function getExampleTillSlipForDay(
+  todayIso: string = getJhbDateIso()
+): TillSlipSelection {
+  const weekday = getJhbWeekdayIndex(todayIso);
+  return EXAMPLE_TILL_SLIPS[weekday % EXAMPLE_TILL_SLIPS.length];
 }
 
 export function selectTillSlipPool(
   offers: SpecialOfferInput[],
   options: PickTillSlipOptions = {},
-  maxItems = 6
+  maxItems = DAILY_CANDIDATE_POOL_LIMIT
 ): TillSlipSelection[] {
   const todayIso = options.todayIso || getJhbDateIso();
   const sourceKind = options.sourceKind || 'network';
@@ -909,8 +1282,7 @@ export function selectTillSlipPool(
     );
     if (storeEntries.length === 0) continue;
 
-    // Display at most 3 shops on the till slip: when 4+ match, keep cheapest 2 + highest
-    // so both the lowest winner and full Rand saving stay consistent with visible rows.
+    // Show at most 3 stores on the slip: keep 2 cheapest + highest so winner and saving stay honest.
     const visibleEntries =
       storeEntries.length <= MAX_SLIP_STORES
         ? storeEntries
@@ -926,7 +1298,6 @@ export function selectTillSlipPool(
     const savingRand = round2(highestPrice - lowestPrice);
     const savingPct = highestPrice > 0 ? savingRand / highestPrice : 0;
 
-    // Exclude cross-store spreads > ~60% as likely mismatch / pricing error
     if (visibleEntries.length >= 2 && savingPct > MAX_PLAUSIBLE_SAVING_RATIO) {
       continue;
     }
@@ -939,6 +1310,7 @@ export function selectTillSlipPool(
     const stores: TillSlipStoreRow[] = visibleEntries.map(([store, data]) => ({
       store,
       storeLabel: TILL_SLIP_STORE_LABELS[store],
+      productId: data.offer.id,
       price: data.singlePrice,
       formattedPrice: formatZar(data.singlePrice),
       isCheapest: data.singlePrice === lowestPrice,
@@ -947,7 +1319,14 @@ export function selectTillSlipPool(
 
     const validity = resolveGroupValidUntil(
       visibleEntries.map(([, v]) => v),
-      options.shopMeta
+      options.shopMeta,
+      options.catalogueUpdated
+    );
+    const recencyScore = resolveRecencyScore(
+      visibleEntries.map(([, v]) => v),
+      todayIso,
+      options.shopMeta,
+      options.catalogueUpdated
     );
     const relevance = getRelevanceScore(group.displayName, group.category);
     const matchedPreference = matchesDevicePreference(
@@ -956,8 +1335,16 @@ export function selectTillSlipPool(
       options.preferences
     );
 
+    const cheapestEntry = visibleEntries[0];
+    const imageEntry =
+      visibleEntries.find(
+        ([, v]) => v.offer.imageWeb || v.offer.imageUrl || v.offer.image
+      ) || cheapestEntry;
+
     const candidate: ScoredGroupCandidate = {
       itemId,
+      primaryProductId: cheapestEntry[1].offer.id,
+      primaryStore: cheapestEntry[0],
       productName: group.displayName,
       shortProductLabel: deriveShortProductLabel(group.displayName),
       sizeLabel: group.sizeLabel,
@@ -969,10 +1356,15 @@ export function selectTillSlipPool(
       savingPct,
       isTieForCheapest,
       validUntil: validity.validUntil,
+      updatedDate: validity.updatedDate,
       validUntilLabel: validity.label,
       isStaple: relevance.isStaple,
       relevanceScore: relevance.score,
+      recencyScore,
       matchedPreference,
+      image: imageEntry[1].offer.image,
+      imageWeb: imageEntry[1].offer.imageWeb,
+      imageUrl: imageEntry[1].offer.imageUrl,
     };
 
     if (visibleEntries.length >= 2) {
@@ -993,17 +1385,20 @@ export function selectTillSlipPool(
     if (a.matchedPreference !== b.matchedPreference) {
       return a.matchedPreference ? -1 : 1;
     }
+    if (a.recencyScore !== b.recencyScore) {
+      return b.recencyScore - a.recencyScore;
+    }
     if (a.isStaple !== b.isStaple) {
       return a.isStaple ? -1 : 1;
     }
+    // Combined Rand + percentage savings score so both high-Rand and high-% staples rise into top 30
+    const scoreA = a.savingRand * 0.7 + a.savingPct * 100 * 0.8 + a.relevanceScore * 0.25;
+    const scoreB = b.savingRand * 0.7 + b.savingPct * 100 * 0.8 + b.relevanceScore * 0.25;
+    if (Math.abs(scoreB - scoreA) > 0.05) {
+      return scoreB - scoreA;
+    }
     if (b.savingRand !== a.savingRand) {
       return b.savingRand - a.savingRand;
-    }
-    if (Math.abs(b.savingPct - a.savingPct) > 0.0001) {
-      return b.savingPct - a.savingPct;
-    }
-    if (b.relevanceScore !== a.relevanceScore) {
-      return b.relevanceScore - a.relevanceScore;
     }
     if (b.stores.length !== a.stores.length) {
       return b.stores.length - a.stores.length;
@@ -1011,29 +1406,41 @@ export function selectTillSlipPool(
     return a.itemId.localeCompare(b.itemId);
   };
 
-  const daySeed = hashString(todayIso);
+  const dayNumber = getUtcDayNumber(todayIso);
+  const limit = Math.max(1, maxItems);
 
   if (positiveMultiCandidates.length > 0) {
     positiveMultiCandidates.sort(compareCandidates);
     const prefPool = positiveMultiCandidates.filter((c) => c.matchedPreference);
-    const staplePool = positiveMultiCandidates.filter((c) => c.isStaple);
-    const rotationSource =
+    const recentPool = positiveMultiCandidates.filter((c) => c.recencyScore > 0);
+    const recencyFiltered =
+      recentPool.length >= NON_REPEAT_WINDOW_DAYS
+        ? recentPool
+        : positiveMultiCandidates;
+    const staplePool = recencyFiltered.filter((c) => c.isStaple);
+    const baseSource =
       prefPool.length > 0
         ? prefPool
-        : staplePool.length > 0
+        : staplePool.length >= NON_REPEAT_WINDOW_DAYS ||
+            (recencyFiltered.length <= 4 && staplePool.length > 0)
           ? staplePool
-          : positiveMultiCandidates;
-    const rotationBase = rotationSource.slice(0, Math.max(1, maxItems));
-    const offset = daySeed % rotationBase.length;
-    const rotated = [
-      ...rotationBase.slice(offset),
-      ...rotationBase.slice(0, offset),
-    ];
-    return rotated.map((picked, idx) =>
+          : recencyFiltered;
+
+    // Top 30 ranked candidates sorted canonically before seeded shuffle so daily picks stay deterministic
+    const topPool = baseSource
+      .slice(0, Math.min(baseSource.length, DAILY_CANDIDATE_POOL_LIMIT))
+      .sort((a, b) => a.itemId.localeCompare(b.itemId));
+
+    const shuffled = seededShuffle(topPool, DAILY_SHUFFLE_SEED);
+    const offset =
+      ((dayNumber % shuffled.length) + shuffled.length) % shuffled.length;
+    const rotated = [...shuffled.slice(offset), ...shuffled.slice(0, offset)];
+
+    return rotated.slice(0, limit).map((picked, idx) =>
       candidateToSelection(
         picked,
         'multi_store',
-        daySeed + picked.stores.length + idx,
+        dayNumber + idx + (hashString(picked.itemId) % 7),
         sourceKind
       )
     );
@@ -1053,11 +1460,16 @@ export function selectTillSlipPool(
       }
       return a.itemId.localeCompare(b.itemId);
     });
-    const topTied = tiedMultiCandidates.slice(0, Math.max(1, maxItems));
-    const offset = daySeed % topTied.length;
-    const rotated = [...topTied.slice(offset), ...topTied.slice(0, offset)];
+    const topTied = tiedMultiCandidates.slice(
+      0,
+      Math.min(tiedMultiCandidates.length, limit)
+    );
+    const shuffled = seededShuffle(topTied, DAILY_SHUFFLE_SEED);
+    const offset =
+      ((dayNumber % shuffled.length) + shuffled.length) % shuffled.length;
+    const rotated = [...shuffled.slice(offset), ...shuffled.slice(0, offset)];
     return rotated.map((picked, idx) =>
-      candidateToSelection(picked, 'multi_store', daySeed + idx, sourceKind)
+      candidateToSelection(picked, 'multi_store', dayNumber + idx, sourceKind)
     );
   }
 
@@ -1073,9 +1485,9 @@ export function selectTillSlipPool(
       return a.lowestPrice - b.lowestPrice;
     });
     return singleStoreCandidates
-      .slice(0, Math.max(1, maxItems))
+      .slice(0, limit)
       .map((picked, idx) =>
-        candidateToSelection(picked, 'single_store', daySeed + idx, sourceKind)
+        candidateToSelection(picked, 'single_store', dayNumber + idx, sourceKind)
       );
   }
 
@@ -1086,14 +1498,14 @@ export function selectTillSlipSpecial(
   offers: SpecialOfferInput[],
   options: PickTillSlipOptions = {}
 ): TillSlipSelection {
-  return selectTillSlipPool(offers, options, 5)[0];
+  return selectTillSlipPool(offers, options, DAILY_CANDIDATE_POOL_LIMIT)[0];
 }
 
 export function selectTillSlipPoolFromCatalogue(
   catalogue: IndexedProduct[],
   meta: CatalogueMeta | null,
   options: Omit<PickTillSlipOptions, 'shopMeta' | 'sourceKind'> = {},
-  maxItems = 6
+  maxItems = DAILY_CANDIDATE_POOL_LIMIT
 ): TillSlipSelection[] {
   const offers: SpecialOfferInput[] = catalogue.map((p) => ({
     id: p.id,
@@ -1107,14 +1519,19 @@ export function selectTillSlipPoolFromCatalogue(
     multiBuy: p.multiBuy,
     size: p.size,
     url: p.url,
+    image: p.image,
+    imageWeb: p.image_web,
+    imageUrl: p.image_url,
     validFrom: meta?.shops[p.store]?.validFrom,
     validTo: p.validUntil || meta?.shops[p.store]?.validUntil,
+    updated: meta?.shops[p.store]?.lastUpdated || meta?.updated,
   }));
 
   return selectTillSlipPool(
     offers,
     {
       ...options,
+      catalogueUpdated: options.catalogueUpdated || meta?.updated,
       shopMeta: meta?.shops,
       sourceKind: meta?.source || 'seed',
     },
@@ -1127,5 +1544,36 @@ export function selectTillSlipFromCatalogue(
   meta: CatalogueMeta | null,
   options: Omit<PickTillSlipOptions, 'shopMeta' | 'sourceKind'> = {}
 ): TillSlipSelection {
-  return selectTillSlipPoolFromCatalogue(catalogue, meta, options, 5)[0];
+  return selectTillSlipPoolFromCatalogue(
+    catalogue,
+    meta,
+    options,
+    DAILY_CANDIDATE_POOL_LIMIT
+  )[0];
+}
+
+/**
+ * Resolves today's deterministic till slip from a loaded catalogue, falling back cleanly
+ * to the 7 built-in weekday "Example" slips if the catalogue isn't loaded yet or has
+ * no valid multi-store saving candidate.
+ */
+export function selectDailyTillSlip(
+  catalogue: IndexedProduct[],
+  meta: CatalogueMeta | null,
+  todayIso: string = getJhbDateIso()
+): TillSlipSelection {
+  if (!meta || meta.source === 'seed' || catalogue.length === 0) {
+    return getExampleTillSlipForDay(todayIso);
+  }
+  const pool = selectTillSlipPoolFromCatalogue(
+    catalogue,
+    meta,
+    {todayIso, catalogueUpdated: meta.updated},
+    DAILY_CANDIDATE_POOL_LIMIT
+  );
+  const pick = pool[0];
+  if (pick && pick.kind === 'multi_store' && pick.savingRand > 0) {
+    return pick;
+  }
+  return getExampleTillSlipForDay(todayIso);
 }

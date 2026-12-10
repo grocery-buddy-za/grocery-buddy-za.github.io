@@ -47,6 +47,17 @@ interface GitHubTreeResp {
   tree?: Array<{path: string}>;
 }
 
+async function readIndexFile(filename: string): Promise<string> {
+  for (const dir of ['data/indexes', 'public/assets/aistudio']) {
+    try {
+      return await fs.readFile(path.join(ROOT, dir, filename), 'utf8');
+    } catch {
+      // try next path
+    }
+  }
+  return '{}';
+}
+
 async function fetchGitHubPublicImgHashes(): Promise<{
   woolies: Set<string>;
   checkers: Set<string>;
@@ -58,8 +69,9 @@ async function fetchGitHubPublicImgHashes(): Promise<{
   const pnp = new Set<string>();
   const shoprite = new Set<string>();
   try {
+    // Metadata tree list only (never fetches binary image contents)
     const res = await fetch(
-      'https://api.github.com/repos/grocery-buddy-za/grocery-buddy-za.github.io/git/trees/main?recursive=1',
+      'https://api.github.com/repos/Shampollionn/grocery-buddy-za-product-images/git/trees/main?recursive=1',
       {
         headers: {'User-Agent': 'GroceryBuddyZA/1.0'},
         signal: AbortSignal.timeout(12000),
@@ -251,6 +263,7 @@ function firstValid(
 }
 
 async function main() {
+  const indexesOnly = process.argv.includes('--indexes-only');
   const [
     catalogueRaw,
     manifestRaw,
@@ -261,18 +274,9 @@ async function main() {
   ] = await Promise.all([
     fs.readFile(path.join(ROOT, 'public/catalogue.json'), 'utf8'),
     fs.readFile(path.join(ROOT, 'public/product-images.json'), 'utf8'),
-    fs.readFile(
-      path.join(ROOT, 'data/indexes/images_index_6bbad947.json'),
-      'utf8'
-    ),
-    fs.readFile(
-      path.join(ROOT, 'data/indexes/images_index_c90e93ea.json'),
-      'utf8'
-    ),
-    fs.readFile(
-      path.join(ROOT, 'data/indexes/images_index_e7696499.json'),
-      'utf8'
-    ),
+    readIndexFile('images_index_6bbad947.json'),
+    readIndexFile('images_index_c90e93ea.json'),
+    readIndexFile('images_index_e7696499.json'),
     fetchGitHubPublicImgHashes(),
   ]);
 
@@ -283,33 +287,31 @@ async function main() {
   const pnpIdx = JSON.parse(pnpIdxRaw) as Record<string, string>;
 
   console.log(
-    `Loaded indexes -> woolies: ${Object.keys(wooliesIdx).length}, checkers: ${Object.keys(checkersIdx).length}, pnp: ${Object.keys(pnpIdx).length}. GitHub binaries -> woolies: ${ghHashes.woolies.size}, checkers: ${ghHashes.checkers.size}, pnp: ${ghHashes.pnp.size}, shoprite: ${ghHashes.shoprite.size}`
+    `Loaded indexes -> woolies: ${Object.keys(wooliesIdx).length}, checkers: ${Object.keys(checkersIdx).length}, pnp: ${Object.keys(pnpIdx).length}. Shampollionn repo files -> woolies: ${ghHashes.woolies.size}, checkers: ${ghHashes.checkers.size}, pnp: ${ghHashes.pnp.size}, shoprite: ${ghHashes.shoprite.size}`
   );
 
   const exact = manifest.exact || {};
   const brand = manifest.brand || {};
 
-  // 1. Build reverse lookup for local /img/woolies and /img/checkers assets
-  const lookup = buildLocalIndexLookup(wooliesIdx, checkersIdx, {
-    woolies: ghHashes.woolies,
-    checkers: ghHashes.checkers,
-  });
+  // 1. Build reverse lookup for hosted Shampollionn woolies, checkers & pnp assets
+  const lookup = buildLocalIndexLookup(
+    wooliesIdx,
+    checkersIdx,
+    {
+      woolies: ghHashes.woolies,
+      checkers: ghHashes.checkers,
+      pnp: ghHashes.pnp,
+    },
+    pnpIdx
+  );
 
-  // Normalize any existing external Woolworths/Sixty60 URLs in exact & brand to local /img/*
+  // Normalize any existing indexed Woolworths/Sixty60/PnP/local URLs in exact to hosted GitHub Pages URLs
   let normalizedExact = 0;
-  let normalizedBrand = 0;
   for (const [k, u] of Object.entries(exact)) {
     const mapped = mapUrlToLocalIndexAsset(u, lookup);
     if (mapped && mapped !== u) {
       exact[k] = mapped;
       normalizedExact++;
-    }
-  }
-  for (const [bk, u] of Object.entries(brand)) {
-    const mapped = mapUrlToLocalIndexAsset(u, lookup);
-    if (mapped && mapped !== u) {
-      brand[bk] = mapped;
-      normalizedBrand++;
     }
   }
 
@@ -322,7 +324,7 @@ async function main() {
   for (const item of woolItems) {
     const key = `woolworths:${item.name.toLowerCase().trim()}`;
     const existing = exact[key];
-    if (existing && existing.startsWith('/img/woolies/')) continue;
+    if (existing && (existing.startsWith('/img/woolies/') || existing.includes('/img/woolies/'))) continue;
     const hit = matchWooliesItemInIndex(item.name, woolEntries);
     if (hit) {
       if (existing) woolUpgradedToLocal++;
@@ -338,7 +340,7 @@ async function main() {
   }
 
   console.log(
-    `Woolworths index sync -> upgraded ${woolUpgradedToLocal} CDN to /img/woolies, resolved ${woolNewLocal} missing. Normalized existing: exact=${normalizedExact}, brand=${normalizedBrand}.`
+    `Woolworths index sync -> upgraded ${woolUpgradedToLocal} CDN to hosted woolies, resolved ${woolNewLocal} missing. Normalized existing: exact=${normalizedExact}.`
   );
 
   // 3. Zero-cost cross-store national brand matching from all resolved items
@@ -355,7 +357,7 @@ async function main() {
   const refBuckets = buildNationalBrandReferences(allRefs);
 
   let crossStoreMatched = 0;
-  const storesOrder: ShopKey[] = ['pnp', 'checkers', 'shoprite', 'makro'];
+  const storesOrder: ShopKey[] = ['pnp', 'checkers', 'shoprite', 'makro', 'dischem', 'clicks'];
   for (const store of storesOrder) {
     for (const item of catalogue.shops[store]?.items || []) {
       const k = `${store}:${item.name.toLowerCase().trim()}`;
@@ -389,7 +391,7 @@ async function main() {
   const flushManifest = async () => {
     const payload: ProductImagesManifest = {
       v: 1,
-      updated: '2026-12-04',
+      updated: new Date().toISOString().slice(0, 10),
       exactCount: Object.keys(exact).length,
       brandCount: Object.keys(brand).length,
       exact,
@@ -399,6 +401,11 @@ async function main() {
     return payload;
   };
   await flushManifest();
+
+  if (indexesOnly) {
+    console.log('Indexes-only mode complete; skipping external live retailer API fetches.');
+    return;
+  }
 
   // 4. Live multi-provider enrichment for remaining national-brand Checkers, PnP, Shoprite, Makro items
   const todo: Array<{store: ShopKey; name: string}> = [];

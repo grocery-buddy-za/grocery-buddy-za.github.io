@@ -73,10 +73,13 @@ export function buildRepoFallbackUrl(
   return built || null;
 }
 
+const SUBFOLDER_SHOPS = new Set(['pnp', 'shoprite']);
+
 /**
  * Normalizes any product image reference into a loadable URL:
  * - Local `/img/<shop>/<file>`, `public/img/<shop>/<file>`, old GitHub raw, or
- *   already-hosted GitHub Pages URLs -> built via `imgUrl(shop, file)`
+ *   already-hosted GitHub Pages URLs -> built via `imgUrl(shop, file)` (preserving
+ *   `images/` subfolder for `pnp` and `shoprite` hosted repo paths)
  * - Bare filenames or relative paths (e.g. `abc.webp`, `images/abc.webp`) -> built via `imgUrl(shop, file)`
  * - External third-party `https://` CDN URLs or `data:image/` URLs -> preserved as-is
  * - Unmapped local paths -> `null`
@@ -92,7 +95,16 @@ export function resolveProductImageSrc(
   const normalizedSlashes = trimmed.replace(/\\/g, '/');
   const repoMatch = normalizedSlashes.match(REPO_OR_LOCAL_IMG_PATH_RE);
   if (repoMatch) {
-    const built = imgUrl(repoMatch[1], repoMatch[2]);
+    const folder = SHOP_FOLDERS[String(repoMatch[1] || '').trim().toLowerCase()];
+    if (!folder) return null;
+    const rawSubpath = repoMatch[2].split(/[?#]/, 1)[0];
+    if (SUBFOLDER_SHOPS.has(folder) && /^images\//i.test(rawSubpath)) {
+      const filename = extractImageFilename(rawSubpath);
+      return filename
+        ? `${PRODUCT_IMAGES_BASE_URL}${folder}/images/${encodeURIComponent(filename)}`
+        : null;
+    }
+    const built = imgUrl(folder, repoMatch[2]);
     return built || null;
   }
 
@@ -101,7 +113,16 @@ export function resolveProductImageSrc(
   }
 
   if (!shop) return null;
-  const built = imgUrl(shop, trimmed);
+  const folder = SHOP_FOLDERS[String(shop).trim().toLowerCase()];
+  if (!folder) return null;
+  const bareNoQuery = normalizedSlashes.split(/[?#]/, 1)[0].replace(/^\.\//, '');
+  if (SUBFOLDER_SHOPS.has(folder) && /^images\//i.test(bareNoQuery)) {
+    const filename = extractImageFilename(bareNoQuery);
+    return filename
+      ? `${PRODUCT_IMAGES_BASE_URL}${folder}/images/${encodeURIComponent(filename)}`
+      : null;
+  }
+  const built = imgUrl(folder, trimmed);
   return built || null;
 }
 
