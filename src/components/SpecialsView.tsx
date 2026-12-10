@@ -1,5 +1,4 @@
 import {
-  AlertTriangle,
   ArrowRight,
   Bell,
   BellRing,
@@ -27,12 +26,10 @@ import {
 import {CATEGORY_FALLBACK_TILES} from '../data/tileFallbacks';
 import {getApiJson} from '../lib/api';
 import {
-  formatShortDate,
   formatZar,
   getJhbTodayIso,
   getShopFreshness,
   getShopInfo,
-  getShopUpdateAge,
   getStoreLoyaltyProgram,
 } from '../lib/format';
 import {t} from '../lib/i18n';
@@ -1063,38 +1060,6 @@ export function SpecialsView({
     return sorted;
   }, [productsBeforeBrand, selectedBrand, sortBy, ownedCards]);
 
-  const staleShops = useMemo(() => {
-    if (!catalogueMeta?.shops) return [];
-    const out: Array<{
-      key: ShopKey;
-      label: string;
-      updatedLabel: string;
-      daysAgo: number;
-    }> = [];
-    for (const shop of SHOPS) {
-      const meta = catalogueMeta.shops[shop.key];
-      if (!meta || meta.itemCount <= 0) continue;
-      const age = getShopUpdateAge(meta);
-      if (age.isStale && age.daysAgo !== null) {
-        out.push({
-          key: shop.key,
-          label: shop.label,
-          updatedLabel: age.updatedLabel,
-          daysAgo: age.daysAgo,
-        });
-      }
-    }
-    return out;
-  }, [catalogueMeta]);
-
-  const selectedShopAge = useMemo(
-    () =>
-      selectedShop === 'all'
-        ? null
-        : getShopUpdateAge(catalogueMeta?.shops[selectedShop]),
-    [selectedShop, catalogueMeta]
-  );
-
   useEffect(() => {
     if (!filterDidMountRef.current) {
       filterDidMountRef.current = true;
@@ -1250,11 +1215,11 @@ export function SpecialsView({
             const meta = catalogueMeta?.shops[shop.key];
             const count = meta?.itemCount;
             const fresh = getShopFreshness(meta);
-            const age = getShopUpdateAge(meta);
             return (
               <button
                 key={shop.key}
                 type="button"
+                title={fresh.label}
                 onClick={() => {
                   setSelectedShop(shop.key);
                   setComingSoonNotice(null);
@@ -1271,7 +1236,7 @@ export function SpecialsView({
                     ({count.toLocaleString('en-ZA')})
                   </span>
                 )}
-                {fresh.ended ? (
+                {fresh.ended && (
                   <span
                     className={`rounded px-1.5 py-0.5 text-xs font-bold uppercase ${
                       selectedShop === shop.key
@@ -1281,20 +1246,6 @@ export function SpecialsView({
                   >
                     Ended
                   </span>
-                ) : (
-                  age.isStale &&
-                  age.daysAgo !== null && (
-                    <span
-                      title={`${shop.label} last updated ${age.updatedLabel} (${age.daysAgo} days ago)`}
-                      className={`rounded px-1.5 py-0.5 text-xs font-bold ${
-                        selectedShop === shop.key
-                          ? 'bg-white/20 text-white'
-                          : 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
-                      }`}
-                    >
-                      {age.daysAgo}d
-                    </span>
-                  )
                 )}
               </button>
             );
@@ -1902,29 +1853,28 @@ export function SpecialsView({
           </span>
           <span aria-hidden="true">·</span>
           <span className="inline-flex flex-wrap items-center gap-1 text-xs text-zinc-600 dark:text-zinc-400">
-            {selectedShop !== 'all' && selectedShopAge?.shortLabel ? (
-              <span
-                className={
-                  selectedShopAge.isStale
-                    ? 'font-semibold text-amber-800 dark:text-amber-300'
-                    : ''
-                }
-              >
-                {selectedShopAge.shortLabel}
-                {selectedShopAge.isStale && selectedShopAge.daysAgo !== null
-                  ? ` (${selectedShopAge.daysAgo}d ago)`
-                  : ''}
-              </span>
-            ) : staleShops.length > 0 ? (
-              <span className="text-amber-800 dark:text-amber-300 font-medium">
-                Verify {staleShops.map((s) => s.label).join(', ')} (&gt;7d old)
-              </span>
-            ) : (
-              <span>
-                Updated {catalogueMeta?.updated ? formatShortDate(catalogueMeta.updated) : 'recently'}
-              </span>
-            )}
-            <span aria-hidden="true">·</span>
+            {selectedShop !== 'all' &&
+              (() => {
+                const selectedFresh = getShopFreshness(
+                  catalogueMeta?.shops[selectedShop]
+                );
+                return (
+                  <>
+                    <span
+                      className={
+                        selectedFresh.ended
+                          ? 'font-semibold text-red-700 dark:text-red-400'
+                          : selectedFresh.expiringSoon
+                            ? 'font-semibold text-amber-700 dark:text-amber-300'
+                            : ''
+                      }
+                    >
+                      {selectedFresh.label}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                  </>
+                );
+              })()}
             <span>Prices may differ by store/province</span>
             <InfoTooltip
               topic="province"
@@ -1948,29 +1898,6 @@ export function SpecialsView({
           </button>
         )}
       </div>
-
-      {selectedShop !== 'all' && selectedShopAge?.isStale && (
-        <div
-          role="status"
-          className="flex items-start gap-2 rounded-xl border border-amber-300/80 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-200"
-        >
-          <AlertTriangle
-            className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300"
-            aria-hidden="true"
-          />
-          <p className="min-w-0 leading-snug">
-            <strong className="font-semibold">
-              {getShopInfo(selectedShop).label}
-            </strong>{' '}
-            prices last updated{' '}
-            <strong className="font-semibold">
-              {selectedShopAge.updatedLabel}
-            </strong>{' '}
-            ({selectedShopAge.daysAgo} days ago) — older than 7 days, please verify
-            in store.
-          </p>
-        </div>
-      )}
 
       {selectedShop !== 'all' &&
         (selectedShop === 'dischem' ||
@@ -2101,7 +2028,6 @@ export function SpecialsView({
             const watched = isProductWatched(item);
             const shopMetaForItem = catalogueMeta?.shops[item.store];
             const fresh = getShopFreshness(shopMetaForItem, item);
-            const updateAge = getShopUpdateAge(shopMetaForItem);
             const isVatZero = isVatZeroRatedItem(item);
             const unitText = unitPricesEnabled
               ? formatEffectiveUnitPrice(item, ownedCards)
@@ -2231,17 +2157,6 @@ export function SpecialsView({
                         </span>
                       )}
                       <span>{fresh.label}</span>
-                      {updateAge.compactCardLabel && (
-                        <span
-                          className={
-                            updateAge.isStale
-                              ? 'font-semibold text-amber-800 dark:text-amber-300'
-                              : 'text-zinc-500 dark:text-zinc-400'
-                          }
-                        >
-                          · {updateAge.compactCardLabel}
-                        </span>
-                      )}
                       {isVatZero && (
                         <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                           · 0% VAT

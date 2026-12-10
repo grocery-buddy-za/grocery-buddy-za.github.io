@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {SHOPS} from '../data/categories';
-import {getShopFreshness, getShopUpdateAge} from '../lib/format';
+import {getShopFreshness} from '../lib/format';
 import type {GoogleUser} from '../lib/google';
 import type {ShopKey, ShopMeta} from '../types/grocery';
 import {ShopLogo} from './ShopLogo';
@@ -183,18 +183,16 @@ export function LegalModal({
 
               <section className="space-y-2.5">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  Retailer Data Sources &amp; Last Updated Dates
+                  Retailer Data Sources &amp; Price Validity
                 </h3>
                 <p className="text-xs text-zinc-600 dark:text-zinc-400">
                   Prices come from published South African retailer catalogues,
-                  weekly promotional flyers, and barcode indexes. Any store older
-                  than 7 days is automatically flagged with an amber warning so
-                  you know to double-check the shelf tag.
+                  weekly promotional flyers, and barcode indexes, with each
+                  store&rsquo;s current valid-until date shown below.
                 </p>
                 <div className="divide-y divide-zinc-200/80 dark:divide-zinc-800 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50">
                   {SHOPS.map((shop) => {
                     const meta = shopsMeta?.[shop.key];
-                    const age = getShopUpdateAge(meta);
                     const fresh = getShopFreshness(meta);
                     return (
                       <div
@@ -210,20 +208,6 @@ export function LegalModal({
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                          {age.shortLabel && (
-                            <span
-                              className={
-                                age.isStale
-                                  ? 'font-semibold text-amber-800 dark:text-amber-300'
-                                  : 'text-zinc-600 dark:text-zinc-400'
-                              }
-                            >
-                              {age.shortLabel}
-                              {age.isStale && age.daysAgo !== null
-                                ? ` (${age.daysAgo}d old — verify)`
-                                : ''}
-                            </span>
-                          )}
                           <span
                             className={`rounded-md px-2 py-0.5 font-semibold ${
                               fresh.ended
@@ -572,15 +556,15 @@ export function LegalModal({
 
               <section className="space-y-1.5">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  2. Price Accuracy &amp; Date Stamps
+                  2. Price Accuracy &amp; Validity Windows
                 </h3>
                 <p>
-                  Every price includes the catalogue update date{' '}
-                  {lastUpdated ? `(${lastUpdated})` : ''} and may differ in
-                  store depending on branch stock, regional promos, or expiry
-                  windows. A store is labeled &ldquo;Cheapest&rdquo; only when
-                  indexed basket data covers all requested items at a lower
-                  verified total than competing chains.
+                  Every store price shows its catalogue valid-until date where
+                  available and may differ in store depending on branch stock,
+                  regional promos, or expiry windows. A store is labeled
+                  &ldquo;Cheapest&rdquo; only when indexed basket data covers all
+                  requested items at a lower verified total than competing
+                  chains.
                 </p>
               </section>
 

@@ -381,7 +381,7 @@ export function OrderView({
                   )}
                 </div>
                 <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Prices updated {catalogueUpdated || 'recently'} · May differ in store
+                  Prices may differ in store
                 </p>
               </div>
 

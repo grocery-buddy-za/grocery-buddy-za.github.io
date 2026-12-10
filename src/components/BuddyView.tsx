@@ -32,7 +32,6 @@ import {
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {CATEGORIES, QUICK_PRESETS} from '../data/categories';
 import {
-  formatShortDate,
   formatZar,
   formatZarWhole,
   getShopFreshness,
@@ -1873,7 +1872,7 @@ export function BuddyView({
                           : 'Live basket estimate'}
                       </p>
                       <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                        Updated {catalogueMeta?.updated || 'recently'} · Prices may vary by store or province
+                        Prices may vary by store or province
                       </p>
                     </div>
                   </div>
@@ -2866,7 +2865,7 @@ export function BuddyView({
                 })}
 
                 <p className="pt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Prices updated {catalogueMeta?.updated || 'recently'} · More stores soon: Spar · Boxer · May differ in store.
+                  More stores soon: Spar · Boxer · Prices may differ in store.
                 </p>
               </section>
 
@@ -3234,15 +3233,11 @@ export function BuddyView({
                               getShopFreshness(
                                 catalogueMeta?.shops[
                                   singleResult.cheapestProduct.store
-                                ]
+                                ],
+                                singleResult.cheapestProduct
                               ).label
                             }
                           </span>
-                          {catalogueMeta?.updated && (
-                            <span>
-                              · Updated {formatShortDate(catalogueMeta.updated)}
-                            </span>
-                          )}
                         </div>
                       </div>
                     </div>
@@ -3273,7 +3268,7 @@ export function BuddyView({
                     </div>
                   </div>
 
-                  {/* Store count summary & expired-catalogue transparency */}
+                  {/* Store count summary */}
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
                     <span>
                       Matched in{' '}
@@ -3283,9 +3278,6 @@ export function BuddyView({
                       </strong>{' '}
                       loaded stores (all {singleResult.perStore.length} shown below · SPAR &amp; Boxer coming soon)
                     </span>
-                    {catalogueMeta?.updated && (
-                      <span>Snapshot updated {formatShortDate(catalogueMeta.updated)}</span>
-                    )}
                   </div>
 
                   <div
@@ -3299,7 +3291,10 @@ export function BuddyView({
                         row.best.id === singleResult.cheapestProduct.id;
                       const loyalty = getStoreLoyaltyProgram(row.store);
                       const shopInfo = getShopInfo(row.store);
-                      const fresh = getShopFreshness(catalogueMeta?.shops[row.store]);
+                      const fresh = getShopFreshness(
+                        catalogueMeta?.shops[row.store],
+                        row.best
+                      );
                       const allStoreOffers = row.best
                         ? [row.best, ...row.alternatives]
                         : [];
@@ -3371,11 +3366,6 @@ export function BuddyView({
                               </span>
                             )}
                             <span>{fresh.label}</span>
-                            {catalogueMeta?.updated && (
-                              <span className="text-zinc-400 dark:text-zinc-500">
-                                · Updated {formatShortDate(catalogueMeta.updated)}
-                              </span>
-                            )}
                             {ownedCards.includes('vitality') && loyalty.vitality && (
                               <span className="text-rose-700 dark:text-rose-300">
                                 · Vitality {loyalty.vitality.program}

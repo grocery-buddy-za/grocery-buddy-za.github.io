@@ -1,5 +1,4 @@
 import {
-  AlertTriangle,
   ArrowLeft,
   Bell,
   BellRing,
@@ -27,7 +26,6 @@ import {
   getProductVitalityInfo,
   getShopFreshness,
   getShopInfo,
-  getShopUpdateAge,
   getStoreLoyaltyProgram,
 } from '../lib/format';
 import {getProductPriceHistory} from '../lib/insights';
@@ -153,7 +151,6 @@ export function ProductSheet({
   const shopInfo = getShopInfo(product.store);
   const loyalty = getStoreLoyaltyProgram(product.store);
   const fresh = getShopFreshness(shopMeta, product);
-  const updateAge = getShopUpdateAge(shopMeta);
   const inOrder = orderQty > 0;
   const categoryLabel =
     CATEGORIES.find((c) => c.key === product.category)?.label || 'Specials';
@@ -389,9 +386,8 @@ export function ProductSheet({
                 <span>
                   {effectiveValidUntil
                     ? `Valid until ${formatShortDate(effectiveValidUntil)}`
-                    : fresh.label}
-                  {updateAge.shortLabel ? ` · ${updateAge.shortLabel}` : ''} · Prices
-                  may differ by store/province
+                    : fresh.label}{' '}
+                  · Prices may differ by store/province
                 </span>
                 <InfoTooltip
                   topic="province"
@@ -401,25 +397,6 @@ export function ProductSheet({
               </div>
             </div>
           </div>
-
-          {updateAge.isStale && (
-            <div
-              role="status"
-              className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300/80 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 px-3 py-2.5 text-xs text-amber-950 dark:text-amber-200"
-            >
-              <AlertTriangle
-                className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300"
-                aria-hidden="true"
-              />
-              <p className="min-w-0 leading-snug">
-                <strong className="font-semibold">{shopInfo.label}</strong> prices
-                were last updated{' '}
-                <strong className="font-semibold">{updateAge.updatedLabel}</strong>{' '}
-                ({updateAge.daysAgo} days ago) — older than 7 days, so please verify
-                the shelf tag in store.
-              </p>
-            </div>
-          )}
 
           {shopInfo.limitedSelection && (
             <div className="mt-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/35 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
@@ -729,11 +706,6 @@ export function ProductSheet({
                                   (viewing)
                                 </span>
                               </div>
-                              {row.isStale && (
-                                <span className="mt-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
-                                  {row.updatedShort}
-                                </span>
-                              )}
                             </div>
                           ) : (
                             <button
@@ -752,11 +724,6 @@ export function ProductSheet({
                               <span className="mt-0.5 max-w-[160px] truncate text-xs text-zinc-600 dark:text-zinc-400">
                                 {row.product.name}
                               </span>
-                              {row.isStale && (
-                                <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
-                                  {row.updatedShort}
-                                </span>
-                              )}
                             </button>
                           )}
                         </td>
