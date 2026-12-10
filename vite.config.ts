@@ -100,6 +100,13 @@ export default defineConfig(() => {
               form_factor: 'narrow',
               label: 'Grocery Buddy ZA mobile specials comparison',
             },
+            {
+              src: '/screenshot-mobile-compare.png',
+              sizes: '390x844',
+              type: 'image/png',
+              form_factor: 'narrow',
+              label: 'Grocery Buddy ZA smart shopping list and quick price check',
+            },
           ],
         },
         workbox: {
@@ -111,6 +118,7 @@ export default defineConfig(() => {
           globIgnores: [
             '**/og-preview.png',
             '**/screenshot-mobile.png',
+            '**/screenshot-mobile-compare.png',
             '**/icon-512.png',
             '**/icon-maskable-512.png',
             'assets/aistudio/**',
@@ -196,12 +204,13 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /^https:\/\/(?:cdn-prd-02\.pnp\.co\.za|media\.takealot\.com|images\.openfoodfacts\.org)\/.*/i,
-              handler: 'CacheFirst',
+              urlPattern:
+                /^https:\/\/(?:shampollionn\.github\.io\/grocery-buddy-za-product-images|cdn-prd-02\.pnp\.co\.za|media\.takealot\.com|images\.openfoodfacts\.org|catalog\.sixty60\.co\.za|cdn\.sixty60\.co\.za|assets\.woolworthsstatic\.co\.za|www\.dischem\.co\.za|clicks\.co\.za)\/.*/i,
+              handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'product-cdn-images-cache',
                 expiration: {
-                  maxEntries: 500,
+                  maxEntries: 600,
                   maxAgeSeconds: 60 * 60 * 24 * 7,
                 },
                 cacheableResponse: {
@@ -297,9 +306,10 @@ export default defineConfig(() => {
               return 'barcode';
             }
             if (
-              id.includes('node_modules/react') ||
-              id.includes('node_modules/react-dom') ||
-              id.includes('node_modules/lucide-react')
+              id.includes('node_modules/react/') ||
+              id.includes('node_modules/react-dom/') ||
+              id.includes('node_modules/scheduler/') ||
+              id.includes('node_modules/lucide-react/')
             ) {
               return 'vendor';
             }

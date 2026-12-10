@@ -1,7 +1,12 @@
 node_modules
 dist
+dev-dist
+server.js
 data
+.aistudio
+.playwright-cli
 .env
 .env.*
 !.env.example
 .git
+*.log

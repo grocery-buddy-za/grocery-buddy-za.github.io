@@ -3,6 +3,8 @@ import {Component, type ErrorInfo, type ReactNode} from 'react';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
+  resetKey?: string | number;
+  compact?: boolean;
 }
 
 interface ErrorBoundaryState {
@@ -24,6 +26,12 @@ export class ErrorBoundary extends Component<
       hasError: true,
       message: error?.message || 'An unexpected error occurred.',
     };
+  }
+
+  componentDidUpdate(prevProps: ErrorBoundaryProps) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({hasError: false, message: ''});
+    }
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -55,8 +63,12 @@ export class ErrorBoundary extends Component<
       // plain text error
     }
 
+    const containerClass = this.props.compact
+      ? 'min-h-[360px] flex items-center justify-center rounded-2xl bg-[#FAFAF8] dark:bg-[#121016] px-4 py-10'
+      : 'min-h-screen flex items-center justify-center bg-[#FAFAF8] dark:bg-[#121016] px-4 py-10';
+
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAFAF8] dark:bg-[#121016] px-4 py-10">
+      <div className={containerClass}>
         <div className="w-full max-w-md rounded-2xl bg-white dark:bg-zinc-900 p-6 shadow-xl text-center space-y-4">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">
             <AlertTriangle className="h-6 w-6" aria-hidden="true" />

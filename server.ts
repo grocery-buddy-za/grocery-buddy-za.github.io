@@ -2063,9 +2063,22 @@ async function startServer() {
     })
   );
 
+  let canonicalOriginUrl: URL | null = null;
+  if (process.env.CANONICAL_ORIGIN) {
+    try {
+      const parsed = new URL(process.env.CANONICAL_ORIGIN.trim());
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        canonicalOriginUrl = parsed;
+      }
+    } catch {
+      canonicalOriginUrl = null;
+    }
+  }
+
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     res.setHeader(
       'Permissions-Policy',
       'camera=(self), geolocation=(self), microphone=(self)'
@@ -2079,6 +2092,32 @@ async function startServer() {
         'max-age=31536000; includeSubDomains'
       );
     }
+
+    if (
+      isProd &&
+      canonicalOriginUrl &&
+      (req.method === 'GET' || req.method === 'HEAD') &&
+      req.path !== '/api/health' &&
+      !req.path.startsWith('/.well-known/')
+    ) {
+      const reqHost = (req.get('host') || '').trim();
+      if (reqHost && !/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(reqHost)) {
+        const reqProto =
+          req.headers['x-forwarded-proto']?.toString().split(',')[0].trim() ||
+          req.protocol;
+        const targetProto = canonicalOriginUrl.protocol.replace(/:$/, '');
+        if (
+          reqHost.toLowerCase() !== canonicalOriginUrl.host.toLowerCase() ||
+          reqProto !== targetProto
+        ) {
+          const safePath = /^\/(?:[^/\\]|$)/.test(req.originalUrl)
+            ? req.originalUrl
+            : '/';
+          return res.redirect(301, `${canonicalOriginUrl.origin}${safePath}`);
+        }
+      }
+    }
+
     return next();
   });
 
@@ -2263,7 +2302,8 @@ async function startServer() {
   app.use('/api/catalogue/download', rateLimit(15, 60_000));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ok: true});
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ok: true, uptimeSec: Math.round(process.uptime())});
   });
 
   app.get('/api/store-catalogues', async (_req, res) => {
@@ -2964,6 +3004,42 @@ Strict rules:
     return res.redirect(302, target);
   });
 
+  app.get('/.well-known/assetlinks.json', async (_req, res, next) => {
+    try {
+      const baseDir = isProd
+        ? path.resolve(__dirname, 'dist')
+        : path.resolve(__dirname, 'public');
+      const assetLinksPath = path.join(baseDir, '.well-known', 'assetlinks.json');
+      const raw = await fs.readFile(assetLinksPath, 'utf8');
+      const extraSha = (process.env.ANDROID_TWA_SHA256 || '')
+        .split(',')
+        .map((s) => s.trim().toUpperCase())
+        .filter((s) => /^[0-9A-F]{2}(?::[0-9A-F]{2}){31}$/.test(s));
+
+      res.setHeader('Cache-Control', 'no-cache');
+      res.type('application/json; charset=utf-8');
+      if (extraSha.length === 0) {
+        return res.send(raw);
+      }
+      const parsed = JSON.parse(raw) as Array<{
+        relation?: string[];
+        target?: {
+          namespace?: string;
+          package_name?: string;
+          sha256_cert_fingerprints?: string[];
+        };
+      }>;
+      if (Array.isArray(parsed) && parsed[0]?.target) {
+        const existing = new Set(parsed[0].target.sha256_cert_fingerprints || []);
+        for (const fp of extraSha) existing.add(fp);
+        parsed[0].target.sha256_cert_fingerprints = Array.from(existing);
+      }
+      return res.json(parsed);
+    } catch {
+      return next();
+    }
+  });
+
   if (!isProd) {
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
@@ -3004,13 +3080,35 @@ Strict rules:
               'Cache-Control',
               'public, max-age=31536000, immutable'
             );
+          } else if (/[/\\]catalogue[^/\\]*\.json$/i.test(filePath)) {
+            res.setHeader(
+              'Cache-Control',
+              'public, max-age=300, stale-while-revalidate=3600'
+            );
+          } else if (filePath.endsWith('product-images.json')) {
+            res.setHeader(
+              'Cache-Control',
+              'public, max-age=3600, stale-while-revalidate=86400'
+            );
+          } else if (/\.(?:png|webp|jpg|jpeg|svg|ico)$/i.test(filePath)) {
+            res.setHeader(
+              'Cache-Control',
+              'public, max-age=86400, stale-while-revalidate=604800'
+            );
           }
         },
       })
     );
     app.get('*', (req, res, next) => {
-      if (req.path.startsWith('/__/')) {
+      if (
+        req.path.startsWith('/__/') ||
+        req.path.startsWith('/api/') ||
+        req.path.startsWith('/.well-known/')
+      ) {
         return next();
+      }
+      if (path.extname(req.path)) {
+        return res.status(404).send('Not found');
       }
       return res.sendFile(path.join(distDir, 'index.html'));
     });

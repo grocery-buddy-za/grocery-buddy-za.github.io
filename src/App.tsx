@@ -13,6 +13,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {ErrorBoundary} from './components/ErrorBoundary';
 import {getUserInitial} from './components/GoogleSignIn';
 import type {LegalTab} from './components/LegalModal';
 import {OfflineBanner} from './components/OfflineBanner';
@@ -1878,6 +1879,7 @@ export default function App() {
 
       {/* MAIN CONTENT */}
       <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 overflow-x-clip px-3 py-3 sm:px-6 sm:py-6 pb-8 lg:pb-10">
+        <ErrorBoundary resetKey={view} compact>
         <Suspense fallback={<ViewSkeleton />}>
         {view === 'buddy' && (
           <BuddyView
@@ -2189,6 +2191,7 @@ export default function App() {
           />
         )}
         </Suspense>
+        </ErrorBoundary>
 
       </main>
 

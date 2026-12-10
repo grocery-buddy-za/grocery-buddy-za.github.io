@@ -532,7 +532,20 @@ export function SpecialsView({
     readSavedSpecialsFilters()
   );
   const [searchQuery, setSearchQuery] = useState(initialFilters.searchQuery);
-  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const [debouncedQuery, setDebouncedQuery] = useState(initialFilters.searchQuery);
+  const deferredSearchQuery = useDeferredValue(debouncedQuery);
+
+  useEffect(() => {
+    if (searchQuery === debouncedQuery) return;
+    if (!searchQuery.trim()) {
+      setDebouncedQuery(searchQuery);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(searchQuery);
+    }, 160);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, debouncedQuery]);
   const [selectedCategory, setSelectedCategory] = useState<CategoryKey>(
     initialFilters.selectedCategory
   );
@@ -1129,6 +1142,7 @@ export function SpecialsView({
   }, [dataSaverImages, catalogue.length, seasonalOffersMap, filteredProducts]);
 
   const jumpToSearchResults = (rawQuery = searchQuery) => {
+    setDebouncedQuery(rawQuery);
     const trimmed = rawQuery.trim();
     if (trimmed) {
       const targetAisle = inferAisleForQuery(trimmed, catalogue);
@@ -1174,6 +1188,7 @@ export function SpecialsView({
                 type="button"
                 onClick={() => {
                   setSearchQuery('');
+                  setDebouncedQuery('');
                   searchInputRef.current?.focus();
                 }}
                 aria-label="Clear search"
