@@ -1703,9 +1703,9 @@ export function BuddyView({
           </section>
 
           {/* Sticky Primary Action Bar with Running Total */}
-          <div className="sticky bottom-[74px] md:bottom-4 z-20 pt-2 pb-1 bg-gradient-to-t from-[#F7F7F8] via-[#F7F7F8]/95 to-transparent dark:from-[#0D1117] dark:via-[#0D1117]/95 space-y-1.5">
+          <div className="sticky bottom-[74px] lg:bottom-4 z-20 rounded-2xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-zinc-200/80 dark:border-zinc-800/80 p-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.4)] space-y-2">
             {draftItems.length > 0 && draftEstimate.matchedCount > 0 && (
-              <div className="flex items-center justify-between px-2 text-xs font-semibold text-zinc-600 dark:text-zinc-300 tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-1 text-xs font-semibold text-zinc-600 dark:text-zinc-300 tabular-nums">
                 <span>
                   {draftEstimate.totalUnits}{' '}
                   {draftEstimate.totalUnits === 1 ? 'item' : 'items'} in list
@@ -1858,19 +1858,24 @@ export function BuddyView({
                         {formatZar(spent)}
                       </p>
                     </div>
-                    <p
-                      className={`mt-1.5 text-xs font-semibold tabular-nums ${
-                        overBudget && budget > 0
-                          ? 'text-amber-700 dark:text-amber-300'
-                          : 'text-emerald-700 dark:text-emerald-400'
-                      }`}
-                    >
-                      {budget > 0
-                        ? overBudget
-                          ? `${formatZar(Math.abs(remaining))} over R${budget} budget`
-                          : `${formatZar(remaining)} left in budget`
-                        : 'Live basket estimate'}
-                    </p>
+                    <div className="space-y-1 mt-1.5">
+                      <p
+                        className={`text-xs font-semibold tabular-nums ${
+                          overBudget && budget > 0
+                            ? 'text-amber-700 dark:text-amber-300'
+                            : 'text-emerald-700 dark:text-emerald-400'
+                        }`}
+                      >
+                        {budget > 0
+                          ? overBudget
+                            ? `${formatZar(Math.abs(remaining))} over R${budget} budget`
+                            : `${formatZar(remaining)} left in budget`
+                          : 'Live basket estimate'}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        Updated {catalogueMeta?.updated || 'recently'} · Prices may vary by store or province
+                      </p>
+                    </div>
                   </div>
                 </div>
 
@@ -3435,7 +3440,7 @@ export function BuddyView({
                                               {formatZar(effPrice)}
                                               {offer.combo.regularPrice &&
                                                 offer.combo.regularPrice > offer.price && (
-                                                  <span className="ml-1 font-normal line-through text-zinc-400">
+                                                  <span className="ml-1 font-normal line-through text-zinc-500 dark:text-zinc-400">
                                                     {formatZar(offer.combo.regularPrice)}
                                                   </span>
                                                 )}

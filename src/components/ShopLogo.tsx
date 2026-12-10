@@ -28,6 +28,8 @@ export function ShopLogo({store, size = 'sm'}: ShopLogoProps) {
       <img
         src={info.logo}
         alt={info.label}
+        width={size === 'md' ? 78 : 54}
+        height={size === 'md' ? 16 : 12}
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"

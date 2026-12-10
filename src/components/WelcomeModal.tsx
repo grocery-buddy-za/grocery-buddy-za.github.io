@@ -110,6 +110,8 @@ export function WelcomeModal({
             <img
               src="/favicon.svg"
               alt="Grocery Buddy ZA"
+              width={36}
+              height={36}
               onError={(e) => swapToPlaceholderImage(e.currentTarget)}
               className="h-9 w-9 rounded-xl shrink-0 shadow-xs"
             />

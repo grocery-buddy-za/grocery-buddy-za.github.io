@@ -321,7 +321,7 @@ export function OrderView({
                     type="button"
                     onClick={() => onRemoveSpendEntry(entry.id)}
                     aria-label="Remove logged shop"
-                    className="flex h-11 w-11 -mr-2 shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:text-red-600 dark:hover:text-red-400"
+                    className="flex h-11 w-11 -mr-2 shrink-0 items-center justify-center rounded-xl text-zinc-500 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-400"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -371,9 +371,9 @@ export function OrderView({
                   {totalOrderItems === 1 ? 'item' : 'items'}
                 </p>
                 <div className="mt-1 flex flex-wrap items-baseline gap-3 tabular-nums">
-                  <h1 className="font-mono text-3xl font-bold text-zinc-900 dark:text-zinc-100">
+                  <p className="font-mono text-3xl font-bold text-zinc-900 dark:text-zinc-100">
                     {formatZar(totalCost)}
-                  </h1>
+                  </p>
                   {estimatedSaved > 0 && (
                     <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                       Est. {formatZar(estimatedSaved)} saved
@@ -568,7 +568,7 @@ export function OrderView({
                               <p
                                 className={`line-clamp-2 sm:truncate text-sm font-semibold leading-snug ${
                                   isChecked
-                                    ? 'line-through text-zinc-400 dark:text-zinc-500'
+                                    ? 'line-through text-zinc-500 dark:text-zinc-400'
                                     : 'text-zinc-900 dark:text-zinc-100'
                                 }`}
                               >
@@ -647,7 +647,7 @@ export function OrderView({
                               type="button"
                               onClick={() => onRemoveOrderItem(item.id)}
                               aria-label={`Remove ${item.name}`}
-                              className="flex h-11 w-11 items-center justify-center rounded-xl text-zinc-400 hover:text-red-600 dark:hover:text-red-400"
+                              className="flex h-11 w-11 items-center justify-center rounded-xl text-zinc-500 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-400"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -732,7 +732,7 @@ export function OrderView({
                       <span
                         className={`truncate text-sm font-medium ${
                           c.checked
-                            ? 'line-through text-zinc-400'
+                            ? 'line-through text-zinc-500 dark:text-zinc-400'
                             : 'text-zinc-900 dark:text-zinc-100'
                         }`}
                       >
@@ -747,7 +747,7 @@ export function OrderView({
                         type="button"
                         onClick={() => onRemoveCustomItem(c.id)}
                         aria-label={`Remove ${c.name}`}
-                        className="flex h-11 w-11 -mr-1 items-center justify-center rounded-xl text-zinc-400 hover:text-red-600 dark:hover:text-red-400"
+                        className="flex h-11 w-11 -mr-1 items-center justify-center rounded-xl text-zinc-500 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-400"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>

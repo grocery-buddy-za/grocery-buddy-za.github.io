@@ -83,6 +83,8 @@ export function IOSInstallGuideModal({
             <img
               src="/apple-touch-icon.png"
               alt="Grocery Buddy ZA app icon"
+              width={44}
+              height={44}
               onError={(e) => swapToPlaceholderImage(e.currentTarget)}
               className="h-11 w-11 rounded-xl shrink-0 shadow-xs"
             />

@@ -1803,6 +1803,8 @@ export default function App() {
             <img
               src="/favicon.svg"
               alt="Grocery Buddy ZA logo"
+              width={36}
+              height={36}
               referrerPolicy="no-referrer"
               onError={(e) => swapToPlaceholderImage(e.currentTarget)}
               className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg shrink-0 shadow-xs"
