@@ -2918,6 +2918,120 @@ export function searchSingleItemComparison(
   };
 }
 
+export type SingleComparisonSortMode = 'price' | 'unit';
+
+function hasValidUnitPrice(product: IndexedProduct): boolean {
+  return Boolean(product.unitPrice && product.unitPrice.unitCost > 0);
+}
+
+/**
+ * Strict unit-price comparator used when user explicitly switches to unit-price
+ * sorting inside single-item comparison. Items with parsed unit prices
+ * (R/100g, R/100ml, R/item) always rank before unsized items.
+ */
+export function compareOffersByUnitPriceStrict(
+  a: IndexedProduct,
+  b: IndexedProduct,
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS,
+  preferredKind?: UnitPriceInfo['unitKind'] | null
+): number {
+  const aHas = hasValidUnitPrice(a);
+  const bHas = hasValidUnitPrice(b);
+  if (aHas !== bHas) return aHas ? -1 : 1;
+  if (!aHas && !bHas) {
+    return getSingleUnitPrice(a, ownedCards) - getSingleUnitPrice(b, ownedCards);
+  }
+
+  const aKind = a.unitPrice!.unitKind;
+  const bKind = b.unitPrice!.unitKind;
+  if (aKind !== bKind && preferredKind) {
+    const aMatch = aKind === preferredKind;
+    const bMatch = bKind === preferredKind;
+    if (aMatch !== bMatch) return aMatch ? -1 : 1;
+  }
+
+  if (aKind === bKind) {
+    return (
+      getEffectiveUnitCost(a, ownedCards) -
+        getEffectiveUnitCost(b, ownedCards) ||
+      getSingleUnitPrice(a, ownedCards) - getSingleUnitPrice(b, ownedCards)
+    );
+  }
+
+  return (
+    getSingleUnitPrice(a, ownedCards) - getSingleUnitPrice(b, ownedCards) ||
+    getEffectiveUnitCost(a, ownedCards) - getEffectiveUnitCost(b, ownedCards)
+  );
+}
+
+export function sortSingleComparisonResult(
+  result: SingleItemSearchResult | null,
+  sortBy: SingleComparisonSortMode,
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+): SingleItemSearchResult | null {
+  if (!result || sortBy === 'price') return result;
+
+  const allOffers = result.perStore.flatMap((row) =>
+    row.best ? [row.best, ...row.alternatives] : []
+  );
+  const preferredUnitKind = getMajorityUnitKind(
+    allOffers.filter(hasValidUnitPrice)
+  );
+
+  const reorderedRows: SingleItemStoreResult[] = result.perStore
+    .map((row) => {
+      if (!row.best) return row;
+      const storePool = [row.best, ...row.alternatives].sort((a, b) =>
+        compareOffersByUnitPriceStrict(a, b, ownedCards, preferredUnitKind)
+      );
+      const nextBest = storePool[0] || null;
+      return {
+        ...row,
+        best: nextBest,
+        alternatives: storePool.slice(1),
+      };
+    })
+    .sort((a, b) => {
+      if (a.best && b.best) {
+        return compareOffersByUnitPriceStrict(
+          a.best,
+          b.best,
+          ownedCards,
+          preferredUnitKind
+        );
+      }
+      if (a.best) return -1;
+      if (b.best) return 1;
+      return 0;
+    });
+
+  const activeBests = reorderedRows
+    .map((r) => r.best)
+    .filter((p): p is IndexedProduct => Boolean(p));
+  const cheapestProduct = activeBests[0] || null;
+  const bestSinglePrices = activeBests.map((p) =>
+    getSingleUnitPrice(p, ownedCards)
+  );
+  const dearestPriceEff = bestSinglePrices.length
+    ? Math.max(...bestSinglePrices)
+    : 0;
+  const cheapestSelectedSingle = cheapestProduct
+    ? getSingleUnitPrice(cheapestProduct, ownedCards)
+    : 0;
+  const saveVsDearest =
+    cheapestProduct && dearestPriceEff > cheapestSelectedSingle + 0.01
+      ? round2(dearestPriceEff - cheapestSelectedSingle)
+      : 0;
+
+  return {
+    ...result,
+    cheapestProduct,
+    dearestPrice: round2(dearestPriceEff),
+    saveVsDearest,
+    perStore: reorderedRows,
+  };
+}
+
 export function buildOrderFromMode(
   needs: ListNeed[],
   mode: 'mix' | ShopKey,

@@ -6,15 +6,24 @@ import {
   type SingleItemSearchResult,
 } from './matcher';
 import type {IndexedProduct, LoyaltyCardKey, PantryStorage} from '../types/grocery';
+import {type BarcodeNoteEntry, readBarcodeNote} from './barcodeNotes';
 
 export interface BarcodeLookupResult {
   barcode: string;
   name: string;
   quantity: string;
   storage: PantryStorage;
-  source: 'catalogue' | 'sa-local' | 'openfoodfacts' | 'openbeautyfacts' | 'manual';
+  source:
+    | 'catalogue'
+    | 'sa-local'
+    | 'local-note'
+    | 'openfoodfacts'
+    | 'openbeautyfacts'
+    | 'manual';
   matchedProduct?: IndexedProduct;
   comparison?: SingleItemSearchResult | null;
+  preferredPackSize?: string;
+  note?: string;
 }
 
 export type BarcodeLookupOutcome =
@@ -186,6 +195,23 @@ async function fetchOpenFactsProduct(
   }
 }
 
+function applySavedBarcodeNote(
+  base: BarcodeLookupResult,
+  savedNote: BarcodeNoteEntry | null
+): BarcodeLookupResult {
+  if (!savedNote) return base;
+  return {
+    ...base,
+    name: savedNote.productName || base.name,
+    quantity: savedNote.preferredPackSize || base.quantity,
+    storage: savedNote.storage || base.storage,
+    ...(savedNote.preferredPackSize
+      ? {preferredPackSize: savedNote.preferredPackSize}
+      : {}),
+    ...(savedNote.note ? {note: savedNote.note} : {}),
+  };
+}
+
 export async function lookupBarcodeDetailed(
   rawCode: string,
   catalogue: IndexedProduct[] = [],
@@ -194,6 +220,7 @@ export async function lookupBarcodeDetailed(
     fetchImpl?: typeof fetch;
     timeoutMs?: number;
     isOnline?: boolean;
+    savedNote?: BarcodeNoteEntry | null;
   }
 ): Promise<BarcodeLookupOutcome> {
   const code = rawCode.replace(/\D/g, '').trim();
@@ -212,6 +239,8 @@ export async function lookupBarcodeDetailed(
     };
   }
 
+  const savedNote =
+    options?.savedNote !== undefined ? options.savedNote : readBarcodeNote(code);
   const variants = getBarcodeVariants(code);
   const catalogueHasEans = catalogue.some(
     (p) => Array.isArray(p.eans) && p.eans.length > 0
@@ -228,23 +257,27 @@ export async function lookupBarcodeDetailed(
       );
     if (catalogueHits.length > 0) {
       const best = catalogueHits[0];
+      const searchLabel = savedNote?.productName || best.name;
       const comparison = searchSingleItemComparison(
-        best.name,
+        searchLabel,
         catalogue,
         ownedCards
       );
       return {
         status: 'found',
         barcode: code,
-        result: {
-          barcode: code,
-          name: best.name,
-          quantity: inferQuantityLabel(best.name),
-          storage: inferStorage(best.name),
-          source: 'catalogue',
-          matchedProduct: comparison?.cheapestProduct || best,
-          comparison,
-        },
+        result: applySavedBarcodeNote(
+          {
+            barcode: code,
+            name: best.name,
+            quantity: inferQuantityLabel(best.name),
+            storage: inferStorage(best.name),
+            source: 'catalogue',
+            matchedProduct: comparison?.cheapestProduct || best,
+            comparison,
+          },
+          savedNote
+        ),
       };
     }
   }
@@ -253,23 +286,60 @@ export async function lookupBarcodeDetailed(
   for (const variant of variants) {
     const localHit = SA_BARCODE_DIRECTORY[variant];
     if (localHit) {
+      const searchLabel = savedNote?.productName || localHit.name;
       const comparison =
         catalogue.length > 0
-          ? searchSingleItemComparison(localHit.name, catalogue, ownedCards)
+          ? searchSingleItemComparison(searchLabel, catalogue, ownedCards)
           : null;
       const liveMatch = comparison?.cheapestProduct || undefined;
       return {
         status: 'found',
         barcode: code,
-        result: {
-          barcode: code,
-          ...localHit,
-          source: 'sa-local',
-          matchedProduct: liveMatch,
-          comparison,
-        },
+        result: applySavedBarcodeNote(
+          {
+            barcode: code,
+            ...localHit,
+            source: 'sa-local',
+            matchedProduct: liveMatch,
+            comparison,
+          },
+          savedNote
+        ),
       };
     }
+  }
+
+  // 2b. Saved local barcode note (works completely offline without needing external API)
+  if (savedNote?.productName) {
+    const queryLabel = savedNote.preferredPackSize &&
+      !savedNote.productName
+        .toLowerCase()
+        .includes(savedNote.preferredPackSize.toLowerCase())
+      ? `${savedNote.productName} ${savedNote.preferredPackSize}`
+      : savedNote.productName;
+    const comparison =
+      catalogue.length > 0
+        ? searchSingleItemComparison(queryLabel, catalogue, ownedCards)
+        : null;
+    return {
+      status: 'found',
+      barcode: code,
+      result: {
+        barcode: code,
+        name: savedNote.productName,
+        quantity:
+          savedNote.preferredPackSize ||
+          inferQuantityLabel(savedNote.productName),
+        storage: savedNote.storage,
+        source: 'local-note',
+        matchedProduct: comparison?.cheapestProduct || undefined,
+        comparison,
+        ...(savedNote.preferredPackSize
+          ? {preferredPackSize: savedNote.preferredPackSize}
+          : {}),
+        ...(savedNote.note ? {note: savedNote.note} : {}),
+      },
+    };
   }
 
   // 3. Offline detection before hitting external open databases
@@ -283,7 +353,7 @@ export async function lookupBarcodeDetailed(
       barcode: code,
       offline: true,
       reason:
-        'You appear to be offline. Reconnect to look up this barcode online, or search by product name below.',
+        'You appear to be offline. Reconnect to look up this barcode online, or enter details below to save offline for next time.',
     };
   }
 
@@ -306,15 +376,18 @@ export async function lookupBarcodeDetailed(
     return {
       status: 'found',
       barcode: code,
-      result: {
-        barcode: code,
-        name: offRes.name,
-        quantity: offRes.quantity,
-        storage: inferStorage(offRes.name),
-        source: 'openfoodfacts',
-        matchedProduct: comparison?.cheapestProduct || undefined,
-        comparison,
-      },
+      result: applySavedBarcodeNote(
+        {
+          barcode: code,
+          name: offRes.name,
+          quantity: offRes.quantity,
+          storage: inferStorage(offRes.name),
+          source: 'openfoodfacts',
+          matchedProduct: comparison?.cheapestProduct || undefined,
+          comparison,
+        },
+        savedNote
+      ),
     };
   }
 
@@ -335,15 +408,18 @@ export async function lookupBarcodeDetailed(
       return {
         status: 'found',
         barcode: code,
-        result: {
-          barcode: code,
-          name: obfRes.name,
-          quantity: obfRes.quantity,
-          storage: inferStorage(obfRes.name),
-          source: 'openbeautyfacts',
-          matchedProduct: comparison?.cheapestProduct || undefined,
-          comparison,
-        },
+        result: applySavedBarcodeNote(
+          {
+            barcode: code,
+            name: obfRes.name,
+            quantity: obfRes.quantity,
+            storage: inferStorage(obfRes.name),
+            source: 'openbeautyfacts',
+            matchedProduct: comparison?.cheapestProduct || undefined,
+            comparison,
+          },
+          savedNote
+        ),
       };
     }
     if (obfRes.kind === 'network-error') {

@@ -53,11 +53,14 @@ import {
 } from '../lib/basketEstimate';
 import {
   computeProductCostForQty,
+  formatEffectiveUnitPrice,
   getEffectivePrice,
   getMultiBuyNudge,
   getNeedSizeMismatches,
   getSingleUnitPrice,
   searchSingleItemComparison,
+  sortSingleComparisonResult,
+  type SingleComparisonSortMode,
 } from '../lib/matcher';
 import {buildCompressedListShareUrl} from '../lib/offlineDb';
 import {TRAVEL_DELIVERY_PRESETS} from '../lib/saShopper';
@@ -346,6 +349,8 @@ export function BuddyView({
   );
   const [showMoreTools, setShowMoreTools] = useState(false);
   const [expandedStores, setExpandedStores] = useState<Record<string, boolean>>({});
+  const [singleSortBy, setSingleSortBy] =
+    useState<SingleComparisonSortMode>('price');
 
   useEffect(() => {
     setExpandedStores({});
@@ -579,9 +584,14 @@ export function BuddyView({
     budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
   const overBudget = remaining < 0;
 
-  const singleResult = useMemo(
+  const rawSingleResult = useMemo(
     () => searchSingleItemComparison(singleQuery, catalogue, ownedCards),
     [singleQuery, catalogue, ownedCards]
+  );
+
+  const singleResult = useMemo(
+    () => sortSingleComparisonResult(rawSingleResult, singleSortBy, ownedCards),
+    [rawSingleResult, singleSortBy, ownedCards]
   );
 
   const draftLabelSignature = useMemo(() => {
@@ -3081,13 +3091,38 @@ export function BuddyView({
                         </span>
                         <p className="mt-1 text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100 tabular-nums break-words">
                           <span className="font-mono">
-                            {formatZar(
-                              getSingleUnitPrice(
-                                singleResult.cheapestProduct,
-                                ownedCards
-                              )
-                            )}
+                            {singleSortBy === 'unit' &&
+                            formatEffectiveUnitPrice(
+                              singleResult.cheapestProduct,
+                              ownedCards
+                            )
+                              ? formatEffectiveUnitPrice(
+                                  singleResult.cheapestProduct,
+                                  ownedCards
+                                )
+                              : formatZar(
+                                  getSingleUnitPrice(
+                                    singleResult.cheapestProduct,
+                                    ownedCards
+                                  )
+                                )}
                           </span>
+                          {singleSortBy === 'unit' &&
+                            formatEffectiveUnitPrice(
+                              singleResult.cheapestProduct,
+                              ownedCards
+                            ) && (
+                              <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                                {' '}
+                                ({formatZar(
+                                  getSingleUnitPrice(
+                                    singleResult.cheapestProduct,
+                                    ownedCards
+                                  )
+                                )}{' '}
+                                pack)
+                              </span>
+                            )}
                           {singleResult.cheapestProduct.multiBuy && (
                             <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
                               {' '}
@@ -3150,7 +3185,7 @@ export function BuddyView({
                     </div>
                   </div>
 
-                  {/* Store count summary */}
+                  {/* Store count summary & price/unit sort control */}
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
                     <span>
                       Matched in{' '}
@@ -3160,6 +3195,39 @@ export function BuddyView({
                       </strong>{' '}
                       loaded stores (all {singleResult.perStore.length} shown below · SPAR &amp; Boxer coming soon)
                     </span>
+
+                    <div
+                      role="group"
+                      aria-label="Sort single-item comparison"
+                      className="inline-flex items-center rounded-xl bg-zinc-100 dark:bg-zinc-800 p-0.5"
+                    >
+                      <button
+                        type="button"
+                        data-testid="single-sort-price"
+                        onClick={() => setSingleSortBy('price')}
+                        aria-pressed={singleSortBy === 'price'}
+                        className={`min-h-[36px] rounded-lg px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                          singleSortBy === 'price'
+                            ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-xs'
+                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                        }`}
+                      >
+                        Rand price (R)
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="single-sort-unit"
+                        onClick={() => setSingleSortBy('unit')}
+                        aria-pressed={singleSortBy === 'unit'}
+                        className={`min-h-[36px] rounded-lg px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                          singleSortBy === 'unit'
+                            ? 'bg-white dark:bg-zinc-900 text-emerald-700 dark:text-emerald-300 shadow-xs'
+                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                        }`}
+                      >
+                        Unit price (R/100g)
+                      </button>
+                    </div>
                   </div>
 
                   <div
@@ -3220,20 +3288,43 @@ export function BuddyView({
                                 </span>
                               )}
                             </div>
-                            {row.best && (
-                              <div className="text-right shrink-0 tabular-nums">
-                                <span className="font-mono text-base font-bold text-zinc-900 dark:text-zinc-100">
-                                  {formatZar(
-                                    getSingleUnitPrice(row.best, ownedCards)
+                            {row.best && (() => {
+                              const effectiveUnit = formatEffectiveUnitPrice(
+                                row.best,
+                                ownedCards
+                              );
+                              return (
+                                <div className="text-right shrink-0 tabular-nums">
+                                  <span
+                                    className={`font-mono text-base font-bold ${
+                                      singleSortBy === 'unit' && effectiveUnit
+                                        ? 'text-emerald-700 dark:text-emerald-300'
+                                        : 'text-zinc-900 dark:text-zinc-100'
+                                    }`}
+                                  >
+                                    {singleSortBy === 'unit' && effectiveUnit
+                                      ? effectiveUnit
+                                      : formatZar(
+                                          getSingleUnitPrice(row.best, ownedCards)
+                                        )}
+                                  </span>
+                                  {singleSortBy === 'unit' ? (
+                                    <p className="font-mono text-[11px] text-zinc-600 dark:text-zinc-300">
+                                      {formatZar(
+                                        getSingleUnitPrice(row.best, ownedCards)
+                                      )}{' '}
+                                      pack
+                                    </p>
+                                  ) : (
+                                    effectiveUnit && (
+                                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                                        {effectiveUnit}
+                                      </p>
+                                    )
                                   )}
-                                </span>
-                                {row.best.unitDisplay && (
-                                  <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                                    {row.best.unitDisplay}
-                                  </p>
-                                )}
-                              </div>
-                            )}
+                                </div>
+                              );
+                            })()}
                           </div>
 
                           <p
@@ -3297,9 +3388,16 @@ export function BuddyView({
                                           <span className="font-medium text-orange-700 dark:text-orange-300">
                                             {offer.aisle}
                                           </span>
-                                          {offer.unitDisplay && (
-                                            <span>{offer.unitDisplay}</span>
-                                          )}
+                                          {(() => {
+                                            const offerUnit =
+                                              formatEffectiveUnitPrice(
+                                                offer,
+                                                ownedCards
+                                              );
+                                            return offerUnit ? (
+                                              <span>{offerUnit}</span>
+                                            ) : null;
+                                          })()}
                                           {hasCardDiscount && (
                                             <span className="font-semibold text-teal-800 dark:text-teal-300">
                                               {ownedCards.includes(offer.card!)

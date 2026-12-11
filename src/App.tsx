@@ -1163,10 +1163,14 @@ export default function App() {
       name: string,
       quantity: string,
       storage: PantryStorage,
-      barcode?: string
+      barcode?: string,
+      preferredPackSize?: string,
+      barcodeNote?: string
     ) => {
       const clean = name.trim();
       if (!clean) return;
+      const cleanPack = preferredPackSize?.trim() || undefined;
+      const cleanNote = barcodeNote?.trim() || undefined;
       updateState((prev) => {
         const exists = prev.pantryItems.some(
           (i) => i.name.toLowerCase() === clean.toLowerCase()
@@ -1176,7 +1180,14 @@ export default function App() {
             ...prev,
             pantryItems: prev.pantryItems.map((i) =>
               i.name.toLowerCase() === clean.toLowerCase()
-                ? {...i, quantity, storage, barcode: barcode || i.barcode}
+                ? {
+                    ...i,
+                    quantity,
+                    storage,
+                    barcode: barcode || i.barcode,
+                    preferredPackSize: cleanPack ?? i.preferredPackSize,
+                    barcodeNote: cleanNote ?? i.barcodeNote,
+                  }
                 : i
             ),
           };
@@ -1189,6 +1200,8 @@ export default function App() {
           category: classifyProduct(clean),
           addedAt: Date.now(),
           barcode,
+          ...(cleanPack ? {preferredPackSize: cleanPack} : {}),
+          ...(cleanNote ? {barcodeNote: cleanNote} : {}),
         };
         return {...prev, pantryItems: [nextItem, ...prev.pantryItems]};
       });

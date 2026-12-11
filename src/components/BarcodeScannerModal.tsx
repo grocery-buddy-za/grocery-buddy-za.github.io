@@ -20,6 +20,7 @@ import {
   lookupBarcodeDetailed,
   SAMPLE_BARCODES,
 } from '../lib/barcode';
+import {saveBarcodeNote} from '../lib/barcodeNotes';
 import {formatZar, getShopInfo, getStoreLoyaltyProgram} from '../lib/format';
 import {
   ALL_LOYALTY_CARDS,
@@ -43,7 +44,9 @@ interface BarcodeScannerModalProps {
     name: string,
     quantity: string,
     storage: PantryStorage,
-    barcode?: string
+    barcode?: string,
+    preferredPackSize?: string,
+    barcodeNote?: string
   ) => void;
   onAddScannedToOrder?: (product: IndexedProduct) => void;
   onCompareInBuddy?: (query: string) => void;
@@ -119,6 +122,8 @@ export function BarcodeScannerModal({
   const [customName, setCustomName] = useState('');
   const [customQty, setCustomQty] = useState('1 pack');
   const [customStorage, setCustomStorage] = useState<PantryStorage>('pantry');
+  const [customNote, setCustomNote] = useState('');
+  const [noteSavedFeedback, setNoteSavedFeedback] = useState(false);
 
   const stopCamera = useCallback(() => {
     if (zxingControlsRef.current) {
@@ -199,8 +204,10 @@ export function BarcodeScannerModal({
         const hit = outcome.result;
         setResult(hit);
         setCustomName(hit.name);
-        setCustomQty(hit.quantity);
+        setCustomQty(hit.preferredPackSize || hit.quantity);
         setCustomStorage(hit.storage);
+        setCustomNote(hit.note || '');
+        setNoteSavedFeedback(false);
         if (!hit.matchedProduct && mode === 'price-check') {
           setNotice({
             kind: 'not-found',
@@ -214,6 +221,8 @@ export function BarcodeScannerModal({
 
       if (outcome.status === 'invalid') {
         setResult(null);
+        setCustomNote('');
+        setNoteSavedFeedback(false);
         setNotice({
           kind: 'invalid',
           barcode: outcome.barcode || undefined,
@@ -233,6 +242,8 @@ export function BarcodeScannerModal({
       setCustomName('');
       setCustomQty('1 pack');
       setCustomStorage('pantry');
+      setCustomNote('');
+      setNoteSavedFeedback(false);
 
       if (outcome.status === 'network-error') {
         setNotice({
@@ -759,11 +770,13 @@ export function BarcodeScannerModal({
                       ? 'SA Catalogue Match'
                       : result.source === 'sa-local'
                         ? 'SA Staple Match'
-                        : result.source === 'openfoodfacts'
-                          ? 'Open Food Facts'
-                          : result.source === 'openbeautyfacts'
-                            ? 'Open Beauty Facts'
-                            : 'Not matched yet'}
+                        : result.source === 'local-note'
+                          ? 'Saved Offline Note'
+                          : result.source === 'openfoodfacts'
+                            ? 'Open Food Facts'
+                            : result.source === 'openbeautyfacts'
+                              ? 'Open Beauty Facts'
+                              : 'Not matched yet'}
                   </span>
                 </p>
                 {result.matchedProduct ? (
@@ -782,7 +795,9 @@ export function BarcodeScannerModal({
                 ) : (
                   result.name && (
                     <p className="mt-0.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
-                      Recognized offline staple — tap Search or 7-Store Compare below to check current specials, or save straight to Pantry.
+                      {result.source === 'local-note'
+                        ? 'Loaded from your saved offline note — preferred pack size and notes remembered on this device.'
+                        : 'Recognized offline staple — tap Search or 7-Store Compare below to check current specials, or save straight to Pantry.'}
                     </p>
                   )
                 )}
@@ -904,27 +919,72 @@ export function BarcodeScannerModal({
               )}
 
             {mode === 'pantry' && (
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  value={customQty}
-                  onChange={(e) => setCustomQty(e.target.value)}
-                  placeholder="Qty (e.g. 2 L)"
-                  aria-label="Scanned quantity"
-                  className="min-h-[38px] rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
-                />
-                <select
-                  value={customStorage}
-                  onChange={(e) =>
-                    setCustomStorage(e.target.value as PantryStorage)
-                  }
-                  aria-label="Scanned item storage"
-                  className="min-h-[38px] rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
-                >
-                  <option value="pantry">Pantry</option>
-                  <option value="fridge">Fridge</option>
-                  <option value="freezer">Freezer</option>
-                </select>
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={customQty}
+                    onChange={(e) => {
+                      setCustomQty(e.target.value);
+                      setNoteSavedFeedback(false);
+                    }}
+                    placeholder="Preferred pack size (e.g. 2 L)"
+                    aria-label="Preferred pack size"
+                    className="min-h-[38px] rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                  />
+                  <select
+                    value={customStorage}
+                    onChange={(e) => {
+                      setCustomStorage(e.target.value as PantryStorage);
+                      setNoteSavedFeedback(false);
+                    }}
+                    aria-label="Scanned item storage"
+                    className="min-h-[38px] rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                  >
+                    <option value="pantry">Pantry</option>
+                    <option value="fridge">Fridge</option>
+                    <option value="freezer">Freezer</option>
+                  </select>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    data-testid="barcode-note-input"
+                    value={customNote}
+                    onChange={(e) => {
+                      setCustomNote(e.target.value);
+                      setNoteSavedFeedback(false);
+                    }}
+                    placeholder="Offline note (e.g. Yellow bag preferred, Checkers aisle 4)"
+                    aria-label="Offline barcode note"
+                    className="min-h-[38px] flex-1 rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    data-testid="save-barcode-note-btn"
+                    disabled={!customName.trim() && !customQty.trim() && !customNote.trim()}
+                    onClick={() => {
+                      const saved = saveBarcodeNote({
+                        barcode: result.barcode,
+                        productName: customName.trim(),
+                        preferredPackSize: customQty.trim(),
+                        storage: customStorage,
+                        note: customNote.trim(),
+                      });
+                      if (saved) {
+                        setNoteSavedFeedback(true);
+                      }
+                    }}
+                    className="min-h-[38px] shrink-0 rounded-lg bg-white dark:bg-zinc-900 px-3 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    {noteSavedFeedback ? 'Saved offline ✓' : 'Save note offline'}
+                  </button>
+                </div>
+                {noteSavedFeedback && (
+                  <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                    Remembered offline on this device for future scans of {result.barcode}.
+                  </p>
+                )}
               </div>
             )}
 
@@ -967,11 +1027,23 @@ export function BarcodeScannerModal({
                     <button
                       type="button"
                       onClick={() => {
+                        const cleanName = customName.trim();
+                        const cleanPack = customQty.trim() || '1 pack';
+                        const cleanNote = customNote.trim() || undefined;
+                        saveBarcodeNote({
+                          barcode: result.barcode,
+                          productName: cleanName,
+                          preferredPackSize: cleanPack,
+                          storage: customStorage,
+                          note: cleanNote,
+                        });
                         onAddScannedItem(
-                          customName.trim(),
-                          customQty.trim() || '1 pack',
+                          cleanName,
+                          cleanPack,
                           customStorage,
-                          result.barcode
+                          result.barcode,
+                          cleanPack,
+                          cleanNote
                         );
                         onClose();
                       }}
@@ -989,11 +1061,23 @@ export function BarcodeScannerModal({
                       type="button"
                       disabled={!customName.trim()}
                       onClick={() => {
+                        const cleanName = customName.trim();
+                        const cleanPack = customQty.trim() || '1 pack';
+                        const cleanNote = customNote.trim() || undefined;
+                        saveBarcodeNote({
+                          barcode: result.barcode,
+                          productName: cleanName,
+                          preferredPackSize: cleanPack,
+                          storage: customStorage,
+                          note: cleanNote,
+                        });
                         onAddScannedItem(
-                          customName.trim(),
-                          customQty.trim() || '1 pack',
+                          cleanName,
+                          cleanPack,
                           customStorage,
-                          result.barcode
+                          result.barcode,
+                          cleanPack,
+                          cleanNote
                         );
                         onClose();
                       }}

@@ -284,6 +284,8 @@ export interface PantryItem {
   category: CategoryKey;
   addedAt: number;
   barcode?: string;
+  preferredPackSize?: string;
+  barcodeNote?: string;
 }
 
 export interface PlannedMeal {

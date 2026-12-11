@@ -32,8 +32,17 @@ import {
 import {
   dedupeAndOrderFlyerSlides,
   type ScoredFlyerSlide,
-  type StoreFlyerSlide,
 } from './src/lib/storeFlyers';
+import {
+  computeFlyerSchedule,
+  FLYER_DISK_CACHE_MAX_AGE_MS,
+  FLYER_DISK_CACHE_PATH,
+  FLYER_INITIAL_WARMUP_DELAY_MS,
+  FLYER_REFRESH_INTERVAL_MS,
+  isValidLiveFlyerSnapshot,
+  type LiveFlyerCacheSnapshot,
+  type LiveFlyerEntry,
+} from './src/lib/flyerRefresh';
 import {createImageFinderRouter} from './server/imageFinderRoutes';
 
 dotenv.config();
@@ -1379,24 +1388,52 @@ async function searchNominatimStoreBranch(
   }
 }
 
-interface LiveStoreCatalogue {
-  storeKey: HotlinkStore;
-  store: string;
-  title: string;
-  validLabel: string;
-  url: string;
-  color: string;
-  image?: string;
-  expiresOn?: string;
-  flyers?: StoreFlyerSlide[];
-  source: 'live';
-}
+type LiveStoreCatalogue = LiveFlyerEntry;
 
-const LIVE_CATALOGUE_CACHE_TTL_MS = 1000 * 60 * 60 * 4; // 4 hours
+const LIVE_CATALOGUE_CACHE_TTL_MS = FLYER_REFRESH_INTERVAL_MS;
+const MANUAL_FLYER_REFRESH_COOLDOWN_MS = 60_000;
 let liveCatalogueCache: {
   data: LiveStoreCatalogue[];
   expiresAt: number;
+  refreshedAt: string;
+  nextRefreshAt: string;
+  refreshedAtMs: number;
 } | null = null;
+let inFlightLiveCatalogueFetch: Promise<{
+  catalogues: LiveStoreCatalogue[];
+  refreshedAt: string | null;
+  nextRefreshAt: string | null;
+  cached: boolean;
+}> | null = null;
+
+async function readLiveCatalogueDiskSnapshot(): Promise<LiveFlyerCacheSnapshot | null> {
+  try {
+    const raw = await fs.readFile(FLYER_DISK_CACHE_PATH, 'utf8');
+    const parsed = JSON.parse(raw) as unknown;
+    if (
+      isValidLiveFlyerSnapshot(parsed, Date.now(), FLYER_DISK_CACHE_MAX_AGE_MS)
+    ) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeLiveCatalogueDiskSnapshot(
+  snapshot: LiveFlyerCacheSnapshot
+): Promise<void> {
+  try {
+    await fs.writeFile(
+      FLYER_DISK_CACHE_PATH,
+      JSON.stringify(snapshot),
+      'utf8'
+    );
+  } catch {
+    // Non-fatal if container tmpfs is read-only
+  }
+}
 
 const MONTH_MAP: Record<string, number> = {
   january: 1,
@@ -1981,11 +2018,7 @@ async function fetchLiveKimbinoFallback(
  * Specials view rotates through them automatically. Keep top-level `title`,
  * `validLabel`, `image`, and `expiresOn` pointing to `flyers[0]`.
  */
-async function getLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
-  const now = Date.now();
-  if (liveCatalogueCache && liveCatalogueCache.expiresAt > now) {
-    return liveCatalogueCache.data;
-  }
+async function fetchFreshLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
   const todayInfo = getJhbNowInfo();
   const [pnpDirect, guzzleMap, myCatResults] = await Promise.all([
     fetchLivePnpSlides(todayInfo),
@@ -2040,14 +2073,120 @@ async function getLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
       });
     }
   }
+  return ordered;
+}
 
-  if (ordered.length > 0) {
-    liveCatalogueCache = {
-      data: ordered,
-      expiresAt: now + LIVE_CATALOGUE_CACHE_TTL_MS,
+async function getLiveStoreCatalogues(options?: {
+  forceRefresh?: boolean;
+}): Promise<{
+  catalogues: LiveStoreCatalogue[];
+  refreshedAt: string | null;
+  nextRefreshAt: string | null;
+  cached: boolean;
+}> {
+  const now = Date.now();
+  const forceRefresh = Boolean(options?.forceRefresh);
+
+  if (
+    forceRefresh &&
+    liveCatalogueCache &&
+    now - liveCatalogueCache.refreshedAtMs < MANUAL_FLYER_REFRESH_COOLDOWN_MS
+  ) {
+    return {
+      catalogues: liveCatalogueCache.data,
+      refreshedAt: liveCatalogueCache.refreshedAt,
+      nextRefreshAt: liveCatalogueCache.nextRefreshAt,
+      cached: true,
     };
   }
-  return ordered;
+
+  if (!forceRefresh && liveCatalogueCache && liveCatalogueCache.expiresAt > now) {
+    return {
+      catalogues: liveCatalogueCache.data,
+      refreshedAt: liveCatalogueCache.refreshedAt,
+      nextRefreshAt: liveCatalogueCache.nextRefreshAt,
+      cached: true,
+    };
+  }
+
+  if (!forceRefresh && !liveCatalogueCache) {
+    const diskSnapshot = await readLiveCatalogueDiskSnapshot();
+    if (diskSnapshot) {
+      const diskRefreshedMs = Date.parse(diskSnapshot.refreshedAt);
+      const diskExpiresMs =
+        Date.parse(diskSnapshot.nextRefreshAt) ||
+        diskRefreshedMs + LIVE_CATALOGUE_CACHE_TTL_MS;
+      liveCatalogueCache = {
+        data: diskSnapshot.catalogues,
+        expiresAt: diskExpiresMs,
+        refreshedAt: diskSnapshot.refreshedAt,
+        nextRefreshAt: diskSnapshot.nextRefreshAt,
+        refreshedAtMs: diskRefreshedMs,
+      };
+      if (diskExpiresMs > now) {
+        return {
+          catalogues: diskSnapshot.catalogues,
+          refreshedAt: diskSnapshot.refreshedAt,
+          nextRefreshAt: diskSnapshot.nextRefreshAt,
+          cached: true,
+        };
+      }
+    }
+  }
+
+  if (inFlightLiveCatalogueFetch) {
+    return inFlightLiveCatalogueFetch;
+  }
+
+  inFlightLiveCatalogueFetch = (async () => {
+    try {
+      const ordered = await fetchFreshLiveStoreCatalogues();
+      if (ordered.length > 0) {
+        const fetchedAtMs = Date.now();
+        const schedule = computeFlyerSchedule(
+          fetchedAtMs,
+          LIVE_CATALOGUE_CACHE_TTL_MS
+        );
+        liveCatalogueCache = {
+          data: ordered,
+          expiresAt: schedule.expiresAtMs,
+          refreshedAt: schedule.refreshedAtIso,
+          nextRefreshAt: schedule.nextRefreshAtIso,
+          refreshedAtMs: fetchedAtMs,
+        };
+        void writeLiveCatalogueDiskSnapshot({
+          refreshedAt: schedule.refreshedAtIso,
+          nextRefreshAt: schedule.nextRefreshAtIso,
+          catalogues: ordered,
+        });
+        return {
+          catalogues: ordered,
+          refreshedAt: schedule.refreshedAtIso,
+          nextRefreshAt: schedule.nextRefreshAtIso,
+          cached: false,
+        };
+      }
+
+      if (liveCatalogueCache) {
+        return {
+          catalogues: liveCatalogueCache.data,
+          refreshedAt: liveCatalogueCache.refreshedAt,
+          nextRefreshAt: liveCatalogueCache.nextRefreshAt,
+          cached: true,
+        };
+      }
+      return {
+        catalogues: [],
+        refreshedAt: null,
+        nextRefreshAt: null,
+        cached: false,
+      };
+    } finally {
+      inFlightLiveCatalogueFetch = null;
+    }
+  })();
+
+  return inFlightLiveCatalogueFetch;
 }
 
 async function startServer() {
@@ -2310,9 +2449,24 @@ async function startServer() {
     res.json({ok: true, uptimeSec: Math.round(process.uptime())});
   });
 
-  app.get('/api/store-catalogues', async (_req, res) => {
-    const catalogues = await getLiveStoreCatalogues();
-    return res.json({catalogues});
+  app.get('/api/store-catalogues', async (req, res) => {
+    const forceRefresh =
+      req.query.refresh === '1' ||
+      req.query.refresh === 'true' ||
+      req.query.force === '1';
+    const result = await getLiveStoreCatalogues({forceRefresh});
+    return res.json({
+      ...result,
+      refreshing: Boolean(inFlightLiveCatalogueFetch),
+    });
+  });
+
+  app.post('/api/store-catalogues/refresh', async (_req, res) => {
+    const result = await getLiveStoreCatalogues({forceRefresh: true});
+    return res.json({
+      ...result,
+      refreshing: Boolean(inFlightLiveCatalogueFetch),
+    });
   });
 
   app.get('/api/nearby-stores', async (req, res) => {
@@ -3130,6 +3284,15 @@ Strict rules:
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Grocery Buddy ZA running on http://0.0.0.0:${PORT}`);
+
+    // Non-blocking warm-up + 6h scheduled background refresh for live weekly flyers
+    setTimeout(() => {
+      void getLiveStoreCatalogues().catch(() => {});
+    }, FLYER_INITIAL_WARMUP_DELAY_MS).unref();
+
+    setInterval(() => {
+      void getLiveStoreCatalogues({forceRefresh: true}).catch(() => {});
+    }, FLYER_REFRESH_INTERVAL_MS).unref();
   });
 }
 

@@ -3,6 +3,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  FileDown,
   Plus,
   RefreshCw,
   ScanBarcode,
@@ -26,6 +27,7 @@ import {
   refineLocalMealPlan,
 } from '../lib/localMealPlanner';
 import {matchShoppingList} from '../lib/matcher';
+import {downloadMealPlanPdf} from '../lib/mealPlanPdf';
 import type {
   AppView,
   IndexedProduct,
@@ -51,7 +53,9 @@ interface PantryMealBuddyViewProps {
     name: string,
     quantity: string,
     storage: PantryStorage,
-    barcode?: string
+    barcode?: string,
+    preferredPackSize?: string,
+    barcodeNote?: string
   ) => void;
   onRemovePantryItem: (id: string) => void;
   onClearPantry: () => void;
@@ -469,10 +473,16 @@ export function PantryMealBuddyView({
                     <p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                       {item.name}
                     </p>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 break-words">
                       {item.quantity} ·{' '}
                       {item.storage.charAt(0).toUpperCase() +
                         item.storage.slice(1)}
+                      {item.preferredPackSize &&
+                      item.preferredPackSize.trim().toLowerCase() !==
+                        item.quantity.trim().toLowerCase()
+                        ? ` · Pack: ${item.preferredPackSize}`
+                        : ''}
+                      {item.barcodeNote ? ` · ${item.barcodeNote}` : ''}
                     </p>
                   </div>
                 </div>
@@ -673,8 +683,8 @@ export function PantryMealBuddyView({
         {!isGenerating && mealPlan && (
           <>
             <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <div>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
                   <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
                     {mealPlan.planTitle}
                   </h2>
@@ -682,6 +692,18 @@ export function PantryMealBuddyView({
                     {mealPlan.summary}
                   </p>
                 </div>
+                <button
+                  type="button"
+                  data-testid="export-meal-plan-pdf"
+                  onClick={() => {
+                    downloadMealPlanPdf(mealPlan, {catalogue});
+                    onNotify('Downloaded structured Meal Plan PDF.');
+                  }}
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 whitespace-nowrap"
+                >
+                  <FileDown className="h-4 w-4" aria-hidden="true" />
+                  <span>Export Plan PDF</span>
+                </button>
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-emerald-800 dark:text-emerald-400 font-medium">

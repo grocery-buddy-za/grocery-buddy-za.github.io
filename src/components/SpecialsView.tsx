@@ -9,6 +9,7 @@ import {
   ExternalLink,
   ImageOff,
   Plus,
+  RefreshCw,
   Scale,
   ScanBarcode,
   Search,
@@ -18,14 +19,18 @@ import {
   Tag,
   X,
 } from 'lucide-react';
-import {memo, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
+import {memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
 import {
   CATEGORIES,
   COMING_SOON_SHOPS,
   SHOPS,
 } from '../data/categories';
 import {CATEGORY_FALLBACK_TILES} from '../data/tileFallbacks';
-import {getApiJson} from '../lib/api';
+import {getApiJson, postApiJson} from '../lib/api';
+import {
+  formatFlyerSyncAge,
+  type StoreCataloguesApiResponse,
+} from '../lib/flyerRefresh';
 import {
   formatZar,
   getJhbTodayIso,
@@ -945,48 +950,85 @@ export function SpecialsView({
     return () => window.clearInterval(id);
   }, []);
 
+  const [flyerRefreshedAt, setFlyerRefreshedAt] = useState<string | null>(null);
+  const [isRefreshingFlyers, setIsRefreshingFlyers] = useState(false);
+
+  const applyLiveCataloguesResponse = useCallback(
+    (res: StoreCataloguesApiResponse) => {
+      if (typeof res.refreshedAt === 'string' && res.refreshedAt) {
+        setFlyerRefreshedAt(res.refreshedAt);
+      }
+      if (!Array.isArray(res.catalogues)) return;
+      const next: Partial<Record<ShopKey, StoreCatalogueCard>> = {};
+      for (const item of res.catalogues) {
+        if (
+          !item.storeKey ||
+          ![
+            'pnp',
+            'shoprite',
+            'checkers',
+            'woolworths',
+            'makro',
+            'dischem',
+            'clicks',
+          ].includes(item.storeKey)
+        ) {
+          continue;
+        }
+        const validFlyers = Array.isArray(item.flyers)
+          ? item.flyers.filter(
+              (f) =>
+                f &&
+                typeof f.image === 'string' &&
+                /^https:\/\/[^/\s]+/i.test(f.image)
+            )
+          : [];
+        const hasPrimaryImg =
+          typeof item.image === 'string' &&
+          /^https:\/\/[^/\s]+/i.test(item.image);
+        if (validFlyers.length > 0 || hasPrimaryImg) {
+          next[item.storeKey] = {
+            ...(item as unknown as StoreCatalogueCard),
+            ...(validFlyers.length > 0 ? {flyers: validFlyers} : {}),
+          };
+        }
+      }
+      if (Object.keys(next).length > 0) {
+        setLiveByStore(next);
+      }
+    },
+    []
+  );
+
+  const handleRefreshFlyers = useCallback(async () => {
+    if (isRefreshingFlyers) return;
+    setIsRefreshingFlyers(true);
+    try {
+      const res = await postApiJson<StoreCataloguesApiResponse>(
+        '/api/store-catalogues/refresh',
+        {}
+      );
+      applyLiveCataloguesResponse(res);
+    } catch {
+      try {
+        const res = await getApiJson<StoreCataloguesApiResponse>(
+          '/api/store-catalogues?refresh=1'
+        );
+        applyLiveCataloguesResponse(res);
+      } catch {
+        // Offline or static hosting keeps built-in catalogues cleanly
+      }
+    } finally {
+      setIsRefreshingFlyers(false);
+    }
+  }, [applyLiveCataloguesResponse, isRefreshingFlyers]);
+
   useEffect(() => {
     let cancelled = false;
-    getApiJson<{catalogues?: StoreCatalogueCard[]}>('/api/store-catalogues')
+    getApiJson<StoreCataloguesApiResponse>('/api/store-catalogues')
       .then((res) => {
-        if (cancelled || !Array.isArray(res.catalogues)) return;
-        const next: Partial<Record<ShopKey, StoreCatalogueCard>> = {};
-        for (const item of res.catalogues) {
-          if (
-            !item.storeKey ||
-            ![
-              'pnp',
-              'shoprite',
-              'checkers',
-              'woolworths',
-              'makro',
-              'dischem',
-              'clicks',
-            ].includes(item.storeKey)
-          ) {
-            continue;
-          }
-          const validFlyers = Array.isArray(item.flyers)
-            ? item.flyers.filter(
-                (f) =>
-                  f &&
-                  typeof f.image === 'string' &&
-                  /^https:\/\/[^/\s]+/i.test(f.image)
-              )
-            : [];
-          const hasPrimaryImg =
-            typeof item.image === 'string' &&
-            /^https:\/\/[^/\s]+/i.test(item.image);
-          if (validFlyers.length > 0 || hasPrimaryImg) {
-            next[item.storeKey] = {
-              ...item,
-              ...(validFlyers.length > 0 ? {flyers: validFlyers} : {}),
-            };
-          }
-        }
-        if (Object.keys(next).length > 0) {
-          setLiveByStore(next);
-        }
+        if (cancelled) return;
+        applyLiveCataloguesResponse(res);
       })
       .catch(() => {
         // Offline or static hosting keeps built-in catalogues until expiry
@@ -994,7 +1036,7 @@ export function SpecialsView({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [applyLiveCataloguesResponse]);
 
   const mergedCatalogues = useMemo(() => {
     const {isoDate: todayIso} = getJohannesburgTimeParts(now);
@@ -2113,9 +2155,28 @@ export function SpecialsView({
             />
             <span>Store flyers</span>
           </h2>
-          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-            {hasAnyActiveCatalogueImage ? 'Official flyers' : 'Weekly specials'}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              {formatFlyerSyncAge(flyerRefreshedAt, now.getTime()) ||
+                (hasAnyActiveCatalogueImage
+                  ? 'Official flyers'
+                  : 'Weekly specials')}
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleRefreshFlyers()}
+              disabled={isRefreshingFlyers}
+              aria-label="Refresh weekly retailer flyers"
+              data-testid="refresh-flyers-btn"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 disabled:opacity-60 whitespace-nowrap"
+            >
+              <RefreshCw
+                className={`h-3 w-3 ${isRefreshingFlyers ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>{isRefreshingFlyers ? 'Syncing…' : 'Refresh'}</span>
+            </button>
+          </div>
         </div>
         <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 scrollbar-none pb-1">
           {mergedCatalogues.map((cat, idx) => (

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  compareOffersByUnitPriceStrict,
   compareOffersByValue,
   compareShopsForNeeds,
   computeComboInfo,
@@ -19,6 +20,7 @@ import {
   parseSize,
   searchSingleItemComparison,
   smartFillUnderBudget,
+  sortSingleComparisonResult,
 } from './matcher';
 import type {ListNeed, RawCataloguePayload} from '../types/grocery';
 
@@ -602,5 +604,56 @@ test('indexSplitCatalogueAsync and indexCatalogueAsync match sync indexing and h
   assert.equal(asyncFull.products.length, syncFull.products.length);
   assert.equal(asyncFull.products[0].price, 34.99);
 });
+
+test('sortSingleComparisonResult sorts stores and store offers by unit price and puts unsized items last', () => {
+  const products = makeCatalogue({
+    checkers: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-20',
+      items: [
+        // 500g at R35 -> R7.00 / 100g (lower shelf price than Makro, higher unit price)
+        {name: 'Jacobs Instant Coffee 500g', price: 35},
+        // 1kg at R60 -> R6.00 / 100g (better unit price inside Checkers)
+        {name: 'Jacobs Instant Coffee 1kg', price: 60},
+      ],
+    },
+    pnp: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-20',
+      items: [
+        // 2kg at R90 -> R4.50 / 100g (best unit price overall, highest total price)
+        {name: 'Jacobs Instant Coffee 2kg', price: 90},
+      ],
+    },
+    shoprite: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-20',
+      items: [
+        // Unsized cheap promo -> no unitPrice, must sort AFTER unit-priced items
+        {name: 'Jacobs Instant Coffee Special', price: 25},
+      ],
+    },
+  });
+
+  const [chk500, chk1k, pnp2k, shoUnsized] = products;
+  assert.ok(compareOffersByUnitPriceStrict(pnp2k, chk500, [], 'mass') < 0);
+  assert.ok(compareOffersByUnitPriceStrict(chk500, shoUnsized, [], 'mass') < 0);
+
+  const base = searchSingleItemComparison('Jacobs Instant Coffee', products, []);
+  assert.ok(base);
+  const unitSorted = sortSingleComparisonResult(base, 'unit', []);
+  assert.ok(unitSorted);
+  assert.equal(unitSorted.cheapestProduct?.store, 'pnp');
+  assert.equal(unitSorted.cheapestProduct?.name, 'Jacobs Instant Coffee 2kg');
+
+  const checkersRow = unitSorted.perStore.find((r) => r.store === 'checkers');
+  assert.equal(checkersRow?.best?.id, chk1k.id);
+
+  const populatedStores = unitSorted.perStore
+    .filter((r) => Boolean(r.best))
+    .map((r) => r.store);
+  assert.deepEqual(populatedStores, ['pnp', 'checkers', 'shoprite']);
+});
+
 
 
