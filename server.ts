@@ -2951,6 +2951,17 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
     }
   });
 
+  app.get('/api/content-auth/status', async (req, res) => {
+    const verifiedAdmin = await imageFinderRouter.verifyAdminBearerToken(
+      String(req.headers.authorization || '')
+    );
+    return res.json({
+      authorized: verifiedAdmin.ok,
+      actor: verifiedAdmin.actor || null,
+      geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    });
+  });
+
   app.post('/api/content-captions', async (req, res) => {
     const verifiedAdmin = await imageFinderRouter.verifyAdminBearerToken(
       String(req.headers.authorization || '')

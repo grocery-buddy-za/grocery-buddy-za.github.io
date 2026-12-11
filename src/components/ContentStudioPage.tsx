@@ -4,15 +4,33 @@ import {
   Check,
   Copy,
   Download,
+  ExternalLink,
+  KeyRound,
   Loader2,
+  Lock,
+  LogOut,
   RefreshCw,
   Search,
+  ShieldCheck,
   Sparkles,
   Trophy,
 } from 'lucide-react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {postApiJson} from '../lib/api';
-import {auth} from '../lib/firebase';
+import {getApiJson, postApiJson} from '../lib/api';
+import {
+  extractFirebaseErrorCode,
+  formatGoogleSignInError,
+  isPopupCancelledCode,
+  isPopupFallbackToRedirectCode,
+} from '../lib/authHelpers';
+import {
+  auth,
+  signInWithGooglePopup,
+  signInWithGoogleRedirect,
+  signOutFirebase,
+  subscribeFirebaseAuth,
+} from '../lib/firebase';
+import type {GoogleUser} from '../lib/google';
 import {
   buildContentSpecialsFromCatalogue,
   CANVAS_DIMENSIONS,
@@ -110,7 +128,91 @@ export function ContentStudioPage({
   const [captionError, setCaptionError] = useState<string | null>(null);
   const [copiedPlatform, setCopiedPlatform] = useState<string | null>(null);
 
+  const [fbUser, setFbUser] = useState<GoogleUser | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [adminAuthorized, setAdminAuthorized] = useState(false);
+  const [adminActor, setAdminActor] = useState<string | null>(null);
+  const [passcodeToken, setPasscodeToken] = useState<string | null>(null);
+  const [passcodeAvailable, setPasscodeAvailable] = useState(false);
+  const [showPasscodeForm, setShowPasscodeForm] = useState(false);
+  const [passcodeInput, setPasscodeInput] = useState('');
+  const [unlockingPasscode, setUnlockingPasscode] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [lastErrorCode, setLastErrorCode] = useState('');
+  const [popupAttempts, setPopupAttempts] = useState(0);
+
+  const isEmbeddedIframe =
+    typeof window !== 'undefined' && window.self !== window.top;
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const refreshAdminAuth = useCallback(
+    async (overridePasscodeToken?: string | null) => {
+      try {
+        await auth.authStateReady().catch(() => undefined);
+        const activePassToken =
+          overridePasscodeToken !== undefined ? overridePasscodeToken : passcodeToken;
+        let bearer = activePassToken || '';
+        if (!bearer && auth.currentUser) {
+          bearer = await auth.currentUser.getIdToken().catch(() => '');
+        }
+
+        const [contentAuthRes, finderAuthRes] = await Promise.all([
+          getApiJson<{
+            authorized?: boolean;
+            actor?: string | null;
+            geminiConfigured?: boolean;
+          }>(
+            '/api/content-auth/status',
+            bearer ? {Authorization: `Bearer ${bearer}`} : undefined
+          ).catch(() => null),
+          getApiJson<{envConfigured?: boolean; claimed?: boolean}>(
+            '/api/admin/image-finder/auth/status'
+          ).catch(() => null),
+        ]);
+
+        if (finderAuthRes) {
+          setPasscodeAvailable(
+            Boolean(finderAuthRes.envConfigured || finderAuthRes.claimed)
+          );
+        }
+
+        if (contentAuthRes) {
+          setAdminAuthorized(Boolean(contentAuthRes.authorized));
+          setAdminActor(contentAuthRes.actor || null);
+          if (!contentAuthRes.authorized && activePassToken) {
+            setPasscodeToken(null);
+          }
+        } else {
+          setAdminAuthorized(false);
+          setAdminActor(null);
+        }
+      } finally {
+        setAuthChecking(false);
+      }
+    },
+    [passcodeToken]
+  );
+
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = subscribeFirebaseAuth((nextUser) => {
+      if (!active) return;
+      setFbUser(nextUser);
+      if (nextUser) {
+        setAuthError(null);
+        setLastErrorCode('');
+        setPopupAttempts(0);
+      }
+      void refreshAdminAuth();
+    });
+    void refreshAdminAuth();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [refreshAdminAuth]);
 
   const allSpecials = useMemo(
     () =>
@@ -251,16 +353,104 @@ export function ContentStudioPage({
     }
   }, [selectedItem, format]);
 
+  const handleAdminGoogleSignIn = useCallback(async () => {
+    if (signingIn) return;
+    setSigningIn(true);
+    setAuthError(null);
+    setCaptionError(null);
+    setLastErrorCode('');
+    try {
+      await signInWithGooglePopup();
+      await refreshAdminAuth();
+    } catch (err) {
+      const code = extractFirebaseErrorCode(err);
+      if (!isPopupCancelledCode(code)) {
+        console.error('[ContentStudio GoogleSignIn]', err);
+      }
+      setLastErrorCode(code);
+      setPopupAttempts((prev) => prev + 1);
+      setAuthError(formatGoogleSignInError(err, {isEmbeddedIframe}));
+    } finally {
+      setSigningIn(false);
+    }
+  }, [signingIn, isEmbeddedIframe, refreshAdminAuth]);
+
+  const handleAdminRedirectSignIn = useCallback(async () => {
+    if (signingIn || isEmbeddedIframe) return;
+    setSigningIn(true);
+    setAuthError(null);
+    let navigating = false;
+    try {
+      await signInWithGoogleRedirect();
+      navigating = true;
+    } catch (err) {
+      setAuthError(formatGoogleSignInError(err, {isEmbeddedIframe}));
+    } finally {
+      if (!navigating) {
+        setSigningIn(false);
+      }
+    }
+  }, [signingIn, isEmbeddedIframe]);
+
+  const handleAdminSignOut = useCallback(async () => {
+    setPasscodeToken(null);
+    setAdminAuthorized(false);
+    setAdminActor(null);
+    setAuthError(null);
+    setCaptionError(null);
+    if (auth.currentUser) {
+      await signOutFirebase().catch(() => undefined);
+    }
+    await refreshAdminAuth(null);
+  }, [refreshAdminAuth]);
+
+  const handlePasscodeSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      const trimmed = passcodeInput.trim();
+      if (!trimmed || unlockingPasscode) return;
+      setUnlockingPasscode(true);
+      setAuthError(null);
+      setCaptionError(null);
+      try {
+        const res = await postApiJson<{token?: string}>(
+          '/api/admin/image-finder/auth/login',
+          {passcode: trimmed}
+        );
+        if (!res.token) {
+          throw new Error('Could not verify admin passcode.');
+        }
+        setPasscodeToken(res.token);
+        setPasscodeInput('');
+        setShowPasscodeForm(false);
+        await refreshAdminAuth(res.token);
+      } catch (err) {
+        setAuthError(
+          err instanceof Error && err.message.trim()
+            ? err.message.trim()
+            : 'Incorrect admin passcode.'
+        );
+      } finally {
+        setUnlockingPasscode(false);
+      }
+    },
+    [passcodeInput, unlockingPasscode, refreshAdminAuth]
+  );
+
   const handleGenerateCaptions = useCallback(async () => {
     if (!selectedItem || generating) return;
     setGenerating(true);
     setCaptionError(null);
     setCopiedPlatform(null);
     try {
-      const idToken = await auth.currentUser?.getIdToken().catch(() => '');
-      if (!idToken) {
+      await auth.authStateReady().catch(() => undefined);
+      let bearer = passcodeToken || '';
+      if (!bearer && auth.currentUser) {
+        bearer = await auth.currentUser.getIdToken().catch(() => '');
+      }
+      if (!bearer) {
         setCaptionError(
-          'Sign in with an authorised admin account to generate social captions.'
+          'Sign in with your admin Gmail account (or admin passcode) below to generate social captions.'
         );
         setGenerating(false);
         return;
@@ -280,7 +470,7 @@ export function ContentStudioPage({
             isCheapest: s.isCheapest,
           })),
         },
-        {Authorization: `Bearer ${idToken}`}
+        {Authorization: `Bearer ${bearer}`}
       );
       setCaptions(sanitizeGeneratedCaptions(raw));
       setCaptionsForId(selectedItem.id);
@@ -293,7 +483,7 @@ export function ContentStudioPage({
     } finally {
       setGenerating(false);
     }
-  }, [selectedItem, generating]);
+  }, [selectedItem, generating, passcodeToken]);
 
   const handleCopyPlatform = useCallback(
     async (platform: 'facebook' | 'instagram' | 'tiktok') => {
@@ -342,13 +532,48 @@ export function ContentStudioPage({
             </div>
           </div>
 
-          <a
-            href="/"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border-2 border-[#111111] bg-[#FFFDF7] px-3 py-1.5 text-xs font-bold text-[#111111] hover:bg-white transition-colors"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Back to app</span>
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            {!authChecking && (
+              adminAuthorized ? (
+                <button
+                  type="button"
+                  data-testid="content-header-signout-btn"
+                  onClick={() => void handleAdminSignOut()}
+                  title={`Authorised as ${adminActor || fbUser?.email || 'Admin'}`}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border-2 border-[#111111] bg-[#111111] px-3 py-1.5 text-xs font-bold text-[#FFD600] hover:bg-zinc-800 transition-colors cursor-pointer"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="max-w-[160px] truncate">
+                    {adminActor || fbUser?.email || 'Admin unlocked'}
+                  </span>
+                  <LogOut className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="content-header-signin-btn"
+                  disabled={signingIn}
+                  onClick={() => void handleAdminGoogleSignIn()}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border-2 border-[#111111] bg-[#111111] px-3 py-1.5 text-xs font-bold text-[#FFD600] hover:bg-zinc-800 disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  {signingIn ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{fbUser ? 'Switch Gmail (Admin)' : 'Sign in (Admin)'}</span>
+                </button>
+              )
+            )}
+
+            <a
+              href="/"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border-2 border-[#111111] bg-[#FFFDF7] px-3 py-1.5 text-xs font-bold text-[#111111] hover:bg-white transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Back to app</span>
+            </a>
+          </div>
         </div>
       </header>
 
@@ -732,6 +957,154 @@ export function ContentStudioPage({
                   Max 4 hashtags · Rands only
                 </span>
               </div>
+
+              {/* Admin Sign-In Gate for Gemini Captions */}
+              {!authChecking && (
+                adminAuthorized ? (
+                  <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-950">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                      <span className="truncate font-semibold">
+                        Admin ready: {adminActor || fbUser?.email || 'Unlocked'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleAdminSignOut()}
+                      className="shrink-0 font-bold text-emerald-900 underline cursor-pointer"
+                    >
+                      Sign out
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    data-testid="content-admin-signin-card"
+                    className="mt-3 rounded-xl border-2 border-[#111111] bg-[#FFFDF7] p-3.5 space-y-2.5"
+                  >
+                    <div className="flex items-start gap-2">
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" aria-hidden="true" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-[#111111]">
+                          {fbUser
+                            ? `Signed in as ${fbUser.email || fbUser.name || 'non-admin account'}`
+                            : 'Admin sign-in required for Gemini captions'}
+                        </p>
+                        <p className="mt-0.5 text-[11px] leading-snug text-zinc-600">
+                          {fbUser
+                            ? 'This Google account does not have admin access. Switch to your admin Gmail account to generate captions.'
+                            : 'Sign in with your admin Gmail account to generate hooks and captions. Picking specials and downloading PNGs already works.'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      data-testid="content-admin-google-signin-btn"
+                      disabled={signingIn}
+                      onClick={() => void handleAdminGoogleSignIn()}
+                      className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[#111111] bg-white px-3 text-xs font-extrabold text-[#111111] hover:bg-[#FFD600] disabled:opacity-60 transition-colors cursor-pointer"
+                    >
+                      {signingIn ? (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+                          <path
+                            fill="#EA4335"
+                            d="M12 10.2v3.9h5.5c-.24 1.26-.96 2.33-2.05 3.04l3.31 2.57c1.93-1.78 3.04-4.4 3.04-7.5 0-.72-.06-1.42-.19-2.09H12z"
+                          />
+                          <path
+                            fill="#4285F4"
+                            d="M12 22c2.7 0 4.97-.9 6.62-2.43l-3.31-2.57c-.92.62-2.1.99-3.31.99-2.54 0-4.7-1.72-5.47-4.03H3.11v2.64C4.75 19.86 8.11 22 12 22z"
+                          />
+                          <path
+                            fill="#FBBC05"
+                            d="M6.53 13.96A5.99 5.99 0 0 1 6.2 12c0-.68.12-1.34.33-1.96V7.4H3.11A9.99 9.99 0 0 0 2 12c0 1.61.39 3.13 1.11 4.6l3.42-2.64z"
+                          />
+                          <path
+                            fill="#34A853"
+                            d="M12 6.01c1.47 0 2.79.51 3.83 1.5l2.87-2.87C16.96 2.98 14.7 2 12 2 8.11 2 4.75 4.14 3.11 7.4l3.42 2.64C7.3 7.73 9.46 6.01 12 6.01z"
+                          />
+                        </svg>
+                      )}
+                      <span>
+                        {signingIn
+                          ? 'Signing in…'
+                          : fbUser
+                            ? 'Switch Gmail account (Admin)'
+                            : 'Continue with Gmail (Admin)'}
+                      </span>
+                    </button>
+
+                    {authError && (
+                      <div
+                        role="alert"
+                        className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-950 space-y-2"
+                      >
+                        <p className="leading-snug font-medium">{authError}</p>
+                        {isEmbeddedIframe ? (
+                          <a
+                            href={typeof window !== 'undefined' ? window.location.href : '/content'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#111111] px-3 text-xs font-bold text-[#FFD600]"
+                          >
+                            <span>Open /content in new tab to sign in</span>
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                          </a>
+                        ) : (
+                          (popupAttempts >= 2 ||
+                            isPopupFallbackToRedirectCode(lastErrorCode)) && (
+                            <button
+                              type="button"
+                              disabled={signingIn}
+                              onClick={() => void handleAdminRedirectSignIn()}
+                              className="w-full text-center font-bold underline cursor-pointer"
+                            >
+                              Still blocked? Use redirect sign-in
+                            </button>
+                          )
+                        )}
+                      </div>
+                    )}
+
+                    {passcodeAvailable && (
+                      <div className="pt-1 border-t border-zinc-200">
+                        {!showPasscodeForm ? (
+                          <button
+                            type="button"
+                            onClick={() => setShowPasscodeForm(true)}
+                            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-zinc-700 hover:text-[#111111] underline cursor-pointer"
+                          >
+                            <KeyRound className="h-3 w-3" aria-hidden="true" />
+                            <span>Or unlock with admin passcode</span>
+                          </button>
+                        ) : (
+                          <form onSubmit={(e) => void handlePasscodeSubmit(e)} className="flex gap-1.5">
+                            <label htmlFor="content-admin-passcode" className="sr-only">
+                              Admin passcode
+                            </label>
+                            <input
+                              id="content-admin-passcode"
+                              type="password"
+                              value={passcodeInput}
+                              onChange={(e) => setPasscodeInput(e.target.value)}
+                              placeholder="Admin passcode"
+                              className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs focus:border-[#111111] focus:outline-none"
+                            />
+                            <button
+                              type="submit"
+                              disabled={unlockingPasscode || !passcodeInput.trim()}
+                              className="rounded-lg bg-[#111111] px-3 py-1.5 text-xs font-bold text-[#FFD600] disabled:opacity-50 cursor-pointer"
+                            >
+                              {unlockingPasscode ? '…' : 'Unlock'}
+                            </button>
+                          </form>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              )}
 
               <button
                 type="button"
