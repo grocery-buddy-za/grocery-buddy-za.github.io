@@ -4,6 +4,7 @@ import type {
   MealPlanResult,
   MealPlanShoppingItem,
   PantryItem,
+  PantryStorage,
   PlannedMeal,
 } from '../types/grocery';
 
@@ -244,6 +245,39 @@ const SA_RECIPES: RecipeTemplate[] = [
   },
 ];
 
+const INGREDIENT_STEM_RULES: Array<[RegExp, RegExp]> = [
+  [/\bbread\b|\bloaf\b|\btoast\b|\broll/i, /\bbread\b|\bloaf\b|\btoast\b|\broll/i],
+  [/\bmilk\b/i, /\bmilk\b|\bamasi\b/i],
+  [/\begg/i, /\begg/i],
+  [/\bmaize\b|\bpap\b/i, /\bmaize\b|\bpap\b|\bmielie\b/i],
+  [/\brice\b/i, /\brice\b/i],
+  [/\bbean/i, /\bbean/i],
+  [/\bcheese\b|\bcheddar\b/i, /\bcheese\b|\bcheddar\b|\bgouda\b/i],
+  [/\bmayonnaise\b|\bmayo\b/i, /\bmayo/i],
+  [/\bpilchard|\btuna\b/i, /\bpilchard|\btuna\b|\bfish\b/i],
+  [/\bpasta\b|\bspaghetti\b|\bmacaroni\b/i, /\bpasta\b|\bspaghetti\b|\bmacaroni\b/i],
+  [/\bchicken\b/i, /\bchicken\b/i],
+  [/\bpotato/i, /\bpotato/i],
+  [/\bonion/i, /\bonion/i],
+  [/\btomato/i, /\btomato/i],
+];
+
+function isTopUpCoveredByPantry(candidate: string, pantry: PantryItem[]): boolean {
+  for (const [candRe, pantryRe] of INGREDIENT_STEM_RULES) {
+    if (candRe.test(candidate)) {
+      return pantry.some((p) => pantryRe.test(p.name));
+    }
+  }
+  const meaningfulWords = candidate
+    .toLowerCase()
+    .replace(/\b\d+(?:[.,]\d+)?(?:g|kg|ml|l|s)\b/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3);
+  return meaningfulWords.some((word) =>
+    pantry.some((p) => p.name.toLowerCase().includes(word))
+  );
+}
+
 function matchTemplateToPantry(
   tpl: RecipeTemplate,
   pantry: PantryItem[]
@@ -263,13 +297,9 @@ function matchTemplateToPantry(
 
   const ratio = matchedGroups / Math.max(1, tpl.matches.length);
   const missing: string[] = [];
-  if (matchedGroups === 0) {
-    missing.push(...tpl.baseTopUps);
-  } else if (ratio < 1 && tpl.baseTopUps.length > 0) {
-    // Only flag baseTopUps not covered by pantry
+  if ((matchedGroups === 0 || ratio < 1) && tpl.baseTopUps.length > 0) {
     for (const candidate of tpl.baseTopUps) {
-      const firstWord = candidate.split(' ')[0].toLowerCase();
-      if (!pantry.some((p) => p.name.toLowerCase().includes(firstWord))) {
+      if (!isTopUpCoveredByPantry(candidate, pantry)) {
         missing.push(candidate);
       }
     }
@@ -404,8 +434,9 @@ export function refineLocalMealPlan(params: {
   currentPlan: MealPlanResult;
   pantryItems: PantryItem[];
   instruction: string;
+  catalogue?: IndexedProduct[];
 }): MealPlanResult {
-  const {currentPlan, pantryItems, instruction} = params;
+  const {currentPlan, pantryItems, instruction, catalogue} = params;
   const days = currentPlan.days?.length || 3;
   const matchServings = currentPlan.planTitle.match(/(\d+)\s+people/i);
   const servings = matchServings ? Number(matchServings[1]) : 2;
@@ -432,10 +463,44 @@ export function refineLocalMealPlan(params: {
     servings,
     dietaryFocus,
     preferences: instruction,
+    catalogue,
   });
 
   return {
     ...next,
     buddyReply: `Updated your plan for "${instruction.trim()}" using your pantry first.`,
   };
+}
+
+export function filterAndCountPantryItems(
+  items: PantryItem[],
+  storageFilter: 'all' | PantryStorage,
+  query: string
+): {
+  filtered: PantryItem[];
+  counts: Record<'all' | PantryStorage, number>;
+} {
+  const counts: Record<'all' | PantryStorage, number> = {
+    all: items.length,
+    pantry: 0,
+    fridge: 0,
+    freezer: 0,
+  };
+  const cleanQuery = query.trim().toLowerCase();
+  const filtered: PantryItem[] = [];
+
+  for (const item of items) {
+    if (
+      item.storage === 'pantry' ||
+      item.storage === 'fridge' ||
+      item.storage === 'freezer'
+    ) {
+      counts[item.storage] += 1;
+    }
+    if (storageFilter !== 'all' && item.storage !== storageFilter) continue;
+    if (cleanQuery && !item.name.toLowerCase().includes(cleanQuery)) continue;
+    filtered.push(item);
+  }
+
+  return {filtered, counts};
 }

@@ -188,8 +188,6 @@ export async function testConnection(): Promise<void> {
   }
 }
 
-void testConnection();
-
 export function firebaseUserToGoogleUser(user: User | null): GoogleUser | null {
   if (!user) return null;
   return {

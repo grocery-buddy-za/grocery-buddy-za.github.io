@@ -1,0 +1,183 @@
+# Changelog — Grocery Buddy ZA
+
+## Round 5 — 2026-12-11
+
+### What Changed & Why
+
+1. **Modal `Escape`-Key Accessibility (`src/components/BarcodeScannerModal.tsx`, `src/components/FamilySyncModal.tsx`)**
+   - **What:** Added `Escape` key listeners to close `BarcodeScannerModal` (cleanly stopping camera tracks before closing) and `FamilySyncModal` (respecting active `busy` operations), closing the final gap across all app dialogs.
+   - **Why:** Improves keyboard and Android hardware-back navigation without requiring manual clicks on `X`.
+   - **Files:** `src/components/BarcodeScannerModal.tsx`, `src/components/FamilySyncModal.tsx`.
+
+2. **Hardened Monthly Budget Tracker Math (`src/lib/insights.ts`, `src/components/OrderView.tsx`, `src/lib/insights.test.ts`)**
+   - **What:** Extracted `computeBudgetProgress(spent, budget)` in `src/lib/insights.ts` with `NaN`/zero-budget clamping and explicit `{ pct, remaining, overBudget }` output, wired it into `OrderView.tsx`, and standardized the trolley subtitle disclaimer to `"Prices vary by store and province"`.
+   - **Why:** Guarantees accurate budget bar percentages and over-budget states even with corrupted or zero budgets, while keeping regional price messaging consistent across cards, PDFs, and WhatsApp shares.
+   - **Files:** `src/lib/insights.ts`, `src/components/OrderView.tsx`, `src/lib/insights.test.ts`.
+
+3. **Single-Pass Pantry Storage Counts & Filtering (`src/lib/localMealPlanner.ts`, `src/components/PantryMealBuddyView.tsx`, `src/lib/localMealPlanner.test.ts`)**
+   - **What:** Added `filterAndCountPantryItems` in `src/lib/localMealPlanner.ts` to compute `all`, `pantry`, `fridge`, and `freezer` counts plus filtered results in one pass, and updated `PantryMealBuddyView.tsx` storage tabs (`All (N)`, `Pantry (N)`, `Fridge (N)`, `Freezer (N)`) to display live counts cleanly without mobile overflow.
+   - **Why:** Gives shoppers immediate visibility into how many items are in each storage location while eliminating redundant filter passes.
+   - **Files:** `src/lib/localMealPlanner.ts`, `src/components/PantryMealBuddyView.tsx`, `src/lib/localMealPlanner.test.ts`.
+
+4. **Custom-Only Order Share Verification (`src/lib/orderPdf.test.ts`)**
+   - **What:** Added automated test coverage for sharing lists composed purely of custom items (`order: {}`, `customItems: [...]`), ensuring valid `Other items:` formatting, totals, regional disclaimer, and omitted `Estimated savings:` when savings are zero.
+   - **Why:** Prevents regressions for shoppers who share mixed or custom-item-only lists via WhatsApp/clipboard.
+   - **Files:** `src/lib/orderPdf.test.ts`.
+
+5. **Offline Barcode Price-Check Guidance (`src/components/BarcodeScannerModal.tsx`)**
+   - **What:** Added a clear inline prompt whenever a scanned offline SA staple is recognized without an active catalogue promo, guiding shoppers to tap `Search` / `7-Store Compare` or save straight to Pantry.
+   - **Why:** Eliminates ambiguity between "barcode matched offline staple" and "no active store promo in this week's snapshot".
+   - **Files:** `src/components/BarcodeScannerModal.tsx`.
+
+### Risks & Notes
+
+- **Core Behavior Changes & How to Undo:**
+  1. **Pantry filter tabs show counts (`All (N)`, `Pantry (N)`, `Fridge (N)`, `Freezer (N)`):** *Undo:* Render `{tab.label}` without `({pantryCounts[tab.key]})` inside `src/components/PantryMealBuddyView.tsx`.
+  2. **Escape key dismisses Barcode Scanner & Family Sync dialogs:** *Undo:* Remove the `window.addEventListener('keydown', ...)` `useEffect` in `src/components/BarcodeScannerModal.tsx` and `src/components/FamilySyncModal.tsx`.
+  3. **Trolley total disclaimer copy:** Now reads `"Prices vary by store and province"`. *Undo:* Restore `"Prices may differ in store"` in `src/components/OrderView.tsx`.
+
+## Round 4 — 2026-12-11
+
+### What Changed & Why
+
+1. **Specials Card Memoization, CSS `content-visibility:auto`, & Back-to-Top (`src/components/SpecialsView.tsx`, `src/lib/saShopper.ts`, `src/lib/saShopper.test.ts`)**
+   - **What:** Extracted `React.memo`-ized `SpecialsProductCard` with `[content-visibility:auto] [contain-intrinsic-size:auto_330px]` in `src/components/SpecialsView.tsx`, added `isSearchShortcutEvent` and `shouldShowBackToTop` helpers in `src/lib/saShopper.ts`, and rendered a floating `"Back to top"` button once shoppers scroll deep into Specials.
+   - **Why:** Reduces main-thread re-render and paint work when browsing 36,589+ grocery specials on entry-level phones without sacrificing browser scroll/find-in-page behavior.
+   - **Files:** `src/components/SpecialsView.tsx`, `src/lib/saShopper.ts`, `src/lib/saShopper.test.ts`.
+
+2. **Keyboard Search Shortcut & Pack-Size Guidance (`src/components/SpecialsView.tsx`, `src/components/BuddyView.tsx`, `src/lib/saShopper.ts`)**
+   - **What:** Bound `/` (outside form controls) and `Ctrl/Cmd+K` in `SpecialsView.tsx` to focus the Specials search box (plus `Escape` to clear/blur), and clarified differing pack-size comparison rows in `BuddyView.tsx` (`diff pack size`, `· <sizeNote> (check unit price)`).
+   - **Why:** Speeds up desktop item lookup and keeps unit-price transparency clear when stores advertise slightly different pack sizes.
+   - **Files:** `src/components/SpecialsView.tsx`, `src/components/BuddyView.tsx`, `src/lib/saShopper.ts`, `src/lib/saShopper.test.ts`.
+
+3. **Save-Data-Guarded Idle Prefetch of Secondary Views (`src/lib/authHelpers.ts`, `src/App.tsx`, `src/lib/authHelpers.test.ts`)**
+   - **What:** Added `shouldPrefetchSecondaryViews({ online, saveData })` in `src/lib/authHelpers.ts` and scheduled `requestIdleCallback` (with fallback timeout) prefetch of `BuddyView`, `SpecialsView`, `OrderView`, and `PantryMealBuddyView` chunks in `src/App.tsx` only when online and Data Saver (`navigator.connection.saveData`) is disabled.
+   - **Why:** Makes switching tabs nearly instantaneous after initial render while respecting metered SA mobile connections.
+   - **Files:** `src/lib/authHelpers.ts`, `src/App.tsx`, `src/lib/authHelpers.test.ts`.
+
+4. **Step 2 Per-Item Draft Unit Estimates & Unmatched Count (`src/lib/basketEstimate.ts`, `src/components/BuddyView.tsx`, `src/lib/basketEstimate.test.ts`)**
+   - **What:** Added `getDraftItemUnitPrice` and `unmatchedCount` to `computeDraftBasketEstimate` in `src/lib/basketEstimate.ts` and displayed live `From R...` per-item hints inside Step 2 basket rows in `src/components/BuddyView.tsx`.
+   - **Why:** Gives shoppers immediate per-item price context while building their list before running the full 7-store comparison.
+   - **Files:** `src/lib/basketEstimate.ts`, `src/components/BuddyView.tsx`, `src/lib/basketEstimate.test.ts`.
+
+5. **Expanded Offline SA Barcode Directory & Strict HTTP Error Handling (`src/lib/barcode.ts`, `src/lib/barcode.test.ts`)**
+   - **What:** Doubled `SA_BARCODE_DIRECTORY` from 12 to 24 everyday SA pantry/household EAN-13 staples (including Bokomo Weet-Bix, All Gold, Huletts, Nescafe, Oros, Five Roses, Baby Soft, and Simba), and fixed `fetchOpenFactsProduct` / `lookupBarcodeDetailed` so an OpenBeautyFacts `network-error` (e.g. HTTP 503) accurately returns `status: 'network-error'` instead of silently masquerading as `'not-found'`.
+   - **Why:** Increases offline hit rates for common household scans and ensures shoppers get accurate retry prompts during transient network outages.
+   - **Files:** `src/lib/barcode.ts`, `src/lib/barcode.test.ts`.
+
+### Risks & Notes
+
+- **Core Behavior Changes & How to Undo:**
+  1. **Specials `content-visibility:auto` & memoized card:** Cards outside the viewport skip layout/paint work using `contain-intrinsic-size: auto 330px`. *Undo:* Remove `[content-visibility:auto] [contain-intrinsic-size:auto_330px]` on `<article>` inside `SpecialsProductCard` in `src/components/SpecialsView.tsx`.
+  2. **Idle prefetch of secondary route chunks:** Downloads `BuddyView`, `SpecialsView`, `OrderView`, and `PantryMealBuddyView` in the background when online and `saveData !== true`. *Undo:* Remove the `shouldPrefetchSecondaryViews` idle effect in `src/App.tsx`.
+  3. **OpenBeautyFacts non-2xx/timeout surfaces `'network-error'`:** Shows retry prompt instead of `'not-found'` when external lookup fails. *Undo:* Remove the `obfRes.kind === 'network-error'` branch in `src/lib/barcode.ts`.
+
+## Round 3 — 2026-12-11
+
+### What Changed & Why
+
+1. **Cooperative Async Catalogue Indexing (`src/lib/matcher.ts`, `src/App.tsx`, `src/lib/matcherCompare.test.ts`)**
+   - **What:** Added `buildIndexedRawProduct`, `indexCatalogueAsync`, and `indexSplitCatalogueAsync` (time-sliced with a ~10ms chunk budget via `setTimeout(resolve, 0)` and `isActive()` cancellation) and switched all 4 large-catalogue indexing paths inside `loadCatalogueData` in `src/App.tsx` to `await` non-blocking indexing.
+   - **Why:** Prevents main-thread UI freezes on 2GB Android Go phones when indexing ~36,589 grocery specials without shipping a duplicate Web Worker bundle or cloning the catalogue twice in RAM.
+   - **Files:** `src/lib/matcher.ts`, `src/App.tsx`, `src/lib/matcherCompare.test.ts`.
+
+2. **One-Shot Specials Scroll Restoration (`src/lib/saShopper.ts`, `src/components/SpecialsView.tsx`, `src/lib/saShopper.test.ts`)**
+   - **What:** Added `parseSavedScrollY` and `shouldRestoreSpecialsScroll` in `src/lib/saShopper.ts`, replaced the per-effect `let restored = false` variable in `SpecialsView.tsx` with a persistent `hasRestoredScrollRef`, waited until the full catalogue is loaded (`catalogueStatus === 'ready' || catalogueLength > 35`), and used a double `requestAnimationFrame` restore cleanly separated from the `scroll` listener.
+   - **Why:** Stops `SpecialsView` from prematurely restoring scroll against the 35-item seed catalogue or re-scrolling whenever `catalogue.length` changes.
+   - **Files:** `src/lib/saShopper.ts`, `src/components/SpecialsView.tsx`, `src/lib/saShopper.test.ts`.
+
+3. **Mobile Quick-Search Placeholder Fit (`src/components/BuddyView.tsx`)**
+   - **What:** Shortened the Step 2 quick single-item search placeholder from `"Search 1 item (e.g. 2l milk, bread, 30 eggs)"` to `"Search 1 item (e.g. 2l milk)"`.
+   - **Why:** Prevents mid-word clipping on `390x844` mobile viewports next to the scan-barcode button.
+   - **Files:** `src/components/BuddyView.tsx`.
+
+4. **Harden Till-Slip Auto-Rotation (`src/lib/tillSlipPicker.ts`, `src/components/SignInScreen.tsx`, `src/lib/tillSlipPicker.test.ts`)**
+   - **What:** Exported `TILL_SLIP_ROTATE_INTERVAL_MS` (`4500`), `wrapSlipPoolIndex`, and `shouldAutoRotateTillSlip` in `src/lib/tillSlipPicker.ts` and wired them into `SignInScreen.tsx` while preserving automatic rotation and pause rules (hover/focus, tab visibility, `prefers-reduced-motion`, and zero manual Next button).
+   - **Why:** Replaces inline modulo arithmetic and timer checks with unit-tested helpers.
+   - **Files:** `src/lib/tillSlipPicker.ts`, `src/components/SignInScreen.tsx`, `src/lib/tillSlipPicker.test.ts`.
+
+5. **Structured Order Share Text & Regional Disclaimer (`src/lib/orderPdf.ts`, `src/components/OrderView.tsx`, `src/lib/orderPdf.test.ts`, `src/lib/format.test.ts`)**
+   - **What:** Extracted `buildOrderShareText` in `src/lib/orderPdf.ts`, updated `handleShare` in `OrderView.tsx` to use it, and added formatting edge-case tests in `src/lib/format.test.ts`. Shared text groups items per store, includes `Estimated savings` only when strictly `> 0`, and appends `"Prices vary by store and province."`.
+   - **Why:** Keeps shared lists consistent with loyalty/multi-buy order math and enforces the store/province price disclaimer on every share.
+   - **Files:** `src/lib/orderPdf.ts`, `src/components/OrderView.tsx`, `src/lib/orderPdf.test.ts`, `src/lib/format.test.ts`.
+
+### Risks & Notes
+
+- **Core Behavior Changes & How to Undo:**
+  1. **Async catalogue indexing on boot:** Large catalogues yield every ~10ms during indexing instead of blocking in one synchronous pass (keeping the 35-item seed usable while background indexing finishes). *Undo:* Replace `await indexSplitCatalogueAsync(...)` / `await indexCatalogueAsync(...)` calls in `src/App.tsx` (`loadCatalogueData`) with synchronous `indexSplitCatalogue` / `indexCatalogue`.
+  2. **Specials scroll restoration waits for full catalogue:** Returning to Specials only restores saved scroll once the full catalogue is ready (`catalogueStatus === 'ready' || catalogueLength > 35`), instead of jumping on the 35-item seed. *Undo:* Remove `shouldRestoreSpecialsScroll` guard in `src/components/SpecialsView.tsx` and check `catalogue.length > 0`.
+  3. **Quick single-item search placeholder shortened:** Now displays `"Search 1 item (e.g. 2l milk)"`. *Undo:* Restore `"Search 1 item (e.g. 2l milk, bread, 30 eggs)"` in `src/components/BuddyView.tsx`.
+  4. **Shared Order text includes savings and store/province disclaimer:** Native share / clipboard text now adds `Estimated savings` (when `> 0`) and `"Prices vary by store and province."`. *Undo:* Inline the previous minimal string builder in `handleShare` inside `src/components/OrderView.tsx`.
+
+## Round 2 — 2026-12-11
+
+### What Changed & Why
+
+1. **Inverted Token Index in Product Matcher (`src/lib/matcher.ts`)**
+   - **What:** Added a `WeakMap`-cached token-to-index lookup (`getCatalogueTokenIndex`) for strict matching in `scoreCandidatesForQuery` whenever the catalogue has 64+ indexed products. Expanded `matcherCompare.test.ts` with multi-buy bundle threshold, smart budget step-down/downsize swap, and fuzzy typo correction (`'2l mlik'` → `'milk 2L'`) + unmatched preservation tests.
+   - **Why:** Eliminates repeated full linear scans across ~36,589 products during shopping-list matching, budget smart-fill, and single-item searches while preserving identical candidate order and tie-breakers.
+   - **Files:** `src/lib/matcher.ts`, `src/lib/matcherCompare.test.ts`.
+
+2. **Instant Step 2 Running Basket Estimate (`src/lib/basketEstimate.ts`, `src/components/BuddyView.tsx`)**
+   - **What:** Extracted pure draft-list helpers (`parseEntryToDraftItem`, `parseListTextToDraft`, `needsToDraft`, `draftToSearchString`, `formatDraftItemDisplay`, `buildDraftPriceMapFromLabels`, `computeDraftBasketEstimate`) into `src/lib/basketEstimate.ts` and split price lookup memoization (`draftPriceMap`, keyed by distinct item labels) from quantity math (`draftEstimate`) inside `BuddyView.tsx`. Added unit tests in `src/lib/basketEstimate.test.ts`.
+   - **Why:** Makes `+` / `-` quantity changes on Step 2 instant ($O(N)$ instead of re-searching ~36,589 products per list item on every tap) and unit-tests multipack formatting (`6 × 1L`) cleanly.
+   - **Files:** `src/lib/basketEstimate.ts`, `src/components/BuddyView.tsx`, `src/lib/basketEstimate.test.ts`.
+
+3. **Pantry-to-Meal Top-Up Ingredient Stem Matching (`src/lib/localMealPlanner.ts`, `src/components/PantryMealBuddyView.tsx`)**
+   - **What:** Added `INGREDIENT_STEM_RULES` and `isTopUpCoveredByPantry` in `localMealPlanner.ts` (replacing the broken first-word `candidate.split(' ')[0]` check that tested `'full'`, `'tastic'`, `'long'`, `'koo'`, and `'albany'` instead of generic ingredients like `'milk'`, `'rice'`, `'beans'`, and `'bread'`), covered `matchedGroups === 0` templates, and passed `catalogue` into `refineLocalMealPlan` in `PantryMealBuddyView.tsx`. Added TDD unit tests in `src/lib/localMealPlanner.test.ts`.
+   - **Why:** Prevents the offline meal planner from recommending you buy branded staples (e.g. `Long Grain Rice 2kg` or `Full Cream Milk 2L`) you already have in your pantry.
+   - **Files:** `src/lib/localMealPlanner.ts`, `src/components/PantryMealBuddyView.tsx`, `src/lib/localMealPlanner.test.ts`.
+
+4. **Specials Auto-Pagination on Scroll (`src/components/SpecialsView.tsx`, `src/lib/saShopper.ts`)**
+   - **What:** Added `getNextSpecialsLimit` in `src/lib/saShopper.ts` (tested in `src/lib/saShopper.test.ts`) and wired an `IntersectionObserver` (`rootMargin: '400px 0px'`) to the previously unused `loadMoreRef` sentinel in `SpecialsView.tsx`, keeping the accessible `"Load more specials"` button intact.
+   - **Why:** Scrolling past the initial 48 Specials items automatically loads subsequent batches without requiring manual clicks on mobile or desktop.
+   - **Files:** `src/lib/saShopper.ts`, `src/lib/saShopper.test.ts`, `src/components/SpecialsView.tsx`.
+
+5. **Specials Card Accessibility & Retailer Link Guard (`src/components/SpecialsView.tsx`)**
+   - **What:** Un-nested the external retailer `<a href={item.url}>` link from the card `<button>` inside `SpecialsView.tsx`, separating the image trigger `<button>`, store badge `<button>` + sibling external `<a>` (`min-h-[44px]`/`h-11 w-11` targets), and price/title `<button>`, and guarded external links with `/^https?:\/\//i.test(item.url)`.
+   - **Why:** Fixes invalid nested `<button><a>` interactive HTML across Specials cards and guards against missing/non-HTTP product URLs while keeping visual layout intact.
+   - **Files:** `src/components/SpecialsView.tsx`.
+
+### Risks & Notes
+
+- **Core Behavior Changes & How to Undo:**
+  1. **Specials auto-loads more items while scrolling (`PAGE_SIZE = 48`):** Previously required tapping `"Load more specials"`. *Undo:* Remove the `IntersectionObserver` `useEffect` on `loadMoreRef` in `src/components/SpecialsView.tsx`.
+  2. **Pantry generic ingredient matching skips branded top-ups:** If you want branded top-ups suggested even when a generic staple (e.g. `Rice`) is in your pantry, *Undo:* Replace `isTopUpCoveredByPantry` in `src/lib/localMealPlanner.ts` with the original `candidate.split(' ')[0]` check.
+  3. **Specials card interactive split:** Store badge, image, and price/title each act as sibling `<button>` triggers alongside the external retailer `<a>` link. *Undo:* Restore the outer `<button>` wrapper around the card header in `src/components/SpecialsView.tsx`.
+
+## Round 1 — 2026-12-11
+
+### What Changed & Why
+
+1. **Honest Savings Math & Accurate SAST (`Africa/Johannesburg`) Dates**
+   - **What:** Added `computeOrderLineSaving` in `src/lib/matcher.ts` so order summary lines and exports only count genuine loyalty card, multi-buy, and combo savings (returning `0` on regular-priced items). Replaced UTC `.toISOString()` date defaults with `getJhbTodayIso` and `getJhbMonthKey` across `src/lib/format.ts`, `src/lib/orderPdf.ts`, `src/lib/insights.ts`, and `src/components/OrderView.tsx`.
+   - **Why:** Complies with strict no-fabricated-savings rules and prevents off-by-one calendar day/month rollovers for South African shoppers between 00:00 and 01:59 SAST.
+   - **Files:** `src/lib/format.ts`, `src/lib/matcher.ts`, `src/lib/orderPdf.ts`, `src/lib/insights.ts`, `src/components/OrderView.tsx`, `src/lib/orderPdf.test.ts`, `src/lib/insights.test.ts`.
+
+2. **Lazy-Load Firebase & Barcode Scanner Modules**
+   - **What:** Added `shouldBootstrapFirebaseOnBoot` in `src/lib/authHelpers.ts`, removed the eager top-level `void testConnection()` call in `src/lib/firebase.ts`, switched `src/App.tsx` to cached dynamic `loadFirebaseModule()` gated by user sign-in or account/sync entry (`?view=signin`, `?family=`, `tech`, profile/sync/feedback modals), and lazy-loaded `BarcodeScannerModal` inside `src/components/PantryMealBuddyView.tsx`.
+   - **Why:** Eliminates the 554 KB Firebase chunk and the `DB_TIMEOUT` auth warning on initial guest boot, improving load speed on low-end phones without altering sign-in or Firestore sync functionality.
+   - **Files:** `src/lib/authHelpers.ts`, `src/lib/firebase.ts`, `src/App.tsx`, `src/components/PantryMealBuddyView.tsx`, `src/lib/authHelpers.test.ts`.
+
+3. **Mobile Chrome Budget (<15%) & Input Placeholder Sizing**
+   - **What:** Changed the bottom `"Find Best Prices"` bar in `src/components/BuddyView.tsx` and the filter card in `src/components/SpecialsView.tsx` from mobile `sticky` to `sm:sticky`, made Step 2 quick-add staples single-row horizontal scroll on `< sm`, added a compact inline `"Compare prices →"` jump button on mobile Step 2, added `pr-4 scroll-px-2` to Specials chip scrollers, and shortened `specials_search_placeholder` in English and Afrikaans in `src/lib/i18n.ts` plus the Step 2 input placeholder.
+   - **Why:** Keeps fixed/sticky chrome under 15% of the `390x844` viewport so grocery items aren't covered and placeholders don't clip mid-word on narrow phones.
+   - **Files:** `src/components/BuddyView.tsx`, `src/components/SpecialsView.tsx`, `src/lib/i18n.ts`.
+
+4. **Card Accessibility, Clean UI & CSS Deduplication**
+   - **What:** Replaced `<div role="button">` wrapper cards in `src/components/BuddyView.tsx` Step 3 results with `<article>` containers holding separate `<button type="button">` card actions, `<a>` store links, and substitute buttons (eliminating nested interactive elements). Removed the decorative green status dot in `src/components/SignInScreen.tsx` and removed a duplicate `gbFadeSlideIn` keyframe block in `src/index.css`.
+   - **Why:** Fixes invalid nested interactive HTML for screen readers/keyboard navigation and keeps the UI clean without status indicator dots.
+   - **Files:** `src/components/BuddyView.tsx`, `src/components/SignInScreen.tsx`, `src/index.css`.
+
+5. **Initial HTML SEO & Meta Alignment**
+   - **What:** Synced default `<title>`, `meta[name="description"]`, `og:title`, `og:description`, `twitter:title`, and `twitter:description` in `index.html` with `VIEW_SEO_META.buddy` (`src/lib/seo.ts`), without modifying `SITE_ORIGIN`, `CANONICAL_ORIGIN`, or canonical URLs.
+   - **Why:** Ensures crawlers and social share previews receive consistent metadata before client hydration.
+   - **Files:** `index.html`, `src/lib/seo.test.ts`.
+
+### Risks & Notes
+
+- **Guest Firebase Deferral:** Unauthenticated guests browsing `buddy` or `specials` do not initialize Firebase Auth or Firestore until they open sign-in, profile, family sync, feedback, or tech cache. Signed-in users (`gb_user` in `localStorage`) and `?view=signin` / `?family=` entry URLs bootstrap Firebase immediately as before.
+- **Core Behavior Changes & How to Undo:**
+  1. **OrderView & Order PDF savings (`R0.00` when no card/multi-buy/combo discount applies):** Previously fell back to an estimated 10% (`calc.cost * 0.1`). *Undo:* In `src/lib/matcher.ts` (`computeOrderLineSaving`), return `Math.round(unitRegular * qty * 0.1 * 100) / 100` instead of `0` when all discounts are zero.
+  2. **Mobile scrolling on `BuddyView` Step 2 & `SpecialsView`:** Filter card (`SpecialsView`) and bottom CTA bar (`BuddyView` Step 2) now scroll inline below `640px` (`sm:sticky`). *Undo:* Change `sm:sticky` back to `sticky` in `src/components/BuddyView.tsx` and `src/components/SpecialsView.tsx`.
+  3. **Deferred guest Firebase boot:** Guests don't load `firebase.js` on landing. *Undo:* Return `true` unconditionally from `shouldBootstrapFirebaseOnBoot` in `src/lib/authHelpers.ts`.

@@ -853,3 +853,67 @@ export function isVatZeroRatedItem(
   return false;
 }
 
+export function getNextSpecialsLimit(
+  currentLimit: number,
+  pageSize: number,
+  totalCount: number
+): number {
+  if (totalCount <= 0) return 0;
+  if (currentLimit >= totalCount) return totalCount;
+  return Math.min(currentLimit + Math.max(1, pageSize), totalCount);
+}
+
+export function parseSavedScrollY(raw: string | null | undefined): number {
+  if (!raw) return 0;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) return 0;
+  return Math.round(parsed);
+}
+
+export function shouldRestoreSpecialsScroll(params: {
+  savedY: number;
+  alreadyRestored: boolean;
+  catalogueLength: number;
+  catalogueStatus?: 'loading' | 'ready' | 'error';
+}): boolean {
+  const {savedY, alreadyRestored, catalogueLength, catalogueStatus} = params;
+  if (alreadyRestored || !Number.isFinite(savedY) || savedY <= 0) return false;
+  return catalogueStatus === 'ready' || catalogueLength > 35;
+}
+
+export interface SearchShortcutEventInput {
+  key: string;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  altKey?: boolean;
+  targetTagName?: string;
+  isContentEditable?: boolean;
+  isComposing?: boolean;
+}
+
+export function isSearchShortcutEvent(event: SearchShortcutEventInput): boolean {
+  if (event.isComposing || event.altKey) return false;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    return true;
+  }
+  if (event.key !== '/' || event.ctrlKey || event.metaKey) {
+    return false;
+  }
+  const tag = (event.targetTagName || '').toUpperCase();
+  if (
+    event.isContentEditable ||
+    tag === 'INPUT' ||
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT'
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function shouldShowBackToTop(scrollY: number, visibleLimit: number): boolean {
+  return (Number.isFinite(scrollY) && scrollY >= 900) || visibleLimit > 96;
+}
+
+
+

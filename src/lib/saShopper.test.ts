@@ -3,9 +3,14 @@ import test from 'node:test';
 import {
   buildStoreComparisonRows,
   extractTopBrands,
+  getNextSpecialsLimit,
   isItemOnSpecial,
+  isSearchShortcutEvent,
   isVatZeroRatedItem,
   itemMatchesBrand,
+  parseSavedScrollY,
+  shouldRestoreSpecialsScroll,
+  shouldShowBackToTop,
   TRAVEL_DELIVERY_PRESETS,
 } from './saShopper';
 import {ALL_LOYALTY_CARDS} from './matcher';
@@ -260,3 +265,113 @@ test('isVatZeroRatedItem flags official SA 0%-VAT staples without false positive
     false
   );
 });
+
+test('getNextSpecialsLimit increments by pageSize and clamps safely to totalCount', () => {
+  assert.equal(getNextSpecialsLimit(48, 48, 120), 96);
+  assert.equal(getNextSpecialsLimit(96, 48, 120), 120);
+  assert.equal(getNextSpecialsLimit(120, 48, 120), 120);
+  assert.equal(getNextSpecialsLimit(48, 48, 0), 0);
+  assert.equal(getNextSpecialsLimit(48, 0, 75), 49);
+});
+
+test('parseSavedScrollY and shouldRestoreSpecialsScroll prevent premature seed-catalogue restore', () => {
+  assert.equal(parseSavedScrollY(null), 0);
+  assert.equal(parseSavedScrollY('-15'), 0);
+  assert.equal(parseSavedScrollY('not-a-number'), 0);
+  assert.equal(parseSavedScrollY('1420.6'), 1421);
+
+  assert.equal(
+    shouldRestoreSpecialsScroll({
+      savedY: 0,
+      alreadyRestored: false,
+      catalogueLength: 500,
+      catalogueStatus: 'ready',
+    }),
+    false
+  );
+  assert.equal(
+    shouldRestoreSpecialsScroll({
+      savedY: 900,
+      alreadyRestored: false,
+      catalogueLength: 35,
+      catalogueStatus: 'loading',
+    }),
+    false
+  );
+  assert.equal(
+    shouldRestoreSpecialsScroll({
+      savedY: 900,
+      alreadyRestored: true,
+      catalogueLength: 36000,
+      catalogueStatus: 'ready',
+    }),
+    false
+  );
+  assert.equal(
+    shouldRestoreSpecialsScroll({
+      savedY: 900,
+      alreadyRestored: false,
+      catalogueLength: 36000,
+      catalogueStatus: 'ready',
+    }),
+    true
+  );
+});
+
+test('isSearchShortcutEvent and shouldShowBackToTop enforce safe keyboard and scroll thresholds', () => {
+  assert.equal(
+    isSearchShortcutEvent({
+      key: '/',
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      targetTagName: 'BODY',
+      isContentEditable: false,
+      isComposing: false,
+    }),
+    true
+  );
+  assert.equal(
+    isSearchShortcutEvent({
+      key: 'k',
+      ctrlKey: true,
+      metaKey: false,
+      altKey: false,
+      targetTagName: 'INPUT',
+      isContentEditable: false,
+      isComposing: false,
+    }),
+    true
+  );
+  assert.equal(
+    isSearchShortcutEvent({
+      key: '/',
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      targetTagName: 'INPUT',
+      isContentEditable: false,
+      isComposing: false,
+    }),
+    false
+  );
+  assert.equal(
+    isSearchShortcutEvent({
+      key: '/',
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      targetTagName: 'DIV',
+      isContentEditable: true,
+      isComposing: false,
+    }),
+    false
+  );
+
+  assert.equal(shouldShowBackToTop(400, 48), false);
+  assert.equal(shouldShowBackToTop(950, 48), true);
+  assert.equal(shouldShowBackToTop(100, 144), true);
+});
+
+
+

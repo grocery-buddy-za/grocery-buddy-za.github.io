@@ -271,3 +271,32 @@ test('perStore retains more than 4 matching variants per store', () => {
   assert.equal(checkers?.totalMatches, 5);
   assert.equal(checkers?.alternatives.length, 4);
 });
+
+test('lookupBarcodeDetailed normalizes hyphens, resolves expanded offline SA staples, and propagates OBF network errors', async () => {
+  const products = makeSampleCatalogue();
+
+  const hyphenated = await lookupBarcodeDetailed('6001-0873-5812-5', products, ALL_LOYALTY_CARDS, {
+    isOnline: false,
+  });
+  assert.equal(hyphenated.status, 'found');
+  assert.equal(hyphenated.result.source, 'sa-local');
+
+  const weetbix = await lookupBarcodeDetailed('6001052000103', products, ALL_LOYALTY_CARDS, {
+    isOnline: false,
+  });
+  assert.equal(weetbix.status, 'found');
+  assert.equal(weetbix.result.source, 'sa-local');
+  assert.match(weetbix.result.name, /Weet-Bix/i);
+
+  const obfErr = await lookupBarcodeDetailed('6009999999995', products, ALL_LOYALTY_CARDS, {
+    isOnline: true,
+    fetchImpl: (async (url: string | URL | Request) => {
+      if (String(url).includes('openfoodfacts')) {
+        return new Response('', {status: 404});
+      }
+      return new Response('unavailable', {status: 503});
+    }) as typeof fetch,
+  });
+  assert.equal(obfErr.status, 'network-error');
+});
+

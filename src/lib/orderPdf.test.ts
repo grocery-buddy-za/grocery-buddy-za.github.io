@@ -3,9 +3,11 @@ import test from 'node:test';
 import {
   buildOrderPdfBlob,
   buildOrderPdfSummary,
+  buildOrderShareText,
   generateOrderPdfDocument,
   sanitizePdfText,
 } from './orderPdf';
+import {computeOrderLineSaving} from './matcher';
 import type {CustomListItem, IndexedProduct} from '../types/grocery';
 
 function makeProduct(overrides: Partial<IndexedProduct>): IndexedProduct {
@@ -55,7 +57,41 @@ test('sanitizePdfText normalizes unicode punctuation and strips unsupported glyp
   assert.equal(sanitizePdfText('2 × 500g → R45.00'), '2 x 500g -> R45.00');
 });
 
-test('buildOrderPdfSummary groups by store, sorts by aisle, and calculates totals and savings', () => {
+test('computeOrderLineSaving never invents fake 10% savings on regular-priced items', () => {
+  const regularItem = makeProduct({
+    id: 'pnp:tea',
+    name: 'Five Roses Tagless Teabags 102s',
+    price: 49.99,
+    cardPrice: 49.99,
+    card: null,
+  });
+  assert.equal(computeOrderLineSaving(regularItem, 1), 0);
+  assert.equal(computeOrderLineSaving(regularItem, 3), 0);
+
+  // Loyalty card saving: R38.99 - R34.99 = R4.00 per unit
+  const cardItem = makeProduct({
+    id: 'pnp:milk',
+    price: 38.99,
+    cardPrice: 34.99,
+    card: 'smart_shopper',
+  });
+  assert.equal(computeOrderLineSaving(cardItem, 2, ['smart_shopper']), 8);
+  assert.equal(computeOrderLineSaving(cardItem, 2, []), 0);
+
+  // Multi-buy without card: 2 for R32 vs 2 * R18.99 = R37.98 -> R5.98 saved
+  const multiItem = makeProduct({
+    id: 'checkers:bread',
+    store: 'checkers',
+    price: 18.99,
+    cardPrice: 32,
+    card: null,
+    multiBuy: {qty: 2, bundlePrice: 32, singlePrice: 18.99},
+  });
+  assert.equal(computeOrderLineSaving(multiItem, 1), 0);
+  assert.equal(computeOrderLineSaving(multiItem, 2), 5.98);
+});
+
+test('buildOrderPdfSummary groups by store, sorts by aisle, and calculates totals and honest savings', () => {
   const milk = makeProduct({
     id: 'pnp:milk',
     name: 'Clover Full Cream Milk 2L',
@@ -110,23 +146,28 @@ test('buildOrderPdfSummary groups by store, sorts by aisle, and calculates total
     catalogueUpdated: '2026-12-04',
     sortByAisle: true,
     includeChecked: true,
-    now: new Date(2026, 11, 4, 12, 0, 0),
+    now: new Date('2026-12-04T22:30:00Z'), // 00:30 SAST on 2026-12-05
   });
 
-  assert.equal(summary.fileName, 'grocery-buddy-za-order-2026-12-04.pdf');
+  assert.equal(summary.dateIso, '2026-12-05');
+  assert.equal(summary.fileName, 'grocery-buddy-za-order-2026-12-05.pdf');
   assert.equal(summary.stores.length, 2);
   assert.equal(summary.stores[0].store, 'checkers');
   assert.equal(summary.stores[0].subtotal, 32);
+  assert.equal(summary.stores[0].savedSubtotal, 5.98);
   assert.equal(summary.stores[1].store, 'pnp');
   // Sorted by aisle: Beverages before Dairy & Eggs
   assert.equal(summary.stores[1].items[0].id, tea.id);
+  assert.equal(summary.stores[1].items[0].lineSaved, 0);
   assert.equal(summary.stores[1].items[0].checked, true);
   assert.equal(summary.stores[1].items[1].id, milk.id);
+  assert.equal(summary.stores[1].items[1].lineSaved, 4);
   assert.equal(summary.customSubtotal, 30);
   assert.equal(summary.totalItems, 4);
   assert.equal(summary.totalUnits, 6);
   assert.equal(summary.checkedItemsCount, 1);
   assert.equal(summary.totalCost, 146.98);
+  assert.equal(summary.estimatedSaved, 9.98);
   assert.equal(summary.remainingBudget, 353.02);
 });
 
@@ -192,3 +233,65 @@ test('generateOrderPdfDocument creates valid multi-page PDF output for large ord
   assert.equal(textHeader.startsWith('%PDF-'), true);
   assert.ok(blob.size > 1500);
 });
+
+test('buildOrderShareText formats multi-store order, omits zero savings, and appends store/province disclaimer', () => {
+  const milk = makeProduct({
+    id: 'pnp:milk',
+    name: 'Clover Milk 2L',
+    store: 'pnp',
+    price: 38.99,
+    cardPrice: 34.99,
+    card: 'smart_shopper',
+  });
+  const bread = makeProduct({
+    id: 'checkers:bread',
+    name: 'Albany Bread 700g',
+    store: 'checkers',
+    price: 18.99,
+    cardPrice: 18.99,
+    card: null,
+  });
+  const byId = new Map<string, IndexedProduct>([
+    [milk.id, milk],
+    [bread.id, bread],
+  ]);
+
+  const shareWithSavings = buildOrderShareText({
+    order: {[milk.id]: 1, [bread.id]: 2},
+    byId,
+    customItems: [{id: 'c1', name: 'Bananas', qty: 1, estimatedPrice: 20, checked: false}],
+    ownedCards: ['smart_shopper'],
+  });
+  assert.match(shareWithSavings, /Checkers:\n- 2x Albany Bread 700g \(R37\.98\)/);
+  assert.match(shareWithSavings, /Pick n Pay:\n- 1x Clover Milk 2L \(R34\.99\)/);
+  assert.match(shareWithSavings, /Other items:\n- 1x Bananas \(R20\.00\)/);
+  assert.match(shareWithSavings, /Estimated total: R92\.97/);
+  assert.match(shareWithSavings, /Estimated savings: R4\.00/);
+  assert.match(shareWithSavings, /Prices vary by store and province/);
+
+  const noSavingsShare = buildOrderShareText({
+    order: {[bread.id]: 1},
+    byId,
+    customItems: [],
+    ownedCards: [],
+  });
+  assert.equal(/Estimated savings:/i.test(noSavingsShare), false);
+
+  const emptySummary = buildOrderPdfSummary({order: {}, byId});
+  assert.equal(emptySummary.totalItems, 0);
+  assert.equal(emptySummary.totalCost, 0);
+  assert.equal(emptySummary.estimatedSaved, 0);
+
+  const customOnlyShare = buildOrderShareText({
+    order: {},
+    byId,
+    customItems: [{id: 'c2', name: 'Ice Cream 2L', qty: 2, estimatedPrice: 45, checked: false}],
+    ownedCards: [],
+  });
+  assert.match(customOnlyShare, /Other items:\n- 2x Ice Cream 2L \(R90\.00\)/);
+  assert.match(customOnlyShare, /Estimated total: R90\.00/);
+  assert.match(customOnlyShare, /Prices vary by store and province/);
+  assert.equal(/Estimated savings:/i.test(customOnlyShare), false);
+});
+
+

@@ -1,5 +1,10 @@
 import {SHOPS} from '../data/categories';
-import {formatZar, getShopFreshness} from './format';
+import {
+  formatZar,
+  getJhbMonthKey,
+  getJhbTodayIso,
+  getShopFreshness,
+} from './format';
 import {
   ALL_LOYALTY_CARDS,
   computeProductCostForQty,
@@ -42,7 +47,7 @@ export function recordCatalogueSnapshot(
   payload: RawCataloguePayload,
   existingSnapshots: PriceHistorySnapshot[]
 ): PriceHistorySnapshot[] {
-  const snapshotDate = payload.updated || new Date().toISOString().slice(0, 10);
+  const snapshotDate = payload.updated || getJhbTodayIso();
   const prices: Record<string, number> = {};
 
   for (const shop of SHOPS) {
@@ -442,7 +447,7 @@ export function findWatchlistMatches(
 
 export function summarizeMonthlySpending(
   entries: SpendLogEntry[],
-  monthKey = new Date().toISOString().slice(0, 7)
+  monthKey = getJhbMonthKey()
 ) {
   const monthEntries = entries.filter((e) => e.monthKey === monthKey);
   const monthSpent = round2(
@@ -456,9 +461,9 @@ export function summarizeMonthlySpending(
   );
   return {
     monthKey,
-    monthLabel: new Date(`${monthKey}-01T00:00:00`).toLocaleDateString(
+    monthLabel: new Date(`${monthKey}-01T12:00:00Z`).toLocaleDateString(
       'en-ZA',
-      {month: 'long', year: 'numeric'}
+      {timeZone: 'Africa/Johannesburg', month: 'long', year: 'numeric'}
     ),
     tripCount: monthEntries.length,
     monthSpent,
@@ -468,5 +473,23 @@ export function summarizeMonthlySpending(
       monthEntries.length > 0
         ? `${formatZar(monthSpent)} spent · ${formatZar(monthSaved)} saved`
         : 'No completed shops logged this month yet',
+  };
+}
+
+export function computeBudgetProgress(
+  spent: number,
+  budget: number
+): {pct: number; remaining: number; overBudget: boolean} {
+  const safeSpent = Number.isFinite(spent) ? Math.max(0, spent) : 0;
+  const safeBudget = Number.isFinite(budget) ? Math.max(0, budget) : 0;
+  if (safeBudget <= 0) {
+    return {pct: 0, remaining: 0, overBudget: false};
+  }
+  const pct = Math.min(100, Math.round((safeSpent / safeBudget) * 100));
+  const remaining = round2(safeBudget - safeSpent);
+  return {
+    pct,
+    remaining,
+    overBudget: safeSpent > safeBudget,
   };
 }

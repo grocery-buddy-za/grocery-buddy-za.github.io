@@ -14,13 +14,14 @@ import {
   Utensils,
   X,
 } from 'lucide-react';
-import {useMemo, useState} from 'react';
+import {lazy, Suspense, useMemo, useState} from 'react';
 import {PANTRY_QUICK_STAPLES} from '../data/categories';
 import {selectRelevantFoodSpecials} from '../lib/aiHelpers';
 import {postAiJson} from '../lib/api';
 import {formatZar, getShopInfo} from '../lib/format';
 import {t} from '../lib/i18n';
 import {
+  filterAndCountPantryItems,
   generateLocalMealPlan,
   refineLocalMealPlan,
 } from '../lib/localMealPlanner';
@@ -33,8 +34,13 @@ import type {
   PantryItem,
   PantryStorage,
 } from '../types/grocery';
-import {BarcodeScannerModal} from './BarcodeScannerModal';
 import {ItemTile} from './ItemTile';
+
+const BarcodeScannerModal = lazy(() =>
+  import('./BarcodeScannerModal').then((m) => ({
+    default: m.BarcodeScannerModal,
+  }))
+);
 
 interface PantryMealBuddyViewProps {
   language: LanguageCode;
@@ -111,22 +117,10 @@ export function PantryMealBuddyView({
   const [refineText, setRefineText] = useState('');
   const [isRefining, setIsRefining] = useState(false);
 
-  const trimmedPantrySearch = pantrySearch.trim().toLowerCase();
-
-  const filteredPantry = useMemo(() => {
-    return pantryItems.filter((item) => {
-      if (storageFilter !== 'all' && item.storage !== storageFilter) {
-        return false;
-      }
-      if (
-        trimmedPantrySearch &&
-        !item.name.toLowerCase().includes(trimmedPantrySearch)
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [pantryItems, storageFilter, trimmedPantrySearch]);
+  const {filtered: filteredPantry, counts: pantryCounts} = useMemo(
+    () => filterAndCountPantryItems(pantryItems, storageFilter, pantrySearch),
+    [pantryItems, storageFilter, pantrySearch]
+  );
 
   const pantryNameSet = useMemo(
     () => new Set(pantryItems.map((p) => p.name.toLowerCase())),
@@ -248,6 +242,7 @@ export function PantryMealBuddyView({
         currentPlan: mealPlan,
         pantryItems,
         instruction,
+        catalogue,
       });
       onSaveMealPlan(refined);
       setRefineText('');
@@ -393,13 +388,13 @@ export function PantryMealBuddyView({
               key={tab.key}
               type="button"
               onClick={() => setStorageFilter(tab.key)}
-              className={`flex-1 min-h-[44px] rounded-lg px-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`flex-1 min-h-[44px] rounded-lg px-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap ${
                 storageFilter === tab.key
                   ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-xs'
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
               }`}
             >
-              {tab.label}
+              {tab.label} ({pantryCounts[tab.key]})
             </button>
           ))}
         </div>
@@ -434,7 +429,7 @@ export function PantryMealBuddyView({
         <div className="mt-3 space-y-1.5 max-h-[460px] overflow-y-auto pr-1">
           {filteredPantry.length === 0 ? (
             <div className="py-8 text-center">
-              {trimmedPantrySearch ? (
+              {pantrySearch.trim() ? (
                 <>
                   <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                     No pantry items match &ldquo;{pantrySearch.trim()}&rdquo;
@@ -978,13 +973,17 @@ export function PantryMealBuddyView({
         )}
       </div>
 
-      <BarcodeScannerModal
-        open={scannerOpen}
-        onClose={() => setScannerOpen(false)}
-        catalogue={catalogue}
-        onAddScannedItem={onAddPantryItem}
-        onAddScannedToOrder={onAddScannedToOrder}
-      />
+      {scannerOpen && (
+        <Suspense fallback={null}>
+          <BarcodeScannerModal
+            open={scannerOpen}
+            onClose={() => setScannerOpen(false)}
+            catalogue={catalogue}
+            onAddScannedItem={onAddPantryItem}
+            onAddScannedToOrder={onAddScannedToOrder}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

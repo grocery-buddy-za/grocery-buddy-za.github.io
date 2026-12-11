@@ -41,23 +41,33 @@ const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 let cachedJhbIso = '';
 let cachedJhbAt = 0;
 
-export function getJhbTodayIso(): string {
-  const now = Date.now();
-  if (cachedJhbIso && now - cachedJhbAt < 60_000) {
+export function getJhbTodayIso(nowMs?: number): string {
+  const now = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+  const useCache = typeof nowMs !== 'number';
+  if (useCache && cachedJhbIso && now - cachedJhbAt < 60_000) {
     return cachedJhbIso;
   }
+  let formatted = '';
   try {
-    cachedJhbIso = new Intl.DateTimeFormat('en-CA', {
+    formatted = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Africa/Johannesburg',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
     }).format(new Date(now));
   } catch {
-    cachedJhbIso = new Date(now).toISOString().slice(0, 10);
+    formatted = new Date(now).toISOString().slice(0, 10);
   }
-  cachedJhbAt = now;
-  return cachedJhbIso;
+  if (useCache) {
+    cachedJhbIso = formatted;
+    cachedJhbAt = now;
+  }
+  return formatted;
+}
+
+export function getJhbMonthKey(now: Date | number = Date.now()): string {
+  const ms = now instanceof Date ? now.getTime() : now;
+  return getJhbTodayIso(ms).slice(0, 7);
 }
 
 export function getShopFreshness(

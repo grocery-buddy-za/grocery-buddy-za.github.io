@@ -28,6 +28,7 @@ export const MAX_SLIP_STORES = 3;
 export const DAILY_CANDIDATE_POOL_LIMIT = 30;
 export const NON_REPEAT_WINDOW_DAYS = 14;
 export const RECENT_UPDATED_DAYS = 14;
+export const TILL_SLIP_ROTATE_INTERVAL_MS = 4500;
 const DAILY_SHUFFLE_SEED = 0x5a711101;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -1577,3 +1578,25 @@ export function selectDailyTillSlip(
   }
   return getExampleTillSlipForDay(todayIso);
 }
+
+export function wrapSlipPoolIndex(offset: number, poolLength: number): number {
+  if (!Number.isFinite(poolLength) || poolLength <= 0) return 0;
+  const normalized = Number.isFinite(offset) ? Math.trunc(offset) : 0;
+  return ((normalized % poolLength) + poolLength) % poolLength;
+}
+
+export function shouldAutoRotateTillSlip(params: {
+  poolLength: number;
+  prefersReducedMotion: boolean;
+  isPaused: boolean;
+  isPageVisible: boolean;
+}): boolean {
+  const {poolLength, prefersReducedMotion, isPaused, isPageVisible} = params;
+  return (
+    poolLength > 1 &&
+    !prefersReducedMotion &&
+    !isPaused &&
+    isPageVisible
+  );
+}
+

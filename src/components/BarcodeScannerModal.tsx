@@ -146,9 +146,20 @@ export function BarcodeScannerModal({
     if (!open) {
       stopCamera();
       setNotice(null);
+      return () => stopCamera();
     }
-    return () => stopCamera();
-  }, [open, stopCamera]);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        stopCamera();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      stopCamera();
+    };
+  }, [open, stopCamera, onClose]);
 
   const toggleTorch = useCallback(async () => {
     const track = streamRef.current?.getVideoTracks()[0];
@@ -755,7 +766,7 @@ export function BarcodeScannerModal({
                             : 'Not matched yet'}
                   </span>
                 </p>
-                {result.matchedProduct && (
+                {result.matchedProduct ? (
                   <p className="mt-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                     Cheapest: {getShopInfo(result.matchedProduct.store).label} ·{' '}
                     {formatZar(
@@ -768,6 +779,12 @@ export function BarcodeScannerModal({
                       ? ` · Save ${formatZar(result.comparison.saveVsDearest)}`
                       : ''}
                   </p>
+                ) : (
+                  result.name && (
+                    <p className="mt-0.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
+                      Recognized offline staple — tap Search or 7-Store Compare below to check current specials, or save straight to Pantry.
+                    </p>
+                  )
                 )}
                 <input
                   ref={customNameRef}

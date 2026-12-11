@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  ArrowUp,
   Bell,
   BellRing,
   Check,
@@ -17,7 +18,7 @@ import {
   Tag,
   X,
 } from 'lucide-react';
-import {useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
+import {memo, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
 import {
   CATEGORIES,
   COMING_SOON_SHOPS,
@@ -41,9 +42,14 @@ import {
 } from '../lib/productImages';
 import {
   extractTopBrands,
+  getNextSpecialsLimit,
   isItemOnSpecial,
+  isSearchShortcutEvent,
   isVatZeroRatedItem,
   itemMatchesBrand,
+  parseSavedScrollY,
+  shouldRestoreSpecialsScroll,
+  shouldShowBackToTop,
 } from '../lib/saShopper';
 import {
   isFlyerSlideActive,
@@ -498,6 +504,232 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
   }
 }
 
+interface SpecialsProductCardProps {
+  item: IndexedProduct;
+  itemIdx: number;
+  qty: number;
+  watched: boolean;
+  shopMetaForItem?: CatalogueMeta['shops'][ShopKey];
+  ownedCards: LoyaltyCardKey[];
+  unitPricesEnabled: boolean;
+  onOpenProduct: (id: string) => void;
+  onToggleOrder: (id: string) => void;
+  onToggleWatch: (item: IndexedProduct) => void;
+}
+
+const SpecialsProductCard = memo(function SpecialsProductCard({
+  item,
+  itemIdx,
+  qty,
+  watched,
+  shopMetaForItem,
+  ownedCards,
+  unitPricesEnabled,
+  onOpenProduct,
+  onToggleOrder,
+  onToggleWatch,
+}: SpecialsProductCardProps) {
+  const inOrder = qty > 0;
+  const fresh = getShopFreshness(shopMetaForItem, item);
+  const isVatZero = isVatZeroRatedItem(item);
+  const unitText = unitPricesEnabled
+    ? formatEffectiveUnitPrice(item, ownedCards)
+    : '';
+
+  return (
+    <article
+      className={`[content-visibility:auto] [contain-intrinsic-size:auto_330px] group flex flex-col justify-between overflow-hidden rounded-2xl p-2.5 sm:p-3 transition-all ${
+        inOrder
+          ? 'bg-emerald-50/80 dark:bg-emerald-950/30 shadow-sm'
+          : fresh.ended
+            ? 'bg-zinc-50/90 dark:bg-zinc-900/70 ring-1 ring-red-200/80 dark:ring-red-900/50'
+            : 'bg-white dark:bg-zinc-900 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none'
+      }`}
+    >
+      <div>
+        <button
+          type="button"
+          onClick={() => onOpenProduct(item.id)}
+          aria-label={`View ${item.name} details`}
+          className="block w-full text-left focus-visible:outline-2 focus-visible:outline-orange-600 rounded-xl"
+        >
+          <ItemTile
+            name={item.name}
+            category={item.category}
+            store={item.store}
+            image={item.image}
+            imageWeb={item.image_web}
+            imageUrl={item.image_url}
+            size="card"
+            priority={itemIdx < 8}
+            className="group-hover:scale-[1.01]"
+          />
+        </button>
+        <div className="mt-2 flex items-center justify-between gap-1.5">
+          <button
+            type="button"
+            onClick={() => onOpenProduct(item.id)}
+            aria-label={`Compare ${item.name} at ${getShopInfo(item.store).label}`}
+            className="inline-flex min-h-[44px] items-center rounded-lg text-left focus-visible:outline-2 focus-visible:outline-orange-600"
+          >
+            <ShopLogo store={item.store} size="sm" />
+          </button>
+          {item.url && /^https?:\/\//i.test(item.url) && (
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open ${item.name} at retailer`}
+              className="-mr-1.5 flex h-11 w-11 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            >
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            </a>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => onOpenProduct(item.id)}
+          className="block w-full text-left focus-visible:outline-2 focus-visible:outline-orange-600 rounded-xl"
+        >
+          {/* Prominent tabular price + optional unit price alongside */}
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+            <span className="font-mono text-lg sm:text-xl font-extrabold text-zinc-900 dark:text-zinc-100 tabular-nums shrink-0">
+              {formatZar(getSingleUnitPrice(item, ownedCards))}
+            </span>
+            {unitText && (
+              <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400 tabular-nums whitespace-nowrap">
+                ({unitText})
+              </span>
+            )}
+            {!item.multiBuy &&
+              (item.card && item.cardPrice < item.price ? (
+                <span className="text-xs font-semibold text-[#005AA9] dark:text-sky-300">
+                  {ownedCards.includes(item.card)
+                    ? `${getStoreLoyaltyProgram(item.store).name} · Was ${formatZar(item.price)}`
+                    : `${getStoreLoyaltyProgram(item.store).name}: ${formatZar(item.cardPrice)}`}
+                </span>
+              ) : (
+                item.combo.regularPrice &&
+                item.combo.regularPrice > item.price && (
+                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 line-through tabular-nums whitespace-nowrap">
+                    {formatZar(item.combo.regularPrice)}
+                  </span>
+                )
+              ))}
+          </div>
+
+          {/* Multi-buy / Combo / Sale promo strip */}
+          {item.multiBuy ? (
+            (() => {
+              const bundleTotal = getEffectiveMultiBuyBundlePrice(
+                item,
+                ownedCards
+              );
+              const eachPrice = bundleTotal / item.multiBuy.qty;
+              const needsCard =
+                Boolean(item.card) && !ownedCards.includes(item.card!);
+              return (
+                <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[#EEF5FC] dark:bg-sky-950/50 px-2 py-0.5 text-xs font-semibold italic text-[#005AA9] dark:text-sky-300 tabular-nums">
+                  <span className="truncate">
+                    {needsCard ? 'Card: ' : ''}
+                    {item.multiBuy.qty} For {formatZar(bundleTotal)} ·{' '}
+                    {formatZar(eachPrice)} ea
+                  </span>
+                  <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                </div>
+              );
+            })()
+          ) : item.combo.isCombo ? (
+            <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[#EEF5FC] dark:bg-sky-950/50 px-2 py-0.5 text-xs font-semibold italic text-[#005AA9] dark:text-sky-300">
+              <span className="truncate">{item.combo.badgeText}</span>
+              <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+            </div>
+          ) : (
+            (item.combo.saving > 0 || Boolean(item.combo.detailText)) && (
+              <div
+                title={item.combo.detailText || undefined}
+                className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/45 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 tabular-nums"
+              >
+                <span className="truncate">
+                  {item.combo.badgeText || item.combo.detailText}
+                </span>
+                <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+              </div>
+            )
+          )}
+
+          <p
+            className={`mt-1 flex flex-wrap items-center gap-1 text-xs font-medium ${
+              fresh.ended
+                ? 'text-red-700 dark:text-red-400 font-semibold'
+                : fresh.expiringSoon
+                  ? 'text-amber-700 dark:text-amber-300 font-semibold'
+                  : 'text-zinc-600 dark:text-zinc-400'
+            }`}
+          >
+            {fresh.ended && (
+              <span className="rounded bg-red-100 dark:bg-red-950/70 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-red-800 dark:text-red-300">
+                Ended
+              </span>
+            )}
+            <span>{fresh.label}</span>
+            {isVatZero && (
+              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                · 0% VAT
+              </span>
+            )}
+          </p>
+
+          <h3 className="mt-1 line-clamp-2 min-h-[2.35rem] text-xs sm:text-sm font-medium leading-snug text-zinc-800 dark:text-zinc-200">
+            {item.name}
+          </h3>
+        </button>
+      </div>
+
+      <div className="mt-2.5 flex items-center gap-1.5 pt-1">
+        <button
+          type="button"
+          onClick={() => onToggleOrder(item.id)}
+          className={`flex min-h-[48px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+            inOrder
+              ? 'bg-emerald-700 text-white hover:bg-emerald-800'
+              : 'bg-orange-600 text-white hover:bg-orange-700'
+          }`}
+        >
+          {inOrder ? (
+            <>
+              <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Added ({qty})</span>
+            </>
+          ) : (
+            <>
+              <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Add</span>
+            </>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => onToggleWatch(item)}
+          aria-label={
+            watched
+              ? `Remove ${item.name} from watchlist`
+              : `Watch ${item.name} for specials`
+          }
+          title={watched ? 'Watching price' : 'Watch for specials'}
+          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-colors ${
+            watched
+              ? 'bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300'
+              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
+          }`}
+        >
+          {watched ? <BellRing className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
+        </button>
+      </div>
+    </article>
+  );
+});
+
 export function SpecialsView({
   language,
   catalogue,
@@ -570,10 +802,12 @@ export function SpecialsView({
   const [failedCoverUrls, setFailedCoverUrls] = useState<Record<string, true>>({});
   const [seasonalCycleTick, setSeasonalCycleTick] = useState(0);
   const [seasonalPaused, setSeasonalPaused] = useState(false);
+  const [scrollDepthY, setScrollDepthY] = useState(0);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const resultsRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const filterDidMountRef = useRef(false);
+  const hasRestoredScrollRef = useRef(false);
 
   const activeFilterCount =
     (sortBy !== 'p-asc' ? 1 : 0) +
@@ -620,26 +854,48 @@ export function SpecialsView({
   ]);
 
   useEffect(() => {
-    let restored = false;
-    const savedRaw = window.sessionStorage.getItem(SPECIALS_SCROLL_KEY);
-    const savedY = savedRaw ? Number(savedRaw) : 0;
-    if (savedY > 0 && catalogue.length > 0 && !restored) {
-      restored = true;
-      requestAnimationFrame(() => {
-        window.scrollTo({top: savedY, behavior: 'auto'});
-      });
+    let savedY = 0;
+    try {
+      savedY = parseSavedScrollY(window.sessionStorage.getItem(SPECIALS_SCROLL_KEY));
+    } catch {
+      savedY = 0;
+    }
+    if (
+      !shouldRestoreSpecialsScroll({
+        savedY,
+        alreadyRestored: hasRestoredScrollRef.current,
+        catalogueLength: catalogue.length,
+        catalogueStatus,
+      })
+    ) {
+      return;
     }
 
+    hasRestoredScrollRef.current = true;
+    let rafId1 = 0;
+    let rafId2 = 0;
+    rafId1 = requestAnimationFrame(() => {
+      rafId2 = requestAnimationFrame(() => {
+        window.scrollTo({top: savedY, behavior: 'auto'});
+      });
+    });
+
+    return () => {
+      if (rafId1) cancelAnimationFrame(rafId1);
+      if (rafId2) cancelAnimationFrame(rafId2);
+    };
+  }, [catalogue.length, catalogueStatus]);
+
+  useEffect(() => {
     let scrollTimer: ReturnType<typeof setTimeout> | null = null;
     const onScroll = () => {
       if (scrollTimer) return;
       scrollTimer = setTimeout(() => {
         scrollTimer = null;
+        const y = Math.round(window.scrollY);
+        setScrollDepthY(y);
         try {
-          window.sessionStorage.setItem(
-            SPECIALS_SCROLL_KEY,
-            String(Math.round(window.scrollY))
-          );
+          window.sessionStorage.setItem(SPECIALS_SCROLL_KEY, String(y));
         } catch {
           // ignore
         }
@@ -650,7 +906,37 @@ export function SpecialsView({
       window.removeEventListener('scroll', onScroll);
       if (scrollTimer) clearTimeout(scrollTimer);
     };
-  }, [catalogue.length]);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        isSearchShortcutEvent({
+          key: e.key,
+          ctrlKey: e.ctrlKey,
+          metaKey: e.metaKey,
+          altKey: e.altKey,
+          targetTagName: target?.tagName,
+          isContentEditable: target?.isContentEditable,
+          isComposing: e.isComposing,
+        })
+      ) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      } else if (e.key === 'Escape' && document.activeElement === searchInputRef.current) {
+        if (searchQuery) {
+          setSearchQuery('');
+          setDebouncedQuery('');
+        } else {
+          searchInputRef.current?.blur();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [searchQuery]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -1085,6 +1371,24 @@ export function SpecialsView({
   );
 
   useEffect(() => {
+    if (visibleLimit >= filteredProducts.length) return;
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleLimit((prev) =>
+            getNextSpecialsLimit(prev, PAGE_SIZE, filteredProducts.length)
+          );
+        }
+      },
+      {rootMargin: '400px 0px'}
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [visibleLimit, filteredProducts.length]);
+
+  useEffect(() => {
     if (dataSaverImages || catalogue.length === 0) return;
     const queue: IndexedProduct[] = [];
     const seenIds = new Set<string>();
@@ -1124,8 +1428,8 @@ export function SpecialsView({
   return (
     <div className="space-y-5 min-w-0 max-w-full">
       <h1 className="sr-only">{t(language, 'nav_specials')} — South African Store Specials &amp; Flyers</h1>
-      {/* Sticky Compact Search & Store Bar */}
-      <section className="sticky top-[56px] sm:top-[64px] z-20 rounded-2xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md p-2.5 sm:p-3.5 shadow-[0_2px_12px_rgba(15,23,42,0.06)] dark:shadow-none border border-zinc-200/70 dark:border-zinc-800/80 space-y-2">
+      {/* Search & Store Bar (scrolls naturally on small phones to preserve feed space, sticky on sm+) */}
+      <section className="sm:sticky sm:top-[64px] z-20 rounded-2xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md p-2.5 sm:p-3.5 shadow-[0_2px_12px_rgba(15,23,42,0.06)] dark:shadow-none border border-zinc-200/70 dark:border-zinc-800/80 space-y-2">
         <div className="flex items-center gap-2">
           <form
             onSubmit={(e) => {
@@ -1196,7 +1500,7 @@ export function SpecialsView({
         </div>
 
         {/* Store selector strip (all 7 active stores + honest coming-soon status for SPAR & Boxer) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5 pr-4 scroll-px-2">
           <button
             type="button"
             onClick={() => {
@@ -1268,7 +1572,7 @@ export function SpecialsView({
         </div>
 
         {/* Quick SA shopper toggles & dynamic brand chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5 pr-4 scroll-px-2">
           <button
             type="button"
             onClick={() => setOnSpecialOnly((v) => !v)}
@@ -2024,221 +2328,59 @@ export function SpecialsView({
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {visibleProducts.map((item, itemIdx) => {
-            const qty = order[item.id] || 0;
-            const inOrder = qty > 0;
-            const watched = isProductWatched(item);
-            const shopMetaForItem = catalogueMeta?.shops[item.store];
-            const fresh = getShopFreshness(shopMetaForItem, item);
-            const isVatZero = isVatZeroRatedItem(item);
-            const unitText = unitPricesEnabled
-              ? formatEffectiveUnitPrice(item, ownedCards)
-              : '';
-
-            return (
-              <article
-                key={item.id}
-                className={`group flex flex-col justify-between overflow-hidden rounded-2xl p-2.5 sm:p-3 transition-all ${
-                  inOrder
-                    ? 'bg-emerald-50/80 dark:bg-emerald-950/30 shadow-sm'
-                    : fresh.ended
-                      ? 'bg-zinc-50/90 dark:bg-zinc-900/70 ring-1 ring-red-200/80 dark:ring-red-900/50'
-                      : 'bg-white dark:bg-zinc-900 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none'
-                }`}
-              >
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => onOpenProduct(item.id)}
-                    className="w-full text-left focus-visible:outline-2 focus-visible:outline-orange-600 rounded-xl"
-                  >
-                    <ItemTile
-                      name={item.name}
-                      category={item.category}
-                      store={item.store}
-                      image={item.image}
-                      imageWeb={item.image_web}
-                      imageUrl={item.image_url}
-                      size="card"
-                      priority={itemIdx < 8}
-                      className="group-hover:scale-[1.01]"
-                    />
-                    <div className="mt-2 flex items-center justify-between gap-1.5">
-                      <ShopLogo store={item.store} size="sm" />
-                      <a
-                        href={item.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        aria-label={`Open ${item.name} at retailer`}
-                        className="-mr-1.5 flex h-11 w-11 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-                      >
-                        <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                      </a>
-                    </div>
-
-                    {/* Prominent tabular price + optional unit price alongside */}
-                    <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                      <span className="font-mono text-lg sm:text-xl font-extrabold text-zinc-900 dark:text-zinc-100 tabular-nums shrink-0">
-                        {formatZar(getSingleUnitPrice(item, ownedCards))}
-                      </span>
-                      {unitText && (
-                        <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400 tabular-nums whitespace-nowrap">
-                          ({unitText})
-                        </span>
-                      )}
-                      {!item.multiBuy &&
-                        (item.card && item.cardPrice < item.price ? (
-                          <span className="text-xs font-semibold text-[#005AA9] dark:text-sky-300">
-                            {ownedCards.includes(item.card)
-                              ? `${getStoreLoyaltyProgram(item.store).name} · Was ${formatZar(item.price)}`
-                              : `${getStoreLoyaltyProgram(item.store).name}: ${formatZar(item.cardPrice)}`}
-                          </span>
-                        ) : (
-                          item.combo.regularPrice &&
-                          item.combo.regularPrice > item.price && (
-                            <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 line-through tabular-nums whitespace-nowrap">
-                              {formatZar(item.combo.regularPrice)}
-                            </span>
-                          )
-                        ))}
-                    </div>
-
-                    {/* Multi-buy / Combo / Sale promo strip */}
-                    {item.multiBuy ? (
-                      (() => {
-                        const bundleTotal = getEffectiveMultiBuyBundlePrice(
-                          item,
-                          ownedCards
-                        );
-                        const eachPrice = bundleTotal / item.multiBuy.qty;
-                        const needsCard =
-                          Boolean(item.card) && !ownedCards.includes(item.card!);
-                        return (
-                          <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[#EEF5FC] dark:bg-sky-950/50 px-2 py-0.5 text-xs font-semibold italic text-[#005AA9] dark:text-sky-300 tabular-nums">
-                            <span className="truncate">
-                              {needsCard ? 'Card: ' : ''}
-                              {item.multiBuy.qty} For {formatZar(bundleTotal)} ·{' '}
-                              {formatZar(eachPrice)} ea
-                            </span>
-                            <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-                          </div>
-                        );
-                      })()
-                    ) : item.combo.isCombo ? (
-                      <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[#EEF5FC] dark:bg-sky-950/50 px-2 py-0.5 text-xs font-semibold italic text-[#005AA9] dark:text-sky-300">
-                        <span className="truncate">{item.combo.badgeText}</span>
-                        <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      </div>
-                    ) : (
-                      (item.combo.saving > 0 || Boolean(item.combo.detailText)) && (
-                        <div
-                          title={item.combo.detailText || undefined}
-                          className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/45 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 tabular-nums"
-                        >
-                          <span className="truncate">
-                            {item.combo.badgeText || item.combo.detailText}
-                          </span>
-                          <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        </div>
-                      )
-                    )}
-
-                    <p
-                      className={`mt-1 flex flex-wrap items-center gap-1 text-xs font-medium ${
-                        fresh.ended
-                          ? 'text-red-700 dark:text-red-400 font-semibold'
-                          : fresh.expiringSoon
-                            ? 'text-amber-700 dark:text-amber-300 font-semibold'
-                            : 'text-zinc-600 dark:text-zinc-400'
-                      }`}
-                    >
-                      {fresh.ended && (
-                        <span className="rounded bg-red-100 dark:bg-red-950/70 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-red-800 dark:text-red-300">
-                          Ended
-                        </span>
-                      )}
-                      <span>{fresh.label}</span>
-                      {isVatZero && (
-                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                          · 0% VAT
-                        </span>
-                      )}
-                    </p>
-
-                    <h3 className="mt-1 line-clamp-2 min-h-[2.35rem] text-xs sm:text-sm font-medium leading-snug text-zinc-800 dark:text-zinc-200">
-                      {item.name}
-                    </h3>
-                  </button>
-                </div>
-
-                <div className="mt-2.5 flex items-center gap-1.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => onToggleOrder(item.id)}
-                    className={`flex min-h-[48px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold whitespace-nowrap transition-colors ${
-                      inOrder
-                        ? 'bg-emerald-700 text-white hover:bg-emerald-800'
-                        : 'bg-orange-600 text-white hover:bg-orange-700'
-                    }`}
-                  >
-                    {inOrder ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>Added ({qty})</span>
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>Add</span>
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onToggleWatch(item)}
-                    aria-label={
-                      watched
-                        ? `Remove ${item.name} from watchlist`
-                        : `Watch ${item.name} for specials`
-                    }
-                    title={watched ? 'Watching price' : 'Watch for specials'}
-                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-colors ${
-                      watched
-                        ? 'bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300'
-                        : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
-                    }`}
-                  >
-                    {watched ? (
-                      <BellRing className="h-4 w-4" />
-                    ) : (
-                      <Bell className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-              </article>
-            );
-          })}
+          {visibleProducts.map((item, itemIdx) => (
+            <SpecialsProductCard
+              key={item.id}
+              item={item}
+              itemIdx={itemIdx}
+              qty={order[item.id] || 0}
+              watched={isProductWatched(item)}
+              shopMetaForItem={catalogueMeta?.shops[item.store]}
+              ownedCards={ownedCards}
+              unitPricesEnabled={unitPricesEnabled}
+              onOpenProduct={onOpenProduct}
+              onToggleOrder={onToggleOrder}
+              onToggleWatch={onToggleWatch}
+            />
+          ))}
         </div>
       )}
 
-      {visibleLimit < filteredProducts.length && (
-        <div ref={loadMoreRef} className="pt-3 flex flex-col items-center gap-1.5">
-          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
-            Showing {visibleProducts.length.toLocaleString('en-ZA')} of{' '}
-            {filteredProducts.length.toLocaleString('en-ZA')} specials
-          </p>
-          <button
-            type="button"
-            onClick={() =>
-              setVisibleLimit((prev) =>
-                Math.min(prev + PAGE_SIZE, filteredProducts.length)
-              )
-            }
-            className="min-h-[48px] rounded-xl bg-white dark:bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-700 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none hover:bg-zinc-50 dark:hover:bg-zinc-800"
-          >
-            Load more specials ({(filteredProducts.length - visibleLimit).toLocaleString('en-ZA')} remaining)
-          </button>
+      {(visibleLimit < filteredProducts.length ||
+        shouldShowBackToTop(scrollDepthY, visibleLimit)) && (
+        <div
+          ref={visibleLimit < filteredProducts.length ? loadMoreRef : undefined}
+          className="pt-3 flex flex-col items-center gap-2"
+        >
+          {visibleLimit < filteredProducts.length && (
+            <>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                Showing {visibleProducts.length.toLocaleString('en-ZA')} of{' '}
+                {filteredProducts.length.toLocaleString('en-ZA')} specials
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setVisibleLimit((prev) =>
+                    getNextSpecialsLimit(prev, PAGE_SIZE, filteredProducts.length)
+                  )
+                }
+                className="min-h-[48px] rounded-xl bg-white dark:bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-700 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none hover:bg-zinc-50 dark:hover:bg-zinc-800"
+              >
+                Load more specials ({(filteredProducts.length - visibleLimit).toLocaleString('en-ZA')} remaining)
+              </button>
+            </>
+          )}
+          {shouldShowBackToTop(scrollDepthY, visibleLimit) && (
+            <button
+              type="button"
+              onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-4 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
+            >
+              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Back to top</span>
+            </button>
+          )}
         </div>
       )}
     </div>

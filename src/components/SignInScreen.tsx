@@ -28,10 +28,13 @@ import {
 import {
   DAILY_CANDIDATE_POOL_LIMIT,
   EXAMPLE_TILL_SLIPS,
+  TILL_SLIP_ROTATE_INTERVAL_MS,
   getJhbDateIso,
   getJhbWeekdayIndex,
   MAX_SLIP_STORES,
   selectTillSlipPoolFromCatalogue,
+  shouldAutoRotateTillSlip,
+  wrapSlipPoolIndex,
   type TillSlipSelection,
 } from '../lib/tillSlipPicker';
 import {shareTillSlip} from '../lib/tillSlipShare';
@@ -226,23 +229,22 @@ export function SignInScreen({
   }, [hasLivePool]);
 
   const effectiveSelection =
-    effectivePool[
-      ((poolOffset % effectivePool.length) + effectivePool.length) %
-        effectivePool.length
-    ];
+    effectivePool[wrapSlipPoolIndex(poolOffset, effectivePool.length)];
 
   useEffect(() => {
     if (
-      effectivePool.length <= 1 ||
-      prefersReducedMotion ||
-      isSlipPaused ||
-      !isPageVisible
+      !shouldAutoRotateTillSlip({
+        poolLength: effectivePool.length,
+        prefersReducedMotion,
+        isPaused: isSlipPaused,
+        isPageVisible,
+      })
     ) {
       return;
     }
     const timer = window.setInterval(() => {
       setPoolOffset((prev) => prev + 1);
-    }, 4500);
+    }, TILL_SLIP_ROTATE_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [effectivePool.length, prefersReducedMotion, isSlipPaused, isPageVisible]);
 
@@ -549,10 +551,9 @@ export function SignInScreen({
         >
           <div className="mx-auto max-w-md space-y-1.5 sm:space-y-3.5">
             <div className="space-y-0.5 sm:space-y-1">
-              <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                <span>Free for SA shoppers · No spam</span>
-              </div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-400">
+                Free for SA shoppers · No spam
+              </p>
               <h2
                 style={{fontFamily: 'var(--font-flyer)'}}
                 className="text-[19px] sm:text-2xl font-extrabold leading-tight tracking-tight text-white"

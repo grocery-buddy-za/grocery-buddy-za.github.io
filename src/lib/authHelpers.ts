@@ -138,3 +138,30 @@ export function resolveInitialAppView(input: InitialAppViewInput): EntryAppView 
   return fallbackMainView;
 }
 
+export interface FirebaseBootDecisionInput {
+  hasStoredUser: boolean;
+  search: string;
+  hash: string;
+  view: EntryAppView;
+}
+
+export function shouldBootstrapFirebaseOnBoot(
+  input: FirebaseBootDecisionInput
+): boolean {
+  if (input.hasStoredUser) return true;
+  if (input.view === 'signin' || input.view === 'tech') return true;
+  const params = new URLSearchParams(input.search);
+  if (params.has('family') || params.get('view') === 'signin') return true;
+  if (input.hash.includes('family=')) return true;
+  return false;
+}
+
+export function shouldPrefetchSecondaryViews(params: {
+  online: boolean;
+  saveData: boolean;
+}): boolean {
+  return params.online && !params.saveData;
+}
+
+
+

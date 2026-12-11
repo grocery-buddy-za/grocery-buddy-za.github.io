@@ -8,7 +8,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {
   auth,
   loadFamilyListFromCloud,
@@ -50,6 +50,17 @@ export function FamilySyncModal({
   const [busy, setBusy] = useState(false);
   const [syncInput, setSyncInput] = useState('');
   const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, busy, onClose]);
 
   if (!open) return null;
 

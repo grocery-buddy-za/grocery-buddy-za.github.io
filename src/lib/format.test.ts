@@ -4,6 +4,7 @@ import {
   formatShortDate,
   formatZar,
   formatZarWhole,
+  getJhbMonthKey,
   getShopFreshness,
   getShopInfo,
   getShopUpdateAge,
@@ -24,7 +25,12 @@ test('formatZar and formatZarWhole format South African Rands cleanly', () => {
   assert.equal(formatZar(49.9), 'R49.90');
   assert.equal(formatZar(1250.5), 'R1 250.50');
   assert.equal(formatZar(-35.25), '-R35.25');
+  assert.equal(formatZar(Number.NaN), 'R0.00');
+  assert.equal(formatZar(Number.POSITIVE_INFINITY), 'R0.00');
   assert.equal(formatZarWhole(1499.6), 'R1 500');
+  assert.equal(formatShortDate(''), '');
+  assert.equal(formatShortDate('2026-12-15'), '15 Dec');
+  assert.equal(getJhbMonthKey(Date.UTC(2026, 10, 30, 22, 30)), '2026-12');
 });
 
 test('getShopFreshness returns clear Prices valid until dates for today, tomorrow, future, and ended', () => {

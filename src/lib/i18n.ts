@@ -71,8 +71,7 @@ const MESSAGES = {
     create_meal_plan: 'Create Meal Plan',
     regenerate_plan: 'Regenerate Plan',
     planning_meals: 'Planning meals...',
-    specials_search_placeholder:
-      'Search specials (e.g. Albany bread, Clover milk, boerewors)',
+    specials_search_placeholder: 'Search specials...',
     all_stores: 'All stores',
     combos_only: 'Combos only',
     active_order: 'Active Order',
@@ -135,8 +134,7 @@ const MESSAGES = {
     create_meal_plan: 'Skep Ete-plan',
     regenerate_plan: 'Herskep Plan',
     planning_meals: 'Beplan etes...',
-    specials_search_placeholder:
-      'Soek winskopies (bv. Albany brood, Clover melk, boerewors)',
+    specials_search_placeholder: 'Soek winskopies...',
     all_stores: 'Alle winkels',
     combos_only: 'Net kombos',
     active_order: 'Huidige Bestelling',

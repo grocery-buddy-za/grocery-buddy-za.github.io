@@ -57,3 +57,25 @@ test('applySeoMetadata updates document title, meta tags, and canonical URL clea
   applySeoMetadata('buddy', fakeDoc);
   assert.equal(elements['link[rel="canonical"]'].href, `${SITE_ORIGIN}/`);
 });
+
+test('index.html default title and description stay aligned with VIEW_SEO_META.buddy', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
+  const decodeEntities = (s: string) =>
+    s.replace(/&amp;/g, '&').replace(/&mdash;/g, '—');
+
+  const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
+  assert.ok(titleMatch, 'index.html should have a <title>');
+  assert.equal(decodeEntities(titleMatch![1].trim()), VIEW_SEO_META.buddy.title);
+
+  const descMatch = html.match(
+    /<meta\s+name="description"\s+content="([^"]*)"/i
+  );
+  assert.ok(descMatch, 'index.html should have meta[name="description"]');
+  assert.equal(
+    decodeEntities(descMatch![1].trim()),
+    VIEW_SEO_META.buddy.description
+  );
+});
+

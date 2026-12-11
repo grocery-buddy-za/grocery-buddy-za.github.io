@@ -1185,6 +1185,28 @@ export function computeProductCostForQty(
   };
 }
 
+export function computeOrderLineSaving(
+  product: IndexedProduct,
+  qty: number,
+  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+): number {
+  const q = Math.max(0, Math.floor(qty || 0));
+  if (q === 0) return 0;
+
+  const calc = computeProductCostForQty(product, q, ownedCards);
+  if (product.multiBuy && product.multiBuy.qty > 1) {
+    const single =
+      product.multiBuy.singlePrice > 0
+        ? product.multiBuy.singlePrice
+        : product.price;
+    const regularCost = round2(q * Math.max(product.price, single));
+    return Math.max(0, round2(regularCost - calc.cost));
+  }
+
+  const comboSaved = Math.max(0, Number(product.combo?.saving) || 0) * q;
+  return Math.max(0, round2(calc.cardSaved + comboSaved));
+}
+
 export function computeComboInfo(
   item: RawCatalogueItem,
   options?: {allowMultiBuy?: boolean}
@@ -1266,6 +1288,81 @@ export function computeComboInfo(
   };
 }
 
+function buildIndexedRawProduct(
+  rawEntry: RawCatalogueItem | RawCatalogueTuple,
+  shop: (typeof SHOPS)[number],
+  idx: number
+): IndexedProduct | null {
+  const item = normalizeCataloguePromoItem(
+    normalizeRawItem(rawEntry),
+    shop.key
+  );
+  const price = Number(item.price) || 0;
+  if (!item.name || price <= 0) return null;
+  const isNoCardOrMultiBuy = shop.key === 'dischem' || shop.key === 'clicks';
+  const size = parseSize(item.name);
+  const combo = computeComboInfo(item, {allowMultiBuy: !isNoCardOrMultiBuy});
+  const multiBuy = isNoCardOrMultiBuy ? null : deriveMultiBuy({...item, price});
+  const cardPrice =
+    !isNoCardOrMultiBuy &&
+    typeof item.cardPrice === 'number' &&
+    item.cardPrice > 0
+      ? item.cardPrice
+      : price;
+  const card = isNoCardOrMultiBuy
+    ? null
+    : (item.card ?? (cardPrice < price ? storeDefaultCard(shop.key) : null));
+  const packCount = parsePackCount(item.name);
+  const unitPrice = computeUnitPrice(
+    item.name,
+    price,
+    cardPrice,
+    size,
+    multiBuy,
+    packCount
+  );
+  const unitDisplay = unitPrice?.display || '';
+  const classified = classifyProduct(item.name, {includeAisle: true});
+  const searchTokenSet = buildProductTokenSet(item.name);
+  return {
+    id: `${shop.key}-${idx}`,
+    name: item.name,
+    lowerName: item.name.toLowerCase(),
+    normalizedKey: normalizeProductKey(item.name),
+    price,
+    cardPrice,
+    card,
+    store: shop.key,
+    category: classified.category,
+    aisleKey: classified.aisleKey,
+    aisle: classified.aisle,
+    size,
+    packCount,
+    searchTokenSet,
+    combo,
+    multiBuy,
+    unitPrice,
+    unitDisplay,
+    eans: item.eans,
+    url: item.url || shop.url,
+    image: item.image,
+    image_web: item.image_web,
+    image_url: item.image_url,
+    ...(typeof item.validUntil === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(item.validUntil.trim())
+      ? {validUntil: item.validUntil.trim()}
+      : {}),
+  };
+}
+
+function getHighResClock(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
+
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 export function indexCatalogue(
   payload: RawCataloguePayload,
   source: CatalogueMeta['source'],
@@ -1284,66 +1381,8 @@ export function indexCatalogue(
     };
 
     items.forEach((rawEntry, idx) => {
-      const item = normalizeCataloguePromoItem(
-        normalizeRawItem(rawEntry),
-        shop.key
-      );
-      const price = Number(item.price) || 0;
-      if (!item.name || price <= 0) return;
-      const isNoCardOrMultiBuy = shop.key === 'dischem' || shop.key === 'clicks';
-      const size = parseSize(item.name);
-      const combo = computeComboInfo(item, {allowMultiBuy: !isNoCardOrMultiBuy});
-      const multiBuy = isNoCardOrMultiBuy ? null : deriveMultiBuy({...item, price});
-      const cardPrice =
-        !isNoCardOrMultiBuy &&
-        typeof item.cardPrice === 'number' &&
-        item.cardPrice > 0
-          ? item.cardPrice
-          : price;
-      const card = isNoCardOrMultiBuy
-        ? null
-        : (item.card ?? (cardPrice < price ? storeDefaultCard(shop.key) : null));
-      const packCount = parsePackCount(item.name);
-      const unitPrice = computeUnitPrice(
-        item.name,
-        price,
-        cardPrice,
-        size,
-        multiBuy,
-        packCount
-      );
-      const unitDisplay = unitPrice?.display || '';
-      const classified = classifyProduct(item.name, {includeAisle: true});
-      const searchTokenSet = buildProductTokenSet(item.name);
-      products.push({
-        id: `${shop.key}-${idx}`,
-        name: item.name,
-        lowerName: item.name.toLowerCase(),
-        normalizedKey: normalizeProductKey(item.name),
-        price,
-        cardPrice,
-        card,
-        store: shop.key,
-        category: classified.category,
-        aisleKey: classified.aisleKey,
-        aisle: classified.aisle,
-        size,
-        packCount,
-        searchTokenSet,
-        combo,
-        multiBuy,
-        unitPrice,
-        unitDisplay,
-        eans: item.eans,
-        url: item.url || shop.url,
-        image: item.image,
-        image_web: item.image_web,
-        image_url: item.image_url,
-        ...(typeof item.validUntil === 'string' &&
-        /^\d{4}-\d{2}-\d{2}$/.test(item.validUntil.trim())
-          ? {validUntil: item.validUntil.trim()}
-          : {}),
-      });
+      const built = buildIndexedRawProduct(rawEntry, shop, idx);
+      if (built) products.push(built);
     });
   }
 
@@ -1356,6 +1395,52 @@ export function indexCatalogue(
       shops: shopMetas,
     },
   };
+}
+
+export async function indexCatalogueAsync(
+  payload: RawCataloguePayload,
+  source: CatalogueMeta['source'],
+  lastSyncedAt = Date.now(),
+  isActive: () => boolean = () => true,
+  chunkBudgetMs = 10
+): Promise<{products: IndexedProduct[]; meta: CatalogueMeta} | null> {
+  if (!isActive()) return null;
+  const products: IndexedProduct[] = [];
+  const shopMetas = {} as Record<ShopKey, ShopMeta>;
+  const safeBudget = Math.max(1, chunkBudgetMs);
+  let sliceStart = getHighResClock();
+
+  for (const shop of SHOPS) {
+    const rawShop = payload.shops?.[shop.key];
+    const items = Array.isArray(rawShop?.items) ? rawShop.items : [];
+    shopMetas[shop.key] = {
+      validFrom: rawShop?.validFrom || '',
+      validUntil: rawShop?.validUntil || '',
+      itemCount: items.length,
+    };
+
+    for (let idx = 0; idx < items.length; idx++) {
+      const built = buildIndexedRawProduct(items[idx], shop, idx);
+      if (built) products.push(built);
+      if (idx > 0 && idx % 250 === 0 && getHighResClock() - sliceStart >= safeBudget) {
+        await yieldToEventLoop();
+        if (!isActive()) return null;
+        sliceStart = getHighResClock();
+      }
+    }
+  }
+
+  return isActive()
+    ? {
+        products,
+        meta: {
+          updated: payload.updated || '',
+          lastSyncedAt,
+          source,
+          shops: shopMetas,
+        },
+      }
+    : null;
 }
 
 function hydrateCompactEntry(entry: CompactIndexEntry): IndexedProduct {
@@ -1464,6 +1549,44 @@ export function indexSplitCatalogue(
       shops: payload.shops,
     },
   };
+}
+
+export async function indexSplitCatalogueAsync(
+  payload: CatalogueSplitIndexPayload,
+  source: CatalogueMeta['source'],
+  lastSyncedAt = Date.now(),
+  isActive: () => boolean = () => true,
+  chunkBudgetMs = 10
+): Promise<{products: IndexedProduct[]; meta: CatalogueMeta} | null> {
+  if (!isActive()) return null;
+  const items = payload.items || [];
+  const products: IndexedProduct[] = [];
+  const safeBudget = Math.max(1, chunkBudgetMs);
+  let sliceStart = getHighResClock();
+
+  for (let i = 0; i < items.length; i++) {
+    const entry = items[i];
+    if (entry && entry.name && Number(entry.price) > 0) {
+      products.push(hydrateCompactEntry(entry));
+    }
+    if (i > 0 && i % 250 === 0 && getHighResClock() - sliceStart >= safeBudget) {
+      await yieldToEventLoop();
+      if (!isActive()) return null;
+      sliceStart = getHighResClock();
+    }
+  }
+
+  return isActive()
+    ? {
+        products,
+        meta: {
+          updated: payload.updated || '',
+          lastSyncedAt,
+          source,
+          shops: payload.shops,
+        },
+      }
+    : null;
 }
 
 export function mergeCategoryChunk(
@@ -1998,6 +2121,40 @@ export function suggestFuzzyTokenCorrections(
   return {correctedTokens, changed};
 }
 
+const tokenIndexCache = new WeakMap<
+  IndexedProduct[],
+  Map<string, number[]> | null
+>();
+
+function getCatalogueTokenIndex(
+  catalogue: IndexedProduct[]
+): Map<string, number[]> | null {
+  const cached = tokenIndexCache.get(catalogue);
+  if (cached !== undefined) return cached;
+  if (catalogue.length < 64) {
+    tokenIndexCache.set(catalogue, null);
+    return null;
+  }
+  const index = new Map<string, number[]>();
+  for (let i = 0; i < catalogue.length; i++) {
+    const tokenSet = catalogue[i].searchTokenSet;
+    if (!tokenSet) {
+      tokenIndexCache.set(catalogue, null);
+      return null;
+    }
+    tokenSet.forEach((tok) => {
+      let bucket = index.get(tok);
+      if (!bucket) {
+        bucket = [];
+        index.set(tok, bucket);
+      }
+      bucket.push(i);
+    });
+  }
+  tokenIndexCache.set(catalogue, index);
+  return index;
+}
+
 function scoreCandidatesForQuery(
   parsed: ParsedQuery,
   catalogue: IndexedProduct[],
@@ -2034,8 +2191,34 @@ function scoreCandidatesForQuery(
     singlePrice: number;
   }> = [];
 
-  for (let i = 0; i < catalogue.length; i++) {
-    const c = catalogue[i];
+  const tokenIndex = strict ? getCatalogueTokenIndex(catalogue) : null;
+  let candidateIndices: number[] | null = null;
+  if (tokenIndex) {
+    const seenIdx = new Set<number>();
+    const list: number[] = [];
+    for (let j = 0; j < tokenVariants.length; j++) {
+      const variants = tokenVariants[j].variants;
+      for (let k = 0; k < variants.length; k++) {
+        const bucket = tokenIndex.get(variants[k]);
+        if (!bucket) continue;
+        for (let b = 0; b < bucket.length; b++) {
+          const idx = bucket[b];
+          if (!seenIdx.has(idx)) {
+            seenIdx.add(idx);
+            list.push(idx);
+          }
+        }
+      }
+    }
+    if (list.length > 1) {
+      list.sort((a, b) => a - b);
+    }
+    candidateIndices = list;
+  }
+
+  const loopCount = candidateIndices ? candidateIndices.length : catalogue.length;
+  for (let loopIdx = 0; loopIdx < loopCount; loopIdx++) {
+    const c = catalogue[candidateIndices ? candidateIndices[loopIdx] : loopIdx];
     const tokenSet = c.searchTokenSet;
     let score = 0;
     let hits = 0;

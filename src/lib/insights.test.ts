@@ -204,3 +204,51 @@ test('shopping list match -> compareShopsForNeeds -> buildOrderFromMode -> snaps
   assert.ok(history.points.length >= 2);
   assert.ok(history.minPrice <= products[0].price);
 });
+
+test('getJhbTodayIso and getJhbMonthKey use Africa/Johannesburg time at UTC midnight boundary', async () => {
+  const {getJhbMonthKey, getJhbTodayIso} = await import('./format');
+  const {summarizeMonthlySpending} = await import('./insights');
+  // 2026-12-31T22:30:00Z is 2027-01-01T00:30:00+02:00 in South Africa
+  const nyeLateUtc = new Date('2026-12-31T22:30:00Z');
+  assert.equal(getJhbTodayIso(nyeLateUtc.getTime()), '2027-01-01');
+  assert.equal(getJhbMonthKey(nyeLateUtc), '2027-01');
+
+  const summary = summarizeMonthlySpending(
+    [
+      {
+        id: 's1',
+        date: '2027-01-01',
+        monthKey: '2027-01',
+        totalSpent: 150,
+        estimatedSaved: 12.5,
+        itemCount: 4,
+        shopSummary: 'Checkers',
+      },
+    ],
+    getJhbMonthKey(nyeLateUtc)
+  );
+  assert.equal(summary.tripCount, 1);
+  assert.equal(summary.monthSpent, 150);
+  assert.equal(summary.monthSaved, 12.5);
+});
+
+test('computeBudgetProgress clamps percentage and detects over-budget safely', async () => {
+  const {computeBudgetProgress} = await import('./insights');
+  assert.deepEqual(computeBudgetProgress(500, 2000), {
+    pct: 25,
+    remaining: 1500,
+    overBudget: false,
+  });
+  assert.deepEqual(computeBudgetProgress(2500, 2000), {
+    pct: 100,
+    remaining: -500,
+    overBudget: true,
+  });
+  assert.deepEqual(computeBudgetProgress(Number.NaN, 0), {
+    pct: 0,
+    remaining: 0,
+    overBudget: false,
+  });
+});
+
+

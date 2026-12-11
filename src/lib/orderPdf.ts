@@ -1,8 +1,9 @@
 import {jsPDF} from 'jspdf';
 import {SHOPS} from '../data/categories';
-import {formatZar, getShopInfo} from './format';
+import {formatZar, getJhbTodayIso, getShopInfo} from './format';
 import {
   ALL_LOYALTY_CARDS,
+  computeOrderLineSaving,
   computeProductCostForQty,
   formatEffectiveUnitPrice,
   getSingleUnitPrice,
@@ -114,13 +115,11 @@ function hexToRgb(hex: string): [number, number, number] {
 }
 
 function formatDateStamp(now: Date): {dateIso: string; generatedAtLabel: string} {
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  const dateIso = `${year}-${month}-${day}`;
+  const dateIso = getJhbTodayIso(now.getTime());
   let generatedAtLabel = dateIso;
   try {
     generatedAtLabel = now.toLocaleDateString('en-ZA', {
+      timeZone: 'Africa/Johannesburg',
       day: 'numeric',
       month: 'short',
       year: 'numeric',
@@ -193,12 +192,7 @@ export function buildOrderPdfSummary({
 
       const calc = computeProductCostForQty(item, qty, ownedCards);
       const effEach = getSingleUnitPrice(item, ownedCards);
-      const lineSaved =
-        calc.cardSaved > 0
-          ? calc.cardSaved
-          : item.combo.saving > 0
-            ? item.combo.saving * qty
-            : calc.cost * 0.1;
+      const lineSaved = computeOrderLineSaving(item, qty, ownedCards);
 
       const notes: string[] = [];
       if (item.multiBuy) {
@@ -764,3 +758,52 @@ export function downloadOrderPdf(
   const doc = generateOrderPdfDocument(summary, options);
   doc.save(summary.fileName);
 }
+
+export interface BuildOrderShareTextOptions {
+  order: Record<string, number>;
+  byId: Map<string, IndexedProduct>;
+  customItems?: CustomListItem[];
+  ownedCards?: LoyaltyCardKey[];
+  catalogueUpdated?: string;
+}
+
+export function buildOrderShareText({
+  order,
+  byId,
+  customItems = [],
+  ownedCards = ALL_LOYALTY_CARDS,
+  catalogueUpdated,
+}: BuildOrderShareTextOptions): string {
+  const summary = buildOrderPdfSummary({
+    order,
+    byId,
+    customItems,
+    ownedCards,
+    catalogueUpdated,
+    sortByAisle: false,
+    showUnitPrices: false,
+  });
+
+  const lines: string[] = ['Grocery Buddy ZA Order:'];
+  for (const section of summary.stores) {
+    lines.push(`\n${section.label}:`);
+    for (const item of section.items) {
+      lines.push(`- ${item.qty}x ${item.name} (${formatZar(item.lineTotal)})`);
+    }
+  }
+  if (summary.customItems.length > 0) {
+    lines.push('\nOther items:');
+    for (const item of summary.customItems) {
+      lines.push(`- ${item.qty}x ${item.name} (${formatZar(item.lineTotal)})`);
+    }
+  }
+
+  lines.push(`\nEstimated total: ${formatZar(summary.totalCost)}`);
+  if (summary.estimatedSaved > 0) {
+    lines.push(`Estimated savings: ${formatZar(summary.estimatedSaved)}`);
+  }
+  lines.push('Prices vary by store and province.');
+
+  return lines.join('\n');
+}
+

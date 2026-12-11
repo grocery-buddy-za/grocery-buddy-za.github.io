@@ -9,7 +9,10 @@ import {
   selectDailyTillSlip,
   selectTillSlipPool,
   selectTillSlipSpecial,
+  shouldAutoRotateTillSlip,
   TILL_SLIP_HEADLINE_TEMPLATES,
+  TILL_SLIP_ROTATE_INTERVAL_MS,
+  wrapSlipPoolIndex,
   type SpecialOfferInput,
 } from './tillSlipPicker';
 
@@ -678,5 +681,59 @@ test('provides 7 weekday-rotating Example slips when catalogue is unavailable or
   const foodPick = selectTillSlipSpecial(skinVsStaple, {todayIso: TODAY});
   assert.match(foodPick.productName, /Clover Full Cream Milk/i);
 });
+
+test('wrapSlipPoolIndex and shouldAutoRotateTillSlip handle pool bounds and pause states', () => {
+  assert.equal(TILL_SLIP_ROTATE_INTERVAL_MS, 4500);
+  assert.equal(wrapSlipPoolIndex(0, 0), 0);
+  assert.equal(wrapSlipPoolIndex(-1, 5), 4);
+  assert.equal(wrapSlipPoolIndex(7, 5), 2);
+
+  assert.equal(
+    shouldAutoRotateTillSlip({
+      poolLength: 10,
+      prefersReducedMotion: false,
+      isPaused: false,
+      isPageVisible: true,
+    }),
+    true
+  );
+  assert.equal(
+    shouldAutoRotateTillSlip({
+      poolLength: 1,
+      prefersReducedMotion: false,
+      isPaused: false,
+      isPageVisible: true,
+    }),
+    false
+  );
+  assert.equal(
+    shouldAutoRotateTillSlip({
+      poolLength: 10,
+      prefersReducedMotion: true,
+      isPaused: false,
+      isPageVisible: true,
+    }),
+    false
+  );
+  assert.equal(
+    shouldAutoRotateTillSlip({
+      poolLength: 10,
+      prefersReducedMotion: false,
+      isPaused: true,
+      isPageVisible: true,
+    }),
+    false
+  );
+  assert.equal(
+    shouldAutoRotateTillSlip({
+      poolLength: 10,
+      prefersReducedMotion: false,
+      isPaused: false,
+      isPageVisible: false,
+    }),
+    false
+  );
+});
+
 
 

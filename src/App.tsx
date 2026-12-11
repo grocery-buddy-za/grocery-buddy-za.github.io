@@ -89,20 +89,20 @@ const WelcomeModal = lazy(() =>
 );
 import {getApiJson} from './lib/api';
 import {
-  auth,
-  deleteShoppingListFromCloud,
-  deleteUserAccountAndData,
-  loadFamilyListFromCloud,
-  loadUserCloudState,
-  saveShoppingListToCloud,
-  signOutFirebase,
-  subscribeFirebaseAuth,
-  syncFullAccountToCloud,
-} from './lib/firebase';
-import {
   parseValidAppView,
   resolveInitialAppView,
+  shouldBootstrapFirebaseOnBoot,
+  shouldPrefetchSecondaryViews,
 } from './lib/authHelpers';
+
+type FirebaseModule = typeof import('./lib/firebase');
+let firebaseModulePromise: Promise<FirebaseModule> | null = null;
+function loadFirebaseModule(): Promise<FirebaseModule> {
+  if (!firebaseModulePromise) {
+    firebaseModulePromise = import('./lib/firebase');
+  }
+  return firebaseModulePromise;
+}
 import {isContentAdminPath} from './lib/contentPost';
 import {isImageFinderAdminPath} from './lib/imageFinder';
 import {formatZar, getShopInfo} from './lib/format';
@@ -124,7 +124,8 @@ import {
   computeProductCostForQty,
   getSingleUnitPrice,
   indexCatalogue,
-  indexSplitCatalogue,
+  indexCatalogueAsync,
+  indexSplitCatalogueAsync,
   matchShoppingList,
   mergeCategoryChunk,
   smartFillUnderBudget,
@@ -425,6 +426,15 @@ export default function App() {
   openProductIdRef.current = openProductId;
   const familySyncOpenRef = useRef<boolean>(familySyncOpen);
   familySyncOpenRef.current = familySyncOpen;
+  const [fbAuthUid, setFbAuthUid] = useState<string | null>(null);
+  const [firebaseNeeded, setFirebaseNeeded] = useState<boolean>(() =>
+    shouldBootstrapFirebaseOnBoot({
+      hasStoredUser: Boolean(readStoredUser()),
+      search: window.location.search,
+      hash: window.location.hash,
+      view,
+    })
+  );
 
   useEffect(() => {
     if (splashDone) return;
@@ -567,27 +577,54 @@ export default function App() {
     };
   }, [mapsApiKey]);
 
-  // Keep Firebase Auth state synced with UI user state
   useEffect(() => {
-    const unsubscribe = subscribeFirebaseAuth((fbUser) => {
-      storeUser(fbUser);
-      setUser((prev) => {
-        if (
-          prev?.sub === fbUser?.sub &&
-          prev?.name === fbUser?.name &&
-          prev?.email === fbUser?.email &&
-          prev?.picture === fbUser?.picture
-        ) {
-          return prev;
-        }
-        return fbUser;
+    if (
+      !firebaseNeeded &&
+      (user !== null ||
+        view === 'signin' ||
+        view === 'tech' ||
+        profileOpen ||
+        familySyncOpen ||
+        feedbackExpanded)
+    ) {
+      setFirebaseNeeded(true);
+    }
+  }, [firebaseNeeded, user, view, profileOpen, familySyncOpen, feedbackExpanded]);
+
+  // Keep Firebase Auth state synced once Firebase is activated (deferred for pure guests)
+  useEffect(() => {
+    if (!firebaseNeeded) return;
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+
+    void loadFirebaseModule()
+      .then((fb) => {
+        if (!active) return;
+        unsubscribe = fb.subscribeFirebaseAuth((fbUser, raw) => {
+          setFbAuthUid(raw?.uid ?? fbUser?.sub ?? null);
+          storeUser(fbUser);
+          setUser((prev) => {
+            if (
+              prev?.sub === fbUser?.sub &&
+              prev?.name === fbUser?.name &&
+              prev?.email === fbUser?.email &&
+              prev?.picture === fbUser?.picture
+            ) {
+              return prev;
+            }
+            return fbUser;
+          });
+        });
+      })
+      .catch(() => {
+        // Offline or blocked: continue cleanly in local mode
       });
-    });
 
     return () => {
-      unsubscribe();
+      active = false;
+      unsubscribe?.();
     };
-  }, []);
+  }, [firebaseNeeded]);
 
   // Helper to update state with monotonic updatedAt & keep active SavedList synchronized
   const updateState = useCallback(
@@ -644,18 +681,25 @@ export default function App() {
       let merged = await readAppState();
       if (!active) return;
 
-      const fbUid = auth.currentUser?.uid;
-      let loadedCloud: Awaited<ReturnType<typeof loadUserCloudState>> = null;
-      if (userKey && fbUid && fbUid === userKey) {
+      let loadedCloud: {
+        partial: Partial<PersistedAppState>;
+        cloudUpdatedAt: number;
+      } | null = null;
+      if (userKey) {
         try {
-          loadedCloud = await loadUserCloudState(fbUid);
-          if (
-            active &&
-            loadedCloud &&
-            loadedCloud.cloudUpdatedAt > (merged.updatedAt || 0)
-          ) {
-            merged = normalizeAppState({...merged, ...loadedCloud.partial});
-            void writeAppState(merged);
+          const fb = await loadFirebaseModule();
+          await fb.auth.authStateReady().catch(() => undefined);
+          const fbUid = fb.auth.currentUser?.uid;
+          if (active && fbUid && fbUid === userKey) {
+            loadedCloud = await fb.loadUserCloudState(fbUid);
+            if (
+              active &&
+              loadedCloud &&
+              loadedCloud.cloudUpdatedAt > (merged.updatedAt || 0)
+            ) {
+              merged = normalizeAppState({...merged, ...loadedCloud.partial});
+              void writeAppState(merged);
+            }
           }
         } catch {
           // Offline or unconfigured: keep local IndexedDB state cleanly
@@ -738,7 +782,8 @@ export default function App() {
         }
       } else if (famParam) {
         try {
-          const record = await loadFamilyListFromCloud(famParam);
+          const fb = await loadFirebaseModule();
+          const record = await fb.loadFamilyListFromCloud(famParam);
           if (active && record) {
             merged = normalizeAppState({
               ...merged,
@@ -855,24 +900,30 @@ export default function App() {
     if (cachedSplit?.payload?.items?.length) {
       hasCachedData = true;
       cachedSplitSig = splitSignature(cachedSplit.payload);
-      const indexed = indexSplitCatalogue(
+      const indexed = await indexSplitCatalogueAsync(
         cachedSplit.payload,
         'cache',
-        cachedSplit.cachedAt
+        cachedSplit.cachedAt,
+        isActive
       );
-      setCatalogue(indexed.products);
-      setCatalogueMeta(indexed.meta);
+      if (indexed && isActive()) {
+        setCatalogue(indexed.products);
+        setCatalogueMeta(indexed.meta);
+      }
     } else {
       const cachedCat = await readCachedCatalogue();
       if (isActive() && cachedCat?.payload) {
         hasCachedData = true;
-        const indexed = indexCatalogue(
+        const indexed = await indexCatalogueAsync(
           cachedCat.payload,
           'cache',
-          cachedCat.cachedAt
+          cachedCat.cachedAt,
+          isActive
         );
-        setCatalogue(indexed.products);
-        setCatalogueMeta(indexed.meta);
+        if (indexed && isActive()) {
+          setCatalogue(indexed.products);
+          setCatalogueMeta(indexed.meta);
+        }
       }
     }
 
@@ -889,11 +940,13 @@ export default function App() {
             setCatalogueStatus('ready');
             return;
           }
-          const indexed = indexSplitCatalogue(
+          const indexed = await indexSplitCatalogueAsync(
             splitPayload,
             'network',
-            Date.now()
+            Date.now(),
+            isActive
           );
+          if (!indexed || !isActive()) return;
           setCatalogue(indexed.products);
           setCatalogueMeta(indexed.meta);
           setCatalogueStatus('ready');
@@ -917,7 +970,13 @@ export default function App() {
             (s) => Array.isArray(s.items) && s.items.length > 0
           )
         ) {
-          const indexed = indexCatalogue(payload, 'network', Date.now());
+          const indexed = await indexCatalogueAsync(
+            payload,
+            'network',
+            Date.now(),
+            isActive
+          );
+          if (!indexed || !isActive()) return;
           setCatalogue(indexed.products);
           setCatalogueMeta(indexed.meta);
           setCatalogueStatus('ready');
@@ -963,24 +1022,35 @@ export default function App() {
       if (!active || catalogueBootStartedRef.current) return;
       catalogueBootStartedRef.current = true;
       void loadCatalogueData(() => active).finally(() => {
-        if (!active || dataSaverImages) return;
+        if (!active) return;
+        const nav =
+          typeof navigator !== 'undefined'
+            ? (navigator as Navigator & {connection?: {saveData?: boolean}})
+            : null;
+        const online = nav ? nav.onLine !== false : true;
+        const saveData = Boolean(nav?.connection?.saveData);
+        const runIdleWarmup = () => {
+          if (!active) return;
+          if (!dataSaverImages) {
+            void preloadProductImagesManifest();
+          }
+          if (shouldPrefetchSecondaryViews({online, saveData})) {
+            void import('./components/BuddyView');
+            void import('./components/SpecialsView');
+            void import('./components/OrderView');
+            void import('./components/PantryMealBuddyView');
+          }
+        };
         const idleWin = window as Window & {
           requestIdleCallback?: (cb: () => void, opts?: {timeout: number}) => number;
           cancelIdleCallback?: (id: number) => void;
         };
         if (typeof idleWin.requestIdleCallback === 'function') {
-          const idleId = idleWin.requestIdleCallback(
-            () => {
-              if (active) void preloadProductImagesManifest();
-            },
-            {timeout: 1500}
-          );
+          const idleId = idleWin.requestIdleCallback(runIdleWarmup, {timeout: 1500});
           cancelIdle = () => idleWin.cancelIdleCallback?.(idleId);
           return;
         }
-        const timer = window.setTimeout(() => {
-          if (active) void preloadProductImagesManifest();
-        }, 900);
+        const timer = window.setTimeout(runIdleWarmup, 900);
         cancelIdle = () => window.clearTimeout(timer);
       });
     };
@@ -1004,15 +1074,21 @@ export default function App() {
     void writeAppState(appState);
 
     const flushCloudSync = () => {
-      const uid = auth.currentUser?.uid;
-      if (user && uid) {
-        void syncFullAccountToCloud(uid, user, appState).catch(() => {
-          // Silently ignore when offline
-        });
+      if (user && fbAuthUid) {
+        void loadFirebaseModule()
+          .then((fb) => {
+            const uid = fb.auth.currentUser?.uid;
+            if (uid) {
+              return fb.syncFullAccountToCloud(uid, user, appState);
+            }
+          })
+          .catch(() => {
+            // Silently ignore when offline
+          });
       }
     };
 
-    if (user && auth.currentUser?.uid) {
+    if (user && fbAuthUid) {
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
       syncTimerRef.current = setTimeout(flushCloudSync, 900);
     }
@@ -1035,7 +1111,7 @@ export default function App() {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pagehide', onPageHide);
     };
-  }, [appState, hydrated, user]);
+  }, [appState, fbAuthUid, hydrated, user]);
 
   const ownedCards = appState.ownedCards ?? ALL_LOYALTY_CARDS;
   const costPerExtraStore = appState.costPerExtraStore ?? 40;
@@ -1404,12 +1480,17 @@ export default function App() {
         checkedIds: [],
         customItems: [],
       }));
-      if (user && auth.currentUser?.uid) {
-        void saveShoppingListToCloud(auth.currentUser.uid, newList).catch(() => {});
+      if (user && fbAuthUid) {
+        void loadFirebaseModule()
+          .then((fb) => {
+            const uid = fb.auth.currentUser?.uid;
+            if (uid) return fb.saveShoppingListToCloud(uid, newList);
+          })
+          .catch(() => {});
       }
       notify(`Created list "${clean}"`);
     },
-    [appState.budget, notify, updateState, user]
+    [appState.budget, fbAuthUid, notify, updateState, user]
   );
 
   const handleRenameSavedList = useCallback(
@@ -1445,12 +1526,17 @@ export default function App() {
           customItems: nextActive.customItems,
         };
       });
-      if (user && auth.currentUser?.uid) {
-        void deleteShoppingListFromCloud(auth.currentUser.uid, listId).catch(() => {});
+      if (user && fbAuthUid) {
+        void loadFirebaseModule()
+          .then((fb) => {
+            const uid = fb.auth.currentUser?.uid;
+            if (uid) return fb.deleteShoppingListFromCloud(uid, listId);
+          })
+          .catch(() => {});
       }
       notify('Deleted saved list');
     },
-    [notify, updateState, user]
+    [fbAuthUid, notify, updateState, user]
   );
 
   const handleMoveCheckedToPantry = useCallback(() => {
@@ -2320,7 +2406,7 @@ export default function App() {
         {view === 'tech' && (
           <SaveTechCacheView
             user={user}
-            authUid={user ? auth.currentUser?.uid ?? null : null}
+            authUid={user ? fbAuthUid : null}
             existingTechItemCount={catalogue.reduce(
               (count, item) =>
                 item.category === 'appliances' || item.category === 'devices'
@@ -2738,9 +2824,10 @@ export default function App() {
             shopsMeta={catalogueMeta?.shops}
             user={user}
             onDeleteAccount={async () => {
-              const uid = auth.currentUser?.uid || user?.sub;
+              const fb = await loadFirebaseModule();
+              const uid = fb.auth.currentUser?.uid || user?.sub;
               if (!uid) throw new Error('Please sign in first.');
-              await deleteUserAccountAndData(uid);
+              await fb.deleteUserAccountAndData(uid);
               storeUser(null);
               setUser(null);
               updateState((prev) => ({...prev, familyCode: null}));
@@ -2811,7 +2898,8 @@ export default function App() {
               hydratedUserKeyRef.current = undefined;
               setHydrated(false);
               try {
-                await signOutFirebase();
+                const fb = await loadFirebaseModule();
+                await fb.signOutFirebase();
               } catch {
                 // Ensure local sign-out completes even if offline
               }

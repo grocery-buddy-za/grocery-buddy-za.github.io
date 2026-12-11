@@ -57,6 +57,18 @@ const SA_BARCODE_DIRECTORY: Record<
   '5449000000996': {name: 'Coca-Cola Original Taste 2L', quantity: '2 L', storage: 'fridge'},
   '6009141001833': {name: 'Lucky Star Pilchards in Tomato 400g', quantity: '400g', storage: 'pantry'},
   '6001299004124': {name: 'Lancewood Cheddar Cheese 400g', quantity: '400g', storage: 'fridge'},
+  '6001052000103': {name: 'Bokomo Weet-Bix Wheat Biscuits 450g', quantity: '450g', storage: 'pantry'},
+  '6001087002011': {name: 'All Gold Tomato Sauce 700ml', quantity: '700ml', storage: 'pantry'},
+  '6009522301507': {name: 'Koo Mild & Spicy Chakalaka 410g', quantity: '410g', storage: 'pantry'},
+  '6001038000019': {name: 'Huletts White Sugar 2.5kg', quantity: '2.5 kg', storage: 'pantry'},
+  '6009188000018': {name: 'Nescafe Classic Instant Coffee 200g', quantity: '200g', storage: 'pantry'},
+  '6001256000015': {name: 'Brookes Oros Original Orange Squash 2L', quantity: '2 L', storage: 'pantry'},
+  '6001087300018': {name: 'Sunlight 2-in-1 Auto Washing Powder 2kg', quantity: '2 kg', storage: 'pantry'},
+  '6001045001122': {name: 'Nola Original Mayonnaise 750g', quantity: '750g', storage: 'pantry'},
+  '6001087003100': {name: 'Mrs H.S. Balls Original Chutney 470g', quantity: '470g', storage: 'pantry'},
+  '6001156001025': {name: 'Five Roses Ceylon Tagless Teabags 102s', quantity: '102 pack', storage: 'pantry'},
+  '6001019000104': {name: 'Baby Soft 2-Ply Toilet Tissue 18s', quantity: '18 pack', storage: 'pantry'},
+  '6009510801125': {name: 'Simba Cheese & Onion Chips 120g', quantity: '120g', storage: 'pantry'},
 };
 
 export const SAMPLE_BARCODES = [
@@ -336,9 +348,10 @@ export async function lookupBarcodeDetailed(
     }
     if (obfRes.kind === 'network-error') {
       return {
-        status: 'not-found',
+        status: 'network-error',
         barcode: code,
-        catalogueHasEans,
+        offline: false,
+        reason: obfRes.reason,
       };
     }
     return {

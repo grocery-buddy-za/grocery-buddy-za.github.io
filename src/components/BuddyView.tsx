@@ -30,7 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {CATEGORIES, QUICK_PRESETS} from '../data/categories';
+import {QUICK_PRESETS} from '../data/categories';
 import {
   formatZar,
   formatZarWhole,
@@ -41,7 +41,17 @@ import {
 import {t} from '../lib/i18n';
 import {computeBasketSplit, findWatchlistMatches} from '../lib/insights';
 import {
-  classifyProduct,
+  buildDraftPriceMapFromLabels,
+  computeDraftBasketEstimate,
+  type DraftItem,
+  draftToSearchString,
+  formatDraftItemDisplay,
+  getDraftItemUnitPrice,
+  makeDraftId,
+  needsToDraft,
+  parseListTextToDraft,
+} from '../lib/basketEstimate';
+import {
   computeProductCostForQty,
   getEffectivePrice,
   getMultiBuyNudge,
@@ -60,7 +70,6 @@ import {InfoTooltip} from './InfoTooltip';
 import type {
   AppView,
   CatalogueMeta,
-  CategoryKey,
   CustomListItem,
   IndexedProduct,
   LanguageCode,
@@ -144,13 +153,6 @@ interface BuddyViewProps {
 }
 
 type BuddyStep = 'welcome' | 'build' | 'results';
-
-interface DraftItem {
-  id: string;
-  label: string;
-  qty: number;
-  isCustom?: boolean;
-}
 
 const LOYALTY_CARDS: Array<{
   key: LoyaltyCardKey;
@@ -262,143 +264,6 @@ const SINGLE_ITEM_EXAMPLES = [
 
 const DEFAULT_STARTER_PRESET_ID = 'weekly-basics';
 const BUDDY_DRAFT_STORAGE_KEY = 'gb_za_buddy_draft_v2';
-
-function makeDraftId(seed = ''): string {
-  return `draft-${Date.now().toString(36)}-${seed}-${Math.random().toString(36).slice(2, 6)}`;
-}
-
-function parseEntryToDraftItem(raw: string, idx = 0): DraftItem | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  let qty = 1;
-  let label = trimmed;
-  const multMatch =
-    trimmed.match(/^(\d+)\s*[x×]\s*(.+)$/i) ||
-    trimmed.match(/^(.+?)\s*[x×]\s*(\d+)$/i);
-  if (multMatch) {
-    if (/^\d+$/.test(multMatch[1])) {
-      qty = Math.max(1, Math.min(99, Number(multMatch[1]) || 1));
-      label = multMatch[2].trim();
-    } else {
-      qty = Math.max(1, Math.min(99, Number(multMatch[2]) || 1));
-      label = multMatch[1].trim();
-    }
-  }
-  if (!label) return null;
-  return {
-    id: makeDraftId(String(idx)),
-    label,
-    qty,
-  };
-}
-
-function parseListTextToDraft(text: string): DraftItem[] {
-  return text
-    .split(/[,\n;]+/)
-    .map((part, i) => parseEntryToDraftItem(part, i))
-    .filter((x): x is DraftItem => Boolean(x));
-}
-
-function needsToDraft(needs: ListNeed[]): DraftItem[] {
-  return needs.map((n, i) => ({
-    id: n.id || makeDraftId(String(i)),
-    label: n.need,
-    qty: Math.max(1, n.qty || 1),
-  }));
-}
-
-function draftToSearchString(items: DraftItem[]): string {
-  return items
-    .map((item) =>
-      item.qty > 1 ? `${item.qty}x ${item.label}` : item.label
-    )
-    .join(', ');
-}
-
-const CATEGORY_SHORT_LABELS = new Map(
-  CATEGORIES.map((c) => [c.key, c.shortLabel])
-);
-
-const KEEP_LOWER_WORDS = new Set(['and', 'or', 'in', 'of', 'with', 'for', 'n']);
-const BRAND_CASE_MAP: Record<string, string> = {
-  'coca-cola': 'Coca-Cola',
-  pnp: 'PnP',
-  uht: 'UHT',
-  sa: 'SA',
-};
-
-function toDisplayTitle(raw: string): string {
-  return raw
-    .trim()
-    .split(/\s+/)
-    .map((word, idx) => {
-      const lower = word.toLowerCase();
-      if (BRAND_CASE_MAP[lower]) return BRAND_CASE_MAP[lower];
-      if (idx > 0 && KEEP_LOWER_WORDS.has(lower)) return lower;
-      return word.charAt(0).toUpperCase() + word.slice(1);
-    })
-    .join(' ');
-}
-
-function normalizeSizeToken(raw: string): string {
-  return raw
-    .trim()
-    .replace(/\s*[x×]\s*/gi, ' × ')
-    .replace(/(\d)\s*(kg)\b/gi, '$1kg')
-    .replace(/(\d)\s*(?:gr|g)\b/gi, '$1g')
-    .replace(/(\d)\s*(?:ltr|lt|l|ℓ)\b/gi, '$1L')
-    .replace(/(\d)\s*(ml)\b/gi, '$1ml')
-    .replace(/(\d)\s*(?:pk|pack)\b/gi, '$1 pack');
-}
-
-function formatDraftItemDisplay(label: string): {
-  title: string;
-  subLabel: string;
-  category: CategoryKey;
-} {
-  const cleaned = label.trim().replace(/\s+/g, ' ');
-  const category = classifyProduct(cleaned);
-
-  const multiSizeMatch = cleaned.match(
-    /\b(\d+\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:kg|gr|g|ltr|lt|ml|l|ℓ|pk|pack))\b/i
-  );
-  const singleSizeMatch = !multiSizeMatch
-    ? cleaned.match(/\b(\d+(?:[.,]\d+)?\s*(?:kg|gr|g|ltr|lt|ml|l|ℓ))\b/i)
-    : null;
-  const countMatch =
-    !multiSizeMatch && !singleSizeMatch
-      ? cleaned.match(
-          /(?:^|\b)(\d{1,3})\s+(?=(?:large\s+|medium\s+|extra\s+large\s+)?(?:eggs|toilet\s*rolls?|rolls?|tins?|cans?|sachets?|bags?)\b)/i
-        ) || cleaned.match(/\b(\d{1,3}\s*(?:pk|pack))\b/i)
-      : null;
-
-  let extractedSize = '';
-  let remainder = cleaned;
-
-  if (multiSizeMatch) {
-    extractedSize = normalizeSizeToken(multiSizeMatch[1]);
-    remainder = cleaned.replace(multiSizeMatch[0], ' ');
-  } else if (singleSizeMatch) {
-    extractedSize = normalizeSizeToken(singleSizeMatch[1]);
-    remainder = cleaned.replace(singleSizeMatch[0], ' ');
-  } else if (countMatch) {
-    extractedSize = /^\d+$/.test(countMatch[1])
-      ? `${countMatch[1]} pack`
-      : normalizeSizeToken(countMatch[1]);
-    remainder = cleaned.replace(countMatch[0], ' ');
-  }
-
-  remainder = remainder.replace(/\s+/g, ' ').trim();
-  const title = toDisplayTitle(remainder || cleaned);
-  const fallbackCategory =
-    CATEGORY_SHORT_LABELS.get(category) || 'Grocery staple';
-
-  return {
-    title,
-    subLabel: extractedSize || fallbackCategory,
-    category,
-  };
-}
 
 export function BuddyView({
   language,
@@ -719,24 +584,24 @@ export function BuddyView({
     [singleQuery, catalogue, ownedCards]
   );
 
-  const draftEstimate = useMemo(() => {
-    let total = 0;
-    let matchedCount = 0;
-    let totalUnits = 0;
+  const draftLabelSignature = useMemo(() => {
+    const seen = new Set<string>();
     for (const item of draftItems) {
-      totalUnits += item.qty;
-      const res = searchSingleItemComparison(item.label, catalogue, ownedCards);
-      if (res?.cheapestProduct) {
-        matchedCount += 1;
-        total += getSingleUnitPrice(res.cheapestProduct, ownedCards) * item.qty;
-      }
+      const k = item.label.trim().toLowerCase();
+      if (k) seen.add(k);
     }
-    return {
-      total: Math.round(total * 100) / 100,
-      matchedCount,
-      totalUnits,
-    };
-  }, [draftItems, catalogue, ownedCards]);
+    return [...seen].sort().join('\n');
+  }, [draftItems]);
+
+  const draftPriceMap = useMemo(() => {
+    const labels = draftLabelSignature ? draftLabelSignature.split('\n') : [];
+    return buildDraftPriceMapFromLabels(labels, catalogue, ownedCards);
+  }, [draftLabelSignature, catalogue, ownedCards]);
+
+  const draftEstimate = useMemo(
+    () => computeDraftBasketEstimate(draftItems, draftPriceMap),
+    [draftItems, draftPriceMap]
+  );
 
   const bestSingleShop = useMemo(() => {
     return comparison.rows.find((r) => r.missing.length === 0) || null;
@@ -1447,7 +1312,7 @@ export function BuddyView({
                     onBlur={() => {
                       window.setTimeout(() => setShowSuggestions(false), 160);
                     }}
-                    placeholder="Add more items if you like (e.g. milk, butter, rice)..."
+                    placeholder="Add item (milk, bread)"
                     aria-label="Add grocery items"
                     className="min-h-[46px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 pl-10 pr-3 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/50 focus:bg-white dark:focus:bg-zinc-900"
                   />
@@ -1586,17 +1451,17 @@ export function BuddyView({
             </div>
 
             {/* 1-Tap Quick-Add Staple Chips */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                 Quick-add staples
               </p>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible scrollbar-none pb-0.5 pr-4">
                 {QUICK_STAPLE_CHIPS.map((staple) => (
                   <button
                     key={staple}
                     type="button"
                     onClick={() => addItemsToDraft(staple)}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-800/80 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-orange-50 dark:hover:bg-orange-950/40 hover:text-orange-800 dark:hover:text-orange-200 transition-colors whitespace-nowrap"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-800/80 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-orange-50 dark:hover:bg-orange-950/40 hover:text-orange-800 dark:hover:text-orange-200 transition-colors whitespace-nowrap"
                   >
                     <Plus className="h-3 w-3 text-orange-700 dark:text-orange-300" aria-hidden="true" />
                     <span>{staple}</span>
@@ -1607,18 +1472,28 @@ export function BuddyView({
 
             {/* Spacious Airy Draft Items Checklist */}
             {draftItems.length > 0 && (
-              <div className="pt-2 space-y-2">
-                <div className="flex items-center justify-between gap-2 pb-1">
-                  <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                    Your items ({draftItems.length})
-                  </h2>
+              <div className="pt-1 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                      Your items ({draftItems.length})
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={handleClearEverything}
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-zinc-500 hover:text-red-600 dark:text-zinc-400 dark:hover:text-red-400 transition-colors"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Clear</span>
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    onClick={handleClearEverything}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-zinc-500 hover:text-red-600 dark:text-zinc-400 dark:hover:text-red-400 transition-colors"
+                    onClick={handleFindBestPrices}
+                    className="inline-flex sm:hidden min-h-[44px] items-center gap-1.5 rounded-xl bg-orange-600 px-3.5 text-xs font-semibold text-white hover:bg-orange-700 active:scale-[0.98] transition-all whitespace-nowrap"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Clear list</span>
+                    <span>Compare prices</span>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   </button>
                 </div>
 
@@ -1628,6 +1503,7 @@ export function BuddyView({
                 >
                   {draftItems.map((item) => {
                     const display = formatDraftItemDisplay(item.label);
+                    const unitEst = getDraftItemUnitPrice(item.label, draftPriceMap);
                     return (
                       <li
                         key={item.id}
@@ -1642,7 +1518,7 @@ export function BuddyView({
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2 min-w-0">
-                              <p className="truncate text-[15px] sm:text-base font-bold text-zinc-900 dark:text-zinc-100">
+                              <p className="line-clamp-2 leading-snug text-[15px] sm:text-base font-bold text-zinc-900 dark:text-zinc-100">
                                 {display.title}
                               </p>
                               {item.isCustom && (
@@ -1651,8 +1527,13 @@ export function BuddyView({
                                 </span>
                               )}
                             </div>
-                            <p className="mt-0.5 truncate text-xs sm:text-[13px] font-medium text-zinc-500 dark:text-zinc-400">
+                            <p className="mt-0.5 truncate text-xs sm:text-[13px] font-medium text-zinc-500 dark:text-zinc-400 tabular-nums">
                               {display.subLabel}
+                              {unitEst !== null && (
+                                <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                                  {' '}· From {formatZar(unitEst)}
+                                </span>
+                              )}
                             </p>
                           </div>
                         </div>
@@ -1701,8 +1582,8 @@ export function BuddyView({
             )}
           </section>
 
-          {/* Sticky Primary Action Bar with Running Total */}
-          <div className="sticky bottom-[74px] lg:bottom-4 z-20 rounded-2xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-zinc-200/80 dark:border-zinc-800/80 p-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.4)] space-y-2">
+          {/* Primary Action Bar with Running Total (inline on mobile to keep sticky chrome <15%, sticky on sm+) */}
+          <div className="sm:sticky sm:bottom-[74px] lg:bottom-4 z-20 rounded-2xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-zinc-200/80 dark:border-zinc-800/80 p-3 sm:p-2.5 shadow-[0_2px_14px_rgba(15,23,42,0.06)] sm:shadow-[0_-4px_20px_rgba(15,23,42,0.08)] dark:shadow-none space-y-2">
             {draftItems.length > 0 && draftEstimate.matchedCount > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-1 text-xs font-semibold text-zinc-600 dark:text-zinc-300 tabular-nums">
                 <span>
@@ -1720,7 +1601,7 @@ export function BuddyView({
             <button
               type="button"
               onClick={handleFindBestPrices}
-              className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-orange-600 px-6 py-3.5 text-base font-semibold text-white shadow-[0_8px_24px_rgba(158,11,56,0.28)] hover:bg-orange-700 active:scale-[0.99] transition-all"
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-orange-600 px-6 py-3 text-base font-semibold text-white shadow-[0_8px_24px_rgba(158,11,56,0.28)] hover:bg-orange-700 active:scale-[0.99] transition-all"
             >
               <span>Find Best Prices</span>
               <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -2648,149 +2529,150 @@ export function BuddyView({
                     bestSingleShop && bestSingleShop.store === row.store;
                   const info = getShopInfo(row.store);
                   const fresh = getShopFreshness(catalogueMeta?.shops[row.store]);
+                  const handleSelectStoreOrder = () => {
+                    onSelectMode(row.store);
+                    onNotify(`Loaded ${row.label} items in My Order`);
+                    onNavigate('order');
+                  };
 
                   return (
-                    <div
+                    <article
                       key={row.store}
-                      onClick={() => {
-                        onSelectMode(row.store);
-                        onNotify(`Loaded ${row.label} items in My Order`);
-                        onNavigate('order');
-                      }}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          onSelectMode(row.store);
-                          onNotify(`Loaded ${row.label} items in My Order`);
-                          onNavigate('order');
-                        }
-                      }}
-                      className={`flex w-full items-start gap-3.5 rounded-xl p-4 text-left transition-colors cursor-pointer ${
+                      className={`rounded-xl p-4 transition-colors ${
                         selected
                           ? 'bg-emerald-50/90 dark:bg-emerald-950/35'
                           : 'bg-zinc-50 dark:bg-zinc-950/50 hover:bg-zinc-100/90 dark:hover:bg-zinc-800/60'
                       }`}
                     >
-                      <div className="mt-0.5 shrink-0">
-                        {selected ? (
-                          <CheckCircle2 className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
-                        ) : (
-                          <Circle className="h-5 w-5 text-zinc-400 dark:text-zinc-600" />
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 flex-wrap items-center gap-2">
-                            <ShopLogo store={row.store} size="md" />
-                            <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
-                              Only {row.label}
-                            </span>
-                            {info.limitedSelection && (
-                              <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-                                · Limited items
-                              </span>
-                            )}
-                          </div>
-                          <span className="shrink-0 font-mono text-base font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                            {formatZar(row.total)}
-                          </span>
-                        </div>
-
-                        {isBestSingle && (
-                          <p className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                            <Sparkles
-                              className="h-3.5 w-3.5 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>Lowest 1-stop total</span>
-                          </p>
-                        )}
-
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                          <span
-                            className={
-                              row.missing.length > 0
-                                ? 'text-amber-800 dark:text-amber-400'
-                                : 'text-zinc-600 dark:text-zinc-400'
-                            }
-                          >
-                            {row.missing.length > 0
-                              ? `Missing ${row.missing.length}: ${row.missing.join(', ')}`
-                              : `Has all ${row.totalNeeds} items on your list`}
-                          </span>
-                          <span
-                            aria-hidden="true"
-                            className="text-zinc-300 dark:text-zinc-700"
-                          >
-                            ·
-                          </span>
-                          <span
-                            className={
-                              fresh.ended
-                                ? 'font-semibold text-red-700 dark:text-red-400'
-                                : fresh.expiringSoon
-                                  ? 'font-semibold text-amber-700 dark:text-amber-300'
-                                  : 'text-zinc-500 dark:text-zinc-400'
-                            }
-                          >
-                            {fresh.label}
-                          </span>
-                          {(row.sizeMismatchCount ?? 0) > 0 && (
-                            <>
-                              <span
-                                aria-hidden="true"
-                                className="text-zinc-300 dark:text-zinc-700"
-                              >
-                                ·
-                              </span>
-                              <span className="font-semibold text-amber-700 dark:text-amber-300">
-                                {row.sizeMismatchCount} diff size
-                              </span>
-                            </>
+                      <button
+                        type="button"
+                        onClick={handleSelectStoreOrder}
+                        className="flex w-full items-start gap-3.5 text-left cursor-pointer"
+                      >
+                        <div className="mt-0.5 shrink-0" aria-hidden="true">
+                          {selected ? (
+                            <CheckCircle2 className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
+                          ) : (
+                            <Circle className="h-5 w-5 text-zinc-400 dark:text-zinc-600" />
                           )}
                         </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              <ShopLogo store={row.store} size="md" />
+                              <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                                Only {row.label}
+                              </span>
+                              {info.limitedSelection && (
+                                <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                                  · Limited items
+                                </span>
+                              )}
+                            </div>
+                            <span className="shrink-0 font-mono text-base font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                              {formatZar(row.total)}
+                            </span>
+                          </div>
 
-                        {row.loyaltySaved > 0 && (
-                          <p
-                            className={`mt-1 text-xs font-semibold tabular-nums ${
-                              getStoreLoyaltyProgram(row.store).textClass
-                            }`}
-                          >
-                            {row.requiredCard &&
-                            row.store !== 'dischem' &&
-                            row.store !== 'clicks'
-                              ? `${row.loyaltyProgram} saves you `
-                              : 'Specials save you '}
-                            {formatZar(row.loyaltySaved)}
-                          </p>
-                        )}
-
-                        {ownedCards.includes('vitality') &&
-                          getStoreLoyaltyProgram(row.store).vitality && (
-                            <p className="mt-1 text-[11px] font-medium text-rose-700 dark:text-rose-300">
-                              Vitality{' '}
-                              {getStoreLoyaltyProgram(row.store).vitality!.program}{' '}
-                              partner ·{' '}
-                              {getStoreLoyaltyProgram(row.store).vitality!.headline}{' '}
-                              on qualifying items
+                          {isBestSingle && (
+                            <p className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                              <Sparkles
+                                className="h-3.5 w-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>Lowest 1-stop total</span>
                             </p>
                           )}
 
-                        {row.potentialCardSavings > 0 && row.requiredCard && (
-                          <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-300 tabular-nums">
-                            Enable {row.loyaltyProgram} in preferences to save{' '}
-                            {formatZar(row.potentialCardSavings)}
-                          </p>
-                        )}
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                            <span
+                              className={
+                                row.missing.length > 0
+                                  ? 'text-amber-800 dark:text-amber-400'
+                                  : 'text-zinc-600 dark:text-zinc-400'
+                              }
+                            >
+                              {row.missing.length > 0
+                                ? `Missing ${row.missing.length}: ${row.missing.join(', ')}`
+                                : `Has all ${row.totalNeeds} items on your list`}
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className="text-zinc-300 dark:text-zinc-700"
+                            >
+                              ·
+                            </span>
+                            <span
+                              className={
+                                fresh.ended
+                                  ? 'font-semibold text-red-700 dark:text-red-400'
+                                  : fresh.expiringSoon
+                                    ? 'font-semibold text-amber-700 dark:text-amber-300'
+                                    : 'text-zinc-500 dark:text-zinc-400'
+                              }
+                            >
+                              {fresh.label}
+                            </span>
+                            {(row.sizeMismatchCount ?? 0) > 0 && (
+                              <>
+                                <span
+                                  aria-hidden="true"
+                                  className="text-zinc-300 dark:text-zinc-700"
+                                >
+                                  ·
+                                </span>
+                                <span
+                                  className="font-semibold text-amber-700 dark:text-amber-300"
+                                  title="No exact pack size found — closest size is shown; compare unit price"
+                                >
+                                  {row.sizeMismatchCount} diff pack size
+                                </span>
+                              </>
+                            )}
+                          </div>
 
-                        {row.comboWins.length > 0 && (
-                          <p className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                            Multi-buy deals on: {row.comboWins.slice(0, 3).join(', ')}
-                          </p>
-                        )}
+                          {row.loyaltySaved > 0 && (
+                            <p
+                              className={`mt-1 text-xs font-semibold tabular-nums ${
+                                getStoreLoyaltyProgram(row.store).textClass
+                              }`}
+                            >
+                              {row.requiredCard &&
+                              row.store !== 'dischem' &&
+                              row.store !== 'clicks'
+                                ? `${row.loyaltyProgram} saves you `
+                                : 'Specials save you '}
+                              {formatZar(row.loyaltySaved)}
+                            </p>
+                          )}
 
+                          {ownedCards.includes('vitality') &&
+                            getStoreLoyaltyProgram(row.store).vitality && (
+                              <p className="mt-1 text-[11px] font-medium text-rose-700 dark:text-rose-300">
+                                Vitality{' '}
+                                {getStoreLoyaltyProgram(row.store).vitality!.program}{' '}
+                                partner ·{' '}
+                                {getStoreLoyaltyProgram(row.store).vitality!.headline}{' '}
+                                on qualifying items
+                              </p>
+                            )}
+
+                          {row.potentialCardSavings > 0 && row.requiredCard && (
+                            <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-300 tabular-nums">
+                              Enable {row.loyaltyProgram} in preferences to save{' '}
+                              {formatZar(row.potentialCardSavings)}
+                            </p>
+                          )}
+
+                          {row.comboWins.length > 0 && (
+                            <p className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                              Multi-buy deals on: {row.comboWins.slice(0, 3).join(', ')}
+                            </p>
+                          )}
+                        </div>
+                      </button>
+
+                      <div className="pl-8.5">
                         {row.substitutes.length > 0 && (
                           <div className="mt-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/25 p-2.5 space-y-1.5">
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-amber-900 dark:text-amber-300">
@@ -2826,11 +2708,8 @@ export function BuddyView({
                                   </span>
                                   <button
                                     type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      onApplySubstitute(sub.needId, sub.product);
-                                    }}
-                                    className="min-h-[28px] rounded-lg bg-orange-700 px-2 text-[11px] font-semibold text-white hover:bg-orange-800"
+                                    onClick={() => onApplySubstitute(sub.needId, sub.product)}
+                                    className="min-h-[36px] rounded-lg bg-orange-700 px-2.5 text-[11px] font-semibold text-white hover:bg-orange-800"
                                   >
                                     Use substitute
                                   </button>
@@ -2845,8 +2724,7 @@ export function BuddyView({
                             href={info.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex min-h-[36px] items-center gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-orange-700 dark:hover:text-orange-300 underline-offset-4 hover:underline"
+                            className="inline-flex min-h-[44px] items-center gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-orange-700 dark:hover:text-orange-300 underline-offset-4 hover:underline"
                           >
                             <span>Visit {row.label} specials</span>
                             <ExternalLink
@@ -2854,13 +2732,17 @@ export function BuddyView({
                               aria-hidden="true"
                             />
                           </a>
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-orange-700 dark:text-orange-300 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={handleSelectStoreOrder}
+                            className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline underline-offset-4 whitespace-nowrap"
+                          >
                             <span>Open {row.label} order</span>
                             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          </span>
+                          </button>
                         </div>
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
 
@@ -3109,7 +2991,7 @@ export function BuddyView({
                 type="text"
                 value={singleQuery}
                 onChange={(e) => onSingleQueryChange(e.target.value)}
-                placeholder="Search 1 item (e.g. 2l milk, bread, 30 eggs)"
+                placeholder="Search 1 item (e.g. 2l milk)"
                 aria-label="Quick single-item price search"
                 className="min-h-[48px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 pl-10 pr-10 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-600/40"
               />
@@ -3330,8 +3212,11 @@ export function BuddyView({
                                 {loyalty.name}
                               </span>
                               {row.sizeNote && (
-                                <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-                                  · {row.sizeNote}
+                                <span
+                                  className="text-[11px] font-semibold text-amber-800 dark:text-amber-300"
+                                  title="Exact pack size unavailable at this store — check unit price below"
+                                >
+                                  · {row.sizeNote} (check unit price)
                                 </span>
                               )}
                             </div>

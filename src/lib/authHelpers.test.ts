@@ -168,3 +168,73 @@ test('resolveInitialAppView lands shoppers straight in the app while honoring ex
   );
 });
 
+test('shouldBootstrapFirebaseOnBoot defers heavy Firebase SDK for plain guest visitors', async () => {
+  const {shouldBootstrapFirebaseOnBoot} = await import('./authHelpers');
+  // Pure guest opening main app should NOT pay eager Firebase boot cost
+  assert.equal(
+    shouldBootstrapFirebaseOnBoot({
+      hasStoredUser: false,
+      search: '',
+      hash: '',
+      view: 'buddy',
+    }),
+    false
+  );
+  assert.equal(
+    shouldBootstrapFirebaseOnBoot({
+      hasStoredUser: false,
+      search: '?view=specials',
+      hash: '',
+      view: 'specials',
+    }),
+    false
+  );
+
+  // Returning signed-in user or explicit sign-in / family / tech routes must bootstrap
+  assert.equal(
+    shouldBootstrapFirebaseOnBoot({
+      hasStoredUser: true,
+      search: '',
+      hash: '',
+      view: 'buddy',
+    }),
+    true
+  );
+  assert.equal(
+    shouldBootstrapFirebaseOnBoot({
+      hasStoredUser: false,
+      search: '?view=signin',
+      hash: '',
+      view: 'signin',
+    }),
+    true
+  );
+  assert.equal(
+    shouldBootstrapFirebaseOnBoot({
+      hasStoredUser: false,
+      search: '?family=FAM-HOME',
+      hash: '',
+      view: 'buddy',
+    }),
+    true
+  );
+  assert.equal(
+    shouldBootstrapFirebaseOnBoot({
+      hasStoredUser: false,
+      search: '',
+      hash: '',
+      view: 'tech',
+    }),
+    true
+  );
+});
+
+test('shouldPrefetchSecondaryViews respects offline and Save-Data constraints', async () => {
+  const {shouldPrefetchSecondaryViews} = await import('./authHelpers');
+  assert.equal(shouldPrefetchSecondaryViews({online: true, saveData: false}), true);
+  assert.equal(shouldPrefetchSecondaryViews({online: false, saveData: false}), false);
+  assert.equal(shouldPrefetchSecondaryViews({online: true, saveData: true}), false);
+});
+
+
+

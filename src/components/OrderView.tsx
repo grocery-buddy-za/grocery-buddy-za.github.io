@@ -14,16 +14,23 @@ import {
 } from 'lucide-react';
 import {lazy, Suspense, useMemo, useState} from 'react';
 import {SHOPS} from '../data/categories';
-import {formatZar, getShopInfo, getStoreLoyaltyProgram} from '../lib/format';
+import {
+  formatZar,
+  getJhbTodayIso,
+  getShopInfo,
+  getStoreLoyaltyProgram,
+} from '../lib/format';
 import {t} from '../lib/i18n';
-import {summarizeMonthlySpending} from '../lib/insights';
+import {computeBudgetProgress, summarizeMonthlySpending} from '../lib/insights';
 import {
   ALL_LOYALTY_CARDS,
+  computeOrderLineSaving,
   computeProductCostForQty,
   formatEffectiveUnitPrice,
   getMultiBuyNudge,
   getSingleUnitPrice,
 } from '../lib/matcher';
+import {buildOrderShareText} from '../lib/orderPdf';
 import {isVatZeroRatedItem} from '../lib/saShopper';
 import type {
   AppView,
@@ -157,12 +164,7 @@ export function OrderView({
       if (p && qty > 0) {
         const calc = computeProductCostForQty(p, qty, ownedCards);
         sum += calc.cost;
-        saved +=
-          calc.cardSaved > 0
-            ? calc.cardSaved
-            : p.combo.saving > 0
-              ? p.combo.saving * qty
-              : calc.cost * 0.1;
+        saved += computeOrderLineSaving(p, qty, ownedCards);
       }
     }
     for (const c of customItems) {
@@ -186,7 +188,7 @@ export function OrderView({
     const activeShopNames = SHOPS.filter(
       (s) => groupedByShop[s.key].length > 0
     ).map((s) => s.label);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getJhbTodayIso();
     onRecordSpend({
       date: today,
       monthKey: today.slice(0, 7),
@@ -198,24 +200,12 @@ export function OrderView({
   };
 
   const handleShare = async () => {
-    const lines: string[] = ['Grocery Buddy ZA Order:'];
-    for (const shop of SHOPS) {
-      const rows = groupedByShop[shop.key];
-      if (!rows.length) continue;
-      lines.push(`\n${shop.label}:`);
-      for (const {item, qty} of rows) {
-        const {cost} = computeProductCostForQty(item, qty, ownedCards);
-        lines.push(`- ${qty}x ${item.name} (${formatZar(cost)})`);
-      }
-    }
-    if (customItems.length) {
-      lines.push('\nOther items:');
-      for (const c of customItems) {
-        lines.push(`- ${c.qty}x ${c.name} (${formatZar(c.estimatedPrice * c.qty)})`);
-      }
-    }
-    lines.push(`\nEstimated total: ${formatZar(totalCost)}`);
-    const text = lines.join('\n');
+    const text = buildOrderShareText({
+      order,
+      byId,
+      customItems,
+      ownedCards,
+    });
 
     try {
       if (navigator.share) {
@@ -229,8 +219,10 @@ export function OrderView({
     }
   };
 
-  const monthlyBudgetPct =
-    budget > 0 ? Math.min(100, Math.round((monthSummary.monthSpent / budget) * 100)) : 0;
+  const {pct: monthlyBudgetPct, overBudget} = computeBudgetProgress(
+    monthSummary.monthSpent,
+    budget
+  );
 
   return (
     <div className="space-y-5">
@@ -286,7 +278,7 @@ export function OrderView({
           <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
             <div
               className={`h-full rounded-full transition-all duration-300 ${
-                monthSummary.monthSpent > budget
+                overBudget
                   ? 'bg-red-600'
                   : 'bg-orange-700 dark:bg-orange-400'
               }`}
@@ -381,7 +373,7 @@ export function OrderView({
                   )}
                 </div>
                 <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Prices may differ in store
+                  Prices vary by store and province
                 </p>
               </div>
 

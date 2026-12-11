@@ -9,12 +9,16 @@ import {
   getMultiBuyNudge,
   getProductSavingAmount,
   indexCatalogue,
+  indexCatalogueAsync,
   indexSplitCatalogue,
+  indexSplitCatalogueAsync,
+  matchShoppingList,
   mergeCategoryChunk,
   parsePackCount,
   parseSingleQuery,
   parseSize,
   searchSingleItemComparison,
+  smartFillUnderBudget,
 } from './matcher';
 import type {ListNeed, RawCataloguePayload} from '../types/grocery';
 
@@ -411,3 +415,192 @@ test('per-item validUntil is preserved across indexCatalogue, indexSplitCatalogu
   assert.equal(merged[0].validUntil, '2026-12-27');
   assert.equal(merged[0].image, '/img/airfryer.webp');
 });
+
+test('computeProductCostForQty handles multi-buy bundle thresholds across quantities 1 to 4', () => {
+  const [beans] = makeCatalogue({
+    checkers: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-20',
+      items: [
+        {
+          name: 'Koo Baked Beans 410g',
+          price: 17.5,
+          multiBuy: {qty: 2, bundlePrice: 35, singlePrice: 20},
+        },
+      ],
+    },
+  });
+
+  // qty 1 -> 1 x R20 singlePrice (bundle not reached)
+  assert.deepEqual(computeProductCostForQty(beans, 1, []), {
+    cost: 20,
+    cardSaved: 0,
+    potentialCardSaving: 0,
+    multiBuyApplied: false,
+  });
+  // qty 2 -> 1 bundle at R35
+  assert.deepEqual(computeProductCostForQty(beans, 2, []), {
+    cost: 35,
+    cardSaved: 0,
+    potentialCardSaving: 0,
+    multiBuyApplied: true,
+  });
+  // qty 3 -> 1 bundle (R35) + 1 single (R20) = R55
+  assert.equal(computeProductCostForQty(beans, 3, []).cost, 55);
+  // qty 4 -> 2 bundles (R70)
+  assert.equal(computeProductCostForQty(beans, 4, []).cost, 70);
+});
+
+test('smartFillUnderBudget trims quantities and swaps to smaller packs before dropping core staples', () => {
+  const products = makeCatalogue({
+    checkers: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-20',
+      items: [
+        {name: 'Selati White Sugar 2.5kg', price: 65},
+        {name: 'Selati White Sugar 1kg', price: 32},
+        {name: 'Albany White Bread 700g', price: 19},
+        {name: 'Lays Salted Chips 120g', price: 24},
+      ],
+    },
+  });
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const [sugar25, _sugar1, bread, chips] = products;
+
+  const needs: ListNeed[] = [
+    {
+      id: 'n-bread',
+      need: 'Albany White Bread 700g',
+      raw: 'Albany White Bread 700g',
+      qty: 1,
+      picks: {checkers: bread.id},
+    },
+    {
+      id: 'n-sugar',
+      need: 'white sugar 2.5kg',
+      raw: 'white sugar 2.5kg',
+      qty: 1,
+      picks: {checkers: sugar25.id},
+    },
+    {
+      id: 'n-chips',
+      need: 'lays chips 120g',
+      raw: 'lays chips 120g',
+      qty: 2,
+      picks: {checkers: chips.id},
+    },
+  ];
+
+  // Initial cost: 19 + 65 + 48 = R132. Budget R85 should reduce qty of chips (48 -> 24 => R108)
+  // and downsize sugar 2.5kg (65) -> 1kg (32) => R75, keeping core staples intact!
+  const filled = smartFillUnderBudget(needs, 85, byId, [], products, 0);
+  assert.ok(filled.total <= 85, `Expected total <= 85, got ${filled.total}`);
+  assert.equal(filled.order[bread.id], 1);
+  assert.ok(filled.downsizedCount >= 1 || filled.swappedCount >= 1);
+});
+
+test('matchShoppingList and searchSingleItemComparison preserve strict matching and fuzzy fallback', () => {
+  const products = makeCatalogue({
+    checkers: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-20',
+      items: [
+        {name: 'Clover Full Cream Milk 2L', price: 32},
+        {name: 'Nivea Body Milk 400ml', price: 59},
+        {name: 'Albany Superior White Bread 700g', price: 18},
+      ],
+    },
+    pnp: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-20',
+      items: [
+        {name: 'Clover Full Cream Milk 2L', price: 34},
+        {name: 'Albany Superior Brown Bread 700g', price: 17},
+      ],
+    },
+  });
+
+  const single = searchSingleItemComparison('2l mlik', products, []);
+  assert.ok(single);
+  assert.equal(single.fuzzyCorrectedQuery, 'milk 2L');
+  assert.equal(single.cheapestProduct?.store, 'checkers');
+
+  const {needs, missed} = matchShoppingList('white bread, xyzzy999', products, []);
+  assert.equal(needs.length, 1);
+  assert.equal(needs[0].picks.checkers, products[2].id);
+  assert.deepEqual(missed, ['xyzzy999']);
+});
+
+test('indexSplitCatalogueAsync and indexCatalogueAsync match sync indexing and honour cancellation', async () => {
+  const splitPayload = {
+    v: 1,
+    updated: '2026-12-10',
+    totalItems: 2,
+    shops: {
+      checkers: {validFrom: '2026-12-01', validUntil: '2026-12-20', itemCount: 1},
+      pnp: {validFrom: '2026-12-01', validUntil: '2026-12-20', itemCount: 1},
+    },
+    categoryCounts: {dairy: 1, bakery: 1},
+    items: [
+      {
+        id: 'chk-1',
+        name: 'Clover Full Cream Milk 2L',
+        price: 34.99,
+        store: 'checkers' as const,
+        category: 'dairy' as const,
+      },
+      {
+        id: 'pnp-1',
+        name: 'Albany White Bread 700g',
+        price: 18.99,
+        store: 'pnp' as const,
+        category: 'bakery' as const,
+      },
+    ],
+  } as unknown as Parameters<typeof indexSplitCatalogue>[0];
+
+  const syncSplit = indexSplitCatalogue(splitPayload, 'network', 1700000000000);
+  const asyncSplit = await indexSplitCatalogueAsync(
+    splitPayload,
+    'network',
+    1700000000000,
+    () => true,
+    1
+  );
+  assert.ok(asyncSplit);
+  assert.equal(asyncSplit.products.length, syncSplit.products.length);
+  assert.equal(asyncSplit.products[0].id, syncSplit.products[0].id);
+  assert.equal(asyncSplit.meta.updated, '2026-12-10');
+
+  const cancelledSplit = await indexSplitCatalogueAsync(
+    splitPayload,
+    'network',
+    1700000000000,
+    () => false
+  );
+  assert.equal(cancelledSplit, null);
+
+  const rawPayload = {
+    updated: '2026-12-10',
+    shops: {
+      checkers: {
+        validFrom: '2026-12-01',
+        validUntil: '2026-12-20',
+        items: [{name: 'Clover Full Cream Milk 2L', price: 34.99}],
+      },
+    } as RawCataloguePayload['shops'],
+  };
+  const syncFull = indexCatalogue(rawPayload, 'network', 1700000000000);
+  const asyncFull = await indexCatalogueAsync(
+    rawPayload,
+    'network',
+    1700000000000,
+    () => true,
+    1
+  );
+  assert.ok(asyncFull);
+  assert.equal(asyncFull.products.length, syncFull.products.length);
+  assert.equal(asyncFull.products[0].price, 34.99);
+});
+
+
