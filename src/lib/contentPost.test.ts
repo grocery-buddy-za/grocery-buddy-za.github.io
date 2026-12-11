@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildCanvasImageAttemptUrls,
   buildContentSpecialsFromOffers,
   buildThreeStoreSpecialsFromOffers,
   CANVAS_DIMENSIONS,
+  computeContainDrawRect,
   countStoresInContentItems,
   enforceMaxHashtags,
   extractHashtags,
@@ -353,3 +355,77 @@ test('wrapCanvasTextLines wraps long product titles cleanly without exceeding ma
   assert.ok(lines[0].length * 10 <= 180);
   assert.ok(lines[1].endsWith('…'));
 });
+
+test('buildContentSpecialsFromOffers preserves deduplicated imageCandidates preferring explicit images and cheapest stores', () => {
+  const offers: SpecialOfferInput[] = [
+    {
+      id: 'c1',
+      name: 'Savanna Dry Cider 6 x 330ml',
+      price: 129.99,
+      store: 'checkers',
+      category: 'liquor',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'p1',
+      name: 'Savanna Dry Cider NRB 6 x 330ml',
+      price: 119.99,
+      store: 'pnp',
+      category: 'liquor',
+      imageWeb: 'https://cdn-prd-02.pnp.co.za/savanna.jpg',
+      validTo: VALID_TO,
+    },
+  ];
+  const items = buildContentSpecialsFromOffers(offers, {todayIso: TODAY});
+  assert.equal(items.length, 1);
+  assert.equal(items[0].imageCandidates.length, 2);
+  assert.equal(items[0].imageCandidates[0].store, 'pnp');
+  assert.deepEqual(items[0].imageCandidates[0].explicitImages, [
+    'https://cdn-prd-02.pnp.co.za/savanna.jpg',
+  ]);
+});
+
+test('computeContainDrawRect preserves aspect ratio inside padded square boxes without distortion', () => {
+  // Tall wine bottle (100x300) inside 140x140 box with 10px padding -> avail 120x120
+  const tall = computeContainDrawRect(100, 300, 10, 20, 140, 140, 10);
+  assert.equal(tall.height, 120);
+  assert.equal(tall.width, 40);
+  assert.equal(tall.x, 10 + (140 - 40) / 2);
+  assert.equal(tall.y, 20 + 10);
+
+  // Wide charcoal bag (400x200) inside 240x240 box with 20px padding -> avail 200x200
+  const wide = computeContainDrawRect(400, 200, 0, 0, 240, 240, 20);
+  assert.equal(wide.width, 200);
+  assert.equal(wide.height, 100);
+  assert.equal(wide.x, 20);
+  assert.equal(wide.y, 70);
+});
+
+test('buildCanvasImageAttemptUrls proxies third-party CDNs and keeps GitHub Pages CORS-safe', () => {
+  const fakeProxy = (url: string) => `/api/image-proxy?url=${encodeURIComponent(url)}`;
+  const attempts = buildCanvasImageAttemptUrls(
+    [
+      'https://cdn-prd-02.pnp.co.za/item.jpg',
+      'https://shampollionn.github.io/grocery-buddy-za-product-images/public/img/pnp/item.jpg',
+      '/assets/aistudio/local.png',
+    ],
+    fakeProxy,
+    'localhost'
+  );
+
+  // External CDN is only loaded via same-origin proxy (never direct, avoiding canvas taint)
+  assert.equal(attempts[0].src, '/api/image-proxy?url=https%3A%2F%2Fcdn-prd-02.pnp.co.za%2Fitem.jpg');
+  assert.equal(attempts[0].crossOrigin, 'anonymous');
+
+  // GitHub Pages direct CORS + proxy fallback
+  assert.equal(
+    attempts[1].src,
+    'https://shampollionn.github.io/grocery-buddy-za-product-images/public/img/pnp/item.jpg'
+  );
+  assert.equal(attempts[1].crossOrigin, 'anonymous');
+  assert.ok(attempts[2].src.startsWith('/api/image-proxy?url='));
+
+  // Relative same-origin path needs no crossOrigin attribute
+  assert.deepEqual(attempts[3], {src: '/assets/aistudio/local.png'});
+});
+

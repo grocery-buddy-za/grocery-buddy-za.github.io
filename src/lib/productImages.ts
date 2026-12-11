@@ -61,6 +61,8 @@ const PROXY_ALLOWLIST_HOSTS = new Set([
   'media.guzzle.co.za',
   'my-catalogue.co.za',
   'eu.kimbicdn.com',
+  'shampollionn.github.io',
+  'grocery-buddy-za.github.io',
 ]);
 
 interface CacheRecord {
@@ -214,6 +216,19 @@ export function isImageBackendUnavailable(): boolean {
 export function getProxyImageUrl(url: string): string | null {
   if (backendDisabled) return null;
   if (isOwnHostedImageUrl(url)) return null;
+  if (!/^https:\/\//i.test(url)) return null;
+  try {
+    const parsed = new URL(url);
+    if (!PROXY_ALLOWLIST_HOSTS.has(parsed.hostname)) return null;
+    const proxied = apiUrl(`/api/image-proxy?url=${encodeURIComponent(url)}`);
+    return hasImageFailed(proxied) ? null : proxied;
+  } catch {
+    return null;
+  }
+}
+
+export function getCanvasProxyImageUrl(url: string): string | null {
+  if (backendDisabled) return null;
   if (!/^https:\/\//i.test(url)) return null;
   try {
     const parsed = new URL(url);
@@ -515,3 +530,67 @@ export function useProductImage(
 
   return {imageUrl: resolvedUrl, cacheKey};
 }
+
+export function subscribeProductImagesManifest(
+  listener: () => void
+): () => void {
+  manifestListeners.add(listener);
+  return () => {
+    manifestListeners.delete(listener);
+  };
+}
+
+export interface ProductImageLookupCandidate {
+  store?: ShopKey;
+  name: string;
+  explicitImages?: string[];
+}
+
+export function findProductImageUrls(
+  candidates: ProductImageLookupCandidate[]
+): string[] {
+  hydrateCache();
+  const urls: string[] = [];
+  const seen = new Set<string>();
+
+  const pushIfValid = (
+    rawUrl: string | null | undefined,
+    name: string,
+    store?: ShopKey
+  ) => {
+    const resolved = resolveProductImageSrc(rawUrl, store);
+    if (!resolved) return;
+    if (seen.has(resolved) || hasImageFailed(resolved)) return;
+    if (!isUrlSafeForProduct(resolved, name, store)) return;
+    seen.add(resolved);
+    urls.push(resolved);
+  };
+
+  for (const c of candidates) {
+    if (!c.explicitImages) continue;
+    for (const raw of c.explicitImages) {
+      pushIfValid(raw, c.name, c.store);
+    }
+  }
+
+  for (const c of candidates) {
+    if (!c.store || !c.name.trim()) continue;
+    const exact = memoryCache.get(makeImageCacheKey(c.store, c.name));
+    if (exact && exact.expiresAt > Date.now() && exact.url) {
+      pushIfValid(exact.url, c.name, c.store);
+    }
+  }
+
+  for (const c of candidates) {
+    if (!c.name.trim() || !canUseSharedBrandCache(c.name)) continue;
+    const bk = makeBrandCacheKey(c.name);
+    if (!bk) continue;
+    const shared = brandCache.get(bk);
+    if (shared) {
+      pushIfValid(shared, c.name, c.store);
+    }
+  }
+
+  return urls;
+}
+

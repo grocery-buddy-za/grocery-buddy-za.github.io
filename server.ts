@@ -333,6 +333,8 @@ const ALLOWED_IMAGE_PROXY_HOSTS = new Set([
   'media.guzzle.co.za',
   'my-catalogue.co.za',
   'eu.kimbicdn.com',
+  'shampollionn.github.io',
+  'grocery-buddy-za.github.io',
 ]);
 
 async function ensureHotlinkCacheLoaded() {
@@ -2683,6 +2685,7 @@ async function startServer() {
     const hosted = mapUrlToLocalIndexAsset(targetUrl, localIndexLookup);
     if (hosted) {
       res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+      res.setHeader('Access-Control-Allow-Origin', '*');
       return res.redirect(302, hosted);
     }
     if (IMAGE_PROXY_FAIL_CACHE.has(targetUrl)) {
@@ -2710,7 +2713,7 @@ async function startServer() {
             Referer: `${currentUrl.origin}/`,
             Accept: 'image/avif,image/webp,image/apng,image/png,image/jpeg,image/gif;q=0.8',
           },
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(10000),
         });
         if (
           upstream.status >= 300 &&
@@ -2766,6 +2769,7 @@ async function startServer() {
       res.setHeader('Content-Type', mimeOnly);
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+      res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       return res.send(buf);
     } catch {

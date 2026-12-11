@@ -32,6 +32,7 @@ import {
 } from '../lib/firebase';
 import type {GoogleUser} from '../lib/google';
 import {
+  buildCanvasImageAttemptUrls,
   buildContentSpecialsFromCatalogue,
   CANVAS_DIMENSIONS,
   CONTENT_ALL_STORES,
@@ -49,7 +50,14 @@ import {
   renderTillSlipPostCanvas,
   sanitizeGeneratedCaptions,
 } from '../lib/contentPost';
+import {
+  findProductImageUrls,
+  getCanvasProxyImageUrl,
+  preloadProductImagesManifest,
+  subscribeProductImagesManifest,
+} from '../lib/productImages';
 import type {CatalogueMeta, IndexedProduct, ShopKey} from '../types/grocery';
+import {ItemTile} from './ItemTile';
 import type {CatalogueLoadStatus} from './SignInScreen';
 
 interface ContentStudioPageProps {
@@ -109,6 +117,76 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
   return false;
 }
 
+function loadCanvasSafeImageElement(
+  src: string,
+  crossOrigin?: 'anonymous'
+): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    if (typeof Image === 'undefined') {
+      resolve(null);
+      return;
+    }
+    const img = new Image();
+    if (crossOrigin) {
+      img.crossOrigin = crossOrigin;
+    }
+    img.decoding = 'async';
+    let settled = false;
+    const finish = (result: HTMLImageElement | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      resolve(result);
+    };
+    const timer = window.setTimeout(() => finish(null), 9000);
+    img.onload = () => {
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        finish(img);
+      } else {
+        finish(null);
+      }
+    };
+    img.onerror = () => finish(null);
+    img.src = src;
+  });
+}
+
+function ContentSpecialThumb({
+  item,
+  manifestTick,
+}: {
+  item: ContentSpecialItem;
+  manifestTick: number;
+}) {
+  const resolvedUrl = useMemo(() => {
+    void manifestTick;
+    const candidates =
+      item.imageCandidates.length > 0
+        ? item.imageCandidates.map((c) => ({
+            store: c.store,
+            name: c.rawName,
+            explicitImages: c.explicitImages,
+          }))
+        : [{name: item.productName}];
+    return findProductImageUrls(candidates)[0] || undefined;
+  }, [item, manifestTick]);
+
+  const primary = item.imageCandidates[0];
+  return (
+    <ItemTile
+      name={primary?.rawName || item.productName}
+      category={item.category}
+      store={primary?.store}
+      imageWeb={resolvedUrl || primary?.explicitImages[0]}
+      size="sm"
+      forceLoad
+      className="border border-zinc-200 bg-white shrink-0"
+    />
+  );
+}
+
 export function ContentStudioPage({
   catalogue,
   catalogueMeta,
@@ -142,10 +220,27 @@ export function ContentStudioPage({
   const [lastErrorCode, setLastErrorCode] = useState('');
   const [popupAttempts, setPopupAttempts] = useState(0);
 
+  const [manifestTick, setManifestTick] = useState(0);
+  const [loadedCanvasImage, setLoadedCanvasImage] = useState<HTMLImageElement | null>(
+    null
+  );
+  const [canvasImageStatus, setCanvasImageStatus] = useState<
+    'idle' | 'loading' | 'loaded' | 'none'
+  >('idle');
+
   const isEmbeddedIframe =
     typeof window !== 'undefined' && window.self !== window.top;
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const loadedImageCacheRef = useRef<Map<string, HTMLImageElement | null>>(new Map());
+
+  useEffect(() => {
+    void preloadProductImagesManifest();
+    return subscribeProductImagesManifest(() => {
+      loadedImageCacheRef.current.clear();
+      setManifestTick((t) => t + 1);
+    });
+  }, []);
 
   const refreshAdminAuth = useCallback(
     async (overridePasscodeToken?: string | null) => {
@@ -290,25 +385,98 @@ export function ContentStudioPage({
     );
   }, [allSpecials, filteredItems, selectedId, cheapestOfWeek]);
 
-  // Draw canvas whenever item or size changes, ensuring Google Fonts are settled when ready
+  // Resolve and preload CORS-safe product image whenever selectedItem or manifest changes
+  useEffect(() => {
+    if (!selectedItem) {
+      setLoadedCanvasImage(null);
+      setCanvasImageStatus('idle');
+      return;
+    }
+
+    const candidates =
+      selectedItem.imageCandidates.length > 0
+        ? selectedItem.imageCandidates.map((c) => ({
+            store: c.store,
+            name: c.rawName,
+            explicitImages: c.explicitImages,
+          }))
+        : [{name: selectedItem.productName}];
+
+    const matchedUrls = findProductImageUrls(candidates);
+    const currentHost =
+      typeof window !== 'undefined' ? window.location.hostname : undefined;
+    const attempts = buildCanvasImageAttemptUrls(
+      matchedUrls,
+      getCanvasProxyImageUrl,
+      currentHost
+    );
+
+    if (attempts.length === 0) {
+      setLoadedCanvasImage(null);
+      setCanvasImageStatus('none');
+      return;
+    }
+
+    const cacheKey = `${selectedItem.id}::${attempts[0].src}`;
+    if (loadedImageCacheRef.current.has(cacheKey)) {
+      const cached = loadedImageCacheRef.current.get(cacheKey) || null;
+      setLoadedCanvasImage(cached);
+      setCanvasImageStatus(cached ? 'loaded' : 'none');
+      return;
+    }
+
+    let active = true;
+    setLoadedCanvasImage(null);
+    setCanvasImageStatus('loading');
+
+    (async () => {
+      let winner: HTMLImageElement | null = null;
+      for (const attempt of attempts.slice(0, 6)) {
+        if (!active) return;
+        const loaded = await loadCanvasSafeImageElement(
+          attempt.src,
+          attempt.crossOrigin
+        );
+        if (loaded) {
+          winner = loaded;
+          break;
+        }
+      }
+      if (!active) return;
+      loadedImageCacheRef.current.set(cacheKey, winner);
+      setLoadedCanvasImage(winner);
+      setCanvasImageStatus(winner ? 'loaded' : 'none');
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [selectedItem, manifestTick]);
+
+  // Draw canvas whenever item, product image, or size changes, ensuring Google Fonts are settled
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     let active = true;
 
-    renderTillSlipPostCanvas(canvas, selectedItem, format);
+    renderTillSlipPostCanvas(canvas, selectedItem, format, loadedCanvasImage);
 
     if (typeof document !== 'undefined' && document.fonts?.ready) {
       void document.fonts.ready.then(() => {
         if (!active || !canvasRef.current) return;
-        renderTillSlipPostCanvas(canvasRef.current, selectedItem, format);
+        renderTillSlipPostCanvas(
+          canvasRef.current,
+          selectedItem,
+          format,
+          loadedCanvasImage
+        );
       });
     }
 
     return () => {
       active = false;
     };
-  }, [selectedItem, format]);
+  }, [selectedItem, format, loadedCanvasImage]);
 
   const handleSelectCheapestOfWeek = useCallback(() => {
     if (!cheapestOfWeek) return;
@@ -324,7 +492,7 @@ export function ContentStudioPage({
   const handleDownloadPng = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas || !selectedItem) return;
-    renderTillSlipPostCanvas(canvas, selectedItem, format);
+    renderTillSlipPostCanvas(canvas, selectedItem, format, loadedCanvasImage);
     const filename = makePostDownloadFilename(selectedItem.productName, format);
 
     const triggerLink = (href: string, revoke?: boolean) => {
@@ -351,7 +519,7 @@ export function ContentStudioPage({
     } else {
       triggerLink(canvas.toDataURL('image/png'));
     }
-  }, [selectedItem, format]);
+  }, [selectedItem, format, loadedCanvasImage]);
 
   const handleAdminGoogleSignIn = useCallback(async () => {
     if (signingIn) return;
@@ -817,21 +985,24 @@ export function ContentStudioPage({
                             : 'border-zinc-200 bg-[#FFFDF7] hover:border-[#111111]/50'
                         }`}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-sm font-bold leading-snug text-[#111111]">
-                            {item.productName}
-                          </span>
-                          <div className="flex shrink-0 items-center gap-1">
-                            {item.isAlcohol && (
-                              <span className="rounded border border-[#B91C1C]/40 bg-red-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#B91C1C]">
-                                18+
-                              </span>
-                            )}
-                            {item.sizeLabel && (
-                              <span className="rounded border border-[#111111]/25 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#111111]">
-                                {item.sizeLabel}
-                              </span>
-                            )}
+                        <div className="flex items-start gap-2.5">
+                          <ContentSpecialThumb item={item} manifestTick={manifestTick} />
+                          <div className="min-w-0 flex-1 flex items-start justify-between gap-2">
+                            <span className="text-sm font-bold leading-snug text-[#111111]">
+                              {item.productName}
+                            </span>
+                            <div className="flex shrink-0 items-center gap-1">
+                              {item.isAlcohol && (
+                                <span className="rounded border border-[#B91C1C]/40 bg-red-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#B91C1C]">
+                                  18+
+                                </span>
+                              )}
+                              {item.sizeLabel && (
+                                <span className="rounded border border-[#111111]/25 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#111111]">
+                                  {item.sizeLabel}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
 
@@ -923,6 +1094,7 @@ export function ContentStudioPage({
                   data-width={dims.width}
                   data-height={dims.height}
                   data-item-id={selectedItem?.id || ''}
+                  data-has-image={canvasImageStatus}
                   aria-label={
                     selectedItem
                       ? `Till-slip comparison post for ${selectedItem.productName}`

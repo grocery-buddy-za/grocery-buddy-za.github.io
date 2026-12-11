@@ -84,6 +84,12 @@ export interface ContentStorePriceRow {
   promoNote?: string;
 }
 
+export interface ContentImageCandidate {
+  store: ShopKey;
+  rawName: string;
+  explicitImages: string[];
+}
+
 export interface ContentSpecialItem {
   id: string;
   productName: string;
@@ -100,6 +106,7 @@ export interface ContentSpecialItem {
   isAlcohol: boolean;
   isWeekendSpecial: boolean;
   validUntilLabel: string;
+  imageCandidates: ContentImageCandidate[];
 }
 
 export type ThreeStoreSpecialItem = ContentSpecialItem;
@@ -413,6 +420,7 @@ export function buildContentSpecialsFromOffers(
       hasAlcoholSignal: boolean;
       hasPromoSignal: boolean;
       byStore: Partial<Record<ShopKey, {offer: SpecialOfferInput; price: number}>>;
+      allOffers: Array<{offer: SpecialOfferInput; price: number}>;
     }
   >();
 
@@ -476,11 +484,13 @@ export function buildContentSpecialsFromOffers(
         hasAlcoholSignal: false,
         hasPromoSignal: false,
         byStore: {},
+        allOffers: [],
       };
       groups.set(key, group);
     }
 
     group.names.push(offer.name);
+    group.allOffers.push({offer, price});
     if (isAlcoholProduct(offer.name, category)) {
       group.hasAlcoholSignal = true;
       group.category = 'liquor';
@@ -559,6 +569,34 @@ export function buildContentSpecialsFromOffers(
       offerMap[s] = group.byStore[s]!.offer;
     }
 
+    const sortedCandidateOffers = [...group.allOffers].sort((a, b) => {
+      const aHasExplicit = Boolean(
+        a.offer.imageWeb || a.offer.imageUrl || a.offer.image
+      );
+      const bHasExplicit = Boolean(
+        b.offer.imageWeb || b.offer.imageUrl || b.offer.image
+      );
+      if (aHasExplicit !== bHasExplicit) return aHasExplicit ? -1 : 1;
+      return a.price - b.price;
+    });
+    const imageCandidates: ContentImageCandidate[] = [];
+    const seenCandidates = new Set<string>();
+    for (const entry of sortedCandidateOffers) {
+      const dedupeKey = `${entry.offer.store}:${entry.offer.name.toLowerCase().trim()}`;
+      if (seenCandidates.has(dedupeKey)) continue;
+      seenCandidates.add(dedupeKey);
+      const explicitImages = [
+        entry.offer.imageWeb,
+        entry.offer.imageUrl,
+        entry.offer.image,
+      ].filter((u): u is string => typeof u === 'string' && u.trim().length > 0);
+      imageCandidates.push({
+        store: entry.offer.store,
+        rawName: entry.offer.name,
+        explicitImages,
+      });
+    }
+
     results.push({
       id,
       productName,
@@ -579,6 +617,7 @@ export function buildContentSpecialsFromOffers(
         matchedStores,
         options?.shopMeta
       ),
+      imageCandidates,
     });
   }
 
@@ -641,6 +680,9 @@ function mapCatalogueToOffers(
     multiBuy: p.multiBuy,
     size: p.size,
     url: p.url,
+    image: p.image,
+    imageWeb: p.image_web,
+    imageUrl: p.image_url,
     validFrom: meta?.shops[p.store]?.validFrom,
     validTo: meta?.shops[p.store]?.validUntil,
   }));
@@ -968,10 +1010,157 @@ function drawDashedDivider(
   ctx.restore();
 }
 
+export interface ContainDrawRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export function computeContainDrawRect(
+  imgWidth: number,
+  imgHeight: number,
+  boxX: number,
+  boxY: number,
+  boxW: number,
+  boxH: number,
+  padding = 0
+): ContainDrawRect {
+  if (imgWidth <= 0 || imgHeight <= 0 || boxW <= 0 || boxH <= 0) {
+    return {x: boxX, y: boxY, width: Math.max(0, boxW), height: Math.max(0, boxH)};
+  }
+  const availW = Math.max(1, boxW - padding * 2);
+  const availH = Math.max(1, boxH - padding * 2);
+  const scale = Math.min(availW / imgWidth, availH / imgHeight);
+  const drawW = imgWidth * scale;
+  const drawH = imgHeight * scale;
+  return {
+    x: boxX + (boxW - drawW) / 2,
+    y: boxY + (boxH - drawH) / 2,
+    width: drawW,
+    height: drawH,
+  };
+}
+
+export interface CanvasImageAttempt {
+  src: string;
+  crossOrigin?: 'anonymous';
+}
+
+const CANVAS_CORS_DIRECT_HOSTS = new Set([
+  'shampollionn.github.io',
+  'grocery-buddy-za.github.io',
+  'www.grocerybuddyza.co.za',
+  'grocerybuddyza.co.za',
+  'images.openfoodfacts.org',
+  'images.openbeautyfacts.org',
+]);
+
+export function buildCanvasImageAttemptUrls(
+  urls: string[],
+  makeProxyUrl?: (url: string) => string | null,
+  currentOriginHost?: string
+): CanvasImageAttempt[] {
+  const attempts: CanvasImageAttempt[] = [];
+  const seen = new Set<string>();
+
+  const push = (src: string | null | undefined, crossOrigin?: 'anonymous') => {
+    if (!src) return;
+    const trimmed = src.trim();
+    if (!trimmed || seen.has(trimmed)) return;
+    seen.add(trimmed);
+    attempts.push(crossOrigin ? {src: trimmed, crossOrigin} : {src: trimmed});
+  };
+
+  for (const raw of urls) {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) continue;
+    if (trimmed.startsWith('/') || /^data:image\//i.test(trimmed)) {
+      push(trimmed);
+      continue;
+    }
+    if (!/^https?:\/\//i.test(trimmed)) continue;
+
+    let hostname = '';
+    try {
+      hostname = new URL(trimmed).hostname.toLowerCase();
+    } catch {
+      continue;
+    }
+
+    const isDirectCorsSafe =
+      CANVAS_CORS_DIRECT_HOSTS.has(hostname) ||
+      (Boolean(currentOriginHost) && hostname === currentOriginHost?.toLowerCase());
+
+    if (isDirectCorsSafe) {
+      push(trimmed, 'anonymous');
+      if (makeProxyUrl) {
+        push(makeProxyUrl(trimmed), 'anonymous');
+      }
+    } else if (makeProxyUrl) {
+      // Proxy external retailer CDNs through same-origin /api/image-proxy so
+      // drawing onto <canvas> never taints PNG export or logs CORS errors.
+      const proxied = makeProxyUrl(trimmed);
+      if (proxied) {
+        push(proxied, 'anonymous');
+      }
+    }
+  }
+
+  return attempts;
+}
+
+function drawFramedProductPhoto(
+  ctx: CanvasRenderingContext2D,
+  productImage: HTMLImageElement,
+  boxX: number,
+  boxY: number,
+  boxW: number,
+  boxH: number,
+  radius: number,
+  padding: number
+): void {
+  ctx.save();
+  ctx.shadowColor = 'rgba(17, 17, 17, 0.1)';
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 6;
+  ctx.fillStyle = '#FFFFFF';
+  drawRoundedRectPath(ctx, boxX, boxY, boxW, boxH, radius);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(17, 17, 17, 0.18)';
+  ctx.lineWidth = 2;
+  drawRoundedRectPath(ctx, boxX, boxY, boxW, boxH, radius);
+  ctx.stroke();
+  ctx.restore();
+
+  const rect = computeContainDrawRect(
+    productImage.naturalWidth,
+    productImage.naturalHeight,
+    boxX,
+    boxY,
+    boxW,
+    boxH,
+    padding
+  );
+
+  ctx.save();
+  drawRoundedRectPath(ctx, boxX + 2, boxY + 2, boxW - 4, boxH - 4, Math.max(4, radius - 2));
+  ctx.clip();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(productImage, rect.x, rect.y, rect.width, rect.height);
+  ctx.restore();
+}
+
 export function renderTillSlipPostCanvas(
   canvas: HTMLCanvasElement,
   item: ContentSpecialItem | null,
-  format: ContentCanvasFormat
+  format: ContentCanvasFormat,
+  productImage?: HTMLImageElement | null
 ): void {
   const {width, height} = CANVAS_DIMENSIONS[format];
   if (canvas.width !== width) canvas.width = width;
@@ -1164,70 +1353,253 @@ export function renderTillSlipPostCanvas(
     const div1Y = metaY + (isStory ? 44 : 34);
     drawDashedDivider(ctx, innerX, innerRight, div1Y, 'rgba(17, 17, 17, 0.25)', 3);
 
-    // Product Name + Size badge
-    const titleY = div1Y + (isStory ? 38 : 22);
-    const sizeFontSize = isStory ? 25 : 21;
-    let reservedSizeW = 0;
-    if (item.sizeLabel) {
-      ctx.save();
-      ctx.font = `700 ${sizeFontSize}px ${MONO_FONT}`;
-      reservedSizeW = Math.ceil(ctx.measureText(item.sizeLabel).width) + 34;
-      ctx.restore();
-    }
-
-    const titleFontSize = isStory ? 44 : 36;
-    const titleLineHeight = isStory ? 54 : 44;
-    ctx.save();
-    ctx.font = `800 ${titleFontSize}px ${DISPLAY_FONT}`;
-    const titleLines = wrapCanvasTextLines(
-      (txt) => ctx.measureText(txt).width,
-      item.productName,
-      innerW - (reservedSizeW > 0 ? reservedSizeW + 18 : 0),
-      isStory ? 3 : 2
+    // Product Name + Size badge + optional framed Product Photo
+    const hasProductImage = Boolean(
+      productImage &&
+        productImage.complete &&
+        productImage.naturalWidth > 0 &&
+        productImage.naturalHeight > 0
     );
 
-    ctx.fillStyle = INK;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    titleLines.forEach((line, idx) => {
-      ctx.fillText(line, innerX, titleY + idx * titleLineHeight);
-    });
-    ctx.restore();
+    let titleBlockBottom: number;
 
-    const pillH = isStory ? 50 : 42;
-    if (item.sizeLabel && reservedSizeW > 0) {
-      const pillW = reservedSizeW;
-      const pillX = innerRight - pillW;
-      const pillY = titleY + 2;
+    if (hasProductImage && productImage) {
+      if (isStory) {
+        // Story (1080x1920): large centered hero product showcase above centered title & size pill
+        const photoSize = 248;
+        const photoX = (width - photoSize) / 2;
+        const photoY = div1Y + 28;
+        drawFramedProductPhoto(
+          ctx,
+          productImage,
+          photoX,
+          photoY,
+          photoSize,
+          photoSize,
+          22,
+          16
+        );
+
+        const titleY = photoY + photoSize + 24;
+        const titleFontSize = 42;
+        const titleLineHeight = 50;
+        ctx.save();
+        ctx.font = `800 ${titleFontSize}px ${DISPLAY_FONT}`;
+        const titleLines = wrapCanvasTextLines(
+          (txt) => ctx.measureText(txt).width,
+          item.productName,
+          innerW - 24,
+          2
+        );
+        ctx.fillStyle = INK;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        titleLines.forEach((line, idx) => {
+          ctx.fillText(line, width / 2, titleY + idx * titleLineHeight);
+        });
+        ctx.restore();
+
+        const badgesY = titleY + titleLines.length * titleLineHeight + 14;
+        const pillH = 44;
+        const badges: Array<{text: string; bg: string; border: string; ink: string}> = [];
+        if (item.sizeLabel) {
+          badges.push({
+            text: item.sizeLabel,
+            bg: PAPER_BADGE,
+            border: 'rgba(17, 17, 17, 0.35)',
+            ink: INK,
+          });
+        }
+        if (item.isAlcohol) {
+          badges.push({
+            text: '18+ ONLY',
+            bg: '#FEF2F2',
+            border: 'rgba(185, 28, 28, 0.45)',
+            ink: CRIMSON,
+          });
+        }
+
+        if (badges.length > 0) {
+          ctx.save();
+          ctx.font = `700 22px ${MONO_FONT}`;
+          const badgeMetrics = badges.map((b) => ({
+            ...b,
+            w: Math.ceil(ctx.measureText(b.text).width) + 32,
+          }));
+          const gap = 12;
+          const totalBadgesW =
+            badgeMetrics.reduce((acc, b) => acc + b.w, 0) +
+            gap * (badgeMetrics.length - 1);
+          let bx = (width - totalBadgesW) / 2;
+          for (const b of badgeMetrics) {
+            ctx.fillStyle = b.bg;
+            ctx.strokeStyle = b.border;
+            ctx.lineWidth = 2.5;
+            drawRoundedRectPath(ctx, bx, badgesY, b.w, pillH, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = b.ink;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(b.text, bx + b.w / 2, badgesY + pillH / 2 + 1);
+            bx += b.w + gap;
+          }
+          ctx.restore();
+          titleBlockBottom = badgesY + pillH;
+        } else {
+          titleBlockBottom = titleY + titleLines.length * titleLineHeight;
+        }
+      } else {
+        // Square (1080x1080): crisp framed product photo on left + title & size pills on right
+        const photoSize = 136;
+        const photoX = innerX;
+        const photoY = div1Y + 20;
+        drawFramedProductPhoto(
+          ctx,
+          productImage,
+          photoX,
+          photoY,
+          photoSize,
+          photoSize,
+          16,
+          10
+        );
+
+        const textX = photoX + photoSize + 24;
+        const textMaxW = innerRight - textX;
+        const titleY = photoY + 2;
+        const titleFontSize = 34;
+        const titleLineHeight = 42;
+
+        ctx.save();
+        ctx.font = `800 ${titleFontSize}px ${DISPLAY_FONT}`;
+        const titleLines = wrapCanvasTextLines(
+          (txt) => ctx.measureText(txt).width,
+          item.productName,
+          textMaxW,
+          item.sizeLabel || item.isAlcohol ? 2 : 3
+        );
+        ctx.fillStyle = INK;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        titleLines.forEach((line, idx) => {
+          ctx.fillText(line, textX, titleY + idx * titleLineHeight);
+        });
+        ctx.restore();
+
+        const badgesY = titleY + titleLines.length * titleLineHeight + 10;
+        const pillH = 38;
+        const badges: Array<{text: string; bg: string; border: string; ink: string}> = [];
+        if (item.sizeLabel) {
+          badges.push({
+            text: item.sizeLabel,
+            bg: PAPER_BADGE,
+            border: 'rgba(17, 17, 17, 0.35)',
+            ink: INK,
+          });
+        }
+        if (item.isAlcohol) {
+          badges.push({
+            text: '18+',
+            bg: '#FEF2F2',
+            border: 'rgba(185, 28, 28, 0.45)',
+            ink: CRIMSON,
+          });
+        }
+
+        let rightColumnBottom = titleY + titleLines.length * titleLineHeight;
+        if (badges.length > 0) {
+          ctx.save();
+          ctx.font = `700 20px ${MONO_FONT}`;
+          let bx = textX;
+          for (const b of badges) {
+            const bw = Math.ceil(ctx.measureText(b.text).width) + 28;
+            ctx.fillStyle = b.bg;
+            ctx.strokeStyle = b.border;
+            ctx.lineWidth = 2;
+            drawRoundedRectPath(ctx, bx, badgesY, bw, pillH, 9);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = b.ink;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(b.text, bx + bw / 2, badgesY + pillH / 2 + 1);
+            bx += bw + 10;
+          }
+          ctx.restore();
+          rightColumnBottom = badgesY + pillH;
+        }
+
+        titleBlockBottom = Math.max(photoY + photoSize, rightColumnBottom);
+      }
+    } else {
+      const titleY = div1Y + (isStory ? 38 : 22);
+      const sizeFontSize = isStory ? 25 : 21;
+      let reservedSizeW = 0;
+      if (item.sizeLabel) {
+        ctx.save();
+        ctx.font = `700 ${sizeFontSize}px ${MONO_FONT}`;
+        reservedSizeW = Math.ceil(ctx.measureText(item.sizeLabel).width) + 34;
+        ctx.restore();
+      }
+
+      const titleFontSize = isStory ? 44 : 36;
+      const titleLineHeight = isStory ? 54 : 44;
       ctx.save();
-      ctx.fillStyle = PAPER_BADGE;
-      ctx.strokeStyle = 'rgba(17, 17, 17, 0.35)';
-      ctx.lineWidth = 2.5;
-      drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, 10);
-      ctx.fill();
-      ctx.stroke();
+      ctx.font = `800 ${titleFontSize}px ${DISPLAY_FONT}`;
+      const titleLines = wrapCanvasTextLines(
+        (txt) => ctx.measureText(txt).width,
+        item.productName,
+        innerW - (reservedSizeW > 0 ? reservedSizeW + 18 : 0),
+        isStory ? 3 : 2
+      );
 
       ctx.fillStyle = INK;
-      ctx.font = `700 ${sizeFontSize}px ${MONO_FONT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(item.sizeLabel, pillX + pillW / 2, pillY + pillH / 2 + 1);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      titleLines.forEach((line, idx) => {
+        ctx.fillText(line, innerX, titleY + idx * titleLineHeight);
+      });
       ctx.restore();
+
+      const pillH = isStory ? 50 : 42;
+      if (item.sizeLabel && reservedSizeW > 0) {
+        const pillW = reservedSizeW;
+        const pillX = innerRight - pillW;
+        const pillY = titleY + 2;
+        ctx.save();
+        ctx.fillStyle = PAPER_BADGE;
+        ctx.strokeStyle = 'rgba(17, 17, 17, 0.35)';
+        ctx.lineWidth = 2.5;
+        drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = INK;
+        ctx.font = `700 ${sizeFontSize}px ${MONO_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(item.sizeLabel, pillX + pillW / 2, pillY + pillH / 2 + 1);
+        ctx.restore();
+      }
+
+      titleBlockBottom =
+        titleY +
+        Math.max(
+          titleLines.length * titleLineHeight,
+          item.sizeLabel ? pillH + 6 : titleLineHeight
+        );
     }
 
-    const titleBlockBottom =
-      titleY +
-      Math.max(
-        titleLines.length * titleLineHeight,
-        item.sizeLabel ? pillH + 6 : titleLineHeight
-      );
-    const div2Y = titleBlockBottom + (isStory ? 26 : 16);
+    const div2Y = titleBlockBottom + (isStory ? 24 : 16);
     drawDashedDivider(ctx, innerX, innerRight, div2Y, 'rgba(17, 17, 17, 0.25)', 3);
 
     // Dynamic 1..4 store rows
     const rowCount = displayStores.length;
     const slipFooterAreaH = isStory ? 166 : 110;
-    const rowsStartY = div2Y + (isStory ? 40 : 22);
+    const rowsStartY = div2Y + (isStory ? 32 : 18);
     const rowsEndY = slipTop + slipH - toothH - slipFooterAreaH;
     const availableRowsH = Math.max(200, rowsEndY - rowsStartY);
     const rowGap = rowCount === 4 ? (isStory ? 18 : 12) : isStory ? 26 : 16;
