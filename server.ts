@@ -2972,16 +2972,21 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
       productName = '',
       sizeLabel = '',
       validUntilLabel = '',
+      category = '',
+      isAlcohol = false,
+      isBraai = false,
       stores = [],
     } = req.body || {};
 
     const cleanName = String(productName).trim().slice(0, 140);
     const cleanSize = String(sizeLabel || '').trim().slice(0, 40);
     const cleanValid = String(validUntilLabel || '').trim().slice(0, 60);
+    const alcoholPost = Boolean(isAlcohol) || String(category).toLowerCase() === 'liquor';
+    const braaiPost = Boolean(isBraai);
 
     const safeStores = Array.isArray(stores)
       ? stores
-          .slice(0, 3)
+          .slice(0, 7)
           .filter(
             (s): s is {storeLabel: string; price: number; isCheapest?: boolean} =>
               Boolean(
@@ -2994,10 +2999,10 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
           )
       : [];
 
-    if (!cleanName || safeStores.length !== 3) {
+    if (!cleanName || safeStores.length === 0) {
       return res.status(400).json({
         error:
-          'Provide a valid product name and all 3 store prices (Checkers, Pick n Pay, Shoprite).',
+          'Provide a valid product name and at least 1 store price.',
       });
     }
 
@@ -3005,16 +3010,30 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
       .map(
         (s) =>
           `- ${s.storeLabel.trim()}: R${Number(s.price).toFixed(2)}${
-            s.isCheapest ? ' (CHEAPEST)' : ''
+            s.isCheapest && safeStores.length > 1 ? ' (CHEAPEST)' : ''
           }`
       )
       .join('\n');
 
-    const prompt = `Write one hook and one caption for Facebook, one hook and one caption for Instagram, and one hook and one caption for TikTok for this real weekly special on Grocery Buddy ZA (www.grocerybuddyza.co.za).
+    const extraRules: string[] = [];
+    if (alcoholPost) {
+      extraRules.push(
+        'Include a brief responsible drinking note ("18+ Enjoy responsibly") naturally at the end of each caption.'
+      );
+    }
+    if (braaiPost) {
+      extraRules.push(
+        'Lean naturally into weekend braai vibes where appropriate.'
+      );
+    }
+
+    const prompt = `Write one hook and one caption for Facebook, one hook and one caption for Instagram, and one hook and one caption for TikTok for this real ${
+      safeStores.length === 1 ? 'weekend spotlight special' : 'special comparison'
+    } on Grocery Buddy ZA (www.grocerybuddyza.co.za).
 
 Product: ${cleanName}${cleanSize ? ` (${cleanSize})` : ''}
 Validity: ${cleanValid || "This week's specials"}
-Store prices:
+Store prices (${safeStores.length} ${safeStores.length === 1 ? 'store' : 'stores'}):
 ${priceLines}
 
 Strict rules:
@@ -3022,18 +3041,22 @@ Strict rules:
 2. Always use Rands (R), never dollars ($).
 3. Use ONLY the exact store names and prices shown above.
 4. NEVER invent savings amounts, percentages, "was" prices, or fake stats (do not say "save R20" or "25% off" — only quote the actual store prices shown).
-5. Core message: stop checking three catalogues, compare in seconds on www.grocerybuddyza.co.za.
+5. Core message: stop checking seven flyers separately, compare all 7 SA supermarkets in seconds on www.grocerybuddyza.co.za.
 6. One clear call to action per post.
 7. MAX 4 hashtags per platform (count combined hashtags across hook + caption; never exceed 4).
 8. Tailor each platform cleanly:
    - facebook: conversational everyday SA family/budget shopper tone
    - instagram: punchy, crisp scannable lines with price breakdown
-   - tiktok: 2-second spoken/text-on-screen opening hook + snappy short caption`;
+   - tiktok: 2-second spoken/text-on-screen opening hook + snappy short caption${
+     extraRules.length > 0 ? `\n9. ${extraRules.join(' ')}` : ''
+   }`;
 
     const cacheKey = makeAiCacheKey('content-captions', {
       cleanName,
       cleanSize,
       cleanValid,
+      alcoholPost,
+      braaiPost,
       priceLines,
     });
     const cached = AI_RESPONSE_CACHE.get(cacheKey);

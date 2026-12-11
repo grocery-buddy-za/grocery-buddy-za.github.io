@@ -14,19 +14,24 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {postApiJson} from '../lib/api';
 import {auth} from '../lib/firebase';
 import {
-  buildThreeStoreSpecialsFromCatalogue,
+  buildContentSpecialsFromCatalogue,
   CANVAS_DIMENSIONS,
+  CONTENT_ALL_STORES,
+  CONTENT_STORE_LABELS,
   type ContentCanvasFormat,
+  type ContentSpecialItem,
+  type ContentThemeFilter,
+  countStoresInContentItems,
   extractHashtags,
+  filterAndSortContentItems,
   formatPlatformCopyText,
   type GeneratedCaptionsResponse,
   makePostDownloadFilename,
   pickCheapestOfTheWeek,
   renderTillSlipPostCanvas,
   sanitizeGeneratedCaptions,
-  type ThreeStoreSpecialItem,
 } from '../lib/contentPost';
-import type {CatalogueMeta, IndexedProduct} from '../types/grocery';
+import type {CatalogueMeta, IndexedProduct, ShopKey} from '../types/grocery';
 import type {CatalogueLoadStatus} from './SignInScreen';
 
 interface ContentStudioPageProps {
@@ -44,6 +49,17 @@ const PLATFORMS: Array<{
   {key: 'facebook', label: 'Facebook', hint: '1080×1080 · Community & family'},
   {key: 'instagram', label: 'Instagram', hint: '1080×1080 · Feed & save'},
   {key: 'tiktok', label: 'TikTok', hint: '1080×1920 · Short video & Reels'},
+];
+
+const THEME_FILTERS: Array<{
+  key: ContentThemeFilter;
+  label: string;
+}> = [
+  {key: 'all', label: 'All Specials'},
+  {key: 'weekend', label: 'Weekend'},
+  {key: 'braai', label: 'Braai & Meat'},
+  {key: 'alcohol', label: 'Alcohol'},
+  {key: 'staples', label: 'Staples'},
 ];
 
 async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -81,16 +97,9 @@ export function ContentStudioPage({
   catalogueStatus,
   onRetryLoad,
 }: ContentStudioPageProps) {
-  const threeStoreItems = useMemo(
-    () => buildThreeStoreSpecialsFromCatalogue(catalogue, catalogueMeta),
-    [catalogue, catalogueMeta]
-  );
-
-  const cheapestOfWeek = useMemo(
-    () => pickCheapestOfTheWeek(threeStoreItems),
-    [threeStoreItems]
-  );
-
+  const [includeSingleStore, setIncludeSingleStore] = useState(false);
+  const [themeFilter, setThemeFilter] = useState<ContentThemeFilter>('all');
+  const [storeFilter, setStoreFilter] = useState<'all' | ShopKey>('all');
   const [selectedId, setSelectedId] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [format, setFormat] = useState<ContentCanvasFormat>('square');
@@ -103,34 +112,81 @@ export function ContentStudioPage({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Auto-select cheapest-of-the-week once catalogue loads
-  useEffect(() => {
-    if (threeStoreItems.length === 0) return;
-    if (!selectedId || !threeStoreItems.some((item) => item.id === selectedId)) {
-      setSelectedId((cheapestOfWeek || threeStoreItems[0]).id);
-    }
-  }, [threeStoreItems, cheapestOfWeek, selectedId]);
+  const allSpecials = useMemo(
+    () =>
+      buildContentSpecialsFromCatalogue(catalogue, catalogueMeta, {
+        minStores: includeSingleStore ? 1 : 2,
+        includeAlcohol: true,
+        includeOutdoorBraai: true,
+      }),
+    [catalogue, catalogueMeta, includeSingleStore]
+  );
 
-  const selectedItem: ThreeStoreSpecialItem | null = useMemo(() => {
-    if (threeStoreItems.length === 0) return null;
-    return (
-      threeStoreItems.find((item) => item.id === selectedId) ||
-      cheapestOfWeek ||
-      threeStoreItems[0]
-    );
-  }, [threeStoreItems, selectedId, cheapestOfWeek]);
+  const themeCounts = useMemo(() => {
+    return {
+      all: allSpecials.length,
+      weekend: filterAndSortContentItems(allSpecials, 'weekend').length,
+      braai: filterAndSortContentItems(allSpecials, 'braai').length,
+      alcohol: filterAndSortContentItems(allSpecials, 'alcohol').length,
+      staples: filterAndSortContentItems(allSpecials, 'staples').length,
+    };
+  }, [allSpecials]);
+
+  const themeFilteredItems = useMemo(
+    () => filterAndSortContentItems(allSpecials, themeFilter),
+    [allSpecials, themeFilter]
+  );
+
+  const storeCounts = useMemo(
+    () => countStoresInContentItems(themeFilteredItems),
+    [themeFilteredItems]
+  );
 
   const filteredItems = useMemo(() => {
+    const byStore =
+      storeFilter === 'all'
+        ? themeFilteredItems
+        : themeFilteredItems.filter((item) =>
+            item.stores.some((s) => s.store === storeFilter)
+          );
+
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return threeStoreItems;
+    if (!q) return byStore;
     const tokens = q.split(/\s+/).filter(Boolean);
-    return threeStoreItems.filter((item) => {
+    return byStore.filter((item) => {
       const hay = `${item.productName} ${item.sizeLabel} ${item.category} ${item.stores
-        .map((s) => s.storeLabel)
+        .map((s) => `${s.storeLabel} ${s.store}`)
         .join(' ')}`.toLowerCase();
       return tokens.every((tok) => hay.includes(tok));
     });
-  }, [threeStoreItems, searchQuery]);
+  }, [themeFilteredItems, storeFilter, searchQuery]);
+
+  const cheapestOfWeek = useMemo(
+    () => pickCheapestOfTheWeek(filteredItems.length > 0 ? filteredItems : allSpecials),
+    [filteredItems, allSpecials]
+  );
+
+  // Keep selected item synced with active filters / catalogue load
+  useEffect(() => {
+    const pool = filteredItems.length > 0 ? filteredItems : allSpecials;
+    if (pool.length === 0) return;
+    if (!selectedId || !pool.some((item) => item.id === selectedId)) {
+      const preferred =
+        pickCheapestOfTheWeek(pool) || pool[0];
+      setSelectedId(preferred.id);
+    }
+  }, [filteredItems, allSpecials, selectedId]);
+
+  const selectedItem: ContentSpecialItem | null = useMemo(() => {
+    if (allSpecials.length === 0) return null;
+    return (
+      filteredItems.find((item) => item.id === selectedId) ||
+      allSpecials.find((item) => item.id === selectedId) ||
+      cheapestOfWeek ||
+      filteredItems[0] ||
+      allSpecials[0]
+    );
+  }, [allSpecials, filteredItems, selectedId, cheapestOfWeek]);
 
   // Draw canvas whenever item or size changes, ensuring Google Fonts are settled when ready
   useEffect(() => {
@@ -215,6 +271,9 @@ export function ContentStudioPage({
           productName: selectedItem.productName,
           sizeLabel: selectedItem.sizeLabel,
           validUntilLabel: selectedItem.validUntilLabel,
+          category: selectedItem.category,
+          isAlcohol: selectedItem.isAlcohol,
+          isBraai: selectedItem.isBraai,
           stores: selectedItem.stores.map((s) => ({
             storeLabel: s.storeLabel,
             price: s.price,
@@ -278,7 +337,7 @@ export function ContentStudioPage({
                 </span>
               </div>
               <p className="font-mono text-[11px] font-semibold text-[#111111]/80">
-                {threeStoreItems.length} Checkers · Pick n Pay · Shoprite specials ready
+                {allSpecials.length.toLocaleString()} specials across 7 stores · Weekend, Braai &amp; Alcohol enabled
               </p>
             </div>
           </div>
@@ -294,17 +353,17 @@ export function ContentStudioPage({
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:py-6">
-        {catalogueStatus === 'loading' && threeStoreItems.length === 0 ? (
+        {catalogueStatus === 'loading' && allSpecials.length === 0 ? (
           <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[#111111]/25 bg-white p-8 text-center">
             <Loader2 className="h-7 w-7 animate-spin text-[#111111]" aria-hidden="true" />
             <p className="font-mono text-sm font-semibold text-[#111111]">
-              Loading weekly specials across Checkers, Pick n Pay &amp; Shoprite…
+              Loading weekly specials across all 7 supermarkets…
             </p>
           </div>
-        ) : threeStoreItems.length === 0 ? (
+        ) : allSpecials.length === 0 ? (
           <div className="flex min-h-[320px] flex-col items-center justify-center gap-4 rounded-2xl border-2 border-[#111111] bg-[#FFFDF7] p-8 text-center">
             <p className="text-base font-bold text-[#111111]">
-              No matching 3-store specials found right now.
+              No matching specials found right now.
             </p>
             <button
               type="button"
@@ -317,14 +376,14 @@ export function ContentStudioPage({
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-            {/* LEFT: WEEKLY SPECIAL PICKER */}
+            {/* LEFT: WEEKLY & WEEKEND SPECIAL PICKER */}
             <section
               aria-label="Pick weekly special"
               className="lg:col-span-4 rounded-2xl border-2 border-[#111111] bg-white p-4 shadow-[4px_4px_0px_#111111]"
             >
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-zinc-200">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-200">
                 <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#111111]">
-                  1. Pick Weekly Special
+                  1. Pick Special
                 </h2>
                 {cheapestOfWeek && (
                   <button
@@ -339,14 +398,15 @@ export function ContentStudioPage({
                     }`}
                   >
                     <Trophy className="h-3.5 w-3.5 text-[#B91C1C]" aria-hidden="true" />
-                    <span>Cheapest of the week</span>
+                    <span>Top pick</span>
                   </button>
                 )}
               </div>
 
+              {/* Search */}
               <div className="mt-3">
                 <label htmlFor="content-special-search" className="sr-only">
-                  Search weekly specials
+                  Search specials
                 </label>
                 <div className="relative">
                   <Search
@@ -355,38 +415,175 @@ export function ContentStudioPage({
                   />
                   <input
                     id="content-special-search"
+                    data-testid="content-special-search"
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search milk, maize, oil, beans…"
+                    placeholder="Search braai, beer, wine, wors, milk…"
                     className="w-full rounded-xl border border-zinc-300 bg-zinc-50 py-2.5 pl-9 pr-3 text-sm text-[#111111] placeholder:text-zinc-400 focus:border-[#111111] focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
 
+              {/* Theme Filter Bar */}
+              <div className="mt-3">
+                <div
+                  role="group"
+                  aria-label="Special theme filters"
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {THEME_FILTERS.map((t) => {
+                    const active = themeFilter === t.key;
+                    return (
+                      <button
+                        key={t.key}
+                        type="button"
+                        data-testid={`theme-filter-${t.key}`}
+                        aria-pressed={active}
+                        onClick={() => setThemeFilter(t.key)}
+                        className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                          active
+                            ? 'border-[#111111] bg-[#111111] text-[#FFD600]'
+                            : 'border-zinc-300 bg-[#FFFDF7] text-[#111111] hover:border-[#111111]'
+                        }`}
+                      >
+                        {t.label}{' '}
+                        <span className={active ? 'text-[#FFD600]/80' : 'text-zinc-500'}>
+                          ({themeCounts[t.key]})
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* All 7 Stores Filter Bar */}
+              <div className="mt-2.5">
+                <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-zinc-600">
+                  <span>Retailers</span>
+                  <button
+                    type="button"
+                    data-testid="toggle-single-store-btn"
+                    aria-pressed={includeSingleStore}
+                    onClick={() => setIncludeSingleStore((prev) => !prev)}
+                    className={`rounded border px-2 py-0.5 font-mono text-[10px] font-bold transition-colors cursor-pointer ${
+                      includeSingleStore
+                        ? 'border-[#111111] bg-[#FFD600] text-[#111111]'
+                        : 'border-zinc-300 bg-zinc-50 text-zinc-700 hover:border-[#111111]'
+                    }`}
+                  >
+                    {includeSingleStore ? '1+ store deals ON' : 'Include 1-shop deals'}
+                  </button>
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Filter by supermarket"
+                  className="flex flex-wrap gap-1.5"
+                >
+                  <button
+                    type="button"
+                    data-testid="store-filter-all"
+                    aria-pressed={storeFilter === 'all'}
+                    onClick={() => setStoreFilter('all')}
+                    className={`min-h-[32px] rounded-lg border px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                      storeFilter === 'all'
+                        ? 'border-[#111111] bg-[#FFD600] text-[#111111]'
+                        : 'border-zinc-300 bg-white text-zinc-700 hover:border-[#111111]'
+                    }`}
+                  >
+                    All Shops
+                  </button>
+                  {CONTENT_ALL_STORES.map((shop) => {
+                    const active = storeFilter === shop;
+                    const count = storeCounts[shop] || 0;
+                    return (
+                      <button
+                        key={shop}
+                        type="button"
+                        data-testid={`store-filter-${shop}`}
+                        aria-pressed={active}
+                        onClick={() => setStoreFilter(shop)}
+                        className={`min-h-[32px] rounded-lg border px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                          active
+                            ? 'border-[#111111] bg-[#FFD600] text-[#111111]'
+                            : 'border-zinc-300 bg-white text-zinc-700 hover:border-[#111111]'
+                        }`}
+                      >
+                        {CONTENT_STORE_LABELS[shop]}{' '}
+                        <span className="font-mono text-[10px] text-zinc-500">
+                          ({count})
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="mt-2.5 flex items-center justify-between text-[11px] font-mono text-zinc-500">
+                <span>{filteredItems.length} matching specials</span>
+                {(themeFilter !== 'all' || storeFilter !== 'all' || searchQuery) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setThemeFilter('all');
+                      setStoreFilter('all');
+                      setSearchQuery('');
+                    }}
+                    className="font-sans font-bold text-[#111111] underline cursor-pointer"
+                  >
+                    Reset filters
+                  </button>
+                )}
+              </div>
+
               <div
                 role="listbox"
-                aria-label="Comparable 3-store weekly specials"
-                className="mt-3 max-h-[260px] lg:max-h-[460px] space-y-2 overflow-y-auto pr-1"
+                aria-label="Specials ready for content creation"
+                className="mt-2 max-h-[280px] lg:max-h-[430px] space-y-2 overflow-y-auto pr-1"
               >
                 {filteredItems.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-zinc-500">
-                    No 3-store specials match &ldquo;{searchQuery}&rdquo;.
-                  </p>
+                  <div className="py-6 px-3 text-center space-y-3">
+                    <p className="text-xs text-zinc-600">
+                      No matching {includeSingleStore ? '' : 'multi-store '}specials found for the current filters.
+                    </p>
+                    {!includeSingleStore && (
+                      <button
+                        type="button"
+                        onClick={() => setIncludeSingleStore(true)}
+                        className="inline-flex min-h-[38px] items-center justify-center rounded-xl border-2 border-[#111111] bg-[#FFD600] px-3 text-xs font-extrabold text-[#111111] cursor-pointer"
+                      >
+                        Show single-store weekend deals
+                      </button>
+                    )}
+                  </div>
                 ) : (
-                  filteredItems.map((item) => {
+                  filteredItems.slice(0, 120).map((item) => {
                     const active = item.id === selectedItem?.id;
-                    const winnerLabel = item.hasSingleWinner
-                      ? item.cheapestStores[0]?.storeLabel
-                      : item.priceDiff === 0
-                        ? 'Same price'
-                        : 'Tied';
+                    const winnerLabel =
+                      item.stores.length === 1
+                        ? item.stores[0].storeLabel
+                        : item.hasSingleWinner
+                          ? item.cheapestStores[0]?.storeLabel
+                          : item.priceDiff === 0
+                            ? 'Same price'
+                            : 'Tied';
+
+                    const gridCols =
+                      item.stores.length === 1
+                        ? 'grid-cols-1'
+                        : item.stores.length === 2
+                          ? 'grid-cols-2'
+                          : item.stores.length >= 4
+                            ? 'grid-cols-2'
+                            : 'grid-cols-3';
 
                     return (
                       <button
                         key={item.id}
                         type="button"
                         role="option"
+                        data-testid="content-special-option"
                         aria-selected={active}
                         onClick={() => handleSelectItem(item.id)}
                         className={`w-full rounded-xl border-2 p-3 text-left transition-all cursor-pointer ${
@@ -399,14 +596,21 @@ export function ContentStudioPage({
                           <span className="text-sm font-bold leading-snug text-[#111111]">
                             {item.productName}
                           </span>
-                          {item.sizeLabel && (
-                            <span className="shrink-0 rounded border border-[#111111]/25 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#111111]">
-                              {item.sizeLabel}
-                            </span>
-                          )}
+                          <div className="flex shrink-0 items-center gap-1">
+                            {item.isAlcohol && (
+                              <span className="rounded border border-[#B91C1C]/40 bg-red-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#B91C1C]">
+                                18+
+                              </span>
+                            )}
+                            {item.sizeLabel && (
+                              <span className="rounded border border-[#111111]/25 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#111111]">
+                                {item.sizeLabel}
+                              </span>
+                            )}
+                          </div>
                         </div>
 
-                        <div className="mt-2 grid grid-cols-3 gap-1.5 font-mono text-[11px]">
+                        <div className={`mt-2 grid ${gridCols} gap-1.5 font-mono text-[11px]`}>
                           {item.stores.map((row) => (
                             <div
                               key={row.store}
@@ -417,7 +621,7 @@ export function ContentStudioPage({
                               }`}
                             >
                               <span className="text-[10px] font-semibold leading-tight">
-                                {row.store === 'pnp' ? 'Pick n Pay' : row.storeLabel}
+                                {row.storeLabel}
                               </span>
                               <span className="tabular-nums font-bold leading-tight text-[#111111]">
                                 {row.formattedPrice}
@@ -428,13 +632,14 @@ export function ContentStudioPage({
 
                         <div className="mt-1.5 flex items-center justify-between text-[11px] font-semibold text-zinc-600">
                           <span>
-                            Cheapest: <strong className="text-[#111111]">{winnerLabel}</strong>
+                            {item.stores.length === 1 ? 'Special at: ' : 'Cheapest: '}
+                            <strong className="text-[#111111]">{winnerLabel}</strong>
                           </span>
-                          {item.id === cheapestOfWeek?.id && (
-                            <span className="font-mono text-[10px] font-extrabold uppercase text-[#B91C1C]">
-                              Top pick
-                            </span>
-                          )}
+                          <span className="font-mono text-[10px] font-bold text-zinc-500">
+                            {item.stores.length === 1
+                              ? '1-shop spotlight'
+                              : `${item.stores.length} stores`}
+                          </span>
                         </div>
                       </button>
                     );

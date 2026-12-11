@@ -13,6 +13,7 @@ import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types
 
 export type ContentStoreKey = 'checkers' | 'pnp' | 'shoprite';
 export type ContentCanvasFormat = 'square' | 'story';
+export type ContentThemeFilter = 'all' | 'weekend' | 'braai' | 'alcohol' | 'staples';
 
 export const CONTENT_TARGET_STORES: readonly ContentStoreKey[] = [
   'checkers',
@@ -20,10 +21,34 @@ export const CONTENT_TARGET_STORES: readonly ContentStoreKey[] = [
   'shoprite',
 ];
 
-export const CONTENT_STORE_LABELS: Record<ContentStoreKey, string> = {
+export const CONTENT_ALL_STORES: readonly ShopKey[] = [
+  'checkers',
+  'pnp',
+  'shoprite',
+  'woolworths',
+  'makro',
+  'dischem',
+  'clicks',
+];
+
+export const CONTENT_STORE_LABELS: Record<ShopKey, string> = {
   checkers: 'Checkers',
   pnp: 'Pick n Pay',
   shoprite: 'Shoprite',
+  woolworths: 'Woolworths',
+  makro: 'Makro',
+  dischem: 'Dis-Chem',
+  clicks: 'Clicks',
+};
+
+export const CONTENT_SHORT_STORE_LABELS: Record<ShopKey, string> = {
+  checkers: 'CHECKERS',
+  pnp: 'PNP',
+  shoprite: 'SHOPRITE',
+  woolworths: 'WOOLIES',
+  makro: 'MAKRO',
+  dischem: 'DIS-CHEM',
+  clicks: 'CLICKS',
 };
 
 export const CONTENT_WEBSITE_URL = 'www.grocerybuddyza.co.za';
@@ -49,15 +74,17 @@ export const CANVAS_DIMENSIONS: Record<
 };
 
 export interface ContentStorePriceRow {
-  store: ContentStoreKey;
+  store: ShopKey;
   storeLabel: string;
   price: number;
   formattedPrice: string;
   isCheapest: boolean;
   isTie: boolean;
+  hasPromo?: boolean;
+  promoNote?: string;
 }
 
-export interface ThreeStoreSpecialItem {
+export interface ContentSpecialItem {
   id: string;
   productName: string;
   sizeLabel: string;
@@ -69,7 +96,22 @@ export interface ThreeStoreSpecialItem {
   priceDiff: number;
   hasSingleWinner: boolean;
   isStaple: boolean;
+  isBraai: boolean;
+  isAlcohol: boolean;
+  isWeekendSpecial: boolean;
   validUntilLabel: string;
+}
+
+export type ThreeStoreSpecialItem = ContentSpecialItem;
+
+export interface ContentSpecialsOptions {
+  todayIso?: string;
+  shopMeta?: Partial<Record<ShopKey, {validUntil?: string; validFrom?: string}>>;
+  stores?: readonly ShopKey[];
+  minStores?: number;
+  includeAlcohol?: boolean;
+  includeOutdoorBraai?: boolean;
+  allowUnsizedSingleStore?: boolean;
 }
 
 export interface PlatformCaption {
@@ -84,12 +126,10 @@ export interface GeneratedCaptionsResponse {
   generatedAt?: number;
 }
 
-const EXCLUDED_CATEGORIES = new Set<CategoryKey>([
+const HARD_EXCLUDED_CATEGORIES = new Set<CategoryKey>([
   'appliances',
   'devices',
-  'outdoor',
   'toys',
-  'liquor',
 ]);
 
 const NON_FOOD_TRAP_RE =
@@ -100,6 +140,26 @@ const MULTI_ITEM_COMBO_RE =
 
 const STAPLE_PRIORITY_RE =
   /\b(milk|bread|loaf|eggs?|maize\s*meal|maizemeal|samp|rice|sunflower(?:\s*seed)?\s*oil|cooking\s*oil|canola\s*oil|sugar|flour|butter|margarine|baked\s*beans|beans|chutney|mayonnaise|mayo|peri[- ]?peri|rusks|cheese|yoghurt|chicken|beef|mince|boerewors|pasta|spaghetti|oats|peanut\s*butter|coffee|tea|rooibos|toilet\s*(?:paper|rolls?)|washing\s*powder|soap|toothpaste)\b/i;
+
+const BRAAI_MEAT_RE =
+  /\b(boerewors|wors|braai|steak|rump|sirloin|rib[- ]?eye|t-?bone|porterhouse|chops?|ribs?|sosaties?|kebab|burger\s*patt(?:y|ies)|pork\s*belly|lamb|beef|brisket|chicken\s*(?:braaipack|braai\s*pack|thighs?|wings?|drumsticks?|flattie|sosatie))\b/i;
+
+const BRAAI_OUTDOOR_RE =
+  /\b(braai|charcoal|briquette|briquettes|firelight(?:er|ers)?|kindling|grid|tongs|skottel|potjie|lumpwood|namchar|weber|charka)\b/i;
+
+const BRAAI_PANTRY_RE =
+  /\b(braai|boerewors|chakalaka|charcoal|briquette|firelight(?:er|ers)?|braai\s*salt|braai\s*spice|braai\s*relish|marinade|basting|sparerib|spare\s*rib|garlic\s*(?:bread|roll)|roosterkoek|braai\s*pap|krummel\s*pap|steakhouse)\b/i;
+
+const NON_BRAAI_CONTEXT_RE =
+  /\b(toothbrush|toothpaste|facial|serum|scrub|mask|cleanser|shampoo|conditioner|soap|lotion|cream|deodorant|lipstick|mascara|vinegar|wine\s*gums?|jelly\s*sweets?|gummies|candy|chocolate|biscuit|pet\s*food|dog\s*food|cat\s*food|posh\s*pets|pets?|soup|lasagne|pasta\s*sauce|(?:liquid|beef|chicken)\s*stock)\b/i;
+
+const ALCOHOL_KEYWORD_RE =
+  /\b(beer|lager|pilsner|cider|wine|merlot|cabernet|shiraz|pinotage|chenin|sauvignon|chardonnay|ros[eé]|brandy|whisky|whiskey|bourbon|gin|vodka|rum|tequila|cognac|liqueur|shooters?|aperitif|vermouth|champagne|prosecco|cap\s*classique|mcc|savanna|hunters|castle|carling\s*black\s*label|heineken|amstel|windhoek|stella\s*artois|corona|budweiser|flying\s*fish|brutal\s*fruit|smirnoff|klipdrift|richelieu|viceroy|kwv|olof\s*bergh|jameson|johnnie\s*walker|jack\s*daniel|jagermeister|amarula|gordon'?s|tanqueray|inverkroggie|bains|three\s*ships|neders?burg|nederburg|robertson\s*winery|drop\s*kick|four\s*cousins|spier|kloovenburg|tassenberg|drostdy)\b/i;
+
+const NON_ALCOHOL_TRAP_RE =
+  /\b(wine\s*gums?|vinegar|alcohol[- ]?free|non[- ]?alcoholic|0\.?0\s*%|zero\s*alcohol|dealcoholi[sz]ed|stemmed\s*glass|wine\s*glass|goblet|opener|corkscrew|glaze|sauce|marinade|flavour(?:ed)?\s*(?:crisps|chips|sauce))\b/i;
+
+const PER_KG_RE = /\b(?:per|p\s*\/)\s*kg\b|\/\s*kg\b/i;
 
 const KEY_FILLER_WORDS = new Set([
   'in',
@@ -136,6 +196,17 @@ const KEY_FILLER_WORDS = new Set([
   'tubs',
   'pouch',
   'sachet',
+  'nrb',
+  'nrbs',
+  'non',
+  'returnable',
+  'carton',
+  'case',
+  'shrink',
+  'multipack',
+  'avg',
+  'kg',
+  'p',
 ]);
 
 function round2(val: number): number {
@@ -146,11 +217,96 @@ export function isContentAdminPath(pathname: string): boolean {
   return /^\/content\/?$/i.test(pathname.trim());
 }
 
+export function isAlcoholProduct(
+  name: string,
+  category?: CategoryKey
+): boolean {
+  if (category === 'liquor') return true;
+  if (NON_ALCOHOL_TRAP_RE.test(name)) return false;
+  if (
+    category === 'personal' ||
+    category === 'health' ||
+    category === 'baby' ||
+    category === 'pet' ||
+    category === 'household' ||
+    category === 'snacks' ||
+    category === 'appliances' ||
+    category === 'devices' ||
+    category === 'toys'
+  ) {
+    return false;
+  }
+  return ALCOHOL_KEYWORD_RE.test(name);
+}
+
+export function isBraaiProduct(
+  name: string,
+  category?: CategoryKey
+): boolean {
+  if (NON_BRAAI_CONTEXT_RE.test(name)) return false;
+  if (
+    category === 'personal' ||
+    category === 'health' ||
+    category === 'baby' ||
+    category === 'pet' ||
+    category === 'appliances' ||
+    category === 'devices' ||
+    category === 'toys' ||
+    category === 'liquor'
+  ) {
+    return false;
+  }
+  if (category === 'meat') return BRAAI_MEAT_RE.test(name);
+  if (category === 'outdoor') return BRAAI_OUTDOOR_RE.test(name);
+  return BRAAI_PANTRY_RE.test(name);
+}
+
+export function cleanContentProductName(name: string): string {
+  return cleanDisplayProductName(name)
+    .replace(/\b1\s*[x×]\s*/gi, ' ')
+    .replace(PER_KG_RE, ' ')
+    .replace(/\bpack\s+of\b/gi, ' ')
+    .replace(/\bnon[- ]?returnable\b|\bnrbs?\b/gi, ' ')
+    .replace(/\bavg\.?\b/gi, ' ')
+    .replace(/\(\s*[-–/]\s*[^)]*\)/g, ' ')
+    .replace(/\(\s*\)/g, ' ')
+    .replace(/\s*[-–/,]\s*$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+export function extractContentCanonicalSize(
+  name: string,
+  parsedSize?: SpecialOfferInput['size'],
+  allowUnsized = false
+): CanonicalSizeInfo | null {
+  const standard = extractCanonicalSize(name, parsedSize);
+  if (standard) return standard;
+
+  if (PER_KG_RE.test(name)) {
+    return {
+      key: 'mass:per-kg',
+      display: 'per kg',
+      kind: 'mass',
+    };
+  }
+
+  if (allowUnsized) {
+    return {
+      key: 'unit:each',
+      display: '',
+      kind: 'count',
+    };
+  }
+
+  return null;
+}
+
 export function buildContentComparisonKey(
   name: string,
   sizeInfo: CanonicalSizeInfo
 ): string {
-  const cleaned = cleanDisplayProductName(name)
+  const cleaned = cleanContentProductName(name)
     .toLowerCase()
     .replace(/[’'`]/g, '')
     .replace(/\byoghurt\b/g, 'yogurt')
@@ -161,6 +317,9 @@ export function buildContentComparisonKey(
     .replace(/\buht\b/g, 'long life')
     .replace(/\bmrs\s+h\s*s\s+balls?\b/g, 'mrs balls')
     .replace(/\bmrs\s+balls?\b/g, 'mrs balls')
+    .replace(/\brobertsons\b/g, 'robertson')
+    .replace(/\bbraai\s*pack\b/g, 'braaipack')
+    .replace(/\bpork\s+braai\s+chops\b/g, 'pork braai chops')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 
@@ -177,13 +336,15 @@ export function buildContentComparisonKey(
 }
 
 function formatValidUntilLabel(
-  offers: Partial<Record<ContentStoreKey, SpecialOfferInput>>,
+  offers: Partial<Record<ShopKey, SpecialOfferInput>>,
+  targetStores: readonly ShopKey[],
   shopMeta?: Partial<Record<ShopKey, {validUntil?: string}>>
 ): string {
   const dates: string[] = [];
-  for (const store of CONTENT_TARGET_STORES) {
+  for (const store of targetStores) {
     const offer = offers[store];
-    const d = offer?.validTo || shopMeta?.[store]?.validUntil || '';
+    if (!offer) continue;
+    const d = offer.validTo || shopMeta?.[store]?.validUntil || '';
     if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
       dates.push(d);
     }
@@ -196,26 +357,51 @@ function formatValidUntilLabel(
 
 function pickCleanestDisplayName(variants: string[]): string {
   const cleaned = variants
-    .map((v) => cleanDisplayProductName(v))
+    .map((v) => cleanContentProductName(v))
     .filter((v) => v.length > 0);
   if (cleaned.length === 0) return variants[0] || '';
   cleaned.sort((a, b) => {
-    const aDirty = /\b(jar|bottle|can|tin|pouch|pack)\b/i.test(a) ? 1 : 0;
-    const bDirty = /\b(jar|bottle|can|tin|pouch|pack)\b/i.test(b) ? 1 : 0;
+    const aDirty = /\b(jar|bottle|can|tin|pouch|pack|nrb)\b/i.test(a) ? 1 : 0;
+    const bDirty = /\b(jar|bottle|can|tin|pouch|pack|nrb)\b/i.test(b) ? 1 : 0;
     if (aDirty !== bDirty) return aDirty - bDirty;
     return a.length - b.length;
   });
   return cleaned[0];
 }
 
-export function buildThreeStoreSpecialsFromOffers(
-  offers: SpecialOfferInput[],
-  options?: {
-    todayIso?: string;
-    shopMeta?: Partial<Record<ShopKey, {validUntil?: string}>>;
+function buildPromoNote(offer: SpecialOfferInput, resolvedPrice: number): string | undefined {
+  if (offer.multiBuy && offer.multiBuy.qty > 1) {
+    return (
+      offer.multiBuy.note ||
+      `${offer.multiBuy.qty} for ${formatZar(offer.multiBuy.bundlePrice)}`
+    );
   }
-): ThreeStoreSpecialItem[] {
+  if (
+    offer.cardPrice !== undefined &&
+    Number.isFinite(offer.cardPrice) &&
+    offer.cardPrice > 0 &&
+    offer.cardPrice <= resolvedPrice + 0.001 &&
+    offer.cardPrice < offer.price
+  ) {
+    return `Promo ${formatZar(offer.cardPrice)}`;
+  }
+  return undefined;
+}
+
+export function buildContentSpecialsFromOffers(
+  offers: SpecialOfferInput[],
+  options?: ContentSpecialsOptions
+): ContentSpecialItem[] {
   const todayIso = options?.todayIso || getJhbDateIso();
+  const targetStores =
+    options?.stores && options.stores.length > 0
+      ? options.stores
+      : CONTENT_ALL_STORES;
+  const targetStoreSet = new Set<ShopKey>(targetStores);
+  const minStores = Math.max(1, Math.min(options?.minStores ?? 2, targetStores.length));
+  const includeAlcohol = options?.includeAlcohol ?? true;
+  const includeOutdoorBraai = options?.includeOutdoorBraai ?? true;
+  const allowUnsized = options?.allowUnsizedSingleStore ?? minStores === 1;
 
   const groups = new Map<
     string,
@@ -223,27 +409,31 @@ export function buildThreeStoreSpecialsFromOffers(
       names: string[];
       sizeLabel: string;
       category: CategoryKey;
-      byStore: Partial<
-        Record<ContentStoreKey, {offer: SpecialOfferInput; price: number}>
-      >;
+      hasBraaiSignal: boolean;
+      hasAlcoholSignal: boolean;
+      hasPromoSignal: boolean;
+      byStore: Partial<Record<ShopKey, {offer: SpecialOfferInput; price: number}>>;
     }
   >();
 
   for (const offer of offers) {
-    if (
-      !offer ||
-      (offer.store !== 'checkers' &&
-        offer.store !== 'pnp' &&
-        offer.store !== 'shoprite')
-    ) {
-      continue;
-    }
+    if (!offer || !targetStoreSet.has(offer.store)) continue;
     if (offer.inStock === false) continue;
 
     const category = offer.category || 'other';
-    if (EXCLUDED_CATEGORIES.has(category)) continue;
+    if (HARD_EXCLUDED_CATEGORIES.has(category)) continue;
+    if (!includeAlcohol && category === 'liquor') continue;
+    if (!includeOutdoorBraai && category === 'outdoor') continue;
     if (NON_FOOD_TRAP_RE.test(offer.name)) continue;
-    if (isAgeRestrictedOffer(offer.name, category, offer.isAgeRestricted)) {
+
+    if (
+      !includeAlcohol &&
+      isAgeRestrictedOffer(offer.name, category, offer.isAgeRestricted)
+    ) {
+      continue;
+    }
+
+    if (category === 'outdoor' && !isBraaiProduct(offer.name, category)) {
       continue;
     }
 
@@ -260,11 +450,21 @@ export function buildThreeStoreSpecialsFromOffers(
     const price = resolveSingleUnitOfferPrice(offer);
     if (price === null) continue;
 
-    const sizeInfo = extractCanonicalSize(offer.name, offer.size);
+    const sizeInfo = extractContentCanonicalSize(
+      offer.name,
+      offer.size,
+      allowUnsized
+    );
     if (!sizeInfo) continue;
 
-    const key = buildContentComparisonKey(offer.name, sizeInfo);
-    if (!key) continue;
+    const baseKey = buildContentComparisonKey(offer.name, sizeInfo);
+    if (!baseKey) continue;
+
+    // Never falsely merge two unrelated unsized items if allowUnsized matched 'unit:each'
+    const key =
+      sizeInfo.key === 'unit:each' && minStores === 1
+        ? `${baseKey}::${offer.store}`
+        : baseKey;
 
     let group = groups.get(key);
     if (!group) {
@@ -272,42 +472,57 @@ export function buildThreeStoreSpecialsFromOffers(
         names: [],
         sizeLabel: sizeInfo.display,
         category,
+        hasBraaiSignal: false,
+        hasAlcoholSignal: false,
+        hasPromoSignal: false,
         byStore: {},
       };
       groups.set(key, group);
     }
-    group.names.push(offer.name);
 
-    const store = offer.store as ContentStoreKey;
-    const prev = group.byStore[store];
+    group.names.push(offer.name);
+    if (isAlcoholProduct(offer.name, category)) {
+      group.hasAlcoholSignal = true;
+      group.category = 'liquor';
+    }
+    if (isBraaiProduct(offer.name, category)) {
+      group.hasBraaiSignal = true;
+    }
+    if (buildPromoNote(offer, price) !== undefined) {
+      group.hasPromoSignal = true;
+    }
+
+    const prev = group.byStore[offer.store];
     if (!prev || price < prev.price) {
-      group.byStore[store] = {offer, price};
+      group.byStore[offer.store] = {offer, price};
     }
   }
 
-  const results: ThreeStoreSpecialItem[] = [];
+  const results: ContentSpecialItem[] = [];
 
   for (const [id, group] of groups.entries()) {
-    const checkers = group.byStore.checkers;
-    const pnp = group.byStore.pnp;
-    const shoprite = group.byStore.shoprite;
-    if (!checkers || !pnp || !shoprite) continue;
+    const matchedStores = targetStores.filter((s) => Boolean(group.byStore[s]));
+    if (matchedStores.length < minStores) continue;
 
-    const prices = [checkers.price, pnp.price, shoprite.price];
+    const prices = matchedStores.map((s) => group.byStore[s]!.price);
     const lowestPrice = Math.min(...prices);
     const highestPrice = Math.max(...prices);
     const priceDiff = round2(highestPrice - lowestPrice);
     const spreadRatio = highestPrice > 0 ? priceDiff / highestPrice : 0;
 
-    if (spreadRatio > MAX_PLAUSIBLE_SAVING_RATIO) continue;
+    if (matchedStores.length >= 2 && spreadRatio > MAX_PLAUSIBLE_SAVING_RATIO) {
+      continue;
+    }
 
     const cheapestCount = prices.filter((p) => p === lowestPrice).length;
-    const hasSingleWinner = cheapestCount === 1;
-    const isTieForLowest = cheapestCount > 1;
+    const isSingleStore = matchedStores.length === 1;
+    const hasSingleWinner = !isSingleStore && cheapestCount === 1;
+    const isTieForLowest = !isSingleStore && cheapestCount > 1;
 
-    const stores: ContentStorePriceRow[] = CONTENT_TARGET_STORES.map((store) => {
+    const stores: ContentStorePriceRow[] = matchedStores.map((store) => {
       const entry = group.byStore[store]!;
       const isCheapest = entry.price === lowestPrice;
+      const promoNote = buildPromoNote(entry.offer, entry.price);
       return {
         store,
         storeLabel: CONTENT_STORE_LABELS[store],
@@ -315,11 +530,34 @@ export function buildThreeStoreSpecialsFromOffers(
         formattedPrice: formatZar(entry.price),
         isCheapest,
         isTie: isCheapest && isTieForLowest,
+        hasPromo: Boolean(promoNote),
+        promoNote,
       };
     });
 
+    // Order stores by cheapest first when more than 3 stores are present,
+    // while keeping standard order for classic 3-store outputs
+    if (matchedStores.length > 3) {
+      stores.sort((a, b) => a.price - b.price || a.storeLabel.localeCompare(b.storeLabel));
+    }
+
     const productName = pickCleanestDisplayName(group.names);
+    const isAlcohol = group.hasAlcoholSignal || isAlcoholProduct(productName, group.category);
+    const isBraai = group.hasBraaiSignal || isBraaiProduct(productName, group.category);
     const isStaple = STAPLE_PRIORITY_RE.test(productName);
+    const isWeekendSpecial =
+      isBraai ||
+      isAlcohol ||
+      group.category === 'meat' ||
+      group.category === 'drinks' ||
+      group.category === 'snacks' ||
+      group.category === 'deli' ||
+      group.hasPromoSignal;
+
+    const offerMap: Partial<Record<ShopKey, SpecialOfferInput>> = {};
+    for (const s of matchedStores) {
+      offerMap[s] = group.byStore[s]!.offer;
+    }
 
     results.push({
       id,
@@ -333,18 +571,21 @@ export function buildThreeStoreSpecialsFromOffers(
       priceDiff,
       hasSingleWinner,
       isStaple,
+      isBraai,
+      isAlcohol,
+      isWeekendSpecial,
       validUntilLabel: formatValidUntilLabel(
-        {
-          checkers: checkers.offer,
-          pnp: pnp.offer,
-          shoprite: shoprite.offer,
-        },
+        offerMap,
+        matchedStores,
         options?.shopMeta
       ),
     });
   }
 
   results.sort((a, b) => {
+    const aMulti = a.stores.length >= 2 ? 1 : 0;
+    const bMulti = b.stores.length >= 2 ? 1 : 0;
+    if (aMulti !== bMulti) return bMulti - aMulti;
     if (a.hasSingleWinner !== b.hasSingleWinner) {
       return a.hasSingleWinner ? -1 : 1;
     }
@@ -353,6 +594,9 @@ export function buildThreeStoreSpecialsFromOffers(
     }
     if (b.priceDiff !== a.priceDiff) {
       return b.priceDiff - a.priceDiff;
+    }
+    if (b.stores.length !== a.stores.length) {
+      return b.stores.length - a.stores.length;
     }
     if (a.lowestPrice !== b.lowestPrice) {
       return a.lowestPrice - b.lowestPrice;
@@ -363,12 +607,29 @@ export function buildThreeStoreSpecialsFromOffers(
   return results;
 }
 
-export function buildThreeStoreSpecialsFromCatalogue(
-  catalogue: IndexedProduct[],
-  meta: CatalogueMeta | null,
-  todayIso?: string
+export function buildThreeStoreSpecialsFromOffers(
+  offers: SpecialOfferInput[],
+  options?: {
+    todayIso?: string;
+    shopMeta?: Partial<Record<ShopKey, {validUntil?: string}>>;
+  }
 ): ThreeStoreSpecialItem[] {
-  const offers: SpecialOfferInput[] = catalogue.map((p) => ({
+  return buildContentSpecialsFromOffers(offers, {
+    todayIso: options?.todayIso,
+    shopMeta: options?.shopMeta,
+    stores: CONTENT_TARGET_STORES,
+    minStores: 3,
+    includeAlcohol: false,
+    includeOutdoorBraai: false,
+    allowUnsizedSingleStore: false,
+  });
+}
+
+function mapCatalogueToOffers(
+  catalogue: IndexedProduct[],
+  meta: CatalogueMeta | null
+): SpecialOfferInput[] {
+  return catalogue.map((p) => ({
     id: p.id,
     name: p.name,
     price: p.price,
@@ -383,18 +644,95 @@ export function buildThreeStoreSpecialsFromCatalogue(
     validFrom: meta?.shops[p.store]?.validFrom,
     validTo: meta?.shops[p.store]?.validUntil,
   }));
+}
 
-  return buildThreeStoreSpecialsFromOffers(offers, {
+export function buildContentSpecialsFromCatalogue(
+  catalogue: IndexedProduct[],
+  meta: CatalogueMeta | null,
+  options?: ContentSpecialsOptions
+): ContentSpecialItem[] {
+  return buildContentSpecialsFromOffers(mapCatalogueToOffers(catalogue, meta), {
+    ...options,
+    shopMeta: options?.shopMeta || meta?.shops,
+  });
+}
+
+export function buildThreeStoreSpecialsFromCatalogue(
+  catalogue: IndexedProduct[],
+  meta: CatalogueMeta | null,
+  todayIso?: string
+): ThreeStoreSpecialItem[] {
+  return buildThreeStoreSpecialsFromOffers(mapCatalogueToOffers(catalogue, meta), {
     todayIso,
     shopMeta: meta?.shops,
   });
 }
 
+export function matchesContentTheme(
+  item: ContentSpecialItem,
+  theme: ContentThemeFilter
+): boolean {
+  switch (theme) {
+    case 'all':
+      return true;
+    case 'weekend':
+      return item.isWeekendSpecial;
+    case 'braai':
+      return item.isBraai;
+    case 'alcohol':
+      return item.isAlcohol;
+    case 'staples':
+      return item.isStaple;
+    default:
+      return true;
+  }
+}
+
+export function filterAndSortContentItems(
+  items: ContentSpecialItem[],
+  theme: ContentThemeFilter
+): ContentSpecialItem[] {
+  const filtered = items.filter((item) => matchesContentTheme(item, theme));
+  if (theme === 'weekend') {
+    return [...filtered].sort((a, b) => {
+      const aScore = (a.isBraai ? 4 : 0) + (a.isAlcohol ? 4 : 0) + (a.hasSingleWinner ? 2 : 0) + (a.stores.some((s) => s.hasPromo) ? 1 : 0);
+      const bScore = (b.isBraai ? 4 : 0) + (b.isAlcohol ? 4 : 0) + (b.hasSingleWinner ? 2 : 0) + (b.stores.some((s) => s.hasPromo) ? 1 : 0);
+      if (bScore !== aScore) return bScore - aScore;
+      if (b.priceDiff !== a.priceDiff) return b.priceDiff - a.priceDiff;
+      return a.lowestPrice - b.lowestPrice;
+    });
+  }
+  return filtered;
+}
+
+export function countStoresInContentItems(
+  items: ContentSpecialItem[]
+): Record<ShopKey, number> {
+  const counts: Record<ShopKey, number> = {
+    checkers: 0,
+    pnp: 0,
+    shoprite: 0,
+    woolworths: 0,
+    makro: 0,
+    dischem: 0,
+    clicks: 0,
+  };
+  for (const item of items) {
+    for (const s of item.stores) {
+      counts[s.store] = (counts[s.store] || 0) + 1;
+    }
+  }
+  return counts;
+}
+
 export function pickCheapestOfTheWeek(
-  items: ThreeStoreSpecialItem[]
-): ThreeStoreSpecialItem | null {
+  items: ContentSpecialItem[]
+): ContentSpecialItem | null {
   if (!items || items.length === 0) return null;
   const sorted = [...items].sort((a, b) => {
+    const aMulti = a.stores.length >= 2 ? 1 : 0;
+    const bMulti = b.stores.length >= 2 ? 1 : 0;
+    if (aMulti !== bMulti) return bMulti - aMulti;
     if (a.hasSingleWinner !== b.hasSingleWinner) {
       return a.hasSingleWinner ? -1 : 1;
     }
@@ -410,6 +748,42 @@ export function pickCheapestOfTheWeek(
     return a.productName.localeCompare(b.productName);
   });
   return sorted[0] || null;
+}
+
+export function selectDisplayStoresForSlip(
+  stores: ContentStorePriceRow[],
+  maxRows = 4
+): ContentStorePriceRow[] {
+  if (stores.length <= maxRows) return stores;
+  const sortedByPrice = [...stores].sort((a, b) => a.price - b.price);
+  const picked: ContentStorePriceRow[] = [];
+  const used = new Set<ShopKey>();
+
+  // Always include cheapest first
+  picked.push(sortedByPrice[0]);
+  used.add(sortedByPrice[0].store);
+
+  // Also include highest priced to highlight full spread
+  const priciest = sortedByPrice[sortedByPrice.length - 1];
+  if (!used.has(priciest.store) && picked.length < maxRows) {
+    used.add(priciest.store);
+  }
+
+  for (const row of sortedByPrice) {
+    if (picked.length >= maxRows - (used.has(priciest.store) && !picked.includes(priciest) ? 1 : 0)) {
+      break;
+    }
+    if (!used.has(row.store)) {
+      picked.push(row);
+      used.add(row.store);
+    }
+  }
+
+  if (!picked.includes(priciest) && picked.length < maxRows) {
+    picked.push(priciest);
+  }
+
+  return picked.sort((a, b) => a.price - b.price);
 }
 
 export function extractHashtags(text: string): string[] {
@@ -596,7 +970,7 @@ function drawDashedDivider(
 
 export function renderTillSlipPostCanvas(
   canvas: HTMLCanvasElement,
-  item: ThreeStoreSpecialItem | null,
+  item: ContentSpecialItem | null,
   format: ContentCanvasFormat
 ): void {
   const {width, height} = CANVAS_DIMENSIONS[format];
@@ -675,8 +1049,13 @@ export function renderTillSlipPostCanvas(
   ctx.fillStyle = INK;
   ctx.textAlign = 'left';
   ctx.font = `700 ${isStory ? 24 : 20}px ${MONO_FONT}`;
+  const headerSub = item?.isAlcohol
+    ? 'GROCERY BUDDY ZA · 18+ TILL CHECK'
+    : item?.isBraai
+      ? 'GROCERY BUDDY ZA · WEEKEND BRAAI CHECK'
+      : 'GROCERY BUDDY ZA · WEEKLY TILL CHECK';
   ctx.fillText(
-    'GROCERY BUDDY ZA · WEEKLY TILL CHECK',
+    headerSub,
     contentPadX + badgeSize + 18,
     headerTop + badgeSize / 2 + 1
   );
@@ -689,10 +1068,16 @@ export function renderTillSlipPostCanvas(
   ctx.font = `800 ${isStory ? 62 : 48}px ${DISPLAY_FONT}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  const headlineLine =
-    item && item.priceDiff === 0
-      ? 'SAME TILL PRICE CHECK'
-      : "WHO'S CHEAPEST THIS WEEK?";
+  let headlineLine = "WHO'S CHEAPEST THIS WEEK?";
+  if (item && item.stores.length === 1) {
+    headlineLine = item.isBraai
+      ? 'WEEKEND BRAAI SPECIAL'
+      : 'WEEKEND SPECIAL SPOTLIGHT';
+  } else if (item && item.priceDiff === 0) {
+    headlineLine = 'SAME TILL PRICE CHECK';
+  } else if (item && item.isBraai) {
+    headlineLine = 'WEEKEND BRAAI TILL CHECK';
+  }
   ctx.fillText(headlineLine, contentPadX, headlineY);
   ctx.restore();
 
@@ -742,35 +1127,56 @@ export function renderTillSlipPostCanvas(
     );
     ctx.restore();
   } else {
+    const displayStores = selectDisplayStoresForSlip(item.stores, 4);
+    const storeHeaderText =
+      item.stores.length > 4
+        ? `${displayStores
+            .slice(0, 3)
+            .map((s) => CONTENT_SHORT_STORE_LABELS[s.store])
+            .join(' · ')} +${item.stores.length - 3}`
+        : displayStores
+            .map((s) => CONTENT_SHORT_STORE_LABELS[s.store])
+            .join(' · ');
+
     // Slip header strip
     const metaY = slipTop + toothH + (isStory ? 44 : 30);
     ctx.save();
     ctx.fillStyle = MUTED_INK;
-    ctx.font = `700 ${isStory ? 22 : 19}px ${MONO_FONT}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText('CHECKERS · PNP · SHOPRITE', innerX, metaY);
-
+    ctx.font = `700 ${isStory ? 21 : 18}px ${MONO_FONT}`;
     ctx.textAlign = 'right';
-    ctx.fillText(item.validUntilLabel.toUpperCase(), innerRight, metaY);
+    ctx.textBaseline = 'top';
+    const validText = item.validUntilLabel.toUpperCase();
+    const validW = ctx.measureText(validText).width;
+    ctx.fillText(validText, innerRight, metaY);
+
+    ctx.textAlign = 'left';
+    const maxStoreHeaderW = innerW - validW - 24;
+    let fittedStoreHeader = storeHeaderText;
+    while (
+      fittedStoreHeader.length > 6 &&
+      ctx.measureText(fittedStoreHeader).width > maxStoreHeaderW
+    ) {
+      fittedStoreHeader = fittedStoreHeader.slice(0, -2).trimEnd() + '…';
+    }
+    ctx.fillText(fittedStoreHeader, innerX, metaY);
     ctx.restore();
 
     const div1Y = metaY + (isStory ? 44 : 34);
     drawDashedDivider(ctx, innerX, innerRight, div1Y, 'rgba(17, 17, 17, 0.25)', 3);
 
     // Product Name + Size badge
-    const titleY = div1Y + (isStory ? 40 : 24);
-    const sizeFontSize = isStory ? 26 : 22;
+    const titleY = div1Y + (isStory ? 38 : 22);
+    const sizeFontSize = isStory ? 25 : 21;
     let reservedSizeW = 0;
     if (item.sizeLabel) {
       ctx.save();
       ctx.font = `700 ${sizeFontSize}px ${MONO_FONT}`;
-      reservedSizeW = Math.ceil(ctx.measureText(item.sizeLabel).width) + 38;
+      reservedSizeW = Math.ceil(ctx.measureText(item.sizeLabel).width) + 34;
       ctx.restore();
     }
 
-    const titleFontSize = isStory ? 46 : 38;
-    const titleLineHeight = isStory ? 56 : 46;
+    const titleFontSize = isStory ? 44 : 36;
+    const titleLineHeight = isStory ? 54 : 44;
     ctx.save();
     ctx.font = `800 ${titleFontSize}px ${DISPLAY_FONT}`;
     const titleLines = wrapCanvasTextLines(
@@ -788,7 +1194,7 @@ export function renderTillSlipPostCanvas(
     });
     ctx.restore();
 
-    const pillH = isStory ? 52 : 44;
+    const pillH = isStory ? 50 : 42;
     if (item.sizeLabel && reservedSizeW > 0) {
       const pillW = reservedSizeW;
       const pillX = innerRight - pillW;
@@ -815,22 +1221,27 @@ export function renderTillSlipPostCanvas(
         titleLines.length * titleLineHeight,
         item.sizeLabel ? pillH + 6 : titleLineHeight
       );
-    const div2Y = titleBlockBottom + (isStory ? 28 : 16);
+    const div2Y = titleBlockBottom + (isStory ? 26 : 16);
     drawDashedDivider(ctx, innerX, innerRight, div2Y, 'rgba(17, 17, 17, 0.25)', 3);
 
-    // Three store rows: Checkers, Pick n Pay, Shoprite
-    const slipFooterAreaH = isStory ? 168 : 112;
-    const rowsStartY = div2Y + (isStory ? 44 : 24);
+    // Dynamic 1..4 store rows
+    const rowCount = displayStores.length;
+    const slipFooterAreaH = isStory ? 166 : 110;
+    const rowsStartY = div2Y + (isStory ? 40 : 22);
     const rowsEndY = slipTop + slipH - toothH - slipFooterAreaH;
-    const availableRowsH = Math.max(240, rowsEndY - rowsStartY);
-    const rowGap = isStory ? 26 : 16;
-    const rowH = Math.floor((availableRowsH - rowGap * 2) / 3);
+    const availableRowsH = Math.max(200, rowsEndY - rowsStartY);
+    const rowGap = rowCount === 4 ? (isStory ? 18 : 12) : isStory ? 26 : 16;
+    const maxSingleRowH = isStory ? 200 : 140;
+    const rawRowH = Math.floor((availableRowsH - rowGap * (rowCount - 1)) / rowCount);
+    const rowH = Math.min(maxSingleRowH, rawRowH);
+    const totalRowsBlockH = rowH * rowCount + rowGap * (rowCount - 1);
+    const verticalOffset =
+      rowCount < 3 ? Math.max(0, Math.floor((availableRowsH - totalRowsBlockH) / 2)) : 0;
 
-    item.stores.forEach((row, idx) => {
-      const ry = rowsStartY + idx * (rowH + rowGap);
+    displayStores.forEach((row, idx) => {
+      const ry = rowsStartY + verticalOffset + idx * (rowH + rowGap);
 
       if (row.isCheapest) {
-        // Highlight cheapest store row in signature Flyer Yellow + crisp ink border
         ctx.save();
         ctx.fillStyle = YELLOW;
         ctx.strokeStyle = INK;
@@ -851,8 +1262,15 @@ export function renderTillSlipPostCanvas(
       }
 
       const rowCenterY = ry + rowH / 2;
-      const storeFontSize = isStory ? 36 : 30;
-      const priceFontSize = isStory ? 44 : 36;
+      const compact = rowCount >= 4;
+      const storeFontSize = isStory ? (compact ? 31 : 35) : compact ? 25 : 29;
+      const priceFontSize = isStory ? (compact ? 38 : 42) : compact ? 31 : 35;
+
+      // Measure price first so stamp never overlaps price
+      ctx.save();
+      ctx.font = `${row.isCheapest ? 900 : 700} ${priceFontSize}px ${MONO_FONT}`;
+      const priceW = ctx.measureText(row.formattedPrice).width;
+      ctx.restore();
 
       // Store label
       ctx.save();
@@ -860,34 +1278,36 @@ export function renderTillSlipPostCanvas(
       ctx.font = `${row.isCheapest ? 800 : 700} ${storeFontSize}px ${MONO_FONT}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(row.storeLabel, innerX + 26, rowCenterY + 1);
+      ctx.fillText(row.storeLabel, innerX + 24, rowCenterY + 1);
       const storeLabelW = ctx.measureText(row.storeLabel).width;
       ctx.restore();
 
-      // Cheapest / Tie stamp next to store name
+      // Cheapest / Tie / Special stamp next to store name if there is horizontal room
       if (row.isCheapest) {
-        const badgeText = row.isTie ? 'SAME PRICE' : 'CHEAPEST';
-        const stampX = innerX + 26 + storeLabelW + 20;
+        const badgeText =
+          rowCount === 1 ? 'SPECIAL' : row.isTie ? 'SAME PRICE' : 'CHEAPEST';
+        const stampX = innerX + 24 + storeLabelW + 16;
         ctx.save();
-        ctx.font = `900 ${isStory ? 20 : 17}px ${MONO_FONT}`;
+        ctx.font = `900 ${isStory ? (compact ? 18 : 20) : compact ? 15 : 17}px ${MONO_FONT}`;
         const textW = ctx.measureText(badgeText).width;
-        const stampW = textW + 26;
-        const stampH = isStory ? 42 : 34;
-        const stampY = rowCenterY - stampH / 2;
+        const stampW = textW + 22;
+        const stampH = isStory ? (compact ? 36 : 42) : compact ? 28 : 34;
 
-        ctx.translate(stampX + stampW / 2, rowCenterY);
-        ctx.rotate(row.isTie ? -0.02 : -0.045);
-        ctx.fillStyle = row.isTie ? INK : PAPER;
-        ctx.strokeStyle = row.isTie ? INK : CRIMSON;
-        ctx.lineWidth = 3.5;
-        drawRoundedRectPath(ctx, -stampW / 2, -stampH / 2, stampW, stampH, 6);
-        ctx.fill();
-        ctx.stroke();
+        if (stampX + stampW < innerRight - 24 - priceW - 14) {
+          ctx.translate(stampX + stampW / 2, rowCenterY);
+          ctx.rotate(row.isTie ? -0.02 : -0.04);
+          ctx.fillStyle = row.isTie ? INK : PAPER;
+          ctx.strokeStyle = row.isTie ? INK : CRIMSON;
+          ctx.lineWidth = 3.5;
+          drawRoundedRectPath(ctx, -stampW / 2, -stampH / 2, stampW, stampH, 6);
+          ctx.fill();
+          ctx.stroke();
 
-        ctx.fillStyle = row.isTie ? YELLOW : CRIMSON;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(badgeText, 0, 1);
+          ctx.fillStyle = row.isTie ? YELLOW : CRIMSON;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(badgeText, 0, 1);
+        }
         ctx.restore();
       }
 
@@ -897,7 +1317,7 @@ export function renderTillSlipPostCanvas(
       ctx.font = `${row.isCheapest ? 900 : 700} ${priceFontSize}px ${MONO_FONT}`;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
-      ctx.fillText(row.formattedPrice, innerRight - 24, rowCenterY + 1);
+      ctx.fillText(row.formattedPrice, innerRight - 22, rowCenterY + 1);
       ctx.restore();
     });
 
@@ -908,10 +1328,25 @@ export function renderTillSlipPostCanvas(
     const slipBottomY = div3Y + (slipTop + slipH - toothH - div3Y) / 2;
     ctx.save();
     ctx.textBaseline = 'middle';
-    if (item.hasSingleWinner && item.cheapestStores[0]) {
+    if (displayStores.length === 1) {
+      const only = displayStores[0];
+      ctx.fillStyle = INK;
+      ctx.font = `800 ${isStory ? 25 : 21}px ${MONO_FONT}`;
+      ctx.textAlign = 'left';
+      ctx.fillText(
+        `${only.storeLabel.toUpperCase()} SPECIAL`,
+        innerX,
+        slipBottomY
+      );
+
+      ctx.fillStyle = CRIMSON;
+      ctx.font = `900 ${isStory ? 48 : 38}px ${MONO_FONT}`;
+      ctx.textAlign = 'right';
+      ctx.fillText(only.formattedPrice, innerRight, slipBottomY);
+    } else if (item.hasSingleWinner && item.cheapestStores[0]) {
       const winner = item.cheapestStores[0];
       ctx.fillStyle = INK;
-      ctx.font = `800 ${isStory ? 26 : 22}px ${MONO_FONT}`;
+      ctx.font = `800 ${isStory ? 25 : 21}px ${MONO_FONT}`;
       ctx.textAlign = 'left';
       ctx.fillText(
         `CHEAPEST AT ${winner.storeLabel.toUpperCase()}`,
@@ -920,15 +1355,17 @@ export function renderTillSlipPostCanvas(
       );
 
       ctx.fillStyle = CRIMSON;
-      ctx.font = `900 ${isStory ? 50 : 40}px ${MONO_FONT}`;
+      ctx.font = `900 ${isStory ? 48 : 38}px ${MONO_FONT}`;
       ctx.textAlign = 'right';
       ctx.fillText(winner.formattedPrice, innerRight, slipBottomY);
     } else {
       ctx.fillStyle = INK;
-      ctx.font = `800 ${isStory ? 26 : 22}px ${MONO_FONT}`;
+      ctx.font = `800 ${isStory ? 25 : 21}px ${MONO_FONT}`;
       ctx.textAlign = 'left';
       ctx.fillText(
-        item.priceDiff === 0 ? 'ALL 3 STORES SAME PRICE' : 'TIED CHEAPEST TILL',
+        item.priceDiff === 0
+          ? `ALL ${item.stores.length} STORES SAME PRICE`
+          : 'TIED CHEAPEST TILL',
         innerX,
         slipBottomY
       );
@@ -957,9 +1394,12 @@ export function renderTillSlipPostCanvas(
   );
 
   ctx.fillStyle = '#E4E4E7';
-  ctx.font = `600 ${isStory ? 22 : 18}px ${SANS_FONT}`;
+  ctx.font = `600 ${isStory ? 21 : 17}px ${SANS_FONT}`;
+  const footerSub = item?.isAlcohol
+    ? '18+ Only · Enjoy responsibly · Compare all 7 SA supermarkets'
+    : 'Compare all 7 SA supermarkets in seconds';
   ctx.fillText(
-    'Compare Checkers · Pick n Pay · Shoprite in seconds',
+    footerSub,
     width / 2,
     footerY + (isStory ? footerHeight * 0.68 : footerHeight * 0.7)
   );

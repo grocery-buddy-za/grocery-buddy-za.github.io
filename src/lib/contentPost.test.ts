@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildContentSpecialsFromOffers,
   buildThreeStoreSpecialsFromOffers,
   CANVAS_DIMENSIONS,
+  countStoresInContentItems,
   enforceMaxHashtags,
   extractHashtags,
+  filterAndSortContentItems,
   formatPlatformCopyText,
   isContentAdminPath,
   makePostDownloadFilename,
   pickCheapestOfTheWeek,
   sanitizeGeneratedCaptions,
+  selectDisplayStoresForSlip,
   wrapCanvasTextLines,
 } from './contentPost';
 import type {SpecialOfferInput} from './tillSlipPicker';
@@ -131,6 +135,167 @@ test('matches jar/bottle packaging variants across stores cleanly', () => {
   assert.equal(items.length, 1);
   assert.equal(items[0].productName, 'Nola Original Mayonnaise');
   assert.equal(items[0].cheapestStores[0].storeLabel, 'Shoprite');
+});
+
+test('buildContentSpecialsFromOffers includes all 7 retailers, alcohol, and braai specials', () => {
+  const offers: SpecialOfferInput[] = [
+    // 2-store alcohol across Checkers & Makro with NRB / Pack of 6 variations + multiBuy singlePrice
+    {
+      id: 'c-sav',
+      name: 'Savanna Dry Cider NRB 6 x 330ml',
+      price: 195,
+      multiBuy: {qty: 2, bundlePrice: 195, singlePrice: 124.99, note: '2 for R195'},
+      store: 'checkers',
+      category: 'liquor',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'm-sav',
+      name: 'Savanna Dry Cider Pack of 6 x 330 ml',
+      price: 119,
+      store: 'makro',
+      category: 'liquor',
+      validTo: VALID_TO,
+    },
+    // Per KG braai meat deal across Woolworths & Checkers
+    {
+      id: 'c-wors',
+      name: 'Championship Beef & Pork Thick Boerewors Per KG',
+      price: 114.99,
+      store: 'checkers',
+      category: 'meat',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'w-wors',
+      name: 'Championship Beef & Pork Thick Boerewors p/kg',
+      price: 129.99,
+      store: 'woolworths',
+      category: 'meat',
+      validTo: VALID_TO,
+    },
+    // Outdoor braai charcoal across PnP & Shoprite
+    {
+      id: 'p-charcoal',
+      name: 'Namchar Hardwood Charcoal 4kg',
+      price: 69.99,
+      store: 'pnp',
+      category: 'outdoor',
+      validTo: VALID_TO,
+    },
+    {
+      id: 's-charcoal',
+      name: 'Namchar Hardwood Charcoal 4kg',
+      price: 59.99,
+      store: 'shoprite',
+      category: 'outdoor',
+      validTo: VALID_TO,
+    },
+    // Health/Personal care across Dis-Chem & Clicks
+    {
+      id: 'd-tooth',
+      name: 'Colgate Charcoal Deep Clean Toothpaste 75ml',
+      price: 29.99,
+      store: 'dischem',
+      category: 'personal',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'cl-tooth',
+      name: 'Colgate Charcoal Deep Clean Toothpaste 75ml',
+      price: 34.99,
+      store: 'clicks',
+      category: 'personal',
+      validTo: VALID_TO,
+    },
+    // Wine gums snack should NOT become alcohol
+    {
+      id: 'c-gums',
+      name: 'Maynards Wine Gums 125g',
+      price: 22.99,
+      store: 'checkers',
+      category: 'snacks',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'w-gums',
+      name: 'Maynards Wine Gums 125g',
+      price: 29.99,
+      store: 'woolworths',
+      category: 'snacks',
+      validTo: VALID_TO,
+    },
+  ];
+
+  const items = buildContentSpecialsFromOffers(offers, {todayIso: TODAY});
+  assert.equal(items.length, 5);
+
+  const counts = countStoresInContentItems(items);
+  assert.ok(counts.checkers >= 1);
+  assert.ok(counts.pnp >= 1);
+  assert.ok(counts.shoprite >= 1);
+  assert.ok(counts.woolworths >= 1);
+  assert.ok(counts.makro >= 1);
+  assert.ok(counts.dischem >= 1);
+  assert.ok(counts.clicks >= 1);
+
+  const alcohol = filterAndSortContentItems(items, 'alcohol');
+  assert.equal(alcohol.length, 1);
+  assert.match(alcohol[0].productName, /Savanna Dry Cider/i);
+  assert.equal(alcohol[0].sizeLabel, '6 x 330ml');
+  assert.equal(alcohol[0].cheapestStores[0].store, 'makro');
+  assert.equal(alcohol[0].cheapestStores[0].price, 119);
+  assert.equal(alcohol[0].stores.find((s) => s.store === 'checkers')?.price, 124.99);
+
+  const braai = filterAndSortContentItems(items, 'braai');
+  assert.equal(braai.length, 2);
+  assert.ok(braai.some((b) => /Boerewors/i.test(b.productName) && b.sizeLabel === 'per kg'));
+  assert.ok(braai.some((b) => /Charcoal/i.test(b.productName)));
+  assert.ok(!braai.some((b) => /Toothpaste/i.test(b.productName)), 'Charcoal toothpaste must not appear under Braai');
+});
+
+test('minStores=1 surfaces single-store weekend spotlights including unsized deals without falsely merging them', () => {
+  const offers: SpecialOfferInput[] = [
+    {
+      id: 'w-ribs',
+      name: 'Woolworths Marinated Pork Belly Ribs',
+      price: 149.99,
+      store: 'woolworths',
+      category: 'meat',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'm-wine',
+      name: 'Nederburg Baronne Red Wine 750ml',
+      price: 89.99,
+      store: 'makro',
+      category: 'liquor',
+      validTo: VALID_TO,
+    },
+  ];
+
+  const items = buildContentSpecialsFromOffers(offers, {
+    todayIso: TODAY,
+    minStores: 1,
+  });
+  assert.equal(items.length, 2);
+  assert.ok(items.every((i) => i.stores.length === 1));
+  assert.equal(filterAndSortContentItems(items, 'alcohol').length, 1);
+  assert.equal(filterAndSortContentItems(items, 'braai').length, 1);
+});
+
+test('selectDisplayStoresForSlip caps display rows at 4 while always retaining cheapest and highest prices', () => {
+  const stores = [
+    {store: 'checkers' as const, storeLabel: 'Checkers', price: 119.99, formattedPrice: 'R119.99', isCheapest: false, isTie: false},
+    {store: 'pnp' as const, storeLabel: 'Pick n Pay', price: 109.99, formattedPrice: 'R109.99', isCheapest: true, isTie: false},
+    {store: 'shoprite' as const, storeLabel: 'Shoprite', price: 114.99, formattedPrice: 'R114.99', isCheapest: false, isTie: false},
+    {store: 'woolworths' as const, storeLabel: 'Woolworths', price: 149.99, formattedPrice: 'R149.99', isCheapest: false, isTie: false},
+    {store: 'makro' as const, storeLabel: 'Makro', price: 124.99, formattedPrice: 'R124.99', isCheapest: false, isTie: false},
+  ];
+  const picked = selectDisplayStoresForSlip(stores, 4);
+  assert.equal(picked.length, 4);
+  assert.equal(picked[0].store, 'pnp');
+  assert.equal(picked[picked.length - 1].store, 'woolworths');
 });
 
 test('canvas dimensions and download filename match requested Instagram/TikTok specs', () => {
