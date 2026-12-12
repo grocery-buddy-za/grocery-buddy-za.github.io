@@ -5,6 +5,8 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Film,
+  Image as ImageIcon,
   KeyRound,
   Loader2,
   Lock,
@@ -56,6 +58,12 @@ import {
   preloadProductImagesManifest,
   subscribeProductImagesManifest,
 } from '../lib/productImages';
+import {
+  buildPriceRaceConfigFromSpecial,
+  buildPriceRaceHtml,
+  convertLoadedImageToDataUrl,
+  makePriceRaceFilename,
+} from '../lib/priceRace';
 import {CATEGORIES} from '../data/categories';
 import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types/grocery';
 import {ItemTile} from './ItemTile';
@@ -202,6 +210,7 @@ export function ContentStudioPage({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [visibleLimit, setVisibleLimit] = useState(120);
   const [format, setFormat] = useState<ContentCanvasFormat>('square');
+  const [visualMode, setVisualMode] = useState<'slip' | 'race'>('slip');
 
   const [captions, setCaptions] = useState<GeneratedCaptionsResponse | null>(null);
   const [captionsForId, setCaptionsForId] = useState<string>('');
@@ -236,6 +245,8 @@ export function ContentStudioPage({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const loadedImageCacheRef = useRef<Map<string, HTMLImageElement | null>>(new Map());
+  const userPickedManuallyRef = useRef(false);
+  const upgradedFullPickRef = useRef(false);
 
   useEffect(() => {
     void preloadProductImagesManifest();
@@ -392,12 +403,24 @@ export function ContentStudioPage({
   useEffect(() => {
     const pool = filteredItems.length > 0 ? filteredItems : allSpecials;
     if (pool.length === 0) return;
-    if (!selectedId || !pool.some((item) => item.id === selectedId)) {
-      const preferred =
-        pickCheapestOfTheWeek(pool) || pool[0];
+
+    const shouldUpgradeToFullCatalogue =
+      catalogue.length > 500 &&
+      !upgradedFullPickRef.current &&
+      !userPickedManuallyRef.current;
+
+    if (
+      !selectedId ||
+      shouldUpgradeToFullCatalogue ||
+      !pool.some((item) => item.id === selectedId)
+    ) {
+      const preferred = pickCheapestOfTheWeek(pool) || pool[0];
       setSelectedId(preferred.id);
+      if (catalogue.length > 500) {
+        upgradedFullPickRef.current = true;
+      }
     }
-  }, [filteredItems, allSpecials, selectedId]);
+  }, [filteredItems, allSpecials, selectedId, catalogue.length]);
 
   const selectedItem: ContentSpecialItem | null = useMemo(() => {
     if (allSpecials.length === 0) return null;
@@ -505,11 +528,13 @@ export function ContentStudioPage({
 
   const handleSelectCheapestOfWeek = useCallback(() => {
     if (!cheapestOfWeek) return;
+    userPickedManuallyRef.current = true;
     setSelectedId(cheapestOfWeek.id);
     setCaptionError(null);
   }, [cheapestOfWeek]);
 
   const handleSelectItem = useCallback((id: string) => {
+    userPickedManuallyRef.current = true;
     setSelectedId(id);
     setCaptionError(null);
   }, []);
@@ -545,6 +570,54 @@ export function ContentStudioPage({
       triggerLink(canvas.toDataURL('image/png'));
     }
   }, [selectedItem, format, loadedCanvasImage]);
+
+  const embeddedRaceImageUrl = useMemo(
+    () => convertLoadedImageToDataUrl(loadedCanvasImage),
+    [loadedCanvasImage]
+  );
+
+  const priceRaceHtml = useMemo(() => {
+    if (!selectedItem) return '';
+    const config = buildPriceRaceConfigFromSpecial(
+      selectedItem,
+      embeddedRaceImageUrl
+    );
+    return buildPriceRaceHtml(config, format);
+  }, [selectedItem, embeddedRaceImageUrl, format]);
+
+  const priceRaceBlobUrl = useMemo(() => {
+    if (!priceRaceHtml || typeof Blob === 'undefined' || typeof URL === 'undefined') {
+      return '';
+    }
+    try {
+      const blob = new Blob([priceRaceHtml], {type: 'text/html;charset=utf-8'});
+      return URL.createObjectURL(blob);
+    } catch {
+      return '';
+    }
+  }, [priceRaceHtml]);
+
+  useEffect(() => {
+    return () => {
+      if (priceRaceBlobUrl && typeof URL !== 'undefined') {
+        URL.revokeObjectURL(priceRaceBlobUrl);
+      }
+    };
+  }, [priceRaceBlobUrl]);
+
+  const handleDownloadPriceRaceHtml = useCallback(() => {
+    if (!selectedItem || !priceRaceHtml) return;
+    const filename = makePriceRaceFilename(selectedItem.productName, format);
+    const blob = new Blob([priceRaceHtml], {type: 'text/html;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }, [selectedItem, priceRaceHtml, format]);
 
   const handleAdminGoogleSignIn = useCallback(async () => {
     if (signingIn) return;
@@ -1112,25 +1185,63 @@ export function ContentStudioPage({
               </div>
             </section>
 
-            {/* MIDDLE: CANVAS PREVIEW + SIZE + PNG DOWNLOAD */}
+            {/* MIDDLE: CANVAS PREVIEW + PRICE RACE ANIMATION */}
             <section
-              aria-label="Post image preview and PNG export"
+              aria-label="Post visual preview and export"
               className="lg:col-span-4 rounded-2xl border-2 border-[#111111] bg-white p-4 shadow-[4px_4px_0px_#111111]"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-200">
                 <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#111111]">
-                  2. Till-Slip Post Image
+                  2. Post Visual &amp; Race
                 </h2>
-                <span className="font-mono text-xs font-bold text-zinc-600">
+                <span className="font-mono text-xs font-bold text-zinc-600 tabular-nums">
                   {dims.width}×{dims.height}px
                 </span>
               </div>
 
-              {/* Format Switcher */}
+              {/* Visual Mode Switcher: Static Till Slip PNG vs 5s Price Race Clip */}
+              <div
+                role="tablist"
+                aria-label="Post visual mode"
+                className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl bg-zinc-100 p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  data-testid="visual-mode-slip"
+                  aria-selected={visualMode === 'slip'}
+                  onClick={() => setVisualMode('slip')}
+                  className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
+                    visualMode === 'slip'
+                      ? 'bg-[#111111] text-[#FFD600] shadow-sm'
+                      : 'text-zinc-700 hover:text-[#111111]'
+                  }`}
+                >
+                  <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Till Slip (PNG)</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  data-testid="visual-mode-race"
+                  aria-selected={visualMode === 'race'}
+                  onClick={() => setVisualMode('race')}
+                  className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
+                    visualMode === 'race'
+                      ? 'bg-[#111111] text-[#FFD600] shadow-sm'
+                      : 'text-zinc-700 hover:text-[#111111]'
+                  }`}
+                >
+                  <Film className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Price Race (5s)</span>
+                </button>
+              </div>
+
+              {/* Format Switcher (applies to both PNG & Price Race HTML) */}
               <div
                 role="group"
-                aria-label="Image dimensions"
-                className="mt-3 grid grid-cols-2 gap-2"
+                aria-label="Image and clip dimensions"
+                className="mt-2.5 grid grid-cols-2 gap-2"
               >
                 {(['square', 'story'] as const).map((fmt) => {
                   const active = format === fmt;
@@ -1141,7 +1252,7 @@ export function ContentStudioPage({
                       data-testid={`format-${fmt}-btn`}
                       aria-pressed={active}
                       onClick={() => setFormat(fmt)}
-                      className={`min-h-[44px] rounded-xl border-2 px-3 py-2 text-xs font-extrabold transition-colors cursor-pointer ${
+                      className={`min-h-[42px] rounded-xl border-2 px-3 py-2 text-xs font-extrabold transition-colors cursor-pointer ${
                         active
                           ? 'border-[#111111] bg-[#111111] text-[#FFD600]'
                           : 'border-zinc-300 bg-zinc-50 text-[#111111] hover:border-[#111111]'
@@ -1153,35 +1264,105 @@ export function ContentStudioPage({
                 })}
               </div>
 
-              {/* Canvas Preview Container */}
-              <div className="mt-4 flex justify-center rounded-2xl border border-zinc-200 bg-zinc-100 p-3">
-                <canvas
-                  ref={canvasRef}
-                  data-testid="content-post-canvas"
-                  data-format={format}
-                  data-width={dims.width}
-                  data-height={dims.height}
-                  data-item-id={selectedItem?.id || ''}
-                  data-has-image={canvasImageStatus}
-                  aria-label={
-                    selectedItem
-                      ? `Till-slip comparison post for ${selectedItem.productName}`
-                      : 'Till-slip comparison post preview'
-                  }
-                  className="block max-w-full w-auto max-h-[520px] h-auto rounded-xl shadow-md"
-                />
-              </div>
+              {visualMode === 'slip' ? (
+                <>
+                  {/* Canvas Preview Container */}
+                  <div className="mt-4 flex justify-center rounded-2xl border border-zinc-200 bg-zinc-100 p-3">
+                    <canvas
+                      ref={canvasRef}
+                      data-testid="content-post-canvas"
+                      data-format={format}
+                      data-width={dims.width}
+                      data-height={dims.height}
+                      data-item-id={selectedItem?.id || ''}
+                      data-has-image={canvasImageStatus}
+                      aria-label={
+                        selectedItem
+                          ? `Till-slip comparison post for ${selectedItem.productName}`
+                          : 'Till-slip comparison post preview'
+                      }
+                      className="block max-w-full w-auto max-h-[520px] h-auto rounded-xl shadow-md"
+                    />
+                  </div>
 
-              <button
-                type="button"
-                data-testid="download-png-btn"
-                disabled={!selectedItem}
-                onClick={handleDownloadPng}
-                className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[#111111] bg-[#FFD600] px-4 text-sm font-extrabold text-[#111111] hover:bg-[#FFE033] active:scale-[0.99] disabled:opacity-50 transition-all cursor-pointer"
-              >
-                <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Download PNG ({dims.fileTag})</span>
-              </button>
+                  <button
+                    type="button"
+                    data-testid="download-png-btn"
+                    disabled={!selectedItem}
+                    onClick={handleDownloadPng}
+                    className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[#111111] bg-[#FFD600] px-4 text-sm font-extrabold text-[#111111] hover:bg-[#FFE033] active:scale-[0.99] disabled:opacity-50 transition-all cursor-pointer"
+                  >
+                    <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Download PNG ({dims.fileTag})</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  {/* Price Race Animated HTML Clip Preview */}
+                  <div className="mt-4 rounded-2xl border border-zinc-800 bg-[#0B0B0B] p-2">
+                    {selectedItem && priceRaceHtml ? (
+                      <iframe
+                        key={`${selectedItem.id}-${format}-${embeddedRaceImageUrl ? 'img' : 'svg'}`}
+                        data-testid="price-race-iframe"
+                        title={`Price Race 5-second animation for ${selectedItem.productName}`}
+                        srcDoc={priceRaceHtml}
+                        className={`w-full rounded-xl border-0 bg-[#0B0B0B] ${
+                          format === 'story' ? 'h-[520px]' : 'h-[430px]'
+                        }`}
+                      />
+                    ) : (
+                      <div className="flex h-[380px] items-center justify-center text-xs text-zinc-400">
+                        Select a product to preview Price Race…
+                      </div>
+                    )}
+                  </div>
+
+                  {selectedItem && selectedItem.stores.length === 1 && (
+                    <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-950">
+                      <span>
+                        1-shop spotlight. Switch to multi-store items for a 2–5 shop Price Race.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIncludeSingleStore(false)}
+                        className="shrink-0 font-bold underline cursor-pointer"
+                      >
+                        2+ stores
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <button
+                      type="button"
+                      data-testid="download-price-race-btn"
+                      disabled={!selectedItem}
+                      onClick={handleDownloadPriceRaceHtml}
+                      className="sm:col-span-2 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border-2 border-[#111111] bg-[#FFD600] px-4 text-sm font-extrabold text-[#111111] hover:bg-[#FFE033] active:scale-[0.99] disabled:opacity-50 transition-all cursor-pointer"
+                    >
+                      <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Download HTML ({dims.fileTag})</span>
+                    </button>
+
+                    {priceRaceBlobUrl && (
+                      <a
+                        href={priceRaceBlobUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid="open-price-race-tab-btn"
+                        className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border-2 border-[#111111] bg-[#FFFDF7] px-3 text-xs font-extrabold text-[#111111] hover:bg-zinc-100 transition-colors"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Full tab</span>
+                      </a>
+                    )}
+                  </div>
+
+                  <p className="mt-2 font-mono text-[11px] text-zinc-500">
+                    Self-contained 5s clip · No external images · {dims.width}×{dims.height}
+                  </p>
+                </>
+              )}
             </section>
 
             {/* RIGHT: GEMINI CAPTIONS + COPY BUTTONS */}
