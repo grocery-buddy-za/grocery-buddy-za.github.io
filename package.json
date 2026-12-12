@@ -33,6 +33,7 @@
     "http-proxy-middleware": "^4.2.2",
     "jspdf": "^4.2.1",
     "lucide-react": "^0.546.0",
+    "mp4-muxer": "^5.2.2",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "tailwindcss": "^4.3.3",

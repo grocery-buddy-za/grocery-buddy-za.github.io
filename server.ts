@@ -24,6 +24,9 @@ import {
 } from './src/lib/imageCache';
 import {sanitizeGeneratedCaptions} from './src/lib/contentPost';
 import {createHash, randomBytes} from 'crypto';
+import {spawn} from 'child_process';
+import os from 'os';
+import {MAX_TOTAL_FRAMES_BYTES, parseJpegFramesBinary} from './src/lib/mp4Binary';
 import {createSignedAiToken, verifySignedAiToken} from './src/lib/aiToken';
 import {
   buildCompactRefinePlan,
@@ -3183,6 +3186,146 @@ Strict rules:
   app.get('/api/logos/download', (_req, res) => {
     return res.status(410).json({error: 'Logo archive retired.'});
   });
+
+  app.post(
+    '/api/render-mp4',
+    requireMealPlanOrigin,
+    rateLimit(20, 60_000, {
+      bucket: 'render-mp4',
+      message: 'Too many video renders. Please wait a minute and try again.',
+    }),
+    express.raw({
+      type: 'application/octet-stream',
+      limit: MAX_TOTAL_FRAMES_BYTES,
+    }),
+    async (req, res) => {
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        return res.status(400).json({error: 'Missing JPEG frame stream.'});
+      }
+
+      const rawFps = Number(req.query.fps);
+      const fps = Number.isFinite(rawFps)
+        ? Math.max(24, Math.min(60, Math.round(rawFps)))
+        : 30;
+
+      let frames: Uint8Array[];
+      try {
+        frames = parseJpegFramesBinary(
+          new Uint8Array(req.body.buffer, req.body.byteOffset, req.body.byteLength)
+        );
+      } catch (err) {
+        return res.status(400).json({
+          error: err instanceof Error ? err.message : 'Invalid video frame stream.',
+        });
+      }
+
+      const tmpOut = path.join(
+        os.tmpdir(),
+        `gb-video-${process.pid}-${Date.now()}-${randomBytes(6).toString('hex')}.mp4`
+      );
+
+      let aborted = false;
+      const ffmpegArgs = [
+        '-y',
+        '-loglevel',
+        'error',
+        '-f',
+        'image2pipe',
+        '-vcodec',
+        'mjpeg',
+        '-framerate',
+        String(fps),
+        '-i',
+        'pipe:0',
+        '-c:v',
+        'libx264',
+        '-preset',
+        'veryfast',
+        '-crf',
+        '18',
+        '-pix_fmt',
+        'yuv420p',
+        '-movflags',
+        '+faststart',
+        '-f',
+        'mp4',
+        tmpOut,
+      ];
+
+      try {
+        const ff = spawn('ffmpeg', ffmpegArgs, {stdio: ['pipe', 'ignore', 'pipe']});
+        let stderrText = '';
+        ff.stderr.on('data', (chunk: Buffer) => {
+          if (stderrText.length < 2000) {
+            stderrText += chunk.toString('utf8');
+          }
+        });
+        ff.stdin.on('error', () => {
+          // Handled via process close/exit code
+        });
+
+        const onClientClose = () => {
+          if (!res.writableEnded) {
+            aborted = true;
+            try {
+              ff.kill('SIGKILL');
+            } catch {
+              // ignore kill errors
+            }
+          }
+        };
+        req.on('close', onClientClose);
+
+        const exitPromise = new Promise<number>((resolve, reject) => {
+          ff.once('error', reject);
+          ff.once('close', (code) => resolve(code ?? 1));
+        });
+
+        for (const frame of frames) {
+          if (aborted) break;
+          const ok = ff.stdin.write(
+            Buffer.from(frame.buffer, frame.byteOffset, frame.byteLength)
+          );
+          if (!ok) {
+            await new Promise<void>((resolve) => {
+              ff.stdin.once('drain', resolve);
+              ff.once('close', resolve);
+            });
+          }
+        }
+        ff.stdin.end();
+
+        const exitCode = await exitPromise;
+        req.off('close', onClientClose);
+
+        if (aborted) {
+          return;
+        }
+        if (exitCode !== 0) {
+          console.error('[render-mp4 ffmpeg failed]', stderrText.trim());
+          return res.status(500).json({
+            error: 'Video encoder could not process these frames. Please try again.',
+          });
+        }
+
+        const mp4Buffer = await fs.readFile(tmpOut);
+        res.setHeader('Content-Type', 'video/mp4');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Content-Length', String(mp4Buffer.byteLength));
+        return res.send(mp4Buffer);
+      } catch (err) {
+        console.error('[render-mp4 error]', err);
+        if (!res.headersSent) {
+          return res.status(500).json({
+            error: 'Could not render MP4 video right now.',
+          });
+        }
+        return;
+      } finally {
+        await fs.unlink(tmpOut).catch(() => undefined);
+      }
+    }
+  );
 
   app.use('/api/admin/image-finder', imageFinderRouter);
 
