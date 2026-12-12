@@ -6,6 +6,7 @@ import {
   computePriceRaceFrameState,
   CONTENT_VIDEO_SPECS,
   makeVideoDownloadFilename,
+  PRICE_RACE_LAYOUT,
 } from './contentVideo';
 import type {ContentSpecialItem} from './contentPost';
 
@@ -34,17 +35,36 @@ const SAMPLE_MULTI: ContentSpecialItem = {
   imageCandidates: [],
 };
 
-test('CONTENT_VIDEO_SPECS defines exact dimensions and 5s duration for both MP4 formats', () => {
+test('CONTENT_VIDEO_SPECS and PRICE_RACE_LAYOUT define exact dimensions, hero image box, and non-overlapping lane coordinates', () => {
   assert.equal(CONTENT_VIDEO_SPECS['price-race'].width, 1080);
   assert.equal(CONTENT_VIDEO_SPECS['price-race'].height, 1920);
   assert.equal(CONTENT_VIDEO_SPECS['price-race'].durationSec, 5.0);
+
+  assert.deepEqual(PRICE_RACE_LAYOUT.imageBox, {
+    x: 60,
+    y: 300,
+    width: 340,
+    height: 357,
+    radius: 28,
+    ringWidth: 7,
+  });
+  assert.deepEqual(PRICE_RACE_LAYOUT.textCol, {
+    x: 436,
+    maxWidth: 584,
+    nameY: 318,
+    nameFontSize: 58,
+    sizeChipY: 462,
+    questionY: 546,
+    questionFontSize: 34,
+  });
+  assert.equal(PRICE_RACE_LAYOUT.lanesStartY, 700);
 
   assert.equal(CONTENT_VIDEO_SPECS['braai-till-check'].width, 1080);
   assert.equal(CONTENT_VIDEO_SPECS['braai-till-check'].height, 1080);
   assert.equal(CONTENT_VIDEO_SPECS['braai-till-check'].durationSec, 5.0);
 });
 
-test('Price Race timeline stops cheapest lane first, dims losers with +R gaps, slams saving, and slides CTA at 4.2s', () => {
+test('Price Race timeline pops image at 0.1s..0.7s, stops cheapest lane first, dims losers, and slides CTA at 4.2s', () => {
   const data = buildVideoComparisonData(SAMPLE_MULTI, 5);
   assert.equal(data.lanes[0].storeLabel, 'Pick n Pay');
   assert.equal(data.savingRand, 13.96);
@@ -52,10 +72,23 @@ test('Price Race timeline stops cheapest lane first, dims losers with +R gaps, s
   assert.equal(data.lanes[1].formattedGap, '+R8.96');
   assert.equal(data.lanes[2].formattedGap, '+R13.96');
 
-  // At 0.6s: intro visible, meters haven't started climbing
-  const tIntro = computePriceRaceFrameState(data, 0.6);
+  // Before 0.1s: image pop hasn't started
+  const tPre = computePriceRaceFrameState(data, 0.05);
+  assert.equal(tPre.productImagePop.alpha, 0);
+  assert.equal(tPre.productImagePop.scale, 0.5);
+
+  // Mid-pop at 0.35s: bouncy pop scale > 0.5 and slight rotation active
+  const tPop = computePriceRaceFrameState(data, 0.35);
+  assert.ok(tPop.productImagePop.alpha > 0.8);
+  assert.ok(tPop.productImagePop.scale > 0.85);
+  assert.notEqual(tPop.productImagePop.rotationRad, 0);
+
+  // At 0.72s: pop settled to exact scale=1, rotation=0; meters haven't started climbing yet
+  const tIntro = computePriceRaceFrameState(data, 0.72);
   assert.ok(tIntro.introAlpha > 0.9);
   assert.ok(tIntro.questionAlpha > 0.9);
+  assert.equal(tIntro.productImagePop.scale, 1);
+  assert.equal(tIntro.productImagePop.rotationRad, 0);
   assert.equal(tIntro.lanes[0].shownPrice, 0);
   assert.equal(tIntro.savingVisible, false);
   assert.equal(tIntro.ctaVisible, false);

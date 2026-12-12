@@ -156,6 +156,30 @@ export function buildVideoComparisonData(
   };
 }
 
+export const PRICE_RACE_LAYOUT = {
+  safeTop: 230,
+  safeBottom: 320,
+  sidePad: 60,
+  imageBox: {
+    x: 60,
+    y: 300,
+    width: 340,
+    height: 357,
+    radius: 28,
+    ringWidth: 7,
+  },
+  textCol: {
+    x: 436,
+    maxWidth: 584,
+    nameY: 318,
+    nameFontSize: 58,
+    sizeChipY: 462,
+    questionY: 546,
+    questionFontSize: 34,
+  },
+  lanesStartY: 700,
+} as const;
+
 export function computePriceRaceFrameState(
   data: VideoComparisonData,
   tSec: number
@@ -163,6 +187,11 @@ export function computePriceRaceFrameState(
   introAlpha: number;
   questionAlpha: number;
   productAlpha: number;
+  productImagePop: {
+    alpha: number;
+    scale: number;
+    rotationRad: number;
+  };
   lanesAlpha: number;
   uniformPrice: number;
   savingVisible: boolean;
@@ -187,8 +216,18 @@ export function computePriceRaceFrameState(
 } {
   const t = Math.max(0, Math.min(5.0, tSec));
   const introAlpha = easeOutCubic(progressBetween(t, 0.0, 0.32));
-  const questionAlpha = easeOutCubic(progressBetween(t, 0.1, 0.45));
-  const productAlpha = easeOutCubic(progressBetween(t, 0.18, 0.62));
+  const questionAlpha = easeOutCubic(progressBetween(t, 0.14, 0.5));
+  const productAlpha = easeOutCubic(progressBetween(t, 0.12, 0.58));
+
+  // Image box pops in at 0.1s over 0.6s (0.1s -> 0.7s): scale 0.5 -> 1, slight rotation, easeOutBack
+  const popU = progressBetween(t, 0.1, 0.7);
+  const popBack = popU > 0 ? easeOutBack(popU, 1.70158) : 0;
+  const productImagePop = {
+    alpha: popU <= 0 ? 0 : easeOutCubic(progressBetween(t, 0.1, 0.28)),
+    scale: popU <= 0 ? 0.5 : 0.5 + 0.5 * popBack,
+    rotationRad: popU <= 0 || popU >= 1 ? 0 : (1 - popBack) * -0.09,
+  };
+
   const lanesAlpha = easeOutCubic(progressBetween(t, 0.42, 0.78));
 
   const climbProgress = clamp01((t - 0.8) / 2.2);
@@ -238,6 +277,7 @@ export function computePriceRaceFrameState(
     introAlpha,
     questionAlpha,
     productAlpha,
+    productImagePop,
     lanesAlpha,
     uniformPrice,
     savingVisible,
@@ -551,6 +591,201 @@ function drawGbLogoMark(
   ctx.restore();
 }
 
+const crispCoverImageCache = new WeakMap<
+  HTMLImageElement,
+  Map<string, HTMLCanvasElement>
+>();
+
+/**
+ * Scales a product image using object-fit: cover with progressive high-quality smoothing
+ * and a light sharpening pass when upscaling smaller source photos so they stay crisp.
+ */
+function getCrispCoverProductCanvas(
+  productImage: HTMLImageElement,
+  targetW: number,
+  targetH: number
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const key = `${targetW}x${targetH}`;
+  let bySize = crispCoverImageCache.get(productImage);
+  if (bySize?.has(key)) {
+    return bySize.get(key) || null;
+  }
+
+  const nw = productImage.naturalWidth;
+  const nh = productImage.naturalHeight;
+  if (nw <= 0 || nh <= 0) return null;
+
+  // Render at 1x exact target box with high-quality progressive upscaling if smaller
+  const ratio = Math.max(targetW / nw, targetH / nh);
+  let source: CanvasImageSource = productImage;
+  let sw = nw;
+  let sh = nh;
+
+  // Multi-step progressive upscale when source is significantly smaller than target
+  if (ratio > 1.45) {
+    const stepCanvas = document.createElement('canvas');
+    stepCanvas.width = Math.round(nw * Math.min(ratio, 2));
+    stepCanvas.height = Math.round(nh * Math.min(ratio, 2));
+    const sCtx = stepCanvas.getContext('2d');
+    if (sCtx) {
+      sCtx.fillStyle = '#FFFFFF';
+      sCtx.fillRect(0, 0, stepCanvas.width, stepCanvas.height);
+      sCtx.imageSmoothingEnabled = true;
+      sCtx.imageSmoothingQuality = 'high';
+      sCtx.drawImage(productImage, 0, 0, stepCanvas.width, stepCanvas.height);
+      source = stepCanvas;
+      sw = stepCanvas.width;
+      sh = stepCanvas.height;
+    }
+  }
+
+  const out = document.createElement('canvas');
+  out.width = targetW;
+  out.height = targetH;
+  const oCtx = out.getContext('2d');
+  if (!oCtx) return null;
+
+  oCtx.fillStyle = '#FFFFFF';
+  oCtx.fillRect(0, 0, targetW, targetH);
+  oCtx.imageSmoothingEnabled = true;
+  oCtx.imageSmoothingQuality = 'high';
+
+  const coverRatio = Math.max(targetW / sw, targetH / sh);
+  const dw = sw * coverRatio;
+  const dh = sh * coverRatio;
+  const dx = (targetW - dw) / 2;
+  const dy = (targetH - dh) / 2;
+  oCtx.drawImage(source, dx, dy, dw, dh);
+
+  // Subtle unsharp-mask kernel when upscaling so smaller retailer photos stay crisp
+  const sharpenWeight = ratio > 1.2 ? 0.2 : 0.1;
+  try {
+    const imgData = oCtx.getImageData(0, 0, targetW, targetH);
+    const src = new Uint8ClampedArray(imgData.data);
+    const dst = imgData.data;
+    const center = 1 + 4 * sharpenWeight;
+    for (let y = 1; y < targetH - 1; y += 1) {
+      const rowOffset = y * targetW;
+      for (let x = 1; x < targetW - 1; x += 1) {
+        const idx = (rowOffset + x) * 4;
+        const up = idx - targetW * 4;
+        const down = idx + targetW * 4;
+        const left = idx - 4;
+        const right = idx + 4;
+        for (let c = 0; c < 3; c += 1) {
+          const val =
+            src[idx + c] * center -
+            (src[up + c] + src[down + c] + src[left + c] + src[right + c]) * sharpenWeight;
+          dst[idx + c] = val < 0 ? 0 : val > 255 ? 255 : val;
+        }
+      }
+    }
+    oCtx.putImageData(imgData, 0, 0);
+  } catch {
+    // Graceful fallback if canvas pixel read is ever blocked
+  }
+
+  if (!bySize) {
+    bySize = new Map();
+    crispCoverImageCache.set(productImage, bySize);
+  }
+  bySize.set(key, out);
+  return out;
+}
+
+function drawHeroPriceRaceProductBox(
+  ctx: CanvasRenderingContext2D,
+  productImage: HTMLImageElement | null | undefined,
+  productName: string,
+  pop: {alpha: number; scale: number; rotationRad: number}
+): void {
+  if (pop.alpha <= 0.01) return;
+  const {x, y, width, height, radius, ringWidth} = PRICE_RACE_LAYOUT.imageBox;
+  const cx = x + width / 2;
+  const cy = y + height / 2;
+
+  ctx.save();
+  ctx.globalAlpha = pop.alpha;
+  ctx.translate(cx, cy);
+  ctx.rotate(pop.rotationRad);
+  ctx.scale(pop.scale, pop.scale);
+  ctx.translate(-cx, -cy);
+
+  // Soft dark drop shadow behind white rounded card
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.56)';
+  ctx.shadowBlur = 34;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 14;
+  ctx.fillStyle = '#FFFFFF';
+  drawRoundedRect(ctx, x, y, width, height, radius);
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+
+  // Inner image clipped strictly to rounded box using object-fit: cover + crisp upscaling
+  ctx.save();
+  drawRoundedRect(ctx, x, y, width, height, radius);
+  ctx.clip();
+
+  const hasImg =
+    productImage &&
+    productImage.complete &&
+    productImage.naturalWidth > 0 &&
+    productImage.naturalHeight > 0;
+
+  if (hasImg && productImage) {
+    const crispCanvas = getCrispCoverProductCanvas(productImage, width, height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    if (crispCanvas) {
+      ctx.drawImage(crispCanvas, x, y, width, height);
+    } else {
+      const ratio = Math.max(
+        width / productImage.naturalWidth,
+        height / productImage.naturalHeight
+      );
+      const dw = productImage.naturalWidth * ratio;
+      const dh = productImage.naturalHeight * ratio;
+      ctx.drawImage(
+        productImage,
+        x + (width - dw) / 2,
+        y + (height - dh) / 2,
+        dw,
+        dh
+      );
+    }
+  } else {
+    drawGbLogoMark(
+      ctx,
+      x + (width - 190) / 2,
+      y + (height - 190) / 2,
+      190,
+      '#141414',
+      '#FFD800',
+      '#141414'
+    );
+    void productName;
+  }
+  ctx.restore();
+
+  // 7px yellow (#FFD800) ring around the rounded card
+  ctx.strokeStyle = '#FFD800';
+  ctx.lineWidth = ringWidth;
+  drawRoundedRect(
+    ctx,
+    x - ringWidth / 2,
+    y - ringWidth / 2,
+    width + ringWidth,
+    height + ringWidth,
+    radius + ringWidth / 2
+  );
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function drawFramedProductImageOrFallback(
   ctx: CanvasRenderingContext2D,
   productImage: HTMLImageElement | null | undefined,
@@ -676,10 +911,10 @@ export function renderPriceRaceFrame(
 ): void {
   const W = 1080;
   const H = 1920;
-  const SAFE_TOP = 230;
-  const SAFE_BOTTOM = 320;
-  const SIDE_PAD = 84;
-  const INNER_W = W - SIDE_PAD * 2; // 912px
+  const SAFE_TOP = PRICE_RACE_LAYOUT.safeTop;
+  const SAFE_BOTTOM = PRICE_RACE_LAYOUT.safeBottom;
+  const SIDE_PAD = PRICE_RACE_LAYOUT.sidePad; // 60px -> lanes & CTA align with x=60..1020
+  const INNER_W = W - SIDE_PAD * 2; // 960px
 
   const BG = '#141414';
   const YELLOW = '#FFD800';
@@ -694,15 +929,15 @@ export function renderPriceRaceFrame(
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, W, H);
 
-  const glow1 = ctx.createRadialGradient(W / 2, H * 0.43, 30, W / 2, H * 0.43, 660);
-  glow1.addColorStop(0, 'rgba(255, 216, 0, 0.17)');
-  glow1.addColorStop(0.45, 'rgba(255, 216, 0, 0.06)');
+  const glow1 = ctx.createRadialGradient(230, 480, 30, 230, 480, 560);
+  glow1.addColorStop(0, 'rgba(255, 216, 0, 0.20)');
+  glow1.addColorStop(0.5, 'rgba(255, 216, 0, 0.06)');
   glow1.addColorStop(1, 'rgba(20, 20, 20, 0)');
   ctx.fillStyle = glow1;
   ctx.fillRect(0, 0, W, H);
 
-  const glow2 = ctx.createRadialGradient(W / 2, H * 0.72, 20, W / 2, H * 0.72, 460);
-  glow2.addColorStop(0, 'rgba(255, 216, 0, 0.10)');
+  const glow2 = ctx.createRadialGradient(W / 2, H * 0.72, 20, W / 2, H * 0.72, 480);
+  glow2.addColorStop(0, 'rgba(255, 216, 0, 0.11)');
   glow2.addColorStop(1, 'rgba(20, 20, 20, 0)');
   ctx.fillStyle = glow2;
   ctx.fillRect(0, 0, W, H);
@@ -718,125 +953,108 @@ export function renderPriceRaceFrame(
   ctx.restore();
 
   // Safe zone starts strictly at y >= 230 and ends strictly at y <= 1600
-  // 0–0.8s: GB Logo + Question Header (y = 248..388)
+  // 0–0.8s: GB Logo lockup at y = 238..282 (clears image box top at y=300)
   if (frame.introAlpha > 0.01) {
     ctx.save();
     ctx.globalAlpha = frame.introAlpha;
-    const logoSlide = (1 - frame.introAlpha) * 20;
-    const badgeW = 54;
-    ctx.font = `800 23px ${MONO_FONT}`;
+    const logoSlide = (1 - frame.introAlpha) * 14;
+    const badgeW = 44;
+    ctx.font = `800 22px ${MONO_FONT}`;
     const brandText = 'GROCERY BUDDY ZA';
-    const brandW = ctx.measureText(brandText).width;
-    const totalLockupW = badgeW + 16 + brandW;
-    const lockupX = (W - totalLockupW) / 2;
-    const lockupY = SAFE_TOP + 18 + logoSlide;
+    const lockupX = SIDE_PAD;
+    const lockupY = SAFE_TOP + 8 + logoSlide; // 238..282
 
     drawGbLogoMark(ctx, lockupX, lockupY, badgeW, YELLOW, '#141414', YELLOW);
 
     ctx.fillStyle = YELLOW;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(brandText, lockupX + badgeW + 16, lockupY + badgeW / 2 + 1);
+    ctx.fillText(brandText, lockupX + badgeW + 14, lockupY + badgeW / 2 + 1);
     ctx.restore();
   }
 
-  if (frame.questionAlpha > 0.01) {
-    ctx.save();
-    ctx.globalAlpha = frame.questionAlpha;
-    const qY = SAFE_TOP + 94 + (1 - frame.questionAlpha) * 18;
-    ctx.fillStyle = WHITE;
-    ctx.font = `900 56px ${DISPLAY_FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.fillText(
-      data.isSingleShop ? "This week's spotlight deal" : "Who's cheapest this week?",
-      W / 2,
-      qY
-    );
-    ctx.restore();
-  }
+  // 0.1–0.7s: Large Hero Product Image Box (x=60, y=300, 340x357, 28px radius, 7px #FFD800 ring, object-fit cover + sharpen)
+  drawHeroPriceRaceProductBox(
+    ctx,
+    productImage,
+    data.productName,
+    frame.productImagePop
+  );
 
-  // 0.18–0.65s: Product Card (y = 408..590)
-  const cardY = SAFE_TOP + 178;
-  const cardH = 182;
+  // Right of image (x=436, width=584): Product Name (58px bold, 2 lines at y=318), Size Chip (y=462)
+  const {x: textX, maxWidth: textMaxW, nameY, nameFontSize, sizeChipY, questionY, questionFontSize} =
+    PRICE_RACE_LAYOUT.textCol;
+
   if (frame.productAlpha > 0.01) {
     ctx.save();
     ctx.globalAlpha = frame.productAlpha;
-    const cardSlide = (1 - frame.productAlpha) * 22;
-    const cy = cardY + cardSlide;
+    const slideY = (1 - frame.productAlpha) * 16;
 
-    ctx.fillStyle = 'rgba(30, 30, 30, 0.94)';
-    ctx.strokeStyle = 'rgba(255, 216, 0, 0.28)';
-    ctx.lineWidth = 2.5;
-    drawRoundedRect(ctx, SIDE_PAD, cy, INNER_W, cardH, 24);
-    ctx.fill();
-    ctx.stroke();
-
-    const imgSize = 142;
-    const imgX = SIDE_PAD + 20;
-    const imgY = cy + (cardH - imgSize) / 2;
-    drawFramedProductImageOrFallback(
-      ctx,
-      productImage,
-      data.productName,
-      imgX,
-      imgY,
-      imgSize,
-      18,
-      'rgba(255, 255, 255, 0.15)',
-      0.92 + 0.08 * frame.productAlpha,
-      frame.productAlpha
-    );
-
-    const textX = imgX + imgSize + 24;
-    const textMaxW = SIDE_PAD + INNER_W - 24 - textX;
-    ctx.font = `800 35px ${DISPLAY_FONT}`;
+    ctx.font = `800 ${nameFontSize}px ${DISPLAY_FONT}`;
     const lines = wrapCanvasTextLines(
       (txt) => ctx.measureText(txt).width,
       data.productName,
       textMaxW,
       2
     );
-    const lineH = 42;
-    const hasChip = Boolean(data.sizeLabel);
-    const blockH = lines.length * lineH + (hasChip ? 48 : 0);
-    let ty = cy + (cardH - blockH) / 2;
-
+    const lineH = 66;
     ctx.fillStyle = WHITE;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     lines.forEach((line, idx) => {
-      ctx.fillText(line, textX, ty + idx * lineH);
+      ctx.fillText(line, textX, nameY + slideY + idx * lineH, textMaxW);
     });
 
-    if (hasChip) {
-      const chipY = ty + lines.length * lineH + 10;
-      ctx.font = `800 21px ${MONO_FONT}`;
-      const chipW = Math.ceil(ctx.measureText(data.sizeLabel).width) + 28;
-      const chipH = 38;
+    if (data.sizeLabel) {
+      const chipY = sizeChipY + slideY;
+      ctx.font = `800 24px ${MONO_FONT}`;
+      const chipW = Math.min(
+        textMaxW,
+        Math.ceil(ctx.measureText(data.sizeLabel).width) + 34
+      );
+      const chipH = 46;
       ctx.fillStyle = YELLOW;
-      drawRoundedRect(ctx, textX, chipY, chipW, chipH, 10);
+      drawRoundedRect(ctx, textX, chipY, chipW, chipH, 12);
       ctx.fill();
 
       ctx.fillStyle = BG;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(data.sizeLabel, textX + chipW / 2, chipY + chipH / 2 + 1);
+      ctx.fillText(
+        data.sizeLabel,
+        textX + chipW / 2,
+        chipY + chipH / 2 + 1,
+        chipW - 16
+      );
     }
 
     ctx.restore();
   }
 
-  // 0.8–3s: Shop Race Lanes (y = 622..1210, supports 1..5 shops)
-  const lanesTop = cardY + cardH + 34; // 624
+  // Question "Who's cheapest this week?" at x=436, y=546, 34px bold
+  if (frame.questionAlpha > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = frame.questionAlpha;
+    const qY = questionY + (1 - frame.questionAlpha) * 14;
+    ctx.fillStyle = WHITE;
+    ctx.font = `800 ${questionFontSize}px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(
+      data.isSingleShop ? "This week's spotlight deal" : "Who's cheapest this week?",
+      textX,
+      qY,
+      textMaxW
+    );
+    ctx.restore();
+  }
+
+  // 0.8–3s: Shop Race Lanes strictly starting at y=700 (supports 1..5 shops without overlapping hero or savings)
+  const lanesStartY = PRICE_RACE_LAYOUT.lanesStartY; // 700
   const nLanes = Math.max(1, frame.lanes.length);
-  const laneGap = nLanes >= 5 ? 14 : 20;
+  const laneGap = nLanes >= 5 ? 13 : nLanes === 4 ? 16 : 20;
   const laneH =
-    nLanes <= 2 ? 156 : nLanes === 3 ? 138 : nLanes === 4 ? 120 : 104;
-  const totalLanesH = nLanes * laneH + (nLanes - 1) * laneGap;
-  const maxLanesZoneH = 576; // ends <= 1200
-  const lanesStartY =
-    lanesTop + Math.max(0, Math.floor((maxLanesZoneH - totalLanesH) / 2));
+    nLanes <= 2 ? 152 : nLanes === 3 ? 132 : nLanes === 4 ? 114 : 98;
 
   if (frame.lanesAlpha > 0.01) {
     frame.lanes.forEach((itemLane, idx) => {
@@ -985,7 +1203,7 @@ export function renderPriceRaceFrame(
   }
 
   // 3–4s: Huge savings reveal ("Shop smart and save up to" / "R8.96" / "32% less than the dearest") + confetti
-  const savingsCenterY = 1326;
+  const savingsCenterY = 1362;
   if (frame.savingAlpha > 0.01) {
     ctx.save();
     ctx.globalAlpha = frame.savingAlpha;
@@ -1054,8 +1272,8 @@ export function renderPriceRaceFrame(
 
   // 4.2–5s: Yellow CTA button slides up strictly above bottom 320px safe zone (y <= 1600)
   if (frame.ctaAlpha > 0.01) {
-    const ctaH = 104;
-    const ctaY = H - SAFE_BOTTOM - ctaH - 22 + frame.ctaSlideY; // 1474..1578
+    const ctaH = 100;
+    const ctaY = H - SAFE_BOTTOM - ctaH - 22 + frame.ctaSlideY; // 1478..1578
     ctx.save();
     ctx.globalAlpha = frame.ctaAlpha;
     ctx.shadowColor = 'rgba(255, 216, 0, 0.36)';
