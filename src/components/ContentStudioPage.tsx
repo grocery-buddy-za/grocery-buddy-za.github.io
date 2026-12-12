@@ -56,7 +56,8 @@ import {
   preloadProductImagesManifest,
   subscribeProductImagesManifest,
 } from '../lib/productImages';
-import type {CatalogueMeta, IndexedProduct, ShopKey} from '../types/grocery';
+import {CATEGORIES} from '../data/categories';
+import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types/grocery';
 import {ItemTile} from './ItemTile';
 import type {CatalogueLoadStatus} from './SignInScreen';
 
@@ -81,7 +82,7 @@ const THEME_FILTERS: Array<{
   key: ContentThemeFilter;
   label: string;
 }> = [
-  {key: 'all', label: 'All Specials'},
+  {key: 'all', label: 'All Items'},
   {key: 'weekend', label: 'Weekend'},
   {key: 'braai', label: 'Braai & Meat'},
   {key: 'alcohol', label: 'Alcohol'},
@@ -193,11 +194,13 @@ export function ContentStudioPage({
   catalogueStatus,
   onRetryLoad,
 }: ContentStudioPageProps) {
-  const [includeSingleStore, setIncludeSingleStore] = useState(false);
+  const [includeSingleStore, setIncludeSingleStore] = useState(true);
   const [themeFilter, setThemeFilter] = useState<ContentThemeFilter>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | CategoryKey>('all');
   const [storeFilter, setStoreFilter] = useState<'all' | ShopKey>('all');
   const [selectedId, setSelectedId] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [visibleLimit, setVisibleLimit] = useState(120);
   const [format, setFormat] = useState<ContentCanvasFormat>('square');
 
   const [captions, setCaptions] = useState<GeneratedCaptionsResponse | null>(null);
@@ -315,6 +318,7 @@ export function ContentStudioPage({
         minStores: includeSingleStore ? 1 : 2,
         includeAlcohol: true,
         includeOutdoorBraai: true,
+        includeAllCategories: true,
       }),
     [catalogue, catalogueMeta, includeSingleStore]
   );
@@ -334,16 +338,32 @@ export function ContentStudioPage({
     [allSpecials, themeFilter]
   );
 
+  const categoryCounts = useMemo(() => {
+    const counts: Partial<Record<CategoryKey, number>> = {};
+    for (const item of themeFilteredItems) {
+      counts[item.category] = (counts[item.category] || 0) + 1;
+    }
+    return counts;
+  }, [themeFilteredItems]);
+
+  const categoryFilteredItems = useMemo(
+    () =>
+      categoryFilter === 'all'
+        ? themeFilteredItems
+        : themeFilteredItems.filter((item) => item.category === categoryFilter),
+    [themeFilteredItems, categoryFilter]
+  );
+
   const storeCounts = useMemo(
-    () => countStoresInContentItems(themeFilteredItems),
-    [themeFilteredItems]
+    () => countStoresInContentItems(categoryFilteredItems),
+    [categoryFilteredItems]
   );
 
   const filteredItems = useMemo(() => {
     const byStore =
       storeFilter === 'all'
-        ? themeFilteredItems
-        : themeFilteredItems.filter((item) =>
+        ? categoryFilteredItems
+        : categoryFilteredItems.filter((item) =>
             item.stores.some((s) => s.store === storeFilter)
           );
 
@@ -356,7 +376,12 @@ export function ContentStudioPage({
         .join(' ')}`.toLowerCase();
       return tokens.every((tok) => hay.includes(tok));
     });
-  }, [themeFilteredItems, storeFilter, searchQuery]);
+  }, [categoryFilteredItems, storeFilter, searchQuery]);
+
+  // Reset pagination when filters or search change
+  useEffect(() => {
+    setVisibleLimit(120);
+  }, [includeSingleStore, themeFilter, categoryFilter, storeFilter, searchQuery]);
 
   const cheapestOfWeek = useMemo(
     () => pickCheapestOfTheWeek(filteredItems.length > 0 ? filteredItems : allSpecials),
@@ -695,7 +720,7 @@ export function ContentStudioPage({
                 </span>
               </div>
               <p className="font-mono text-[11px] font-semibold text-[#111111]/80">
-                {allSpecials.length.toLocaleString()} specials across 7 stores · Weekend, Braai &amp; Alcohol enabled
+                {allSpecials.length.toLocaleString()} items across 7 stores · Multi-store &amp; single-shop
               </p>
             </div>
           </div>
@@ -812,7 +837,7 @@ export function ContentStudioPage({
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search braai, beer, wine, wors, milk…"
+                    placeholder="Search any product, brand, braai, liquor…"
                     className="w-full rounded-xl border border-zinc-300 bg-zinc-50 py-2.5 pl-9 pr-3 text-sm text-[#111111] placeholder:text-zinc-400 focus:border-[#111111] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -842,12 +867,39 @@ export function ContentStudioPage({
                       >
                         {t.label}{' '}
                         <span className={active ? 'text-[#FFD600]/80' : 'text-zinc-500'}>
-                          ({themeCounts[t.key]})
+                          ({themeCounts[t.key].toLocaleString()})
                         </span>
                       </button>
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Category Filter */}
+              <div className="mt-2.5">
+                <label htmlFor="content-category-filter" className="sr-only">
+                  Filter by category
+                </label>
+                <select
+                  id="content-category-filter"
+                  data-testid="content-category-filter"
+                  value={categoryFilter}
+                  onChange={(e) =>
+                    setCategoryFilter(e.target.value as 'all' | CategoryKey)
+                  }
+                  className="w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-2 text-xs font-bold text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none cursor-pointer"
+                >
+                  <option value="all">
+                    All Categories ({themeFilteredItems.length.toLocaleString()})
+                  </option>
+                  {CATEGORIES.filter((c) => (categoryCounts[c.key] || 0) > 0).map(
+                    (c) => (
+                      <option key={c.key} value={c.key}>
+                        {c.label} ({(categoryCounts[c.key] || 0).toLocaleString()})
+                      </option>
+                    )
+                  )}
+                </select>
               </div>
 
               {/* All 7 Stores Filter Bar */}
@@ -857,15 +909,15 @@ export function ContentStudioPage({
                   <button
                     type="button"
                     data-testid="toggle-single-store-btn"
-                    aria-pressed={includeSingleStore}
+                    aria-pressed={!includeSingleStore}
                     onClick={() => setIncludeSingleStore((prev) => !prev)}
                     className={`rounded border px-2 py-0.5 font-mono text-[10px] font-bold transition-colors cursor-pointer ${
-                      includeSingleStore
+                      !includeSingleStore
                         ? 'border-[#111111] bg-[#FFD600] text-[#111111]'
                         : 'border-zinc-300 bg-zinc-50 text-zinc-700 hover:border-[#111111]'
                     }`}
                   >
-                    {includeSingleStore ? '1+ store deals ON' : 'Include 1-shop deals'}
+                    {includeSingleStore ? 'All items (1+)' : '2+ stores only'}
                   </button>
                 </div>
 
@@ -905,7 +957,7 @@ export function ContentStudioPage({
                       >
                         {CONTENT_STORE_LABELS[shop]}{' '}
                         <span className="font-mono text-[10px] text-zinc-500">
-                          ({count})
+                          ({count.toLocaleString()})
                         </span>
                       </button>
                     );
@@ -914,12 +966,16 @@ export function ContentStudioPage({
               </div>
 
               <div className="mt-2.5 flex items-center justify-between text-[11px] font-mono text-zinc-500">
-                <span>{filteredItems.length} matching specials</span>
-                {(themeFilter !== 'all' || storeFilter !== 'all' || searchQuery) && (
+                <span>{filteredItems.length.toLocaleString()} matching items</span>
+                {(themeFilter !== 'all' ||
+                  categoryFilter !== 'all' ||
+                  storeFilter !== 'all' ||
+                  searchQuery) && (
                   <button
                     type="button"
                     onClick={() => {
                       setThemeFilter('all');
+                      setCategoryFilter('all');
                       setStoreFilter('all');
                       setSearchQuery('');
                     }}
@@ -932,13 +988,13 @@ export function ContentStudioPage({
 
               <div
                 role="listbox"
-                aria-label="Specials ready for content creation"
+                aria-label="Items ready for content creation"
                 className="mt-2 max-h-[280px] lg:max-h-[430px] space-y-2 overflow-y-auto pr-1"
               >
                 {filteredItems.length === 0 ? (
                   <div className="py-6 px-3 text-center space-y-3">
                     <p className="text-xs text-zinc-600">
-                      No matching {includeSingleStore ? '' : 'multi-store '}specials found for the current filters.
+                      No matching {includeSingleStore ? '' : 'multi-store '}items found for the current filters.
                     </p>
                     {!includeSingleStore && (
                       <button
@@ -946,12 +1002,13 @@ export function ContentStudioPage({
                         onClick={() => setIncludeSingleStore(true)}
                         className="inline-flex min-h-[38px] items-center justify-center rounded-xl border-2 border-[#111111] bg-[#FFD600] px-3 text-xs font-extrabold text-[#111111] cursor-pointer"
                       >
-                        Show single-store weekend deals
+                        Include all single-store items
                       </button>
                     )}
                   </div>
                 ) : (
-                  filteredItems.slice(0, 120).map((item) => {
+                  <>
+                    {filteredItems.slice(0, visibleLimit).map((item) => {
                     const active = item.id === selectedItem?.id;
                     const winnerLabel =
                       item.stores.length === 1
@@ -1039,7 +1096,18 @@ export function ContentStudioPage({
                         </div>
                       </button>
                     );
-                  })
+                    })}
+                    {filteredItems.length > visibleLimit && (
+                      <button
+                        type="button"
+                        data-testid="load-more-content-items-btn"
+                        onClick={() => setVisibleLimit((prev) => prev + 120)}
+                        className="w-full min-h-[40px] rounded-xl border-2 border-[#111111] bg-[#FFFDF7] px-3 py-2 text-xs font-extrabold text-[#111111] hover:bg-[#FFD600] transition-colors cursor-pointer"
+                      >
+                        Show more ({Math.min(visibleLimit, filteredItems.length).toLocaleString()} of {filteredItems.length.toLocaleString()})
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             </section>

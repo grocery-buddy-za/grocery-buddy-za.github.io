@@ -118,6 +118,7 @@ export interface ContentSpecialsOptions {
   minStores?: number;
   includeAlcohol?: boolean;
   includeOutdoorBraai?: boolean;
+  includeAllCategories?: boolean;
   allowUnsizedSingleStore?: boolean;
 }
 
@@ -408,6 +409,7 @@ export function buildContentSpecialsFromOffers(
   const minStores = Math.max(1, Math.min(options?.minStores ?? 2, targetStores.length));
   const includeAlcohol = options?.includeAlcohol ?? true;
   const includeOutdoorBraai = options?.includeOutdoorBraai ?? true;
+  const includeAllCategories = options?.includeAllCategories ?? true;
   const allowUnsized = options?.allowUnsizedSingleStore ?? minStores === 1;
 
   const groups = new Map<
@@ -429,10 +431,10 @@ export function buildContentSpecialsFromOffers(
     if (offer.inStock === false) continue;
 
     const category = offer.category || 'other';
-    if (HARD_EXCLUDED_CATEGORIES.has(category)) continue;
+    if (!includeAllCategories && HARD_EXCLUDED_CATEGORIES.has(category)) continue;
     if (!includeAlcohol && category === 'liquor') continue;
-    if (!includeOutdoorBraai && category === 'outdoor') continue;
-    if (NON_FOOD_TRAP_RE.test(offer.name)) continue;
+    if (!includeAllCategories && !includeOutdoorBraai && category === 'outdoor') continue;
+    if (!includeAllCategories && NON_FOOD_TRAP_RE.test(offer.name)) continue;
 
     if (
       !includeAlcohol &&
@@ -441,7 +443,7 @@ export function buildContentSpecialsFromOffers(
       continue;
     }
 
-    if (category === 'outdoor' && !isBraaiProduct(offer.name, category)) {
+    if (!includeAllCategories && category === 'outdoor' && !isBraaiProduct(offer.name, category)) {
       continue;
     }
 
@@ -449,13 +451,17 @@ export function buildContentSpecialsFromOffers(
     if (validTo && validTo < todayIso) continue;
 
     if (
-      MULTI_ITEM_COMBO_RE.test(offer.name) ||
-      (/\s\+\s/.test(offer.name) && !/\(buy\s*(?:any\s*)?\d+\)/i.test(offer.name))
+      !includeAllCategories &&
+      (MULTI_ITEM_COMBO_RE.test(offer.name) ||
+        (/\s\+\s/.test(offer.name) && !/\(buy\s*(?:any\s*)?\d+\)/i.test(offer.name)))
     ) {
       continue;
     }
 
-    const price = resolveSingleUnitOfferPrice(offer);
+    const price = resolveSingleUnitOfferPrice(
+      offer,
+      includeAllCategories ? 500_000 : 5000
+    );
     if (price === null) continue;
 
     const sizeInfo = extractContentCanonicalSize(
@@ -510,20 +516,24 @@ export function buildContentSpecialsFromOffers(
 
   const results: ContentSpecialItem[] = [];
 
-  for (const [id, group] of groups.entries()) {
-    const matchedStores = targetStores.filter((s) => Boolean(group.byStore[s]));
-    if (matchedStores.length < minStores) continue;
-
+  const pushGroupResult = (
+    id: string,
+    matchedStores: ShopKey[],
+    group: {
+      names: string[];
+      sizeLabel: string;
+      category: CategoryKey;
+      hasBraaiSignal: boolean;
+      hasAlcoholSignal: boolean;
+      hasPromoSignal: boolean;
+      byStore: Partial<Record<ShopKey, {offer: SpecialOfferInput; price: number}>>;
+      allOffers: Array<{offer: SpecialOfferInput; price: number}>;
+    }
+  ) => {
     const prices = matchedStores.map((s) => group.byStore[s]!.price);
     const lowestPrice = Math.min(...prices);
     const highestPrice = Math.max(...prices);
     const priceDiff = round2(highestPrice - lowestPrice);
-    const spreadRatio = highestPrice > 0 ? priceDiff / highestPrice : 0;
-
-    if (matchedStores.length >= 2 && spreadRatio > MAX_PLAUSIBLE_SAVING_RATIO) {
-      continue;
-    }
-
     const cheapestCount = prices.filter((p) => p === lowestPrice).length;
     const isSingleStore = matchedStores.length === 1;
     const hasSingleWinner = !isSingleStore && cheapestCount === 1;
@@ -545,8 +555,6 @@ export function buildContentSpecialsFromOffers(
       };
     });
 
-    // Order stores by cheapest first when more than 3 stores are present,
-    // while keeping standard order for classic 3-store outputs
     if (matchedStores.length > 3) {
       stores.sort((a, b) => a.price - b.price || a.storeLabel.localeCompare(b.storeLabel));
     }
@@ -554,7 +562,8 @@ export function buildContentSpecialsFromOffers(
     const productName = pickCleanestDisplayName(group.names);
     const isAlcohol = group.hasAlcoholSignal || isAlcoholProduct(productName, group.category);
     const isBraai = group.hasBraaiSignal || isBraaiProduct(productName, group.category);
-    const isStaple = STAPLE_PRIORITY_RE.test(productName);
+    const isStaple =
+      !NON_FOOD_TRAP_RE.test(productName) && STAPLE_PRIORITY_RE.test(productName);
     const isWeekendSpecial =
       isBraai ||
       isAlcohol ||
@@ -619,6 +628,40 @@ export function buildContentSpecialsFromOffers(
       ),
       imageCandidates,
     });
+  };
+
+  for (const [id, group] of groups.entries()) {
+    const matchedStores = targetStores.filter((s) => Boolean(group.byStore[s]));
+    if (matchedStores.length < minStores) continue;
+
+    const prices = matchedStores.map((s) => group.byStore[s]!.price);
+    const lowestPrice = Math.min(...prices);
+    const highestPrice = Math.max(...prices);
+    const priceDiff = round2(highestPrice - lowestPrice);
+    const spreadRatio = highestPrice > 0 ? priceDiff / highestPrice : 0;
+
+    if (matchedStores.length >= 2 && spreadRatio > MAX_PLAUSIBLE_SAVING_RATIO) {
+      if (minStores === 1) {
+        // Split outlier multi-store spreads into individual 1-shop spotlights
+        // instead of discarding valid catalogue items.
+        for (const s of matchedStores) {
+          const entry = group.byStore[s]!;
+          pushGroupResult(`${id}::${s}`, [s], {
+            names: [entry.offer.name],
+            sizeLabel: group.sizeLabel,
+            category: entry.offer.category || group.category,
+            hasBraaiSignal: isBraaiProduct(entry.offer.name, entry.offer.category || group.category),
+            hasAlcoholSignal: isAlcoholProduct(entry.offer.name, entry.offer.category || group.category),
+            hasPromoSignal: buildPromoNote(entry.offer, entry.price) !== undefined,
+            byStore: {[s]: entry},
+            allOffers: [entry],
+          });
+        }
+      }
+      continue;
+    }
+
+    pushGroupResult(id, matchedStores, group);
   }
 
   results.sort((a, b) => {
@@ -660,6 +703,7 @@ export function buildThreeStoreSpecialsFromOffers(
     minStores: 3,
     includeAlcohol: false,
     includeOutdoorBraai: false,
+    includeAllCategories: false,
     allowUnsizedSingleStore: false,
   });
 }

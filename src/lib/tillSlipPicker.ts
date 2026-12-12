@@ -458,16 +458,20 @@ export function isAgeRestrictedOffer(
 }
 
 export function resolveSingleUnitOfferPrice(
-  offer: SpecialOfferInput
+  offer: SpecialOfferInput,
+  maxPrice = 5000
 ): number | null {
   if (offer.multiBuy && offer.multiBuy.qty > 1) {
     const single = offer.multiBuy.singlePrice;
-    if (Number.isFinite(single) && single > 0) {
+    if (Number.isFinite(single) && single > 0 && single <= maxPrice) {
       return round2(single);
     }
     const bundle = offer.multiBuy.bundlePrice || offer.price;
     if (Number.isFinite(bundle) && bundle > 0) {
-      return round2(bundle / offer.multiBuy.qty);
+      const unit = bundle / offer.multiBuy.qty;
+      if (unit <= maxPrice) {
+        return round2(unit);
+      }
     }
     return null;
   }
@@ -483,7 +487,7 @@ export function resolveSingleUnitOfferPrice(
       ? cardPrice
       : basePrice;
 
-  if (!Number.isFinite(chosen) || chosen <= 0 || chosen > 5000) {
+  if (!Number.isFinite(chosen) || chosen <= 0 || chosen > maxPrice) {
     return null;
   }
   return round2(chosen);

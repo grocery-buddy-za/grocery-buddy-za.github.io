@@ -429,3 +429,80 @@ test('buildCanvasImageAttemptUrls proxies third-party CDNs and keeps GitHub Page
   assert.deepEqual(attempts[3], {src: '/assets/aistudio/local.png'});
 });
 
+test('buildContentSpecialsFromOffers includes appliances, devices, toys, cosmetics, combos, and splits outlier spreads when minStores=1', () => {
+  const offers: SpecialOfferInput[] = [
+    {
+      id: 'm-airfryer',
+      name: 'Hisense Digital Air Fryer 8L',
+      price: 1299,
+      store: 'makro',
+      category: 'appliances',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'm-tv',
+      name: 'Samsung UHD Smart TV',
+      price: 6999,
+      store: 'makro',
+      category: 'devices',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'c-lego',
+      name: 'LEGO Classic Creative Box',
+      price: 399,
+      store: 'checkers',
+      category: 'toys',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'd-oil',
+      name: 'Bio-Oil Skincare Oil 200ml',
+      price: 249.99,
+      store: 'dischem',
+      category: 'personal',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'p-hamper',
+      name: 'Braai Starter Combo Pack',
+      price: 199.99,
+      store: 'pnp',
+      category: 'meat',
+      validTo: VALID_TO,
+    },
+    // Outlier spread (>60%) across 2 stores should split into 2 single-store spotlights instead of disappearing
+    {
+      id: 'c-outlier',
+      name: 'Olive Oil Bottle 500ml',
+      price: 199.99,
+      store: 'checkers',
+      category: 'pantry',
+      validTo: VALID_TO,
+    },
+    {
+      id: 'm-outlier',
+      name: 'Olive Oil Bottle 500ml',
+      price: 39.99,
+      store: 'makro',
+      category: 'pantry',
+      validTo: VALID_TO,
+    },
+  ];
+
+  const items = buildContentSpecialsFromOffers(offers, {
+    todayIso: TODAY,
+    minStores: 1,
+    includeAllCategories: true,
+  });
+
+  assert.equal(items.length, 7);
+  assert.ok(items.some((i) => i.category === 'appliances'));
+  assert.ok(items.some((i) => i.category === 'devices'));
+  assert.ok(items.some((i) => i.category === 'toys'));
+  assert.ok(items.some((i) => /Bio-Oil/i.test(i.productName) && !i.isStaple));
+  assert.ok(items.some((i) => /Braai Starter Combo/i.test(i.productName)));
+  assert.equal(items.filter((i) => /Olive Oil/i.test(i.productName)).length, 2);
+});
+
+
