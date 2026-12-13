@@ -106,11 +106,10 @@ const FOOD_DRINK_CATEGORIES = new Set([
   'frozen',
   'drinks',
   'hot',
-  'liquor',
 ]);
 
 const NON_GROCERY_DEAL_NOISE_RE =
-  /\b(?:fisher-price|lego|barbie|hot tub|scuba|robotic pool|tissot|watch|perfume|eau de|serum|spf|sunscreen|cleanser|moisturizer|dermatological|vitamin|toothbrush)\b/i;
+  /\b(?:fisher-price|lego|barbie|hot tub|scuba|robotic pool|tissot|watch|perfume|eau de|serum|spf|sunscreen|cleanser|moisturizer|moisturizing|activator|dermatological|vitamin|toothbrush|curling|shampoo|conditioner|lotion|deodorant|makeup|mascara|lipstick|rose water|for men|sausage tree|mondia|mulondo|sweetroot|wine|brandy|whisky|whiskey|vodka|gin|rum|tequila|beer|cider|lager|champagne|prosecco|liqueur)\b/i;
 
 export function pickTopWeeklyDeals(
   catalogue: IndexedProduct[],
@@ -132,20 +131,29 @@ export function pickTopWeeklyDeals(
 
     const regularPrice = prod.combo?.regularPrice;
     const comboSaving =
-      regularPrice && regularPrice > effPrice ? regularPrice - effPrice : 0;
+      regularPrice && regularPrice > effPrice && regularPrice <= effPrice * 2.5
+        ? regularPrice - effPrice
+        : 0;
     const cardSaving =
       prod.card && prod.cardPrice < prod.price && ownedCards.includes(prod.card)
         ? prod.price - prod.cardPrice
         : 0;
     const multiSaving =
-      prod.multiBuy && prod.multiBuy.singlePrice * prod.multiBuy.qty > prod.multiBuy.bundlePrice
-        ? prod.multiBuy.singlePrice * prod.multiBuy.qty - prod.multiBuy.bundlePrice
+      prod.multiBuy &&
+      prod.multiBuy.qty > 1 &&
+      prod.multiBuy.singlePrice * prod.multiBuy.qty > prod.multiBuy.bundlePrice
+        ? (prod.multiBuy.singlePrice * prod.multiBuy.qty - prod.multiBuy.bundlePrice) /
+          prod.multiBuy.qty
+        : 0;
+    const directComboSaving =
+      prod.combo?.saving && prod.combo.saving <= effPrice * 1.4
+        ? prod.combo.saving
         : 0;
 
     const savingAmount = Number(
-      Math.max(comboSaving, cardSaving, multiSaving, prod.combo?.saving || 0).toFixed(2)
+      Math.max(comboSaving, cardSaving, multiSaving, directComboSaving).toFixed(2)
     );
-    if (savingAmount < 2) continue;
+    if (savingAmount < 2 || savingAmount > effPrice * 1.4) continue;
 
     const dedupeKey = `${prod.store}:${prod.normalizedKey}`;
     if (seenKeys.has(dedupeKey)) continue;

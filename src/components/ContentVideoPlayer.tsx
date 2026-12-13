@@ -1,6 +1,8 @@
 import {
   AlertCircle,
+  Code2,
   Download,
+  ExternalLink,
   Loader2,
   Pause,
   Play,
@@ -9,6 +11,7 @@ import {
 import {memo, useCallback, useEffect, useRef, useState} from 'react';
 import type {ContentSpecialItem} from '../lib/contentPost';
 import {
+  buildPriceDropClipHtml,
   CONTENT_VIDEO_SPECS,
   type ContentVideoFormat,
   makeVideoDownloadFilename,
@@ -199,26 +202,51 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
     };
   }, []);
 
+  const handleDownloadHtmlClip = useCallback(() => {
+    if (!selectedItem) return;
+    const html = buildPriceDropClipHtml(
+      selectedItem,
+      loadedCanvasImage?.src || undefined
+    );
+    const slug =
+      selectedItem.productName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 38) || 'weekly-special';
+    const blob = new Blob([html], {type: 'text/html;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `grocery-buddy-${slug}-price-drop-1080x1350.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }, [selectedItem, loadedCanvasImage]);
+
   return (
     <>
-      {/* MP4 Animation Format Switcher: Price Race (9:16) vs Weekend Braai Till Check (1:1) */}
+      {/* MP4 Animation Format Switcher: Price Race (9:16), Braai Till Check (1:1), Price Drop (4:5) */}
       <div
         role="group"
         aria-label="Animated MP4 format"
-        className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2"
+        className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3"
       >
-        {(['price-race', 'braai-till-check'] as const).map((vFmt) => {
+        {(['price-race', 'braai-till-check', 'price-drop'] as const).map((vFmt) => {
           const itemSpec = CONTENT_VIDEO_SPECS[vFmt];
           const active = videoFormat === vFmt;
+          const testId =
+            vFmt === 'price-race'
+              ? 'video-format-price-race'
+              : vFmt === 'price-drop'
+                ? 'video-format-price-drop'
+                : 'video-format-braai-till';
           return (
             <button
               key={vFmt}
               type="button"
-              data-testid={
-                vFmt === 'price-race'
-                  ? 'video-format-price-race'
-                  : 'video-format-braai-till'
-              }
+              data-testid={testId}
               aria-pressed={active}
               disabled={exportingMp4}
               onClick={() => setVideoFormat(vFmt)}
@@ -379,6 +407,30 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
             className="h-full bg-[#111111] transition-all duration-150"
             style={{width: `${exportProgress.pct}%`}}
           />
+        </div>
+      )}
+
+      {videoFormat === 'price-drop' && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="download-price-drop-html-btn"
+            disabled={!selectedItem}
+            onClick={handleDownloadHtmlClip}
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-[#111111] bg-white px-3 text-xs font-extrabold text-[#111111] hover:bg-zinc-100 disabled:opacity-60 cursor-pointer"
+          >
+            <Code2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Download HTML Clip (1-file)</span>
+          </button>
+          <a
+            href="/price-drop-clip.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-zinc-300 bg-zinc-50 px-3 text-xs font-bold text-zinc-800 hover:border-[#111111]"
+          >
+            <span>Open standalone clip</span>
+            <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          </a>
         </div>
       )}
 

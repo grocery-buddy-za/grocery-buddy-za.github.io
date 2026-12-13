@@ -82,9 +82,11 @@ import type {
   ShopComparisonRow,
   ShopKey,
   ShopMode,
+  SpendLogEntry,
   SubstituteSuggestion,
   WatchedItem,
 } from '../types/grocery';
+import {HomeScreen} from './HomeScreen';
 import {ItemTile} from './ItemTile';
 import {NearbyStoresCard} from './NearbyStoresCard';
 import {ShopLogo} from './ShopLogo';
@@ -145,7 +147,6 @@ interface BuddyViewProps {
   onClearList: () => void;
   onNavigate: (view: AppView) => void;
   onOpenProduct: (id: string) => void;
-  onOpenHowItWorks?: () => void;
   onNotify: (msg: string) => void;
   singleQuery: string;
   onSingleQueryChange: (next: string) => void;
@@ -154,6 +155,8 @@ interface BuddyViewProps {
   catalogueStatus?: 'loading' | 'ready' | 'error';
   catalogueWarning?: string | null;
   onRetryLoad?: () => void;
+  spendingHistory?: SpendLogEntry[];
+  monthlyBudgetGoal?: number;
 }
 
 type BuddyStep = 'welcome' | 'build' | 'results';
@@ -312,7 +315,6 @@ export function BuddyView({
   onClearList,
   onNavigate,
   onOpenProduct,
-  onOpenHowItWorks,
   onNotify,
   singleQuery,
   onSingleQueryChange,
@@ -321,6 +323,8 @@ export function BuddyView({
   catalogueStatus = 'ready',
   catalogueWarning = null,
   onRetryLoad,
+  spendingHistory = [],
+  monthlyBudgetGoal = 500,
 }: BuddyViewProps) {
   const [step, setStep] = useState<BuddyStep>(() =>
     needs.length > 0 ? 'results' : 'welcome'
@@ -429,10 +433,14 @@ export function BuddyView({
     if (quickSearchNonce <= 0) return;
     setShowQuickCheck(true);
     requestAnimationFrame(() => {
-      quickItemRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start',
-      });
+      if (quickItemRef.current) {
+        quickItemRef.current.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      } else {
+        window.scrollTo({top: 0, behavior: 'smooth'});
+      }
     });
   }, [quickSearchNonce]);
 
@@ -1521,95 +1529,39 @@ export function BuddyView({
   return (
     <div className="space-y-5 min-w-0 max-w-full">
       {/* ============================================================
-          STEP 1: FIRST-TIME WELCOME (Unified Compare Hero + Search & Barcode)
+          STEP 1: HOME SCREEN (Dark Theme, Single Focal Search + Comparison)
       ============================================================ */}
       {step === 'welcome' && (
-        <section
-          aria-labelledby="compare-welcome-title"
-          className="rounded-3xl bg-white dark:bg-zinc-900 px-5 py-7 sm:px-10 sm:py-9 shadow-[0_2px_16px_rgba(15,23,42,0.05)] dark:shadow-none"
-        >
-          <div className="mx-auto max-w-xl text-center space-y-5">
-            <div className="space-y-2.5">
-              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                Checkers · Pick n Pay · Shoprite · Woolworths · Makro · Dis-Chem · Clicks
-              </p>
-              <h1
-                id="compare-welcome-title"
-                className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-balance text-zinc-900 dark:text-white"
-              >
-                Find the cheapest basket in seconds
-              </h1>
-              <p className="mx-auto max-w-md text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                Compare {catalogue.length.toLocaleString('en-ZA')} weekly
-                specials across SA supermarkets — works offline during load-shedding.
-              </p>
-            </div>
-
-            <div className="space-y-3 pt-1">
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleStartWithQuickList}
-                  className="inline-flex min-h-[52px] w-full sm:w-auto sm:min-w-[260px] items-center justify-center gap-2 rounded-2xl bg-orange-600 px-7 py-3.5 text-sm sm:text-base font-semibold text-white shadow-sm hover:bg-orange-700 active:scale-[0.99] transition-all"
-                >
-                  <span>Start with a quick list</span>
-                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                </button>
-                {needs.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setStep('results')}
-                    className="inline-flex min-h-[52px] w-full sm:w-auto items-center justify-center gap-2 rounded-2xl bg-zinc-100 dark:bg-zinc-800 px-5 py-3.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-all"
-                  >
-                    <ShoppingCart className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300" aria-hidden="true" />
-                    <span>
-                      View active basket ({needs.length} item{needs.length === 1 ? '' : 's'})
-                    </span>
-                  </button>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pt-1 text-xs sm:text-sm">
-                {isVoiceSupported && (
-                  <button
-                    type="button"
-                    onClick={handleStartWithVoice}
-                    className="inline-flex min-h-[48px] items-center gap-1.5 font-semibold text-orange-700 dark:text-orange-300 hover:text-orange-800 dark:hover:text-orange-200 underline-offset-4 hover:underline"
-                  >
-                    <Mic className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Speak your list</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleStartBlankList}
-                  className="min-h-[48px] font-medium text-zinc-600 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 underline-offset-4 hover:underline"
-                >
-                  Build my own list
-                </button>
-                {onOpenHowItWorks && (
-                  <button
-                    type="button"
-                    onClick={onOpenHowItWorks}
-                    className="min-h-[48px] font-medium text-zinc-600 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 underline-offset-4 hover:underline"
-                  >
-                    How it works
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div
-            ref={quickItemRef}
-            data-testid="welcome-quick-search"
-            className={`mx-auto mt-5 border-t border-zinc-200/70 dark:border-zinc-800/80 pt-5 scroll-mt-20 ${
-              sortedSingleResult ? 'max-w-5xl' : 'max-w-xl'
-            }`}
-          >
-            {quickSearchContent}
-          </div>
-        </section>
+        <HomeScreen
+          catalogue={catalogue}
+          catalogueMeta={catalogueMeta}
+          catalogueStatus={catalogueStatus}
+          catalogueWarning={catalogueWarning}
+          onRetryLoad={onRetryLoad}
+          ownedCards={ownedCards}
+          singleQuery={singleQuery}
+          onSingleQueryChange={onSingleQueryChange}
+          sortedSingleResult={sortedSingleResult}
+          needsCount={needs.length}
+          spendingHistory={spendingHistory}
+          monthlyGoal={monthlyBudgetGoal}
+          isVoiceSupported={isVoiceSupported}
+          onBuildList={() => {
+            setStep('build');
+            requestAnimationFrame(() => {
+              buildInputRef.current?.focus();
+            });
+          }}
+          onSpeakList={handleStartWithVoice}
+          onViewActiveBasket={() => setStep('results')}
+          onOpenProduct={onOpenProduct}
+          onQuickAddProduct={onQuickAddProduct}
+          onNavigate={onNavigate}
+          onCompareOnList={(q) => {
+            onSearchList(q, needs.length > 0);
+            setStep('results');
+          }}
+        />
       )}
 
       {/* ============================================================

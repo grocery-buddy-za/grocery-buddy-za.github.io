@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="en-ZA">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Price Drop — Grocery Buddy ZA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Outfit:wght@700;800;900&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --sale-red-bright: #e11d2e;
+      --sale-red-deep: #b8101c;
+      --shadow-red: #6f060f;
+      --yellow: #ffd800;
+      --ink: #111216;
+      --white: #ffffff;
+      --win-delay: 2.35s;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #0a0b10;
+      color: var(--white);
+      font-family: "Outfit", ui-sans-serif, system-ui, sans-serif;
+      overflow: hidden;
+    }
+
+    .viewer {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 16px;
+    }
+
+    .frame-host {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+    }
+
+    .stage-scaler {
+      width: 1080px;
+      height: 1350px;
+      transform-origin: center center;
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.12);
+      flex: 0 0 auto;
+    }
+
+    .stage {
+      position: relative;
+      width: 1080px;
+      height: 1350px;
+      overflow: hidden;
+      background: var(--sale-red-deep);
+      user-select: none;
+    }
+
+    .stage-shake {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      animation: screenShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) var(--win-delay) 1 both;
+    }
+
+    /* Rotating sale-red starburst rays */
+    .rays {
+      position: absolute;
+      left: 50%;
+      top: 52%;
+      width: 2400px;
+      height: 2400px;
+      margin-left: -1200px;
+      margin-top: -1200px;
+      background: repeating-conic-gradient(
+        from 0deg,
+        var(--sale-red-bright) 0deg 9deg,
+        var(--sale-red-deep) 9deg 18deg
+      );
+      animation: spinRays 24s linear 0s infinite;
+      will-change: transform;
+    }
+
+    .vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        ellipse 80% 76% at 50% 48%,
+        rgba(0, 0, 0, 0) 36%,
+        rgba(38, 0, 4, 0.56) 100%
+      );
+      pointer-events: none;
+    }
+
+    /* Top chip + headline (0 - 0.8s) */
+    .header-area {
+      position: absolute;
+      left: 48px;
+      right: 48px;
+      top: 52px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 6;
+    }
+
+    .until-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 13px 34px;
+      border-radius: 999px;
+      background: var(--yellow);
+      color: var(--ink);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 27px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      box-shadow: 0 8px 0 var(--shadow-red), 0 16px 28px rgba(35, 0, 4, 0.45);
+      animation: chipPop 0.42s cubic-bezier(0.22, 1.28, 0.36, 1) 0.02s 1 both;
+    }
+
+    .headline {
+      margin: 14px 0 0;
+      font-family: "Outfit", sans-serif;
+      font-weight: 800;
+      font-size: 160px;
+      line-height: 0.94;
+      letter-spacing: -0.025em;
+      text-align: center;
+      text-transform: uppercase;
+      color: var(--white);
+      text-shadow: 0 12px 0 var(--shadow-red), 0 24px 36px rgba(36, 0, 4, 0.58);
+      animation: titlePop 0.54s cubic-bezier(0.2, 1.25, 0.36, 1) 0.18s 1 both;
+      white-space: nowrap;
+    }
+
+    /* Left: Product transparent PNG cut-out (0.5 - 1s) */
+    .product-zone {
+      position: absolute;
+      left: 72px;
+      top: 374px;
+      width: 440px;
+      height: 490px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+      animation: productPop 0.5s cubic-bezier(0.22, 1.28, 0.36, 1) 0.5s 1 both;
+    }
+
+    .product-img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      background: transparent;
+      filter: drop-shadow(0 26px 32px rgba(38, 0, 5, 0.58));
+      display: block;
+    }
+
+    /* CHEAPEST stamp slamming on product at final price */
+    .cheapest-stamp {
+      position: absolute;
+      left: 50%;
+      top: 72%;
+      padding: 14px 34px;
+      border-radius: 14px;
+      background: #e11d2e;
+      border: 6px solid #ffffff;
+      color: #ffffff;
+      font-family: "Outfit", sans-serif;
+      font-weight: 900;
+      font-size: 52px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+      transform-origin: center center;
+      animation: stampSlam 0.32s cubic-bezier(0.18, 1.38, 0.36, 1) calc(var(--win-delay) + 0.05s) 1 both;
+      pointer-events: none;
+    }
+
+    /* Right: Swinging price tag on string (0.7 - 1.8s) */
+    .tag-rig {
+      position: absolute;
+      right: 78px;
+      top: 292px;
+      width: 430px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform-origin: 50% 0%;
+      z-index: 5;
+      animation: tagSwingIn 1.1s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.7s 1 both;
+    }
+
+    .tag-string {
+      width: 6px;
+      height: 112px;
+      background: #141418;
+      border-radius: 3px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .tag-card {
+      position: relative;
+      width: 430px;
+      min-height: 360px;
+      margin-top: -18px;
+      padding: 60px 30px 38px;
+      border-radius: 28px;
+      background: #ffffff;
+      color: #141418;
+      box-shadow: 0 18px 0 rgba(105, 6, 14, 0.65), 0 32px 54px rgba(24, 0, 3, 0.55);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      animation: tagWinMorph 0.36s cubic-bezier(0.22, 1.3, 0.36, 1) var(--win-delay) 1 both;
+    }
+
+    .tag-eyelet {
+      position: absolute;
+      top: 22px;
+      left: 50%;
+      width: 28px;
+      height: 28px;
+      margin-left: -14px;
+      border-radius: 50%;
+      background: #b8101c;
+      border: 4px solid #141418;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.38);
+      z-index: 3;
+    }
+
+    .tag-slots {
+      position: relative;
+      width: 100%;
+      height: 252px;
+    }
+
+    .price-slot {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      opacity: 0;
+    }
+
+    .price-slot.is-intermediate {
+      animation:
+        slotDropIn 0.24s cubic-bezier(0.18, 1.12, 0.32, 1) var(--in-delay) 1 forwards,
+        slotDropOut 0.22s ease-in var(--out-delay) 1 forwards;
+    }
+
+    .price-slot.is-final {
+      animation: slotDropIn 0.24s cubic-bezier(0.18, 1.15, 0.32, 1) var(--in-delay) 1 forwards;
+    }
+
+    .slot-shop {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #4b5563;
+      margin-bottom: 6px;
+    }
+
+    .price-slot.is-final .slot-shop {
+      color: #7c0813;
+    }
+
+    .slot-price {
+      font-family: "Outfit", sans-serif;
+      font-size: 98px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      color: #141418;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .price-slot.is-final .slot-price {
+      color: #c81020;
+      font-size: 104px;
+    }
+
+    .slot-chip {
+      margin-top: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 20px;
+      border-radius: 10px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .slot-chip.is-dearest {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .slot-chip.is-drop {
+      background: #fff3b0;
+      color: #7c2d12;
+      border: 2px solid #facc15;
+    }
+
+    .slot-chip.is-cheapest {
+      background: #c81020;
+      color: #ffffff;
+    }
+
+    /* Bottom hero saving copy (3.0 - 3.5s) */
+    .saving-block {
+      position: absolute;
+      left: 56px;
+      right: 56px;
+      top: 906px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      z-index: 5;
+    }
+
+    .saving-line {
+      margin: 0;
+      font-family: "Outfit", sans-serif;
+      font-weight: 800;
+      font-size: 128px;
+      line-height: 1.02;
+      letter-spacing: -0.02em;
+      color: var(--white);
+      text-shadow: 0 10px 0 var(--shadow-red), 0 22px 34px rgba(36, 0, 4, 0.56);
+      animation: savingPop 0.44s cubic-bezier(0.2, 1.32, 0.36, 1) 3.0s 1 both;
+    }
+
+    .saving-line .saving-num {
+      color: var(--yellow);
+    }
+
+    .saving-product {
+      margin: 14px 0 0;
+      font-family: "Outfit", sans-serif;
+      font-weight: 700;
+      font-size: 36px;
+      line-height: 1.22;
+      color: #ffffff;
+      text-shadow: 0 4px 0 rgba(90, 4, 12, 0.85);
+      max-width: 920px;
+      animation: onProductIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) 3.25s 1 both;
+    }
+
+    /* White flash at final cheapest price */
+    .flash-overlay {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      pointer-events: none;
+      z-index: 9;
+      opacity: 0;
+      animation: whiteFlash 0.34s ease-out var(--win-delay) 1 both;
+    }
+
+    /* Black footer bar (4.1 - 5s) */
+    .footer-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 158px;
+      background: #0d0e12;
+      border-top: 4px solid rgba(255, 216, 0, 0.25);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      z-index: 8;
+      animation: footerSlideUp 0.48s cubic-bezier(0.18, 1, 0.32, 1) 4.1s 1 both;
+    }
+
+    .footer-url {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 40px;
+      font-weight: 800;
+      color: var(--yellow);
+      letter-spacing: 0.01em;
+    }
+
+    .footer-tagline {
+      font-family: "Outfit", sans-serif;
+      font-size: 23px;
+      font-weight: 700;
+      color: #e5e7eb;
+    }
+
+    /* Player controls bar outside the 1080x1350 frame */
+    .controls {
+      width: min(640px, 100%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: #161a22;
+      border: 1px solid #272c37;
+      flex: 0 0 auto;
+    }
+
+    .progress-track {
+      flex: 1 1 auto;
+      height: 8px;
+      border-radius: 999px;
+      background: #272c37;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      width: 100%;
+      height: 100%;
+      background: var(--yellow);
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+
+    .time-label {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: #d1d5db;
+      font-variant-numeric: tabular-nums;
+      min-width: 82px;
+      text-align: right;
+    }
+
+    .replay-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 0 16px;
+      border: none;
+      border-radius: 10px;
+      background: var(--yellow);
+      color: #111216;
+      font-family: "Outfit", sans-serif;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .replay-btn:hover {
+      background: #ffe347;
+    }
+
+    .replay-btn:focus-visible {
+      outline: 2px solid #ff9db5;
+      outline-offset: 2px;
+    }
+
+    @keyframes spinRays {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes chipPop {
+      0% { opacity: 0; transform: translateY(-22px) scale(0.76); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes titlePop {
+      0% { opacity: 0; transform: scale(0.68); }
+      68% { opacity: 1; transform: scale(1.05); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes productPop {
+      0% { opacity: 0; transform: scale(0.62) translateY(28px); }
+      70% { opacity: 1; transform: scale(1.05) translateY(-6px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    @keyframes tagSwingIn {
+      0% { opacity: 0; transform: translateY(-110px) rotate(13deg); }
+      28% { opacity: 1; transform: translateY(0) rotate(-9deg); }
+      52% { opacity: 1; transform: translateY(0) rotate(5.2deg); }
+      74% { opacity: 1; transform: translateY(0) rotate(-2.5deg); }
+      90% { opacity: 1; transform: translateY(0) rotate(1deg); }
+      100% { opacity: 1; transform: translateY(0) rotate(0deg); }
+    }
+
+    @keyframes slotDropIn {
+      0% { opacity: 0; transform: translateY(-58px) scale(0.95); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes slotDropOut {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(62px) scale(0.94); }
+    }
+
+    @keyframes tagWinMorph {
+      0% { background: #ffffff; transform: scale(1); }
+      45% { background: #ffd800; transform: scale(1.13); }
+      100% { background: #ffd800; transform: scale(1.06); }
+    }
+
+    @keyframes stampSlam {
+      0% { opacity: 0; transform: translate(-50%, -50%) rotate(-12deg) scale(2.1); }
+      70% { opacity: 1; transform: translate(-50%, -50%) rotate(-6deg) scale(0.94); }
+      100% { opacity: 1; transform: translate(-50%, -50%) rotate(-7deg) scale(1); }
+    }
+
+    @keyframes whiteFlash {
+      0% { opacity: 0; }
+      20% { opacity: 0.56; }
+      100% { opacity: 0; }
+    }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      15% { transform: translate(-12px, 8px); }
+      30% { transform: translate(11px, -7px); }
+      45% { transform: translate(-9px, 5px); }
+      65% { transform: translate(7px, -4px); }
+      85% { transform: translate(-4px, 2px); }
+    }
+
+    @keyframes savingPop {
+      0% { opacity: 0; transform: scale(0.68); }
+      72% { opacity: 1; transform: scale(1.06); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes onProductIn {
+      0% { opacity: 0; transform: translateY(20px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes footerSlideUp {
+      0% { opacity: 0; transform: translateY(160px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .rays {
+        animation: none !important;
+      }
+      .stage-shake,
+      .until-chip,
+      .headline,
+      .product-zone,
+      .cheapest-stamp,
+      .tag-rig,
+      .tag-card,
+      .price-slot.is-final,
+      .saving-line,
+      .saving-product,
+      .footer-bar {
+        animation-delay: 0s !important;
+        animation-duration: 0.01ms !important;
+      }
+      .price-slot.is-intermediate,
+      .flash-overlay {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="viewer">
+    <div class="frame-host" id="frameHost">
+      <div class="stage-scaler" id="stageScaler">
+        <div class="stage" id="stageTemplate">
+          <div class="stage-shake">
+            <div class="rays"></div>
+            <div class="vignette"></div>
+
+            <div class="header-area">
+              <div class="until-chip" id="untilChip">THIS WEEK ONLY · ENDS 20 DEC</div>
+              <h1 class="headline">PRICE DROP</h1>
+            </div>
+
+            <div class="product-zone">
+              <img class="product-img" id="productImg" alt="" />
+              <div class="cheapest-stamp">CHEAPEST</div>
+            </div>
+
+            <div class="tag-rig">
+              <div class="tag-string"></div>
+              <div class="tag-card">
+                <div class="tag-eyelet"></div>
+                <div class="tag-slots" id="tagSlots"></div>
+              </div>
+            </div>
+
+            <div class="saving-block">
+              <p class="saving-line" id="savingLine">
+                Save <span class="saving-num" id="savingNum">R0.00</span>
+              </p>
+              <p class="saving-product" id="savingProduct">on Product</p>
+            </div>
+
+            <div class="flash-overlay"></div>
+
+            <div class="footer-bar">
+              <div class="footer-url">www.grocerybuddyza.co.za</div>
+              <div class="footer-tagline">Compare all 7 SA supermarkets in seconds</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="progress-track" aria-hidden="true">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="time-label" id="timeLabel">0.0s / 5.0s</div>
+      <button type="button" class="replay-btn" id="replayBtn">Replay</button>
+    </div>
+  </div>
+
+  <script>
+    // Single config object — edit PRODUCT to generate a new 5-second clip
+    const KOO_DEFAULT_SVG =
+      'data:image/svg+xml;utf8,' +
+      encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 460">' +
+        '<defs>' +
+        '<linearGradient id="tinBody" x1="0" y1="0" x2="1" y2="0">' +
+        '<stop offset="0%" stop-color="#173827"/>' +
+        '<stop offset="30%" stop-color="#275c3e"/>' +
+        '<stop offset="72%" stop-color="#1d4930"/>' +
+        '<stop offset="100%" stop-color="#0f281a"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="metal" x1="0" y1="0" x2="1" y2="0">' +
+        '<stop offset="0%" stop-color="#9ca3af"/>' +
+        '<stop offset="35%" stop-color="#f3f4f6"/>' +
+        '<stop offset="70%" stop-color="#d1d5db"/>' +
+        '<stop offset="100%" stop-color="#6b7280"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="food" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="#d97706"/>' +
+        '<stop offset="55%" stop-color="#b45309"/>' +
+        '<stop offset="100%" stop-color="#7c2d12"/>' +
+        '</linearGradient>' +
+        '</defs>' +
+        '<rect x="34" y="22" width="292" height="416" rx="18" fill="url(#tinBody)"/>' +
+        '<ellipse cx="180" cy="24" rx="146" ry="16" fill="url(#metal)"/>' +
+        '<ellipse cx="180" cy="24" rx="134" ry="10" fill="#e5e7eb"/>' +
+        '<rect x="34" y="422" width="292" height="16" rx="8" fill="url(#metal)"/>' +
+        '<ellipse cx="180" cy="108" rx="64" ry="42" fill="#ffd800" stroke="#ffffff" stroke-width="5"/>' +
+        '<text x="180" y="121" text-anchor="middle" font-family="Arial Black, sans-serif" font-size="44" font-weight="900" fill="#111827">KOO</text>' +
+        '<text x="180" y="182" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="800" fill="#ffffff" letter-spacing="1.5">CHAKALAKA</text>' +
+        '<text x="180" y="209" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#ffd800" letter-spacing="1">MILD &amp; SPICY</text>' +
+        '<rect x="52" y="232" width="256" height="168" rx="22" fill="url(#food)"/>' +
+        '<ellipse cx="118" cy="285" rx="34" ry="18" transform="rotate(-18 118 285)" fill="#ef4444" opacity="0.88"/>' +
+        '<ellipse cx="212" cy="306" rx="38" ry="20" transform="rotate(14 212 306)" fill="#f59e0b" opacity="0.92"/>' +
+        '<ellipse cx="160" cy="342" rx="44" ry="18" transform="rotate(-8 160 342)" fill="#dc2626" opacity="0.9"/>' +
+        '<ellipse cx="240" cy="356" rx="28" ry="16" transform="rotate(24 240 356)" fill="#fbbf24" opacity="0.86"/>' +
+        '<circle cx="96" cy="336" r="14" fill="#9a3412" opacity="0.85"/>' +
+        '<circle cx="195" cy="264" r="11" fill="#16a34a" opacity="0.85"/>' +
+        '<rect x="64" y="208" width="94" height="24" rx="12" fill="#facc15"/>' +
+        '<text x="111" y="224" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="800" fill="#14532d">HOMESTYLE</text>' +
+        '<text x="180" y="418" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#d1fae5">410g</text>' +
+        '</svg>'
+      );
+
+    const PRODUCT = {
+      name: 'Koo Mild and Spicy Chakalaka',
+      size: '410g',
+      until: '20 DEC',
+      img: KOO_DEFAULT_SVG,
+      shops: [
+        ['Makro', 27.95],
+        ['Woolworths', 26.99],
+        ['Checkers', 25.99],
+        ['Shoprite', 18.99],
+      ],
+    };
+
+    (function initPriceDropClip() {
+      const DURATION_SEC = 5.0;
+      const START_DELAY = 1.0;
+      const STEP_DELAY = 0.45;
+
+      const rawShops = Array.isArray(PRODUCT.shops) ? PRODUCT.shops.slice(0, 5) : [];
+      if (rawShops.length < 2) {
+        rawShops.push(['Special', 19.99], ['Shoprite', 14.99]);
+      }
+
+      // Sort descending: dearest first -> cheapest last
+      const sortedDesc = rawShops
+        .map(([shop, price]) => [String(shop), Number(price)])
+        .filter(([, price]) => Number.isFinite(price))
+        .sort((a, b) => b[1] - a[1]);
+
+      const dearest = sortedDesc[0][1];
+      const cheapest = sortedDesc[sortedDesc.length - 1][1];
+      const saving = Math.max(0, Number((dearest - cheapest).toFixed(2)));
+      const winDelay = Number((START_DELAY + (sortedDesc.length - 1) * STEP_DELAY).toFixed(2));
+
+      document.documentElement.style.setProperty('--win-delay', winDelay + 's');
+
+      const untilChip = document.getElementById('untilChip');
+      untilChip.textContent = 'THIS WEEK ONLY · ENDS ' + String(PRODUCT.until || 'SUNDAY').toUpperCase();
+
+      const productImg = document.getElementById('productImg');
+      productImg.src = PRODUCT.img || KOO_DEFAULT_SVG;
+      productImg.alt = PRODUCT.name + (PRODUCT.size ? ' ' + PRODUCT.size : '');
+
+      const fmtZar = (val) => 'R' + Number(val).toFixed(2);
+      const savingNum = document.getElementById('savingNum');
+      savingNum.textContent = fmtZar(saving);
+
+      const savingProduct = document.getElementById('savingProduct');
+      savingProduct.textContent =
+        'on ' + PRODUCT.name + (PRODUCT.size ? ' ' + PRODUCT.size : '');
+
+      const tagSlots = document.getElementById('tagSlots');
+      tagSlots.innerHTML = '';
+
+      sortedDesc.forEach(([shopName, price], index) => {
+        const isFinal = index === sortedDesc.length - 1;
+        const inDelay = (START_DELAY + index * STEP_DELAY).toFixed(2) + 's';
+        const outDelay = (START_DELAY + (index + 1) * STEP_DELAY).toFixed(2) + 's';
+        const diff = Math.max(0, Number((dearest - price).toFixed(2)));
+
+        const slot = document.createElement('div');
+        slot.className = 'price-slot ' + (isFinal ? 'is-final' : 'is-intermediate');
+        slot.style.setProperty('--in-delay', inDelay);
+        if (!isFinal) {
+          slot.style.setProperty('--out-delay', outDelay);
+        }
+
+        const shopEl = document.createElement('div');
+        shopEl.className = 'slot-shop';
+        shopEl.textContent = shopName.toUpperCase();
+
+        const priceEl = document.createElement('div');
+        priceEl.className = 'slot-price';
+        priceEl.textContent = fmtZar(price);
+
+        const chipEl = document.createElement('div');
+        if (index === 0) {
+          chipEl.className = 'slot-chip is-dearest';
+          chipEl.textContent = 'DEAREST';
+        } else if (isFinal) {
+          chipEl.className = 'slot-chip is-cheapest';
+          chipEl.textContent = diff > 0 ? '-' + fmtZar(diff) : 'CHEAPEST';
+        } else {
+          chipEl.className = 'slot-chip is-drop';
+          chipEl.textContent = diff > 0 ? '-' + fmtZar(diff) : 'SAME';
+        }
+
+        slot.appendChild(shopEl);
+        slot.appendChild(priceEl);
+        slot.appendChild(chipEl);
+        tagSlots.appendChild(slot);
+      });
+
+      // Responsive viewport scaling
+      const frameHost = document.getElementById('frameHost');
+      const stageScaler = document.getElementById('stageScaler');
+      function updateScale() {
+        const rect = frameHost.getBoundingClientRect();
+        const scale = Math.min(rect.width / 1080, rect.height / 1350, 1);
+        stageScaler.style.transform = 'scale(' + Math.max(0.18, scale).toFixed(4) + ')';
+      }
+      window.addEventListener('resize', updateScale);
+      updateScale();
+
+      // Progress bar + Replay controller
+      const progressFill = document.getElementById('progressFill');
+      const timeLabel = document.getElementById('timeLabel');
+      const replayBtn = document.getElementById('replayBtn');
+      const templateStage = document.getElementById('stageTemplate');
+      const templateMarkup = templateStage.outerHTML;
+      let startMs = performance.now();
+      let rafId = 0;
+
+      function tick(now) {
+        const elapsed = Math.min(DURATION_SEC, Math.max(0, (now - startMs) / 1000));
+        progressFill.style.transform = 'scaleX(' + (elapsed / DURATION_SEC).toFixed(4) + ')';
+        timeLabel.textContent = elapsed.toFixed(1) + 's / 5.0s';
+        if (elapsed < DURATION_SEC) {
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      function startClock() {
+        cancelAnimationFrame(rafId);
+        startMs = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+
+      replayBtn.addEventListener('click', function () {
+        stageScaler.innerHTML = templateMarkup;
+        const freshImg = stageScaler.querySelector('#productImg');
+        if (freshImg) {
+          freshImg.src = PRODUCT.img || KOO_DEFAULT_SVG;
+        }
+        startClock();
+      });
+
+      startClock();
+    })();
+  </script>
+</body>
+</html>

@@ -175,6 +175,69 @@ test('pickTopWeeklyDeals prioritizes everyday groceries under R450 over expensiv
   assert.equal(deals[1].product.id, 'expensive-cream');
 });
 
+test('pickTopWeeklyDeals ranks everyday food ahead of liquor or hair care specials', () => {
+  const deals = pickTopWeeklyDeals(
+    [
+      makeProduct({
+        id: 'wine-1',
+        name: 'Red Wine Bottle 750ml',
+        category: 'liquor',
+        store: 'checkers',
+        price: 134.99,
+        combo: {
+          isCombo: false,
+          packQty: 1,
+          unitPrice: 134.99,
+          saving: 120,
+          regularPrice: 254.99,
+          bestChoice: 'single',
+          badgeText: 'Save R120',
+          detailText: '',
+        },
+      }),
+      makeProduct({
+        id: 'curling-1',
+        name: 'Coconut Curling Cream 340g',
+        category: 'personal',
+        store: 'woolworths',
+        price: 229.99,
+        combo: {
+          isCombo: false,
+          packQty: 1,
+          unitPrice: 229.99,
+          saving: 200,
+          regularPrice: 429.99,
+          bestChoice: 'single',
+          badgeText: 'Save R200',
+          detailText: '',
+        },
+      }),
+      makeProduct({
+        id: 'tea-1',
+        name: 'Dilmah Ceylon Tea 100 Pack',
+        category: 'hot',
+        store: 'pnp',
+        price: 69.99,
+        combo: {
+          isCombo: false,
+          packQty: 1,
+          unitPrice: 69.99,
+          saving: 40,
+          regularPrice: 109.99,
+          bestChoice: 'single',
+          badgeText: 'Save R40',
+          detailText: '',
+        },
+      }),
+    ],
+    ['xtra'],
+    null,
+    2
+  );
+
+  assert.equal(deals[0].product.id, 'tea-1');
+});
+
 test('computeMonthlySavingsSummary totals current month entries cleanly', () => {
   const entries: SpendLogEntry[] = [
     {

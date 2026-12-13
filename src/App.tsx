@@ -1,8 +1,8 @@
 import {
   ChefHat,
-  CircleUserRound,
   ListChecks,
   ScanBarcode,
+  ShoppingBag,
   ShoppingCart,
   Tag,
 } from 'lucide-react';
@@ -108,7 +108,6 @@ import {type GoogleUser, readStoredUser, storeUser} from './lib/google';
 import {
   preloadProductImagesManifest,
   setDataSaverImages,
-  swapToPlaceholderImage,
   useDataSaverImages,
 } from './lib/productImages';
 import {t} from './lib/i18n';
@@ -396,9 +395,10 @@ export default function App() {
   );
   const [quickItemQuery, setQuickItemQuery] = useState<string>(() => {
     try {
-      return window.sessionStorage.getItem(QUICK_QUERY_STORAGE_KEY) || '';
+      const saved = window.sessionStorage.getItem(QUICK_QUERY_STORAGE_KEY);
+      return saved === null ? 'milk' : saved;
     } catch {
-      return '';
+      return 'milk';
     }
   });
   const [quickSearchNonce, setQuickSearchNonce] = useState(0);
@@ -563,7 +563,9 @@ export default function App() {
 
   useEffect(() => {
     const root = document.documentElement;
-    if (appState.theme === 'dark') {
+    if (!isContentRoute && !isImageFinderRoute) {
+      root.classList.add('dark');
+    } else if (appState.theme === 'dark') {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
@@ -571,7 +573,7 @@ export default function App() {
     root.classList.toggle('gb-large-text', largeText);
     writeLargeText(largeText);
     root.lang = `${appState.language || 'en'}-ZA`;
-  }, [appState.theme, appState.language, largeText]);
+  }, [appState.theme, appState.language, largeText, isContentRoute, isImageFinderRoute]);
 
   useEffect(() => {
     const onQuotaExceeded = () => setMapsQuotaExceeded(true);
@@ -2048,16 +2050,16 @@ export default function App() {
   }
 
   return (
-    <div className="gb-app-shell min-h-screen flex flex-col text-zinc-900 dark:text-zinc-100">
+    <div className="gb-app-shell min-h-screen flex flex-col bg-[#0D1017] text-[#F3F4F7]">
       {mapsQuotaExceeded && (
-        <div className="bg-amber-50 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+        <div className="bg-amber-950/80 border-b border-amber-800/60 text-amber-200 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50">
           <span>
             Google Maps Platform quota reached. If you are the app owner, visit{' '}
             <a
               href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
+              className="underline font-semibold text-[#FFD800] hover:text-white"
             >
               maps developer site
             </a>{' '}
@@ -2065,29 +2067,26 @@ export default function App() {
           </span>
         </div>
       )}
-      {/* Three-Zone Top Bar */}
-      <header className="gb-header sticky top-0 z-30 shadow-[0_1px_8px_rgba(15,23,42,0.06)] dark:shadow-none backdrop-blur-md">
-        <div className="mx-auto flex h-15 sm:h-16 max-w-7xl items-center justify-between gap-3 sm:gap-6 px-3 sm:px-6">
-          {/* Zone 1: Clickable Brand Wordmark */}
+      {/* Header: Crimson Logo Tile + Grocery Buddy ZA left; User Pill right */}
+      <header className="gb-header sticky top-0 z-30 border-b border-[#272C37] bg-[#0D1017]/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 sm:gap-6 px-3 sm:px-6">
+          {/* Zone 1: Crimson Logo Tile + Brand Name */}
           <button
             type="button"
             onClick={handleGoHome}
             aria-label="Grocery Buddy ZA home"
-            className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 -ml-2 min-h-[48px] font-display text-base sm:text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/70 active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0"
+            className="flex items-center gap-2.5 rounded-[12px] px-2 py-1.5 -ml-2 min-h-[44px] font-display text-[17px] sm:text-[20px] font-bold tracking-tight text-[#F3F4F7] hover:bg-[#161A22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5] transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <img
-              src="/favicon.svg"
-              alt="Grocery Buddy ZA logo"
-              width={36}
-              height={36}
-              referrerPolicy="no-referrer"
-              onError={(e) => swapToPlaceholderImage(e.currentTarget)}
-              className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg shrink-0 shadow-xs"
-            />
+            <span
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#9E0B38] text-white shadow-xs"
+              aria-hidden="true"
+            >
+              <ShoppingBag className="h-5 w-5" strokeWidth={2.2} />
+            </span>
             <span>Grocery Buddy ZA</span>
           </button>
 
-          {/* Zone 2: Spacious Desktop Single-Line Navigation */}
+          {/* Zone 2: Desktop Single-Line Navigation */}
           <nav
             aria-label="Primary navigation"
             className="hidden lg:flex items-center gap-1.5 xl:gap-2.5"
@@ -2101,10 +2100,10 @@ export default function App() {
                   aria-label={item.ariaLabel}
                   aria-current={active ? 'page' : undefined}
                   onClick={() => handleNavigate(item.key)}
-                  className={`relative min-h-[44px] rounded-xl px-2.5 lg:px-4 py-2 text-sm lg:text-[15px] font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
+                  className={`relative min-h-[44px] rounded-[12px] px-3.5 lg:px-4 py-2 text-[15px] font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5] cursor-pointer ${
                     active
-                      ? 'bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100/90 dark:hover:bg-zinc-800/70 hover:text-zinc-900 dark:hover:text-zinc-100'
+                      ? 'bg-[#9E0B38]/15 text-[#FF9DB5] border border-[#9E0B38]/40'
+                      : 'text-[#A9AFBB] hover:bg-[#161A22] hover:text-[#F3F4F7]'
                   }`}
                 >
                   {item.label}
@@ -2113,7 +2112,7 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Unified Profile Trigger (Account, Language, Theme & Report Bug) */}
+          {/* Zone 3: User Pill (Teal Avatar Initial + First Name) */}
           <div className="flex items-center shrink-0">
             <button
               type="button"
@@ -2121,34 +2120,27 @@ export default function App() {
               aria-label={
                 user
                   ? `Open profile for ${user.name || user.email || 'your account'}`
-                  : 'Open profile, language, theme and report bug menu'
+                  : 'Open profile, language and settings menu'
               }
-              className="flex min-h-[48px] items-center gap-2 rounded-full bg-zinc-100 dark:bg-zinc-800/90 pl-2 pr-3 sm:px-3.5 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+              className="flex min-h-[44px] items-center gap-2 rounded-full border border-[#272C37] bg-[#161A22] pl-1.5 pr-3.5 text-sm font-semibold text-[#F3F4F7] hover:border-[#FF9DB5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5] transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              {user ? (
-                user.picture && !avatarFailed ? (
-                  <img
-                    src={user.picture}
-                    alt=""
-                    referrerPolicy="no-referrer"
-                    onError={() => setAvatarFailed(true)}
-                    className="h-8 w-8 rounded-full object-cover shrink-0"
-                  />
-                ) : (
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-600 text-xs font-bold text-white">
-                    {getUserInitial(user)}
-                  </span>
-                )
-              ) : (
-                <CircleUserRound
-                  className="h-6 w-6 shrink-0 text-orange-700 dark:text-orange-300"
-                  aria-hidden="true"
+              {user?.picture && !avatarFailed ? (
+                <img
+                  src={user.picture}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailed(true)}
+                  className="h-8 w-8 rounded-full object-cover shrink-0"
                 />
+              ) : (
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#14B8A6] text-xs font-bold text-[#0D1017]">
+                  {user ? getUserInitial(user) : 'G'}
+                </span>
               )}
-              <span className="hidden min-[360px]:inline truncate max-w-[96px] sm:max-w-[140px]">
+              <span className="truncate max-w-[96px] sm:max-w-[140px]">
                 {user
                   ? (user.name || user.email || 'Profile').split(/\s+/)[0]
-                  : 'Profile'}
+                  : 'Guest'}
               </span>
             </button>
           </div>
@@ -2337,7 +2329,6 @@ export default function App() {
             }
             onNavigate={handleNavigate}
             onOpenProduct={handleOpenProduct}
-            onOpenHowItWorks={() => setWelcomeOpen(true)}
             onNotify={notify}
             singleQuery={quickItemQuery}
             onSingleQueryChange={setQuickItemQuery}
@@ -2345,6 +2336,8 @@ export default function App() {
             catalogueStatus={catalogueStatus}
             catalogueWarning={catalogueWarning}
             onRetryLoad={() => void loadCatalogueData(() => true)}
+            spendingHistory={appState.spendingHistory}
+            monthlyBudgetGoal={appState.budget}
           />
         )}
 
@@ -2560,30 +2553,30 @@ export default function App() {
       </main>
 
       {/* CONNECT WITH US FOOTER */}
-      <footer className="mt-8 border-t border-zinc-200/80 dark:border-[#272C37] bg-white dark:bg-[#161A22] pt-7 pb-28 lg:pb-10 transition-colors">
+      <footer className="mt-8 border-t border-[#272C37] bg-[#161A22] pt-7 pb-28 lg:pb-10 transition-colors">
         <div className="mx-auto max-w-3xl px-4 sm:px-6 space-y-5">
           {/* Connect with Us */}
           <section aria-labelledby="footer-connect-heading">
             <h2
               id="footer-connect-heading"
-              className="font-display text-lg font-bold tracking-tight text-zinc-900 dark:text-white"
+              className="font-display text-lg font-bold tracking-tight text-[#F3F4F7]"
             >
               Connect with Us
             </h2>
 
             <nav
               aria-label="Social media channels"
-              className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-2xl bg-zinc-100/85 dark:bg-zinc-800/65 p-2 sm:p-2.5"
+              className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-2xl border border-[#272C37] bg-[#0D1017] p-2 sm:p-2.5"
             >
               <a
                 href="https://www.facebook.com/share/1NZUmTZ9mL/"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Grocery Buddy ZA on Facebook"
-                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-200 hover:bg-white/80 dark:hover:bg-zinc-800 transition-colors"
+                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs sm:text-sm font-medium text-[#F3F4F7] hover:bg-[#161A22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5] transition-colors"
               >
                 <svg
-                  className="h-6 w-6 shrink-0 text-orange-600 dark:text-orange-400"
+                  className="h-6 w-6 shrink-0 text-[#FF9DB5]"
                   viewBox="0 0 24 24"
                   fill="currentColor"
                   aria-hidden="true"
@@ -2598,10 +2591,10 @@ export default function App() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Grocery Buddy ZA on Instagram"
-                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-200 hover:bg-white/80 dark:hover:bg-zinc-800 transition-colors"
+                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs sm:text-sm font-medium text-[#F3F4F7] hover:bg-[#161A22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5] transition-colors"
               >
                 <svg
-                  className="h-6 w-6 shrink-0 text-orange-600 dark:text-orange-400"
+                  className="h-6 w-6 shrink-0 text-[#FF9DB5]"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -2622,10 +2615,10 @@ export default function App() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Grocery Buddy ZA on TikTok"
-                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-200 hover:bg-white/80 dark:hover:bg-zinc-800 transition-colors"
+                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs sm:text-sm font-medium text-[#F3F4F7] hover:bg-[#161A22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5] transition-colors"
               >
                 <svg
-                  className="h-6 w-6 shrink-0 text-zinc-900 dark:text-white"
+                  className="h-6 w-6 shrink-0 text-[#F3F4F7]"
                   viewBox="0 0 24 24"
                   fill="currentColor"
                   aria-hidden="true"
@@ -2640,10 +2633,10 @@ export default function App() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Grocery Buddy ZA WhatsApp Channel"
-                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-200 hover:bg-white/80 dark:hover:bg-zinc-800 transition-colors"
+                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs sm:text-sm font-medium text-[#F3F4F7] hover:bg-[#161A22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5] transition-colors"
               >
                 <svg
-                  className="h-6 w-6 shrink-0 text-[#25D366]"
+                  className="h-6 w-6 shrink-0 text-[#3DDC97]"
                   viewBox="0 0 24 24"
                   fill="currentColor"
                   aria-hidden="true"
@@ -2655,7 +2648,7 @@ export default function App() {
             </nav>
           </section>
 
-          <div className="pt-2 border-t border-zinc-200/70 dark:border-zinc-800/80 flex flex-col items-center gap-2 text-center">
+          <div className="pt-2 border-t border-[#272C37] flex flex-col items-center gap-2 text-center">
             <nav
               aria-label="Legal and support"
               className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs"
@@ -2663,21 +2656,21 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleOpenLegal('privacy')}
-                className="inline-flex min-h-[44px] items-center px-1.5 font-semibold text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 underline-offset-2 hover:underline"
+                className="inline-flex min-h-[44px] items-center px-1.5 font-semibold text-[#A9AFBB] hover:text-[#FF9DB5] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5] rounded-lg"
               >
                 Privacy Policy (POPIA)
               </button>
               <button
                 type="button"
                 onClick={() => handleOpenLegal('terms')}
-                className="inline-flex min-h-[44px] items-center px-1.5 font-semibold text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 underline-offset-2 hover:underline"
+                className="inline-flex min-h-[44px] items-center px-1.5 font-semibold text-[#A9AFBB] hover:text-[#FF9DB5] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5] rounded-lg"
               >
                 Terms of Service
               </button>
               <button
                 type="button"
                 onClick={() => handleOpenLegal('disclaimers')}
-                className="inline-flex min-h-[44px] items-center px-1.5 font-semibold text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 underline-offset-2 hover:underline"
+                className="inline-flex min-h-[44px] items-center px-1.5 font-semibold text-[#A9AFBB] hover:text-[#FF9DB5] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5] rounded-lg"
               >
                 Price Disclaimers
               </button>
@@ -2687,13 +2680,13 @@ export default function App() {
                   setFeedbackPrefill(null);
                   setFeedbackExpanded(true);
                 }}
-                className="inline-flex min-h-[44px] items-center px-1.5 font-semibold text-orange-700 dark:text-orange-300 hover:underline underline-offset-2"
+                className="inline-flex min-h-[44px] items-center px-1.5 font-semibold text-[#FF9DB5] hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5] rounded-lg"
               >
                 Send Feedback
               </button>
             </nav>
 
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+            <p className="text-xs text-[#A9AFBB] tabular-nums">
               Grocery Buddy ZA · {catalogue.length.toLocaleString('en-ZA')}{' '}
               items · Prices vary by store &amp; province
               {catalogueMeta?.updated ? ` · Updated ${catalogueMeta.updated}` : ''} ·{' '}
@@ -2701,7 +2694,7 @@ export default function App() {
                 ? `${t(language, 'signed_in_as')} ${user.name || user.email}`
                 : t(language, 'guest_mode')}
             </p>
-            <p className="max-w-xl text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+            <p className="max-w-xl text-[11px] leading-relaxed text-[#A9AFBB]">
               Independent South African grocery comparison tool. Store names and marks remain property of their respective retailers.
             </p>
           </div>
@@ -2712,7 +2705,7 @@ export default function App() {
       <nav
         aria-label="Mobile navigation"
         data-testid="mobile-nav-bar"
-        className="fixed bottom-0 inset-x-0 z-30 flex lg:hidden items-end justify-around gap-1 border-t border-zinc-200/85 dark:border-[#272C37] bg-white/95 dark:bg-[#0D1017]/95 px-2 pt-1.5 backdrop-blur-md pb-safe"
+        className="fixed bottom-0 inset-x-0 z-30 flex lg:hidden items-end justify-around gap-1 border-t border-[#272C37] bg-[#0D1017]/95 px-2 pt-1.5 backdrop-blur-md pb-safe"
       >
         {[
           {key: 'buddy' as const, label: t(language, 'nav_buddy_short'), icon: ListChecks},
@@ -2729,8 +2722,8 @@ export default function App() {
               aria-label={item.label}
               className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5] ${
                 active
-                  ? 'text-[#9E0B38] dark:text-[#FF9DB5]'
-                  : 'text-zinc-600 dark:text-[#A9AFBB] hover:bg-zinc-100/70 dark:hover:bg-[#161A22]'
+                  ? 'text-[#FF9DB5]'
+                  : 'text-[#A9AFBB] hover:bg-[#161A22]'
               }`}
             >
               <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -2750,7 +2743,7 @@ export default function App() {
           >
             <ScanBarcode className="h-6 w-6 shrink-0" aria-hidden="true" />
           </button>
-          <span className="mt-0.5 text-[10px] font-semibold text-[#9E0B38] dark:text-[#FF9DB5]">
+          <span className="mt-0.5 text-[10px] font-semibold text-[#FF9DB5]">
             Scan
           </span>
         </div>
@@ -2773,8 +2766,8 @@ export default function App() {
               }
               className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5] ${
                 active
-                  ? 'text-[#9E0B38] dark:text-[#FF9DB5]'
-                  : 'text-zinc-600 dark:text-[#A9AFBB] hover:bg-zinc-100/70 dark:hover:bg-[#161A22]'
+                  ? 'text-[#FF9DB5]'
+                  : 'text-[#A9AFBB] hover:bg-[#161A22]'
               }`}
             >
               <span className="relative inline-flex items-center justify-center">
@@ -2944,10 +2937,6 @@ export default function App() {
             language={language}
             onLanguageChange={(nextLang) =>
               updateState((prev) => ({...prev, language: nextLang}))
-            }
-            theme={appState.theme}
-            onThemeChange={(nextTheme) =>
-              updateState((prev) => ({...prev, theme: nextTheme}))
             }
             largeText={largeText}
             onToggleLargeText={() => setLargeText((v) => !v)}

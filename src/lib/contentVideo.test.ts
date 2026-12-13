@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildPriceDropClipHtml,
   buildVideoComparisonData,
   computeBraaiTillCheckFrameState,
+  computePriceDropFrameState,
   computePriceRaceFrameState,
   CONTENT_VIDEO_SPECS,
   makeVideoDownloadFilename,
@@ -62,6 +64,10 @@ test('CONTENT_VIDEO_SPECS and PRICE_RACE_LAYOUT define exact dimensions, hero im
   assert.equal(CONTENT_VIDEO_SPECS['braai-till-check'].width, 1080);
   assert.equal(CONTENT_VIDEO_SPECS['braai-till-check'].height, 1080);
   assert.equal(CONTENT_VIDEO_SPECS['braai-till-check'].durationSec, 5.0);
+
+  assert.equal(CONTENT_VIDEO_SPECS['price-drop'].width, 1080);
+  assert.equal(CONTENT_VIDEO_SPECS['price-drop'].height, 1350);
+  assert.equal(CONTENT_VIDEO_SPECS['price-drop'].durationSec, 5.0);
 });
 
 test('Price Race timeline pops image at 0.1s..0.7s, stops cheapest lane first, dims losers, and slides CTA at 4.2s', () => {
@@ -146,7 +152,33 @@ test('Weekend Braai Till Check timeline pops words, slides rows expensive-to-che
   assert.equal(tEnd.footerSlideY, 0);
 });
 
-test('makeVideoDownloadFilename emits clean .mp4 filenames for both formats', () => {
+test('Price Drop 4:5 timeline drops dearest-to-cheapest every 0.45s, slams CHEAPEST stamp, reveals saving at 3s, and slides footer at 4.1s', () => {
+  const data = buildVideoComparisonData(SAMPLE_MULTI, 5);
+  const tDearest = computePriceDropFrameState(data, 1.05);
+  assert.equal(tDearest.slots[0].storeLabel, 'Shoprite');
+  assert.equal(tDearest.slots[2].storeLabel, 'Pick n Pay');
+  assert.equal(tDearest.activeIndex, 0);
+  assert.equal(tDearest.isFinalWinner, false);
+  assert.equal(tDearest.savingAmount, 13.96);
+
+  const tMidDrop = computePriceDropFrameState(data, 1.5);
+  assert.equal(tMidDrop.activeIndex, 1);
+  assert.equal(tMidDrop.slots[1].formattedDiff, '-R5.00');
+
+  const tWin = computePriceDropFrameState(data, 2.0);
+  assert.equal(tWin.activeIndex, 2);
+  assert.equal(tWin.isFinalWinner, true);
+  assert.ok(tWin.stampAlpha > 0.1);
+  assert.ok(tWin.flashAlpha > 0);
+
+  const tEnd = computePriceDropFrameState(data, 4.8);
+  assert.ok(tEnd.savingAlpha > 0.95);
+  assert.ok(tEnd.productLabelAlpha > 0.95);
+  assert.ok(tEnd.footerAlpha > 0.95);
+  assert.equal(tEnd.footerSlideY, 0);
+});
+
+test('makeVideoDownloadFilename and buildPriceDropClipHtml emit valid price-drop outputs', () => {
   assert.equal(
     makeVideoDownloadFilename('Jacobs Gold Coffee', 'price-race'),
     'grocery-buddy-jacobs-gold-coffee-price-race-1080x1920.mp4'
@@ -155,4 +187,14 @@ test('makeVideoDownloadFilename emits clean .mp4 filenames for both formats', ()
     makeVideoDownloadFilename('Rump Beef Steak', 'braai-till-check'),
     'grocery-buddy-rump-beef-steak-braai-till-check-1080x1080.mp4'
   );
+  assert.equal(
+    makeVideoDownloadFilename('Koo Chakalaka', 'price-drop'),
+    'grocery-buddy-koo-chakalaka-price-drop-1080x1350.mp4'
+  );
+
+  const html = buildPriceDropClipHtml(SAMPLE_MULTI);
+  assert.ok(html.includes('const PRODUCT ='));
+  assert.ok(html.includes('Championship Braai Boerewors'));
+  assert.ok(html.includes('PRICE DROP'));
+  assert.ok(html.includes('Replay'));
 });

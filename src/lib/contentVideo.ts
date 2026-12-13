@@ -6,7 +6,7 @@ import {
   type ContentSpecialItem,
 } from './contentPost';
 
-export type ContentVideoFormat = 'price-race' | 'braai-till-check';
+export type ContentVideoFormat = 'price-race' | 'braai-till-check' | 'price-drop';
 
 export interface ContentVideoSpec {
   format: ContentVideoFormat;
@@ -34,6 +34,15 @@ export const CONTENT_VIDEO_SPECS: Record<ContentVideoFormat, ContentVideoSpec> =
     subtitle: '1080×1080 · FB / IG',
     width: 1080,
     height: 1080,
+    durationSec: 5.0,
+    fps: 30,
+  },
+  'price-drop': {
+    format: 'price-drop',
+    title: 'Price Drop',
+    subtitle: '1080×1350 · 4:5 Sale',
+    width: 1080,
+    height: 1350,
     durationSec: 5.0,
     fps: 30,
   },
@@ -423,6 +432,352 @@ export function computeBraaiTillCheckFrameState(
   };
 }
 
+export interface PriceDropSlot {
+  storeLabel: string;
+  price: number;
+  formattedPrice: string;
+  diffFromDearest: number;
+  formattedDiff: string;
+  isDearest: boolean;
+  isCheapest: boolean;
+  inSec: number;
+  outSec: number | null;
+}
+
+export function computePriceDropFrameState(
+  data: VideoComparisonData,
+  tSec: number
+): {
+  t: number;
+  rayRotationRad: number;
+  chipAlpha: number;
+  chipScale: number;
+  titleAlpha: number;
+  titleScale: number;
+  productAlpha: number;
+  productScale: number;
+  productOffsetY: number;
+  tagAlpha: number;
+  tagOffsetY: number;
+  tagSwingRad: number;
+  tagScale: number;
+  isFinalWinner: boolean;
+  slots: PriceDropSlot[];
+  activeIndex: number;
+  exitingIndex: number;
+  slotTransitionU: number;
+  winStartSec: number;
+  flashAlpha: number;
+  shakeX: number;
+  shakeY: number;
+  stampAlpha: number;
+  stampScale: number;
+  savingAlpha: number;
+  savingScale: number;
+  productLabelAlpha: number;
+  productLabelOffsetY: number;
+  footerAlpha: number;
+  footerSlideY: number;
+  dearestPrice: number;
+  cheapestPrice: number;
+  savingAmount: number;
+} {
+  const t = Math.max(0, Math.min(5.0, tSec));
+  const sortedDesc = [...data.lanes]
+    .sort((a, b) => b.price - a.price || a.storeLabel.localeCompare(b.storeLabel))
+    .slice(0, 5);
+
+  const dearestPrice = sortedDesc.length > 0 ? round2(sortedDesc[0].price) : data.maxPrice;
+  const cheapestPrice =
+    sortedDesc.length > 0 ? round2(sortedDesc[sortedDesc.length - 1].price) : data.minPrice;
+  const savingAmount = round2(Math.max(0, dearestPrice - cheapestPrice));
+
+  const startDelay = 1.0;
+  const stepDelay = 0.45;
+  const slots: PriceDropSlot[] = sortedDesc.map((lane, idx) => {
+    const isLast = idx === sortedDesc.length - 1;
+    const diffFromDearest = round2(Math.max(0, dearestPrice - lane.price));
+    return {
+      storeLabel: lane.storeLabel,
+      price: lane.price,
+      formattedPrice: lane.formattedPrice,
+      diffFromDearest,
+      formattedDiff: diffFromDearest > 0 ? `-${formatVideoRand(diffFromDearest)}` : '',
+      isDearest: idx === 0,
+      isCheapest: isLast,
+      inSec: round2(startDelay + idx * stepDelay),
+      outSec: isLast ? null : round2(startDelay + (idx + 1) * stepDelay),
+    };
+  });
+
+  const winStartSec =
+    slots.length > 0 ? slots[slots.length - 1].inSec : startDelay;
+
+  const chipU = progressBetween(t, 0.02, 0.44);
+  const titleU = progressBetween(t, 0.18, 0.72);
+  const productU = progressBetween(t, 0.5, 1.0);
+
+  // Tag swings in with decaying oscillation from 0.7s to 1.8s
+  const tagEnterU = progressBetween(t, 0.7, 1.02);
+  const swingU = progressBetween(t, 0.7, 1.8);
+  const tagSwingRad =
+    t < 0.7 || t >= 1.8
+      ? 0
+      : Math.sin(swingU * Math.PI * 3.5) * 0.19 * Math.pow(1 - swingU, 1.6);
+
+  // Active slot step from 1.0s every 0.45s
+  let activeIndex = -1;
+  let exitingIndex = -1;
+  let slotTransitionU = 0;
+  if (slots.length > 0 && t >= startDelay) {
+    const rawIdx = Math.min(
+      slots.length - 1,
+      Math.floor((t - startDelay + 0.0001) / stepDelay)
+    );
+    activeIndex = rawIdx;
+    if (rawIdx > 0) {
+      exitingIndex = rawIdx - 1;
+      slotTransitionU = clamp01((t - slots[rawIdx].inSec) / 0.24);
+    } else {
+      slotTransitionU = clamp01((t - slots[0].inSec) / 0.24);
+    }
+  }
+
+  const isFinalWinner = slots.length > 0 && t >= winStartSec;
+  const winU = isFinalWinner ? progressBetween(t, winStartSec, winStartSec + 0.36) : 0;
+  const tagScale = !isFinalWinner
+    ? 1
+    : winU < 0.45
+      ? 1 + 0.13 * easeOutCubic(winU / 0.45)
+      : 1.13 - 0.07 * easeOutCubic((winU - 0.45) / 0.55);
+
+  const flashU = isFinalWinner ? progressBetween(t, winStartSec, winStartSec + 0.34) : 0;
+  const flashAlpha =
+    !isFinalWinner || flashU <= 0 || flashU >= 1
+      ? 0
+      : flashU < 0.22
+        ? (flashU / 0.22) * 0.56
+        : (1 - (flashU - 0.22) / 0.78) * 0.56;
+
+  let shakeX = 0;
+  let shakeY = 0;
+  if (isFinalWinner && t <= winStartSec + 0.36) {
+    const su = clamp01((t - winStartSec) / 0.36);
+    const amp = 11 * (1 - su);
+    shakeX = Math.sin(su * 44) * amp;
+    shakeY = Math.cos(su * 36) * (amp * 0.7);
+  }
+
+  const stampStart = winStartSec + 0.05;
+  const stampU = progressBetween(t, stampStart, stampStart + 0.32);
+
+  const savingU = progressBetween(t, 3.0, 3.44);
+  const labelU = progressBetween(t, 3.25, 3.56);
+  const footerU = easeOutCubic(progressBetween(t, 4.1, 4.58));
+
+  return {
+    t,
+    rayRotationRad: (t / 24) * Math.PI * 2,
+    chipAlpha: easeOutCubic(chipU),
+    chipScale: chipU <= 0 ? 0.76 : 0.76 + 0.24 * easeOutBack(chipU, 1.5),
+    titleAlpha: easeOutCubic(titleU),
+    titleScale: titleU <= 0 ? 0.68 : 0.68 + 0.32 * easeOutBack(titleU, 1.45),
+    productAlpha: easeOutCubic(productU),
+    productScale: productU <= 0 ? 0.62 : 0.62 + 0.38 * easeOutBack(productU, 1.5),
+    productOffsetY: productU <= 0 ? 28 : (1 - easeOutCubic(productU)) * 28,
+    tagAlpha: easeOutCubic(tagEnterU),
+    tagOffsetY: (1 - easeOutCubic(tagEnterU)) * -105,
+    tagSwingRad,
+    tagScale,
+    isFinalWinner,
+    slots,
+    activeIndex,
+    exitingIndex,
+    slotTransitionU,
+    winStartSec,
+    flashAlpha,
+    shakeX,
+    shakeY,
+    stampAlpha: easeOutCubic(stampU),
+    stampScale: stampU <= 0 ? 2.0 : 2.0 - easeOutBack(stampU, 1.35),
+    savingAlpha: easeOutCubic(savingU),
+    savingScale: savingU <= 0 ? 0.68 : 0.68 + 0.32 * easeOutBack(savingU, 1.45),
+    productLabelAlpha: easeOutCubic(labelU),
+    productLabelOffsetY: (1 - easeOutCubic(labelU)) * 20,
+    footerAlpha: footerU,
+    footerSlideY: (1 - footerU) * 160,
+    dearestPrice,
+    cheapestPrice,
+    savingAmount,
+  };
+}
+
+export function buildPriceDropClipHtml(
+  item: ContentSpecialItem,
+  imageSrc?: string
+): string {
+  const data = buildVideoComparisonData(item, 5);
+  const sortedDesc = [...data.lanes]
+    .sort((a, b) => b.price - a.price || a.storeLabel.localeCompare(b.storeLabel))
+    .slice(0, 5);
+  const shopsArray =
+    sortedDesc.length >= 2
+      ? sortedDesc.map((row) => [row.storeLabel, row.price])
+      : [
+          [sortedDesc[0]?.storeLabel || 'Special', data.maxPrice],
+          ['Cheapest', data.minPrice],
+        ];
+  const untilRaw = (item.validUntilLabel || 'SUNDAY')
+    .replace(/^valid\s+until\s+/i, '')
+    .replace(/^prices\s+valid\s+until\s+/i, '')
+    .trim()
+    .toUpperCase();
+  const configObj = {
+    name: item.productName,
+    size: item.sizeLabel || '',
+    until: untilRaw || 'THIS WEEK',
+    img: imageSrc || '',
+    shops: shopsArray,
+  };
+  const jsonProduct = JSON.stringify(configObj, null, 6).replace(/</g, '\\u003c');
+  return `<!doctype html>
+<html lang="en-ZA">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Price Drop — ${item.productName.replace(/</g, '&lt;')}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root { --sale-red-bright:#e11d2e; --sale-red-deep:#b8101c; --shadow-red:#6f060f; --yellow:#ffd800; --ink:#111216; --white:#ffffff; --win-delay:2.35s; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; padding:0; width:100%; height:100%; background:#0a0b10; color:var(--white); font-family:"Outfit", ui-sans-serif, system-ui, sans-serif; overflow:hidden; }
+    .viewer { width:100vw; height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:16px; }
+    .frame-host { position:relative; display:flex; align-items:center; justify-content:center; flex:1 1 auto; min-height:0; width:100%; }
+    .stage-scaler { width:1080px; height:1350px; transform-origin:center center; border-radius:22px; overflow:hidden; box-shadow:0 28px 80px rgba(0,0,0,.72), 0 0 0 1px rgba(255,255,255,.12); flex:0 0 auto; }
+    .stage { position:relative; width:1080px; height:1350px; overflow:hidden; background:var(--sale-red-deep); user-select:none; }
+    .stage-shake { position:relative; width:100%; height:100%; animation:screenShake .36s cubic-bezier(.36,.07,.19,.97) var(--win-delay) 1 both; }
+    .rays { position:absolute; left:50%; top:52%; width:2400px; height:2400px; margin:-1200px 0 0 -1200px; background:repeating-conic-gradient(from 0deg, var(--sale-red-bright) 0deg 9deg, var(--sale-red-deep) 9deg 18deg); animation:spinRays 24s linear 0s infinite; }
+    .vignette { position:absolute; inset:0; background:radial-gradient(ellipse 80% 76% at 50% 48%, rgba(0,0,0,0) 36%, rgba(38,0,4,.56) 100%); pointer-events:none; }
+    .header-area { position:absolute; left:48px; right:48px; top:52px; display:flex; flex-direction:column; align-items:center; z-index:6; }
+    .until-chip { display:inline-flex; align-items:center; justify-content:center; padding:13px 34px; border-radius:999px; background:var(--yellow); color:var(--ink); font-family:"JetBrains Mono", monospace; font-size:27px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; box-shadow:0 8px 0 var(--shadow-red), 0 16px 28px rgba(35,0,4,.45); animation:chipPop .42s cubic-bezier(.22,1.28,.36,1) .02s 1 both; }
+    .headline { margin:14px 0 0; font-family:"Outfit", sans-serif; font-weight:800; font-size:160px; line-height:.94; letter-spacing:-.025em; text-align:center; text-transform:uppercase; color:var(--white); text-shadow:0 12px 0 var(--shadow-red), 0 24px 36px rgba(36,0,4,.58); animation:titlePop .54s cubic-bezier(.2,1.25,.36,1) .18s 1 both; white-space:nowrap; }
+    .product-zone { position:absolute; left:72px; top:374px; width:440px; height:490px; display:flex; align-items:center; justify-content:center; z-index:5; animation:productPop .5s cubic-bezier(.22,1.28,.36,1) .5s 1 both; }
+    .product-img { max-width:100%; max-height:100%; object-fit:contain; filter:drop-shadow(0 26px 32px rgba(38,0,5,.58)); display:block; }
+    .cheapest-stamp { position:absolute; left:50%; top:72%; padding:14px 34px; border-radius:14px; background:#e11d2e; border:6px solid #fff; color:#fff; font-weight:900; font-size:52px; letter-spacing:.06em; text-transform:uppercase; box-shadow:0 14px 30px rgba(0,0,0,.45); animation:stampSlam .32s cubic-bezier(.18,1.38,.36,1) calc(var(--win-delay) + .05s) 1 both; }
+    .tag-rig { position:absolute; right:78px; top:292px; width:430px; display:flex; flex-direction:column; align-items:center; transform-origin:50% 0%; z-index:5; animation:tagSwingIn 1.1s cubic-bezier(.25,.46,.45,.94) .7s 1 both; }
+    .tag-string { width:6px; height:112px; background:#141418; border-radius:3px; }
+    .tag-card { position:relative; width:430px; min-height:360px; margin-top:-18px; padding:60px 30px 38px; border-radius:28px; background:#fff; color:#141418; box-shadow:0 18px 0 rgba(105,6,14,.65), 0 32px 54px rgba(24,0,3,.55); display:flex; flex-direction:column; align-items:center; justify-content:center; overflow:hidden; animation:tagWinMorph .36s cubic-bezier(.22,1.3,.36,1) var(--win-delay) 1 both; }
+    .tag-eyelet { position:absolute; top:22px; left:50%; width:28px; height:28px; margin-left:-14px; border-radius:50%; background:#b8101c; border:4px solid #141418; }
+    .tag-slots { position:relative; width:100%; height:252px; }
+    .price-slot { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; opacity:0; }
+    .price-slot.is-intermediate { animation:slotDropIn .24s cubic-bezier(.18,1.12,.32,1) var(--in-delay) 1 forwards, slotDropOut .22s ease-in var(--out-delay) 1 forwards; }
+    .price-slot.is-final { animation:slotDropIn .24s cubic-bezier(.18,1.15,.32,1) var(--in-delay) 1 forwards; }
+    .slot-shop { font-family:"JetBrains Mono", monospace; font-size:32px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#4b5563; margin-bottom:6px; }
+    .price-slot.is-final .slot-shop { color:#7c0813; }
+    .slot-price { font-size:98px; font-weight:800; line-height:1; letter-spacing:-.03em; color:#141418; font-variant-numeric:tabular-nums; }
+    .price-slot.is-final .slot-price { color:#c81020; font-size:104px; }
+    .slot-chip { margin-top:16px; padding:8px 20px; border-radius:10px; font-family:"JetBrains Mono", monospace; font-size:24px; font-weight:800; }
+    .slot-chip.is-dearest { background:#fee2e2; color:#991b1b; }
+    .slot-chip.is-drop { background:#fff3b0; color:#7c2d12; border:2px solid #facc15; }
+    .slot-chip.is-cheapest { background:#c81020; color:#fff; }
+    .saving-block { position:absolute; left:56px; right:56px; top:906px; display:flex; flex-direction:column; align-items:center; text-align:center; z-index:5; }
+    .saving-line { margin:0; font-weight:800; font-size:128px; line-height:1.02; color:var(--white); text-shadow:0 10px 0 var(--shadow-red), 0 22px 34px rgba(36,0,4,.56); animation:savingPop .44s cubic-bezier(.2,1.32,.36,1) 3s 1 both; }
+    .saving-line .saving-num { color:var(--yellow); }
+    .saving-product { margin:14px 0 0; font-weight:700; font-size:36px; line-height:1.22; color:#fff; text-shadow:0 4px 0 rgba(90,4,12,.85); animation:onProductIn .32s cubic-bezier(.22,1,.36,1) 3.25s 1 both; }
+    .flash-overlay { position:absolute; inset:0; background:#fff; pointer-events:none; z-index:9; opacity:0; animation:whiteFlash .34s ease-out var(--win-delay) 1 both; }
+    .footer-bar { position:absolute; left:0; right:0; bottom:0; height:158px; background:#0d0e12; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; z-index:8; animation:footerSlideUp .48s cubic-bezier(.18,1,.32,1) 4.1s 1 both; }
+    .footer-url { font-family:"JetBrains Mono", monospace; font-size:40px; font-weight:800; color:var(--yellow); }
+    .footer-tagline { font-size:23px; font-weight:700; color:#e5e7eb; }
+    .controls { width:min(640px,100%); display:flex; align-items:center; gap:12px; padding:10px 14px; border-radius:14px; background:#161a22; border:1px solid #272c37; }
+    .progress-track { flex:1 1 auto; height:8px; border-radius:999px; background:#272c37; overflow:hidden; }
+    .progress-fill { width:100%; height:100%; background:var(--yellow); transform-origin:left center; transform:scaleX(0); }
+    .time-label { font-family:"JetBrains Mono", monospace; font-size:13px; font-weight:700; color:#d1d5db; min-width:82px; text-align:right; }
+    .replay-btn { min-height:40px; padding:0 16px; border:none; border-radius:10px; background:var(--yellow); color:#111216; font-weight:800; font-size:14px; cursor:pointer; }
+    @keyframes spinRays { from{transform:rotate(0)} to{transform:rotate(360deg)} }
+    @keyframes chipPop { 0%{opacity:0;transform:translateY(-22px) scale(.76)} 100%{opacity:1;transform:translateY(0) scale(1)} }
+    @keyframes titlePop { 0%{opacity:0;transform:scale(.68)} 68%{opacity:1;transform:scale(1.05)} 100%{opacity:1;transform:scale(1)} }
+    @keyframes productPop { 0%{opacity:0;transform:scale(.62) translateY(28px)} 70%{opacity:1;transform:scale(1.05) translateY(-6px)} 100%{opacity:1;transform:scale(1) translateY(0)} }
+    @keyframes tagSwingIn { 0%{opacity:0;transform:translateY(-110px) rotate(13deg)} 28%{opacity:1;transform:translateY(0) rotate(-9deg)} 52%{opacity:1;transform:translateY(0) rotate(5.2deg)} 74%{opacity:1;transform:translateY(0) rotate(-2.5deg)} 100%{opacity:1;transform:translateY(0) rotate(0)} }
+    @keyframes slotDropIn { 0%{opacity:0;transform:translateY(-58px) scale(.95)} 100%{opacity:1;transform:translateY(0) scale(1)} }
+    @keyframes slotDropOut { 0%{opacity:1;transform:translateY(0) scale(1)} 100%{opacity:0;transform:translateY(62px) scale(.94)} }
+    @keyframes tagWinMorph { 0%{background:#fff;transform:scale(1)} 45%{background:#ffd800;transform:scale(1.13)} 100%{background:#ffd800;transform:scale(1.06)} }
+    @keyframes stampSlam { 0%{opacity:0;transform:translate(-50%,-50%) rotate(-12deg) scale(2.1)} 100%{opacity:1;transform:translate(-50%,-50%) rotate(-7deg) scale(1)} }
+    @keyframes whiteFlash { 0%{opacity:0} 20%{opacity:.56} 100%{opacity:0} }
+    @keyframes screenShake { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-12px,8px)} 45%{transform:translate(10px,-6px)} 70%{transform:translate(-7px,4px)} }
+    @keyframes savingPop { 0%{opacity:0;transform:scale(.68)} 100%{opacity:1;transform:scale(1)} }
+    @keyframes onProductIn { 0%{opacity:0;transform:translateY(20px)} 100%{opacity:1;transform:translateY(0)} }
+    @keyframes footerSlideUp { 0%{opacity:0;transform:translateY(160px)} 100%{opacity:1;transform:translateY(0)} }
+  </style>
+</head>
+<body>
+  <div class="viewer">
+    <div class="frame-host" id="frameHost">
+      <div class="stage-scaler" id="stageScaler">
+        <div class="stage" id="stageTemplate">
+          <div class="stage-shake">
+            <div class="rays"></div><div class="vignette"></div>
+            <div class="header-area">
+              <div class="until-chip" id="untilChip"></div>
+              <h1 class="headline">PRICE DROP</h1>
+            </div>
+            <div class="product-zone"><img class="product-img" id="productImg" alt="" /><div class="cheapest-stamp">CHEAPEST</div></div>
+            <div class="tag-rig"><div class="tag-string"></div><div class="tag-card"><div class="tag-eyelet"></div><div class="tag-slots" id="tagSlots"></div></div></div>
+            <div class="saving-block"><p class="saving-line">Save <span class="saving-num" id="savingNum"></span></p><p class="saving-product" id="savingProduct"></p></div>
+            <div class="flash-overlay"></div>
+            <div class="footer-bar"><div class="footer-url">www.grocerybuddyza.co.za</div><div class="footer-tagline">Compare all 7 SA supermarkets in seconds</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="controls"><div class="progress-track"><div class="progress-fill" id="progressFill"></div></div><div class="time-label" id="timeLabel">0.0s / 5.0s</div><button type="button" class="replay-btn" id="replayBtn">Replay</button></div>
+  </div>
+  <script>
+    const PRODUCT = ${jsonProduct};
+    (function () {
+      const sorted = PRODUCT.shops.slice(0, 5).sort((a, b) => b[1] - a[1]);
+      const dearest = sorted[0][1], cheapest = sorted[sorted.length - 1][1];
+      const saving = Math.max(0, +(dearest - cheapest).toFixed(2));
+      const winDelay = +(1.0 + (sorted.length - 1) * 0.45).toFixed(2);
+      document.documentElement.style.setProperty('--win-delay', winDelay + 's');
+      document.getElementById('untilChip').textContent = 'THIS WEEK ONLY · ENDS ' + PRODUCT.until;
+      const img = document.getElementById('productImg');
+      if (PRODUCT.img) img.src = PRODUCT.img;
+      img.alt = PRODUCT.name + (PRODUCT.size ? ' ' + PRODUCT.size : '');
+      document.getElementById('savingNum').textContent = 'R' + saving.toFixed(2);
+      document.getElementById('savingProduct').textContent = 'on ' + PRODUCT.name + (PRODUCT.size ? ' ' + PRODUCT.size : '');
+      const slots = document.getElementById('tagSlots');
+      sorted.forEach(([shop, price], i) => {
+        const isFinal = i === sorted.length - 1;
+        const div = document.createElement('div');
+        div.className = 'price-slot ' + (isFinal ? 'is-final' : 'is-intermediate');
+        div.style.setProperty('--in-delay', (1.0 + i * 0.45).toFixed(2) + 's');
+        if (!isFinal) div.style.setProperty('--out-delay', (1.0 + (i + 1) * 0.45).toFixed(2) + 's');
+        const diff = +(dearest - price).toFixed(2);
+        div.innerHTML = '<div class="slot-shop"></div><div class="slot-price"></div><div class="slot-chip"></div>';
+        div.querySelector('.slot-shop').textContent = shop.toUpperCase();
+        div.querySelector('.slot-price').textContent = 'R' + Number(price).toFixed(2);
+        const chip = div.querySelector('.slot-chip');
+        chip.classList.add(i === 0 ? 'is-dearest' : isFinal ? 'is-cheapest' : 'is-drop');
+        chip.textContent = i === 0 ? 'DEAREST' : (diff > 0 ? '-R' + diff.toFixed(2) : 'CHEAPEST');
+        slots.appendChild(div);
+      });
+      const frameHost = document.getElementById('frameHost'), stageScaler = document.getElementById('stageScaler');
+      function resize() { const r = frameHost.getBoundingClientRect(); stageScaler.style.transform = 'scale(' + Math.max(.18, Math.min(r.width / 1080, r.height / 1350, 1)).toFixed(4) + ')'; }
+      window.addEventListener('resize', resize); resize();
+      const fill = document.getElementById('progressFill'), label = document.getElementById('timeLabel'), markup = document.getElementById('stageTemplate').outerHTML;
+      let start = performance.now(), raf = 0;
+      function tick(now) { const s = Math.min(5, Math.max(0, (now - start) / 1000)); fill.style.transform = 'scaleX(' + (s / 5).toFixed(4) + ')'; label.textContent = s.toFixed(1) + 's / 5.0s'; if (s < 5) raf = requestAnimationFrame(tick); }
+      function run() { cancelAnimationFrame(raf); start = performance.now(); raf = requestAnimationFrame(tick); }
+      document.getElementById('replayBtn').addEventListener('click', () => { stageScaler.innerHTML = markup; const im = stageScaler.querySelector('#productImg'); if (im && PRODUCT.img) im.src = PRODUCT.img; run(); });
+      run();
+    })();
+  </script>
+</body>
+</html>`;
+}
+
 export function makeVideoDownloadFilename(
   productName: string,
   format: ContentVideoFormat
@@ -435,6 +790,9 @@ export function makeVideoDownloadFilename(
       .slice(0, 38) || 'weekly-special';
   if (format === 'price-race') {
     return `grocery-buddy-${slug}-price-race-1080x1920.mp4`;
+  }
+  if (format === 'price-drop') {
+    return `grocery-buddy-${slug}-price-drop-1080x1350.mp4`;
   }
   return `grocery-buddy-${slug}-braai-till-check-1080x1080.mp4`;
 }
@@ -1692,6 +2050,330 @@ export function renderBraaiTillCheckFrame(
   ctx.restore(); // undo screen shake
 }
 
+/**
+ * Renders one deterministic frame of FORMAT 3: "Price Drop" (1080x1350 4:5 sale clip).
+ */
+export function renderPriceDropFrame(
+  ctx: CanvasRenderingContext2D,
+  item: ContentSpecialItem,
+  tSec: number,
+  productImage?: HTMLImageElement | null
+): void {
+  const W = 1080;
+  const H = 1350;
+  const RED_BRIGHT = '#E11D2E';
+  const RED_DEEP = '#B8101C';
+  const SHADOW_RED = '#6F060F';
+  const YELLOW = '#FFD800';
+  const INK = '#111216';
+  const WHITE = '#FFFFFF';
+
+  const data = buildVideoComparisonData(item, 5);
+  const frame = computePriceDropFrameState(data, tSec);
+
+  ctx.save();
+  ctx.translate(frame.shakeX, frame.shakeY);
+
+  // 1. Rotating sale-red starburst rays + dark vignette
+  ctx.fillStyle = RED_DEEP;
+  ctx.fillRect(-30, -30, W + 60, H + 60);
+
+  ctx.save();
+  ctx.translate(W / 2, H * 0.52);
+  ctx.rotate(frame.rayRotationRad);
+  const rayCount = 40;
+  const stepAngle = (Math.PI * 2) / rayCount;
+  for (let i = 0; i < rayCount; i += 2) {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 1400, i * stepAngle, (i + 1) * stepAngle);
+    ctx.closePath();
+    ctx.fillStyle = RED_BRIGHT;
+    ctx.fill();
+  }
+  ctx.restore();
+
+  const vig = ctx.createRadialGradient(W / 2, H * 0.48, 280, W / 2, H * 0.48, 860);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(38,0,4,0.56)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(-20, -20, W + 40, H + 40);
+
+  // 2. 0–0.8s: Yellow "THIS WEEK ONLY · ENDS [until]" chip + "PRICE DROP" headline
+  if (frame.chipAlpha > 0.01) {
+    const untilText = (data.validUntilLabel || 'THIS WEEK')
+      .replace(/^valid\s+until\s+/i, '')
+      .replace(/^prices\s+valid\s+until\s+/i, '')
+      .trim()
+      .toUpperCase();
+    const chipLabel = `THIS WEEK ONLY · ENDS ${untilText}`;
+    ctx.save();
+    ctx.globalAlpha = frame.chipAlpha;
+    ctx.translate(W / 2, 82);
+    ctx.scale(frame.chipScale, frame.chipScale);
+    ctx.font = `800 26px ${MONO_FONT}`;
+    const chipW = Math.min(920, ctx.measureText(chipLabel).width + 68);
+    const chipH = 56;
+    ctx.fillStyle = SHADOW_RED;
+    drawRoundedRect(ctx, -chipW / 2, -chipH / 2 + 8, chipW, chipH, 28);
+    ctx.fill();
+    ctx.fillStyle = YELLOW;
+    drawRoundedRect(ctx, -chipW / 2, -chipH / 2, chipW, chipH, 28);
+    ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(chipLabel, 0, 1);
+    ctx.restore();
+  }
+
+  if (frame.titleAlpha > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = frame.titleAlpha;
+    ctx.translate(W / 2, 224);
+    ctx.scale(frame.titleScale, frame.titleScale);
+    ctx.font = `800 156px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = SHADOW_RED;
+    ctx.fillText('PRICE DROP', 0, 12);
+    ctx.fillStyle = WHITE;
+    ctx.fillText('PRICE DROP', 0, 0);
+    ctx.restore();
+  }
+
+  // 3. Left: Product image with soft drop shadow (no white card box) + CHEAPEST stamp
+  if (frame.productAlpha > 0.01) {
+    const px = 290;
+    const py = 605 + frame.productOffsetY;
+    const boxSize = 410;
+    ctx.save();
+    ctx.globalAlpha = frame.productAlpha;
+    ctx.translate(px, py);
+    ctx.scale(frame.productScale, frame.productScale);
+
+    const hasImg =
+      productImage &&
+      productImage.complete &&
+      productImage.naturalWidth > 0 &&
+      productImage.naturalHeight > 0;
+    if (hasImg && productImage) {
+      const ratio = Math.min(
+        boxSize / productImage.naturalWidth,
+        boxSize / productImage.naturalHeight
+      );
+      const dw = productImage.naturalWidth * ratio;
+      const dh = productImage.naturalHeight * ratio;
+      ctx.shadowColor = 'rgba(38, 0, 5, 0.58)';
+      ctx.shadowBlur = 32;
+      ctx.shadowOffsetY = 20;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(productImage, -dw / 2, -dh / 2, dw, dh);
+    } else {
+      ctx.shadowColor = 'rgba(38, 0, 5, 0.58)';
+      ctx.shadowBlur = 28;
+      ctx.shadowOffsetY = 16;
+      drawGbLogoMark(ctx, -135, -135, 270, '#141418', YELLOW, '#141418');
+    }
+    ctx.restore();
+
+    if (frame.stampAlpha > 0.01) {
+      drawRedCheapestStamp(
+        ctx,
+        'CHEAPEST',
+        px,
+        py + 125,
+        frame.stampScale,
+        frame.stampAlpha,
+        '#E11D2E',
+        42
+      );
+    }
+  }
+
+  // 4. Right: Swinging price tag on string + descending price drops
+  if (frame.tagAlpha > 0.01) {
+    const anchorX = 785;
+    const anchorY = 290 + frame.tagOffsetY;
+    ctx.save();
+    ctx.globalAlpha = frame.tagAlpha;
+    ctx.translate(anchorX, anchorY);
+    ctx.rotate(frame.tagSwingRad);
+
+    // String
+    ctx.fillStyle = '#141418';
+    ctx.fillRect(-3, 0, 6, 114);
+
+    // Tag body anchored below string
+    ctx.translate(0, 278);
+    ctx.scale(frame.tagScale, frame.tagScale);
+    const tw = 424;
+    const th = 358;
+
+    ctx.fillStyle = 'rgba(105, 6, 14, 0.65)';
+    drawRoundedRect(ctx, -tw / 2, -th / 2 + 16, tw, th, 28);
+    ctx.fill();
+
+    ctx.shadowColor = 'rgba(24, 0, 3, 0.5)';
+    ctx.shadowBlur = 36;
+    ctx.shadowOffsetY = 18;
+    ctx.fillStyle = frame.isFinalWinner ? YELLOW : WHITE;
+    drawRoundedRect(ctx, -tw / 2, -th / 2, tw, th, 28);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+
+    // Eyelet hole
+    ctx.fillStyle = RED_DEEP;
+    ctx.beginPath();
+    ctx.arc(0, -th / 2 + 34, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#141418';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Clipped slot window
+    ctx.save();
+    drawRoundedRect(ctx, -tw / 2 + 16, -th / 2 + 58, tw - 32, th - 80, 16);
+    ctx.clip();
+
+    const drawSlot = (slotIdx: number, offsetY: number, alpha: number) => {
+      const slot = frame.slots[slotIdx];
+      if (!slot || alpha <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha *= alpha;
+      ctx.translate(0, offsetY + 18);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      ctx.font = `800 30px ${MONO_FONT}`;
+      ctx.fillStyle = slot.isCheapest && frame.isFinalWinner ? '#7C0813' : '#4B5563';
+      ctx.fillText(slot.storeLabel.toUpperCase(), 0, -68);
+
+      ctx.font = `800 ${slot.isCheapest && frame.isFinalWinner ? 98 : 92}px ${DISPLAY_FONT}`;
+      ctx.fillStyle = slot.isCheapest && frame.isFinalWinner ? '#C81020' : '#141418';
+      ctx.fillText(slot.formattedPrice, 0, 8);
+
+      const chipText = slot.isDearest
+        ? 'DEAREST'
+        : slot.diffFromDearest > 0
+          ? slot.formattedDiff
+          : 'CHEAPEST';
+      ctx.font = `800 23px ${MONO_FONT}`;
+      const cw = ctx.measureText(chipText).width + 38;
+      const ch = 42;
+      ctx.fillStyle = slot.isDearest
+        ? '#FEE2E2'
+        : slot.isCheapest && frame.isFinalWinner
+          ? '#C81020'
+          : '#FFF3B0';
+      drawRoundedRect(ctx, -cw / 2, 68, cw, ch, 10);
+      ctx.fill();
+      ctx.fillStyle = slot.isDearest
+        ? '#991B1B'
+        : slot.isCheapest && frame.isFinalWinner
+          ? WHITE
+          : '#7C2D12';
+      ctx.fillText(chipText, 0, 68 + ch / 2 + 1);
+      ctx.restore();
+    };
+
+    if (frame.exitingIndex >= 0 && frame.slotTransitionU < 1) {
+      const outY = easeOutCubic(frame.slotTransitionU) * 64;
+      drawSlot(frame.exitingIndex, outY, 1 - frame.slotTransitionU);
+    }
+    if (frame.activeIndex >= 0) {
+      const inY = (1 - easeOutCubic(frame.slotTransitionU)) * -58;
+      drawSlot(frame.activeIndex, inY, Math.max(0.05, frame.slotTransitionU));
+    }
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  // 5. 3–3.5s: "Save R[saving]" + "on [product name and size]"
+  if (frame.savingAlpha > 0.01) {
+    const saveText = formatVideoRand(frame.savingAmount);
+    const fullLinePrefix = 'Save ';
+    ctx.save();
+    ctx.globalAlpha = frame.savingAlpha;
+    ctx.translate(W / 2, 978);
+    ctx.scale(frame.savingScale, frame.savingScale);
+    ctx.font = `800 120px ${DISPLAY_FONT}`;
+    const prefixW = ctx.measureText(fullLinePrefix).width;
+    const numW = ctx.measureText(saveText).width;
+    const startX = -(prefixW + numW) / 2;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    ctx.fillStyle = SHADOW_RED;
+    ctx.fillText(fullLinePrefix, startX, 10);
+    ctx.fillText(saveText, startX + prefixW, 10);
+    ctx.fillStyle = WHITE;
+    ctx.fillText(fullLinePrefix, startX, 0);
+    ctx.fillStyle = YELLOW;
+    ctx.fillText(saveText, startX + prefixW, 0);
+    ctx.restore();
+  }
+
+  if (frame.productLabelAlpha > 0.01) {
+    const onProduct = `on ${data.productName}${data.sizeLabel ? ` ${data.sizeLabel}` : ''}`;
+    ctx.save();
+    ctx.globalAlpha = frame.productLabelAlpha;
+    ctx.font = `700 35px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const lines = wrapCanvasTextLines(
+      (txt) => ctx.measureText(txt).width,
+      onProduct,
+      920,
+      2
+    );
+    lines.forEach((line, idx) => {
+      const ly = 1094 + frame.productLabelOffsetY + idx * 42;
+      ctx.fillStyle = SHADOW_RED;
+      ctx.fillText(line, W / 2, ly + 4);
+      ctx.fillStyle = WHITE;
+      ctx.fillText(line, W / 2, ly);
+    });
+    ctx.restore();
+  }
+
+  // 6. White flash on final drop
+  if (frame.flashAlpha > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = frame.flashAlpha;
+    ctx.fillStyle = WHITE;
+    ctx.fillRect(-20, -20, W + 40, H + 40);
+    ctx.restore();
+  }
+
+  // 7. 4.1–5s: Black footer bar slides up
+  if (frame.footerAlpha > 0.01) {
+    const footerH = 158;
+    const fy = H - footerH + frame.footerSlideY;
+    ctx.save();
+    ctx.globalAlpha = frame.footerAlpha;
+    ctx.fillStyle = '#0D0E12';
+    ctx.fillRect(-20, fy, W + 40, footerH + 20);
+    ctx.fillStyle = 'rgba(255, 216, 0, 0.25)';
+    ctx.fillRect(-20, fy, W + 40, 4);
+
+    ctx.fillStyle = YELLOW;
+    ctx.font = `800 40px ${MONO_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(CONTENT_WEBSITE_URL, W / 2, fy + 62);
+
+    ctx.fillStyle = '#E5E7EB';
+    ctx.font = `700 23px ${DISPLAY_FONT}`;
+    ctx.fillText('Compare all 7 SA supermarkets in seconds', W / 2, fy + 114);
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
 export function renderContentVideoFrame(
   ctx: CanvasRenderingContext2D,
   format: ContentVideoFormat,
@@ -1701,6 +2383,8 @@ export function renderContentVideoFrame(
 ): void {
   if (format === 'price-race') {
     renderPriceRaceFrame(ctx, item, tSec, productImage);
+  } else if (format === 'price-drop') {
+    renderPriceDropFrame(ctx, item, tSec, productImage);
   } else {
     renderBraaiTillCheckFrame(ctx, item, tSec, productImage);
   }
