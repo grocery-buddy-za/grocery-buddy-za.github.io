@@ -7,12 +7,22 @@ import {
   PiggyBank,
   Plus,
   Receipt,
+  RotateCcw,
   Scale,
   Share2,
   ShoppingCart,
   Trash2,
 } from 'lucide-react';
-import {lazy, Suspense, useMemo, useState} from 'react';
+import {
+  lazy,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {SHOPS} from '../data/categories';
 import {
   formatZar,
@@ -31,6 +41,11 @@ import {
   getSingleUnitPrice,
 } from '../lib/matcher';
 import {buildOrderShareText} from '../lib/orderPdf';
+import {
+  clampOrderSwipeOffset,
+  ORDER_SWIPE_THRESHOLD_PX,
+  resolveOrderSwipeAction,
+} from '../lib/orderSwipe';
 import {isVatZeroRatedItem} from '../lib/saShopper';
 import type {
   AppView,
@@ -43,7 +58,6 @@ import type {
 } from '../types/grocery';
 import {ItemTile} from './ItemTile';
 import {ShopLogo} from './ShopLogo';
-import {SwipeableOrderRow} from './SwipeableOrderRow';
 
 const OrderPdfModal = lazy(() =>
   import('./OrderPdfModal').then((m) => ({default: m.OrderPdfModal}))
@@ -72,9 +86,189 @@ interface OrderViewProps {
   onMoveCheckedToPantry: () => void;
   onClearChecked: () => void;
   onClearAllOrder: () => void;
+  onRestoreOrderItem?: (id: string, qty: number, checked?: boolean) => void;
+  onRestoreCustomItem?: (item: CustomListItem) => void;
   onOpenProduct: (id: string) => void;
   onNavigate: (view: AppView) => void;
   onNotify: (msg: string) => void;
+}
+
+type RemovedOrderUndo =
+  | {kind: 'product'; id: string; name: string; qty: number; wasChecked: boolean}
+  | {kind: 'custom'; item: CustomListItem};
+
+function SwipeableOrderRow({
+  children,
+  onSwipeLeftRemove,
+  onSwipeRightToggleCheck,
+  isChecked,
+  testId,
+  itemName,
+}: {
+  children: ReactNode;
+  onSwipeLeftRemove: () => void;
+  onSwipeRightToggleCheck: () => void;
+  isChecked: boolean;
+  testId: string;
+  itemName: string;
+}) {
+  const [dx, setDx] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    lastDx: number;
+    lastDy: number;
+    activeHorizontal: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('input, select, textarea')) return;
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastDx: 0,
+      lastDy: 0,
+      activeHorizontal: false,
+    };
+  };
+
+  const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const state = dragRef.current;
+    if (!state || state.pointerId !== e.pointerId) return;
+    const deltaX = e.clientX - state.startX;
+    const deltaY = e.clientY - state.startY;
+    state.lastDx = deltaX;
+    state.lastDy = deltaY;
+
+    if (!state.activeHorizontal) {
+      if (Math.abs(deltaY) > 10 && Math.abs(deltaY) >= Math.abs(deltaX)) {
+        dragRef.current = null;
+        setDragging(false);
+        setDx(0);
+        return;
+      }
+      if (Math.abs(deltaX) > 12 && Math.abs(deltaX) > Math.abs(deltaY) * 1.15) {
+        state.activeHorizontal = true;
+        suppressClickRef.current = true;
+        setDragging(true);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Synthetic events may omit active pointer capture
+        }
+      } else {
+        return;
+      }
+    }
+
+    setDx(clampOrderSwipeOffset(deltaX));
+  };
+
+  const finishSwipe = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const state = dragRef.current;
+    if (!state || state.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
+
+    const deltaX = e.clientX - state.startX || state.lastDx;
+    const deltaY = e.clientY - state.startY || state.lastDy;
+    const action = state.activeHorizontal
+      ? resolveOrderSwipeAction(deltaX, deltaY, ORDER_SWIPE_THRESHOLD_PX)
+      : 'none';
+
+    setDx(0);
+    if (suppressClickRef.current) {
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 60);
+    }
+
+    if (action === 'remove') {
+      onSwipeLeftRemove();
+    } else if (action === 'toggle-check') {
+      onSwipeRightToggleCheck();
+    }
+  };
+
+  const cancelSwipe = () => {
+    dragRef.current = null;
+    suppressClickRef.current = false;
+    setDragging(false);
+    setDx(0);
+  };
+
+  const showRightRemove = dx < -8;
+  const showLeftCheck = dx > 8;
+  const armedRemove = dx <= -ORDER_SWIPE_THRESHOLD_PX;
+  const armedCheck = dx >= ORDER_SWIPE_THRESHOLD_PX;
+
+  return (
+    <div
+      data-testid={testId}
+      className="relative overflow-hidden rounded-xl"
+    >
+      {/* Revealed action backdrop */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 flex items-center justify-between px-4 transition-colors ${
+          showRightRemove
+            ? armedRemove
+              ? 'bg-red-600 text-white'
+              : 'bg-red-100 dark:bg-red-950/65 text-red-700 dark:text-red-300'
+            : showLeftCheck
+              ? armedCheck
+                ? 'bg-emerald-600 text-white'
+                : 'bg-emerald-100 dark:bg-emerald-950/65 text-emerald-700 dark:text-emerald-300'
+              : 'bg-transparent text-transparent'
+        }`}
+      >
+        <span
+          className={`inline-flex items-center gap-1.5 text-xs font-bold ${
+            showLeftCheck ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <Check className="h-4 w-4" />
+          <span>{isChecked ? 'Undo check' : 'In trolley'}</span>
+        </span>
+        <span
+          className={`inline-flex items-center gap-1.5 text-xs font-bold ${
+            showRightRemove ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <span>{armedRemove ? `Release to remove` : `Remove ${itemName}`}</span>
+          <Trash2 className="h-4 w-4" />
+        </span>
+      </div>
+
+      {/* Sliding foreground row */}
+      <div
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishSwipe}
+        onPointerCancel={cancelSwipe}
+        onClickCapture={(e) => {
+          if (suppressClickRef.current) {
+            e.preventDefault();
+            e.stopPropagation();
+            suppressClickRef.current = false;
+          }
+        }}
+        style={{
+          transform: dx !== 0 ? `translateX(${dx}px)` : undefined,
+          transition: dragging ? 'none' : 'transform 180ms ease-out',
+        }}
+        className="relative z-10 touch-pan-y select-none"
+      >
+        {children}
+      </div>
+    </div>
+  );
 }
 
 export function OrderView({
@@ -100,6 +294,8 @@ export function OrderView({
   onMoveCheckedToPantry,
   onClearChecked,
   onClearAllOrder,
+  onRestoreOrderItem,
+  onRestoreCustomItem,
   onOpenProduct,
   onNavigate,
   onNotify,
@@ -114,6 +310,44 @@ export function OrderView({
   const [customPrice, setCustomPrice] = useState('');
   const [sortByAisle, setSortByAisle] = useState(true);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
+  const [lastRemovedUndo, setLastRemovedUndo] =
+    useState<RemovedOrderUndo | null>(null);
+
+  useEffect(() => {
+    if (!lastRemovedUndo) return;
+    const timer = window.setTimeout(() => setLastRemovedUndo(null), 6500);
+    return () => window.clearTimeout(timer);
+  }, [lastRemovedUndo]);
+
+  const handleUndoSwipeRemove = () => {
+    if (!lastRemovedUndo) return;
+    if (lastRemovedUndo.kind === 'product') {
+      if (onRestoreOrderItem) {
+        onRestoreOrderItem(
+          lastRemovedUndo.id,
+          lastRemovedUndo.qty,
+          lastRemovedUndo.wasChecked
+        );
+      } else {
+        onUpdateQty(lastRemovedUndo.id, lastRemovedUndo.qty);
+        if (lastRemovedUndo.wasChecked) {
+          onToggleChecked(lastRemovedUndo.id);
+        }
+      }
+      onNotify(`Restored ${lastRemovedUndo.name}`);
+    } else {
+      if (onRestoreCustomItem) {
+        onRestoreCustomItem(lastRemovedUndo.item);
+      } else {
+        onAddCustomItem(
+          lastRemovedUndo.item.name,
+          lastRemovedUndo.item.estimatedPrice
+        );
+      }
+      onNotify(`Restored ${lastRemovedUndo.item.name}`);
+    }
+    setLastRemovedUndo(null);
+  };
 
   const checkedSet = useMemo(() => new Set(checkedIds), [checkedIds]);
   const monthSummary = useMemo(
@@ -325,6 +559,32 @@ export function OrderView({
         )}
       </section>
 
+      {lastRemovedUndo && (
+        <div
+          role="status"
+          data-testid="order-undo-toast"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-200/80 dark:border-orange-900/50 bg-orange-50/90 dark:bg-orange-950/40 px-4 py-2.5 text-xs text-zinc-900 dark:text-zinc-100"
+        >
+          <span>
+            Removed{' '}
+            <strong>
+              {lastRemovedUndo.kind === 'product'
+                ? lastRemovedUndo.name
+                : lastRemovedUndo.item.name}
+            </strong>{' '}
+            from your order.
+          </span>
+          <button
+            type="button"
+            onClick={handleUndoSwipeRemove}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-3 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Undo</span>
+          </button>
+        </div>
+      )}
+
       {totalOrderItems === 0 ? (
         <div className="rounded-2xl bg-white dark:bg-zinc-900 p-8 sm:p-10 text-center shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-500">
@@ -457,11 +717,10 @@ export function OrderView({
                 </button>
               </div>
             </div>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              Tip: Swipe left on an item to remove it, or swipe right to tick it into your trolley.
+            </p>
           </section>
-
-          <p className="px-1 text-[11px] text-zinc-500 dark:text-zinc-400 sm:hidden">
-            Tip: Swipe right on any item to check · swipe left to remove
-          </p>
 
           {/* Store-grouped items */}
           {SHOPS.map((shop) => {
@@ -524,143 +783,147 @@ export function OrderView({
                     return (
                       <SwipeableOrderRow
                         key={item.id}
-                        testId={`order-swipe-row-${item.id}`}
-                        isChecked={isChecked}
+                        testId={`order-item-row-${item.id}`}
                         itemName={item.name}
-                        onToggleCheck={() => onToggleChecked(item.id)}
-                        onRemove={() => {
+                        isChecked={isChecked}
+                        onSwipeLeftRemove={() => {
+                          setLastRemovedUndo({
+                            kind: 'product',
+                            id: item.id,
+                            name: item.name,
+                            qty,
+                            wasChecked: isChecked,
+                          });
                           onRemoveOrderItem(item.id);
-                          onNotify(`Removed ${item.name} from My Order`);
+                          onNotify(`Removed ${item.name}`);
                         }}
+                        onSwipeRightToggleCheck={() => onToggleChecked(item.id)}
                       >
-                        <div className="flex flex-col gap-2.5 rounded-xl bg-zinc-50/95 dark:bg-zinc-950/90 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                          <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <div className="flex flex-col gap-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => onToggleChecked(item.id)}
+                            aria-label={`Mark ${item.name} as ${
+                              isChecked ? 'unchecked' : 'in trolley'
+                            }`}
+                            className="flex h-11 w-11 -ml-2 shrink-0 items-center justify-center rounded-xl"
+                          >
+                            <span
+                              className={`flex h-6 w-6 items-center justify-center rounded-md transition-colors ${
+                                isChecked
+                                  ? 'bg-emerald-700 text-white'
+                                  : 'bg-zinc-200/80 dark:bg-zinc-800'
+                              }`}
+                            >
+                              {isChecked && <Check className="h-3.5 w-3.5" />}
+                            </span>
+                          </button>
+
+                          <ItemTile
+                            name={item.name}
+                            category={item.category}
+                            store={item.store}
+                            image={item.image}
+                            imageWeb={item.image_web}
+                            imageUrl={item.image_url}
+                            size="sm"
+                          />
+
+                          <div className="min-w-0 flex-1">
                             <button
                               type="button"
-                              onClick={() => onToggleChecked(item.id)}
-                              aria-label={`Mark ${item.name} as ${
-                                isChecked ? 'unchecked' : 'in trolley'
-                              }`}
-                              className="flex h-11 w-11 -ml-2 shrink-0 items-center justify-center rounded-xl"
+                              onClick={() => onOpenProduct(item.id)}
+                              className="w-full text-left"
                             >
-                              <span
-                                className={`flex h-6 w-6 items-center justify-center rounded-md transition-colors ${
+                              <p
+                                className={`line-clamp-2 sm:truncate text-sm font-semibold leading-snug ${
                                   isChecked
-                                    ? 'bg-emerald-700 text-white'
-                                    : 'bg-zinc-200/80 dark:bg-zinc-800'
+                                    ? 'line-through text-zinc-500 dark:text-zinc-400'
+                                    : 'text-zinc-900 dark:text-zinc-100'
                                 }`}
                               >
-                                {isChecked && <Check className="h-3.5 w-3.5" />}
-                              </span>
-                            </button>
-
-                            <ItemTile
-                              name={item.name}
-                              category={item.category}
-                              store={item.store}
-                              image={item.image}
-                              imageWeb={item.image_web}
-                              imageUrl={item.image_url}
-                              size="sm"
-                            />
-
-                            <div className="min-w-0 flex-1">
-                              <button
-                                type="button"
-                                onClick={() => onOpenProduct(item.id)}
-                                className="w-full text-left"
-                              >
-                                <p
-                                  className={`line-clamp-2 sm:truncate text-sm font-semibold leading-snug ${
-                                    isChecked
-                                      ? 'line-through text-zinc-500 dark:text-zinc-400'
-                                      : 'text-zinc-900 dark:text-zinc-100'
-                                  }`}
-                                >
-                                  {item.name}
-                                </p>
-                                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
-                                  <span className="font-medium text-orange-700 dark:text-orange-300">
-                                    {item.aisle}
+                                {item.name}
+                              </p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+                                <span className="font-medium text-orange-700 dark:text-orange-300">
+                                  {item.aisle}
+                                </span>
+                                <span>· {formatZar(effEach)} each</span>
+                                {unitText && (
+                                  <span className="font-medium text-zinc-600 dark:text-zinc-300">
+                                    ({unitText})
                                   </span>
-                                  <span>· {formatZar(effEach)} each</span>
-                                  {unitText && (
-                                    <span className="font-medium text-zinc-600 dark:text-zinc-300">
-                                      ({unitText})
-                                    </span>
-                                  )}
-                                  {item.multiBuy && (
-                                    <span className="font-medium text-emerald-700 dark:text-emerald-400">
-                                      · {item.multiBuy.qty} for{' '}
-                                      {formatZar(item.multiBuy.bundlePrice)}
-                                      {calc.multiBuyApplied ? ' (applied)' : ''}
-                                    </span>
-                                  )}
-                                  {item.card && item.cardPrice < item.price && (
-                                    <span className="text-teal-700 dark:text-teal-400">
-                                      ·{' '}
-                                      {ownedCards.includes(item.card)
-                                        ? 'Card price'
-                                        : `Shelf (${formatZar(item.cardPrice)} w/ card)`}
-                                    </span>
-                                  )}
-                                  {isVatZeroRatedItem(item) && (
-                                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                                      · 0% VAT
-                                    </span>
-                                  )}
-                                </div>
+                                )}
+                                {item.multiBuy && (
+                                  <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                                    · {item.multiBuy.qty} for{' '}
+                                    {formatZar(item.multiBuy.bundlePrice)}
+                                    {calc.multiBuyApplied ? ' (applied)' : ''}
+                                  </span>
+                                )}
+                                {item.card && item.cardPrice < item.price && (
+                                  <span className="text-teal-700 dark:text-teal-400">
+                                    · {ownedCards.includes(item.card) ? 'Card price' : `Shelf (${formatZar(item.cardPrice)} w/ card)`}
+                                  </span>
+                                )}
+                                {isVatZeroRatedItem(item) && (
+                                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                                    · 0% VAT
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                            {nudge && (
+                              <button
+                                type="button"
+                                onClick={() => onUpdateQty(item.id, nudge.addQty)}
+                                className="mt-1.5 inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-emerald-100/90 dark:bg-emerald-950/50 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60 transition-colors tabular-nums"
+                              >
+                                <span>{nudge.label}</span>
                               </button>
-                              {nudge && (
-                                <button
-                                  type="button"
-                                  onClick={() => onUpdateQty(item.id, nudge.addQty)}
-                                  className="mt-1.5 inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-emerald-100/90 dark:bg-emerald-950/50 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60 transition-colors tabular-nums"
-                                >
-                                  <span>{nudge.label}</span>
-                                </button>
-                              )}
-                            </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 pl-2 sm:pl-0 shrink-0">
+                          <div className="flex items-center rounded-xl bg-white dark:bg-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none overflow-hidden">
+                            <button
+                              type="button"
+                              onClick={() => onUpdateQty(item.id, -1)}
+                              aria-label={`Decrease ${item.name} quantity`}
+                              className="flex h-11 w-11 shrink-0 items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </button>
+                            <span className="w-7 shrink-0 text-center font-mono text-xs font-semibold tabular-nums">
+                              {qty}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => onUpdateQty(item.id, 1)}
+                              aria-label={`Increase ${item.name} quantity`}
+                              className="flex h-11 w-11 shrink-0 items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </button>
                           </div>
 
-                          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 pl-2 sm:pl-0 shrink-0">
-                            <div className="flex items-center rounded-xl bg-white dark:bg-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none overflow-hidden">
-                              <button
-                                type="button"
-                                onClick={() => onUpdateQty(item.id, -1)}
-                                aria-label={`Decrease ${item.name} quantity`}
-                                className="flex h-11 w-11 shrink-0 items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                              >
-                                <Minus className="h-3.5 w-3.5" />
-                              </button>
-                              <span className="w-7 shrink-0 text-center font-mono text-xs font-semibold tabular-nums">
-                                {qty}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => onUpdateQty(item.id, 1)}
-                                aria-label={`Increase ${item.name} quantity`}
-                                className="flex h-11 w-11 shrink-0 items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                              >
-                                <Plus className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
+                          <div className="flex items-center gap-1">
+                            <span className="min-w-[4.75rem] text-right font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                              {formatZar(calc.cost)}
+                            </span>
 
-                            <div className="flex items-center gap-1">
-                              <span className="min-w-[4.75rem] text-right font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                                {formatZar(calc.cost)}
-                              </span>
-
-                              <button
-                                type="button"
-                                onClick={() => onRemoveOrderItem(item.id)}
-                                aria-label={`Remove ${item.name}`}
-                                className="flex h-11 w-11 items-center justify-center rounded-xl text-zinc-500 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-400"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => onRemoveOrderItem(item.id)}
+                              aria-label={`Remove ${item.name}`}
+                              className="flex h-11 w-11 items-center justify-center rounded-xl text-zinc-500 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-400"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
                           </div>
+                        </div>
                         </div>
                       </SwipeableOrderRow>
                     );
@@ -716,16 +979,17 @@ export function OrderView({
                 {customItems.map((c) => (
                   <SwipeableOrderRow
                     key={c.id}
-                    testId={`order-swipe-row-${c.id}`}
-                    isChecked={c.checked}
+                    testId={`custom-item-row-${c.id}`}
                     itemName={c.name}
-                    onToggleCheck={() => onToggleCustomChecked(c.id)}
-                    onRemove={() => {
+                    isChecked={c.checked}
+                    onSwipeLeftRemove={() => {
+                      setLastRemovedUndo({kind: 'custom', item: c});
                       onRemoveCustomItem(c.id);
-                      onNotify(`Removed ${c.name} from My Order`);
+                      onNotify(`Removed ${c.name}`);
                     }}
+                    onSwipeRightToggleCheck={() => onToggleCustomChecked(c.id)}
                   >
-                    <div className="flex items-center justify-between gap-3 rounded-xl bg-zinc-50/95 dark:bg-zinc-950/90 p-2.5">
+                    <div className="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 p-2.5">
                       <div className="flex min-w-0 flex-1 items-center gap-3">
                         <button
                           type="button"

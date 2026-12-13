@@ -6,7 +6,6 @@ import {
   type SingleItemSearchResult,
 } from './matcher';
 import type {IndexedProduct, LoyaltyCardKey, PantryStorage} from '../types/grocery';
-import {type BarcodeNoteEntry, readBarcodeNote} from './barcodeNotes';
 
 export interface BarcodeLookupResult {
   barcode: string;
@@ -16,14 +15,123 @@ export interface BarcodeLookupResult {
   source:
     | 'catalogue'
     | 'sa-local'
-    | 'local-note'
     | 'openfoodfacts'
     | 'openbeautyfacts'
+    | 'saved'
     | 'manual';
+  savedNote?: string;
+  hasCustomMemory?: boolean;
   matchedProduct?: IndexedProduct;
   comparison?: SingleItemSearchResult | null;
-  preferredPackSize?: string;
-  note?: string;
+}
+
+export interface CustomBarcodeNote {
+  barcode: string;
+  name: string;
+  quantity: string;
+  storage: PantryStorage;
+  note: string;
+  updatedAt: number;
+}
+
+export const BARCODE_MEMORY_STORAGE_KEY = 'gb_za_barcode_notes_v1';
+
+type BarcodeStorageReadLike = Pick<Storage, 'getItem'>;
+type BarcodeStorageWriteLike = Pick<Storage, 'getItem' | 'setItem'>;
+
+function getDefaultStorage(): Storage | undefined {
+  return typeof window !== 'undefined' ? window.localStorage : undefined;
+}
+
+export function normalizeBarcodeDigits(raw: string): string {
+  return String(raw || '').replace(/\D/g, '').trim();
+}
+
+export function readCustomBarcodeMemory(
+  storage: BarcodeStorageReadLike | undefined = getDefaultStorage()
+): Record<string, CustomBarcodeNote> {
+  if (!storage) return {};
+  try {
+    const raw = storage.getItem(BARCODE_MEMORY_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, Partial<CustomBarcodeNote>>;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out: Record<string, CustomBarcodeNote> = {};
+    for (const [key, val] of Object.entries(parsed)) {
+      const code = normalizeBarcodeDigits(val?.barcode || key);
+      const name = typeof val?.name === 'string' ? val.name.trim() : '';
+      if (!code || !name) continue;
+      const storageLoc: PantryStorage =
+        val?.storage === 'fridge' || val?.storage === 'freezer'
+          ? val.storage
+          : 'pantry';
+      out[code] = {
+        barcode: code,
+        name,
+        quantity:
+          typeof val?.quantity === 'string' && val.quantity.trim()
+            ? val.quantity.trim()
+            : '1 pack',
+        storage: storageLoc,
+        note: typeof val?.note === 'string' ? val.note.trim().slice(0, 180) : '',
+        updatedAt:
+          typeof val?.updatedAt === 'number' && Number.isFinite(val.updatedAt)
+            ? val.updatedAt
+            : 0,
+      };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function saveCustomBarcodeMemory(
+  entry: Omit<CustomBarcodeNote, 'updatedAt'> & {updatedAt?: number},
+  storage: BarcodeStorageWriteLike | undefined = getDefaultStorage()
+): CustomBarcodeNote | null {
+  const code = normalizeBarcodeDigits(entry.barcode);
+  const name = String(entry.name || '').trim();
+  if (!code || code.length < 6 || code.length > 14 || !name) {
+    return null;
+  }
+  const normalized: CustomBarcodeNote = {
+    barcode: code,
+    name: name.slice(0, 140),
+    quantity: String(entry.quantity || '').trim().slice(0, 48) || '1 pack',
+    storage:
+      entry.storage === 'fridge' || entry.storage === 'freezer'
+        ? entry.storage
+        : 'pantry',
+    note: String(entry.note || '').trim().slice(0, 180),
+    updatedAt: entry.updatedAt ?? Date.now(),
+  };
+  if (!storage) return normalized;
+  try {
+    const existing = readCustomBarcodeMemory(storage);
+    existing[code] = normalized;
+    storage.setItem(BARCODE_MEMORY_STORAGE_KEY, JSON.stringify(existing));
+    return normalized;
+  } catch {
+    return null;
+  }
+}
+
+export function removeCustomBarcodeMemory(
+  barcode: string,
+  storage: BarcodeStorageWriteLike | undefined = getDefaultStorage()
+): boolean {
+  const code = normalizeBarcodeDigits(barcode);
+  if (!code || !storage) return false;
+  try {
+    const existing = readCustomBarcodeMemory(storage);
+    if (!existing[code]) return false;
+    delete existing[code];
+    storage.setItem(BARCODE_MEMORY_STORAGE_KEY, JSON.stringify(existing));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export type BarcodeLookupOutcome =
@@ -195,23 +303,6 @@ async function fetchOpenFactsProduct(
   }
 }
 
-function applySavedBarcodeNote(
-  base: BarcodeLookupResult,
-  savedNote: BarcodeNoteEntry | null
-): BarcodeLookupResult {
-  if (!savedNote) return base;
-  return {
-    ...base,
-    name: savedNote.productName || base.name,
-    quantity: savedNote.preferredPackSize || base.quantity,
-    storage: savedNote.storage || base.storage,
-    ...(savedNote.preferredPackSize
-      ? {preferredPackSize: savedNote.preferredPackSize}
-      : {}),
-    ...(savedNote.note ? {note: savedNote.note} : {}),
-  };
-}
-
 export async function lookupBarcodeDetailed(
   rawCode: string,
   catalogue: IndexedProduct[] = [],
@@ -220,10 +311,10 @@ export async function lookupBarcodeDetailed(
     fetchImpl?: typeof fetch;
     timeoutMs?: number;
     isOnline?: boolean;
-    savedNote?: BarcodeNoteEntry | null;
+    memoryStorage?: BarcodeStorageReadLike;
   }
 ): Promise<BarcodeLookupOutcome> {
-  const code = rawCode.replace(/\D/g, '').trim();
+  const code = normalizeBarcodeDigits(rawCode);
   if (!code) {
     return {
       status: 'invalid',
@@ -239,9 +330,16 @@ export async function lookupBarcodeDetailed(
     };
   }
 
-  const savedNote =
-    options?.savedNote !== undefined ? options.savedNote : readBarcodeNote(code);
   const variants = getBarcodeVariants(code);
+  const memoryMap = readCustomBarcodeMemory(options?.memoryStorage);
+  let customEntry: CustomBarcodeNote | undefined;
+  for (const variant of variants) {
+    if (memoryMap[variant]) {
+      customEntry = memoryMap[variant];
+      break;
+    }
+  }
+
   const catalogueHasEans = catalogue.some(
     (p) => Array.isArray(p.eans) && p.eans.length > 0
   );
@@ -257,27 +355,30 @@ export async function lookupBarcodeDetailed(
       );
     if (catalogueHits.length > 0) {
       const best = catalogueHits[0];
-      const searchLabel = savedNote?.productName || best.name;
+      const targetName = customEntry?.name || best.name;
       const comparison = searchSingleItemComparison(
-        searchLabel,
+        targetName,
         catalogue,
         ownedCards
       );
       return {
         status: 'found',
         barcode: code,
-        result: applySavedBarcodeNote(
-          {
-            barcode: code,
-            name: best.name,
-            quantity: inferQuantityLabel(best.name),
-            storage: inferStorage(best.name),
-            source: 'catalogue',
-            matchedProduct: comparison?.cheapestProduct || best,
-            comparison,
-          },
-          savedNote
-        ),
+        result: {
+          barcode: code,
+          name: targetName,
+          quantity: customEntry?.quantity || inferQuantityLabel(best.name),
+          storage: customEntry?.storage || inferStorage(best.name),
+          source: 'catalogue',
+          ...(customEntry
+            ? {
+                hasCustomMemory: true,
+                ...(customEntry.note ? {savedNote: customEntry.note} : {}),
+              }
+            : {}),
+          matchedProduct: comparison?.cheapestProduct || best,
+          comparison,
+        },
       };
     }
   }
@@ -286,58 +387,53 @@ export async function lookupBarcodeDetailed(
   for (const variant of variants) {
     const localHit = SA_BARCODE_DIRECTORY[variant];
     if (localHit) {
-      const searchLabel = savedNote?.productName || localHit.name;
+      const targetName = customEntry?.name || localHit.name;
       const comparison =
         catalogue.length > 0
-          ? searchSingleItemComparison(searchLabel, catalogue, ownedCards)
+          ? searchSingleItemComparison(targetName, catalogue, ownedCards)
           : null;
       const liveMatch = comparison?.cheapestProduct || undefined;
       return {
         status: 'found',
         barcode: code,
-        result: applySavedBarcodeNote(
-          {
-            barcode: code,
-            ...localHit,
-            source: 'sa-local',
-            matchedProduct: liveMatch,
-            comparison,
-          },
-          savedNote
-        ),
+        result: {
+          barcode: code,
+          name: targetName,
+          quantity: customEntry?.quantity || localHit.quantity,
+          storage: customEntry?.storage || localHit.storage,
+          source: 'sa-local',
+          ...(customEntry
+            ? {
+                hasCustomMemory: true,
+                ...(customEntry.note ? {savedNote: customEntry.note} : {}),
+              }
+            : {}),
+          matchedProduct: liveMatch,
+          comparison,
+        },
       };
     }
   }
 
-  // 2b. Saved local barcode note (works completely offline without needing external API)
-  if (savedNote?.productName) {
-    const queryLabel = savedNote.preferredPackSize &&
-      !savedNote.productName
-        .toLowerCase()
-        .includes(savedNote.preferredPackSize.toLowerCase())
-      ? `${savedNote.productName} ${savedNote.preferredPackSize}`
-      : savedNote.productName;
+  // 2b. On-device saved barcode memory (works offline & remembers edited pack/notes)
+  if (customEntry) {
     const comparison =
       catalogue.length > 0
-        ? searchSingleItemComparison(queryLabel, catalogue, ownedCards)
+        ? searchSingleItemComparison(customEntry.name, catalogue, ownedCards)
         : null;
     return {
       status: 'found',
       barcode: code,
       result: {
         barcode: code,
-        name: savedNote.productName,
-        quantity:
-          savedNote.preferredPackSize ||
-          inferQuantityLabel(savedNote.productName),
-        storage: savedNote.storage,
-        source: 'local-note',
+        name: customEntry.name,
+        quantity: customEntry.quantity || '1 pack',
+        storage: customEntry.storage || 'pantry',
+        source: 'saved',
+        hasCustomMemory: true,
+        ...(customEntry.note ? {savedNote: customEntry.note} : {}),
         matchedProduct: comparison?.cheapestProduct || undefined,
         comparison,
-        ...(savedNote.preferredPackSize
-          ? {preferredPackSize: savedNote.preferredPackSize}
-          : {}),
-        ...(savedNote.note ? {note: savedNote.note} : {}),
       },
     };
   }
@@ -353,7 +449,7 @@ export async function lookupBarcodeDetailed(
       barcode: code,
       offline: true,
       reason:
-        'You appear to be offline. Reconnect to look up this barcode online, or enter details below to save offline for next time.',
+        'You appear to be offline. Reconnect to look up this barcode online, or search by product name below.',
     };
   }
 
@@ -376,18 +472,15 @@ export async function lookupBarcodeDetailed(
     return {
       status: 'found',
       barcode: code,
-      result: applySavedBarcodeNote(
-        {
-          barcode: code,
-          name: offRes.name,
-          quantity: offRes.quantity,
-          storage: inferStorage(offRes.name),
-          source: 'openfoodfacts',
-          matchedProduct: comparison?.cheapestProduct || undefined,
-          comparison,
-        },
-        savedNote
-      ),
+      result: {
+        barcode: code,
+        name: offRes.name,
+        quantity: offRes.quantity,
+        storage: inferStorage(offRes.name),
+        source: 'openfoodfacts',
+        matchedProduct: comparison?.cheapestProduct || undefined,
+        comparison,
+      },
     };
   }
 
@@ -408,18 +501,15 @@ export async function lookupBarcodeDetailed(
       return {
         status: 'found',
         barcode: code,
-        result: applySavedBarcodeNote(
-          {
-            barcode: code,
-            name: obfRes.name,
-            quantity: obfRes.quantity,
-            storage: inferStorage(obfRes.name),
-            source: 'openbeautyfacts',
-            matchedProduct: comparison?.cheapestProduct || undefined,
-            comparison,
-          },
-          savedNote
-        ),
+        result: {
+          barcode: code,
+          name: obfRes.name,
+          quantity: obfRes.quantity,
+          storage: inferStorage(obfRes.name),
+          source: 'openbeautyfacts',
+          matchedProduct: comparison?.cheapestProduct || undefined,
+          comparison,
+        },
       };
     }
     if (obfRes.kind === 'network-error') {

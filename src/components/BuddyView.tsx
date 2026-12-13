@@ -17,6 +17,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Scale,
   ScanBarcode,
   Search,
   ShoppingCart,
@@ -53,14 +54,13 @@ import {
 } from '../lib/basketEstimate';
 import {
   computeProductCostForQty,
-  formatEffectiveUnitPrice,
   getEffectivePrice,
   getMultiBuyNudge,
   getNeedSizeMismatches,
   getSingleUnitPrice,
   searchSingleItemComparison,
-  sortSingleComparisonResult,
-  type SingleComparisonSortMode,
+  type SingleItemSortMode,
+  sortSingleItemOffersByMode,
 } from '../lib/matcher';
 import {buildCompressedListShareUrl} from '../lib/offlineDb';
 import {TRAVEL_DELIVERY_PRESETS} from '../lib/saShopper';
@@ -82,17 +82,12 @@ import type {
   ShopComparisonRow,
   ShopKey,
   ShopMode,
-  SpendLogEntry,
   SubstituteSuggestion,
   WatchedItem,
 } from '../types/grocery';
 import {ItemTile} from './ItemTile';
 import {NearbyStoresCard} from './NearbyStoresCard';
 import {ShopLogo} from './ShopLogo';
-import {
-  HomeTapsBelowScan,
-  SingleItemPriceBarCard,
-} from './TapsBelowScanPreview';
 import {CompareRowSkeleton} from './ViewSkeleton';
 import {VoiceConfirmationDialog} from './VoiceConfirmationDialog';
 
@@ -155,10 +150,10 @@ interface BuddyViewProps {
   singleQuery: string;
   onSingleQueryChange: (next: string) => void;
   quickSearchNonce: number;
+  homeResetNonce?: number;
   catalogueStatus?: 'loading' | 'ready' | 'error';
   catalogueWarning?: string | null;
   onRetryLoad?: () => void;
-  spendingHistory?: SpendLogEntry[];
 }
 
 type BuddyStep = 'welcome' | 'build' | 'results';
@@ -322,10 +317,10 @@ export function BuddyView({
   singleQuery,
   onSingleQueryChange,
   quickSearchNonce,
+  homeResetNonce = 0,
   catalogueStatus = 'ready',
   catalogueWarning = null,
   onRetryLoad,
-  spendingHistory = [],
 }: BuddyViewProps) {
   const [step, setStep] = useState<BuddyStep>(() =>
     needs.length > 0 ? 'results' : 'welcome'
@@ -356,13 +351,10 @@ export function BuddyView({
   );
   const [showMoreTools, setShowMoreTools] = useState(false);
   const [expandedStores, setExpandedStores] = useState<Record<string, boolean>>({});
-  const [showDetailedStoreCards, setShowDetailedStoreCards] = useState(false);
-  const [singleSortBy, setSingleSortBy] =
-    useState<SingleComparisonSortMode>('price');
+  const [singleSortMode, setSingleSortMode] = useState<SingleItemSortMode>('price');
 
   useEffect(() => {
     setExpandedStores({});
-    setShowDetailedStoreCards(false);
   }, [singleQuery]);
 
   const [watchQuery, setWatchQuery] = useState('');
@@ -443,6 +435,17 @@ export function BuddyView({
       });
     });
   }, [quickSearchNonce]);
+
+  // Reset Compare workflow back to the welcome landing step when header brand or active Compare tab is pressed
+  useEffect(() => {
+    if (homeResetNonce <= 0) return;
+    setStep('welcome');
+    setShowQuickCheck(false);
+    setShowSplitDetails(false);
+    setShowPreferences(false);
+    setShowSavedLists(false);
+    setShowMoreTools(false);
+  }, [homeResetNonce]);
 
   const activeListName = useMemo(
     () => savedLists.find((l) => l.id === activeListId)?.name || 'My List',
@@ -593,14 +596,17 @@ export function BuddyView({
     budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
   const overBudget = remaining < 0;
 
-  const rawSingleResult = useMemo(
+  const singleResult = useMemo(
     () => searchSingleItemComparison(singleQuery, catalogue, ownedCards),
     [singleQuery, catalogue, ownedCards]
   );
 
-  const singleResult = useMemo(
-    () => sortSingleComparisonResult(rawSingleResult, singleSortBy, ownedCards),
-    [rawSingleResult, singleSortBy, ownedCards]
+  const sortedSingleResult = useMemo(
+    () =>
+      singleResult
+        ? sortSingleItemOffersByMode(singleResult, singleSortMode, ownedCards)
+        : null,
+    [singleResult, singleSortMode, ownedCards]
   );
 
   const draftLabelSignature = useMemo(() => {
@@ -1028,14 +1034,28 @@ export function BuddyView({
             </div>
 
             <div className="space-y-3 pt-1">
-              <button
-                type="button"
-                onClick={handleStartWithQuickList}
-                className="inline-flex min-h-[52px] w-full sm:w-auto sm:min-w-[280px] items-center justify-center gap-2 rounded-2xl bg-orange-600 px-7 py-3.5 text-sm sm:text-base font-semibold text-white shadow-sm hover:bg-orange-700 active:scale-[0.99] transition-all"
-              >
-                <span>Start with a quick list</span>
-                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleStartWithQuickList}
+                  className="inline-flex min-h-[52px] w-full sm:w-auto sm:min-w-[260px] items-center justify-center gap-2 rounded-2xl bg-orange-600 px-7 py-3.5 text-sm sm:text-base font-semibold text-white shadow-sm hover:bg-orange-700 active:scale-[0.99] transition-all"
+                >
+                  <span>Start with a quick list</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </button>
+                {needs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setStep('results')}
+                    className="inline-flex min-h-[52px] w-full sm:w-auto items-center justify-center gap-2 rounded-2xl bg-zinc-100 dark:bg-zinc-800 px-5 py-3.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-all"
+                  >
+                    <ShoppingCart className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-300" aria-hidden="true" />
+                    <span>
+                      View active basket ({needs.length} item{needs.length === 1 ? '' : 's'})
+                    </span>
+                  </button>
+                )}
+              </div>
 
               <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pt-1 text-xs sm:text-sm">
                 {isVoiceSupported && (
@@ -3074,74 +3094,149 @@ export function BuddyView({
                 </button>
               )}
             </div>
-          ) : singleResult ? (
+          ) : sortedSingleResult ? (
             <div className="gb-fade-slide-in mt-4 space-y-3">
-              {singleResult.fuzzyCorrectedQuery && (
+              {sortedSingleResult.fuzzyCorrectedQuery && (
                 <p
                   role="status"
                   className="rounded-xl bg-sky-50/90 dark:bg-sky-950/35 border border-sky-200/80 dark:border-sky-900/60 px-3.5 py-2 text-xs text-sky-950 dark:text-sky-200"
                 >
-                  No exact match for &ldquo;{singleResult.query}&rdquo; — showing closest matches for{' '}
-                  <strong>&ldquo;{singleResult.fuzzyCorrectedQuery}&rdquo;</strong>.
+                  No exact match for &ldquo;{sortedSingleResult.query}&rdquo; — showing closest matches for{' '}
+                  <strong>&ldquo;{sortedSingleResult.fuzzyCorrectedQuery}&rdquo;</strong>.
                 </p>
               )}
 
-              <SingleItemPriceBarCard
-                result={singleResult}
-                ownedCards={ownedCards}
-                showFullCards={showDetailedStoreCards}
-                onToggleFullCards={() => setShowDetailedStoreCards((v) => !v)}
-                onCompareOnList={(q) => {
-                  onSearchList(q, needs.length > 0);
-                  setStep('results');
-                }}
-                onQuickAddProduct={onQuickAddProduct}
-                onOpenProduct={onOpenProduct}
-              />
-
-              {singleResult.cheapestProduct && showDetailedStoreCards && (
+              {sortedSingleResult.cheapestProduct ? (
                 <>
-                  {/* Store count summary & price/unit sort control */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/35 border border-emerald-200/70 dark:border-emerald-900/50 px-4 py-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <ShopLogo
+                        store={sortedSingleResult.cheapestProduct.store}
+                        size="md"
+                      />
+                      <div className="min-w-0">
+                        <span className="inline-flex items-center rounded-md bg-emerald-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                          {singleSortMode === 'unit' ? 'Best Unit Value' : 'Cheapest'}
+                        </span>
+                        <p className="mt-1 text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100 tabular-nums break-words">
+                          <span className="font-mono">
+                            {formatZar(
+                              getSingleUnitPrice(
+                                sortedSingleResult.cheapestProduct,
+                                ownedCards
+                              )
+                            )}
+                          </span>
+                          {sortedSingleResult.cheapestProduct.multiBuy && (
+                            <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                              {' '}
+                              single ({sortedSingleResult.cheapestProduct.multiBuy.qty}{' '}
+                              for{' '}
+                              {formatZar(
+                                sortedSingleResult.cheapestProduct.multiBuy
+                                  .bundlePrice
+                              )}
+                              )
+                            </span>
+                          )}{' '}
+                          at{' '}
+                          {getShopInfo(sortedSingleResult.cheapestProduct.store).label}
+                          {singleSortMode === 'unit' &&
+                            sortedSingleResult.cheapestProduct.unitDisplay && (
+                              <span className="ml-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                                ({sortedSingleResult.cheapestProduct.unitDisplay})
+                              </span>
+                            )}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-600 dark:text-zinc-300 tabular-nums">
+                          {sortedSingleResult.saveVsDearest > 0 && (
+                            <span className="font-semibold text-emerald-800 dark:text-emerald-300">
+                              Save {formatZar(sortedSingleResult.saveVsDearest)} vs dearest
+                            </span>
+                          )}
+                          <span>
+                            ·{' '}
+                            {
+                              getShopFreshness(
+                                catalogueMeta?.shops[
+                                  sortedSingleResult.cheapestProduct.store
+                                ],
+                                sortedSingleResult.cheapestProduct
+                              ).label
+                            }
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSearchList(
+                            sortedSingleResult.fuzzyCorrectedQuery ||
+                              sortedSingleResult.query,
+                            needs.length > 0
+                          );
+                          setStep('results');
+                        }}
+                        className="min-h-[48px] rounded-xl bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-none hover:bg-emerald-100/70 dark:hover:bg-emerald-950/50"
+                      >
+                        Compare on list
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onQuickAddProduct(sortedSingleResult.cheapestProduct!)
+                        }
+                        className="inline-flex min-h-[48px] items-center gap-1.5 rounded-xl bg-orange-600 px-4 text-xs font-semibold text-white hover:bg-orange-700"
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Add to Order</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Store count summary + Unit price sort toggle */}
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
                     <span>
                       Matched in{' '}
                       <strong className="text-zinc-800 dark:text-zinc-200">
-                        {singleResult.perStore.filter((r) => Boolean(r.best)).length} of{' '}
-                        {singleResult.perStore.length}
+                        {sortedSingleResult.perStore.filter((r) => Boolean(r.best)).length} of{' '}
+                        {sortedSingleResult.perStore.length}
                       </strong>{' '}
-                      loaded stores (all {singleResult.perStore.length} shown below · SPAR &amp; Boxer coming soon)
+                      loaded stores (all {sortedSingleResult.perStore.length} shown below · SPAR &amp; Boxer coming soon)
                     </span>
-
                     <div
                       role="group"
-                      aria-label="Sort single-item comparison"
+                      aria-label="Sort quick compare results"
                       className="inline-flex items-center rounded-xl bg-zinc-100 dark:bg-zinc-800 p-0.5"
                     >
                       <button
                         type="button"
-                        data-testid="single-sort-price"
-                        onClick={() => setSingleSortBy('price')}
-                        aria-pressed={singleSortBy === 'price'}
-                        className={`min-h-[36px] rounded-lg px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
-                          singleSortBy === 'price'
-                            ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-xs'
+                        data-testid="quick-compare-sort-price"
+                        aria-pressed={singleSortMode === 'price'}
+                        onClick={() => setSingleSortMode('price')}
+                        className={`min-h-[34px] rounded-lg px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                          singleSortMode === 'price'
+                            ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs'
                             : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                         }`}
                       >
-                        Rand price (R)
+                        Lowest price
                       </button>
                       <button
                         type="button"
-                        data-testid="single-sort-unit"
-                        onClick={() => setSingleSortBy('unit')}
-                        aria-pressed={singleSortBy === 'unit'}
-                        className={`min-h-[36px] rounded-lg px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
-                          singleSortBy === 'unit'
-                            ? 'bg-white dark:bg-zinc-900 text-emerald-700 dark:text-emerald-300 shadow-xs'
+                        data-testid="quick-compare-sort-unit"
+                        aria-pressed={singleSortMode === 'unit'}
+                        onClick={() => setSingleSortMode('unit')}
+                        className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                          singleSortMode === 'unit'
+                            ? 'bg-white dark:bg-zinc-900 text-orange-700 dark:text-orange-300 shadow-2xs'
                             : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                         }`}
                       >
-                        Unit price (R/100g)
+                        <Scale className="h-3 w-3" aria-hidden="true" />
+                        <span>Unit price</span>
                       </button>
                     </div>
                   </div>
@@ -3150,11 +3245,11 @@ export function BuddyView({
                     data-testid="single-item-store-grid"
                     className="grid grid-cols-1 gap-3 lg:grid-cols-2"
                   >
-                    {singleResult.perStore.map((row) => {
+                    {sortedSingleResult.perStore.map((row) => {
                       const isCheapest =
                         row.best &&
-                        singleResult.cheapestProduct &&
-                        row.best.id === singleResult.cheapestProduct.id;
+                        sortedSingleResult.cheapestProduct &&
+                        row.best.id === sortedSingleResult.cheapestProduct.id;
                       const loyalty = getStoreLoyaltyProgram(row.store);
                       const shopInfo = getShopInfo(row.store);
                       const fresh = getShopFreshness(
@@ -3204,43 +3299,20 @@ export function BuddyView({
                                 </span>
                               )}
                             </div>
-                            {row.best && (() => {
-                              const effectiveUnit = formatEffectiveUnitPrice(
-                                row.best,
-                                ownedCards
-                              );
-                              return (
-                                <div className="text-right shrink-0 tabular-nums">
-                                  <span
-                                    className={`font-mono text-base font-bold ${
-                                      singleSortBy === 'unit' && effectiveUnit
-                                        ? 'text-emerald-700 dark:text-emerald-300'
-                                        : 'text-zinc-900 dark:text-zinc-100'
-                                    }`}
-                                  >
-                                    {singleSortBy === 'unit' && effectiveUnit
-                                      ? effectiveUnit
-                                      : formatZar(
-                                          getSingleUnitPrice(row.best, ownedCards)
-                                        )}
-                                  </span>
-                                  {singleSortBy === 'unit' ? (
-                                    <p className="font-mono text-[11px] text-zinc-600 dark:text-zinc-300">
-                                      {formatZar(
-                                        getSingleUnitPrice(row.best, ownedCards)
-                                      )}{' '}
-                                      pack
-                                    </p>
-                                  ) : (
-                                    effectiveUnit && (
-                                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                                        {effectiveUnit}
-                                      </p>
-                                    )
+                            {row.best && (
+                              <div className="text-right shrink-0 tabular-nums">
+                                <span className="font-mono text-base font-bold text-zinc-900 dark:text-zinc-100">
+                                  {formatZar(
+                                    getSingleUnitPrice(row.best, ownedCards)
                                   )}
-                                </div>
-                              );
-                            })()}
+                                </span>
+                                {row.best.unitDisplay && (
+                                  <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                                    {row.best.unitDisplay}
+                                  </p>
+                                )}
+                              </div>
+                            )}
                           </div>
 
                           <p
@@ -3304,16 +3376,9 @@ export function BuddyView({
                                           <span className="font-medium text-orange-700 dark:text-orange-300">
                                             {offer.aisle}
                                           </span>
-                                          {(() => {
-                                            const offerUnit =
-                                              formatEffectiveUnitPrice(
-                                                offer,
-                                                ownedCards
-                                              );
-                                            return offerUnit ? (
-                                              <span>{offerUnit}</span>
-                                            ) : null;
-                                          })()}
+                                          {offer.unitDisplay && (
+                                            <span>{offer.unitDisplay}</span>
+                                          )}
                                           {hasCardDiscount && (
                                             <span className="font-semibold text-teal-800 dark:text-teal-300">
                                               {ownedCards.includes(offer.card!)
@@ -3424,24 +3489,25 @@ export function BuddyView({
                     })}
                   </div>
                 </>
+              ) : (
+                <div className="rounded-xl bg-zinc-50 dark:bg-zinc-950/50 p-4 text-xs text-zinc-600 dark:text-zinc-400 space-y-1">
+                  <p className="font-semibold text-zinc-800 dark:text-zinc-200">
+                    {/^\s*\d{6,14}\s*$/.test(singleQuery)
+                      ? `Barcode "${singleQuery.trim()}" was not found in store catalogues.`
+                      : /\b(?:spar|boxer)\b/i.test(singleQuery)
+                        ? 'SPAR and Boxer catalogues are not loaded yet (coming soon).'
+                        : `No specials matched “${singleQuery.trim()}” right now.`}
+                  </p>
+                  <p>
+                    {/^\s*\d{6,14}\s*$/.test(singleQuery)
+                      ? 'Our current store snapshots do not include EAN barcode numbers yet — try typing the product name instead (e.g. Sunfoil 2L, milk, bread).'
+                      : 'Check the spelling or try a shorter name like “milk”, “bread”, “Sunfoil”, or “eggs”.'}
+                  </p>
+                </div>
               )}
             </div>
           ) : null}
         </section>
-      )}
-
-      {step === 'welcome' && (
-        <HomeTapsBelowScan
-          catalogue={catalogue}
-          catalogueMeta={catalogueMeta}
-          ownedCards={ownedCards}
-          order={order}
-          spendingHistory={spendingHistory}
-          onQuickAddProduct={onQuickAddProduct}
-          onOpenProduct={onOpenProduct}
-          onNavigate={onNavigate}
-          onStartQuickList={handleStartWithQuickList}
-        />
       )}
 
       {/* ============================================================

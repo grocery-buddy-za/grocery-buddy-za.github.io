@@ -53,9 +53,7 @@ interface PantryMealBuddyViewProps {
     name: string,
     quantity: string,
     storage: PantryStorage,
-    barcode?: string,
-    preferredPackSize?: string,
-    barcodeNote?: string
+    barcode?: string
   ) => void;
   onRemovePantryItem: (id: string) => void;
   onClearPantry: () => void;
@@ -473,16 +471,10 @@ export function PantryMealBuddyView({
                     <p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                       {item.name}
                     </p>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400 break-words">
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
                       {item.quantity} ·{' '}
                       {item.storage.charAt(0).toUpperCase() +
                         item.storage.slice(1)}
-                      {item.preferredPackSize &&
-                      item.preferredPackSize.trim().toLowerCase() !==
-                        item.quantity.trim().toLowerCase()
-                        ? ` · Pack: ${item.preferredPackSize}`
-                        : ''}
-                      {item.barcodeNote ? ` · ${item.barcodeNote}` : ''}
                     </p>
                   </div>
                 </div>
@@ -684,7 +676,7 @@ export function PantryMealBuddyView({
           <>
             <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0">
+                <div>
                   <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
                     {mealPlan.planTitle}
                   </h2>
@@ -694,15 +686,19 @@ export function PantryMealBuddyView({
                 </div>
                 <button
                   type="button"
-                  data-testid="export-meal-plan-pdf"
+                  data-testid="meal-plan-export-pdf"
                   onClick={() => {
-                    downloadMealPlanPdf(mealPlan, {catalogue});
-                    onNotify('Downloaded structured Meal Plan PDF.');
+                    try {
+                      const fileName = downloadMealPlanPdf(mealPlan);
+                      onNotify(`Downloaded ${fileName}`);
+                    } catch {
+                      onNotify('Could not export meal plan PDF.');
+                    }
                   }}
-                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 whitespace-nowrap"
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-600 px-3.5 text-xs font-semibold text-white hover:bg-orange-700 transition-colors whitespace-nowrap"
                 >
                   <FileDown className="h-4 w-4" aria-hidden="true" />
-                  <span>Export Plan PDF</span>
+                  <span>Export PDF</span>
                 </button>
               </div>
 

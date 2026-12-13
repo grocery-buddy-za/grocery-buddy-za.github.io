@@ -24,9 +24,6 @@ import {
 } from './src/lib/imageCache';
 import {sanitizeGeneratedCaptions} from './src/lib/contentPost';
 import {createHash, randomBytes} from 'crypto';
-import {spawn} from 'child_process';
-import os from 'os';
-import {MAX_TOTAL_FRAMES_BYTES, parseJpegFramesBinary} from './src/lib/mp4Binary';
 import {createSignedAiToken, verifySignedAiToken} from './src/lib/aiToken';
 import {
   buildCompactRefinePlan,
@@ -35,17 +32,9 @@ import {
 import {
   dedupeAndOrderFlyerSlides,
   type ScoredFlyerSlide,
+  shouldForceCatalogueRefresh,
+  type StoreFlyerSlide,
 } from './src/lib/storeFlyers';
-import {
-  computeFlyerSchedule,
-  FLYER_DISK_CACHE_MAX_AGE_MS,
-  FLYER_DISK_CACHE_PATH,
-  FLYER_INITIAL_WARMUP_DELAY_MS,
-  FLYER_REFRESH_INTERVAL_MS,
-  isValidLiveFlyerSnapshot,
-  type LiveFlyerCacheSnapshot,
-  type LiveFlyerEntry,
-} from './src/lib/flyerRefresh';
 import {createImageFinderRouter} from './server/imageFinderRoutes';
 
 dotenv.config();
@@ -336,8 +325,6 @@ const ALLOWED_IMAGE_PROXY_HOSTS = new Set([
   'media.guzzle.co.za',
   'my-catalogue.co.za',
   'eu.kimbicdn.com',
-  'shampollionn.github.io',
-  'grocery-buddy-za.github.io',
 ]);
 
 async function ensureHotlinkCacheLoaded() {
@@ -1393,52 +1380,27 @@ async function searchNominatimStoreBranch(
   }
 }
 
-type LiveStoreCatalogue = LiveFlyerEntry;
+interface LiveStoreCatalogue {
+  storeKey: HotlinkStore;
+  store: string;
+  title: string;
+  validLabel: string;
+  url: string;
+  color: string;
+  image?: string;
+  expiresOn?: string;
+  flyers?: StoreFlyerSlide[];
+  source: 'live';
+}
 
-const LIVE_CATALOGUE_CACHE_TTL_MS = FLYER_REFRESH_INTERVAL_MS;
-const MANUAL_FLYER_REFRESH_COOLDOWN_MS = 60_000;
+const LIVE_CATALOGUE_CACHE_TTL_MS = 1000 * 60 * 60 * 4; // 4 hours
+const FORCE_REFRESH_COOLDOWN_MS = 15_000;
 let liveCatalogueCache: {
   data: LiveStoreCatalogue[];
   expiresAt: number;
-  refreshedAt: string;
-  nextRefreshAt: string;
-  refreshedAtMs: number;
+  checkedAt: string;
+  fetchedAtMs: number;
 } | null = null;
-let inFlightLiveCatalogueFetch: Promise<{
-  catalogues: LiveStoreCatalogue[];
-  refreshedAt: string | null;
-  nextRefreshAt: string | null;
-  cached: boolean;
-}> | null = null;
-
-async function readLiveCatalogueDiskSnapshot(): Promise<LiveFlyerCacheSnapshot | null> {
-  try {
-    const raw = await fs.readFile(FLYER_DISK_CACHE_PATH, 'utf8');
-    const parsed = JSON.parse(raw) as unknown;
-    if (
-      isValidLiveFlyerSnapshot(parsed, Date.now(), FLYER_DISK_CACHE_MAX_AGE_MS)
-    ) {
-      return parsed;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-async function writeLiveCatalogueDiskSnapshot(
-  snapshot: LiveFlyerCacheSnapshot
-): Promise<void> {
-  try {
-    await fs.writeFile(
-      FLYER_DISK_CACHE_PATH,
-      JSON.stringify(snapshot),
-      'utf8'
-    );
-  } catch {
-    // Non-fatal if container tmpfs is read-only
-  }
-}
 
 const MONTH_MAP: Record<string, number> = {
   january: 1,
@@ -2023,7 +1985,27 @@ async function fetchLiveKimbinoFallback(
  * Specials view rotates through them automatically. Keep top-level `title`,
  * `validLabel`, `image`, and `expiresOn` pointing to `flyers[0]`.
  */
-async function fetchFreshLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
+async function getLiveStoreCatalogues(options?: {
+  forceRefresh?: boolean;
+}): Promise<{
+  catalogues: LiveStoreCatalogue[];
+  checkedAt: string;
+  refreshed: boolean;
+}> {
+  const now = Date.now();
+  const forceRefresh = Boolean(options?.forceRefresh);
+  if (
+    liveCatalogueCache &&
+    (!forceRefresh
+      ? liveCatalogueCache.expiresAt > now
+      : now - liveCatalogueCache.fetchedAtMs < FORCE_REFRESH_COOLDOWN_MS)
+  ) {
+    return {
+      catalogues: liveCatalogueCache.data,
+      checkedAt: liveCatalogueCache.checkedAt,
+      refreshed: false,
+    };
+  }
   const todayInfo = getJhbNowInfo();
   const [pnpDirect, guzzleMap, myCatResults] = await Promise.all([
     fetchLivePnpSlides(todayInfo),
@@ -2078,120 +2060,24 @@ async function fetchFreshLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
       });
     }
   }
-  return ordered;
-}
 
-async function getLiveStoreCatalogues(options?: {
-  forceRefresh?: boolean;
-}): Promise<{
-  catalogues: LiveStoreCatalogue[];
-  refreshedAt: string | null;
-  nextRefreshAt: string | null;
-  cached: boolean;
-}> {
-  const now = Date.now();
-  const forceRefresh = Boolean(options?.forceRefresh);
-
-  if (
-    forceRefresh &&
-    liveCatalogueCache &&
-    now - liveCatalogueCache.refreshedAtMs < MANUAL_FLYER_REFRESH_COOLDOWN_MS
-  ) {
-    return {
-      catalogues: liveCatalogueCache.data,
-      refreshedAt: liveCatalogueCache.refreshedAt,
-      nextRefreshAt: liveCatalogueCache.nextRefreshAt,
-      cached: true,
+  const checkedAt = new Date().toISOString();
+  if (ordered.length > 0) {
+    liveCatalogueCache = {
+      data: ordered,
+      expiresAt: Date.now() + LIVE_CATALOGUE_CACHE_TTL_MS,
+      checkedAt,
+      fetchedAtMs: Date.now(),
     };
   }
-
-  if (!forceRefresh && liveCatalogueCache && liveCatalogueCache.expiresAt > now) {
-    return {
-      catalogues: liveCatalogueCache.data,
-      refreshedAt: liveCatalogueCache.refreshedAt,
-      nextRefreshAt: liveCatalogueCache.nextRefreshAt,
-      cached: true,
-    };
-  }
-
-  if (!forceRefresh && !liveCatalogueCache) {
-    const diskSnapshot = await readLiveCatalogueDiskSnapshot();
-    if (diskSnapshot) {
-      const diskRefreshedMs = Date.parse(diskSnapshot.refreshedAt);
-      const diskExpiresMs =
-        Date.parse(diskSnapshot.nextRefreshAt) ||
-        diskRefreshedMs + LIVE_CATALOGUE_CACHE_TTL_MS;
-      liveCatalogueCache = {
-        data: diskSnapshot.catalogues,
-        expiresAt: diskExpiresMs,
-        refreshedAt: diskSnapshot.refreshedAt,
-        nextRefreshAt: diskSnapshot.nextRefreshAt,
-        refreshedAtMs: diskRefreshedMs,
-      };
-      if (diskExpiresMs > now) {
-        return {
-          catalogues: diskSnapshot.catalogues,
-          refreshedAt: diskSnapshot.refreshedAt,
-          nextRefreshAt: diskSnapshot.nextRefreshAt,
-          cached: true,
-        };
-      }
-    }
-  }
-
-  if (inFlightLiveCatalogueFetch) {
-    return inFlightLiveCatalogueFetch;
-  }
-
-  inFlightLiveCatalogueFetch = (async () => {
-    try {
-      const ordered = await fetchFreshLiveStoreCatalogues();
-      if (ordered.length > 0) {
-        const fetchedAtMs = Date.now();
-        const schedule = computeFlyerSchedule(
-          fetchedAtMs,
-          LIVE_CATALOGUE_CACHE_TTL_MS
-        );
-        liveCatalogueCache = {
-          data: ordered,
-          expiresAt: schedule.expiresAtMs,
-          refreshedAt: schedule.refreshedAtIso,
-          nextRefreshAt: schedule.nextRefreshAtIso,
-          refreshedAtMs: fetchedAtMs,
-        };
-        void writeLiveCatalogueDiskSnapshot({
-          refreshedAt: schedule.refreshedAtIso,
-          nextRefreshAt: schedule.nextRefreshAtIso,
-          catalogues: ordered,
-        });
-        return {
-          catalogues: ordered,
-          refreshedAt: schedule.refreshedAtIso,
-          nextRefreshAt: schedule.nextRefreshAtIso,
-          cached: false,
-        };
-      }
-
-      if (liveCatalogueCache) {
-        return {
-          catalogues: liveCatalogueCache.data,
-          refreshedAt: liveCatalogueCache.refreshedAt,
-          nextRefreshAt: liveCatalogueCache.nextRefreshAt,
-          cached: true,
-        };
-      }
-      return {
-        catalogues: [],
-        refreshedAt: null,
-        nextRefreshAt: null,
-        cached: false,
-      };
-    } finally {
-      inFlightLiveCatalogueFetch = null;
-    }
-  })();
-
-  return inFlightLiveCatalogueFetch;
+  return {
+    catalogues: ordered.length > 0 ? ordered : liveCatalogueCache?.data || [],
+    checkedAt:
+      ordered.length > 0
+        ? checkedAt
+        : liveCatalogueCache?.checkedAt || checkedAt,
+    refreshed: true,
+  };
 }
 
 async function startServer() {
@@ -2455,23 +2341,12 @@ async function startServer() {
   });
 
   app.get('/api/store-catalogues', async (req, res) => {
-    const forceRefresh =
-      req.query.refresh === '1' ||
-      req.query.refresh === 'true' ||
-      req.query.force === '1';
-    const result = await getLiveStoreCatalogues({forceRefresh});
-    return res.json({
-      ...result,
-      refreshing: Boolean(inFlightLiveCatalogueFetch),
+    const forceRefresh = shouldForceCatalogueRefresh(req.query.refresh);
+    const {catalogues, checkedAt, refreshed} = await getLiveStoreCatalogues({
+      forceRefresh,
     });
-  });
-
-  app.post('/api/store-catalogues/refresh', async (_req, res) => {
-    const result = await getLiveStoreCatalogues({forceRefresh: true});
-    return res.json({
-      ...result,
-      refreshing: Boolean(inFlightLiveCatalogueFetch),
-    });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({catalogues, checkedAt, refreshed});
   });
 
   app.get('/api/nearby-stores', async (req, res) => {
@@ -2688,7 +2563,6 @@ async function startServer() {
     const hosted = mapUrlToLocalIndexAsset(targetUrl, localIndexLookup);
     if (hosted) {
       res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
-      res.setHeader('Access-Control-Allow-Origin', '*');
       return res.redirect(302, hosted);
     }
     if (IMAGE_PROXY_FAIL_CACHE.has(targetUrl)) {
@@ -2716,7 +2590,7 @@ async function startServer() {
             Referer: `${currentUrl.origin}/`,
             Accept: 'image/avif,image/webp,image/apng,image/png,image/jpeg,image/gif;q=0.8',
           },
-          signal: AbortSignal.timeout(10000),
+          signal: AbortSignal.timeout(5000),
         });
         if (
           upstream.status >= 300 &&
@@ -2772,7 +2646,6 @@ async function startServer() {
       res.setHeader('Content-Type', mimeOnly);
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
-      res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       return res.send(buf);
     } catch {
@@ -2958,17 +2831,6 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
     }
   });
 
-  app.get('/api/content-auth/status', async (req, res) => {
-    const verifiedAdmin = await imageFinderRouter.verifyAdminBearerToken(
-      String(req.headers.authorization || '')
-    );
-    return res.json({
-      authorized: verifiedAdmin.ok,
-      actor: verifiedAdmin.actor || null,
-      geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-    });
-  });
-
   app.post('/api/content-captions', async (req, res) => {
     const verifiedAdmin = await imageFinderRouter.verifyAdminBearerToken(
       String(req.headers.authorization || '')
@@ -2990,21 +2852,16 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
       productName = '',
       sizeLabel = '',
       validUntilLabel = '',
-      category = '',
-      isAlcohol = false,
-      isBraai = false,
       stores = [],
     } = req.body || {};
 
     const cleanName = String(productName).trim().slice(0, 140);
     const cleanSize = String(sizeLabel || '').trim().slice(0, 40);
     const cleanValid = String(validUntilLabel || '').trim().slice(0, 60);
-    const alcoholPost = Boolean(isAlcohol) || String(category).toLowerCase() === 'liquor';
-    const braaiPost = Boolean(isBraai);
 
     const safeStores = Array.isArray(stores)
       ? stores
-          .slice(0, 7)
+          .slice(0, 3)
           .filter(
             (s): s is {storeLabel: string; price: number; isCheapest?: boolean} =>
               Boolean(
@@ -3017,10 +2874,10 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
           )
       : [];
 
-    if (!cleanName || safeStores.length === 0) {
+    if (!cleanName || safeStores.length !== 3) {
       return res.status(400).json({
         error:
-          'Provide a valid product name and at least 1 store price.',
+          'Provide a valid product name and all 3 store prices (Checkers, Pick n Pay, Shoprite).',
       });
     }
 
@@ -3028,30 +2885,16 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
       .map(
         (s) =>
           `- ${s.storeLabel.trim()}: R${Number(s.price).toFixed(2)}${
-            s.isCheapest && safeStores.length > 1 ? ' (CHEAPEST)' : ''
+            s.isCheapest ? ' (CHEAPEST)' : ''
           }`
       )
       .join('\n');
 
-    const extraRules: string[] = [];
-    if (alcoholPost) {
-      extraRules.push(
-        'Include a brief responsible drinking note ("18+ Enjoy responsibly") naturally at the end of each caption.'
-      );
-    }
-    if (braaiPost) {
-      extraRules.push(
-        'Lean naturally into weekend braai vibes where appropriate.'
-      );
-    }
-
-    const prompt = `Write one hook and one caption for Facebook, one hook and one caption for Instagram, and one hook and one caption for TikTok for this real ${
-      safeStores.length === 1 ? 'weekend spotlight special' : 'special comparison'
-    } on Grocery Buddy ZA (www.grocerybuddyza.co.za).
+    const prompt = `Write one hook and one caption for Facebook, one hook and one caption for Instagram, and one hook and one caption for TikTok for this real weekly special on Grocery Buddy ZA (www.grocerybuddyza.co.za).
 
 Product: ${cleanName}${cleanSize ? ` (${cleanSize})` : ''}
 Validity: ${cleanValid || "This week's specials"}
-Store prices (${safeStores.length} ${safeStores.length === 1 ? 'store' : 'stores'}):
+Store prices:
 ${priceLines}
 
 Strict rules:
@@ -3059,22 +2902,18 @@ Strict rules:
 2. Always use Rands (R), never dollars ($).
 3. Use ONLY the exact store names and prices shown above.
 4. NEVER invent savings amounts, percentages, "was" prices, or fake stats (do not say "save R20" or "25% off" — only quote the actual store prices shown).
-5. Core message: stop checking seven flyers separately, compare all 7 SA supermarkets in seconds on www.grocerybuddyza.co.za.
+5. Core message: stop checking three catalogues, compare in seconds on www.grocerybuddyza.co.za.
 6. One clear call to action per post.
 7. MAX 4 hashtags per platform (count combined hashtags across hook + caption; never exceed 4).
 8. Tailor each platform cleanly:
    - facebook: conversational everyday SA family/budget shopper tone
    - instagram: punchy, crisp scannable lines with price breakdown
-   - tiktok: 2-second spoken/text-on-screen opening hook + snappy short caption${
-     extraRules.length > 0 ? `\n9. ${extraRules.join(' ')}` : ''
-   }`;
+   - tiktok: 2-second spoken/text-on-screen opening hook + snappy short caption`;
 
     const cacheKey = makeAiCacheKey('content-captions', {
       cleanName,
       cleanSize,
       cleanValid,
-      alcoholPost,
-      braaiPost,
       priceLines,
     });
     const cached = AI_RESPONSE_CACHE.get(cacheKey);
@@ -3186,146 +3025,6 @@ Strict rules:
   app.get('/api/logos/download', (_req, res) => {
     return res.status(410).json({error: 'Logo archive retired.'});
   });
-
-  app.post(
-    '/api/render-mp4',
-    requireMealPlanOrigin,
-    rateLimit(20, 60_000, {
-      bucket: 'render-mp4',
-      message: 'Too many video renders. Please wait a minute and try again.',
-    }),
-    express.raw({
-      type: 'application/octet-stream',
-      limit: MAX_TOTAL_FRAMES_BYTES,
-    }),
-    async (req, res) => {
-      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
-        return res.status(400).json({error: 'Missing JPEG frame stream.'});
-      }
-
-      const rawFps = Number(req.query.fps);
-      const fps = Number.isFinite(rawFps)
-        ? Math.max(24, Math.min(60, Math.round(rawFps)))
-        : 30;
-
-      let frames: Uint8Array[];
-      try {
-        frames = parseJpegFramesBinary(
-          new Uint8Array(req.body.buffer, req.body.byteOffset, req.body.byteLength)
-        );
-      } catch (err) {
-        return res.status(400).json({
-          error: err instanceof Error ? err.message : 'Invalid video frame stream.',
-        });
-      }
-
-      const tmpOut = path.join(
-        os.tmpdir(),
-        `gb-video-${process.pid}-${Date.now()}-${randomBytes(6).toString('hex')}.mp4`
-      );
-
-      let aborted = false;
-      const ffmpegArgs = [
-        '-y',
-        '-loglevel',
-        'error',
-        '-f',
-        'image2pipe',
-        '-vcodec',
-        'mjpeg',
-        '-framerate',
-        String(fps),
-        '-i',
-        'pipe:0',
-        '-c:v',
-        'libx264',
-        '-preset',
-        'veryfast',
-        '-crf',
-        '18',
-        '-pix_fmt',
-        'yuv420p',
-        '-movflags',
-        '+faststart',
-        '-f',
-        'mp4',
-        tmpOut,
-      ];
-
-      try {
-        const ff = spawn('ffmpeg', ffmpegArgs, {stdio: ['pipe', 'ignore', 'pipe']});
-        let stderrText = '';
-        ff.stderr.on('data', (chunk: Buffer) => {
-          if (stderrText.length < 2000) {
-            stderrText += chunk.toString('utf8');
-          }
-        });
-        ff.stdin.on('error', () => {
-          // Handled via process close/exit code
-        });
-
-        const onClientClose = () => {
-          if (!res.writableEnded) {
-            aborted = true;
-            try {
-              ff.kill('SIGKILL');
-            } catch {
-              // ignore kill errors
-            }
-          }
-        };
-        req.on('close', onClientClose);
-
-        const exitPromise = new Promise<number>((resolve, reject) => {
-          ff.once('error', reject);
-          ff.once('close', (code) => resolve(code ?? 1));
-        });
-
-        for (const frame of frames) {
-          if (aborted) break;
-          const ok = ff.stdin.write(
-            Buffer.from(frame.buffer, frame.byteOffset, frame.byteLength)
-          );
-          if (!ok) {
-            await new Promise<void>((resolve) => {
-              ff.stdin.once('drain', resolve);
-              ff.once('close', resolve);
-            });
-          }
-        }
-        ff.stdin.end();
-
-        const exitCode = await exitPromise;
-        req.off('close', onClientClose);
-
-        if (aborted) {
-          return;
-        }
-        if (exitCode !== 0) {
-          console.error('[render-mp4 ffmpeg failed]', stderrText.trim());
-          return res.status(500).json({
-            error: 'Video encoder could not process these frames. Please try again.',
-          });
-        }
-
-        const mp4Buffer = await fs.readFile(tmpOut);
-        res.setHeader('Content-Type', 'video/mp4');
-        res.setHeader('Cache-Control', 'no-store');
-        res.setHeader('Content-Length', String(mp4Buffer.byteLength));
-        return res.send(mp4Buffer);
-      } catch (err) {
-        console.error('[render-mp4 error]', err);
-        if (!res.headersSent) {
-          return res.status(500).json({
-            error: 'Could not render MP4 video right now.',
-          });
-        }
-        return;
-      } finally {
-        await fs.unlink(tmpOut).catch(() => undefined);
-      }
-    }
-  );
 
   app.use('/api/admin/image-finder', imageFinderRouter);
 
@@ -3463,17 +3162,16 @@ Strict rules:
     });
   }
 
+  if (process.env.NODE_ENV !== 'test') {
+    setInterval(() => {
+      void getLiveStoreCatalogues({forceRefresh: true}).catch(() => {
+        // Ignore transient upstream flyer errors during background refresh
+      });
+    }, LIVE_CATALOGUE_CACHE_TTL_MS).unref();
+  }
+
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Grocery Buddy ZA running on http://0.0.0.0:${PORT}`);
-
-    // Non-blocking warm-up + 6h scheduled background refresh for live weekly flyers
-    setTimeout(() => {
-      void getLiveStoreCatalogues().catch(() => {});
-    }, FLYER_INITIAL_WARMUP_DELAY_MS).unref();
-
-    setInterval(() => {
-      void getLiveStoreCatalogues({forceRefresh: true}).catch(() => {});
-    }, FLYER_REFRESH_INTERVAL_MS).unref();
   });
 }
 

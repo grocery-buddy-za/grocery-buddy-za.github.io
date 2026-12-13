@@ -300,3 +300,52 @@ test('lookupBarcodeDetailed normalizes hyphens, resolves expanded offline SA sta
   assert.equal(obfErr.status, 'network-error');
 });
 
+test('custom barcode memory saves, recalls offline, and removes user pack-size & personal notes', async () => {
+  const mod = await import('./barcode');
+  const backing = new Map<string, string>();
+  const mockStorage: Pick<Storage, 'getItem' | 'setItem'> = {
+    getItem: (k) => backing.get(k) ?? null,
+    setItem: (k, v) => {
+      backing.set(k, v);
+    },
+  };
+  const products = makeSampleCatalogue();
+
+  const saved = mod.saveCustomBarcodeMemory(
+    {
+      barcode: '6009888777666',
+      name: 'Clover Full Cream Milk 2L',
+      quantity: '2 x 2 L',
+      storage: 'fridge',
+      note: 'Top shelf bottle for coffee',
+    },
+    mockStorage
+  );
+  assert.ok(saved);
+  assert.equal(saved.note, 'Top shelf bottle for coffee');
+
+  const loaded = mod.readCustomBarcodeMemory(mockStorage);
+  assert.equal(loaded['6009888777666']?.quantity, '2 x 2 L');
+
+  const outcome = await mod.lookupBarcodeDetailed(
+    '6009888777666',
+    products,
+    ALL_LOYALTY_CARDS,
+    {
+      isOnline: false,
+      memoryStorage: mockStorage,
+    }
+  );
+  assert.equal(outcome.status, 'found');
+  assert.equal(outcome.result.name, 'Clover Full Cream Milk 2L');
+  assert.equal(outcome.result.quantity, '2 x 2 L');
+  assert.equal(outcome.result.storage, 'fridge');
+  assert.equal(outcome.result.savedNote, 'Top shelf bottle for coffee');
+  assert.equal(outcome.result.hasCustomMemory, true);
+  assert.equal(outcome.result.matchedProduct?.store, 'checkers');
+
+  assert.equal(mod.removeCustomBarcodeMemory('6009888777666', mockStorage), true);
+  assert.equal(mod.readCustomBarcodeMemory(mockStorage)['6009888777666'], undefined);
+});
+
+

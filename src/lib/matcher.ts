@@ -2918,117 +2918,58 @@ export function searchSingleItemComparison(
   };
 }
 
-export type SingleComparisonSortMode = 'price' | 'unit';
+export type SingleItemSortMode = 'price' | 'unit';
 
-function hasValidUnitPrice(product: IndexedProduct): boolean {
-  return Boolean(product.unitPrice && product.unitPrice.unitCost > 0);
-}
-
-/**
- * Strict unit-price comparator used when user explicitly switches to unit-price
- * sorting inside single-item comparison. Items with parsed unit prices
- * (R/100g, R/100ml, R/item) always rank before unsized items.
- */
-export function compareOffersByUnitPriceStrict(
+function compareOffersByEffectiveUnit(
   a: IndexedProduct,
   b: IndexedProduct,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS,
-  preferredKind?: UnitPriceInfo['unitKind'] | null
+  ownedCards: LoyaltyCardKey[]
 ): number {
-  const aHas = hasValidUnitPrice(a);
-  const bHas = hasValidUnitPrice(b);
-  if (aHas !== bHas) return aHas ? -1 : 1;
-  if (!aHas && !bHas) {
-    return getSingleUnitPrice(a, ownedCards) - getSingleUnitPrice(b, ownedCards);
+  const aHasUnit = Boolean(a.unitPrice);
+  const bHasUnit = Boolean(b.unitPrice);
+  if (aHasUnit !== bHasUnit) {
+    return aHasUnit ? -1 : 1;
   }
-
-  const aKind = a.unitPrice!.unitKind;
-  const bKind = b.unitPrice!.unitKind;
-  if (aKind !== bKind && preferredKind) {
-    const aMatch = aKind === preferredKind;
-    const bMatch = bKind === preferredKind;
-    if (aMatch !== bMatch) return aMatch ? -1 : 1;
-  }
-
-  if (aKind === bKind) {
-    return (
-      getEffectiveUnitCost(a, ownedCards) -
-        getEffectiveUnitCost(b, ownedCards) ||
-      getSingleUnitPrice(a, ownedCards) - getSingleUnitPrice(b, ownedCards)
-    );
-  }
-
-  return (
-    getSingleUnitPrice(a, ownedCards) - getSingleUnitPrice(b, ownedCards) ||
-    getEffectiveUnitCost(a, ownedCards) - getEffectiveUnitCost(b, ownedCards)
-  );
+  const unitDiff =
+    getEffectiveUnitCost(a, ownedCards) - getEffectiveUnitCost(b, ownedCards);
+  if (Math.abs(unitDiff) > 0.0001) return unitDiff;
+  return getSingleUnitPrice(a, ownedCards) - getSingleUnitPrice(b, ownedCards);
 }
 
-export function sortSingleComparisonResult(
-  result: SingleItemSearchResult | null,
-  sortBy: SingleComparisonSortMode,
+export function sortSingleItemOffersByMode(
+  res: SingleItemSearchResult,
+  mode: SingleItemSortMode,
   ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
-): SingleItemSearchResult | null {
-  if (!result || sortBy === 'price') return result;
+): SingleItemSearchResult {
+  if (mode === 'price') return res;
 
-  const allOffers = result.perStore.flatMap((row) =>
-    row.best ? [row.best, ...row.alternatives] : []
-  );
-  const preferredUnitKind = getMajorityUnitKind(
-    allOffers.filter(hasValidUnitPrice)
-  );
+  const updatedRows = res.perStore.map((row) => {
+    if (!row.best) return row;
+    const pool = [row.best, ...row.alternatives].sort((a, b) =>
+      compareOffersByEffectiveUnit(a, b, ownedCards)
+    );
+    return {
+      ...row,
+      best: pool[0] || null,
+      alternatives: pool.slice(1),
+    };
+  });
 
-  const reorderedRows: SingleItemStoreResult[] = result.perStore
-    .map((row) => {
-      if (!row.best) return row;
-      const storePool = [row.best, ...row.alternatives].sort((a, b) =>
-        compareOffersByUnitPriceStrict(a, b, ownedCards, preferredUnitKind)
-      );
-      const nextBest = storePool[0] || null;
-      return {
-        ...row,
-        best: nextBest,
-        alternatives: storePool.slice(1),
-      };
-    })
-    .sort((a, b) => {
-      if (a.best && b.best) {
-        return compareOffersByUnitPriceStrict(
-          a.best,
-          b.best,
-          ownedCards,
-          preferredUnitKind
-        );
-      }
-      if (a.best) return -1;
-      if (b.best) return 1;
-      return 0;
-    });
-
-  const activeBests = reorderedRows
-    .map((r) => r.best)
-    .filter((p): p is IndexedProduct => Boolean(p));
-  const cheapestProduct = activeBests[0] || null;
-  const bestSinglePrices = activeBests.map((p) =>
-    getSingleUnitPrice(p, ownedCards)
+  const activeRows = updatedRows
+    .filter((r) => Boolean(r.best))
+    .sort((a, b) => compareOffersByEffectiveUnit(a.best!, b.best!, ownedCards));
+  const emptyRows = updatedRows.filter((r) => !r.best);
+  const perStore = [...activeRows, ...emptyRows];
+  const cheapestProduct = activeRows[0]?.best || res.cheapestProduct;
+  const allMatches = [...res.allMatches].sort((a, b) =>
+    compareOffersByEffectiveUnit(a, b, ownedCards)
   );
-  const dearestPriceEff = bestSinglePrices.length
-    ? Math.max(...bestSinglePrices)
-    : 0;
-  const cheapestSelectedSingle = cheapestProduct
-    ? getSingleUnitPrice(cheapestProduct, ownedCards)
-    : 0;
-  const saveVsDearest =
-    cheapestProduct && dearestPriceEff > cheapestSelectedSingle + 0.01
-      ? round2(dearestPriceEff - cheapestSelectedSingle)
-      : 0;
 
   return {
-    ...result,
+    ...res,
     cheapestProduct,
-    dearestPrice: round2(dearestPriceEff),
-    saveVsDearest,
-    perStore: reorderedRows,
+    perStore,
+    allMatches,
   };
 }
 

@@ -1,5 +1,48 @@
 # Changelog — Grocery Buddy ZA
 
+## Round 6 — 2026-12-12
+
+### What Changed & Why
+
+1. **Main Menu Navigation Reset, Active States & Design-System CSS Tokens (`src/App.tsx`, `src/components/BuddyView.tsx`, `src/index.css`, `eslint.config.mjs`)**
+   - **What:** Added a `homeResetNonce` reset counter triggered when clicking `"Grocery Buddy ZA home"` or clicking the already-active `"Compare"` nav tab (returning `BuddyView` to its landing view while offering `"View active basket (N items)"` whenever items exist), added `aria-current="page"` across desktop and mobile navigation bars, added `pb-24 lg:pb-10` on `<main>` so the fixed mobile bar never covers content, restored full `--gb-*` CSS variables and `.gb-price` tabular figures in `src/index.css`, and ignored generated `dev-dist/**/*` artifacts in `eslint.config.mjs`.
+   - **Why:** Fixes broken main menu return-to-home navigation after sync, restores missing theme tokens, prevents mobile footer overlap, and restores a clean lint baseline.
+   - **Files:** `src/App.tsx`, `src/components/BuddyView.tsx`, `src/index.css`, `eslint.config.mjs`.
+
+2. **Swipe-Left to Remove & Swipe-Right to Check Order Items with Undo (`src/lib/orderSwipe.ts`, `src/lib/orderSwipe.test.ts`, `src/components/OrderView.tsx`, `src/App.tsx`)**
+   - **What:** Extracted `clampOrderSwipeOffset` and `resolveOrderSwipeAction` (`ORDER_SWIPE_THRESHOLD_PX = 72`, vertical-scroll cancellation, suppressed nested click-after-drag) and wrapped store and custom items in `SwipeableOrderRow`. Swiping left removes the row and shows an inline `"Undo"` toast backed by `onRestoreOrderItem` / `onRestoreCustomItem`; swiping right toggles in-trolley status. Existing Check and Trash icon buttons remain available.
+   - **Why:** Gives mobile shoppers fast one-handed checklist control without losing accidental removals.
+   - **Files:** `src/lib/orderSwipe.ts`, `src/lib/orderSwipe.test.ts`, `src/components/OrderView.tsx`, `src/App.tsx`.
+
+3. **Quick 1-Item Compare Unit-Price Sort Toggle (`src/lib/matcher.ts`, `src/lib/matcherCompare.test.ts`, `src/components/BuddyView.tsx`)**
+   - **What:** Added `SingleItemSortMode` (`'price' | 'unit'`) and `sortSingleItemOffersByMode` in `src/lib/matcher.ts` and exposed a `Lowest price` / `Unit price` sort toggle inside Quick 1-Item Compare in `src/components/BuddyView.tsx`.
+   - **Why:** Lets shoppers compare per-litre / per-kg value directly alongside sticker prices when pack sizes differ.
+   - **Files:** `src/lib/matcher.ts`, `src/lib/matcherCompare.test.ts`, `src/components/BuddyView.tsx`.
+
+4. **Automated & On-Demand Live Weekly Flyer Refresh (`src/lib/storeFlyers.ts`, `src/lib/storeFlyers.test.ts`, `server.ts`, `src/components/SpecialsView.tsx`)**
+   - **What:** Added `shouldForceCatalogueRefresh` and `formatFlyerCheckedAtLabel` in `src/lib/storeFlyers.ts`, added `?refresh=1` with a 15-second cooldown guard, `checkedAt` timestamp, `Cache-Control: no-store`, and periodic background refresh in `server.ts`, and added a `"Refresh flyers"` button plus `"Checked ..."` status label in `SpecialsView.tsx`.
+   - **Why:** Ensures shoppers can pull fresh weekly PDF flyers on demand and see when catalogue data was last verified.
+   - **Files:** `src/lib/storeFlyers.ts`, `src/lib/storeFlyers.test.ts`, `server.ts`, `src/components/SpecialsView.tsx`.
+
+5. **Printable A4 Meal Plan PDF Export (`src/lib/mealPlanPdf.ts`, `src/lib/mealPlanPdf.test.ts`, `src/components/PantryMealBuddyView.tsx`)**
+   - **What:** Added `buildMealPlanPdfSummary`, `buildMealPlanPdfDocument`, `buildMealPlanPdfBlob`, and `downloadMealPlanPdf` using `jspdf` (`sanitizePdfText`), and wired an `"Export PDF"` button onto generated 3-day/5-day/7-day meal plans in `PantryMealBuddyView.tsx`.
+   - **Why:** Lets families print or share a clean A4 kitchen meal plan and shopping checklist offline.
+   - **Files:** `src/lib/mealPlanPdf.ts`, `src/lib/mealPlanPdf.test.ts`, `src/components/PantryMealBuddyView.tsx`.
+
+6. **Persistent Local Barcode Notes & Pack-Size Memory (`src/lib/barcode.ts`, `src/lib/barcode.test.ts`, `src/components/BarcodeScannerModal.tsx`)**
+   - **What:** Added `gb_za_barcode_notes_v1` `localStorage` helpers (`normalizeBarcodeDigits`, `readCustomBarcodeMemory`, `saveCustomBarcodeMemory`, `removeCustomBarcodeMemory`) merged offline-first inside `lookupBarcodeDetailed`, plus custom note, pack-size, storage editing, `Remember` / `Update note` / `Forget` buttons, and a `"Saved on device"` badge in `BarcodeScannerModal.tsx`.
+   - **Why:** Remembers household pack sizes and brand/price notes per barcode completely offline across scans.
+   - **Files:** `src/lib/barcode.ts`, `src/lib/barcode.test.ts`, `src/components/BarcodeScannerModal.tsx`.
+
+### Risks & Notes
+
+- **Core Behavior Changes & How to Undo:**
+  1. **Clicking `"Grocery Buddy ZA home"` or active `"Compare"` resets Compare back to its landing screen:** *Undo:* Remove the `homeResetNonce` state/prop and `useEffect` reset in `src/App.tsx` and `src/components/BuddyView.tsx`.
+  2. **Order rows respond to horizontal pointer swipes:** *Undo:* Replace `<SwipeableOrderRow>` usages in `src/components/OrderView.tsx` with plain row containers and remove the `SwipeableOrderRow` helper / undo toast state.
+  3. **Quick 1-item Compare defaults to `Lowest price` with an optional `Unit price` toggle:** *Undo:* Render `singleResult` directly in `src/components/BuddyView.tsx` without `sortSingleItemOffersByMode`.
+  4. **Specials Flyers header exposes `"Refresh flyers"` (`?refresh=1`) & background periodic refresh:** *Undo:* Remove the `Refresh flyers` button in `src/components/SpecialsView.tsx` and the `setInterval` / `?refresh=1` bypass in `server.ts`.
+  5. **Barcode lookups check local `gb_za_barcode_notes_v1` first:** *Undo:* Remove the `readCustomBarcodeMemory` lookup in `src/lib/barcode.ts` and custom note fields in `src/components/BarcodeScannerModal.tsx`.
+
 ## Round 5 — 2026-12-11
 
 ### What Changed & Why

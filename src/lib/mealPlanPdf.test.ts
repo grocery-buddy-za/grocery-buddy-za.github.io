@@ -1,86 +1,60 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import {indexCatalogue} from './matcher';
-import {
-  buildMealPlanPdfSummary,
-  generateMealPlanPdfDocument,
-} from './mealPlanPdf';
-import type {MealPlanResult, RawCataloguePayload} from '../types/grocery';
+import test from 'node:test';
+import type {MealPlanResult} from '../types/grocery';
+import {buildMealPlanPdfBlob, buildMealPlanPdfSummary} from './mealPlanPdf';
 
-test('buildMealPlanPdfSummary matches top-up shopping items to live catalogue specials', () => {
-  const catalogue = indexCatalogue(
+const SAMPLE_PLAN: MealPlanResult = {
+  planTitle: 'Budget 2-Day Pantry Saver',
+  summary: 'Stretches chicken, rice, and pantry tins across six comforting SA meals.',
+  estimatedSavingsNote: 'Reuses 6 pantry staples (~R210 saved vs takeaways).',
+  buddyReply: 'Cook the rice batch once on Day 1 for both nights.',
+  generatedAt: 1797069600000,
+  days: [
     {
-      updated: '2026-12-10',
-      shops: {
-        checkers: {
-          validFrom: '2026-12-01',
-          validUntil: '2026-12-20',
-          items: [{name: 'Clover Full Cream Milk 2L', price: 32.99}],
+      dayLabel: 'Day 1',
+      meals: [
+        {
+          slot: 'Breakfast',
+          title: 'Warm Oats & Honey',
+          description: 'Quick morning oats cooked with milk.',
+          prepMinutes: 8,
+          pantryIngredientsUsed: ['Jungle Oats', 'Clover Milk'],
+          missingIngredients: [],
+          steps: ['Simmer oats and milk for 5 minutes.', 'Serve warm.'],
         },
-        pnp: {
-          validFrom: '2026-12-01',
-          validUntil: '2026-12-20',
-          items: [{name: 'Clover Full Cream Milk 2L', price: 34.99}],
+        {
+          slot: 'Dinner',
+          title: 'One-Pot Chicken & Rice',
+          description: 'Savory tomato rice with spiced chicken.',
+          prepMinutes: 30,
+          pantryIngredientsUsed: ['Tastic Rice', 'Chicken'],
+          missingIngredients: ['Koo Chakalaka 410g'],
+          steps: ['Brown chicken in pot.', 'Stir in chakalaka, rice, and water.'],
         },
-      } as RawCataloguePayload['shops'],
+      ],
     },
-    'network',
-    Date.now()
-  ).products;
+  ],
+  consolidatedShoppingList: [
+    {item: 'Koo Chakalaka 410g', reason: 'Needed for Day 1 dinner'},
+  ],
+};
 
-  const plan: MealPlanResult = {
-    planTitle: '3-Day Family Budget Plan',
-    summary: 'Uses pantry staples with minimal top-ups.',
-    estimatedSavingsNote: 'Estimated savings around R60 this week.',
-    generatedAt: Date.now(),
-    source: 'offline',
-    days: [
-      {
-        dayLabel: 'Day 1',
-        meals: [
-          {
-            slot: 'Breakfast',
-            title: 'Oats & Milk',
-            prepMinutes: 10,
-            description: 'Quick warm breakfast.',
-            pantryIngredientsUsed: ['Jungle Oats 1kg'],
-            missingIngredients: ['Clover Full Cream Milk 2L'],
-            steps: ['Boil milk and oats.', 'Serve warm.'],
-          },
-          {
-            slot: 'Dinner',
-            title: 'Chicken & Rice',
-            prepMinutes: 25,
-            description: 'One-pot family dinner.',
-            pantryIngredientsUsed: ['Chicken 1kg', 'Tastic Rice 2kg'],
-            missingIngredients: ['Fresh Coriander'],
-            steps: ['Sear chicken.', 'Simmer with rice.'],
-          },
-        ],
-      },
-    ],
-    consolidatedShoppingList: [
-      {item: 'Clover Full Cream Milk 2L', reason: 'Used in Day 1 Breakfast'},
-      {item: 'Fresh Coriander', reason: 'Garnish for Day 1 Dinner'},
-    ],
-  };
-
-  const summary = buildMealPlanPdfSummary(plan, {
-    catalogue,
-    now: new Date('2026-12-10T10:00:00.000Z'),
+test('buildMealPlanPdfSummary normalizes text, counts meals, and creates clean filename', () => {
+  const summary = buildMealPlanPdfSummary(SAMPLE_PLAN, {
+    now: new Date('2026-12-12T10:00:00Z'),
   });
-
+  assert.equal(summary.title, 'Budget 2-Day Pantry Saver');
   assert.equal(summary.totalDays, 1);
   assert.equal(summary.totalMeals, 2);
-  assert.equal(summary.shoppingList.length, 2);
-  assert.equal(summary.shoppingList[0].matchedStoreLabel, 'Checkers');
-  assert.equal(summary.shoppingList[0].matchedPrice, 32.99);
-  assert.equal(summary.estimatedTopUpTotal, 32.99);
-  assert.equal(summary.fileName, 'grocery-buddy-za-meal-plan-2026-12-10.pdf');
+  assert.equal(summary.topUpCount, 1);
+  assert.match(summary.fileName, /^GroceryBuddy-MealPlan-2026-12-12\.pdf$/);
+});
 
-  const doc = generateMealPlanPdfDocument(summary);
-  const bytes = doc.output('arraybuffer');
-  const header = new TextDecoder().decode(new Uint8Array(bytes).slice(0, 5));
+test('buildMealPlanPdfBlob outputs a valid non-empty PDF document', async () => {
+  const blob = buildMealPlanPdfBlob(SAMPLE_PLAN, {
+    now: new Date('2026-12-12T10:00:00Z'),
+  });
+  assert.ok(blob.size > 800, `Expected PDF size > 800 bytes, got ${blob.size}`);
+  const header = await blob.slice(0, 5).text();
   assert.equal(header, '%PDF-');
-  assert.ok(doc.getNumberOfPages() >= 1);
 });

@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  compareOffersByUnitPriceStrict,
   compareOffersByValue,
   compareShopsForNeeds,
   computeComboInfo,
@@ -20,7 +19,7 @@ import {
   parseSize,
   searchSingleItemComparison,
   smartFillUnderBudget,
-  sortSingleComparisonResult,
+  sortSingleItemOffersByMode,
 } from './matcher';
 import type {ListNeed, RawCataloguePayload} from '../types/grocery';
 
@@ -605,54 +604,48 @@ test('indexSplitCatalogueAsync and indexCatalogueAsync match sync indexing and h
   assert.equal(asyncFull.products[0].price, 34.99);
 });
 
-test('sortSingleComparisonResult sorts stores and store offers by unit price and puts unsized items last', () => {
+test('sortSingleItemOffersByMode ranks unit price lowest per 100g/100ml ahead of smaller nominal pack', () => {
   const products = makeCatalogue({
     checkers: {
       validFrom: '2026-12-01',
-      validUntil: '2026-12-20',
+      validUntil: '2026-12-27',
       items: [
-        // 500g at R35 -> R7.00 / 100g (lower shelf price than Makro, higher unit price)
-        {name: 'Jacobs Instant Coffee 500g', price: 35},
-        // 1kg at R60 -> R6.00 / 100g (better unit price inside Checkers)
-        {name: 'Jacobs Instant Coffee 1kg', price: 60},
+        // Smaller total price R30, worse unit cost R3.00/100ml
+        {name: 'Clover Milk 1L', price: 30},
+        // Bulk 2L at R44 -> R2.20/100ml
+        {name: 'Clover Milk 2L', price: 44},
       ],
     },
     pnp: {
       validFrom: '2026-12-01',
-      validUntil: '2026-12-20',
+      validUntil: '2026-12-27',
       items: [
-        // 2kg at R90 -> R4.50 / 100g (best unit price overall, highest total price)
-        {name: 'Jacobs Instant Coffee 2kg', price: 90},
+        // R38 for 1.5L -> R2.53/100ml
+        {name: 'Clover Milk 1.5L', price: 38},
       ],
     },
     shoprite: {
       validFrom: '2026-12-01',
-      validUntil: '2026-12-20',
+      validUntil: '2026-12-27',
       items: [
-        // Unsized cheap promo -> no unitPrice, must sort AFTER unit-priced items
-        {name: 'Jacobs Instant Coffee Special', price: 25},
+        // Unsized fallback item R25
+        {name: 'Clover Milk Bottle', price: 25},
       ],
     },
   });
 
-  const [chk500, chk1k, pnp2k, shoUnsized] = products;
-  assert.ok(compareOffersByUnitPriceStrict(pnp2k, chk500, [], 'mass') < 0);
-  assert.ok(compareOffersByUnitPriceStrict(chk500, shoUnsized, [], 'mass') < 0);
-
-  const base = searchSingleItemComparison('Jacobs Instant Coffee', products, []);
+  const base = searchSingleItemComparison('clover milk', products, []);
   assert.ok(base);
-  const unitSorted = sortSingleComparisonResult(base, 'unit', []);
-  assert.ok(unitSorted);
-  assert.equal(unitSorted.cheapestProduct?.store, 'pnp');
-  assert.equal(unitSorted.cheapestProduct?.name, 'Jacobs Instant Coffee 2kg');
+  // Default 'price' mode has Shoprite unsized R25 (or Checkers R30) first
+  const byPrice = sortSingleItemOffersByMode(base, 'price', []);
+  assert.equal(byPrice, base);
 
-  const checkersRow = unitSorted.perStore.find((r) => r.store === 'checkers');
-  assert.equal(checkersRow?.best?.id, chk1k.id);
-
-  const populatedStores = unitSorted.perStore
-    .filter((r) => Boolean(r.best))
-    .map((r) => r.store);
-  assert.deepEqual(populatedStores, ['pnp', 'checkers', 'shoprite']);
+  // 'unit' mode prefers Checkers (2L = R2.20/100ml), then PnP (1.5L = R2.53/100ml), and keeps unsized after sized
+  const byUnit = sortSingleItemOffersByMode(base, 'unit', []);
+  assert.equal(byUnit.cheapestProduct?.store, 'checkers');
+  assert.equal(byUnit.cheapestProduct?.name, 'Clover Milk 2L');
+  const activeStores = byUnit.perStore.filter((r) => Boolean(r.best)).map((r) => r.store);
+  assert.deepEqual(activeStores, ['checkers', 'pnp', 'shoprite']);
 });
 
 

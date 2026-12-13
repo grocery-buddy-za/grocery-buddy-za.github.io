@@ -115,3 +115,21 @@ test('clampFlyerIndex keeps index inside valid slide bounds', () => {
   assert.equal(clampFlyerIndex(2, 0), 0);
   assert.equal(clampFlyerIndex(1, 4), 1);
 });
+
+test('shouldForceCatalogueRefresh only triggers on explicit refresh query flags', async () => {
+  const mod = await import('./storeFlyers');
+  assert.equal(mod.shouldForceCatalogueRefresh('1'), true);
+  assert.equal(mod.shouldForceCatalogueRefresh('true'), true);
+  assert.equal(mod.shouldForceCatalogueRefresh(' TRUE '), true);
+  assert.equal(mod.shouldForceCatalogueRefresh('0'), false);
+  assert.equal(mod.shouldForceCatalogueRefresh(undefined), false);
+});
+
+test('formatFlyerCheckedAtLabel returns honest empty string for invalid timestamps and readable SAST label for valid ISO', async () => {
+  const mod = await import('./storeFlyers');
+  assert.equal(mod.formatFlyerCheckedAtLabel(undefined), '');
+  assert.equal(mod.formatFlyerCheckedAtLabel('not-a-date'), '');
+  const label = mod.formatFlyerCheckedAtLabel('2026-12-12T10:30:00.000Z');
+  assert.match(label, /\d{2}:\d{2}/);
+});
+

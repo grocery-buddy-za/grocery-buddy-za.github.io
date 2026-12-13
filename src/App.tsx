@@ -398,6 +398,7 @@ export default function App() {
     }
   });
   const [quickSearchNonce, setQuickSearchNonce] = useState(0);
+  const [homeResetNonce, setHomeResetNonce] = useState(0);
   const [showUnitPrices, setShowUnitPrices] = useState<boolean>(() => {
     try {
       const saved = window.localStorage.getItem(UNIT_PRICES_STORAGE_KEY);
@@ -1714,6 +1715,9 @@ export default function App() {
   }, []);
 
   const handleNavigate = (nextView: AppView) => {
+    if (nextView === 'buddy' && view === 'buddy') {
+      setHomeResetNonce((n) => n + 1);
+    }
     if (nextView !== view) {
       pushViewHistory(nextView);
     }
@@ -1728,6 +1732,9 @@ export default function App() {
     if (openProductId) setOpenProductId(null);
     if (familySyncOpen) setFamilySyncOpen(false);
     if (legalTab !== null) setLegalTab(null);
+    if (view !== 'buddy') {
+      setHomeResetNonce((n) => n + 1);
+    }
     handleNavigate('buddy');
   };
 
@@ -2064,6 +2071,7 @@ export default function App() {
                   key={item.key}
                   type="button"
                   aria-label={item.ariaLabel}
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => handleNavigate(item.key)}
                   className={`relative min-h-[44px] rounded-xl px-2.5 lg:px-4 py-2 text-sm lg:text-[15px] font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
                     active
@@ -2120,11 +2128,12 @@ export default function App() {
       </header>
 
       {/* MAIN CONTENT */}
-      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 overflow-x-clip px-3 py-3 sm:px-6 sm:py-6 pb-8 lg:pb-10">
+      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 overflow-x-clip px-3 py-3 sm:px-6 sm:py-6 pb-24 lg:pb-10">
         <ErrorBoundary resetKey={view} compact>
         <Suspense fallback={<ViewSkeleton />}>
         {view === 'buddy' && (
           <BuddyView
+            homeResetNonce={homeResetNonce}
             language={language}
             budget={appState.budget}
             onBudgetChange={(next) =>
@@ -2410,6 +2419,27 @@ export default function App() {
                 order: {},
                 checkedIds: [],
                 customItems: [],
+              }))
+            }
+            onRestoreOrderItem={(id, qty, checked) =>
+              updateState((prev) => ({
+                ...prev,
+                order: {
+                  ...prev.order,
+                  [id]: Math.max(1, qty),
+                },
+                checkedIds:
+                  checked && !prev.checkedIds.includes(id)
+                    ? [...prev.checkedIds, id]
+                    : prev.checkedIds,
+              }))
+            }
+            onRestoreCustomItem={(item) =>
+              updateState((prev) => ({
+                ...prev,
+                customItems: prev.customItems.some((c) => c.id === item.id)
+                  ? prev.customItems
+                  : [...prev.customItems, item],
               }))
             }
             onOpenProduct={handleOpenProduct}
@@ -2741,6 +2771,7 @@ export default function App() {
             <button
               key={item.key}
               type="button"
+              aria-current={active ? 'page' : undefined}
               onClick={() => handleNavigate(item.key)}
               aria-label={
                 badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label

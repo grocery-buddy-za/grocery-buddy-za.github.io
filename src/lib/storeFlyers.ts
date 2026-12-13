@@ -135,3 +135,28 @@ export function clampFlyerIndex(current: number, total: number): number {
   if (!Number.isFinite(current) || current < 0) return 0;
   return Math.trunc(current) % total;
 }
+
+export function shouldForceCatalogueRefresh(rawParam: unknown): boolean {
+  if (typeof rawParam !== 'string') return false;
+  const clean = rawParam.trim().toLowerCase();
+  return clean === '1' || clean === 'true' || clean === 'yes';
+}
+
+export function formatFlyerCheckedAtLabel(isoTimestamp?: string): string {
+  if (!isoTimestamp || typeof isoTimestamp !== 'string') return '';
+  const ms = Date.parse(isoTimestamp);
+  if (!Number.isFinite(ms)) return '';
+  try {
+    return new Intl.DateTimeFormat('en-ZA', {
+      timeZone: 'Africa/Johannesburg',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date(ms));
+  } catch {
+    return '';
+  }
+}
+
