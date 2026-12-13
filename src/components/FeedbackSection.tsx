@@ -1,8 +1,11 @@
 import {
   Bug,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Copy,
+  Mail,
   MessageSquarePlus,
   Send,
   X,
@@ -11,6 +14,14 @@ import {useEffect, useState} from 'react';
 import {postApiJson} from '../lib/api';
 import {auth, saveFeedbackToCloud} from '../lib/firebase';
 import {t} from '../lib/i18n';
+import {
+  buildFeedbackMailtoUrl,
+  checkClientFeedbackRateLimit,
+  collectSafeDeviceInfo,
+  FEEDBACK_SUPPORT_EMAIL,
+  formatFeedbackEmailBody,
+  isValidOptionalEmail,
+} from '../lib/security';
 import type {
   AppView,
   FeedbackCategory,
@@ -18,6 +29,8 @@ import type {
   LanguageCode,
 } from '../types/grocery';
 import type {LegalTab} from './LegalModal';
+
+declare const __APP_VERSION__: string | undefined;
 
 export interface FeedbackPrefill {
   key: number;
@@ -82,6 +95,7 @@ const VIEW_LABELS: Record<AppView, string> = {
 };
 
 const LOCAL_HISTORY_KEY = 'gb_za_feedback_history';
+const RATE_LIMIT_KEY = 'gb_za_feedback_rate_v1';
 
 function readLocalHistory(): FeedbackSubmission[] {
   try {
@@ -91,6 +105,50 @@ function readLocalHistory(): FeedbackSubmission[] {
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
+  }
+}
+
+function readRateLimitTimestamps(): number[] {
+  try {
+    const raw = localStorage.getItem(RATE_LIMIT_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRateLimitTimestamps(timestamps: number[]) {
+  try {
+    localStorage.setItem(RATE_LIMIT_KEY, JSON.stringify(timestamps));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getAppVersion(): string {
+  try {
+    if (typeof __APP_VERSION__ === 'string' && __APP_VERSION__.trim()) {
+      return __APP_VERSION__.trim();
+    }
+  } catch {
+    // fallback below
+  }
+  return '1.0.0';
+}
+
+function launchMailtoHref(mailtoUrl: string): boolean {
+  try {
+    const anchor = document.createElement('a');
+    anchor.href = mailtoUrl;
+    anchor.style.display = 'none';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -111,8 +169,13 @@ export function FeedbackSection({
   const [summary, setSummary] = useState('');
   const [details, setDetails] = useState('');
   const [contact, setContact] = useState(userEmail || '');
+  const [website, setWebsite] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [guidance, setGuidance] = useState<string | null>(null);
+  const [copiedFeedback, setCopiedFeedback] = useState(false);
+  const [preparedMailtoUrl, setPreparedMailtoUrl] = useState<string | null>(null);
+  const [preparedBodyText, setPreparedBodyText] = useState<string | null>(null);
+  const [manualCopyVisible, setManualCopyVisible] = useState(false);
   const [lastSubmitted, setLastSubmitted] = useState<FeedbackSubmission | null>(
     null
   );
@@ -130,8 +193,11 @@ export function FeedbackSection({
     if (prefill.page) setPage(prefill.page);
     if (typeof prefill.summary === 'string') setSummary(prefill.summary);
     if (typeof prefill.details === 'string') setDetails(prefill.details);
-    setError(null);
+    setGuidance(null);
     setLastSubmitted(null);
+    setPreparedMailtoUrl(null);
+    setPreparedBodyText(null);
+    setManualCopyVisible(false);
   }, [prefill]);
 
   useEffect(() => {
@@ -154,31 +220,132 @@ export function FeedbackSection({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!summary.trim() && !details.trim()) {
-      setError('Please describe the bug or missing item before sending.');
-      return;
-    }
-
-    setSubmitting(true);
-    setError(null);
-
+  const buildDraftArtifacts = () => {
     const cleanSummary = summary.trim();
     const cleanDetails = details.trim();
     const cleanContact = contact.trim();
-    const generatedId = `fb-${Date.now().toString(36)}`;
-    let deliveredViaServer = false;
-    let savedEntry: FeedbackSubmission = {
-      id: generatedId,
+    const payloadInput = {
+      categoryLabel: activeCategoryMeta.label,
+      sectionLabel: VIEW_LABELS[page] || page,
+      summary: cleanSummary,
+      details: cleanDetails,
+      contact: cleanContact || undefined,
+      appVersion: getAppVersion(),
+      deviceInfo: collectSafeDeviceInfo(),
+    };
+    return {
+      bodyText: formatFeedbackEmailBody(payloadInput),
+      mailtoUrl: buildFeedbackMailtoUrl(payloadInput),
+      cleanSummary,
+      cleanDetails,
+      cleanContact,
+    };
+  };
+
+  const copyFeedbackText = async (overrideText?: string) => {
+    const cleanSummary = summary.trim();
+    const cleanDetails = details.trim();
+
+    if (!overrideText && !cleanSummary && !cleanDetails) {
+      setGuidance(
+        'Pop in a short summary or a few details first so there is feedback ready to copy.'
+      );
+      return;
+    }
+
+    const textToCopy =
+      overrideText || preparedBodyText || buildDraftArtifacts().bodyText;
+    setPreparedBodyText(textToCopy);
+    if (!preparedMailtoUrl && !overrideText) {
+      setPreparedMailtoUrl(buildDraftArtifacts().mailtoUrl);
+    }
+
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(textToCopy);
+        setCopiedFeedback(true);
+        setManualCopyVisible(false);
+        setGuidance(null);
+        onNotify(
+          `Feedback copied — paste it into any email to ${FEEDBACK_SUPPORT_EMAIL}.`
+        );
+        window.setTimeout(() => setCopiedFeedback(false), 3000);
+        return;
+      }
+    } catch {
+      // Clipboard blocked or unavailable; fall back smoothly below
+    }
+
+    setManualCopyVisible(true);
+    setGuidance(
+      `Tap and copy your feedback message below, then email it to ${FEEDBACK_SUPPORT_EMAIL}.`
+    );
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanSummary = summary.trim();
+    const cleanDetails = details.trim();
+    const cleanContact = contact.trim();
+
+    if (!cleanSummary && !cleanDetails) {
+      setGuidance(
+        'Pop in a quick summary or a few details first so we know how to help.'
+      );
+      return;
+    }
+
+    if (cleanContact && !isValidOptionalEmail(cleanContact)) {
+      setGuidance(
+        'That email looks a little off — please fix it or leave the email box blank.'
+      );
+      return;
+    }
+
+    // Spam protection: silent friendly acceptance if honeypot was filled by a bot
+    if (website.trim().length > 0) {
+      setGuidance(null);
+      setSummary('');
+      setDetails('');
+      onNotify('Thanks! Feedback prepared.');
+      return;
+    }
+
+    const {bodyText, mailtoUrl} = buildDraftArtifacts();
+    setPreparedBodyText(bodyText);
+    setPreparedMailtoUrl(mailtoUrl);
+
+    const rateCheck = checkClientFeedbackRateLimit(
+      readRateLimitTimestamps(),
+      Date.now()
+    );
+    if (!rateCheck.allowed) {
+      setGuidance(
+        `Thanks for sharing so much feedback! You can wait ${rateCheck.waitSeconds}s or tap "Copy feedback" below to email ${FEEDBACK_SUPPORT_EMAIL} directly.`
+      );
+      return;
+    }
+    saveRateLimitTimestamps(rateCheck.pruned);
+
+    setSubmitting(true);
+    setGuidance(null);
+    setManualCopyVisible(false);
+
+    // Open user's email client with pre-filled mailto: link
+    const openedMailApp = launchMailtoHref(mailtoUrl);
+
+    const savedEntry: FeedbackSubmission = {
+      id: `fb-${Date.now().toString(36)}`,
       category,
       page,
       summary: cleanSummary || cleanDetails.slice(0, 80),
       details: cleanDetails,
       contact: cleanContact || undefined,
       createdAt: Date.now(),
+      deliveredVia: 'mailto',
     };
 
+    // Optional best-effort server & cloud logging (never surfaces an error or blocks user)
     try {
       const data = await postApiJson<{ok: boolean; entry: FeedbackSubmission}>(
         '/api/feedback',
@@ -188,16 +355,17 @@ export function FeedbackSection({
           summary: cleanSummary,
           details: cleanDetails,
           contact: cleanContact,
+          website,
         }
       );
-      savedEntry = data.entry;
-      deliveredViaServer = true;
+      if (data?.entry) {
+        savedEntry.id = data.entry.id;
+      }
     } catch {
-      // Static/offline fallback handled below
+      // Friendly degradation: email draft & copy fallback still succeed offline or if backend is unavailable
     }
 
-    const signedInUid = auth.currentUser?.uid;
-    let deliveredViaCloud = false;
+    const signedInUid = auth?.currentUser?.uid;
     if (signedInUid) {
       try {
         await saveFeedbackToCloud(signedInUid, {
@@ -208,23 +376,19 @@ export function FeedbackSection({
           details: cleanDetails,
           contact: cleanContact || undefined,
         });
-        deliveredViaCloud = true;
       } catch {
-        // Non-fatal; local/server save still succeeds
+        // Non-fatal
       }
     }
 
-    if (deliveredViaServer || deliveredViaCloud) {
-      persistLocalEntry(savedEntry);
-      setSummary('');
-      setDetails('');
-      onNotify('Feedback sent — thank you!');
-    } else {
-      persistLocalEntry({...savedEntry, deliveredVia: 'local'});
-      setSummary('');
-      setDetails('');
-      onNotify('Feedback saved on this device — thank you!');
-    }
+    persistLocalEntry(savedEntry);
+    setSummary('');
+    setDetails('');
+    onNotify(
+      openedMailApp
+        ? 'Email app opened — tap "Copy feedback" below if it did not launch.'
+        : 'Feedback ready! Use "Open email app" or "Copy feedback" below.'
+    );
     setSubmitting(false);
   };
 
@@ -245,195 +409,277 @@ export function FeedbackSection({
 
   const formContent = (
     <div className={asModal ? 'space-y-4' : 'mt-5 pt-2'}>
-          {lastSubmitted && (
-            <div className="mb-4 flex items-start gap-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 p-3.5 text-xs text-emerald-900 dark:text-emerald-200">
-              <CheckCircle2
-                className="h-4 w-4 mt-0.5 shrink-0"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="font-semibold">
-                  {lastSubmitted.deliveredVia === 'local'
-                    ? `Feedback saved on this device (${lastSubmitted.id})`
-                    : `Feedback received (${lastSubmitted.id})`}
-                </p>
-                <p className="mt-0.5">
-                  Logged for {VIEW_LABELS[lastSubmitted.page]}: &ldquo;
-                  {lastSubmitted.summary}&rdquo;
-                </p>
-              </div>
+      {lastSubmitted && (
+        <div className="mb-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 p-3.5 text-xs text-emerald-950 dark:text-emerald-100 space-y-2.5">
+          <div className="flex items-start gap-2.5">
+            <CheckCircle2
+              className="h-4 w-4 mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-300"
+              aria-hidden="true"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">
+                Your feedback is ready ({lastSubmitted.id})
+              </p>
+              <p className="mt-0.5 text-emerald-900/90 dark:text-emerald-200/90">
+                Your email app should open for{' '}
+                <span className="font-semibold">{FEEDBACK_SUPPORT_EMAIL}</span>.
+                If it didn&rsquo;t open automatically, use either button below:
+              </p>
             </div>
-          )}
+          </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <span className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                What kind of feedback is this?
-              </span>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {CATEGORY_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    onClick={() => setCategory(opt.key)}
-                    className={`min-h-[38px] rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-                      category === opt.key
-                        ? 'bg-orange-700 text-white'
-                        : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="sm:col-span-2">
-                <label
-                  htmlFor="feedback-summary"
-                  className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
-                >
-                  Short summary
-                </label>
-                <input
-                  id="feedback-summary"
-                  type="text"
-                  value={summary}
-                  onChange={(e) => setSummary(e.target.value)}
-                  placeholder={activeCategoryMeta.placeholder}
-                  className="mt-1 min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="feedback-page"
-                  className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
-                >
-                  Section
-                </label>
-                <select
-                  id="feedback-page"
-                  value={page}
-                  onChange={(e) => setPage(e.target.value as AppView)}
-                  className="mt-1 min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
-                >
-                  {(Object.keys(VIEW_LABELS) as AppView[]).map((k) => (
-                    <option key={k} value={k}>
-                      {VIEW_LABELS[k]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="feedback-details"
-                className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+          <div className="flex flex-wrap items-center gap-2">
+            {preparedMailtoUrl && (
+              <a
+                href={preparedMailtoUrl}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800 transition-colors whitespace-nowrap"
               >
-                Details (what happened, or what item/store is missing)
-              </label>
-              <textarea
-                id="feedback-details"
-                rows={3}
-                value={details}
-                onChange={(e) => setDetails(e.target.value)}
-                placeholder="Share steps to reproduce, the exact product name, or what you expected to see..."
-                className="mt-1 w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 p-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
-              />
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div className="flex-1 sm:max-w-xs">
-                <label
-                  htmlFor="feedback-contact"
-                  className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
-                >
-                  Gmail (optional, for follow-up)
-                </label>
-                <input
-                  id="feedback-contact"
-                  type="email"
-                  value={contact}
-                  onChange={(e) => setContact(e.target.value)}
-                  placeholder="you@gmail.com"
-                  className="mt-1 min-h-[42px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
-                />
-              </div>
-
+                <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Open email app</span>
+              </a>
+            )}
+            {preparedBodyText && (
               <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-orange-700 px-5 text-xs font-semibold text-white hover:bg-orange-800 disabled:opacity-50 transition-colors whitespace-nowrap"
+                type="button"
+                onClick={() => void copyFeedbackText(preparedBodyText)}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-zinc-900 px-4 text-xs font-semibold text-zinc-900 dark:text-zinc-100 border border-emerald-200 dark:border-emerald-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap"
               >
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{submitting ? 'Sending...' : 'Send feedback'}</span>
+                {copiedFeedback ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{copiedFeedback ? 'Copied feedback' : 'Copy feedback'}</span>
               </button>
-            </div>
-
-            {onOpenLegal && (
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Reports are used only to fix bugs and update specials. View our{' '}
-                <button
-                  type="button"
-                  onClick={() => onOpenLegal('privacy')}
-                  className="inline-flex min-h-[44px] items-center px-1 font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
-                >
-                  Privacy Policy
-                </button>{' '}
-                and{' '}
-                <button
-                  type="button"
-                  onClick={() => onOpenLegal('terms')}
-                  className="inline-flex min-h-[44px] items-center px-1 font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
-                >
-                  Terms of Service
-                </button>
-                .
-              </p>
             )}
-
-            {error && (
-              <p className="text-xs font-medium text-red-700 dark:text-red-400">
-                {error}
-              </p>
-            )}
-          </form>
-
-          {history.length > 0 && (
-            <div className="mt-6 pt-2">
-              <h3 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
-                Your recent reports ({history.length})
-              </h3>
-              <div className="mt-2 space-y-1.5">
-                {history.slice(0, 4).map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 px-3 py-2 text-xs"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                        {item.summary}
-                      </span>
-                      <span className="ml-2 text-zinc-500 dark:text-zinc-400">
-                        {VIEW_LABELS[item.page] || item.page} ·{' '}
-                        {new Date(item.createdAt).toLocaleDateString('en-ZA', {
-                          day: 'numeric',
-                          month: 'short',
-                        })}
-                      </span>
-                    </div>
-                    <span className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                      {item.id}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          </div>
         </div>
+      )}
+
+      {manualCopyVisible && preparedBodyText && (
+        <div className="rounded-xl bg-zinc-100 dark:bg-zinc-950 p-3 space-y-2 border border-zinc-200 dark:border-zinc-800">
+          <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+            Feedback text (to {FEEDBACK_SUPPORT_EMAIL})
+          </p>
+          <textarea
+            readOnly
+            rows={4}
+            value={preparedBodyText}
+            onFocus={(e) => e.currentTarget.select()}
+            aria-label="Copyable feedback message"
+            className="w-full rounded-lg bg-white dark:bg-zinc-900 p-2.5 text-xs text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800"
+          />
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <span className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+            What kind of feedback is this?
+          </span>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {CATEGORY_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setCategory(opt.key)}
+                className={`min-h-[48px] rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  category === opt.key
+                    ? 'bg-orange-700 text-white'
+                    : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="feedback-summary"
+              className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+            >
+              Short summary
+            </label>
+            <input
+              id="feedback-summary"
+              type="text"
+              maxLength={140}
+              value={summary}
+              onChange={(e) => setSummary(e.target.value)}
+              placeholder={activeCategoryMeta.placeholder}
+              className="mt-1 min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="feedback-page"
+              className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+            >
+              Section
+            </label>
+            <select
+              id="feedback-page"
+              value={page}
+              onChange={(e) => setPage(e.target.value as AppView)}
+              className="mt-1 min-h-[44px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+            >
+              {(Object.keys(VIEW_LABELS) as AppView[]).map((k) => (
+                <option key={k} value={k}>
+                  {VIEW_LABELS[k]}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="feedback-details"
+            className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+          >
+            Details (what happened, or what item/store is missing)
+          </label>
+          <textarea
+            id="feedback-details"
+            rows={3}
+            maxLength={2000}
+            value={details}
+            onChange={(e) => setDetails(e.target.value)}
+            placeholder="Share steps to reproduce, the exact product name, or what you expected to see..."
+            className="mt-1 w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 p-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+          />
+        </div>
+
+        <div className="sr-only" aria-hidden="true">
+          <label htmlFor="feedback-website">Leave this blank</label>
+          <input
+            id="feedback-website"
+            name="website"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={website}
+            onChange={(e) => setWebsite(e.target.value)}
+          />
+        </div>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex-1 sm:max-w-xs">
+            <label
+              htmlFor="feedback-contact"
+              className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+            >
+              Email (optional, for follow-up)
+            </label>
+            <input
+              id="feedback-contact"
+              type="email"
+              maxLength={140}
+              value={contact}
+              onChange={(e) => setContact(e.target.value)}
+              placeholder="you@example.com"
+              className="mt-1 min-h-[48px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void copyFeedbackText()}
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-4 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors whitespace-nowrap"
+            >
+              {copiedFeedback ? (
+                <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{copiedFeedback ? 'Copied' : 'Copy feedback'}</span>
+            </button>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-orange-700 px-5 text-xs font-semibold text-white hover:bg-orange-800 disabled:opacity-50 transition-colors whitespace-nowrap"
+            >
+              <Send className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{submitting ? 'Opening email...' : 'Send feedback'}</span>
+            </button>
+          </div>
+        </div>
+
+        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+          Opens your email app addressed to{' '}
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">
+            {FEEDBACK_SUPPORT_EMAIL}
+          </span>{' '}
+          with your app version &amp; device info, or tap Copy feedback.
+        </p>
+
+        {onOpenLegal && (
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            Reports are used only to fix bugs and update specials. View our{' '}
+            <button
+              type="button"
+              onClick={() => onOpenLegal('privacy')}
+              className="inline-flex min-h-[44px] items-center px-1 font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
+            >
+              Privacy Policy
+            </button>{' '}
+            and{' '}
+            <button
+              type="button"
+              onClick={() => onOpenLegal('terms')}
+              className="inline-flex min-h-[44px] items-center px-1 font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-orange-700 dark:hover:text-orange-300"
+            >
+              Terms of Service
+            </button>
+            .
+          </p>
+        )}
+
+        {guidance && (
+          <p className="rounded-xl bg-amber-50 dark:bg-amber-950/35 px-3 py-2 text-xs font-medium text-amber-900 dark:text-amber-200">
+            {guidance}
+          </p>
+        )}
+      </form>
+
+      {history.length > 0 && (
+        <div className="mt-6 pt-2">
+          <h3 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+            Your recent reports ({history.length})
+          </h3>
+          <div className="mt-2 space-y-1.5">
+            {history.slice(0, 4).map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 px-3 py-2 text-xs"
+              >
+                <div className="min-w-0 flex-1">
+                  <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                    {item.summary}
+                  </span>
+                  <span className="ml-2 text-zinc-500 dark:text-zinc-400">
+                    {VIEW_LABELS[item.page] || item.page} ·{' '}
+                    {new Date(item.createdAt).toLocaleDateString('en-ZA', {
+                      day: 'numeric',
+                      month: 'short',
+                    })}
+                  </span>
+                </div>
+                <span className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                  {item.id}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 
   if (asModal) {
@@ -477,7 +723,7 @@ export function FeedbackSection({
               type="button"
               onClick={onCloseModal}
               aria-label="Close report bug dialog"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 transition-colors"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

@@ -6,7 +6,23 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  let appVersion = '1.0.0';
+  try {
+    const pkgRaw = fs.readFileSync(
+      path.resolve(import.meta.dirname, 'package.json'),
+      'utf8'
+    );
+    const parsed = JSON.parse(pkgRaw) as {version?: string};
+    if (parsed.version && parsed.version !== '0.0.0') {
+      appVersion = parsed.version;
+    }
+  } catch {
+    // Fallback to default version
+  }
   return {
+    define: {
+      __APP_VERSION__: JSON.stringify(appVersion),
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -26,7 +42,11 @@ export default defineConfig(() => {
           'store-dischem.svg',
           'store-clicks.svg',
           'privacy.html',
+          'terms.html',
           'delete-account.html',
+          'offline.html',
+          '404.html',
+          'splash.js',
         ],
         manifest: {
           id: '/',
@@ -129,7 +149,10 @@ export default defineConfig(() => {
             /^\/__\//,
             /^\/\.well-known\//,
             /^\/privacy\.html$/,
+            /^\/terms\.html$/,
             /^\/delete-account\.html$/,
+            /^\/offline\.html$/,
+            /^\/404\.html$/,
           ],
           runtimeCaching: [
             {

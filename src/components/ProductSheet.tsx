@@ -38,6 +38,7 @@ import {
 import {useDataSaverImages} from '../lib/productImages';
 import {
   buildStoreComparisonRows,
+  isItemOnSpecial,
   isVatZeroRatedItem,
 } from '../lib/saShopper';
 import type {
@@ -317,6 +318,11 @@ export function ProductSheet({
                 {product.unitDisplay && (
                   <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
                     {product.unitDisplay}
+                  </span>
+                )}
+                {!isItemOnSpecial(product) && (
+                  <span className="inline-flex items-center rounded-md bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                    Regular price
                   </span>
                 )}
                 {isVatZeroRatedItem(product) && (
@@ -714,6 +720,11 @@ export function ProductSheet({
                           {row.hasCardDiscount && (
                             <div className="text-xs font-medium text-teal-800 dark:text-teal-300">
                               {row.loyaltyName}
+                            </div>
+                          )}
+                          {!row.hasCardDiscount && !isItemOnSpecial(row.product) && (
+                            <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                              Regular price
                             </div>
                           )}
                         </td>

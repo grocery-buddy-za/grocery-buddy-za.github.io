@@ -63,7 +63,7 @@ import {
   sortSingleItemOffersByMode,
 } from '../lib/matcher';
 import {buildCompressedListShareUrl} from '../lib/offlineDb';
-import {TRAVEL_DELIVERY_PRESETS} from '../lib/saShopper';
+import {isItemOnSpecial, TRAVEL_DELIVERY_PRESETS} from '../lib/saShopper';
 import {parseShoppingList, type ListItem} from '../lib/voiceListParser';
 import {
   getSpeechRecognitionCtor,
@@ -1226,7 +1226,7 @@ export function BuddyView({
                     data-testid="quick-compare-sort-price"
                     aria-pressed={singleSortMode === 'price'}
                     onClick={() => setSingleSortMode('price')}
-                    className={`min-h-[34px] rounded-lg px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                    className={`min-h-[44px] rounded-lg px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                       singleSortMode === 'price'
                         ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs'
                         : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
@@ -1239,7 +1239,7 @@ export function BuddyView({
                     data-testid="quick-compare-sort-unit"
                     aria-pressed={singleSortMode === 'unit'}
                     onClick={() => setSingleSortMode('unit')}
-                    className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                    className={`inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                       singleSortMode === 'unit'
                         ? 'bg-white dark:bg-zinc-900 text-orange-700 dark:text-orange-300 shadow-2xs'
                         : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
@@ -1414,6 +1414,11 @@ export function BuddyView({
                                           {formatZar(offer.multiBuy.bundlePrice)}
                                         </span>
                                       )}
+                                      {!isItemOnSpecial(offer) && (
+                                        <span className="rounded bg-zinc-200/75 dark:bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-700 dark:text-zinc-300">
+                                          Regular price
+                                        </span>
+                                      )}
                                     </div>
                                   </div>
 
@@ -1461,7 +1466,7 @@ export function BuddyView({
                                       [row.store]: !prev[row.store],
                                     }))
                                   }
-                                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-white dark:bg-zinc-900 px-2.5 text-[11px] font-semibold text-orange-700 dark:text-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950/40"
+                                  className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950/40"
                                 >
                                   {isExpanded
                                     ? 'Show fewer'

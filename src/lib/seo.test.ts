@@ -79,3 +79,23 @@ test('index.html default title and description stay aligned with VIEW_SEO_META.b
   );
 });
 
+test('applyNotFoundSeoMetadata sets 404 page title and description', async () => {
+  const {applyNotFoundSeoMetadata, NOT_FOUND_SEO_META} = await import('./seo');
+  const elements: Record<string, {content?: string}> = {
+    'meta[name="description"]': {content: ''},
+    'meta[property="og:title"]': {content: ''},
+    'meta[property="og:description"]': {content: ''},
+  };
+  const fakeDoc = {
+    title: '',
+    querySelector: (sel: string) => elements[sel] ?? null,
+  } as unknown as Document;
+
+  applyNotFoundSeoMetadata(fakeDoc);
+  assert.equal(fakeDoc.title, NOT_FOUND_SEO_META.title);
+  assert.equal(
+    elements['meta[name="description"]'].content,
+    NOT_FOUND_SEO_META.description
+  );
+});
+

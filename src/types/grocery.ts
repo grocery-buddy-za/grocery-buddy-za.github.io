@@ -368,5 +368,5 @@ export interface FeedbackSubmission {
   details: string;
   contact?: string;
   createdAt: number;
-  deliveredVia?: 'web3forms' | 'server' | 'github' | 'local';
+  deliveredVia?: 'web3forms' | 'server' | 'mailto' | 'local';
 }

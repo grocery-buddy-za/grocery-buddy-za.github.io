@@ -81,7 +81,11 @@ const SpecialsView = lazy(() =>
 const WelcomeModal = lazy(() =>
   import('./components/WelcomeModal').then((m) => ({default: m.WelcomeModal}))
 );
-import {getApiJson} from './lib/api';
+import {
+  getApiJson,
+  subscribeColdStartStatus,
+  warmUpBackend,
+} from './lib/api';
 import {
   parseValidAppView,
   resolveInitialAppView,
@@ -109,7 +113,8 @@ import {
 } from './lib/productImages';
 import {t} from './lib/i18n';
 import {recordCatalogueSnapshot} from './lib/insights';
-import {applySeoMetadata} from './lib/seo';
+import {isKnownAppPath} from './lib/security';
+import {applyNotFoundSeoMetadata, applySeoMetadata} from './lib/seo';
 import {
   ALL_LOYALTY_CARDS,
   buildOrderFromMode,
@@ -300,6 +305,12 @@ export default function App() {
   const isImageFinderRoute =
     typeof window !== 'undefined' &&
     isImageFinderAdminPath(window.location.pathname);
+  const [notFoundRoute, setNotFoundRoute] = useState<boolean>(
+    () =>
+      typeof window !== 'undefined' &&
+      !isKnownAppPath(window.location.pathname)
+  );
+  const [backendWaking, setBackendWaking] = useState(false);
   const [user, setUser] = useState<GoogleUser | null>(() => readStoredUser());
   const userKey = user?.sub ?? null;
 
@@ -508,8 +519,23 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (notFoundRoute) {
+      applyNotFoundSeoMetadata();
+      return;
+    }
     applySeoMetadata(view);
-  }, [view]);
+  }, [view, notFoundRoute]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeColdStartStatus(setBackendWaking);
+    const timer = window.setTimeout(() => {
+      warmUpBackend();
+    }, 600);
+    return () => {
+      unsubscribe();
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   const notify = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -1708,6 +1734,14 @@ export default function App() {
   }, []);
 
   const handleNavigate = (nextView: AppView) => {
+    if (notFoundRoute) {
+      setNotFoundRoute(false);
+      window.history.replaceState(
+        {view: nextView} satisfies AppHistoryState,
+        '',
+        nextView === 'buddy' ? '/' : `/?view=${nextView}`
+      );
+    }
     if (nextView === 'buddy' && view === 'buddy') {
       setHomeResetNonce((n) => n + 1);
     }
@@ -2122,8 +2156,70 @@ export default function App() {
 
       {/* MAIN CONTENT */}
       <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 overflow-x-clip px-3 py-3 sm:px-6 sm:py-6 pb-24 lg:pb-10">
-        <ErrorBoundary resetKey={view} compact>
+        {backendWaking && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/35 px-3.5 py-2 text-xs font-medium text-amber-900 dark:text-amber-200 text-center"
+          >
+            Waking up server&hellip; this can take a few seconds on free hosting. Your lists &amp; specials continue working offline.
+          </div>
+        )}
+        <ErrorBoundary resetKey={notFoundRoute ? '404' : view} compact>
         <Suspense fallback={<ViewSkeleton />}>
+        {notFoundRoute ? (
+          <section
+            aria-labelledby="not-found-heading"
+            data-testid="not-found-view"
+            className="mx-auto my-8 max-w-lg rounded-3xl bg-white dark:bg-zinc-900 p-7 sm:p-9 text-center shadow-[0_2px_12px_rgba(15,23,42,0.06)] dark:shadow-none border border-zinc-200/70 dark:border-zinc-800/80 space-y-4"
+          >
+            <span className="inline-flex items-center rounded-full bg-[#9E0B38] px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
+              404 · Page Not Found
+            </span>
+            <h1
+              id="not-found-heading"
+              className="font-display text-2xl font-bold text-zinc-900 dark:text-zinc-100"
+            >
+              We couldn&rsquo;t find that aisle
+            </h1>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              The page or link you followed doesn&rsquo;t exist. Jump back to compare your grocery basket or browse current SA store specials.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={handleGoHome}
+                className="min-h-[48px] rounded-xl bg-[#9E0B38] px-5 text-sm font-semibold text-white hover:bg-[#87092F] transition-colors"
+              >
+                Go to Compare
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate('specials')}
+                className="min-h-[48px] rounded-xl bg-zinc-100 dark:bg-zinc-800 px-5 text-sm font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
+              >
+                Browse Specials
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFeedbackPrefill({
+                    key: Date.now(),
+                    category: 'bug',
+                    page: 'buddy',
+                    summary: 'Broken link / 404 page',
+                    details: `Visited URL: ${typeof window !== 'undefined' ? window.location.pathname : ''}`,
+                  });
+                  setFeedbackExpanded(true);
+                }}
+                className="min-h-[48px] rounded-xl px-4 text-xs font-semibold text-zinc-600 dark:text-zinc-400 underline underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100"
+              >
+                Report broken link
+              </button>
+            </div>
+          </section>
+        ) : (
+        <>
         {view === 'buddy' && (
           <BuddyView
             homeResetNonce={homeResetNonce}
@@ -2455,6 +2551,8 @@ export default function App() {
             onRequestSignIn={() => handleNavigate('signin')}
           />
         )}
+        </>
+        )}
         </Suspense>
         </ErrorBoundary>
 
@@ -2556,13 +2654,56 @@ export default function App() {
             </nav>
           </section>
 
-          <p className="text-center text-xs text-zinc-400 dark:text-zinc-500 tabular-nums">
-            Grocery Buddy ZA · {catalogue.length.toLocaleString('en-ZA')}{' '}
-            specials ·{' '}
-            {user
-              ? `${t(language, 'signed_in_as')} ${user.name || user.email}`
-              : t(language, 'guest_mode')}
-          </p>
+          <div className="pt-2 border-t border-zinc-200/70 dark:border-zinc-800/80 flex flex-col items-center gap-2 text-center">
+            <nav
+              aria-label="Legal and support"
+              className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs"
+            >
+              <button
+                type="button"
+                onClick={() => handleOpenLegal('privacy')}
+                className="inline-flex min-h-[44px] items-center px-1.5 font-semibold text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 underline-offset-2 hover:underline"
+              >
+                Privacy Policy (POPIA)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenLegal('terms')}
+                className="inline-flex min-h-[44px] items-center px-1.5 font-semibold text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 underline-offset-2 hover:underline"
+              >
+                Terms of Service
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenLegal('disclaimers')}
+                className="inline-flex min-h-[44px] items-center px-1.5 font-semibold text-zinc-700 dark:text-zinc-300 hover:text-orange-700 dark:hover:text-orange-300 underline-offset-2 hover:underline"
+              >
+                Price Disclaimers
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFeedbackPrefill(null);
+                  setFeedbackExpanded(true);
+                }}
+                className="inline-flex min-h-[44px] items-center px-1.5 font-semibold text-orange-700 dark:text-orange-300 hover:underline underline-offset-2"
+              >
+                Send Feedback
+              </button>
+            </nav>
+
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+              Grocery Buddy ZA · {catalogue.length.toLocaleString('en-ZA')}{' '}
+              items · Prices vary by store &amp; province
+              {catalogueMeta?.updated ? ` · Updated ${catalogueMeta.updated}` : ''} ·{' '}
+              {user
+                ? `${t(language, 'signed_in_as')} ${user.name || user.email}`
+                : t(language, 'guest_mode')}
+            </p>
+            <p className="max-w-xl text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+              Independent South African grocery comparison tool. Store names and marks remain property of their respective retailers.
+            </p>
+          </div>
         </div>
       </footer>
 

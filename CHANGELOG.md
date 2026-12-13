@@ -1,5 +1,21 @@
 # Changelog — Grocery Buddy ZA
 
+## Round 8 (Production & Play Store Audit) — 2026-12-13
+
+### What Changed & Why
+
+1. **Production Security Hardening, Strict CSP & `mailto:` + Copy Feedback (`server.ts`, `server/imageFinderRoutes.ts`, `src/lib/security.ts`, `src/lib/security.test.ts`, `src/components/FeedbackSection.tsx`, `public/splash.js`, `index.html`, `vite.config.ts`, `package.json`, `.env.example`)**
+   - **What:** Fixed a Temporal Dead Zone (`isProd` reference order) bug in `startServer()`, externalized inline boot splash script to `public/splash.js` so production CSP omits `'unsafe-inline'`/`'unsafe-eval'` in `script-src`, added `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`, enforced unconditional HTTPS 301 redirect in production, rejected untrusted cross-origin API writes (`403`), sanitized public API error messages, removed all Resend/SMTP/`nodemailer` dependencies and env vars, and upgraded feedback to a validated, honeypot-protected, client+server rate-limited in-app form that opens a pre-filled `mailto:` draft (with subject `"Grocery Buddy ZA Feedback"`, app version, and device/browser info) plus a `"Copy feedback"` fallback and gentle non-blocking degradation instead of error screens.
+   - **Why:** Eliminates backend mail-credential management and failure modes while keeping Play Store compliance, spam/abuse protection, and reliable offline/WebView usability.
+
+2. **POPIA Legal Pages, Static Fallbacks & Branded 404 Screen (`public/terms.html`, `public/privacy.html`, `public/404.html`, `public/offline.html`, `public/sitemap.xml`, `vite.config.ts`, `src/lib/seo.ts`, `src/lib/seo.test.ts`, `src/App.tsx`)**
+   - **What:** Added POPIA-aligned Terms of Service (`/terms.html`) cross-linked with `/privacy.html`, branded standalone `404.html` and `offline.html` fallback documents, in-app 404 route handling (`isKnownAppPath`), and a compact accessible footer strip linking Privacy Policy (POPIA), Terms of Service, Price Disclaimers, Send Feedback, live catalogue freshness (`Prices vary by store & province · Updated {date}`), and independent retailer notice.
+   - **Why:** Satisfies Play Store compliance, South African POPIA transparency, and graceful error recovery for deep links and offline visits.
+
+3. **Specials Expiry Filtering, Regular-Price Badges & Render Cold-Start Warmup (`src/lib/format.ts`, `src/lib/format.test.ts`, `src/components/SpecialsView.tsx`, `src/components/ProductSheet.tsx`, `src/components/BuddyView.tsx`, `src/components/OrderView.tsx`, `src/lib/api.ts`)**
+   - **What:** Defaulted Specials `hideEnded` filter to `true` using unified `isItemPromoUnavailable()` promo start/end date logic, clearly labeled non-special items with a `Regular price` badge across Specials, Product Sheet, and Quick Compare, bumped primary controls to `min-h-[44px]`/`48px`, and added background `/api/health` warmup with a non-blocking `"Waking up server..."` status banner during Render cold starts.
+   - **Why:** Guarantees shoppers never confuse expired deals or everyday shelf prices with active weekly specials while keeping mobile touch ergonomics and budget-phone latency smooth.
+
 ## Round 7 — 2026-12-12
 
 ### What Changed & Why

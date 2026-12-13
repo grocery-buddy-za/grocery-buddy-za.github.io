@@ -162,3 +162,29 @@ test('getShopUpdateAge flags data older than 7 days as stale and treats 7 days a
   assert.equal(overrideLastUpdated.shortLabel, 'Updated yesterday');
 });
 
+test('isItemPromoUnavailable hides expired and not-yet-started items accurately', async () => {
+  const {isItemPromoUnavailable} = await import('./format');
+  const shop = {validFrom: '2026-12-01', validUntil: '2026-12-20', itemCount: 25};
+
+  assert.deepEqual(
+    isItemPromoUnavailable(shop, {validUntil: '2026-12-10'}, '2026-12-13'),
+    {hidden: true, reason: 'expired'}
+  );
+  assert.deepEqual(
+    isItemPromoUnavailable(
+      shop,
+      {validFrom: '2026-12-16', validUntil: '2026-12-27'},
+      '2026-12-13'
+    ),
+    {hidden: true, reason: 'upcoming'}
+  );
+  assert.deepEqual(
+    isItemPromoUnavailable(
+      shop,
+      {validFrom: '2026-12-08', validUntil: '2026-12-20'},
+      '2026-12-13'
+    ),
+    {hidden: false, reason: null}
+  );
+});
+

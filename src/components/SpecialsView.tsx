@@ -36,6 +36,7 @@ import {
   getShopFreshness,
   getShopInfo,
   getStoreLoyaltyProgram,
+  isItemPromoUnavailable,
 } from '../lib/format';
 import {t} from '../lib/i18n';
 import {writeLastViewedCategory} from '../lib/tillSlipCache';
@@ -457,7 +458,7 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
     onSpecialOnly: false,
     vatZeroOnly: false,
     combosOnly: false,
-    hideEnded: false,
+    hideEnded: true,
     visibleLimit: PAGE_SIZE,
   };
   if (typeof window === 'undefined') return defaults;
@@ -501,7 +502,7 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
       onSpecialOnly: Boolean(parsed.onSpecialOnly),
       vatZeroOnly: Boolean(parsed.vatZeroOnly),
       combosOnly: Boolean(parsed.combosOnly),
-      hideEnded: Boolean(parsed.hideEnded),
+      hideEnded: parsed.hideEnded !== undefined ? Boolean(parsed.hideEnded) : true,
       visibleLimit:
         typeof parsed.visibleLimit === 'number' && parsed.visibleLimit >= PAGE_SIZE
           ? parsed.visibleLimit
@@ -653,7 +654,7 @@ const SpecialsProductCard = memo(function SpecialsProductCard({
               <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
             </div>
           ) : (
-            (item.combo.saving > 0 || Boolean(item.combo.detailText)) && (
+            (item.combo.saving > 0 || Boolean(item.combo.detailText)) ? (
               <div
                 title={item.combo.detailText || undefined}
                 className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/45 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 tabular-nums"
@@ -663,7 +664,11 @@ const SpecialsProductCard = memo(function SpecialsProductCard({
                 </span>
                 <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
               </div>
-            )
+            ) : !isItemOnSpecial(item) ? (
+              <div className="mt-1 inline-flex max-w-full items-center rounded-md bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+                <span>Regular price</span>
+              </div>
+            ) : null
           )}
 
           <p
@@ -838,7 +843,7 @@ export function SpecialsView({
     (vatZeroOnly ? 1 : 0) +
     (selectedBrand !== 'all' ? 1 : 0) +
     (combosOnly ? 1 : 0) +
-    (hideEnded ? 1 : 0) +
+    (!hideEnded ? 1 : 0) +
     (!unitPricesEnabled ? 1 : 0);
 
   useEffect(() => {
@@ -1323,9 +1328,8 @@ export function SpecialsView({
       if (vatZeroOnly && !isVatZeroRatedItem(item)) continue;
       if (combosOnly && !item.combo.isCombo) continue;
       if (selectedBrand !== 'all' && !itemMatchesBrand(item, selectedBrand)) continue;
-      if (hideEnded) {
-        const until = item.validUntil || shopMetas?.[item.store]?.validUntil || '';
-        if (until && until < todayIso) continue;
+      if (hideEnded && isItemPromoUnavailable(shopMetas?.[item.store], item, todayIso).hidden) {
+        continue;
       }
       if (tokens.length > 0) {
         const barcodeDigits = q.replace(/\D+/g, '');
@@ -1394,9 +1398,8 @@ export function SpecialsView({
       if (onSpecialOnly && !isItemOnSpecial(item)) return false;
       if (vatZeroOnly && !isVatZeroRatedItem(item)) return false;
       if (combosOnly && !item.combo.isCombo) return false;
-      if (hideEnded) {
-        const until = item.validUntil || shopMetas?.[item.store]?.validUntil || '';
-        if (until && until < todayIso) return false;
+      if (hideEnded && isItemPromoUnavailable(shopMetas?.[item.store], item, todayIso).hidden) {
+        return false;
       }
       return true;
     };
@@ -2356,7 +2359,7 @@ export function SpecialsView({
             onClick={() => void handleRefreshFlyers()}
             disabled={refreshingFlyers}
             aria-label="Refresh store flyers"
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 disabled:opacity-60 transition-colors whitespace-nowrap"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 disabled:opacity-60 transition-colors whitespace-nowrap"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${refreshingFlyers ? 'animate-spin' : ''}`}
@@ -2566,7 +2569,7 @@ export function SpecialsView({
                 setOnSpecialOnly(false);
                 setVatZeroOnly(false);
                 setCombosOnly(false);
-                setHideEnded(false);
+                setHideEnded(true);
               }}
               className="min-h-[48px] rounded-xl bg-zinc-900 dark:bg-zinc-100 px-5 py-2 text-xs font-semibold text-white dark:text-zinc-900"
             >

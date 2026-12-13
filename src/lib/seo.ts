@@ -90,3 +90,27 @@ export function applySeoMetadata(
 
   return meta;
 }
+
+export const NOT_FOUND_SEO_META: ViewSeoMeta = {
+  title: 'Page Not Found (404) — Grocery Buddy ZA',
+  description:
+    'This page could not be found on Grocery Buddy ZA. Return home to compare weekly specials and grocery baskets across South Africa.',
+  path: '/404.html',
+};
+
+export function applyNotFoundSeoMetadata(
+  doc: Document | undefined = typeof document !== 'undefined' ? document : undefined
+): ViewSeoMeta {
+  if (!doc) return NOT_FOUND_SEO_META;
+  if (doc.title !== NOT_FOUND_SEO_META.title) {
+    doc.title = NOT_FOUND_SEO_META.title;
+  }
+  setMetaContent(doc, 'meta[name="description"]', NOT_FOUND_SEO_META.description);
+  setMetaContent(doc, 'meta[property="og:title"]', NOT_FOUND_SEO_META.title);
+  setMetaContent(
+    doc,
+    'meta[property="og:description"]',
+    NOT_FOUND_SEO_META.description
+  );
+  return NOT_FOUND_SEO_META;
+}

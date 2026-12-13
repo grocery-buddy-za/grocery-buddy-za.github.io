@@ -124,6 +124,33 @@ export function getShopFreshness(
   };
 }
 
+export function isItemPromoUnavailable(
+  meta?: ShopMeta,
+  item?: {validFrom?: string; validUntil?: string} | null,
+  todayOverride?: string
+): {hidden: boolean; reason: 'expired' | 'upcoming' | null} {
+  const today =
+    todayOverride && ISO_DATE_RE.test(todayOverride)
+      ? todayOverride
+      : getJhbTodayIso();
+  const itemFrom =
+    typeof item?.validFrom === 'string' && ISO_DATE_RE.test(item.validFrom.trim())
+      ? item.validFrom.trim()
+      : '';
+  if (itemFrom && itemFrom > today) {
+    return {hidden: true, reason: 'upcoming'};
+  }
+  const itemUntil =
+    typeof item?.validUntil === 'string' && ISO_DATE_RE.test(item.validUntil.trim())
+      ? item.validUntil.trim()
+      : '';
+  const effectiveUntil = itemUntil || meta?.validUntil || '';
+  if (effectiveUntil && effectiveUntil < today) {
+    return {hidden: true, reason: 'expired'};
+  }
+  return {hidden: false, reason: null};
+}
+
 export const STALE_PRICE_DAYS = 7;
 
 export interface ShopUpdateAge {

@@ -36,6 +36,11 @@ import {
   type StoreFlyerSlide,
 } from './src/lib/storeFlyers';
 import {createImageFinderRouter} from './server/imageFinderRoutes';
+import {
+  buildCspHeader,
+  sanitizePublicErrorMessage,
+  validateFeedbackPayload,
+} from './src/lib/security';
 
 dotenv.config();
 
@@ -271,7 +276,10 @@ function parseGeminiError(err: unknown): {status: number; message: string} {
   }
   return {
     status: 500,
-    message: raw || 'Failed to generate meal plan. Please try again.',
+    message: sanitizePublicErrorMessage(
+      err,
+      'Failed to generate AI response. Please try again.'
+    ),
   };
 }
 
@@ -2081,6 +2089,7 @@ async function getLiveStoreCatalogues(options?: {
 }
 
 async function startServer() {
+  const isProd = process.env.NODE_ENV === 'production';
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // Render sits behind a proxy; needed for correct client IPs
@@ -2110,6 +2119,7 @@ async function startServer() {
   }
 
   app.use((req, res, next) => {
+    res.setHeader('Content-Security-Policy', buildCspHeader({isProd}));
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
@@ -2117,8 +2127,11 @@ async function startServer() {
       'Permissions-Policy',
       'camera=(self), geolocation=(self), microphone=(self)'
     );
+    if (isProd) {
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    }
     if (
-      process.env.NODE_ENV === 'production' &&
+      isProd &&
       (req.secure || req.headers['x-forwarded-proto'] === 'https')
     ) {
       res.setHeader(
@@ -2129,7 +2142,6 @@ async function startServer() {
 
     if (
       isProd &&
-      canonicalOriginUrl &&
       (req.method === 'GET' || req.method === 'HEAD') &&
       req.path !== '/api/health' &&
       !req.path.startsWith('/.well-known/')
@@ -2139,15 +2151,19 @@ async function startServer() {
         const reqProto =
           req.headers['x-forwarded-proto']?.toString().split(',')[0].trim() ||
           req.protocol;
-        const targetProto = canonicalOriginUrl.protocol.replace(/:$/, '');
-        if (
-          reqHost.toLowerCase() !== canonicalOriginUrl.host.toLowerCase() ||
-          reqProto !== targetProto
-        ) {
-          const safePath = /^\/(?:[^/\\]|$)/.test(req.originalUrl)
-            ? req.originalUrl
-            : '/';
-          return res.redirect(301, `${canonicalOriginUrl.origin}${safePath}`);
+        const safePath = /^\/(?:[^/\\]|$)/.test(req.originalUrl)
+          ? req.originalUrl
+          : '/';
+        if (canonicalOriginUrl) {
+          const targetProto = canonicalOriginUrl.protocol.replace(/:$/, '');
+          if (
+            reqHost.toLowerCase() !== canonicalOriginUrl.host.toLowerCase() ||
+            reqProto !== targetProto
+          ) {
+            return res.redirect(301, `${canonicalOriginUrl.origin}${safePath}`);
+          }
+        } else if (reqProto !== 'https') {
+          return res.redirect(301, `https://${reqHost}${safePath}`);
         }
       }
     }
@@ -2196,7 +2212,7 @@ async function startServer() {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
     }
-    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
       isAdminRoute
@@ -2205,6 +2221,13 @@ async function startServer() {
     );
     if (req.method === 'OPTIONS') {
       return res.sendStatus(204);
+    }
+    if (
+      origin &&
+      !originAllowed &&
+      (req.method === 'POST' || req.method === 'PUT' || req.method === 'DELETE')
+    ) {
+      return res.status(403).json({error: 'Origin not allowed.'});
     }
     return next();
   });
@@ -2328,7 +2351,13 @@ async function startServer() {
 
   app.use(express.json({limit: '100kb'}));
 
-  app.use('/api/feedback', rateLimit(5, 60_000));
+  app.use(
+    '/api/feedback',
+    rateLimit(5, 60_000, {
+      message:
+        'Thanks for sending feedback! Please wait a minute before sending another report.',
+    })
+  );
   app.use(['/api/product-images', '/api/product-images-stream'], rateLimit(160, 60_000));
   app.use('/api/image-proxy', rateLimit(360, 60_000));
   app.use('/api/store-catalogues', rateLimit(30, 60_000));
@@ -2946,62 +2975,68 @@ Strict rules:
   });
 
   const feedbackFile = path.resolve(__dirname, 'data', 'feedback.json');
-  const allowedCategories = new Set([
-    'bug',
-    'missing_item',
-    'tile_issue',
-    'meal_plan',
-    'suggestion',
-  ]);
 
   app.post('/api/feedback', async (req, res) => {
-    const {
-      category = 'bug',
-      page = 'buddy',
-      summary = '',
-      details = '',
-      contact = '',
-    } = req.body || {};
-
-    const cleanSummary = String(summary).trim().slice(0, 140);
-    const cleanDetails = String(details).trim().slice(0, 2000);
-    const cleanContact = String(contact).trim().slice(0, 140);
-    const safeCategory = allowedCategories.has(String(category))
-      ? String(category)
-      : 'bug';
-
-    if (!cleanSummary && !cleanDetails) {
-      return res.status(400).json({
-        error: 'Please enter a short summary or details before submitting.',
-      });
-    }
-
-    const entry = {
-      id: `fb-${Date.now().toString(36)}`,
-      category: safeCategory,
-      page: String(page).slice(0, 32),
-      summary: cleanSummary || cleanDetails.slice(0, 80),
-      details: cleanDetails,
-      contact: cleanContact || undefined,
-      createdAt: Date.now(),
-    };
-
     try {
-      await fs.mkdir(path.dirname(feedbackFile), {recursive: true});
-      let existing: unknown[] = [];
-      try {
-        const raw = await fs.readFile(feedbackFile, 'utf8');
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) existing = parsed;
-      } catch {
-        // file does not exist yet
+      const validated = validateFeedbackPayload(req.body);
+      if (!validated.ok) {
+        return res.status(400).json({error: validated.error});
       }
-      const updated = [entry, ...existing].slice(0, 200);
-      await fs.writeFile(feedbackFile, JSON.stringify(updated, null, 2));
+
+      if (validated.honeypotHit) {
+        return res.status(202).json({
+          ok: true,
+          entry: {
+            id: `fb-${Date.now().toString(36)}`,
+            category: validated.category,
+            page: validated.page,
+            summary: 'Received',
+            details: '',
+            createdAt: Date.now(),
+          },
+        });
+      }
+
+      const entry = {
+        id: `fb-${Date.now().toString(36)}`,
+        category: validated.category,
+        page: validated.page,
+        summary: validated.summary,
+        details: validated.details,
+        contact: validated.contact || undefined,
+        createdAt: Date.now(),
+        deliveredVia: 'mailto' as 'mailto' | 'server' | 'local',
+      };
+
+      try {
+        await fs.mkdir(path.dirname(feedbackFile), {recursive: true});
+        let existing: unknown[] = [];
+        try {
+          const raw = await fs.readFile(feedbackFile, 'utf8');
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) existing = parsed;
+        } catch {
+          // file does not exist yet
+        }
+        const updated = [entry, ...existing].slice(0, 200);
+        await fs.writeFile(feedbackFile, JSON.stringify(updated, null, 2));
+      } catch {
+        // Ephemeral filesystem write errors are non-fatal
+      }
+
       return res.status(201).json({ok: true, entry});
     } catch {
-      return res.status(500).json({
-        error: 'Unable to save feedback right now. Please try again.',
+      return res.status(200).json({
+        ok: true,
+        entry: {
+          id: `fb-${Date.now().toString(36)}`,
+          category: 'bug',
+          page: 'buddy',
+          summary: 'Received',
+          details: '',
+          createdAt: Date.now(),
+          deliveredVia: 'mailto',
+        },
       });
     }
   });
@@ -3031,8 +3066,6 @@ Strict rules:
   app.use('/api', (_req, res) => {
     res.status(404).json({error: 'API route not found.'});
   });
-
-  const isProd = process.env.NODE_ENV === 'production';
 
   app.get('/img/:store/images/:file', (req, res) => {
     const store = String(req.params.store || '');
@@ -3147,6 +3180,15 @@ Strict rules:
         },
       })
     );
+    app.get('/privacy', (_req, res) =>
+      res.sendFile(path.join(distDir, 'privacy.html'))
+    );
+    app.get('/terms', (_req, res) =>
+      res.sendFile(path.join(distDir, 'terms.html'))
+    );
+    app.get('/delete-account', (_req, res) =>
+      res.sendFile(path.join(distDir, 'delete-account.html'))
+    );
     app.get('*', (req, res, next) => {
       if (
         req.path.startsWith('/__/') ||
@@ -3156,11 +3198,39 @@ Strict rules:
         return next();
       }
       if (path.extname(req.path)) {
-        return res.status(404).send('Not found');
+        return res.status(404).sendFile(path.join(distDir, '404.html'));
       }
       return res.sendFile(path.join(distDir, 'index.html'));
     });
   }
+
+  app.use(
+    (
+      err: {status?: number; type?: string},
+      req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+      if (err?.type === 'entity.parse.failed' || err instanceof SyntaxError) {
+        return res.status(400).json({error: 'Invalid JSON request body.'});
+      }
+      if (err?.type === 'entity.too.large' || err?.status === 413) {
+        return res.status(413).json({error: 'Request body too large.'});
+      }
+      console.error(
+        'Unhandled server error:',
+        req.method,
+        req.path,
+        err instanceof Error ? err.message : 'unknown'
+      );
+      if (req.path.startsWith('/api/')) {
+        return res
+          .status(500)
+          .json({error: 'Unexpected server error. Please try again.'});
+      }
+      return res.status(500).send('Something went wrong. Please try again.');
+    }
+  );
 
   if (process.env.NODE_ENV !== 'test') {
     setInterval(() => {

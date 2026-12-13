@@ -52,7 +52,7 @@ export async function getApiJson<T>(
   headers?: Record<string, string>,
   signal?: AbortSignal
 ): Promise<T> {
-  const res = await fetch(apiUrl(path), {
+  const res = await trackedFetch(apiUrl(path), {
     method: 'GET',
     headers: {
       ...(headers || {}),
@@ -67,7 +67,7 @@ export async function postApiJson<T>(
   body: unknown,
   headers?: Record<string, string>
 ): Promise<T> {
-  const res = await fetch(apiUrl(path), {
+  const res = await trackedFetch(apiUrl(path), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -83,7 +83,7 @@ export async function putApiJson<T>(
   body: unknown,
   headers?: Record<string, string>
 ): Promise<T> {
-  const res = await fetch(apiUrl(path), {
+  const res = await trackedFetch(apiUrl(path), {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -138,5 +138,57 @@ export async function postAiJson<T>(path: string, body: unknown): Promise<T> {
     });
   }
   return parseApiResponse<T>(res);
+}
+
+type ColdStartListener = (waking: boolean) => void;
+const coldStartListeners = new Set<ColdStartListener>();
+let activeSlowChecks = 0;
+
+function emitColdStartState(waking: boolean): void {
+  for (const listener of coldStartListeners) {
+    listener(waking);
+  }
+}
+
+export function subscribeColdStartStatus(listener: ColdStartListener): () => void {
+  coldStartListeners.add(listener);
+  return () => {
+    coldStartListeners.delete(listener);
+  };
+}
+
+async function trackedFetch(input: string, init: RequestInit): Promise<Response> {
+  if (typeof window === 'undefined') {
+    return fetch(input, init);
+  }
+  let slowTriggered = false;
+  const timer = window.setTimeout(() => {
+    slowTriggered = true;
+    activeSlowChecks += 1;
+    emitColdStartState(true);
+  }, 3500);
+  try {
+    return await fetch(input, init);
+  } finally {
+    window.clearTimeout(timer);
+    if (slowTriggered) {
+      activeSlowChecks = Math.max(0, activeSlowChecks - 1);
+      if (activeSlowChecks === 0) {
+        emitColdStartState(false);
+      }
+    }
+  }
+}
+
+let warmedOnce = false;
+export function warmUpBackend(): void {
+  if (warmedOnce || typeof window === 'undefined') return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  warmedOnce = true;
+  void fetch(apiUrl('/api/health'), {
+    method: 'GET',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(15_000),
+  }).catch(() => undefined);
 }
 

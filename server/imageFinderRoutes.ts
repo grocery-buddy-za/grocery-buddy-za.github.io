@@ -4,6 +4,7 @@ import path from 'path';
 import dns from 'dns/promises';
 import {randomBytes, scryptSync, timingSafeEqual} from 'crypto';
 import type {GoogleGenAI} from '@google/genai';
+import {sanitizePublicErrorMessage} from '../src/lib/security';
 import {
   buildFoundExportPayload,
   buildMissingExportPayload,
@@ -831,7 +832,7 @@ export function createImageFinderRouter(options: ImageFinderRouterOptions) {
     } catch (err) {
       return res.json({
         candidates: [],
-        error: err instanceof Error ? err.message : 'Failed to fetch product page.',
+        error: sanitizePublicErrorMessage(err, 'Failed to fetch product page.'),
       });
     }
   });
@@ -902,7 +903,7 @@ export function createImageFinderRouter(options: ImageFinderRouterOptions) {
         found: false,
         candidates: [],
         barcode: rawBarcode,
-        error: err instanceof Error ? err.message : 'Open Food Facts lookup failed.',
+        error: sanitizePublicErrorMessage(err, 'Open Food Facts lookup failed.'),
       });
     }
   });
@@ -1068,7 +1069,7 @@ export function createImageFinderRouter(options: ImageFinderRouterOptions) {
       }
     }
 
-    const message = lastErr instanceof Error ? lastErr.message : 'Gemini search failed.';
+    const message = sanitizePublicErrorMessage(lastErr, 'Gemini search failed.');
     return res.status(502).json({error: message});
   });
 
@@ -1165,7 +1166,7 @@ export function createImageFinderRouter(options: ImageFinderRouterOptions) {
     } catch (err) {
       return res.json({
         valid: false,
-        reason: err instanceof Error ? err.message : 'Validation request failed',
+        reason: sanitizePublicErrorMessage(err, 'Validation request failed.'),
       });
     }
   });

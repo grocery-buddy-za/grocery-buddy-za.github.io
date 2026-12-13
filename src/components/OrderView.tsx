@@ -577,7 +577,7 @@ export function OrderView({
           <button
             type="button"
             onClick={handleUndoSwipeRemove}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-3 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-3.5 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Undo</span>
