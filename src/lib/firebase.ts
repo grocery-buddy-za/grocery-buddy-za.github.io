@@ -4,6 +4,7 @@ import {
   browserPopupRedirectResolver,
   deleteUser,
   getAuth,
+  getRedirectResult,
   onAuthStateChanged,
   reauthenticateWithPopup,
   signInWithPopup,
@@ -30,7 +31,8 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
-  isFirebaseAuthHandlerHtml,
+  getFallbackFirebaseAuthDomain,
+  isSameOriginAuthHandlerUsable,
   shouldProbeSameOriginAuthDomain,
 } from './authHelpers';
 import type {GoogleUser} from './google';
@@ -55,6 +57,15 @@ export const db =
     : getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
+const FALLBACK_AUTH_DOMAIN = getFallbackFirebaseAuthDomain(
+  firebaseConfig.projectId,
+  firebaseConfig.authDomain
+);
+
+if (typeof window !== 'undefined' && FALLBACK_AUTH_DOMAIN) {
+  (auth.config as {authDomain?: string}).authDomain = FALLBACK_AUTH_DOMAIN;
+}
+
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({prompt: 'select_account'});
 
@@ -67,6 +78,9 @@ export function ensureAuthDomainPrepared(): Promise<void> {
   authDomainProbePromise = (async () => {
     const {hostname, protocol, host} = window.location;
     if (!shouldProbeSameOriginAuthDomain(hostname, protocol)) {
+      if (FALLBACK_AUTH_DOMAIN) {
+        (auth.config as {authDomain?: string}).authDomain = FALLBACK_AUTH_DOMAIN;
+      }
       return;
     }
     try {
@@ -79,15 +93,22 @@ export function ensureAuthDomainPrepared(): Promise<void> {
           signal: controller.signal,
         });
         if (!res.ok) return;
+        const resolvedHost = res.url
+          ? new URL(res.url, window.location.origin).host.toLowerCase()
+          : host.toLowerCase();
+        if (resolvedHost !== host.toLowerCase()) {
+          return;
+        }
+        const cspHeader = res.headers.get('content-security-policy');
         const text = await res.text();
-        if (isFirebaseAuthHandlerHtml(text)) {
+        if (isSameOriginAuthHandlerUsable(text, cspHeader)) {
           (auth.config as {authDomain?: string}).authDomain = host;
         }
       } finally {
         window.clearTimeout(timeout);
       }
     } catch {
-      // Static hosting or offline: keep firebaseConfig.authDomain
+      // Static hosting, offline, or blocked handler: keep FALLBACK_AUTH_DOMAIN
     }
   })();
 
@@ -237,6 +258,7 @@ export async function signOutFirebase(): Promise<void> {
 export function subscribeFirebaseAuth(
   cb: (user: GoogleUser | null, raw: User | null) => void
 ): () => void {
+  void getRedirectResult(auth, browserPopupRedirectResolver).catch(() => null);
   return onAuthStateChanged(auth, (fbUser) => {
     cb(firebaseUserToGoogleUser(fbUser), fbUser);
   });

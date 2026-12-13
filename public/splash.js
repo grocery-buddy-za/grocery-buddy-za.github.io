@@ -26,6 +26,5 @@
     window.__gbDismissSplash();
     return;
   }
-  // Safety fallback in case the JS bundle fails to mount
   setTimeout(window.__gbDismissSplash, 2500);
 })();

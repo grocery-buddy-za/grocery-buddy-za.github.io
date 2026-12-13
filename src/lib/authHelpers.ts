@@ -16,6 +16,78 @@ export function isFirebaseAuthHandlerHtml(body: string): boolean {
   );
 }
 
+/**
+ * Firebase Hosting's /__/auth/handler embeds an inline script:
+ *   <script type="text/javascript" nonce="firebase-auth-helper">
+ * If the reverse proxy or host attaches a Content-Security-Policy whose
+ * script-src (or default-src fallback) omits both 'unsafe-inline' and
+ * 'nonce-firebase-auth-helper', the browser blocks widget initialization
+ * and leaves the Google sign-in popup permanently blank white.
+ */
+export function doesCspBlockFirebaseAuthHandler(
+  cspHeader: string | null | undefined
+): boolean {
+  if (!cspHeader || !cspHeader.trim()) return false;
+  const directives = cspHeader
+    .split(';')
+    .map((d) => d.trim())
+    .filter(Boolean);
+
+  let scriptDirective: string | null = null;
+  let defaultDirective: string | null = null;
+
+  for (const dir of directives) {
+    const spaceIdx = dir.search(/\s/);
+    const name = (spaceIdx === -1 ? dir : dir.slice(0, spaceIdx)).toLowerCase();
+    const rest = spaceIdx === -1 ? '' : dir.slice(spaceIdx + 1).trim();
+    if (name === 'script-src') {
+      scriptDirective = rest;
+      break;
+    }
+    if (name === 'default-src') {
+      defaultDirective = rest;
+    }
+  }
+
+  const effective = scriptDirective ?? defaultDirective;
+  if (effective === null) return false;
+
+  const tokens = effective
+    .split(/\s+/)
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (
+    tokens.includes("'unsafe-inline'") ||
+    tokens.includes("'nonce-firebase-auth-helper'")
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+export function isSameOriginAuthHandlerUsable(
+  body: string,
+  cspHeader?: string | null
+): boolean {
+  return (
+    isFirebaseAuthHandlerHtml(body) &&
+    !doesCspBlockFirebaseAuthHandler(cspHeader)
+  );
+}
+
+export function getFallbackFirebaseAuthDomain(
+  projectId?: string,
+  configuredDomain?: string
+): string {
+  const cleanProject = (projectId || '').trim();
+  if (cleanProject) {
+    return `${cleanProject}.firebaseapp.com`;
+  }
+  return (configuredDomain || '').trim();
+}
+
 export function extractFirebaseErrorCode(err: unknown): string {
   if (err && typeof err === 'object' && 'code' in err) {
     return String((err as {code?: unknown}).code || '');

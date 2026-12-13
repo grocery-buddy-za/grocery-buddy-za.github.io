@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  doesCspBlockFirebaseAuthHandler,
   extractFirebaseErrorCode,
   formatGoogleSignInError,
+  getFallbackFirebaseAuthDomain,
   isFirebaseAuthHandlerHtml,
   isPopupCancelledCode,
   isPopupFallbackToRedirectCode,
+  isSameOriginAuthHandlerUsable,
   resolveInitialAppView,
   shouldProbeSameOriginAuthDomain,
 } from './authHelpers';
@@ -19,18 +22,33 @@ test('shouldProbeSameOriginAuthDomain only allows custom production domains over
   assert.equal(shouldProbeSameOriginAuthDomain('user.github.io', 'https:'), false);
 });
 
-test('isFirebaseAuthHandlerHtml distinguishes real Firebase handler from SPA HTML/404', () => {
-  assert.equal(
-    isFirebaseAuthHandlerHtml(
-      '<!DOCTYPE html><html><head><script src="handler.js"></script><script>fireauth.oauthhelper.widget.initialize();</script></head></html>'
-    ),
-    true
-  );
+test('isFirebaseAuthHandlerHtml and CSP guard detect broken /__/auth/handler CSP responses', () => {
+  const realHandlerHtml =
+    '<!DOCTYPE html><html><head><script src="handler.js"></script><script type="text/javascript" nonce="firebase-auth-helper">fireauth.oauthhelper.widget.initialize();</script></head></html>';
+
+  assert.equal(isFirebaseAuthHandlerHtml(realHandlerHtml), true);
   assert.equal(
     isFirebaseAuthHandlerHtml('<!doctype html><html><body><div id="root"></div></body></html>'),
     false
   );
   assert.equal(isFirebaseAuthHandlerHtml(''), false);
+
+  // Strict CSP without nonce/unsafe-inline blocks Firebase's inline init script (blank white popup bug)
+  const blockingCsp =
+    "default-src 'self'; script-src 'self' https://maps.googleapis.com https://apis.google.com; object-src 'none'";
+  assert.equal(doesCspBlockFirebaseAuthHandler(blockingCsp), true);
+  assert.equal(isSameOriginAuthHandlerUsable(realHandlerHtml, blockingCsp), false);
+
+  // CSP allowing the Firebase nonce or omitted CSP keeps same-origin handler usable
+  assert.equal(
+    doesCspBlockFirebaseAuthHandler("script-src 'self' 'nonce-firebase-auth-helper'"),
+    false
+  );
+  assert.equal(isSameOriginAuthHandlerUsable(realHandlerHtml, null), true);
+  assert.equal(
+    getFallbackFirebaseAuthDomain('gen-lang-client-0582290167', 'www.grocerybuddyza.co.za'),
+    'gen-lang-client-0582290167.firebaseapp.com'
+  );
 });
 
 test('popup error classification helpers match expected Firebase Auth codes', () => {
