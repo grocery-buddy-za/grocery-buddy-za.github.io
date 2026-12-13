@@ -95,6 +95,7 @@ export interface RawCatalogueItem {
   image?: string;
   image_web?: string;
   image_url?: string;
+  fallbackImage?: string | null;
   url?: string;
   validUntil?: string;
 }
@@ -137,6 +138,7 @@ export interface CompactIndexEntry {
   image?: string;
   image_web?: string;
   image_url?: string;
+  fallbackImage?: string | null;
   url?: string;
   validUntil?: string;
 }
@@ -203,6 +205,7 @@ export interface IndexedProduct {
   image?: string;
   image_web?: string;
   image_url?: string;
+  fallbackImage?: string | null;
   /** Optional per-item promo expiry (YYYY-MM-DD) overriding store-level validUntil */
   validUntil?: string;
 }

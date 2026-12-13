@@ -126,6 +126,43 @@ export function resolveProductImageSrc(
   return built || null;
 }
 
+/**
+ * Resolves a pre-computed `fallbackImage` reference without cross-contaminating
+ * bare filenames into the target item's store folder:
+ * - `/img/<shop>/...` or `public/img/<shop>/...` -> resolved cleanly via source shop
+ * - Other `public/<dir>/...` or `/<dir>/...` (excluding `/img/unknown/...`) -> clean `/...` local URL
+ * - `https://` or `http://` external URLs -> preserved as-is
+ */
+export function resolveFallbackImageSrc(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const normalizedSlashes = trimmed.replace(/\\/g, '/');
+  if (
+    /^https?:\/\//i.test(trimmed) ||
+    REPO_OR_LOCAL_IMG_PATH_RE.test(normalizedSlashes)
+  ) {
+    return resolveProductImageSrc(trimmed, undefined);
+  }
+
+  const cleanRel = normalizedSlashes
+    .split(/[?#]/, 1)[0]
+    .replace(/^\.\//, '')
+    .replace(/^public\//i, '/');
+  if (/^\/img\//i.test(cleanRel)) {
+    return null;
+  }
+  if (cleanRel.startsWith('/') && !cleanRel.includes('..')) {
+    return normalizedSlashes.startsWith('public/')
+      ? '/' + normalizedSlashes.slice('public/'.length)
+      : normalizedSlashes.startsWith('./public/')
+        ? '/' + normalizedSlashes.slice('./public/'.length)
+        : normalizedSlashes;
+  }
+  return null;
+}
+
 /** Safe `onError` handler that swaps a broken <img> to `PLACEHOLDER_IMAGE_URL` once. */
 export function swapToPlaceholderImage(
   img: HTMLImageElement | null | undefined

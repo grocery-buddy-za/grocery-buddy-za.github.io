@@ -5,6 +5,7 @@ import {
   buildRepoFallbackUrl,
   hasImageFailed,
   markHotlinkFailed,
+  resolveFallbackImageSrc,
   resolveProductImageSrc,
   useDataSaverImages,
   useProductImage,
@@ -18,6 +19,7 @@ interface ItemTileProps {
   image?: string;
   imageWeb?: string;
   imageUrl?: string;
+  fallbackImage?: string | null;
   tileOverride?: TileDefinition;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'card';
   priority?: boolean;
@@ -53,6 +55,7 @@ export function ItemTile({
   image,
   imageWeb,
   imageUrl,
+  fallbackImage,
   tileOverride,
   size = 'md',
   priority = false,
@@ -95,10 +98,12 @@ export function ItemTile({
   }, [imageWeb, imageUrl, image, store]);
 
   const imgRef = useRef<HTMLImageElement | null>(null);
+  const attemptedSrcsRef = useRef<Set<string>>(new Set());
   const [explicitIndex, setExplicitIndex] = useState(0);
   const [explicitExhausted, setExplicitExhausted] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+  const [fallbackFailed, setFallbackFailed] = useState(false);
   const [tier, setTier] = useState<1 | 2>(1);
 
   const usingExplicit =
@@ -117,7 +122,7 @@ export function ItemTile({
     priority
   );
 
-  const activeCandidateUrl = useMemo<string | null>(() => {
+  const ownCandidateUrl = useMemo<string | null>(() => {
     if (usingExplicit) {
       return explicitCandidates[explicitIndex] ?? null;
     }
@@ -132,36 +137,52 @@ export function ItemTile({
     store,
   ]);
 
+  const resolvedFallbackUrl = useMemo<string | null>(() => {
+    if (fallbackFailed) return null;
+    const normalized = resolveFallbackImageSrc(fallbackImage);
+    if (!normalized || hasImageFailed(normalized)) return null;
+    return normalized;
+  }, [fallbackImage, fallbackFailed]);
+
+  const usingFallback = Boolean(!ownCandidateUrl && resolvedFallbackUrl && !fallbackFailed);
+
   const tier2RepoUrl = useMemo(() => {
-    if (!activeCandidateUrl || !store) return null;
-    const candidate = buildRepoFallbackUrl(store, activeCandidateUrl);
-    if (!candidate || candidate === activeCandidateUrl || hasImageFailed(candidate)) {
+    if (usingFallback || !ownCandidateUrl || !store) return null;
+    const candidate = buildRepoFallbackUrl(store, ownCandidateUrl);
+    if (!candidate || candidate === ownCandidateUrl || hasImageFailed(candidate)) {
       return null;
     }
     return candidate;
-  }, [activeCandidateUrl, store]);
+  }, [usingFallback, ownCandidateUrl, store]);
 
   const activeImageSrc = useMemo(() => {
-    if (!activeCandidateUrl) return null;
-    if (tier === 2 && tier2RepoUrl) return tier2RepoUrl;
-    return activeCandidateUrl;
-  }, [activeCandidateUrl, tier, tier2RepoUrl]);
+    if (ownCandidateUrl) {
+      if (tier === 2 && tier2RepoUrl) return tier2RepoUrl;
+      return ownCandidateUrl;
+    }
+    if (usingFallback && resolvedFallbackUrl) {
+      return resolvedFallbackUrl;
+    }
+    return null;
+  }, [ownCandidateUrl, tier, tier2RepoUrl, usingFallback, resolvedFallbackUrl]);
 
   useEffect(() => {
     setExplicitIndex(0);
     setExplicitExhausted(false);
     setImgFailed(false);
+    setFallbackFailed(false);
     setTier(1);
     setImgLoaded(false);
-  }, [imageWeb, imageUrl, image, store]);
+    attemptedSrcsRef.current.clear();
+  }, [imageWeb, imageUrl, image, fallbackImage, store]);
 
   useEffect(() => {
-    if (!usingExplicit) {
+    if (resolvedImageUrl && !usingExplicit && !usingFallback && !fallbackFailed) {
       setImgFailed(false);
       setTier(1);
       setImgLoaded(false);
     }
-  }, [resolvedImageUrl, usingExplicit]);
+  }, [resolvedImageUrl, usingExplicit, usingFallback, fallbackFailed]);
 
   useEffect(() => {
     const img = imgRef.current;
@@ -191,16 +212,30 @@ export function ItemTile({
 
   const handleImageError = () => {
     if (activeImageSrc) {
+      // One-time guard per URL so an errored image can never trigger a retry loop
+      if (attemptedSrcsRef.current.has(activeImageSrc) && usingFallback) {
+        setFallbackFailed(true);
+        setImgFailed(true);
+        setImgLoaded(false);
+        return;
+      }
+      attemptedSrcsRef.current.add(activeImageSrc);
       markHotlinkFailed(activeImageSrc, undefined);
+    }
+    if (usingFallback) {
+      setFallbackFailed(true);
+      setImgFailed(true);
+      setImgLoaded(false);
+      return;
     }
     if (tier === 1 && tier2RepoUrl) {
       setTier(2);
       setImgLoaded(false);
       return;
     }
-    if (activeCandidateUrl) {
+    if (ownCandidateUrl) {
       markHotlinkFailed(
-        activeCandidateUrl,
+        ownCandidateUrl,
         usingExplicit ? undefined : cacheKey
       );
     }
@@ -214,7 +249,9 @@ export function ItemTile({
       setImgLoaded(false);
       return;
     }
-    setImgFailed(true);
+    if (!resolvedFallbackUrl) {
+      setImgFailed(true);
+    }
     setImgLoaded(false);
   };
 

@@ -767,6 +767,10 @@ function normalizeRawItem(entry: RawCatalogueItem | RawCatalogueTuple): RawCatal
       typeof entry.image_url === 'string' && entry.image_url.trim()
         ? entry.image_url.trim()
         : undefined,
+    fallbackImage:
+      typeof entry.fallbackImage === 'string' && entry.fallbackImage.trim()
+        ? entry.fallbackImage.trim()
+        : undefined,
     cardPrice,
   };
 }
@@ -1348,6 +1352,9 @@ function buildIndexedRawProduct(
     image: item.image,
     image_web: item.image_web,
     image_url: item.image_url,
+    ...(typeof item.fallbackImage === 'string' && item.fallbackImage.trim()
+      ? {fallbackImage: item.fallbackImage.trim()}
+      : {}),
     ...(typeof item.validUntil === 'string' &&
     /^\d{4}-\d{2}-\d{2}$/.test(item.validUntil.trim())
       ? {validUntil: item.validUntil.trim()}
@@ -1524,6 +1531,9 @@ function hydrateCompactEntry(entry: CompactIndexEntry): IndexedProduct {
     image: entry.image,
     image_web: entry.image_web,
     image_url: entry.image_url,
+    ...(typeof entry.fallbackImage === 'string' && entry.fallbackImage.trim()
+      ? {fallbackImage: entry.fallbackImage.trim()}
+      : {}),
     ...(typeof entry.validUntil === 'string' &&
     /^\d{4}-\d{2}-\d{2}$/.test(entry.validUntil.trim())
       ? {validUntil: entry.validUntil.trim()}
@@ -1609,6 +1619,9 @@ export function mergeCategoryChunk(
       image: rich.image || item.image,
       image_web: rich.image_web || item.image_web,
       image_url: rich.image_url || item.image_url,
+      ...(rich.fallbackImage || item.fallbackImage
+        ? {fallbackImage: rich.fallbackImage || item.fallbackImage}
+        : {}),
       url: rich.url || item.url,
       ...(rich.validUntil || item.validUntil
         ? {validUntil: rich.validUntil || item.validUntil}

@@ -1354,6 +1354,7 @@ export function BuddyView({
                             image={offers[0].image}
                             imageWeb={offers[0].image_web}
                             imageUrl={offers[0].image_url}
+                            fallbackImage={offers[0].fallbackImage}
                             size="md"
                           />
                           <div className="min-w-0 flex-1 space-y-2.5">
@@ -3380,6 +3381,7 @@ export function BuddyView({
                               image={item.image}
                               imageWeb={item.image_web}
                               imageUrl={item.image_url}
+                              fallbackImage={item.fallbackImage}
                               size="sm"
                             />
                             <div className="min-w-0 flex-1">

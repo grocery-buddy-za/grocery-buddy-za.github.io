@@ -1,5 +1,17 @@
 # Changelog — Grocery Buddy ZA
 
+## Round 9 (Offline Cross-Shop Image Fallback) — 2026-12-13
+
+### What Changed & Why
+
+1. **Standalone Offline `O(n)` Fallback Matcher (`image_share.py`)**
+   - **What:** Added standalone Windows/Python 3 script using strict `O(n)` dictionary indexing (EAN barcode or identical normalized brand + product name + size/unit + flavour/variant + multipack count), blocking store house brands (`HOUSE_BRANDS` on brand & product-name prefix) and missing/unknown brands, verifying local `public/` files and remote images (with retries, polite rate limiting, header dimension resolution checks, and JSON caching), and writing non-destructively to `catalogue_with_fallbacks.json` + `fallback_report.csv` with built-in self-tests and 20-match spot-check output.
+   - **Why:** Fills missing third-party product photos offline for 36,000+ items without browser matching overhead, dead links, or store-brand cross-contamination.
+
+2. **Frontend `fallbackImage` Support & Loop-Safe Rendering (`src/components/ItemTile.tsx`, `src/lib/imgUrl.ts`, `src/lib/productImages.ts`, `src/lib/matcher.ts`, `src/lib/tillSlipPicker.ts`, `src/types/grocery.ts`, `scripts/split-catalogue.mjs`)**
+   - **What:** Wired `fallbackImage?: string | null` across catalogue hydration, split-index scripts, product card views, and `ItemTile` in strict order (`own image` -> `fallbackImage` -> SVG placeholder) with a one-time `onError` guard so broken images never loop or display broken icons, while keeping behavior unchanged when `fallbackImage` is absent or `null`.
+   - **Why:** Ensures clean progressive photo display across all shopper screens.
+
 ## Round 8 (Production & Play Store Audit) — 2026-12-13
 
 ### What Changed & Why

@@ -648,5 +648,32 @@ test('sortSingleItemOffersByMode ranks unit price lowest per 100g/100ml ahead of
   assert.deepEqual(activeStores, ['checkers', 'pnp', 'shoprite']);
 });
 
+test('indexCatalogue preserves optional fallbackImage without modifying prices or own images', () => {
+  const products = makeCatalogue({
+    checkers: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-27',
+      items: [
+        {
+          name: 'Clover Milk 2L',
+          price: 39.99,
+          fallbackImage: 'https://cdn-prd-02.pnp.co.za/milk-2l.jpg',
+        },
+        {
+          name: 'Albany Brown Bread 700g',
+          price: 18.99,
+          image: '/img/checkers/bread.webp',
+          fallbackImage: null,
+        },
+      ],
+    },
+  });
+
+  assert.equal(products[0].fallbackImage, 'https://cdn-prd-02.pnp.co.za/milk-2l.jpg');
+  assert.equal(products[0].price, 39.99);
+  assert.equal(products[1].image, '/img/checkers/bread.webp');
+  assert.equal(products[1].fallbackImage, undefined);
+});
+
 
 

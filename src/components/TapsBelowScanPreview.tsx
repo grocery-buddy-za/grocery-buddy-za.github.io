@@ -69,6 +69,7 @@ export function SingleItemPriceBarCard({
           image={result.cheapestProduct.image}
           imageWeb={result.cheapestProduct.image_web}
           imageUrl={result.cheapestProduct.image_url}
+          fallbackImage={result.cheapestProduct.fallbackImage}
           size="sm"
           priority
         />
@@ -286,6 +287,7 @@ export function HomeTapsBelowScan({
                       image={product.image}
                       imageWeb={product.image_web}
                       imageUrl={product.image_url}
+                      fallbackImage={product.fallbackImage}
                       size="md"
                       priority
                     />

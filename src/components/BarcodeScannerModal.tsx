@@ -757,6 +757,7 @@ export function BarcodeScannerModal({
                 image={result.matchedProduct?.image}
                 imageWeb={result.matchedProduct?.image_web}
                 imageUrl={result.matchedProduct?.image_url}
+                fallbackImage={result.matchedProduct?.fallbackImage}
                 size="sm"
                 priority
               />

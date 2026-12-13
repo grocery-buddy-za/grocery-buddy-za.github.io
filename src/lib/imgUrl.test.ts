@@ -7,6 +7,7 @@ import {
   isHostedProductImageUrl,
   PLACEHOLDER_IMAGE_URL,
   PRODUCT_IMAGES_BASE_URL,
+  resolveFallbackImageSrc,
   resolveProductImageSrc,
   SHOP_FOLDERS,
 } from './imgUrl';
@@ -164,4 +165,26 @@ test('resolveProductImageSrc rewrites local/repo paths via imgUrl and drops unma
   assert.equal(isHostedProductImageUrl(expectedCheckers), true);
   assert.equal(isHostedProductImageUrl(pnpCdn), false);
   assert.ok(PLACEHOLDER_IMAGE_URL.startsWith('data:image/svg+xml'));
+});
+
+test('resolveFallbackImageSrc resolves cross-shop fallbacks cleanly and returns null when absent', () => {
+  assert.equal(resolveFallbackImageSrc(undefined), null);
+  assert.equal(resolveFallbackImageSrc(null), null);
+  assert.equal(resolveFallbackImageSrc(''), null);
+  assert.equal(
+    resolveFallbackImageSrc('/img/checkers/clover-2l.webp'),
+    `${PRODUCT_IMAGES_BASE_URL}checkers/clover-2l.webp`
+  );
+  assert.equal(
+    resolveFallbackImageSrc('public/assets/fallback-item.png'),
+    '/assets/fallback-item.png'
+  );
+  assert.equal(
+    resolveFallbackImageSrc('https://cdn-prd-02.pnp.co.za/sys-master/images/milk.jpg'),
+    'https://cdn-prd-02.pnp.co.za/sys-master/images/milk.jpg'
+  );
+  // Reject unsafe path traversals and unknown /img/ shops
+  assert.equal(resolveFallbackImageSrc('/assets/../secret.png'), null);
+  assert.equal(resolveFallbackImageSrc('/img/unknown/foo.png'), null);
+  assert.equal(resolveFallbackImageSrc('bare_filename_no_shop.jpg'), null);
 });

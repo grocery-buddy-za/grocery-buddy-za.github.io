@@ -407,6 +407,7 @@ export function SignInScreen({
                       image={effectiveSelection.image}
                       imageWeb={effectiveSelection.imageWeb}
                       imageUrl={effectiveSelection.imageUrl}
+                      fallbackImage={effectiveSelection.fallbackImage}
                       size="xs"
                       priority={false}
                       className="rounded-md border border-[#111111]/12 bg-[#F4F1E8]"

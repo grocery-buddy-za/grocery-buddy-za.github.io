@@ -1879,6 +1879,7 @@ export default function App() {
               image: selection.image,
               image_web: selection.imageWeb,
               image_url: selection.imageUrl,
+              fallbackImage: selection.fallbackImage,
             },
           ],
         };

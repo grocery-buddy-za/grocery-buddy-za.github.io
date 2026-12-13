@@ -166,6 +166,10 @@ async function main() {
         typeof item.image_url === 'string' && item.image_url.trim()
           ? item.image_url.trim()
           : undefined;
+      const fallbackImage =
+        typeof item.fallbackImage === 'string' && item.fallbackImage.trim()
+          ? item.fallbackImage.trim()
+          : undefined;
 
       const id = `${shop.key}-${idx}`;
       const indexEntry = {
@@ -179,6 +183,7 @@ async function main() {
         ...(eans ? {eans} : {}),
         ...(imageWeb ? {image_web: imageWeb} : {}),
         ...(imageUrl ? {image_url: imageUrl} : {}),
+        ...(fallbackImage ? {fallbackImage} : {}),
         ...(regularPrice ? {regularPrice} : {}),
         ...(hasSingleItemNote ? {comboNote} : {}),
         ...(typeof item.validUntil === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.validUntil.trim())

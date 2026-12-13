@@ -77,6 +77,7 @@ export interface SpecialOfferInput {
   image?: string;
   imageWeb?: string;
   imageUrl?: string;
+  fallbackImage?: string | null;
 }
 
 export interface TillSlipStoreRow {
@@ -128,6 +129,7 @@ export interface TillSlipSelection {
   image?: string;
   imageWeb?: string;
   imageUrl?: string;
+  fallbackImage?: string | null;
 }
 
 export interface CanonicalSizeInfo {
@@ -922,6 +924,7 @@ interface ScoredGroupCandidate {
   image?: string;
   imageWeb?: string;
   imageUrl?: string;
+  fallbackImage?: string | null;
 }
 
 function buildEmptyTillSlip(
@@ -1008,6 +1011,7 @@ function candidateToSelection(
     image: picked.image,
     imageWeb: picked.imageWeb,
     imageUrl: picked.imageUrl,
+    fallbackImage: picked.fallbackImage,
   };
 }
 
@@ -1370,6 +1374,7 @@ export function selectTillSlipPool(
       image: imageEntry[1].offer.image,
       imageWeb: imageEntry[1].offer.imageWeb,
       imageUrl: imageEntry[1].offer.imageUrl,
+      fallbackImage: imageEntry[1].offer.fallbackImage,
     };
 
     if (visibleEntries.length >= 2) {
@@ -1527,6 +1532,7 @@ export function selectTillSlipPoolFromCatalogue(
     image: p.image,
     imageWeb: p.image_web,
     imageUrl: p.image_url,
+    fallbackImage: p.fallbackImage,
     validFrom: meta?.shops[p.store]?.validFrom,
     validTo: p.validUntil || meta?.shops[p.store]?.validUntil,
     updated: meta?.shops[p.store]?.lastUpdated || meta?.updated,

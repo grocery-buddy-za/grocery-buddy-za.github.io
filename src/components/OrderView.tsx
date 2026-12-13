@@ -827,6 +827,7 @@ export function OrderView({
                             image={item.image}
                             imageWeb={item.image_web}
                             imageUrl={item.image_url}
+                            fallbackImage={item.fallbackImage}
                             size="sm"
                           />
 

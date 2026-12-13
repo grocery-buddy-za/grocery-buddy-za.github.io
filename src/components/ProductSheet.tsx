@@ -269,6 +269,7 @@ export function ProductSheet({
                 image={product.image}
                 imageWeb={product.image_web}
                 imageUrl={product.image_url}
+                fallbackImage={product.fallbackImage}
                 size="xl"
                 priority
                 forceLoad={manualPhotoProductId === product.id}
@@ -775,6 +776,7 @@ export function ProductSheet({
                       image={rel.image}
                       imageWeb={rel.image_web}
                       imageUrl={rel.image_url}
+                      fallbackImage={rel.fallbackImage}
                       size="xs"
                     />
                     <div className="min-w-0 flex-1">
