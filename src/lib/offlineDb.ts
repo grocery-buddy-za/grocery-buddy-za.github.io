@@ -162,7 +162,7 @@ export const DEFAULT_APP_STATE: PersistedAppState = {
   ],
   pantryItems: STARTER_PANTRY_ITEMS,
   lastMealPlan: null,
-  theme: 'dark',
+  theme: 'light',
   language: 'en',
   watchedItems: [
     {

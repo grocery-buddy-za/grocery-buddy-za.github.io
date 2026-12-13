@@ -7,6 +7,7 @@ import {
   Info,
   Moon,
   ShieldCheck,
+  Sun,
   Users,
   X,
 } from 'lucide-react';
@@ -28,6 +29,8 @@ interface ProfileModalProps {
   onAuthError: (msg?: string) => void;
   language: LanguageCode;
   onLanguageChange: (lang: LanguageCode) => void;
+  theme: 'light' | 'dark';
+  onThemeChange: (theme: 'light' | 'dark') => void;
   largeText: boolean;
   onToggleLargeText: () => void;
   dataSaverImages: boolean;
@@ -50,6 +53,8 @@ export function ProfileModal({
   onAuthError,
   language,
   onLanguageChange,
+  theme,
+  onThemeChange,
   largeText,
   onToggleLargeText,
   dataSaverImages,
@@ -179,14 +184,38 @@ export function ProfileModal({
               </div>
 
               {/* Theme */}
-              <div className="flex items-center justify-between gap-2 rounded-xl bg-zinc-900/90 px-3 py-2.5">
-                <span className="text-xs font-semibold text-zinc-200">
+              <div>
+                <span className="block text-xs font-semibold text-zinc-800 dark:text-zinc-200">
                   Appearance
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#FF9DB5]">
-                  <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Dark theme</span>
-                </span>
+                <div className="mt-1.5 grid grid-cols-2 gap-1.5 rounded-xl bg-zinc-200/70 dark:bg-zinc-900/90 p-1">
+                  <button
+                    type="button"
+                    aria-pressed={theme === 'light'}
+                    onClick={() => onThemeChange('light')}
+                    className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                      theme === 'light'
+                        ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                    }`}
+                  >
+                    <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Light</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={theme === 'dark'}
+                    onClick={() => onThemeChange('dark')}
+                    className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                      theme === 'dark'
+                        ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-xs'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                    }`}
+                  >
+                    <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Dark</span>
+                  </button>
+                </div>
               </div>
 
               {/* Accessibility Text Size */}

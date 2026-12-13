@@ -82,11 +82,9 @@ import type {
   ShopComparisonRow,
   ShopKey,
   ShopMode,
-  SpendLogEntry,
   SubstituteSuggestion,
   WatchedItem,
 } from '../types/grocery';
-import {HomeScreen} from './HomeScreen';
 import {ItemTile} from './ItemTile';
 import {NearbyStoresCard} from './NearbyStoresCard';
 import {ShopLogo} from './ShopLogo';
@@ -155,8 +153,7 @@ interface BuddyViewProps {
   catalogueStatus?: 'loading' | 'ready' | 'error';
   catalogueWarning?: string | null;
   onRetryLoad?: () => void;
-  spendingHistory?: SpendLogEntry[];
-  monthlyBudgetGoal?: number;
+  onOpenHowItWorks?: () => void;
 }
 
 type BuddyStep = 'welcome' | 'build' | 'results';
@@ -323,8 +320,7 @@ export function BuddyView({
   catalogueStatus = 'ready',
   catalogueWarning = null,
   onRetryLoad,
-  spendingHistory = [],
-  monthlyBudgetGoal = 500,
+  onOpenHowItWorks,
 }: BuddyViewProps) {
   const [step, setStep] = useState<BuddyStep>(() =>
     needs.length > 0 ? 'results' : 'welcome'
@@ -1529,39 +1525,89 @@ export function BuddyView({
   return (
     <div className="space-y-5 min-w-0 max-w-full">
       {/* ============================================================
-          STEP 1: HOME SCREEN (Dark Theme, Single Focal Search + Comparison)
+          STEP 1: WELCOME (Clean, Calm Landing + Quick Search)
       ============================================================ */}
       {step === 'welcome' && (
-        <HomeScreen
-          catalogue={catalogue}
-          catalogueMeta={catalogueMeta}
-          catalogueStatus={catalogueStatus}
-          catalogueWarning={catalogueWarning}
-          onRetryLoad={onRetryLoad}
-          ownedCards={ownedCards}
-          singleQuery={singleQuery}
-          onSingleQueryChange={onSingleQueryChange}
-          sortedSingleResult={sortedSingleResult}
-          needsCount={needs.length}
-          spendingHistory={spendingHistory}
-          monthlyGoal={monthlyBudgetGoal}
-          isVoiceSupported={isVoiceSupported}
-          onBuildList={() => {
-            setStep('build');
-            requestAnimationFrame(() => {
-              buildInputRef.current?.focus();
-            });
-          }}
-          onSpeakList={handleStartWithVoice}
-          onViewActiveBasket={() => setStep('results')}
-          onOpenProduct={onOpenProduct}
-          onQuickAddProduct={onQuickAddProduct}
-          onNavigate={onNavigate}
-          onCompareOnList={(q) => {
-            onSearchList(q, needs.length > 0);
-            setStep('results');
-          }}
-        />
+        <section
+          aria-labelledby="compare-welcome-title"
+          className="mx-auto max-w-2xl rounded-3xl bg-white dark:bg-zinc-900 px-5 py-7 sm:px-10 sm:py-9 shadow-[0_2px_16px_rgba(15,23,42,0.05)] dark:shadow-none text-center space-y-6"
+        >
+          <div className="space-y-2.5">
+            <p className="text-xs sm:text-sm font-medium text-zinc-500 dark:text-zinc-400">
+              Checkers &middot; Pick n Pay &middot; Shoprite &middot; Woolworths &middot; Makro &middot; Dis-Chem &middot; Clicks
+            </p>
+            <h1
+              id="compare-welcome-title"
+              className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-zinc-900 dark:text-white leading-tight"
+            >
+              Find the cheapest basket in seconds
+            </h1>
+            <p className="mx-auto max-w-md text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
+              Compare {catalogue.length.toLocaleString('en-ZA')} weekly specials across SA supermarkets &mdash; works offline during load-shedding.
+            </p>
+          </div>
+
+          <div className="flex flex-col items-center gap-3.5 pt-1">
+            <button
+              type="button"
+              onClick={handleStartWithQuickList}
+              data-testid="welcome-start-quick-list"
+              className="inline-flex min-h-[52px] w-full sm:w-auto items-center justify-center gap-2 rounded-2xl bg-orange-600 px-7 py-3 text-base font-semibold text-white shadow-sm hover:bg-orange-700 active:scale-[0.99] transition-all cursor-pointer"
+            >
+              <span>Start with a quick list</span>
+              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </button>
+
+            {needs.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setStep('results')}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/40 px-4 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-950/60 transition-colors"
+              >
+                <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>View active basket ({needs.length})</span>
+              </button>
+            )}
+
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm">
+              {isVoiceSupported && (
+                <button
+                  type="button"
+                  onClick={handleStartWithVoice}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-2 font-semibold text-orange-700 dark:text-orange-300 hover:text-orange-800 dark:hover:text-orange-200 transition-colors cursor-pointer"
+                >
+                  <Mic className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Speak your list</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleStartBlankList}
+                className="inline-flex min-h-[44px] items-center px-2 font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer"
+              >
+                Build my own list
+              </button>
+            </div>
+
+            {onOpenHowItWorks && (
+              <button
+                type="button"
+                onClick={onOpenHowItWorks}
+                className="inline-flex min-h-[40px] items-center px-2 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors cursor-pointer"
+              >
+                How it works
+              </button>
+            )}
+          </div>
+
+          <div
+            ref={quickItemRef}
+            data-testid="welcome-quick-search"
+            className="border-t border-zinc-200/80 dark:border-zinc-800 pt-5"
+          >
+            {quickSearchContent}
+          </div>
+        </section>
       )}
 
       {/* ============================================================

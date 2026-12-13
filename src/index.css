@@ -3,8 +3,8 @@
 
 @theme {
   --font-flyer: "Outfit", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --radius-lg: 0.75rem;
   --radius-xl: 0.95rem;
@@ -29,27 +29,15 @@
 }
 
 :root {
-  /* Grocery Buddy ZA Dark Design System Tokens */
-  --gb-bg: #0D1017;
-  --gb-card: #161A22;
-  --gb-border-home: #272C37;
-  --gb-text-primary: #F3F4F7;
-  --gb-text-muted-home: #A9AFBB;
-  --gb-crimson: #9E0B38;
-  --gb-pink: #FF9DB5;
-  --gb-cheapest: #3DDC97;
-  --gb-saving-bg: #FFD800;
-  --gb-saving-ink: #1A1720;
-
-  --gb-canvas: #0D1017;
+  --gb-canvas: #F7F7F8;
   --gb-canvas-dark: #0D1017;
   --gb-card-dark: #161A22;
   --gb-border-dark: #272C37;
-  --gb-header-bg: rgba(13, 16, 23, 0.95);
+  --gb-header-bg: rgba(255, 255, 255, 0.96);
   --gb-header-bg-dark: rgba(13, 16, 23, 0.95);
-  --gb-hero-bg: #161A22;
+  --gb-hero-bg: #FFFFFF;
   --gb-hero-bg-dark: #161A22;
-  --gb-hero-border: #272C37;
+  --gb-hero-border: #E4E4E9;
   --gb-hero-stripe: linear-gradient(90deg, #9E0B38, #005AA9);
   --gb-surface: #FFFFFF;
   --gb-surface-alt: #EFEFF2;
@@ -75,8 +63,8 @@
   --gb-danger-bg: #FEF2F2;
   --gb-radius-control: 12px;
   --gb-radius-card: 16px;
-  --gb-shadow-card: 0 2px 12px rgba(0, 0, 0, 0.35);
-  --gb-shadow-float: 0 12px 32px rgba(0, 0, 0, 0.55);
+  --gb-shadow-card: 0 2px 12px rgba(15, 23, 42, 0.05);
+  --gb-shadow-float: 0 12px 32px rgba(15, 23, 42, 0.14);
 }
 
 html.dark {
@@ -122,15 +110,15 @@ html.dark {
     font-size: 112.5%;
   }
   body {
-    background-color: var(--gb-bg);
-    color: var(--gb-text-primary);
+    background-color: var(--gb-canvas);
+    color: var(--gb-text);
     overflow-x: clip;
     max-width: 100%;
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   html.dark body {
-    background-color: var(--gb-bg);
-    color: var(--gb-text-primary);
+    background-color: var(--gb-canvas-dark);
+    color: var(--gb-text);
   }
   h1, h2, h3 {
     font-family: var(--font-display);
@@ -139,11 +127,11 @@ html.dark {
 }
 
 .gb-app-shell {
-  background-color: var(--gb-bg);
+  background-color: var(--gb-canvas);
 }
 
 html.dark .gb-app-shell {
-  background-color: var(--gb-bg);
+  background-color: var(--gb-canvas-dark);
 }
 
 .gb-header {
