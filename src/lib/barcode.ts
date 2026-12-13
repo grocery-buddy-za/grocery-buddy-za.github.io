@@ -5,6 +5,7 @@ import {
   searchSingleItemComparison,
   type SingleItemSearchResult,
 } from './matcher';
+import type {BarcodeNoteEntry} from './barcodeNotes';
 import type {IndexedProduct, LoyaltyCardKey, PantryStorage} from '../types/grocery';
 
 export interface BarcodeLookupResult {
@@ -18,8 +19,11 @@ export interface BarcodeLookupResult {
     | 'openfoodfacts'
     | 'openbeautyfacts'
     | 'saved'
+    | 'local-note'
     | 'manual';
   savedNote?: string;
+  preferredPackSize?: string;
+  note?: string;
   hasCustomMemory?: boolean;
   matchedProduct?: IndexedProduct;
   comparison?: SingleItemSearchResult | null;
@@ -312,6 +316,7 @@ export async function lookupBarcodeDetailed(
     timeoutMs?: number;
     isOnline?: boolean;
     memoryStorage?: BarcodeStorageReadLike;
+    savedNote?: BarcodeNoteEntry | null;
   }
 ): Promise<BarcodeLookupOutcome> {
   const code = normalizeBarcodeDigits(rawCode);
@@ -432,6 +437,32 @@ export async function lookupBarcodeDetailed(
         source: 'saved',
         hasCustomMemory: true,
         ...(customEntry.note ? {savedNote: customEntry.note} : {}),
+        matchedProduct: comparison?.cheapestProduct || undefined,
+        comparison,
+      },
+    };
+  }
+
+  if (options?.savedNote) {
+    const noteEntry = options.savedNote;
+    const comparison =
+      catalogue.length > 0
+        ? searchSingleItemComparison(noteEntry.productName, catalogue, ownedCards)
+        : null;
+    return {
+      status: 'found',
+      barcode: code,
+      result: {
+        barcode: code,
+        name: noteEntry.productName,
+        quantity: noteEntry.preferredPackSize || '1 pack',
+        storage: noteEntry.storage || 'pantry',
+        source: 'local-note',
+        preferredPackSize: noteEntry.preferredPackSize,
+        hasCustomMemory: true,
+        ...(noteEntry.note
+          ? {savedNote: noteEntry.note, note: noteEntry.note}
+          : {}),
         matchedProduct: comparison?.cheapestProduct || undefined,
         comparison,
       },

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildStoreCarouselRotation,
   buildStoreComparisonRows,
   extractTopBrands,
   getNextSpecialsLimit,
@@ -9,8 +10,10 @@ import {
   isVatZeroRatedItem,
   itemMatchesBrand,
   parseSavedScrollY,
+  shouldAdvanceSpecialsCarousel,
   shouldRestoreSpecialsScroll,
   shouldShowBackToTop,
+  stepCarouselIndex,
   TRAVEL_DELIVERY_PRESETS,
 } from './saShopper';
 import {ALL_LOYALTY_CARDS} from './matcher';
@@ -371,6 +374,99 @@ test('isSearchShortcutEvent and shouldShowBackToTop enforce safe keyboard and sc
   assert.equal(shouldShowBackToTop(400, 48), false);
   assert.equal(shouldShowBackToTop(950, 48), true);
   assert.equal(shouldShowBackToTop(100, 144), true);
+});
+
+test('stepCarouselIndex crosses over cleanly in both directions and handles empty totals', () => {
+  assert.equal(stepCarouselIndex(0, 1, 5), 1);
+  assert.equal(stepCarouselIndex(4, 1, 5), 0);
+  assert.equal(stepCarouselIndex(0, -1, 5), 4);
+  assert.equal(stepCarouselIndex(3, 5, 5), 3);
+  assert.equal(stepCarouselIndex(2, 1, 0), 0);
+});
+
+test('shouldAdvanceSpecialsCarousel stops cleanly when paused, hidden, reduced motion, or single card', () => {
+  assert.equal(
+    shouldAdvanceSpecialsCarousel({
+      totalSlides: 6,
+      userStopped: false,
+      pointerPaused: false,
+      tabVisible: true,
+      reducedMotion: false,
+    }),
+    true
+  );
+  assert.equal(
+    shouldAdvanceSpecialsCarousel({
+      totalSlides: 6,
+      userStopped: true,
+      pointerPaused: false,
+      tabVisible: true,
+      reducedMotion: false,
+    }),
+    false
+  );
+  assert.equal(
+    shouldAdvanceSpecialsCarousel({
+      totalSlides: 6,
+      userStopped: false,
+      pointerPaused: true,
+      tabVisible: true,
+      reducedMotion: false,
+    }),
+    false
+  );
+  assert.equal(
+    shouldAdvanceSpecialsCarousel({
+      totalSlides: 6,
+      userStopped: false,
+      pointerPaused: false,
+      tabVisible: false,
+      reducedMotion: false,
+    }),
+    false
+  );
+  assert.equal(
+    shouldAdvanceSpecialsCarousel({
+      totalSlides: 6,
+      userStopped: false,
+      pointerPaused: false,
+      tabVisible: true,
+      reducedMotion: true,
+    }),
+    false
+  );
+  assert.equal(
+    shouldAdvanceSpecialsCarousel({
+      totalSlides: 1,
+      userStopped: false,
+      pointerPaused: false,
+      tabVisible: true,
+      reducedMotion: false,
+    }),
+    false
+  );
+});
+
+test('buildStoreCarouselRotation rotates initial highlighted store across consecutive carousel cards', () => {
+  const offersMilk = [
+    makeProduct({id: 'c-milk', store: 'checkers', name: 'Milk 2L', price: 29}),
+    makeProduct({id: 'p-milk', store: 'pnp', name: 'Milk 2L', price: 30}),
+    makeProduct({id: 's-milk', store: 'shoprite', name: 'Milk 2L', price: 31}),
+  ];
+  const offersBread = [
+    makeProduct({id: 'c-bread', store: 'checkers', name: 'Bread 700g', price: 16}),
+    makeProduct({id: 'p-bread', store: 'pnp', name: 'Bread 700g', price: 17}),
+    makeProduct({id: 'w-bread', store: 'woolworths', name: 'Bread 700g', price: 19}),
+  ];
+  const rotated = buildStoreCarouselRotation([
+    {key: 'milk', offers: offersMilk},
+    {key: 'bread', offers: offersBread},
+  ]);
+
+  assert.equal(rotated.length, 2);
+  assert.equal(rotated[0].offers[0]?.store, 'checkers');
+  assert.notEqual(rotated[1].offers[0]?.store, rotated[0].offers[0]?.store);
+  assert.equal(rotated[1].offers.length, 3);
 });
 
 

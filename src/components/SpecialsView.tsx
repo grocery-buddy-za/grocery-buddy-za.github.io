@@ -4,10 +4,13 @@ import {
   Bell,
   BellRing,
   Check,
+  ChevronLeft,
   ChevronRight,
   Clock,
   ExternalLink,
   ImageOff,
+  Pause,
+  Play,
   Plus,
   RefreshCw,
   Scale,
@@ -42,6 +45,7 @@ import {
   useDataSaverImages,
 } from '../lib/productImages';
 import {
+  buildStoreCarouselRotation,
   extractTopBrands,
   getNextSpecialsLimit,
   isItemOnSpecial,
@@ -49,8 +53,10 @@ import {
   isVatZeroRatedItem,
   itemMatchesBrand,
   parseSavedScrollY,
+  shouldAdvanceSpecialsCarousel,
   shouldRestoreSpecialsScroll,
   shouldShowBackToTop,
+  stepCarouselIndex,
 } from '../lib/saShopper';
 import {
   formatFlyerCheckedAtLabel,
@@ -805,11 +811,24 @@ export function SpecialsView({
   const [refreshingFlyers, setRefreshingFlyers] = useState(false);
   const [failedCoverUrls, setFailedCoverUrls] = useState<Record<string, true>>({});
   const [seasonalCycleTick, setSeasonalCycleTick] = useState(0);
+  const [seasonalCarouselIndex, setSeasonalCarouselIndex] = useState(0);
   const [seasonalPaused, setSeasonalPaused] = useState(false);
+  const [seasonalStopped, setSeasonalStopped] = useState(false);
+  const [tabVisible, setTabVisible] = useState(() =>
+    typeof document === 'undefined' ? true : document.visibilityState === 'visible'
+  );
+  const [reducedMotion, setReducedMotion] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  );
   const [scrollDepthY, setScrollDepthY] = useState(0);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const resultsRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const seasonalCarouselRef = useRef<HTMLDivElement | null>(null);
+  const seasonalCardRefs = useRef<Array<HTMLElement | null>>([]);
+  const prevCarouselIdxRef = useRef(0);
   const filterDidMountRef = useRef(false);
   const hasRestoredScrollRef = useRef(false);
 
@@ -1113,15 +1132,20 @@ export function SpecialsView({
           if (res) {
             const perStoreOffers = res.perStore
               .map((s) => s.best)
-              .filter((p): p is IndexedProduct => Boolean(p));
+              .filter((p): p is IndexedProduct => Boolean(p))
+              .sort(
+                (a, b) =>
+                  getSingleUnitPrice(a, ownedCards) -
+                  getSingleUnitPrice(b, ownedCards)
+              );
             if (perStoreOffers.length > 1) {
-              offers = perStoreOffers;
+              offers = perStoreOffers.slice(0, 4);
             } else {
               const seen = new Set(perStoreOffers.map((p) => p.id));
               const extra = res.allMatches
                 .filter((p) => !seen.has(p.id))
                 .slice(0, 3);
-              offers = [...perStoreOffers, ...extra];
+              offers = [...perStoreOffers, ...extra].slice(0, 4);
             }
           } else {
             offers = [];
@@ -1134,21 +1158,127 @@ export function SpecialsView({
     return map;
   }, [activeSeasonalRows, catalogue, ownedCards]);
 
+  type SeasonalSlide =
+    | {
+        kind: 'age-gate';
+        key: string;
+        row: SeasonalRowConfig;
+        offers: IndexedProduct[];
+      }
+    | {
+        kind: 'deal';
+        key: string;
+        row: SeasonalRowConfig;
+        card: SeasonalCardItem;
+        offers: IndexedProduct[];
+      };
+
+  const seasonalSlides = useMemo(() => {
+    const rawSlides: SeasonalSlide[] = [];
+    for (const row of activeSeasonalRows) {
+      if (row.requires18Plus && !confirmed18Plus) {
+        rawSlides.push({
+          kind: 'age-gate',
+          key: `${row.id}-gate`,
+          row,
+          offers: [],
+        });
+        continue;
+      }
+      for (const card of row.cards) {
+        rawSlides.push({
+          kind: 'deal',
+          key: `${row.id}-${card.title}`,
+          row,
+          card,
+          offers: seasonalOffersMap.get(`${row.id}:${card.title}`) ?? [],
+        });
+      }
+    }
+    return buildStoreCarouselRotation(rawSlides);
+  }, [activeSeasonalRows, confirmed18Plus, seasonalOffersMap]);
+
+  const safeCarouselIndex =
+    seasonalSlides.length > 0
+      ? Math.min(seasonalCarouselIndex, seasonalSlides.length - 1)
+      : 0;
+
+  const activeCarouselHeading =
+    seasonalSlides[safeCarouselIndex]?.row.heading ||
+    activeSeasonalRows[0]?.heading ||
+    'Featured specials';
+
   useEffect(() => {
-    if (seasonalPaused) return;
+    if (typeof document === 'undefined') return;
+    const handleVisibility = () => {
+      setTabVisible(document.visibilityState === 'visible');
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setReducedMotion(mq.matches);
+    update();
+    mq.addEventListener?.('change', update);
+    return () => {
+      mq.removeEventListener?.('change', update);
+    };
+  }, []);
+
+  useEffect(() => {
     if (
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      !shouldAdvanceSpecialsCarousel({
+        totalSlides: seasonalSlides.length,
+        userStopped: seasonalStopped,
+        pointerPaused: seasonalPaused,
+        tabVisible,
+        reducedMotion,
+      })
     ) {
       return;
     }
     const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        setSeasonalCycleTick((t) => (t + 1) % 1200);
-      }
-    }, 3400);
+      setSeasonalCycleTick((t) => (t + 1) % 1200);
+      setSeasonalCarouselIndex((prev) =>
+        stepCarouselIndex(prev, 1, seasonalSlides.length)
+      );
+    }, 3200);
     return () => window.clearInterval(id);
-  }, [seasonalPaused]);
+  }, [
+    seasonalSlides.length,
+    seasonalStopped,
+    seasonalPaused,
+    tabVisible,
+    reducedMotion,
+  ]);
+
+  useEffect(() => {
+    if (prevCarouselIdxRef.current === safeCarouselIndex) return;
+    prevCarouselIdxRef.current = safeCarouselIndex;
+    const container = seasonalCarouselRef.current;
+    const targetCard = seasonalCardRefs.current[safeCarouselIndex];
+    if (!container || !targetCard) return;
+    const nextLeft =
+      safeCarouselIndex === 0
+        ? 0
+        : Math.max(0, targetCard.offsetLeft - container.offsetLeft);
+    container.scrollTo({left: nextLeft, behavior: 'smooth'});
+  }, [safeCarouselIndex]);
+
+  const jumpToAllSpecialsForQuery = (query: string) => {
+    setSearchQuery(query);
+    setDebouncedQuery(query);
+    setSelectedCategory('all');
+    setSelectedAisle('all');
+    setSelectedShop('all');
+    setSelectedBrand('all');
+    resultsRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'});
+  };
   const hasAnyActiveCatalogueImage = useMemo(
     () => mergedCatalogues.some((cat) => cat.slides.length > 0),
     [mergedCatalogues]
@@ -1921,42 +2051,91 @@ export function SpecialsView({
         )}
       </section>
 
-      {/* Right now seasonal deals snap row */}
+      {/* Right now seasonal deals auto-rolling carousel */}
       <section aria-labelledby="right-now-heading" className="space-y-3 min-w-0 max-w-full">
-        <div className="flex items-center justify-between gap-2 px-0.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
           <div className="min-w-0">
             <h2
               id="right-now-heading"
               className="font-display text-lg sm:text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-2 whitespace-nowrap"
             >
               <Clock
-                className="h-4 w-4 text-orange-600 dark:text-orange-300"
+                className="h-4 w-4 shrink-0 text-orange-600 dark:text-orange-300"
                 aria-hidden="true"
               />
-              <span>
-                {activeSeasonalRows[0]?.heading || 'Featured specials'}
-              </span>
+              <span>{activeCarouselHeading}</span>
             </h2>
             <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400 truncate">
               {activeSeasonalRows.map((r) => r.heading).join(' · ')}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() =>
-              document
-                .getElementById('specials-product-grid')
-                ?.scrollIntoView({behavior: 'smooth'})
-            }
-            aria-label="Jump to all specials"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-zinc-200/75 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-300/80 dark:hover:bg-zinc-700 transition-colors"
-          >
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </button>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {seasonalSlides.length > 1 && (
+              <span
+                className="mr-1 font-mono text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums"
+                aria-live="off"
+              >
+                {safeCarouselIndex + 1}/{seasonalSlides.length}
+              </span>
+            )}
+            <button
+              type="button"
+              data-testid="seasonal-carousel-prev"
+              onClick={() =>
+                setSeasonalCarouselIndex((prev) =>
+                  stepCarouselIndex(prev, -1, seasonalSlides.length)
+                )
+              }
+              aria-label="Previous featured special"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-zinc-200/75 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-300/80 dark:hover:bg-zinc-700 transition-colors"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              data-testid="seasonal-carousel-toggle"
+              aria-pressed={seasonalStopped}
+              onClick={() => setSeasonalStopped((stopped) => !stopped)}
+              aria-label={
+                seasonalStopped
+                  ? 'Resume featured specials carousel'
+                  : 'Stop featured specials carousel'
+              }
+              className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-zinc-200/75 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-300/80 dark:hover:bg-zinc-700 transition-colors"
+            >
+              {seasonalStopped ? (
+                <>
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Resume</span>
+                </>
+              ) : (
+                <>
+                  <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Stop</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              data-testid="seasonal-carousel-next"
+              onClick={() =>
+                setSeasonalCarouselIndex((prev) =>
+                  stepCarouselIndex(prev, 1, seasonalSlides.length)
+                )
+              }
+              aria-label="Next featured special"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-zinc-200/75 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-300/80 dark:hover:bg-zinc-700 transition-colors"
+            >
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <div
-          className="flex overflow-x-auto snap-x snap-mandatory gap-3 scrollbar-none pb-1"
+          ref={seasonalCarouselRef}
+          data-testid="seasonal-carousel-track"
+          className="relative flex overflow-x-auto snap-x snap-mandatory gap-3 scrollbar-none p-1 pb-2 -mx-1"
           onMouseEnter={() => setSeasonalPaused(true)}
           onMouseLeave={() => setSeasonalPaused(false)}
           onFocus={() => setSeasonalPaused(true)}
@@ -1964,19 +2143,28 @@ export function SpecialsView({
           onTouchStart={() => setSeasonalPaused(true)}
           onTouchEnd={() => setSeasonalPaused(false)}
         >
-          {activeSeasonalRows.map((row, rowIdx) => {
-            if (row.requires18Plus && !confirmed18Plus) {
+          {seasonalSlides.map((slide, slideIdx) => {
+            const isActiveSlide = slideIdx === safeCarouselIndex;
+            if (slide.kind === 'age-gate') {
               return (
                 <button
-                  key={`${row.id}-gate`}
+                  key={slide.key}
+                  ref={(el) => {
+                    seasonalCardRefs.current[slideIdx] = el;
+                  }}
                   type="button"
+                  data-active={isActiveSlide ? 'true' : 'false'}
                   onClick={() => setConfirmed18Plus(true)}
-                  className="snap-start shrink-0 min-w-[70%] sm:min-w-[260px] rounded-2xl bg-orange-50/90 dark:bg-orange-950/30 p-4 text-left shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none transition-colors flex flex-col justify-between"
+                  className={`snap-start shrink-0 min-w-[70%] sm:min-w-[260px] rounded-2xl bg-orange-50/90 dark:bg-orange-950/30 p-4 text-left shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none transition-all flex flex-col justify-between ${
+                    isActiveSlide
+                      ? 'ring-2 ring-orange-500/45 dark:ring-orange-400/40'
+                      : ''
+                  }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold text-orange-700 dark:text-orange-300">
-                        {row.heading}
+                        {slide.row.heading}
                       </span>
                       <ShieldCheck
                         className="h-4 w-4 text-orange-700 dark:text-orange-300"
@@ -1998,20 +2186,130 @@ export function SpecialsView({
               );
             }
 
-            return row.cards.map((card, cardIdx) => {
-              const offers =
-                seasonalOffersMap.get(`${row.id}:${card.title}`) ?? [];
-              const activeIdx =
-                offers.length > 0
-                  ? (seasonalCycleTick + cardIdx) % offers.length
-                  : 0;
-              const activeOffer = offers[activeIdx] ?? null;
-              const isCheapestOffer = activeIdx === 0 && offers.length > 1;
-              return (
-                <div
-                  key={`${row.id}-${card.title}`}
-                  className="snap-start shrink-0 w-[62%] min-w-[205px] sm:w-[225px] md:w-[240px] rounded-2xl bg-white dark:bg-zinc-900 p-3 text-left shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none flex flex-col justify-between gap-2"
+            const {card, row, offers, cheapestOfferId} = slide;
+            const activeIdx =
+              offers.length > 0 ? seasonalCycleTick % offers.length : 0;
+            const activeOffer = offers[activeIdx] ?? null;
+            const isCheapestOffer =
+              Boolean(activeOffer && cheapestOfferId) &&
+              activeOffer.id === cheapestOfferId &&
+              offers.length > 1;
+
+            return (
+              <div
+                key={slide.key}
+                ref={(el) => {
+                  seasonalCardRefs.current[slideIdx] = el;
+                }}
+                data-active={isActiveSlide ? 'true' : 'false'}
+                className={`snap-start shrink-0 w-[62%] min-w-[205px] sm:w-[225px] md:w-[240px] rounded-2xl bg-white dark:bg-zinc-900 p-3 text-left shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none flex flex-col justify-between gap-2 transition-shadow ${
+                  isActiveSlide
+                    ? 'ring-2 ring-orange-500/45 dark:ring-orange-400/40'
+                    : ''
+                }`}
+              >
+                <button
+                  type="button"
+                  data-testid="seasonal-carousel-card-btn"
+                  aria-label={`See all ${card.title} specials`}
+                  onClick={() => jumpToAllSpecialsForQuery(card.query)}
+                  className="group w-full text-left focus-visible:outline-2 focus-visible:outline-orange-600 rounded-xl"
                 >
+                  {activeOffer && (
+                    <ItemTile
+                      key={activeOffer.id}
+                      name={activeOffer.name}
+                      category={activeOffer.category}
+                      store={activeOffer.store}
+                      image={activeOffer.image}
+                      imageWeb={activeOffer.image_web}
+                      imageUrl={activeOffer.image_url}
+                      size="card"
+                      priority={slideIdx < 3}
+                      className="group-hover:scale-[1.02]"
+                    />
+                  )}
+
+                  <div className="mt-2 flex items-center justify-between gap-1.5">
+                    {activeOffer ? (
+                      <ShopLogo store={activeOffer.store} size="sm" />
+                    ) : (
+                      <span className="text-xs font-bold text-orange-700 dark:text-orange-300 truncate">
+                        {row.heading}
+                      </span>
+                    )}
+                    {activeOffer && offers.length > 1 && (
+                      <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+                        {activeIdx + 1}/{offers.length}
+                      </span>
+                    )}
+                  </div>
+
+                  {activeOffer ? (
+                    <>
+                      <div className="mt-1.5 flex items-baseline gap-1.5">
+                        <span className="font-mono text-lg font-extrabold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                          {formatZar(getSingleUnitPrice(activeOffer, ownedCards))}
+                        </span>
+                        {isCheapestOffer && (
+                          <span className="text-xs font-bold text-[#005AA9] dark:text-sky-300">
+                            Cheapest
+                          </span>
+                        )}
+                      </div>
+                      {activeOffer.multiBuy &&
+                        (() => {
+                          const bundleTotal = getEffectiveMultiBuyBundlePrice(
+                            activeOffer,
+                            ownedCards
+                          );
+                          const eachPrice =
+                            bundleTotal / activeOffer.multiBuy.qty;
+                          const needsCard =
+                            Boolean(activeOffer.card) &&
+                            !ownedCards.includes(activeOffer.card!);
+                          return (
+                            <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[#EEF5FC] dark:bg-sky-950/50 px-2 py-0.5 text-xs font-semibold italic text-[#005AA9] dark:text-sky-300 tabular-nums">
+                              <span className="truncate">
+                                {needsCard ? 'Card: ' : ''}
+                                {activeOffer.multiBuy.qty} For{' '}
+                                {formatZar(bundleTotal)} · {formatZar(eachPrice)}{' '}
+                                ea
+                              </span>
+                              <ChevronRight
+                                className="h-3 w-3 shrink-0"
+                                aria-hidden="true"
+                              />
+                            </div>
+                          );
+                        })()}
+                      <p className="mt-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2 min-h-[2rem] leading-snug">
+                        {activeOffer.name}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="mt-2 text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                        {card.title}
+                      </p>
+                      {card.sublabel && (
+                        <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+                          {card.sublabel}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </button>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => jumpToAllSpecialsForQuery(card.query)}
+                    className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline"
+                  >
+                    <span>All specials</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
                   <button
                     type="button"
                     onClick={() =>
@@ -2019,115 +2317,14 @@ export function SpecialsView({
                         ? onOpenProduct(activeOffer.id)
                         : onQuickItemShortcut(card.query)
                     }
-                    className="group w-full text-left focus-visible:outline-2 focus-visible:outline-orange-600 rounded-xl"
+                    className="inline-flex min-h-[44px] items-center gap-1 px-1 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap"
                   >
-                    {activeOffer && (
-                      <ItemTile
-                        key={activeOffer.id}
-                        name={activeOffer.name}
-                        category={activeOffer.category}
-                        store={activeOffer.store}
-                        image={activeOffer.image}
-                        imageWeb={activeOffer.image_web}
-                        imageUrl={activeOffer.image_url}
-                        size="card"
-                        priority={rowIdx === 0 && cardIdx < 3}
-                        className="group-hover:scale-[1.02]"
-                      />
-                    )}
-
-                    <div className="mt-2 flex items-center justify-between gap-1.5">
-                      {activeOffer ? (
-                        <ShopLogo store={activeOffer.store} size="sm" />
-                      ) : (
-                        <span className="text-xs font-bold text-orange-700 dark:text-orange-300 truncate">
-                          {row.heading}
-                        </span>
-                      )}
-                      {activeOffer && offers.length > 1 && (
-                        <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
-                          {activeIdx + 1}/{offers.length}
-                        </span>
-                      )}
-                    </div>
-
-                    {activeOffer ? (
-                      <>
-                        <div className="mt-1.5 flex items-baseline gap-1.5">
-                          <span className="font-mono text-lg font-extrabold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                            {formatZar(getSingleUnitPrice(activeOffer, ownedCards))}
-                          </span>
-                          {isCheapestOffer && (
-                            <span className="text-xs font-bold text-[#005AA9] dark:text-sky-300">
-                              Cheapest
-                            </span>
-                          )}
-                        </div>
-                        {activeOffer.multiBuy &&
-                          (() => {
-                            const bundleTotal = getEffectiveMultiBuyBundlePrice(
-                              activeOffer,
-                              ownedCards
-                            );
-                            const eachPrice = bundleTotal / activeOffer.multiBuy.qty;
-                            const needsCard =
-                              Boolean(activeOffer.card) &&
-                              !ownedCards.includes(activeOffer.card!);
-                            return (
-                              <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[#EEF5FC] dark:bg-sky-950/50 px-2 py-0.5 text-xs font-semibold italic text-[#005AA9] dark:text-sky-300 tabular-nums">
-                                <span className="truncate">
-                                  {needsCard ? 'Card: ' : ''}
-                                  {activeOffer.multiBuy.qty} For{' '}
-                                  {formatZar(bundleTotal)} · {formatZar(eachPrice)}{' '}
-                                  ea
-                                </span>
-                                <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-                              </div>
-                            );
-                          })()}
-                        <p className="mt-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2 min-h-[2rem] leading-snug">
-                          {activeOffer.name}
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <p className="mt-2 text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
-                          {card.title}
-                        </p>
-                        {card.sublabel && (
-                          <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
-                            {card.sublabel}
-                          </p>
-                        )}
-                      </>
-                    )}
+                    <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{activeOffer ? 'View deal' : 'Compare'}</span>
                   </button>
-
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        activeOffer
-                          ? onOpenProduct(activeOffer.id)
-                          : onQuickItemShortcut(card.query)
-                      }
-                      className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline"
-                    >
-                      <span>{activeOffer ? 'View deal' : 'Cheapest price'}</span>
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onQuickItemShortcut(card.query)}
-                      className="inline-flex min-h-[44px] items-center gap-1 px-1 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 whitespace-nowrap"
-                    >
-                      <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Compare</span>
-                    </button>
-                  </div>
                 </div>
-              );
-            });
+              </div>
+            );
           })}
         </div>
       </section>
@@ -2196,7 +2393,7 @@ export function SpecialsView({
       <div
         id="specials-product-grid"
         ref={resultsRef}
-        className="scroll-mt-20 flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-zinc-600 dark:text-zinc-400"
+        className="scroll-mt-40 sm:scroll-mt-44 flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-zinc-600 dark:text-zinc-400"
       >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <h2 className="font-display text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 mr-1">

@@ -381,7 +381,7 @@ export function BuddyView({
   );
 
   const buildInputRef = useRef<HTMLInputElement | null>(null);
-  const quickItemRef = useRef<HTMLElement | null>(null);
+  const quickItemRef = useRef<HTMLDivElement | null>(null);
   const prevNeedsCountRef = useRef(needs.length);
   const voiceControllerRef = useRef<VoiceRecognitionController | null>(null);
   const voiceModeRef = useRef<'fresh' | 'append'>('fresh');
@@ -1006,15 +1006,521 @@ export function BuddyView({
     setStep('build');
   };
 
+  const quickSearchContent = (
+    <div className="space-y-3 text-left">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+        }}
+        className="relative flex items-center gap-2"
+      >
+        <div className="relative flex-1 min-w-0">
+          <Search
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400"
+            aria-hidden="true"
+          />
+          <input
+            type="text"
+            value={singleQuery}
+            onChange={(e) => onSingleQueryChange(e.target.value)}
+            placeholder="Search item (e.g. 2l milk)"
+            aria-label="Quick single-item price search"
+            className="min-h-[48px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 pl-10 pr-10 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-600/40"
+          />
+          {singleQuery && (
+            <button
+              type="button"
+              onClick={() => onSingleQueryChange('')}
+              aria-label="Clear single item search"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onOpenBarcodeScanner}
+          aria-label="Scan barcode for 7-store price check"
+          className="inline-flex min-h-[48px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/65 transition-colors whitespace-nowrap"
+        >
+          <ScanBarcode className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="hidden md:inline">Scan barcode</span>
+          <span className="hidden sm:inline md:hidden">Scan</span>
+        </button>
+      </form>
+
+      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+        {SINGLE_ITEM_EXAMPLES.map((example) => (
+          <button
+            key={example}
+            type="button"
+            onClick={() => onSingleQueryChange(example)}
+            className={`min-h-[40px] rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+              singleQuery.toLowerCase() === example.toLowerCase()
+                ? 'bg-orange-600 text-white'
+                : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
+            }`}
+          >
+            {example}
+          </button>
+        ))}
+      </div>
+
+      {catalogueWarning && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/35 px-3 py-2 text-xs text-amber-900 dark:text-amber-200"
+        >
+          <span>{catalogueWarning}</span>
+          {onRetryLoad && (
+            <button
+              type="button"
+              onClick={onRetryLoad}
+              className="min-h-[44px] rounded-xl bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100"
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      )}
+
+      {singleQuery.trim() && catalogueStatus === 'loading' && catalogue.length <= 30 ? (
+        <div className="pt-1">
+          <CompareRowSkeleton />
+        </div>
+      ) : singleQuery.trim() && catalogueStatus === 'error' && catalogue.length === 0 ? (
+        <div className="rounded-xl bg-zinc-50 dark:bg-zinc-950/50 p-4 text-center space-y-2.5">
+          <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+            Eish — couldn&apos;t load weekly specials right now.
+          </p>
+          {onRetryLoad && (
+            <button
+              type="button"
+              onClick={onRetryLoad}
+              className="min-h-[48px] rounded-xl bg-orange-600 px-4 text-xs font-semibold text-white hover:bg-orange-700"
+            >
+              Retry loading specials
+            </button>
+          )}
+        </div>
+      ) : sortedSingleResult ? (
+        <div className="gb-fade-slide-in pt-1 space-y-3">
+          {sortedSingleResult.fuzzyCorrectedQuery && (
+            <p
+              role="status"
+              className="rounded-xl bg-sky-50/90 dark:bg-sky-950/35 border border-sky-200/80 dark:border-sky-900/60 px-3.5 py-2 text-xs text-sky-950 dark:text-sky-200"
+            >
+              No exact match for &ldquo;{sortedSingleResult.query}&rdquo; — showing closest matches for{' '}
+              <strong>&ldquo;{sortedSingleResult.fuzzyCorrectedQuery}&rdquo;</strong>.
+            </p>
+          )}
+
+          {sortedSingleResult.cheapestProduct ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/35 border border-emerald-200/70 dark:border-emerald-900/50 px-4 py-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <ShopLogo
+                    store={sortedSingleResult.cheapestProduct.store}
+                    size="md"
+                  />
+                  <div className="min-w-0">
+                    <span className="inline-flex items-center rounded-md bg-emerald-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                      {singleSortMode === 'unit' ? 'Best Unit Value' : 'Cheapest'}
+                    </span>
+                    <p className="mt-1 text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100 tabular-nums break-words">
+                      <span className="font-mono">
+                        {formatZar(
+                          getSingleUnitPrice(
+                            sortedSingleResult.cheapestProduct,
+                            ownedCards
+                          )
+                        )}
+                      </span>
+                      {sortedSingleResult.cheapestProduct.multiBuy && (
+                        <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                          {' '}
+                          single ({sortedSingleResult.cheapestProduct.multiBuy.qty}{' '}
+                          for{' '}
+                          {formatZar(
+                            sortedSingleResult.cheapestProduct.multiBuy
+                              .bundlePrice
+                          )}
+                          )
+                        </span>
+                      )}{' '}
+                      at{' '}
+                      {getShopInfo(sortedSingleResult.cheapestProduct.store).label}
+                      {singleSortMode === 'unit' &&
+                        sortedSingleResult.cheapestProduct.unitDisplay && (
+                          <span className="ml-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                            ({sortedSingleResult.cheapestProduct.unitDisplay})
+                          </span>
+                        )}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-600 dark:text-zinc-300 tabular-nums">
+                      {sortedSingleResult.saveVsDearest > 0 && (
+                        <span className="font-semibold text-emerald-800 dark:text-emerald-300">
+                          Save {formatZar(sortedSingleResult.saveVsDearest)} vs dearest
+                        </span>
+                      )}
+                      <span>
+                        ·{' '}
+                        {
+                          getShopFreshness(
+                            catalogueMeta?.shops[
+                              sortedSingleResult.cheapestProduct.store
+                            ],
+                            sortedSingleResult.cheapestProduct
+                          ).label
+                        }
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSearchList(
+                        sortedSingleResult.fuzzyCorrectedQuery ||
+                          sortedSingleResult.query,
+                        needs.length > 0
+                      );
+                      setStep('results');
+                    }}
+                    className="min-h-[48px] rounded-xl bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-none hover:bg-emerald-100/70 dark:hover:bg-emerald-950/50"
+                  >
+                    Compare on list
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onQuickAddProduct(sortedSingleResult.cheapestProduct!)
+                    }
+                    className="inline-flex min-h-[48px] items-center gap-1.5 rounded-xl bg-orange-600 px-4 text-xs font-semibold text-white hover:bg-orange-700"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Add to Order</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Store count summary + Unit price sort toggle */}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <span>
+                  Matched in{' '}
+                  <strong className="text-zinc-800 dark:text-zinc-200">
+                    {sortedSingleResult.perStore.filter((r) => Boolean(r.best)).length} of{' '}
+                    {sortedSingleResult.perStore.length}
+                  </strong>{' '}
+                  loaded stores (all {sortedSingleResult.perStore.length} shown below · SPAR &amp; Boxer coming soon)
+                </span>
+                <div
+                  role="group"
+                  aria-label="Sort quick compare results"
+                  className="inline-flex items-center rounded-xl bg-zinc-100 dark:bg-zinc-800 p-0.5"
+                >
+                  <button
+                    type="button"
+                    data-testid="quick-compare-sort-price"
+                    aria-pressed={singleSortMode === 'price'}
+                    onClick={() => setSingleSortMode('price')}
+                    className={`min-h-[34px] rounded-lg px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                      singleSortMode === 'price'
+                        ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    Lowest price
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="quick-compare-sort-unit"
+                    aria-pressed={singleSortMode === 'unit'}
+                    onClick={() => setSingleSortMode('unit')}
+                    className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                      singleSortMode === 'unit'
+                        ? 'bg-white dark:bg-zinc-900 text-orange-700 dark:text-orange-300 shadow-2xs'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    <Scale className="h-3 w-3" aria-hidden="true" />
+                    <span>Unit price</span>
+                  </button>
+                </div>
+              </div>
+
+              <div
+                data-testid="single-item-store-grid"
+                className="grid grid-cols-1 gap-3 lg:grid-cols-2"
+              >
+                {sortedSingleResult.perStore.map((row) => {
+                  const isCheapest =
+                    row.best &&
+                    sortedSingleResult.cheapestProduct &&
+                    row.best.id === sortedSingleResult.cheapestProduct.id;
+                  const loyalty = getStoreLoyaltyProgram(row.store);
+                  const shopInfo = getShopInfo(row.store);
+                  const fresh = getShopFreshness(
+                    catalogueMeta?.shops[row.store],
+                    row.best
+                  );
+                  const allStoreOffers = row.best
+                    ? [row.best, ...row.alternatives]
+                    : [];
+                  const isExpanded = Boolean(expandedStores[row.store]);
+                  const offers = isExpanded
+                    ? allStoreOffers
+                    : allStoreOffers.slice(0, 3);
+                  const hiddenCount = Math.max(0, allStoreOffers.length - offers.length);
+                  const storeLoadedCount =
+                    catalogueMeta?.shops[row.store]?.itemCount ?? 0;
+
+                  return (
+                    <div
+                      key={row.store}
+                      data-store-card={row.store}
+                      className={`min-w-0 rounded-xl p-3.5 sm:p-4 border ${
+                        isCheapest
+                          ? 'bg-emerald-50/75 dark:bg-emerald-950/25 border-emerald-200/80 dark:border-emerald-900/50'
+                          : 'bg-zinc-50 dark:bg-zinc-950/50 border-zinc-200/50 dark:border-zinc-800/70'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <ShopLogo store={row.store} size="sm" />
+                          {isCheapest && (
+                            <span className="inline-flex items-center rounded-md bg-emerald-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                              Cheapest
+                            </span>
+                          )}
+                          <span className={`text-xs font-bold ${loyalty.textClass}`}>
+                            {loyalty.name}
+                          </span>
+                          {row.sizeNote && (
+                            <span
+                              className="text-[11px] font-semibold text-amber-800 dark:text-amber-300"
+                              title="Exact pack size unavailable at this store — check unit price below"
+                            >
+                              · {row.sizeNote} (check unit price)
+                            </span>
+                          )}
+                        </div>
+                        {row.best && (
+                          <div className="text-right shrink-0 tabular-nums">
+                            <span className="font-mono text-base font-bold text-zinc-900 dark:text-zinc-100">
+                              {formatZar(
+                                getSingleUnitPrice(row.best, ownedCards)
+                              )}
+                            </span>
+                            {row.best.unitDisplay && (
+                              <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                                {row.best.unitDisplay}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <p
+                        className={`text-[11px] font-medium flex flex-wrap items-center gap-x-1.5 gap-y-0.5 ${
+                          fresh.ended
+                            ? 'text-red-700 dark:text-red-400'
+                            : fresh.expiringSoon
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : 'text-zinc-500 dark:text-zinc-400'
+                        }`}
+                      >
+                        {fresh.ended && (
+                          <span className="rounded bg-red-100 dark:bg-red-950/70 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-red-800 dark:text-red-300">
+                            Expired
+                          </span>
+                        )}
+                        <span>{fresh.label}</span>
+                        {ownedCards.includes('vitality') && loyalty.vitality && (
+                          <span className="text-rose-700 dark:text-rose-300">
+                            · Vitality {loyalty.vitality.program}
+                          </span>
+                        )}
+                      </p>
+
+                      {offers.length > 0 ? (
+                        <div className="mt-2.5 flex items-start gap-3.5">
+                          <ItemTile
+                            name={offers[0].name}
+                            category={offers[0].category}
+                            store={offers[0].store}
+                            image={offers[0].image}
+                            imageWeb={offers[0].image_web}
+                            imageUrl={offers[0].image_url}
+                            size="md"
+                          />
+                          <div className="min-w-0 flex-1 space-y-2.5">
+                            {offers.map((offer) => {
+                              const inOrderQty = order[offer.id] || 0;
+                              const effPrice = getEffectivePrice(
+                                offer,
+                                ownedCards
+                              );
+                              const hasCardDiscount = Boolean(
+                                offer.card && offer.cardPrice < offer.price
+                              );
+
+                              return (
+                                <div
+                                  key={offer.id}
+                                  className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => onOpenProduct(offer.id)}
+                                      className="text-left text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:text-orange-700 dark:hover:text-orange-300 line-clamp-2"
+                                    >
+                                      {offer.name}
+                                    </button>
+                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                                      <span className="font-medium text-orange-700 dark:text-orange-300">
+                                        {offer.aisle}
+                                      </span>
+                                      {offer.unitDisplay && (
+                                        <span>{offer.unitDisplay}</span>
+                                      )}
+                                      {hasCardDiscount && (
+                                        <span className="font-semibold text-teal-800 dark:text-teal-300">
+                                          {ownedCards.includes(offer.card!)
+                                            ? `${loyalty.name}: ${formatZar(offer.cardPrice)}`
+                                            : `Requires ${loyalty.name}: ${formatZar(offer.cardPrice)}`}{' '}
+                                          <span className="font-normal text-zinc-500 dark:text-zinc-400">
+                                            · Reg {formatZar(offer.price)}
+                                          </span>
+                                        </span>
+                                      )}
+                                      {!hasCardDiscount && (
+                                        <span className="font-semibold text-zinc-700 dark:text-zinc-200">
+                                          {formatZar(effPrice)}
+                                          {offer.combo.regularPrice &&
+                                            offer.combo.regularPrice > offer.price && (
+                                              <span className="ml-1 font-normal line-through text-zinc-500 dark:text-zinc-400">
+                                                {formatZar(offer.combo.regularPrice)}
+                                              </span>
+                                            )}
+                                        </span>
+                                      )}
+                                      {offer.multiBuy && (
+                                        <span className="font-semibold text-[#005AA9] dark:text-sky-300">
+                                          {offer.multiBuy.qty} for{' '}
+                                          {formatZar(offer.multiBuy.bundlePrice)}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => onOpenProduct(offer.id)}
+                                      className="min-h-[44px] rounded-xl bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-300 shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:shadow-none hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                                    >
+                                      View
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => onQuickAddProduct(offer)}
+                                      className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl px-3.5 text-xs font-semibold transition-colors ${
+                                        inOrderQty > 0
+                                          ? 'bg-emerald-700 text-white'
+                                          : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200'
+                                      }`}
+                                    >
+                                      {inOrderQty > 0 ? (
+                                        <>
+                                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                          <span>({inOrderQty})</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                          <span>Add</span>
+                                        </>
+                                      )}
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+
+                            {(hiddenCount > 0 || isExpanded) &&
+                              allStoreOffers.length > 3 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedStores((prev) => ({
+                                      ...prev,
+                                      [row.store]: !prev[row.store],
+                                    }))
+                                  }
+                                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-white dark:bg-zinc-900 px-2.5 text-[11px] font-semibold text-orange-700 dark:text-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950/40"
+                                >
+                                  {isExpanded
+                                    ? 'Show fewer'
+                                    : `Show ${hiddenCount} more at ${row.label}`}
+                                  {(row.totalMatches ?? allStoreOffers.length) >
+                                  allStoreOffers.length && !isExpanded
+                                    ? ` (${row.totalMatches} total)`
+                                    : ''}
+                                </button>
+                              )}
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="mt-2.5 text-xs text-zinc-500 dark:text-zinc-400">
+                          {storeLoadedCount === 0
+                            ? `${row.label} catalogue could not be loaded in this snapshot.`
+                            : `No matching item in the current ${row.label} catalogue snapshot`}
+                          {shopInfo.limitedSelection && storeLoadedCount > 0
+                            ? ' (limited range loaded).'
+                            : storeLoadedCount > 0
+                              ? '.'
+                              : ''}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <div className="rounded-xl bg-zinc-50 dark:bg-zinc-950/50 p-4 text-xs text-zinc-600 dark:text-zinc-400 space-y-1">
+              <p className="font-semibold text-zinc-800 dark:text-zinc-200">
+                {/^\s*\d{6,14}\s*$/.test(singleQuery)
+                  ? `Barcode "${singleQuery.trim()}" was not found in store catalogues.`
+                  : /\b(?:spar|boxer)\b/i.test(singleQuery)
+                    ? 'SPAR and Boxer catalogues are not loaded yet (coming soon).'
+                    : `No specials matched “${singleQuery.trim()}” right now.`}
+              </p>
+              <p>
+                {/^\s*\d{6,14}\s*$/.test(singleQuery)
+                  ? 'Our current store snapshots do not include EAN barcode numbers yet — try typing the product name instead (e.g. Sunfoil 2L, milk, bread).'
+                  : 'Check the spelling or try a shorter name like “milk”, “bread”, “Sunfoil”, or “eggs”.'}
+              </p>
+            </div>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+
   return (
     <div className="space-y-5 min-w-0 max-w-full">
       {/* ============================================================
-          STEP 1: FIRST-TIME WELCOME (Instant Compare + Basket Builder)
+          STEP 1: FIRST-TIME WELCOME (Unified Compare Hero + Search & Barcode)
       ============================================================ */}
       {step === 'welcome' && (
         <section
           aria-labelledby="compare-welcome-title"
-          className="rounded-3xl bg-white dark:bg-zinc-900 px-5 py-7 sm:px-10 sm:py-10 shadow-[0_2px_16px_rgba(15,23,42,0.05)] dark:shadow-none"
+          className="rounded-3xl bg-white dark:bg-zinc-900 px-5 py-7 sm:px-10 sm:py-9 shadow-[0_2px_16px_rgba(15,23,42,0.05)] dark:shadow-none"
         >
           <div className="mx-auto max-w-xl text-center space-y-5">
             <div className="space-y-2.5">
@@ -1086,6 +1592,16 @@ export function BuddyView({
                 )}
               </div>
             </div>
+          </div>
+
+          <div
+            ref={quickItemRef}
+            data-testid="welcome-quick-search"
+            className={`mx-auto mt-5 border-t border-zinc-200/70 dark:border-zinc-800/80 pt-5 scroll-mt-20 ${
+              sortedSingleResult ? 'max-w-5xl' : 'max-w-xl'
+            }`}
+          >
+            {quickSearchContent}
           </div>
         </section>
       )}
@@ -2977,14 +3493,11 @@ export function BuddyView({
       )}
 
       {/* ============================================================
-          QUICK 1-ITEM PRICE CHECKER (Always surfaced on Welcome or On-Demand)
+          QUICK 1-ITEM PRICE CHECKER (On-Demand From Results)
       ============================================================ */}
-      {(step === 'welcome' || showQuickCheck) && (
-        <section
-          ref={quickItemRef}
-          className="rounded-2xl bg-white dark:bg-zinc-900 p-4 sm:p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none scroll-mt-20 border border-zinc-200/70 dark:border-zinc-800/80"
-        >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {step !== 'welcome' && showQuickCheck && (
+        <section className="rounded-2xl bg-white dark:bg-zinc-900 p-4 sm:p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none border border-zinc-200/70 dark:border-zinc-800/80 space-y-3">
+          <div ref={quickItemRef} className="scroll-mt-20 space-y-3">
             <div>
               <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
                 <Search
@@ -2997,516 +3510,8 @@ export function BuddyView({
                 Type 1 item to see all 7 SA stores side by side — cheapest highlighted.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {SINGLE_ITEM_EXAMPLES.map((example) => (
-                <button
-                  key={example}
-                  type="button"
-                  onClick={() => onSingleQueryChange(example)}
-                  className={`min-h-[44px] rounded-xl px-3.5 text-xs font-semibold transition-colors ${
-                    singleQuery.toLowerCase() === example.toLowerCase()
-                      ? 'bg-orange-600 text-white'
-                      : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700'
-                  }`}
-                >
-                  {example}
-                </button>
-              ))}
-            </div>
+            {quickSearchContent}
           </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-            }}
-            className="mt-3 relative flex items-center gap-2"
-          >
-            <div className="relative flex-1 min-w-0">
-              <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400"
-                aria-hidden="true"
-              />
-              <input
-                type="text"
-                value={singleQuery}
-                onChange={(e) => onSingleQueryChange(e.target.value)}
-                placeholder="Search 1 item (e.g. 2l milk)"
-                aria-label="Quick single-item price search"
-                className="min-h-[48px] w-full rounded-xl bg-zinc-100/90 dark:bg-zinc-950 pl-10 pr-10 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-600/40"
-              />
-              {singleQuery && (
-                <button
-                  type="button"
-                  onClick={() => onSingleQueryChange('')}
-                  aria-label="Clear single item search"
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={onOpenBarcodeScanner}
-              aria-label="Scan barcode for 7-store price check"
-              className="inline-flex min-h-[48px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/65 transition-colors whitespace-nowrap"
-            >
-              <ScanBarcode className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="hidden md:inline">Scan barcode</span>
-              <span className="hidden sm:inline md:hidden">Scan</span>
-            </button>
-          </form>
-
-          {catalogueWarning && (
-            <div
-              role="status"
-              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/90 dark:bg-amber-950/35 px-3 py-2 text-xs text-amber-900 dark:text-amber-200"
-            >
-              <span>{catalogueWarning}</span>
-              {onRetryLoad && (
-                <button
-                  type="button"
-                  onClick={onRetryLoad}
-                  className="min-h-[44px] rounded-xl bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100"
-                >
-                  Retry
-                </button>
-              )}
-            </div>
-          )}
-
-          {singleQuery.trim() && catalogueStatus === 'loading' && catalogue.length <= 30 ? (
-            <div className="mt-4">
-              <CompareRowSkeleton />
-            </div>
-          ) : singleQuery.trim() && catalogueStatus === 'error' && catalogue.length === 0 ? (
-            <div className="mt-4 rounded-xl bg-zinc-50 dark:bg-zinc-950/50 p-4 text-center space-y-2.5">
-              <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                Eish — couldn&apos;t load weekly specials right now.
-              </p>
-              {onRetryLoad && (
-                <button
-                  type="button"
-                  onClick={onRetryLoad}
-                  className="min-h-[48px] rounded-xl bg-orange-600 px-4 text-xs font-semibold text-white hover:bg-orange-700"
-                >
-                  Retry loading specials
-                </button>
-              )}
-            </div>
-          ) : sortedSingleResult ? (
-            <div className="gb-fade-slide-in mt-4 space-y-3">
-              {sortedSingleResult.fuzzyCorrectedQuery && (
-                <p
-                  role="status"
-                  className="rounded-xl bg-sky-50/90 dark:bg-sky-950/35 border border-sky-200/80 dark:border-sky-900/60 px-3.5 py-2 text-xs text-sky-950 dark:text-sky-200"
-                >
-                  No exact match for &ldquo;{sortedSingleResult.query}&rdquo; — showing closest matches for{' '}
-                  <strong>&ldquo;{sortedSingleResult.fuzzyCorrectedQuery}&rdquo;</strong>.
-                </p>
-              )}
-
-              {sortedSingleResult.cheapestProduct ? (
-                <>
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/35 border border-emerald-200/70 dark:border-emerald-900/50 px-4 py-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <ShopLogo
-                        store={sortedSingleResult.cheapestProduct.store}
-                        size="md"
-                      />
-                      <div className="min-w-0">
-                        <span className="inline-flex items-center rounded-md bg-emerald-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                          {singleSortMode === 'unit' ? 'Best Unit Value' : 'Cheapest'}
-                        </span>
-                        <p className="mt-1 text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100 tabular-nums break-words">
-                          <span className="font-mono">
-                            {formatZar(
-                              getSingleUnitPrice(
-                                sortedSingleResult.cheapestProduct,
-                                ownedCards
-                              )
-                            )}
-                          </span>
-                          {sortedSingleResult.cheapestProduct.multiBuy && (
-                            <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                              {' '}
-                              single ({sortedSingleResult.cheapestProduct.multiBuy.qty}{' '}
-                              for{' '}
-                              {formatZar(
-                                sortedSingleResult.cheapestProduct.multiBuy
-                                  .bundlePrice
-                              )}
-                              )
-                            </span>
-                          )}{' '}
-                          at{' '}
-                          {getShopInfo(sortedSingleResult.cheapestProduct.store).label}
-                          {singleSortMode === 'unit' &&
-                            sortedSingleResult.cheapestProduct.unitDisplay && (
-                              <span className="ml-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-                                ({sortedSingleResult.cheapestProduct.unitDisplay})
-                              </span>
-                            )}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-600 dark:text-zinc-300 tabular-nums">
-                          {sortedSingleResult.saveVsDearest > 0 && (
-                            <span className="font-semibold text-emerald-800 dark:text-emerald-300">
-                              Save {formatZar(sortedSingleResult.saveVsDearest)} vs dearest
-                            </span>
-                          )}
-                          <span>
-                            ·{' '}
-                            {
-                              getShopFreshness(
-                                catalogueMeta?.shops[
-                                  sortedSingleResult.cheapestProduct.store
-                                ],
-                                sortedSingleResult.cheapestProduct
-                              ).label
-                            }
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSearchList(
-                            sortedSingleResult.fuzzyCorrectedQuery ||
-                              sortedSingleResult.query,
-                            needs.length > 0
-                          );
-                          setStep('results');
-                        }}
-                        className="min-h-[48px] rounded-xl bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-none hover:bg-emerald-100/70 dark:hover:bg-emerald-950/50"
-                      >
-                        Compare on list
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onQuickAddProduct(sortedSingleResult.cheapestProduct!)
-                        }
-                        className="inline-flex min-h-[48px] items-center gap-1.5 rounded-xl bg-orange-600 px-4 text-xs font-semibold text-white hover:bg-orange-700"
-                      >
-                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Add to Order</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Store count summary + Unit price sort toggle */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <span>
-                      Matched in{' '}
-                      <strong className="text-zinc-800 dark:text-zinc-200">
-                        {sortedSingleResult.perStore.filter((r) => Boolean(r.best)).length} of{' '}
-                        {sortedSingleResult.perStore.length}
-                      </strong>{' '}
-                      loaded stores (all {sortedSingleResult.perStore.length} shown below · SPAR &amp; Boxer coming soon)
-                    </span>
-                    <div
-                      role="group"
-                      aria-label="Sort quick compare results"
-                      className="inline-flex items-center rounded-xl bg-zinc-100 dark:bg-zinc-800 p-0.5"
-                    >
-                      <button
-                        type="button"
-                        data-testid="quick-compare-sort-price"
-                        aria-pressed={singleSortMode === 'price'}
-                        onClick={() => setSingleSortMode('price')}
-                        className={`min-h-[34px] rounded-lg px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
-                          singleSortMode === 'price'
-                            ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs'
-                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-                        }`}
-                      >
-                        Lowest price
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="quick-compare-sort-unit"
-                        aria-pressed={singleSortMode === 'unit'}
-                        onClick={() => setSingleSortMode('unit')}
-                        className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${
-                          singleSortMode === 'unit'
-                            ? 'bg-white dark:bg-zinc-900 text-orange-700 dark:text-orange-300 shadow-2xs'
-                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-                        }`}
-                      >
-                        <Scale className="h-3 w-3" aria-hidden="true" />
-                        <span>Unit price</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div
-                    data-testid="single-item-store-grid"
-                    className="grid grid-cols-1 gap-3 lg:grid-cols-2"
-                  >
-                    {sortedSingleResult.perStore.map((row) => {
-                      const isCheapest =
-                        row.best &&
-                        sortedSingleResult.cheapestProduct &&
-                        row.best.id === sortedSingleResult.cheapestProduct.id;
-                      const loyalty = getStoreLoyaltyProgram(row.store);
-                      const shopInfo = getShopInfo(row.store);
-                      const fresh = getShopFreshness(
-                        catalogueMeta?.shops[row.store],
-                        row.best
-                      );
-                      const allStoreOffers = row.best
-                        ? [row.best, ...row.alternatives]
-                        : [];
-                      const isExpanded = Boolean(expandedStores[row.store]);
-                      const offers = isExpanded
-                        ? allStoreOffers
-                        : allStoreOffers.slice(0, 3);
-                      const hiddenCount = Math.max(0, allStoreOffers.length - offers.length);
-                      const storeLoadedCount =
-                        catalogueMeta?.shops[row.store]?.itemCount ?? 0;
-
-                      return (
-                        <div
-                          key={row.store}
-                          data-store-card={row.store}
-                          className={`min-w-0 rounded-xl p-3.5 sm:p-4 border ${
-                            isCheapest
-                              ? 'bg-emerald-50/75 dark:bg-emerald-950/25 border-emerald-200/80 dark:border-emerald-900/50'
-                              : 'bg-zinc-50 dark:bg-zinc-950/50 border-zinc-200/50 dark:border-zinc-800/70'
-                          }`}
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <ShopLogo store={row.store} size="sm" />
-                              {isCheapest && (
-                                <span className="inline-flex items-center rounded-md bg-emerald-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                                  Cheapest
-                                </span>
-                              )}
-                              <span
-                                className={`text-xs font-bold ${loyalty.textClass}`}
-                              >
-                                {loyalty.name}
-                              </span>
-                              {row.sizeNote && (
-                                <span
-                                  className="text-[11px] font-semibold text-amber-800 dark:text-amber-300"
-                                  title="Exact pack size unavailable at this store — check unit price below"
-                                >
-                                  · {row.sizeNote} (check unit price)
-                                </span>
-                              )}
-                            </div>
-                            {row.best && (
-                              <div className="text-right shrink-0 tabular-nums">
-                                <span className="font-mono text-base font-bold text-zinc-900 dark:text-zinc-100">
-                                  {formatZar(
-                                    getSingleUnitPrice(row.best, ownedCards)
-                                  )}
-                                </span>
-                                {row.best.unitDisplay && (
-                                  <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                                    {row.best.unitDisplay}
-                                  </p>
-                                )}
-                              </div>
-                            )}
-                          </div>
-
-                          <p
-                            className={`text-[11px] font-medium flex flex-wrap items-center gap-x-1.5 gap-y-0.5 ${
-                              fresh.ended
-                                ? 'text-red-700 dark:text-red-400'
-                                : fresh.expiringSoon
-                                  ? 'text-amber-700 dark:text-amber-300'
-                                  : 'text-zinc-500 dark:text-zinc-400'
-                            }`}
-                          >
-                            {fresh.ended && (
-                              <span className="rounded bg-red-100 dark:bg-red-950/70 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-red-800 dark:text-red-300">
-                                Expired
-                              </span>
-                            )}
-                            <span>{fresh.label}</span>
-                            {ownedCards.includes('vitality') && loyalty.vitality && (
-                              <span className="text-rose-700 dark:text-rose-300">
-                                · Vitality {loyalty.vitality.program}
-                              </span>
-                            )}
-                          </p>
-
-                          {offers.length > 0 ? (
-                            <div className="mt-2.5 flex items-start gap-3.5">
-                              <ItemTile
-                                name={offers[0].name}
-                                category={offers[0].category}
-                                store={offers[0].store}
-                                image={offers[0].image}
-                                imageWeb={offers[0].image_web}
-                                imageUrl={offers[0].image_url}
-                                size="md"
-                              />
-                              <div className="min-w-0 flex-1 space-y-2.5">
-                                {offers.map((offer) => {
-                                  const inOrderQty = order[offer.id] || 0;
-                                  const effPrice = getEffectivePrice(
-                                    offer,
-                                    ownedCards
-                                  );
-                                  const hasCardDiscount = Boolean(
-                                    offer.card && offer.cardPrice < offer.price
-                                  );
-
-                                  return (
-                                    <div
-                                      key={offer.id}
-                                      className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
-                                    >
-                                      <div className="min-w-0 flex-1">
-                                        <button
-                                          type="button"
-                                          onClick={() => onOpenProduct(offer.id)}
-                                          className="text-left text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:text-orange-700 dark:hover:text-orange-300 line-clamp-2"
-                                        >
-                                          {offer.name}
-                                        </button>
-                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
-                                          <span className="font-medium text-orange-700 dark:text-orange-300">
-                                            {offer.aisle}
-                                          </span>
-                                          {offer.unitDisplay && (
-                                            <span>{offer.unitDisplay}</span>
-                                          )}
-                                          {hasCardDiscount && (
-                                            <span className="font-semibold text-teal-800 dark:text-teal-300">
-                                              {ownedCards.includes(offer.card!)
-                                                ? `${loyalty.name}: ${formatZar(offer.cardPrice)}`
-                                                : `Requires ${loyalty.name}: ${formatZar(offer.cardPrice)}`}{' '}
-                                              <span className="font-normal text-zinc-500 dark:text-zinc-400">
-                                                · Reg {formatZar(offer.price)}
-                                              </span>
-                                            </span>
-                                          )}
-                                          {!hasCardDiscount && (
-                                            <span className="font-semibold text-zinc-700 dark:text-zinc-200">
-                                              {formatZar(effPrice)}
-                                              {offer.combo.regularPrice &&
-                                                offer.combo.regularPrice > offer.price && (
-                                                  <span className="ml-1 font-normal line-through text-zinc-500 dark:text-zinc-400">
-                                                    {formatZar(offer.combo.regularPrice)}
-                                                  </span>
-                                                )}
-                                            </span>
-                                          )}
-                                          {offer.multiBuy && (
-                                            <span className="font-semibold text-[#005AA9] dark:text-sky-300">
-                                              {offer.multiBuy.qty} for{' '}
-                                              {formatZar(offer.multiBuy.bundlePrice)}
-                                            </span>
-                                          )}
-                                        </div>
-                                      </div>
-
-                                      <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end shrink-0">
-                                        <button
-                                          type="button"
-                                          onClick={() => onOpenProduct(offer.id)}
-                                          className="min-h-[44px] rounded-xl bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-300 shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:shadow-none hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                                        >
-                                          View
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => onQuickAddProduct(offer)}
-                                          className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl px-3.5 text-xs font-semibold transition-colors ${
-                                            inOrderQty > 0
-                                              ? 'bg-emerald-700 text-white'
-                                              : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200'
-                                          }`}
-                                        >
-                                          {inOrderQty > 0 ? (
-                                            <>
-                                              <Check
-                                                className="h-3.5 w-3.5"
-                                                aria-hidden="true"
-                                              />
-                                              <span>({inOrderQty})</span>
-                                            </>
-                                          ) : (
-                                            <>
-                                              <Plus
-                                                className="h-3.5 w-3.5"
-                                                aria-hidden="true"
-                                              />
-                                              <span>Add</span>
-                                            </>
-                                          )}
-                                        </button>
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-
-                                {(hiddenCount > 0 || isExpanded) &&
-                                  allStoreOffers.length > 3 && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setExpandedStores((prev) => ({
-                                          ...prev,
-                                          [row.store]: !prev[row.store],
-                                        }))
-                                      }
-                                      className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-white dark:bg-zinc-900 px-2.5 text-[11px] font-semibold text-orange-700 dark:text-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950/40"
-                                    >
-                                      {isExpanded
-                                        ? 'Show fewer'
-                                        : `Show ${hiddenCount} more at ${row.label}`}
-                                      {(row.totalMatches ?? allStoreOffers.length) >
-                                      allStoreOffers.length && !isExpanded
-                                        ? ` (${row.totalMatches} total)`
-                                        : ''}
-                                    </button>
-                                  )}
-                              </div>
-                            </div>
-                          ) : (
-                            <p className="mt-2.5 text-xs text-zinc-500 dark:text-zinc-400">
-                              {storeLoadedCount === 0
-                                ? `${row.label} catalogue could not be loaded in this snapshot.`
-                                : `No matching item in the current ${row.label} catalogue snapshot`}
-                              {shopInfo.limitedSelection && storeLoadedCount > 0
-                                ? ' (limited range loaded).'
-                                : storeLoadedCount > 0
-                                  ? '.'
-                                  : ''}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              ) : (
-                <div className="rounded-xl bg-zinc-50 dark:bg-zinc-950/50 p-4 text-xs text-zinc-600 dark:text-zinc-400 space-y-1">
-                  <p className="font-semibold text-zinc-800 dark:text-zinc-200">
-                    {/^\s*\d{6,14}\s*$/.test(singleQuery)
-                      ? `Barcode "${singleQuery.trim()}" was not found in store catalogues.`
-                      : /\b(?:spar|boxer)\b/i.test(singleQuery)
-                        ? 'SPAR and Boxer catalogues are not loaded yet (coming soon).'
-                        : `No specials matched “${singleQuery.trim()}” right now.`}
-                  </p>
-                  <p>
-                    {/^\s*\d{6,14}\s*$/.test(singleQuery)
-                      ? 'Our current store snapshots do not include EAN barcode numbers yet — try typing the product name instead (e.g. Sunfoil 2L, milk, bread).'
-                      : 'Check the spelling or try a shorter name like “milk”, “bread”, “Sunfoil”, or “eggs”.'}
-                  </p>
-                </div>
-              )}
-            </div>
-          ) : null}
         </section>
       )}
 

@@ -915,5 +915,65 @@ export function shouldShowBackToTop(scrollY: number, visibleLimit: number): bool
   return (Number.isFinite(scrollY) && scrollY >= 900) || visibleLimit > 96;
 }
 
+export function stepCarouselIndex(
+  current: number,
+  delta: number,
+  total: number
+): number {
+  if (!Number.isFinite(total) || total <= 0) return 0;
+  const safeTotal = Math.floor(total);
+  const safeCurrent = Number.isFinite(current) ? Math.trunc(current) : 0;
+  const safeDelta = Number.isFinite(delta) ? Math.trunc(delta) : 0;
+  return (((safeCurrent + safeDelta) % safeTotal) + safeTotal) % safeTotal;
+}
 
+export function shouldAdvanceSpecialsCarousel(params: {
+  totalSlides: number;
+  userStopped: boolean;
+  pointerPaused: boolean;
+  tabVisible: boolean;
+  reducedMotion: boolean;
+}): boolean {
+  return (
+    params.totalSlides > 1 &&
+    !params.userStopped &&
+    !params.pointerPaused &&
+    params.tabVisible &&
+    !params.reducedMotion
+  );
+}
 
+/**
+ * Rotates each carousel card's initial offer list so consecutive cards highlight
+ * different South African supermarkets when multiple stores carry matching specials,
+ * while preserving the underlying cheapest offer ID for honest badges.
+ */
+export function buildStoreCarouselRotation<
+  T extends {offers: IndexedProduct[]},
+>(items: T[]): Array<T & {cheapestOfferId: string | null}> {
+  let prevStore: ShopKey | null = null;
+  return items.map((item) => {
+    const cheapestOfferId = item.offers[0]?.id ?? null;
+    if (item.offers.length <= 1) {
+      prevStore = item.offers[0]?.store ?? prevStore;
+      return {...item, cheapestOfferId};
+    }
+    const candidateIdx = item.offers.findIndex(
+      (offer) => offer.store !== prevStore
+    );
+    const rotateBy = candidateIdx >= 0 ? candidateIdx : 0;
+    const rotatedOffers =
+      rotateBy > 0
+        ? [
+            ...item.offers.slice(rotateBy),
+            ...item.offers.slice(0, rotateBy),
+          ]
+        : item.offers;
+    prevStore = rotatedOffers[0]?.store ?? prevStore;
+    return {
+      ...item,
+      offers: rotatedOffers,
+      cheapestOfferId,
+    };
+  });
+}

@@ -4,6 +4,7 @@ import {
   Globe,
   HelpCircle,
   ImageOff,
+  Info,
   Moon,
   ShieldCheck,
   Sun,
@@ -295,10 +296,10 @@ export function ProfileModal({
             </div>
           </section>
 
-          {/* Actions & Support */}
-          <section aria-label="Support and tools" className="space-y-2">
+          {/* Settings & Info */}
+          <section aria-label="Settings and info" className="space-y-2">
             <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              Support &amp; Tools
+              Settings &amp; Info
             </h3>
 
             <PWAInstallButton fullWidth onInstalled={onInstalled} />
@@ -376,6 +377,33 @@ export function ProfileModal({
                     </span>
                     <span className="block text-xs text-zinc-600 dark:text-zinc-400">
                       Quick guide to savings &amp; basket splitting
+                    </span>
+                  </span>
+                </span>
+                <ChevronRight
+                  className="h-4 w-4 shrink-0 text-zinc-400"
+                  aria-hidden="true"
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenLegal('about');
+                }}
+                className="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-zinc-200/60 dark:hover:bg-zinc-700/50 transition-colors"
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200">
+                    <Info className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                      About, data sources &amp; contact
+                    </span>
+                    <span className="block text-xs text-zinc-600 dark:text-zinc-400">
+                      Store catalogues, coverage &amp; team details
                     </span>
                   </span>
                 </span>

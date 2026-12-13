@@ -1,17 +1,10 @@
 import {
-  Bug,
   ChefHat,
-  ChevronRight,
   CircleUserRound,
-  FileText,
-  Info,
   ListChecks,
   ScanBarcode,
   ShoppingCart,
   Tag,
-  User,
-  Users,
-  Wrench,
 } from 'lucide-react';
 import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {ErrorBoundary} from './components/ErrorBoundary';
@@ -2255,7 +2248,6 @@ export default function App() {
             catalogueStatus={catalogueStatus}
             catalogueWarning={catalogueWarning}
             onRetryLoad={() => void loadCatalogueData(() => true)}
-            spendingHistory={appState.spendingHistory}
           />
         )}
 
@@ -2468,149 +2460,9 @@ export default function App() {
 
       </main>
 
-      {/* SETTINGS & INFO + CONNECT WITH US FOOTER */}
+      {/* CONNECT WITH US FOOTER */}
       <footer className="mt-8 border-t border-zinc-200/80 dark:border-[#272C37] bg-white dark:bg-[#161A22] pt-7 pb-28 lg:pb-10 transition-colors">
-        <div className="mx-auto max-w-3xl px-4 sm:px-6 space-y-7">
-          {/* Settings & Info */}
-          <section aria-labelledby="footer-settings-heading">
-            <h2
-              id="footer-settings-heading"
-              className="font-display text-lg font-bold tracking-tight text-zinc-900 dark:text-[#F3F4F7]"
-            >
-              Settings &amp; Info
-            </h2>
-
-            <div className="mt-2 divide-y divide-zinc-200/70 dark:divide-[#272C37] rounded-2xl border border-zinc-200/80 dark:border-[#272C37] px-3">
-              <button
-                type="button"
-                onClick={() => setProfileOpen(true)}
-                className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl px-2 -mx-2 py-3 text-left hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
-              >
-                <span className="flex min-w-0 items-center gap-3">
-                  <User
-                    className="h-5 w-5 shrink-0 text-zinc-400 dark:text-zinc-500"
-                    aria-hidden="true"
-                  />
-                  <span className="truncate text-[15px] font-medium text-zinc-900 dark:text-zinc-100">
-                    {user
-                      ? `${t(language, 'signed_in_as')} ${user.name || user.email}`
-                      : t(language, 'guest_mode')}
-                  </span>
-                </span>
-                <span className="shrink-0 rounded-full bg-zinc-100 dark:bg-zinc-800 px-3 py-1 text-xs font-semibold text-zinc-700 dark:text-zinc-200">
-                  {language === 'en'
-                    ? 'EN / AF / ZU'
-                    : `${language.toUpperCase()} · EN / AF / ZU`}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setWelcomeOpen(true)}
-                className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl px-2 -mx-2 py-3 text-left hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
-              >
-                <span className="flex min-w-0 items-center gap-3">
-                  <Wrench
-                    className="h-5 w-5 shrink-0 text-zinc-400 dark:text-zinc-500"
-                    aria-hidden="true"
-                  />
-                  <span className="truncate text-[15px] font-medium text-zinc-900 dark:text-zinc-100">
-                    How it works
-                  </span>
-                </span>
-                <ChevronRight
-                  className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500"
-                  aria-hidden="true"
-                />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleOpenFamilySync}
-                className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl px-2 -mx-2 py-3 text-left hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
-              >
-                <span className="flex min-w-0 items-center gap-3">
-                  <Users
-                    className="h-5 w-5 shrink-0 text-zinc-400 dark:text-zinc-500"
-                    aria-hidden="true"
-                  />
-                  <span className="truncate text-[15px] font-medium text-zinc-900 dark:text-zinc-100">
-                    {t(language, 'family_share_btn')}
-                  </span>
-                </span>
-                <ChevronRight
-                  className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500"
-                  aria-hidden="true"
-                />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleOpenLegal('about')}
-                className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl px-2 -mx-2 py-3 text-left hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
-              >
-                <span className="flex min-w-0 items-center gap-3">
-                  <Info
-                    className="h-5 w-5 shrink-0 text-zinc-400 dark:text-zinc-500"
-                    aria-hidden="true"
-                  />
-                  <span className="truncate text-[15px] font-medium text-zinc-900 dark:text-zinc-100">
-                    About, data sources &amp; contact
-                  </span>
-                </span>
-                <ChevronRight
-                  className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500"
-                  aria-hidden="true"
-                />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleOpenLegal('privacy')}
-                className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl px-2 -mx-2 py-3 text-left hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
-              >
-                <span className="flex min-w-0 items-center gap-3">
-                  <FileText
-                    className="h-5 w-5 shrink-0 text-zinc-400 dark:text-zinc-500"
-                    aria-hidden="true"
-                  />
-                  <span className="truncate text-[15px] font-medium text-zinc-900 dark:text-zinc-100">
-                    Terms, Privacy (POPIA) &amp; Disclaimers
-                  </span>
-                </span>
-                <ChevronRight
-                  className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500"
-                  aria-hidden="true"
-                />
-              </button>
-            </div>
-
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setFeedbackPrefill(null);
-                  setFeedbackExpanded(true);
-                }}
-                className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl bg-orange-50/90 dark:bg-orange-950/35 px-3.5 py-3 text-left hover:bg-orange-100/80 dark:hover:bg-orange-950/55 transition-colors"
-              >
-                <span className="flex min-w-0 items-center gap-3">
-                  <Bug
-                    className="h-5 w-5 shrink-0 text-orange-600 dark:text-orange-300"
-                    aria-hidden="true"
-                  />
-                  <span className="truncate text-[15px] font-medium text-zinc-900 dark:text-zinc-100">
-                    {t(language, 'report_btn')}
-                  </span>
-                </span>
-                <ChevronRight
-                  className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500"
-                  aria-hidden="true"
-                />
-              </button>
-            </div>
-          </section>
-
+        <div className="mx-auto max-w-3xl px-4 sm:px-6 space-y-5">
           {/* Connect with Us */}
           <section aria-labelledby="footer-connect-heading">
             <h2
@@ -2730,6 +2582,7 @@ export default function App() {
             <button
               key={item.key}
               type="button"
+              aria-current={active ? 'page' : undefined}
               onClick={() => handleNavigate(item.key)}
               aria-label={item.label}
               className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5] ${

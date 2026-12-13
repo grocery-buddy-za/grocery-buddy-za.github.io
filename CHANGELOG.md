@@ -1,5 +1,31 @@
 # Changelog — Grocery Buddy ZA
 
+## Round 7 — 2026-12-12
+
+### What Changed & Why
+
+1. **Unified Home Card with Integrated Item Search & Barcode Scan (`src/components/BuddyView.tsx`)**
+   - **What:** Moved the single-item search bar (`"Search item (e.g. 2l milk)"`), quick-pick chips, barcode scanner button, and inline 7-store comparison output directly inside the primary welcome hero card beneath `"How it works"`, eliminating the duplicate second `"Quick 1-item price check"` card on initial landing (`step === 'welcome'`).
+   - **Why:** Removes redundant visual cards on mobile (`390px`), fixes search placeholder clipping beside the barcode button, and puts both quick-list comparison and instant 1-item barcode/text search inside the first screen.
+   - **Files:** `src/components/BuddyView.tsx`.
+
+2. **Simplified Footer (`Connect with Us` Only) & Consolidated Profile Settings (`src/App.tsx`, `src/components/ProfileModal.tsx`)**
+   - **What:** Removed the duplicate `"Settings & Info"` section from `<footer>` in `src/App.tsx` so scrolling down displays `"Connect with Us"` and the quiet footer notice only. Consolidated `"About, data sources & contact"` inside `src/components/ProfileModal.tsx` under the renamed `"Settings & Info"` heading, and added `aria-current="page"` to `Compare` and `Pantry` tabs on the mobile nav bar.
+   - **Why:** Keeps footer clean and focused on social/contact channels while placing every account/app preference and info dialog in `Profile`.
+   - **Files:** `src/App.tsx`, `src/components/ProfileModal.tsx`.
+
+3. **Auto-Rolling Crossover Seasonal Store Carousel (`src/components/SpecialsView.tsx`, `src/lib/saShopper.ts`, `src/lib/saShopper.test.ts`)**
+   - **What:** Extracted `stepCarouselIndex`, `shouldAdvanceSpecialsCarousel`, and `buildStoreCarouselRotation` in `src/lib/saShopper.ts` with full unit coverage in `src/lib/saShopper.test.ts`. Updated the seasonal specials strip in `src/components/SpecialsView.tsx` to rotate highlighted supermarkets across adjacent cards while cycling up to 4 alternating store offers per card, auto-rolling horizontally with seamless crossover back to slide 1, pausing on hover/focus/reduced-motion/hidden-tab or explicit `Stop`/`Resume` + `Prev`/`Next` controls, rotating the active section title, and jumping straight to filtered `#specials-product-grid` (`All specials`) when tapping any featured item (keeping `"View deal"` for the detail sheet).
+   - **Why:** Lets shoppers passively browse alternating store specials across Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem, and Clicks, pause on an interesting item, and jump immediately into all matching specials.
+   - **Files:** `src/components/SpecialsView.tsx`, `src/lib/saShopper.ts`, `src/lib/saShopper.test.ts`.
+
+### Risks & Notes
+
+- **Core Behavior Changes & How to Undo:**
+  1. **Welcome screen merges Quick Search + Barcode inside the hero card instead of rendering a separate card:** *Undo:* Restore the standalone `showQuickCheck` `<section>` unconditionally in `src/components/BuddyView.tsx` when `step === 'welcome'`.
+  2. **Footer shows only `"Connect with Us"` while Info/Settings live exclusively in Profile:** *Undo:* Re-add the `"Settings & Info"` `<section>` block inside `<footer>` in `src/App.tsx`.
+  3. **Seasonal deals section auto-rolls horizontally and taps jump straight into `"All specials"` filtered by that query:** *Undo:* Remove `seasonalCarouselIndex` interval/scroll-sync in `src/components/SpecialsView.tsx` and change the main card `onClick` back to `onOpenProduct(activeOffer.id)`.
+
 ## Round 6 — 2026-12-12
 
 ### What Changed & Why
