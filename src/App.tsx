@@ -6,6 +6,7 @@ import {
   FileText,
   Info,
   ListChecks,
+  ScanBarcode,
   ShoppingCart,
   Tag,
   User,
@@ -2245,6 +2246,7 @@ export default function App() {
             catalogueStatus={catalogueStatus}
             catalogueWarning={catalogueWarning}
             onRetryLoad={() => void loadCatalogueData(() => true)}
+            spendingHistory={appState.spendingHistory}
           />
         )}
 
@@ -2437,18 +2439,18 @@ export default function App() {
       </main>
 
       {/* SETTINGS & INFO + CONNECT WITH US FOOTER */}
-      <footer className="mt-8 bg-white dark:bg-zinc-900/90 pt-7 pb-28 lg:pb-10 shadow-[0_-1px_12px_rgba(15,23,42,0.03)] dark:shadow-none">
+      <footer className="mt-8 border-t border-zinc-200/80 dark:border-[#272C37] bg-white dark:bg-[#161A22] pt-7 pb-28 lg:pb-10 transition-colors">
         <div className="mx-auto max-w-3xl px-4 sm:px-6 space-y-7">
           {/* Settings & Info */}
           <section aria-labelledby="footer-settings-heading">
             <h2
               id="footer-settings-heading"
-              className="font-display text-lg font-bold tracking-tight text-zinc-900 dark:text-white"
+              className="font-display text-lg font-bold tracking-tight text-zinc-900 dark:text-[#F3F4F7]"
             >
               Settings &amp; Info
             </h2>
 
-            <div className="mt-2 divide-y divide-zinc-100 dark:divide-zinc-800/80">
+            <div className="mt-2 divide-y divide-zinc-200/70 dark:divide-[#272C37] rounded-2xl border border-zinc-200/80 dark:border-[#272C37] px-3">
               <button
                 type="button"
                 onClick={() => setProfileOpen(true)}
@@ -2682,14 +2684,53 @@ export default function App() {
         </div>
       </footer>
 
-      {/* MOBILE BOTTOM NAV (BIGGER THUMB TARGETS) */}
+      {/* MOBILE BOTTOM NAV (5-TAB WITH CENTRE CRIMSON SCAN BUTTON) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-30 flex lg:hidden items-center justify-around gap-0.5 px-1.5 shadow-[0_-2px_10px_rgba(15,23,42,0.06)] dark:shadow-none bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md pb-safe"
+        data-testid="mobile-nav-bar"
+        className="fixed bottom-0 inset-x-0 z-30 flex lg:hidden items-end justify-around gap-1 border-t border-zinc-200/85 dark:border-[#272C37] bg-white/95 dark:bg-[#0D1017]/95 px-2 pt-1.5 backdrop-blur-md pb-safe"
       >
         {[
           {key: 'buddy' as const, label: t(language, 'nav_buddy_short'), icon: ListChecks},
           {key: 'pantry' as const, label: t(language, 'nav_pantry_short'), icon: ChefHat},
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = view === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => handleNavigate(item.key)}
+              aria-label={item.label}
+              className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5] ${
+                active
+                  ? 'text-[#9E0B38] dark:text-[#FF9DB5]'
+                  : 'text-zinc-600 dark:text-[#A9AFBB] hover:bg-zinc-100/70 dark:hover:bg-[#161A22]'
+              }`}
+            >
+              <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className="max-w-full truncate">{item.label}</span>
+            </button>
+          );
+        })}
+
+        {/* Centre round crimson Scan button */}
+        <div className="flex flex-1 flex-col items-center justify-center pb-0.5">
+          <button
+            type="button"
+            data-testid="mobile-nav-center-scan"
+            onClick={() => setPriceCheckScannerOpen(true)}
+            aria-label="Scan barcode"
+            className="-mt-4 flex h-13 w-13 items-center justify-center rounded-full bg-[#9E0B38] text-white shadow-md hover:bg-[#87092F] active:scale-[0.97] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5]"
+          >
+            <ScanBarcode className="h-6 w-6 shrink-0" aria-hidden="true" />
+          </button>
+          <span className="mt-0.5 text-[10px] font-semibold text-[#9E0B38] dark:text-[#FF9DB5]">
+            Scan
+          </span>
+        </div>
+
+        {[
           {key: 'specials' as const, label: t(language, 'nav_specials_short'), icon: Tag},
           {key: 'order' as const, label: t(language, 'nav_order_short'), icon: ShoppingCart},
         ].map((item) => {
@@ -2704,10 +2745,10 @@ export default function App() {
               aria-label={
                 badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label
               }
-              className={`my-1 flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] sm:text-xs font-semibold transition-colors ${
+              className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9DB5] ${
                 active
-                  ? 'bg-orange-50/90 dark:bg-orange-950/45 text-orange-700 dark:text-orange-300'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50'
+                  ? 'text-[#9E0B38] dark:text-[#FF9DB5]'
+                  : 'text-zinc-600 dark:text-[#A9AFBB] hover:bg-zinc-100/70 dark:hover:bg-[#161A22]'
               }`}
             >
               <span className="relative inline-flex items-center justify-center">
@@ -2715,7 +2756,7 @@ export default function App() {
                 {badgeCount > 0 && (
                   <span
                     aria-hidden="true"
-                    className="absolute -top-1.5 -right-2.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-orange-700 dark:bg-orange-500 px-1 font-mono text-[10px] font-bold leading-none text-white dark:text-zinc-950 tabular-nums shadow-xs"
+                    className="absolute -top-1.5 -right-2.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#9E0B38] px-1 font-mono text-[10px] font-bold leading-none text-white tabular-nums shadow-xs"
                   >
                     {badgeCount > 99 ? '99+' : badgeCount}
                   </span>
