@@ -664,7 +664,7 @@ export function buildPriceDropClipHtml(
     .until-chip { display:inline-flex; align-items:center; justify-content:center; padding:13px 34px; border-radius:999px; background:var(--yellow); color:var(--ink); font-family:"JetBrains Mono", monospace; font-size:27px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; box-shadow:0 8px 0 var(--shadow-red), 0 16px 28px rgba(35,0,4,.45); animation:chipPop .42s cubic-bezier(.22,1.28,.36,1) .02s 1 both; }
     .headline { margin:14px 0 0; font-family:"Outfit", sans-serif; font-weight:800; font-size:160px; line-height:.94; letter-spacing:-.025em; text-align:center; text-transform:uppercase; color:var(--white); text-shadow:0 12px 0 var(--shadow-red), 0 24px 36px rgba(36,0,4,.58); animation:titlePop .54s cubic-bezier(.2,1.25,.36,1) .18s 1 both; white-space:nowrap; }
     .product-zone { position:absolute; left:72px; top:374px; width:440px; height:490px; display:flex; align-items:center; justify-content:center; z-index:5; animation:productPop .5s cubic-bezier(.22,1.28,.36,1) .5s 1 both; }
-    .product-img { max-width:100%; max-height:100%; object-fit:contain; filter:drop-shadow(0 26px 32px rgba(38,0,5,.58)); display:block; }
+    .product-img { max-width:100%; max-height:100%; object-fit:contain; border-radius:28px; overflow:hidden; filter:drop-shadow(0 26px 32px rgba(38,0,5,.58)); display:block; }
     .cheapest-stamp { position:absolute; left:50%; top:72%; padding:14px 34px; border-radius:14px; background:#e11d2e; border:6px solid #fff; color:#fff; font-weight:900; font-size:52px; letter-spacing:.06em; text-transform:uppercase; box-shadow:0 14px 30px rgba(0,0,0,.45); animation:stampSlam .32s cubic-bezier(.18,1.38,.36,1) calc(var(--win-delay) + .05s) 1 both; }
     .tag-rig { position:absolute; right:78px; top:292px; width:430px; display:flex; flex-direction:column; align-items:center; transform-origin:50% 0%; z-index:5; animation:tagSwingIn 1.1s cubic-bezier(.25,.46,.45,.94) .7s 1 both; }
     .tag-string { width:6px; height:112px; background:#141418; border-radius:3px; }
@@ -953,6 +953,46 @@ const crispCoverImageCache = new WeakMap<
   HTMLImageElement,
   Map<string, HTMLCanvasElement>
 >();
+
+const roundedProductImageCache = new WeakMap<
+  HTMLImageElement,
+  Map<string, HTMLCanvasElement>
+>();
+
+function getRoundedProductCanvas(
+  productImage: HTMLImageElement,
+  targetW: number,
+  targetH: number,
+  radius: number
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const cw = Math.max(1, Math.round(targetW));
+  const ch = Math.max(1, Math.round(targetH));
+  const key = `${cw}x${ch}r${Math.round(radius)}`;
+  let byKey = roundedProductImageCache.get(productImage);
+  if (byKey?.has(key)) {
+    return byKey.get(key) || null;
+  }
+
+  const out = document.createElement('canvas');
+  out.width = cw;
+  out.height = ch;
+  const oCtx = out.getContext('2d');
+  if (!oCtx) return null;
+
+  drawRoundedRect(oCtx, 0, 0, cw, ch, radius);
+  oCtx.clip();
+  oCtx.imageSmoothingEnabled = true;
+  oCtx.imageSmoothingQuality = 'high';
+  oCtx.drawImage(productImage, 0, 0, cw, ch);
+
+  if (!byKey) {
+    byKey = new Map();
+    roundedProductImageCache.set(productImage, byKey);
+  }
+  byKey.set(key, out);
+  return out;
+}
 
 /**
  * Scales a product image using object-fit: cover with progressive high-quality smoothing
@@ -2164,12 +2204,23 @@ export function renderPriceDropFrame(
       );
       const dw = productImage.naturalWidth * ratio;
       const dh = productImage.naturalHeight * ratio;
+      const radius = Math.max(24, Math.round(Math.min(dw, dh) * 0.08));
+      const roundedCanvas = getRoundedProductCanvas(productImage, dw, dh, radius);
+
       ctx.shadowColor = 'rgba(38, 0, 5, 0.58)';
       ctx.shadowBlur = 32;
       ctx.shadowOffsetY = 20;
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(productImage, -dw / 2, -dh / 2, dw, dh);
+      if (roundedCanvas) {
+        ctx.drawImage(roundedCanvas, -dw / 2, -dh / 2, dw, dh);
+      } else {
+        ctx.save();
+        drawRoundedRect(ctx, -dw / 2, -dh / 2, dw, dh, radius);
+        ctx.clip();
+        ctx.drawImage(productImage, -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+      }
     } else {
       ctx.shadowColor = 'rgba(38, 0, 5, 0.58)';
       ctx.shadowBlur = 28;

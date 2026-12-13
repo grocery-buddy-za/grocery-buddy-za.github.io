@@ -196,5 +196,6 @@ test('makeVideoDownloadFilename and buildPriceDropClipHtml emit valid price-drop
   assert.ok(html.includes('const PRODUCT ='));
   assert.ok(html.includes('Championship Braai Boerewors'));
   assert.ok(html.includes('PRICE DROP'));
+  assert.ok(html.includes('border-radius:28px'));
   assert.ok(html.includes('Replay'));
 });
