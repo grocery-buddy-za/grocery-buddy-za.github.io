@@ -41,13 +41,13 @@ export function AppHeader({
   ];
 
   return (
-    <header className="gb-header sticky top-0 z-30 border-b border-[var(--gb-border)] backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 sm:gap-5 px-3 sm:px-6">
+    <header className="gb-header sticky top-0 z-30 w-full max-w-full overflow-x-clip border-b border-[var(--gb-border)] backdrop-blur-md">
+      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-2 sm:gap-5 px-3 sm:px-6 min-w-0">
         <button
           type="button"
           onClick={onGoHome}
           aria-label="Grocery Buddy ZA home"
-          className="flex items-center gap-2.5 rounded-[12px] px-2 py-1.5 -ml-2 min-h-[44px] font-display text-[17px] sm:text-[20px] font-bold tracking-tight text-[var(--gb-text)] hover:bg-[var(--gb-surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gb-brand)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="flex min-w-0 items-center gap-2 rounded-[12px] px-2 py-1.5 -ml-2 min-h-[44px] font-display text-[17px] sm:text-[20px] font-bold tracking-tight text-[var(--gb-text)] hover:bg-[var(--gb-surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gb-brand)] transition-colors cursor-pointer whitespace-nowrap"
         >
           <img
             src="/favicon.svg"

@@ -251,11 +251,11 @@ export function HomeTapsBelowScan({
   );
 
   return (
-    <div className="space-y-4">
+    <div className="w-full max-w-full min-w-0 space-y-4">
       {topDeals.length > 0 && (
         <section
           aria-labelledby="best-deals-heading"
-          className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-4 sm:p-5 space-y-3"
+          className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-4 sm:p-5 space-y-3"
         >
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -279,7 +279,7 @@ export function HomeTapsBelowScan({
             </button>
           </div>
 
-          <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-none">
+          <div className="flex w-full max-w-full min-w-0 gap-3 overflow-x-auto pb-1 scrollbar-none">
             {topDeals.map(({product, effectivePrice, savingAmount}) => {
               const inOrderQty = order[product.id] || 0;
               const shopLabel = getShopInfo(product.store).label;

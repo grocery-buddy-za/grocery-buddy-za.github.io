@@ -413,7 +413,7 @@ export function HomeScreen({
       </section>
 
       {/* Best deals this week + Monthly savings goal */}
-      <div className="mx-auto max-w-2xl">
+      <div className="mx-auto w-full max-w-2xl min-w-0">
         <HomeTapsBelowScan
           language={language}
           catalogue={catalogue}

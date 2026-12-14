@@ -21,7 +21,7 @@ export function AppBottomNav({
     <nav
       aria-label="Mobile navigation"
       data-testid="mobile-nav-bar"
-      className="fixed bottom-0 inset-x-0 z-30 flex lg:hidden items-end justify-around gap-1 border-t border-[var(--gb-border)] bg-[var(--gb-surface)]/95 px-2 pt-1.5 backdrop-blur-md pb-safe"
+      className="fixed bottom-0 left-0 right-0 z-30 flex w-full max-w-full lg:hidden items-end justify-around gap-1 border-t border-[var(--gb-border)] bg-[var(--gb-surface)]/95 px-2 pt-1.5 backdrop-blur-md pb-safe"
     >
       {[
         {key: 'buddy' as const, label: t(language, 'nav_buddy_short'), icon: ListChecks},
@@ -49,7 +49,7 @@ export function AppBottomNav({
       })}
 
       {/* Centre round crimson Scan button */}
-      <div className="flex flex-1 flex-col items-center justify-center pb-0.5">
+      <div className="flex min-w-0 flex-1 flex-col items-center justify-center pb-0.5">
         <button
           type="button"
           data-testid="mobile-nav-center-scan"
