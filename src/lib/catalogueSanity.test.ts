@@ -38,7 +38,8 @@ test('catalogue sanity: every shop exists, has items, positive prices, and is no
       `Shop ${shop.label} (${shop.key}) has no items (found ${items.length})`
     );
 
-    const validUntil = typeof shopData.validUntil === 'string' ? shopData.validUntil.trim() : '';
+    const validUntil: string =
+      typeof shopData.validUntil === 'string' ? shopData.validUntil.trim() : '';
     assert.match(
       validUntil,
       /^\d{4}-\d{2}-\d{2}$/,
