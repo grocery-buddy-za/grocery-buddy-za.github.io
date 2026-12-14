@@ -9,5 +9,3 @@ coverage/
 !.env.example
 /data/
 /.data/
-.playwright-cli/
-

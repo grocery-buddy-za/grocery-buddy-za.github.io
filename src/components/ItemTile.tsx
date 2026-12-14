@@ -33,7 +33,7 @@ const SIZE_MAP = {
   md: 'h-14 w-14 rounded-2xl p-2',
   lg: 'h-16 w-16 rounded-2xl p-2',
   xl: 'h-20 w-20 rounded-2xl p-2.5',
-  card: 'w-full h-36 sm:h-40 lg:h-44 rounded-xl p-2',
+  card: 'w-full aspect-square rounded-xl p-2',
 } as const;
 
 const IMAGE_DIMENSIONS: Record<
@@ -154,10 +154,10 @@ export function ItemTile({
           '--tile-ring': tile.palette.ring,
         } as React.CSSProperties
       }
-      className={`relative overflow-hidden shrink-0 inline-flex items-center justify-center ${
-        isStoreProduct
+      className={`relative overflow-hidden shrink-0 inline-flex items-center justify-center aspect-square ${
+        isStoreProduct && imgLoaded
           ? 'bg-white dark:bg-zinc-100 ring-1 ring-black/5 dark:ring-white/10'
-          : 'bg-[var(--tile-bg)] dark:bg-[var(--tile-dark-bg)]'
+          : 'bg-zinc-100 dark:bg-zinc-800'
       } transition-transform duration-150 motion-reduce:transition-none ${SIZE_MAP[size]} ${className}`}
     >
       {!isStoreProduct && (inView || priority) && (
@@ -192,7 +192,8 @@ export function ItemTile({
           alt={name}
           width={dims.width}
           height={dims.height}
-          loading="lazy"
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : 'auto'}
           decoding="async"
           referrerPolicy="no-referrer"
           onLoad={(e) => {

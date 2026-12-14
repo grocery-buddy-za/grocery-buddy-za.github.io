@@ -45,7 +45,9 @@ import type {
   WatchedItem,
 } from '../types/grocery';
 
-export const SPECIALS_PAGE_SIZE = 48;
+import {preloadNextProductImages} from '../lib/onlineImageIndex';
+
+export const SPECIALS_PAGE_SIZE = 30;
 const SPECIALS_STATE_KEY = 'gb_za_specials_state_v1';
 const SPECIALS_SCROLL_KEY = 'gb_za_specials_scroll_y';
 
@@ -704,6 +706,14 @@ export function useSpecialsData({
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [visibleLimit, filteredProducts.length]);
+
+  // Preload images for the next 20 items when scrolling (explicit URLs first, repo index only if missing)
+  useEffect(() => {
+    if (dataSaverImages || visibleLimit >= filteredProducts.length) return;
+    preloadNextProductImages(
+      filteredProducts.slice(visibleLimit, visibleLimit + 20)
+    );
+  }, [dataSaverImages, filteredProducts, visibleLimit]);
 
 
   const jumpToSearchResults = (rawQuery = searchQuery) => {

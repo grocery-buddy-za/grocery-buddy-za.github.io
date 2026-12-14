@@ -330,7 +330,17 @@ export default defineConfig(() => {
       allowedHosts: true,
       hmr: false,
       ws: false,
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      watch:
+        process.env.DISABLE_HMR === 'true'
+          ? null
+          : {
+              ignored: [
+                '**/public/img/**',
+                '**/public/assets/**',
+                '**/.playwright-cli/**',
+                '**/dist/**',
+              ],
+            },
     },
   };
 });

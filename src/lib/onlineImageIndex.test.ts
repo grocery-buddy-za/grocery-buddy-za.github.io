@@ -73,7 +73,7 @@ describe('onlineImageIndex', () => {
   it('toUrl converts 24-char lowercase hex ids to Sixty60 URLs and passes full URLs through', () => {
     assert.equal(
       toUrl('6a5a91581c9cd2b4cf58f2f2'),
-      'https://catalog.sixty60.co.za/v2/files/6a5a91581c9cd2b4cf58f2f2?width=300&height=300'
+      'https://catalog.sixty60.co.za/v2/files/6a5a91581c9cd2b4cf58f2f2?width=200&height=200'
     );
     assert.equal(
       toUrl('https://cdn.example.com/item.webp'),
@@ -90,7 +90,7 @@ describe('onlineImageIndex', () => {
     assert.equal(normalizeShopIndexKey('woolies'), 'woolworths');
   });
 
-  it('lazily fetches a shop index once, caches it, and follows byId > byBarcode > byName > product.image > null', async () => {
+  it('lazily fetches a shop index once, caches it, and follows explicit product.image > byId > byBarcode > byName > null', async () => {
     const pId = {id: 'shoprite-id-1', store: 'shoprite', name: 'Ignored'};
     const pBarcode = {
       id: 'shoprite-2',
@@ -104,9 +104,9 @@ describe('onlineImageIndex', () => {
       name: 'Clover Full Cream Milk 2L',
     };
     const pExplicit = {
-      id: 'shoprite-4',
+      id: 'shoprite-id-1',
       store: 'shoprite',
-      name: 'Unmatched Item',
+      name: 'Clover Full Cream Milk 2L',
       image: 'https://cdn.example.com/direct.jpg',
     };
     const pMissing = {
@@ -128,7 +128,7 @@ describe('onlineImageIndex', () => {
     assert.equal(getImage(pId), '6a5a91581c9cd2b4cf58f2f2');
     assert.equal(
       resolveOnlineProductImageSrc(pId),
-      'https://catalog.sixty60.co.za/v2/files/6a5a91581c9cd2b4cf58f2f2?width=300&height=300'
+      'https://catalog.sixty60.co.za/v2/files/6a5a91581c9cd2b4cf58f2f2?width=200&height=200'
     );
     assert.equal(
       getImage(pBarcode),
@@ -138,6 +138,10 @@ describe('onlineImageIndex', () => {
     assert.equal(getImage(pExplicit), 'https://cdn.example.com/direct.jpg');
     assert.equal(getImage(pMissing), null);
     assert.equal(resolveOnlineProductImageSrc(pMissing), PLACEHOLDER_PNG_URL);
+
+    // If explicit URL fails, fall back to the repo index
+    markOnlineImageFailed('https://cdn.example.com/direct.jpg');
+    assert.equal(getImage(pExplicit), '6a5a91581c9cd2b4cf58f2f2');
 
     // Triggering another load or observation does not refetch or log a second time
     observeShownShopProduct({id: 'shoprite-6', store: 'shoprite', name: 'Café Crème 250g'});

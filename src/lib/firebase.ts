@@ -51,7 +51,10 @@ export const db =
   typeof window !== 'undefined'
     ? initializeFirestore(
         app,
-        {experimentalAutoDetectLongPolling: true},
+        {
+          experimentalForceLongPolling: true,
+          ignoreUndefinedProperties: true,
+        },
         firebaseConfig.firestoreDatabaseId
       )
     : getFirestore(app, firebaseConfig.firestoreDatabaseId);

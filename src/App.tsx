@@ -30,6 +30,7 @@ import type {PersistedAppState} from './lib/offlineDb';
 import {setDataSaverImages, useDataSaverImages} from './lib/productImages';
 import {isKnownAppPath} from './lib/security';
 import type {TillSlipSelection} from './lib/tillSlipPicker';
+import {preloadAllShopImageIndexes} from './lib/onlineImageIndex';
 import {markWelcomeSeen} from './lib/welcomeState';
 import type {AppView, IndexedProduct, LanguageCode} from './types/grocery';
 
@@ -48,6 +49,11 @@ export default function App() {
   const [notFoundRoute, setNotFoundRoute] = useState(
     () => typeof window !== 'undefined' && !isKnownAppPath(window.location.pathname)
   );
+
+  // Begin fetching all shop image index JSON files in the background at app start
+  useEffect(() => {
+    preloadAllShopImageIndexes();
+  }, []);
 
   const [view, setView] = useState<AppView>(() => {
     let savedView: AppView | null = null;
