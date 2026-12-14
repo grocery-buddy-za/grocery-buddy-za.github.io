@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {SHOPS} from '../data/categories';
+import {GB_MAP_COLORS} from '../design-system/tokens';
 import {getApiJson} from '../lib/api';
 import {t} from '../lib/i18n';
 import type {LanguageCode, ShopKey, ShopMode} from '../types/grocery';
@@ -196,8 +197,8 @@ function StoreMarkerWithWindow({
       >
         <Pin
           background={branch.color}
-          borderColor="#ffffff"
-          glyphColor="#ffffff"
+          borderColor={GB_MAP_COLORS.pinBorder}
+          glyphColor={GB_MAP_COLORS.pinGlyph}
         />
       </AdvancedMarker>
       {selected && marker && (
@@ -205,12 +206,12 @@ function StoreMarkerWithWindow({
           <div className="max-w-[220px] p-0.5 text-zinc-900">
             <p className="text-xs font-bold">{branch.name}</p>
             {branch.address && (
-              <p className="mt-0.5 text-[11px] text-zinc-600">
+              <p className="mt-0.5 text-xs text-zinc-600">
                 {branch.address}
               </p>
             )}
             {branch.distanceKm !== null && (
-              <p className="mt-1 text-[11px] font-semibold text-emerald-700">
+              <p className="mt-1 text-xs font-semibold text-emerald-700">
                 {branch.distanceKm.toFixed(1)} km away
               </p>
             )}
@@ -218,7 +219,7 @@ function StoreMarkerWithWindow({
               href={branch.googleMapsUri}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-orange-700 hover:underline"
+              className="mt-1.5 inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-orange-700 hover:underline"
             >
               <span>Directions</span>
               <ExternalLink className="h-3 w-3" />
@@ -478,9 +479,9 @@ function MapsStoreFinderInner({
         {userCoords && (
           <AdvancedMarker position={userCoords} title="Your location" zIndex={1200}>
             <Pin
-              background="#C2410C"
-              borderColor="#ffffff"
-              glyphColor="#ffffff"
+              background={GB_MAP_COLORS.pinOrange}
+              borderColor={GB_MAP_COLORS.pinBorder}
+              glyphColor={GB_MAP_COLORS.pinGlyph}
             />
           </AdvancedMarker>
         )}
@@ -891,7 +892,7 @@ export function NearbyStoresCard({
           return {
             store: b.store,
             storeLabel: shop?.label || b.store,
-            color: shop?.color || '#C2410C',
+            color: shop?.color || GB_MAP_COLORS.pinOrange,
             placeId: `osm-${b.store}-${b.lat}-${b.lng}`,
             name: b.name,
             address: b.address,
@@ -987,7 +988,7 @@ export function NearbyStoresCard({
         <button
           type="button"
           onClick={handleRestoreLocation}
-          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700"
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700"
         >
           <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Find nearest shops</span>
@@ -1029,14 +1030,14 @@ export function NearbyStoresCard({
           <button
             type="button"
             onClick={() => setShowAllChains((v) => !v)}
-            className="min-h-[34px] rounded-lg bg-zinc-100 dark:bg-zinc-800/80 px-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
+            className="min-h-[44px] rounded-lg bg-zinc-100 dark:bg-zinc-800/80 px-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
           >
             {showAllChains ? 'Match selected shop' : 'Show all 7 chains'}
           </button>
           <button
             type="button"
             onClick={handleSkipLocation}
-            className="min-h-[34px] rounded-lg px-2.5 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-200"
+            className="min-h-[44px] rounded-lg px-2.5 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-200"
           >
             Skip location
           </button>
@@ -1113,7 +1114,7 @@ export function NearbyStoresCard({
             )}
             <div className="min-w-0 flex-1">
               <p className="font-bold">{locationIssue.title}</p>
-              <p className="mt-0.5 text-[11px] text-amber-900/90 dark:text-amber-200/90">
+              <p className="mt-0.5 text-xs text-amber-900/90 dark:text-amber-200/90">
                 {locationIssue.detail}
               </p>
             </div>
@@ -1123,7 +1124,7 @@ export function NearbyStoresCard({
               <button
                 type="button"
                 onClick={handleUseLocation}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-amber-900 dark:bg-amber-200 px-3 text-[11px] font-semibold text-white dark:text-amber-950 hover:opacity-90"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-amber-900 dark:bg-amber-200 px-3 text-xs font-semibold text-white dark:text-amber-950 hover:opacity-90"
               >
                 <RefreshCw className="h-3 w-3" aria-hidden="true" />
                 <span>Retry location</span>
@@ -1137,7 +1138,7 @@ export function NearbyStoresCard({
                   setErrorMsg(null);
                   setSearchNonce((n) => n + 1);
                 }}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-amber-900 dark:bg-amber-200 px-3 text-[11px] font-semibold text-white dark:text-amber-950 hover:opacity-90"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-amber-900 dark:bg-amber-200 px-3 text-xs font-semibold text-white dark:text-amber-950 hover:opacity-90"
               >
                 <RefreshCw className="h-3 w-3" aria-hidden="true" />
                 <span>Retry search</span>
@@ -1146,14 +1147,14 @@ export function NearbyStoresCard({
             <button
               type="button"
               onClick={() => areaInputRef.current?.focus()}
-              className="inline-flex min-h-[36px] items-center rounded-lg bg-white dark:bg-zinc-900 px-3 text-[11px] font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="inline-flex min-h-[44px] items-center rounded-lg bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
               Enter suburb / postcode
             </button>
             <button
               type="button"
               onClick={handleSkipLocation}
-              className="inline-flex min-h-[36px] items-center rounded-lg px-2.5 text-[11px] font-semibold text-amber-900 dark:text-amber-300 hover:underline"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2.5 text-xs font-semibold text-amber-900 dark:text-amber-300 hover:underline"
             >
               Skip location
             </button>
@@ -1164,7 +1165,7 @@ export function NearbyStoresCard({
       {/* Quick SA Area Suggestions */}
       {!userCoords && !activeArea && (
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+          <span className="text-xs text-zinc-500 dark:text-zinc-400">
             Quick areas:
           </span>
           {AREA_SUGGESTIONS.map((area) => (
@@ -1172,7 +1173,7 @@ export function NearbyStoresCard({
               key={area}
               type="button"
               onClick={() => handleAreaSearch(area)}
-              className="rounded-lg bg-zinc-100 dark:bg-zinc-800/70 px-2.5 py-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
+              className="min-h-[44px] rounded-lg bg-zinc-100 dark:bg-zinc-800/70 px-3 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
             >
               {area}
             </button>
@@ -1187,7 +1188,7 @@ export function NearbyStoresCard({
         osmBranches.length === 0 &&
         branches.length === 0 && (
           <div className="mt-3 space-y-2">
-            <p className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+            <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
               Last saved branches ({cachedFallback.areaLabel}):
             </p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1199,7 +1200,7 @@ export function NearbyStoresCard({
                   <div className="flex items-center justify-between gap-2">
                     <ShopLogo store={b.store} size="sm" />
                     {b.distanceKm !== null && (
-                      <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                      <span className="font-mono text-xs text-zinc-500 tabular-nums">
                         {b.distanceKm.toFixed(1)} km
                       </span>
                     )}
@@ -1208,7 +1209,7 @@ export function NearbyStoresCard({
                     {b.name}
                   </p>
                   {b.address && (
-                    <p className="mt-0.5 text-[11px] text-zinc-600 dark:text-zinc-400">
+                    <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
                       {b.address}
                     </p>
                   )}
@@ -1222,7 +1223,7 @@ export function NearbyStoresCard({
       {!loading && !osmLoading && failedLabels.length > 0 && (
         <div
           role="status"
-          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 px-3 py-2 text-[11px] text-amber-900 dark:text-amber-200"
+          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200"
         >
           <span>
             Could not load branch details for: <strong>{failedLabels.join(', ')}</strong>. Use the map links below or retry.
@@ -1230,7 +1231,7 @@ export function NearbyStoresCard({
           <button
             type="button"
             onClick={() => setSearchNonce((n) => n + 1)}
-            className="inline-flex min-h-[30px] items-center gap-1 rounded-lg bg-white dark:bg-zinc-900 px-2.5 font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-white dark:bg-zinc-900 px-3 font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
           >
             <RefreshCw className="h-3 w-3" aria-hidden="true" />
             <span>Retry</span>
@@ -1278,7 +1279,7 @@ export function NearbyStoresCard({
                   setErrorMsg(null);
                   setSearchNonce((n) => n + 1);
                 }}
-                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-white dark:bg-zinc-900 px-2.5 text-[11px] font-semibold text-zinc-800 dark:text-zinc-100"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-100"
               >
                 <RefreshCw className="h-3 w-3" aria-hidden="true" />
                 <span>Retry</span>
@@ -1297,7 +1298,7 @@ export function NearbyStoresCard({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <ShopLogo store={b.store} size="sm" />
                       {b.distanceKm !== null && (
-                        <span className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {b.distanceKm.toFixed(1)} km
                         </span>
                       )}
@@ -1306,11 +1307,11 @@ export function NearbyStoresCard({
                       {b.name}
                     </p>
                     {b.address && (
-                      <p className="mt-0.5 text-[11px] text-zinc-600 dark:text-zinc-400 break-words">
+                      <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400 break-words">
                         {b.address}
                       </p>
                     )}
-                    <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-zinc-600 dark:text-zinc-400">
+                    <p className="mt-1.5 inline-flex items-center gap-1 text-xs text-zinc-600 dark:text-zinc-400">
                       <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span>
                         {b.statusLabel || b.todayHoursLabel || 'Hours not listed in map data'}
@@ -1359,7 +1360,7 @@ export function NearbyStoresCard({
                       <div className="flex items-center gap-1.5">
                         {b.isOpenNow !== undefined && b.isOpenNow !== null && (
                           <span
-                            className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                            className={`rounded-md px-1.5 py-0.5 text-xs font-bold ${
                               b.isOpenNow
                                 ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
                                 : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300'
@@ -1369,7 +1370,7 @@ export function NearbyStoresCard({
                           </span>
                         )}
                         {b.distanceKm !== null && (
-                          <span className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                          <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                             {b.distanceKm.toFixed(1)} km
                           </span>
                         )}
@@ -1379,11 +1380,11 @@ export function NearbyStoresCard({
                       {b.name}
                     </p>
                     {b.address && (
-                      <p className="mt-0.5 text-[11px] text-zinc-600 dark:text-zinc-400 break-words">
+                      <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400 break-words">
                         {b.address}
                       </p>
                     )}
-                    <p className="mt-1.5 flex items-start gap-1 text-[11px] text-zinc-600 dark:text-zinc-400">
+                    <p className="mt-1.5 flex items-start gap-1 text-xs text-zinc-600 dark:text-zinc-400">
                       <Clock className="h-3 w-3 shrink-0 mt-0.5" aria-hidden="true" />
                       <span>
                         {b.statusLabel
@@ -1408,7 +1409,7 @@ export function NearbyStoresCard({
                       href={buildExternalMapsSearchUrl(b.storeLabel)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
                     >
                       <span>Open map</span>
                       <ExternalLink className="h-3 w-3" aria-hidden="true" />

@@ -72,26 +72,26 @@ export function PriceCard({
           {price}
         </span>
         {unitPriceText && (
-          <span className="gb-price text-[11px] font-medium text-[var(--gb-text-muted)] whitespace-nowrap">
+          <span className="gb-price text-xs font-medium text-[var(--gb-text-muted)] whitespace-nowrap">
             ({unitPriceText})
           </span>
         )}
         {secondaryPriceText && (
-          <span className="text-[11px] font-semibold text-[var(--gb-info-on-soft)] whitespace-nowrap">
+          <span className="text-xs font-semibold text-[var(--gb-info-on-soft)] whitespace-nowrap">
             {secondaryPriceText}
           </span>
         )}
       </div>
 
       {promoText && (
-        <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-[var(--gb-radius-control)] bg-[var(--gb-info-bg)] px-2 py-0.5 text-[11px] font-semibold italic text-[var(--gb-info-on-soft)] gb-price">
+        <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-[var(--gb-radius-control)] bg-[var(--gb-info-bg)] px-2 py-0.5 text-xs font-semibold italic text-[var(--gb-info-on-soft)] gb-price">
           <span className="truncate">{promoText}</span>
           <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
         </div>
       )}
 
       {validityText && (
-        <p className={`mt-1 text-[11px] ${validityClass}`}>{validityText}</p>
+        <p className={`mt-1 text-xs ${validityClass}`}>{validityText}</p>
       )}
 
       <h3 className="mt-1 line-clamp-2 min-h-[2.35rem] text-xs sm:text-sm font-medium leading-snug text-[var(--gb-text)]">

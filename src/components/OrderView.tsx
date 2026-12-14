@@ -594,7 +594,7 @@ export function OrderView({
             Your trolley is empty right now
           </h2>
           <p className="mx-auto mt-1 max-w-md text-sm text-zinc-600 dark:text-zinc-400">
-            Compare weekly specials across all 7 SA stores or add items straight from the Specials aisle.
+            Compare current specials across all 7 SA stores or add items straight from the Specials aisle.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <button
@@ -619,7 +619,7 @@ export function OrderView({
           <section className="rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none space-y-4">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                <p className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   Running total · {totalOrderItems}{' '}
                   {totalOrderItems === 1 ? 'item' : 'items'}
                 </p>
@@ -633,7 +633,7 @@ export function OrderView({
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                   Prices vary by store and province
                 </p>
               </div>
@@ -717,7 +717,7 @@ export function OrderView({
                 </button>
               </div>
             </div>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
               Tip: Swipe left on an item to remove it, or swipe right to tick it into your trolley.
             </p>
           </section>
@@ -744,7 +744,7 @@ export function OrderView({
                       {getShopInfo(shop.key).label} ({rows.length})
                     </span>
                     {getShopInfo(shop.key).limitedSelection && (
-                      <span className="rounded-md bg-amber-100/80 dark:bg-amber-950/40 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                      <span className="rounded-md bg-amber-100/80 dark:bg-amber-950/40 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
                         Limited range · more soon
                       </span>
                     )}
@@ -754,7 +754,7 @@ export function OrderView({
                       const hasVitality =
                         ownedCards.includes('vitality') && Boolean(loyalty.vitality);
                       return (
-                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                        <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                           · {hasCard ? `Swipe ${loyalty.name}` : loyalty.name}
                           {hasVitality && (
                             <span className="text-rose-700 dark:text-rose-300">
@@ -879,7 +879,7 @@ export function OrderView({
                               <button
                                 type="button"
                                 onClick={() => onUpdateQty(item.id, nudge.addQty)}
-                                className="mt-1.5 inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-emerald-100/90 dark:bg-emerald-950/50 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60 transition-colors tabular-nums"
+                                className="mt-1.5 inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-emerald-100/90 dark:bg-emerald-950/50 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60 transition-colors tabular-nums"
                               >
                                 <span>{nudge.label}</span>
                               </button>

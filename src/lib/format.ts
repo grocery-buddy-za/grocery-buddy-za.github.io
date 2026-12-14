@@ -88,7 +88,7 @@ export function getShopFreshness(
   const effectiveValidUntil = itemValid || meta?.validUntil || '';
   if (!effectiveValidUntil) {
     return {
-      label: 'Weekly specials',
+      label: 'Current specials',
       ended: false,
       expiringSoon: false,
       daysLeft: null,

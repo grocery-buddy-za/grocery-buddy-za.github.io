@@ -252,16 +252,16 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
               onClick={() => setVideoFormat(vFmt)}
               className={`min-h-[48px] rounded-xl border-2 px-3 py-2 text-left transition-colors cursor-pointer disabled:opacity-60 ${
                 active
-                  ? 'border-[#111111] bg-[#111111] text-[#FFD600]'
-                  : 'border-zinc-300 bg-zinc-50 text-[#111111] hover:border-[#111111]'
+                  ? 'border-[var(--gb-slip-ink)] bg-[var(--gb-slip-ink)] text-[var(--gb-slip-yellow)]'
+                  : 'border-zinc-300 bg-zinc-50 text-[var(--gb-slip-ink)] hover:border-[var(--gb-slip-ink)]'
               }`}
             >
               <div className="text-xs font-extrabold leading-tight">
                 {itemSpec.title}
               </div>
               <div
-                className={`mt-0.5 font-mono text-[10px] font-semibold ${
-                  active ? 'text-[#FFD600]/80' : 'text-zinc-500'
+                className={`mt-0.5 font-mono text-xs font-semibold ${
+                  active ? 'text-[var(--gb-slip-yellow)]/85' : 'text-zinc-500'
                 }`}
               >
                 {itemSpec.subtitle}
@@ -272,7 +272,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
       </div>
 
       {/* Live 5s Canvas Video Player */}
-      <div className="mt-3 rounded-2xl border border-zinc-800 bg-[#0B0B0B] p-3">
+      <div className="mt-3 rounded-2xl border border-zinc-800 bg-[var(--gb-video-bg)] p-3">
         <div className="flex justify-center">
           <canvas
             ref={videoCanvasRef}
@@ -297,7 +297,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
             data-testid="video-play-toggle-btn"
             aria-label={videoPlaying ? 'Pause preview' : 'Play preview'}
             onClick={handleTogglePlayVideo}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white hover:bg-[#FFD600] hover:text-[#111111] transition-colors cursor-pointer"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white hover:bg-[var(--gb-slip-yellow)] hover:text-[var(--gb-slip-ink)] transition-colors cursor-pointer"
           >
             {videoPlaying ? (
               <Pause className="h-3.5 w-3.5" aria-hidden="true" />
@@ -318,10 +318,10 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
               setVideoPlaying(false);
               setVideoTimeSec(Number(e.target.value));
             }}
-            className="h-1.5 flex-1 accent-[#FFD600] cursor-pointer"
+            className="h-1.5 flex-1 accent-[var(--gb-slip-yellow)] cursor-pointer"
           />
 
-          <span className="shrink-0 font-mono text-[11px] font-bold text-zinc-300 tabular-nums">
+          <span className="shrink-0 font-mono text-xs font-bold text-zinc-300 tabular-nums">
             {videoTimeSec.toFixed(1)}s / 5.0s
           </span>
 
@@ -329,23 +329,23 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
             type="button"
             data-testid="video-replay-btn"
             onClick={handleReplayVideo}
-            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-[#FFD600]/40 bg-[#FFD600] px-2.5 text-[11px] font-extrabold text-[#111111] hover:bg-[#FFE34D] transition-colors cursor-pointer"
+            className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg border border-[var(--gb-slip-yellow)]/40 bg-[var(--gb-slip-yellow)] px-3 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow-hover)] transition-colors cursor-pointer"
           >
-            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Replay</span>
           </button>
         </div>
       </div>
 
       {selectedItem && selectedItem.stores.length === 1 && (
-        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-950">
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
           <span>
             1-shop spotlight. Switch to multi-store items for a multi-shop race.
           </span>
           <button
             type="button"
             onClick={onSwitchMultiStore}
-            className="shrink-0 font-bold underline cursor-pointer"
+            className="min-h-[44px] shrink-0 px-2 font-bold underline cursor-pointer"
           >
             2+ stores
           </button>
@@ -368,7 +368,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
           data-testid="download-mp4-btn"
           disabled={!selectedItem || exportingMp4}
           onClick={() => void handleDownloadMp4()}
-          className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl border-2 border-[#111111] bg-[#FFD600] px-4 text-sm font-extrabold text-[#111111] hover:bg-[#FFE033] active:scale-[0.99] disabled:opacity-70 transition-all cursor-pointer"
+          className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-4 text-sm font-extrabold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow-hover)] active:scale-[0.99] disabled:opacity-70 transition-all cursor-pointer"
         >
           {exportingMp4 ? (
             <>
@@ -394,7 +394,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
             type="button"
             data-testid="cancel-mp4-btn"
             onClick={handleCancelMp4Export}
-            className="inline-flex min-h-[48px] items-center justify-center rounded-xl border-2 border-[#111111] bg-white px-3 text-xs font-extrabold text-[#111111] hover:bg-zinc-100 cursor-pointer"
+            className="inline-flex min-h-[48px] items-center justify-center rounded-xl border-2 border-[var(--gb-slip-ink)] bg-white px-3 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:bg-zinc-100 cursor-pointer"
           >
             Cancel
           </button>
@@ -404,7 +404,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
       {exportingMp4 && exportProgress && (
         <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200">
           <div
-            className="h-full bg-[#111111] transition-all duration-150"
+            className="h-full bg-[var(--gb-slip-ink)] transition-all duration-150"
             style={{width: `${exportProgress.pct}%`}}
           />
         </div>
@@ -417,7 +417,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
             data-testid="download-price-drop-html-btn"
             disabled={!selectedItem}
             onClick={handleDownloadHtmlClip}
-            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-[#111111] bg-white px-3 text-xs font-extrabold text-[#111111] hover:bg-zinc-100 disabled:opacity-60 cursor-pointer"
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-white px-3 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:bg-zinc-100 disabled:opacity-60 cursor-pointer"
           >
             <Code2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Download HTML Clip (1-file)</span>
@@ -426,7 +426,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
             href="/price-drop-clip.html"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-zinc-300 bg-zinc-50 px-3 text-xs font-bold text-zinc-800 hover:border-[#111111]"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-zinc-300 bg-zinc-50 px-3 text-xs font-bold text-zinc-800 hover:border-[var(--gb-slip-ink)]"
           >
             <span>Open standalone clip</span>
             <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -434,7 +434,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
         </div>
       )}
 
-      <p className="mt-2 font-mono text-[11px] text-zinc-500">
+      <p className="mt-2 font-mono text-xs text-zinc-500">
         True H.264 MP4 (.mp4) · 5.0s · {spec.fps}fps · {spec.width}×{spec.height}
       </p>
     </>

@@ -611,7 +611,7 @@ export function FeedbackSection({
           </div>
         </div>
 
-        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
           Opens your email app addressed to{' '}
           <span className="font-medium text-zinc-700 dark:text-zinc-300">
             {FEEDBACK_SUPPORT_EMAIL}
@@ -671,7 +671,7 @@ export function FeedbackSection({
                     })}
                   </span>
                 </div>
-                <span className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                   {item.id}
                 </span>
               </div>

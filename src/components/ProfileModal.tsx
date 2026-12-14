@@ -162,10 +162,17 @@ export function ProfileModal({
               <div>
                 <label
                   htmlFor="profile-language-select"
-                  className="flex items-center gap-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200"
+                  className="flex items-center justify-between gap-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200"
                 >
-                  <Globe className="h-3.5 w-3.5 text-orange-700 dark:text-orange-300" aria-hidden="true" />
-                  <span>Language (11 SA languages)</span>
+                  <span className="inline-flex items-center gap-2">
+                    <Globe className="h-3.5 w-3.5 text-orange-700 dark:text-orange-300" aria-hidden="true" />
+                    <span>Language (11 SA languages)</span>
+                  </span>
+                  {LANGUAGE_OPTIONS.find((o) => o.code === language)?.beta && (
+                    <span className="inline-flex items-center rounded-md bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                      {t(language, 'language_beta')}
+                    </span>
+                  )}
                 </label>
                 <select
                   id="profile-language-select"
@@ -178,6 +185,7 @@ export function ProfileModal({
                   {LANGUAGE_OPTIONS.map((opt) => (
                     <option key={opt.code} value={opt.code}>
                       {opt.shortLabel} · {opt.label}
+                      {opt.beta ? ` (${t(opt.code, 'language_beta')})` : ''}
                     </option>
                   ))}
                 </select>
@@ -272,7 +280,7 @@ export function ProfileModal({
                       <span className="block text-xs font-semibold text-zinc-900 dark:text-zinc-100">
                         Data saver (hide item photos)
                       </span>
-                      <span className="block text-[11px] text-zinc-600 dark:text-zinc-400">
+                      <span className="block text-xs text-zinc-600 dark:text-zinc-400">
                         Hides photos to save data. Specials, lists &amp; pantry stay cached offline during load-shedding.
                       </span>
                     </span>

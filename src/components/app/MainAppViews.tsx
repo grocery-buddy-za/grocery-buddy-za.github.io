@@ -1,0 +1,532 @@
+import {lazy, Suspense} from 'react';
+import {formatZar} from '../../lib/format';
+import type {GoogleUser} from '../../lib/google';
+import {
+  ALL_LOYALTY_CARDS,
+  buildOrderFromMode,
+  smartFillUnderBudget,
+} from '../../lib/matcher';
+import {type PersistedAppState, STARTER_PANTRY_ITEMS} from '../../lib/offlineDb';
+import type {
+  AppView,
+  CatalogueMeta,
+  CategoryKey,
+  CustomListItem,
+  IndexedProduct,
+  LanguageCode,
+  LoyaltyCardKey,
+  MealPlanResult,
+  PantryStorage,
+  ShopComparisonRow,
+  ShopMode,
+  SpendLogEntry,
+} from '../../types/grocery';
+import type {BuddyStep} from '../BuddyView';
+import {ErrorBoundary} from '../ErrorBoundary';
+import type {FeedbackPrefill} from '../FeedbackSection';
+import {ViewSkeleton} from '../ViewSkeleton';
+
+const BuddyView = lazy(() =>
+  import('../BuddyView').then((m) => ({default: m.BuddyView}))
+);
+const OrderView = lazy(() =>
+  import('../OrderView').then((m) => ({default: m.OrderView}))
+);
+const PantryMealBuddyView = lazy(() =>
+  import('../PantryMealBuddyView').then((m) => ({default: m.PantryMealBuddyView}))
+);
+const SaveTechCacheView = lazy(() =>
+  import('../SaveTechCacheView').then((m) => ({default: m.SaveTechCacheView}))
+);
+const SpecialsView = lazy(() =>
+  import('../SpecialsView').then((m) => ({default: m.SpecialsView}))
+);
+
+interface MainAppViewsProps {
+  view: AppView;
+  notFoundRoute: boolean;
+  backendWaking: boolean;
+  language: LanguageCode;
+  user: GoogleUser | null;
+  fbAuthUid: string | null;
+  appState: PersistedAppState;
+  updateState: (updater: (prev: PersistedAppState) => PersistedAppState) => void;
+  catalogue: IndexedProduct[];
+  catalogueMeta: CatalogueMeta | null;
+  catalogueStatus: 'loading' | 'ready' | 'error';
+  catalogueWarning: string | null;
+  byId: Map<string, IndexedProduct>;
+  ownedCards: LoyaltyCardKey[];
+  costPerExtraStore: number;
+  comparison: {mixTotal: number; rows: ShopComparisonRow[]};
+  spent: number;
+  orderCount: number;
+  mapsApiKey: string;
+  mapsQuotaExceeded: boolean;
+  showUnitPrices: boolean;
+  quickItemQuery: string;
+  quickSearchNonce: number;
+  homeResetNonce: number;
+  onSetQuickItemQuery: (q: string) => void;
+  onToggleUnitPrices: () => void;
+  onLoadCategoryChunk: (cat: CategoryKey) => Promise<void>;
+  onRetryCatalogue: () => void;
+  onGoHome: () => void;
+  onNavigate: (view: AppView) => void;
+  onOpenProduct: (id: string) => void;
+  onOpenFamilySync: () => void;
+  onOpenBarcodeScanner: () => void;
+  onOpenHowItWorks: () => void;
+  onOpenProfile: () => void;
+  onReportWrongPrice: (prod: IndexedProduct, page: AppView) => void;
+  onOpenBrokenLinkReport: () => void;
+  onQuickItemShortcut: (q: string) => void;
+  onStepChange: (step: BuddyStep) => void;
+  onNotify: (msg: string) => void;
+  actions: {
+    handleToggleCard: (card: LoyaltyCardKey) => void;
+    handleSelectSavedList: (id: string) => void;
+    handleCreateSavedList: (name: string) => void;
+    handleRenameSavedList: (id: string, name: string) => void;
+    handleDeleteSavedList: (id: string) => void;
+    handleApplySubstitute: (needId: string, substituteProduct: IndexedProduct) => void;
+    handleApplyStoreWithSubstitutes: (
+      store: import('../../types/grocery').ShopKey,
+      substitutes: import('../../types/grocery').SubstituteSuggestion[]
+    ) => void;
+    handleUpdateNeedQty: (needId: string, delta: number) => void;
+    handleSearchList: (rawText: string, append: boolean) => {matched: number; missed: string[]};
+    handleQuickAddProduct: (prod: IndexedProduct) => void;
+    handleSyncOrderFromNeeds: () => void;
+    handleToggleOrder: (id: string) => void;
+    handleToggleWatchProduct: (prod: IndexedProduct) => void;
+    handleAddPantryItem: (name: string, qty: string, storage: PantryStorage) => void;
+    handleAddMissingToShoppingList: (names: string[]) => void;
+    handleMoveCheckedToPantry: () => void;
+  };
+  onSetFeedbackPrefill?: (prefill: FeedbackPrefill) => void;
+}
+
+export function MainAppViews({
+  view,
+  notFoundRoute,
+  backendWaking,
+  language,
+  user,
+  fbAuthUid,
+  appState,
+  updateState,
+  catalogue,
+  catalogueMeta,
+  catalogueStatus,
+  catalogueWarning,
+  byId,
+  ownedCards,
+  costPerExtraStore,
+  comparison,
+  spent,
+  orderCount,
+  mapsApiKey,
+  mapsQuotaExceeded,
+  showUnitPrices,
+  quickItemQuery,
+  quickSearchNonce,
+  homeResetNonce,
+  onSetQuickItemQuery,
+  onToggleUnitPrices,
+  onLoadCategoryChunk,
+  onRetryCatalogue,
+  onGoHome,
+  onNavigate,
+  onOpenProduct,
+  onOpenFamilySync,
+  onOpenBarcodeScanner,
+  onOpenHowItWorks,
+  onOpenProfile,
+  onReportWrongPrice,
+  onOpenBrokenLinkReport,
+  onQuickItemShortcut,
+  onStepChange,
+  onNotify,
+  actions,
+}: MainAppViewsProps) {
+  return (
+    <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 overflow-x-clip px-3 py-3 sm:px-6 sm:py-6 pb-nav-safe">
+      {backendWaking && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mb-3 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-warning-bg)] px-3.5 py-2 text-xs font-medium text-[var(--gb-warning)] text-center"
+        >
+          Waking up server&hellip; this can take a few seconds on free hosting. Your lists &amp; specials continue working offline.
+        </div>
+      )}
+
+      <ErrorBoundary resetKey={notFoundRoute ? '404' : view} compact>
+        <Suspense fallback={<ViewSkeleton />}>
+          {notFoundRoute ? (
+            <section
+              aria-labelledby="not-found-heading"
+              data-testid="not-found-view"
+              className="mx-auto my-8 max-w-lg rounded-3xl bg-[var(--gb-surface)] p-7 sm:p-9 text-center shadow-[var(--gb-shadow-card)] border border-[var(--gb-border)] space-y-4"
+            >
+              <span className="inline-flex items-center rounded-full bg-[var(--gb-brand)] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[var(--gb-on-brand)]">
+                404 · Page Not Found
+              </span>
+              <h1 id="not-found-heading" className="font-display text-2xl font-bold text-[var(--gb-text)]">
+                We couldn&rsquo;t find that aisle
+              </h1>
+              <p className="text-sm text-[var(--gb-text-muted)]">
+                The page or link you followed doesn&rsquo;t exist. Jump back to compare your grocery basket or browse current SA store specials.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={onGoHome}
+                  className="min-h-[48px] rounded-xl bg-[var(--gb-brand)] px-5 text-sm font-semibold text-[var(--gb-on-brand)] hover:bg-[var(--gb-brand-hover)] transition-colors"
+                >
+                  Go to Compare
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('specials')}
+                  className="min-h-[48px] rounded-xl bg-[var(--gb-surface-alt)] px-5 text-sm font-semibold text-[var(--gb-text)] hover:opacity-85 transition-colors"
+                >
+                  Browse Specials
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenBrokenLinkReport}
+                  className="min-h-[48px] rounded-xl px-4 text-xs font-semibold text-[var(--gb-text-muted)] underline underline-offset-2 hover:text-[var(--gb-text)]"
+                >
+                  Report broken link
+                </button>
+              </div>
+            </section>
+          ) : (
+            <>
+              {view === 'buddy' && (
+                <BuddyView
+                  homeResetNonce={homeResetNonce}
+                  language={language}
+                  user={user}
+                  budget={appState.budget}
+                  onBudgetChange={(next) => updateState((prev) => ({...prev, budget: next}))}
+                  spent={spent}
+                  needs={appState.needs}
+                  mode={appState.mode}
+                  order={appState.order}
+                  customItems={appState.customItems}
+                  ownedCards={ownedCards}
+                  onToggleCard={actions.handleToggleCard}
+                  costPerExtraStore={costPerExtraStore}
+                  onCostPerExtraStoreChange={(next) =>
+                    updateState((prev) => ({...prev, costPerExtraStore: next}))
+                  }
+                  savedLists={appState.savedLists}
+                  activeListId={appState.activeListId}
+                  onSelectSavedList={actions.handleSelectSavedList}
+                  onCreateSavedList={actions.handleCreateSavedList}
+                  onRenameSavedList={actions.handleRenameSavedList}
+                  onDeleteSavedList={actions.handleDeleteSavedList}
+                  onApplySubstitute={actions.handleApplySubstitute}
+                  onApplyStoreWithSubstitutes={actions.handleApplyStoreWithSubstitutes}
+                  onUpdateNeedQty={actions.handleUpdateNeedQty}
+                  onOpenBarcodeScanner={onOpenBarcodeScanner}
+                  mapsApiKey={mapsApiKey}
+                  mapsQuotaExceeded={mapsQuotaExceeded}
+                  onSelectMode={(mode: ShopMode) =>
+                    updateState((prev) => ({
+                      ...prev,
+                      mode,
+                      order: buildOrderFromMode(
+                        prev.needs,
+                        mode,
+                        byId,
+                        prev.ownedCards ?? ALL_LOYALTY_CARDS
+                      ),
+                    }))
+                  }
+                  comparison={comparison}
+                  byId={byId}
+                  catalogue={catalogue}
+                  orderCount={orderCount}
+                  catalogueMeta={catalogueMeta}
+                  watchedItems={appState.watchedItems}
+                  spendingHistory={appState.spendingHistory}
+                  familyCode={appState.familyCode}
+                  onAddWatchQuery={(query, targetPrice) => {
+                    updateState((prev) => ({
+                      ...prev,
+                      watchedItems: [
+                        {
+                          id: `watch-${Date.now().toString(36)}`,
+                          query,
+                          targetPrice,
+                          createdAt: Date.now(),
+                        },
+                        ...prev.watchedItems,
+                      ],
+                    }));
+                    onNotify(`Added "${query}" to price watchlist`);
+                  }}
+                  onRemoveWatchId={(id) =>
+                    updateState((prev) => ({
+                      ...prev,
+                      watchedItems: prev.watchedItems.filter((w) => w.id !== id),
+                    }))
+                  }
+                  onOpenFamilySync={onOpenFamilySync}
+                  onSearchList={actions.handleSearchList}
+                  onQuickAddProduct={actions.handleQuickAddProduct}
+                  onSyncOrderFromNeeds={actions.handleSyncOrderFromNeeds}
+                  onSmartFill={() => {
+                    const res = smartFillUnderBudget(
+                      appState.needs,
+                      appState.budget,
+                      byId,
+                      ownedCards,
+                      catalogue,
+                      costPerExtraStore
+                    );
+                    updateState((prev) => ({...prev, mode: 'mix', order: res.order}));
+                    const changes: string[] = [];
+                    if (res.downsizedCount) changes.push(`${res.downsizedCount} trimmed`);
+                    if (res.swappedCount) changes.push(`${res.swappedCount} swapped`);
+                    if (res.droppedCount) changes.push(`${res.droppedCount} dropped`);
+                    onNotify(
+                      changes.length
+                        ? `Order adjusted (${changes.join(', ')})`
+                        : 'Order adjusted to fit budget'
+                    );
+                    return {
+                      total: res.total,
+                      dropped: res.droppedCount,
+                      downsized: res.downsizedCount,
+                      swapped: res.swappedCount,
+                    };
+                  }}
+                  onClearList={() =>
+                    updateState((prev) => ({
+                      ...prev,
+                      needs: [],
+                      order: {},
+                      checkedIds: [],
+                      mode: 'mix',
+                    }))
+                  }
+                  onNavigate={onNavigate}
+                  onGoHome={onGoHome}
+                  onOpenProduct={onOpenProduct}
+                  onNotify={onNotify}
+                  singleQuery={quickItemQuery}
+                  onSingleQueryChange={onSetQuickItemQuery}
+                  quickSearchNonce={quickSearchNonce}
+                  catalogueStatus={catalogueStatus}
+                  catalogueWarning={catalogueWarning}
+                  onRetryLoad={onRetryCatalogue}
+                  onOpenHowItWorks={onOpenHowItWorks}
+                  onOpenProfile={onOpenProfile}
+                  onReportWrongPrice={(prod) => onReportWrongPrice(prod, 'buddy')}
+                  onStepChange={onStepChange}
+                />
+              )}
+
+              {view === 'pantry' && (
+                <PantryMealBuddyView
+                  language={language}
+                  pantryItems={appState.pantryItems}
+                  mealPlan={appState.lastMealPlan}
+                  catalogue={catalogue}
+                  onAddPantryItem={actions.handleAddPantryItem}
+                  onRemovePantryItem={(id) =>
+                    updateState((prev) => ({
+                      ...prev,
+                      pantryItems: prev.pantryItems.filter((i) => i.id !== id),
+                    }))
+                  }
+                  onClearPantry={() => updateState((prev) => ({...prev, pantryItems: []}))}
+                  onResetStarterPantry={() =>
+                    updateState((prev) => ({...prev, pantryItems: STARTER_PANTRY_ITEMS}))
+                  }
+                  onSaveMealPlan={(plan: MealPlanResult) =>
+                    updateState((prev) => ({...prev, lastMealPlan: plan}))
+                  }
+                  onAddMissingToShoppingList={actions.handleAddMissingToShoppingList}
+                  onAddScannedToOrder={actions.handleQuickAddProduct}
+                  onNavigate={onNavigate}
+                  onNotify={onNotify}
+                />
+              )}
+
+              {view === 'specials' && (
+                <SpecialsView
+                  language={language}
+                  catalogue={catalogue}
+                  catalogueMeta={catalogueMeta}
+                  catalogueStatus={catalogueStatus}
+                  catalogueWarning={catalogueWarning}
+                  onRetryLoad={onRetryCatalogue}
+                  order={appState.order}
+                  ownedCards={ownedCards}
+                  watchedItems={appState.watchedItems}
+                  showUnitPrices={showUnitPrices}
+                  onToggleUnitPrices={onToggleUnitPrices}
+                  onSelectCategoryChunk={(cat) => void onLoadCategoryChunk(cat)}
+                  onToggleOrder={actions.handleToggleOrder}
+                  onToggleWatch={actions.handleToggleWatchProduct}
+                  onOpenProduct={onOpenProduct}
+                  onQuickItemShortcut={onQuickItemShortcut}
+                  onOpenBarcodeScanner={onOpenBarcodeScanner}
+                />
+              )}
+
+              {view === 'order' && (
+                <OrderView
+                  language={language}
+                  order={appState.order}
+                  byId={byId}
+                  checkedIds={appState.checkedIds}
+                  customItems={appState.customItems}
+                  budget={appState.budget}
+                  ownedCards={ownedCards}
+                  catalogueUpdated={catalogueMeta?.updated}
+                  spendingHistory={appState.spendingHistory}
+                  showUnitPrices={showUnitPrices}
+                  onToggleUnitPrices={onToggleUnitPrices}
+                  onRecordSpend={(entry: Omit<SpendLogEntry, 'id'>) => {
+                    updateState((prev) => ({
+                      ...prev,
+                      spendingHistory: [
+                        {id: `sp-${Date.now().toString(36)}`, ...entry},
+                        ...prev.spendingHistory,
+                      ].slice(0, 50),
+                    }));
+                    onNotify(
+                      `Logged ${formatZar(entry.totalSpent)} (${formatZar(entry.estimatedSaved)} saved)`
+                    );
+                  }}
+                  onRemoveSpendEntry={(id) =>
+                    updateState((prev) => ({
+                      ...prev,
+                      spendingHistory: prev.spendingHistory.filter((s) => s.id !== id),
+                    }))
+                  }
+                  onUpdateQty={(id, delta) =>
+                    updateState((prev) => {
+                      const nextQty = (prev.order[id] || 0) + delta;
+                      const nextOrder = {...prev.order};
+                      if (nextQty <= 0) delete nextOrder[id];
+                      else nextOrder[id] = nextQty;
+                      return {...prev, order: nextOrder};
+                    })
+                  }
+                  onRemoveOrderItem={(id) =>
+                    updateState((prev) => {
+                      const nextOrder = {...prev.order};
+                      delete nextOrder[id];
+                      return {...prev, order: nextOrder};
+                    })
+                  }
+                  onToggleChecked={(id) =>
+                    updateState((prev) => ({
+                      ...prev,
+                      checkedIds: prev.checkedIds.includes(id)
+                        ? prev.checkedIds.filter((x) => x !== id)
+                        : [...prev.checkedIds, id],
+                    }))
+                  }
+                  onAddCustomItem={(name, estimatedPrice) =>
+                    updateState((prev) => ({
+                      ...prev,
+                      customItems: [
+                        ...prev.customItems,
+                        {
+                          id: `custom-${Date.now()}`,
+                          name,
+                          qty: 1,
+                          estimatedPrice,
+                          checked: false,
+                        },
+                      ],
+                    }))
+                  }
+                  onToggleCustomChecked={(id) =>
+                    updateState((prev) => ({
+                      ...prev,
+                      customItems: prev.customItems.map((c) =>
+                        c.id === id ? {...c, checked: !c.checked} : c
+                      ),
+                    }))
+                  }
+                  onRemoveCustomItem={(id) =>
+                    updateState((prev) => ({
+                      ...prev,
+                      customItems: prev.customItems.filter((c) => c.id !== id),
+                    }))
+                  }
+                  onMoveCheckedToPantry={actions.handleMoveCheckedToPantry}
+                  onClearChecked={() =>
+                    updateState((prev) => {
+                      const checked = new Set(prev.checkedIds);
+                      const nextOrder = {...prev.order};
+                      for (const id of Object.keys(nextOrder)) {
+                        if (checked.has(id)) delete nextOrder[id];
+                      }
+                      return {
+                        ...prev,
+                        order: nextOrder,
+                        checkedIds: [],
+                        customItems: prev.customItems.filter((c) => !c.checked),
+                      };
+                    })
+                  }
+                  onClearAllOrder={() =>
+                    updateState((prev) => ({...prev, order: {}, checkedIds: [], customItems: []}))
+                  }
+                  onRestoreOrderItem={(id, qty, checked) =>
+                    updateState((prev) => ({
+                      ...prev,
+                      order: {...prev.order, [id]: Math.max(1, qty)},
+                      checkedIds:
+                        checked && !prev.checkedIds.includes(id)
+                          ? [...prev.checkedIds, id]
+                          : prev.checkedIds,
+                    }))
+                  }
+                  onRestoreCustomItem={(item: CustomListItem) =>
+                    updateState((prev) => ({
+                      ...prev,
+                      customItems: prev.customItems.some((c) => c.id === item.id)
+                        ? prev.customItems
+                        : [...prev.customItems, item],
+                    }))
+                  }
+                  onOpenProduct={onOpenProduct}
+                  onNavigate={onNavigate}
+                  onNotify={onNotify}
+                />
+              )}
+
+              {view === 'tech' && (
+                <SaveTechCacheView
+                  user={user}
+                  authUid={user ? fbAuthUid : null}
+                  existingTechItemCount={catalogue.reduce(
+                    (count, item) =>
+                      item.category === 'appliances' || item.category === 'devices'
+                        ? count + 1
+                        : count,
+                    0
+                  )}
+                  onBrowseSpecials={() => onNavigate('specials')}
+                  onRequestSignIn={() => onNavigate('signin')}
+                />
+              )}
+            </>
+          )}
+        </Suspense>
+      </ErrorBoundary>
+    </main>
+  );
+}

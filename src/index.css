@@ -30,13 +30,15 @@
 
 :root {
   --gb-canvas: #F7F7F8;
-  --gb-canvas-dark: #0D1017;
-  --gb-card-dark: #161A22;
-  --gb-border-dark: #272C37;
+  --gb-canvas-dark: #0D1117;
+  --gb-canvas-warm: #FAFAF8;
+  --gb-canvas-warm-dark: #121016;
+  --gb-card-dark: #161920;
+  --gb-border-dark: #2E3442;
   --gb-header-bg: rgba(255, 255, 255, 0.96);
-  --gb-header-bg-dark: rgba(13, 16, 23, 0.95);
+  --gb-header-bg-dark: rgba(13, 17, 23, 0.95);
   --gb-hero-bg: #FFFFFF;
-  --gb-hero-bg-dark: #161A22;
+  --gb-hero-bg-dark: #161920;
   --gb-hero-border: #E4E4E9;
   --gb-hero-stripe: linear-gradient(90deg, #9E0B38, #005AA9);
   --gb-surface: #FFFFFF;
@@ -52,6 +54,7 @@
   --gb-brand-on-soft: #87092F;
   --gb-on-brand: #FFFFFF;
   --gb-savings: #047857;
+  --gb-savings-hover: #065F46;
   --gb-savings-bg: #ECFDF5;
   --gb-savings-on-soft: #065F46;
   --gb-info: #005AA9;
@@ -61,6 +64,29 @@
   --gb-warning-bg: #FFFBEB;
   --gb-danger: #B91C1C;
   --gb-danger-bg: #FEF2F2;
+  --gb-slip-yellow: #FFD600;
+  --gb-slip-yellow-hover: #FFE033;
+  --gb-slip-ink: #111111;
+  --gb-slip-ink-hover: #27272A;
+  --gb-slip-ink-soft: #1A1720;
+  --gb-slip-paper: #FFFDF7;
+  --gb-slip-paper-alt: #F4F1E8;
+  --gb-studio-bg: #FAF9F6;
+  --gb-video-bg: #0B0B0B;
+  --gb-pin-orange: #C2410C;
+  --gb-white: #FFFFFF;
+  --gb-google-blue: #4285F4;
+  --gb-google-green: #34A853;
+  --gb-google-yellow: #FBBC05;
+  --gb-google-red: #EA4335;
+  --gb-whatsapp: #25D366;
+  --gb-store-checkers: #007B7F;
+  --gb-store-pnp: #003876;
+  --gb-store-shoprite: #D9261C;
+  --gb-store-woolworths: #18181B;
+  --gb-store-makro: #004B93;
+  --gb-store-dischem: #007A33;
+  --gb-store-clicks: #11468F;
   --gb-radius-control: 12px;
   --gb-radius-card: 16px;
   --gb-shadow-card: 0 2px 12px rgba(15, 23, 42, 0.05);
@@ -68,19 +94,20 @@
 }
 
 html.dark {
-  --gb-surface: #161A22;
+  --gb-surface: #161920;
   --gb-surface-alt: #222630;
-  --gb-border: #272C37;
-  --gb-text: #F3F4F7;
+  --gb-border: #2E3442;
+  --gb-text: #F4F4F5;
   --gb-text-secondary: #D4D4D8;
-  --gb-text-muted: #A9AFBB;
-  --gb-brand: #9E0B38;
-  --gb-brand-hover: #87092F;
+  --gb-text-muted: #A1A1AA;
+  --gb-brand: #B81446;
+  --gb-brand-hover: #D61F56;
   --gb-brand-bright: #D61F56;
   --gb-brand-soft: #351320;
-  --gb-brand-on-soft: #FF9DB5;
+  --gb-brand-on-soft: #FDA4AF;
   --gb-on-brand: #FFFFFF;
-  --gb-savings: #3DDC97;
+  --gb-savings: #34D399;
+  --gb-savings-hover: #6EE7B7;
   --gb-savings-bg: #0E2E24;
   --gb-savings-on-soft: #6EE7B7;
   --gb-info: #7DD3FC;
@@ -167,6 +194,16 @@ html.dark .gb-hero-card {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
 }
 
+.pb-nav-safe {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  .pb-nav-safe {
+    padding-bottom: 2.5rem;
+  }
+}
+
 @keyframes gbReceiptPrintIn {
   0% {
     opacity: 0;
@@ -211,12 +248,28 @@ html.dark .gb-hero-card {
   animation: gbBarFillOnce 450ms cubic-bezier(0.16, 1, 0.3, 1) 1 both;
 }
 
+@keyframes gbScanSubtle {
+  0%, 100% {
+    box-shadow: 0 8px 20px rgba(158, 11, 56, 0.24), 0 0 0 0 rgba(158, 11, 56, 0.18);
+  }
+  50% {
+    box-shadow: 0 10px 24px rgba(158, 11, 56, 0.34), 0 0 0 6px rgba(158, 11, 56, 0);
+  }
+}
+
+.gb-scan-subtle {
+  animation: gbScanSubtle 2.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .gb-scan-subtle {
+    animation: none !important;
   }
 }
 

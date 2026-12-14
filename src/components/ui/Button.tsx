@@ -27,7 +27,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   ghost:
     'bg-transparent text-[var(--gb-text-secondary)] hover:bg-[var(--gb-surface-alt)] active:scale-[0.99]',
   savings:
-    'bg-[#047857] text-white hover:bg-[#065F46] active:scale-[0.99]',
+    'bg-[var(--gb-savings)] text-white hover:bg-[var(--gb-savings-hover)] active:scale-[0.99]',
   danger:
     'bg-[var(--gb-danger-bg)] text-[var(--gb-danger)] hover:opacity-90 active:scale-[0.99]',
   ink: 'bg-[var(--gb-text)] text-[var(--gb-surface)] hover:opacity-90 active:scale-[0.99]',

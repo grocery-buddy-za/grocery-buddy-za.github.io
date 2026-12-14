@@ -94,7 +94,7 @@ export function applySeoMetadata(
 export const NOT_FOUND_SEO_META: ViewSeoMeta = {
   title: 'Page Not Found (404) — Grocery Buddy ZA',
   description:
-    'This page could not be found on Grocery Buddy ZA. Return home to compare weekly specials and grocery baskets across South Africa.',
+    'This page could not be found on Grocery Buddy ZA. Return home to compare current specials and grocery baskets across South Africa.',
   path: '/404.html',
 };
 

@@ -612,6 +612,10 @@ export function SaveTechCacheView({
               <img
                 src={heroPhoto}
                 alt="Minimalist arrangement of a silver laptop, matte black smartphone, stainless steel espresso machine, and desktop monitor on a stone countertop"
+                width={800}
+                height={600}
+                loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onError={() => setHeroImgFailed(true)}
                 className="h-full w-full object-cover object-center lg:absolute lg:inset-0"

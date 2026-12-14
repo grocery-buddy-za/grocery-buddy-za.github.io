@@ -35,7 +35,7 @@ test('formatZar and formatZarWhole format South African Rands cleanly', () => {
 
 test('getShopFreshness returns clear Prices valid until dates for today, tomorrow, future, and ended', () => {
   const missing = getShopFreshness(undefined);
-  assert.equal(missing.label, 'Weekly specials');
+  assert.equal(missing.label, 'Current specials');
   assert.equal(missing.ended, false);
 
   const todayIso = jhbIsoOffsetDays(0);

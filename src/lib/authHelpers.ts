@@ -235,5 +235,91 @@ export function shouldPrefetchSecondaryViews(params: {
   return params.online && !params.saveData;
 }
 
+export interface InAppBrowserDetection {
+  isInApp: boolean;
+  appName: string | null;
+}
+
+export function detectInAppBrowser(
+  userAgent: string = typeof navigator !== 'undefined' ? navigator.userAgent : ''
+): InAppBrowserDetection {
+  const ua = String(userAgent || '');
+  if (!ua) return {isInApp: false, appName: null};
+
+  if (/FBAN|FBAV|FB_IAB/i.test(ua)) return {isInApp: true, appName: 'Facebook'};
+  if (/Instagram/i.test(ua)) return {isInApp: true, appName: 'Instagram'};
+  if (/BytedanceWebview|TikTok|musical_ly/i.test(ua)) {
+    return {isInApp: true, appName: 'TikTok'};
+  }
+  if (/WhatsApp/i.test(ua)) return {isInApp: true, appName: 'WhatsApp'};
+  if (/\bLine\//i.test(ua)) return {isInApp: true, appName: 'Line'};
+  if (/LinkedInApp/i.test(ua)) return {isInApp: true, appName: 'LinkedIn'};
+  if (/MicroMessenger/i.test(ua)) return {isInApp: true, appName: 'WeChat'};
+  if (/; wv\)/i.test(ua) && /Android/i.test(ua)) {
+    return {isInApp: true, appName: 'in-app browser'};
+  }
+  return {isInApp: false, appName: null};
+}
+
+export function isAuthStorageBlocked(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.cookieEnabled === false) {
+      return true;
+    }
+    const probeKey = '__gb_auth_probe__';
+    window.localStorage.setItem(probeKey, '1');
+    const localOk = window.localStorage.getItem(probeKey) === '1';
+    window.localStorage.removeItem(probeKey);
+
+    window.sessionStorage.setItem(probeKey, '1');
+    const sessionOk = window.sessionStorage.getItem(probeKey) === '1';
+    window.sessionStorage.removeItem(probeKey);
+
+    return !localOk || !sessionOk;
+  } catch {
+    return true;
+  }
+}
+
+export function isMissingInitialStateError(err: unknown): boolean {
+  const code = extractFirebaseErrorCode(err).toLowerCase();
+  if (
+    code === 'auth/missing-or-invalid-nonce' ||
+    code === 'auth/no-auth-event' ||
+    code === 'auth/web-storage-unsupported'
+  ) {
+    return true;
+  }
+  const msg =
+    err instanceof Error
+      ? err.message
+      : typeof err === 'string'
+        ? err
+        : err && typeof err === 'object' && 'message' in err
+          ? String((err as {message?: unknown}).message || '')
+          : '';
+  return /missing initial state/i.test(msg);
+}
+
+export function getOpenInChromeHref(
+  currentUrl: string,
+  userAgent: string = typeof navigator !== 'undefined' ? navigator.userAgent : ''
+): string {
+  const safeUrl = String(currentUrl || '').trim() || 'https://grocerybuddyza.co.za/';
+  if (/Android/i.test(userAgent)) {
+    try {
+      const parsed = new URL(safeUrl);
+      const scheme = parsed.protocol.replace(':', '') || 'https';
+      const hostAndPath = `${parsed.host}${parsed.pathname}${parsed.search}${parsed.hash}`;
+      return `intent://${hostAndPath}#Intent;scheme=${scheme};package=com.android.chrome;end`;
+    } catch {
+      return safeUrl;
+    }
+  }
+  return safeUrl;
+}
+
+
 
 

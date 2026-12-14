@@ -19,11 +19,11 @@ export function Chip({
   children,
   ...rest
 }: ChipProps) {
-  const heightClass = size === 'sm' ? 'min-h-[36px] px-2.5 text-xs' : 'min-h-[44px] px-3.5 text-xs';
+  const heightClass = 'min-h-[44px] px-3.5 text-xs';
 
   const toneClass = selected
     ? tone === 'savings'
-      ? 'bg-[#047857] text-white font-semibold'
+      ? 'bg-[var(--gb-savings)] text-white font-semibold'
       : tone === 'neutral'
         ? 'bg-[var(--gb-text)] text-[var(--gb-surface)] font-semibold'
         : 'bg-[var(--gb-brand)] text-[var(--gb-on-brand)] font-semibold'
@@ -39,7 +39,7 @@ export function Chip({
       {leadingIcon && <span className="shrink-0 inline-flex">{leadingIcon}</span>}
       <span>{children}</span>
       {typeof count === 'number' && (
-        <span className="gb-price text-[11px] opacity-85">({count})</span>
+        <span className="gb-price text-xs opacity-85">({count})</span>
       )}
     </button>
   );

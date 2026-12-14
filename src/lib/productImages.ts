@@ -84,7 +84,8 @@ const dataSaverListeners = new Set<() => void>();
 let cacheHydrated = false;
 let backendDisabled = false;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
-let manifestLoadPromise: Promise<void> | null = null;
+const storeManifestPromises = new Map<ShopKey, Promise<void>>();
+let brandManifestPromise: Promise<void> | null = null;
 let dataSaverState: boolean | null = null;
 
 function readInitialDataSaver(): boolean {
@@ -366,66 +367,118 @@ function lookupCachedUrl(store: ShopKey, name: string): string | null {
   return null;
 }
 
-export function preloadProductImagesManifest(): Promise<void> {
-  if (typeof window === 'undefined') return Promise.resolve();
-  if (manifestLoadPromise) return manifestLoadPromise;
+function notifyManifestListeners() {
+  for (const listener of manifestListeners) {
+    listener();
+  }
+}
 
-  manifestLoadPromise = (async () => {
+function ingestExactManifestEntries(exact?: Record<string, string>) {
+  if (!exact) return;
+  hydrateCache();
+  const now = Date.now();
+  const expiresAt = now + HIT_TTL_MS;
+  for (const [k, url] of Object.entries(exact)) {
+    const colonIdx = k.indexOf(':');
+    const storeKey =
+      colonIdx > -1 ? (k.slice(0, colonIdx) as ShopKey) : undefined;
+    const itemName = colonIdx > -1 ? k.slice(colonIdx + 1) : k;
+    const normalized = resolveProductImageSrc(url, storeKey);
+    if (
+      normalized &&
+      !sessionFailedUrls.has(normalized) &&
+      isUrlSafeForProduct(normalized, itemName, storeKey)
+    ) {
+      const existing = memoryCache.get(k);
+      if (!existing || !existing.url || existing.expiresAt <= now) {
+        memoryCache.set(k, {
+          url: normalized,
+          expiresAt,
+          fromManifest: true,
+        });
+      }
+    }
+  }
+}
+
+function ingestBrandManifestEntries(brand?: Record<string, string>) {
+  if (!brand) return;
+  hydrateCache();
+  for (const [bk, url] of Object.entries(brand)) {
+    if (!canUseSharedBrandCache(bk)) continue;
+    const normalized = resolveProductImageSrc(url);
+    if (
+      normalized &&
+      !isOwnHostedImageUrl(normalized) &&
+      !sessionFailedUrls.has(normalized)
+    ) {
+      brandCache.set(bk, normalized);
+    }
+  }
+}
+
+export function preloadStoreProductImagesManifest(store: ShopKey): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  const existing = storeManifestPromises.get(store);
+  if (existing) return existing;
+
+  const promise = (async () => {
     try {
-      const res = await fetch('/product-images.json', {cache: 'default'});
+      const res = await fetch(`/product-images-${store}.json`, {
+        cache: 'default',
+      });
       if (!res.ok) return;
       const data = (await res.json()) as {
         exact?: Record<string, string>;
-        brand?: Record<string, string>;
       };
-      hydrateCache();
-      const now = Date.now();
-      const expiresAt = now + HIT_TTL_MS;
-      if (data.brand) {
-        for (const [bk, url] of Object.entries(data.brand)) {
-          if (!canUseSharedBrandCache(bk)) continue;
-          const normalized = resolveProductImageSrc(url);
-          if (
-            normalized &&
-            !isOwnHostedImageUrl(normalized) &&
-            !sessionFailedUrls.has(normalized)
-          ) {
-            brandCache.set(bk, normalized);
-          }
-        }
-      }
-      if (data.exact) {
-        for (const [k, url] of Object.entries(data.exact)) {
-          const colonIdx = k.indexOf(':');
-          const storeKey =
-            colonIdx > -1 ? (k.slice(0, colonIdx) as ShopKey) : undefined;
-          const itemName = colonIdx > -1 ? k.slice(colonIdx + 1) : k;
-          const normalized = resolveProductImageSrc(url, storeKey);
-          if (
-            normalized &&
-            !sessionFailedUrls.has(normalized) &&
-            isUrlSafeForProduct(normalized, itemName, storeKey)
-          ) {
-            const existing = memoryCache.get(k);
-            if (!existing || !existing.url || existing.expiresAt <= now) {
-              memoryCache.set(k, {
-                url: normalized,
-                expiresAt,
-                fromManifest: true,
-              });
-            }
-          }
-        }
-      }
-      for (const listener of manifestListeners) {
-        listener();
-      }
+      ingestExactManifestEntries(data.exact);
+      notifyManifestListeners();
     } catch {
-      // Optional warm manifest may not exist in dev/offline edge cases
+      // Optional per-store manifest may not exist in offline/edge cases
     }
   })();
 
-  return manifestLoadPromise;
+  storeManifestPromises.set(store, promise);
+  return promise;
+}
+
+export function preloadBrandProductImagesManifest(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  if (brandManifestPromise) return brandManifestPromise;
+
+  brandManifestPromise = (async () => {
+    try {
+      const res = await fetch('/product-images-brand.json', {
+        cache: 'default',
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        brand?: Record<string, string>;
+      };
+      ingestBrandManifestEntries(data.brand);
+      notifyManifestListeners();
+    } catch {
+      // Optional shared-brand manifest may not exist in offline/edge cases
+    }
+  })();
+
+  return brandManifestPromise;
+}
+
+export function preloadProductImagesManifest(store?: ShopKey): Promise<void> {
+  if (store) {
+    return preloadStoreProductImagesManifest(store);
+  }
+  return preloadBrandProductImagesManifest();
+}
+
+export function resetProductImageManifestStateForTest(): void {
+  storeManifestPromises.clear();
+  brandManifestPromise = null;
+  memoryCache.clear();
+  brandCache.clear();
+  sessionFailedUrls.clear();
+  cacheHydrated = false;
 }
 
 export function markHotlinkFailed(url: string, cacheKey?: string) {
@@ -449,12 +502,12 @@ export function markImageBackendUnavailable(): void {
 }
 
 /**
- * Ensures the warm static product-images manifest is preloaded when data-saver
- * is off; never fires live retailer scraping endpoints from shopper screens.
+ * Ensures the warm static per-store product-image manifests are preloaded when
+ * data-saver is off; never loads the monolithic 4.9MB manifest or live scraping endpoints.
  */
 export function prefetchProductImages(
-  _items?: Array<{
-    store: ShopKey;
+  items?: Array<{
+    store?: ShopKey;
     name: string;
     image?: string;
     image_web?: string;
@@ -463,7 +516,25 @@ export function prefetchProductImages(
   _priority = true
 ): void {
   if (typeof window === 'undefined' || getDataSaverImages()) return;
-  void preloadProductImagesManifest();
+  if (!items || items.length === 0) {
+    void preloadBrandProductImagesManifest();
+    return;
+  }
+  const stores = new Set<ShopKey>();
+  let needsBrand = false;
+  for (const item of items) {
+    if (item.store) {
+      stores.add(item.store);
+    } else {
+      needsBrand = true;
+    }
+  }
+  for (const store of stores) {
+    void preloadStoreProductImagesManifest(store);
+  }
+  if (needsBrand) {
+    void preloadBrandProductImagesManifest();
+  }
 }
 
 export function useProductImage(
@@ -509,13 +580,26 @@ export function useProductImage(
 
   useEffect(() => {
     if (skipLookup || validExplicit || !name.trim()) return;
-    void preloadProductImagesManifest();
+    let active = true;
     const onManifest = () => setManifestTick((t) => t + 1);
     manifestListeners.add(onManifest);
+
+    if (store) {
+      void preloadStoreProductImagesManifest(store).then(() => {
+        if (!active) return;
+        if (!lookupCachedUrl(store, name) && canUseSharedBrandCache(name)) {
+          void preloadBrandProductImagesManifest();
+        }
+      });
+    } else {
+      void preloadBrandProductImagesManifest();
+    }
+
     return () => {
+      active = false;
       manifestListeners.delete(onManifest);
     };
-  }, [skipLookup, validExplicit, name]);
+  }, [skipLookup, validExplicit, name, store]);
 
   useEffect(() => {
     if (validExplicit) {

@@ -374,6 +374,8 @@ export function computeBasketSplit(
   };
 }
 
+export type BasketSplitSummary = ReturnType<typeof computeBasketSplit>;
+
 export interface WatchlistMatch {
   watch: WatchedItem;
   bestProduct: IndexedProduct;
@@ -382,6 +384,8 @@ export interface WatchlistMatch {
   effectivePrice: number;
   freshness: ReturnType<typeof getShopFreshness>;
 }
+
+export type WatchMatchResult = WatchlistMatch;
 
 export function findWatchlistMatches(
   watchedItems: WatchedItem[],

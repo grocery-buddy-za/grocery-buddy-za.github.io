@@ -1523,7 +1523,7 @@ export function ImageFinderPage() {
                 <h1 className="text-base sm:text-lg font-bold tracking-tight">
                   Image Finder
                 </h1>
-                <span className="rounded-md bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 px-2 py-0.5 text-[11px] font-semibold">
+                <span className="rounded-md bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 px-2 py-0.5 text-xs font-semibold">
                   Admin · Phase 1
                 </span>
               </div>
@@ -2021,6 +2021,7 @@ export function ImageFinderPage() {
                             width={44}
                             height={44}
                             loading="lazy"
+                            decoding="async"
                             referrerPolicy="no-referrer"
                             onError={(e) => swapToPlaceholderImage(e.currentTarget)}
                             className="h-11 w-11 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white object-contain p-0.5"
@@ -2030,7 +2031,7 @@ export function ImageFinderPage() {
                           <div className="font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">
                             {product.name}
                           </div>
-                          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 flex flex-wrap items-center gap-2 mt-0.5">
+                          <div className="text-xs text-zinc-500 dark:text-zinc-400 flex flex-wrap items-center gap-2 mt-0.5">
                             <span className="font-mono">{product.id}</span>
                             {found?.imageUrl && isHttpOrHttpsUrl(found.imageUrl) && (
                               <a
@@ -2062,7 +2063,7 @@ export function ImageFinderPage() {
                         <td className="py-2 px-2 text-zinc-600 dark:text-zinc-400">
                           <div>{product.size || '—'}</div>
                           {product.barcode && (
-                            <div className="font-mono text-[11px] text-zinc-500">
+                            <div className="font-mono text-xs text-zinc-500">
                               {product.barcode}
                             </div>
                           )}
@@ -2081,12 +2082,12 @@ export function ImageFinderPage() {
                               </div>
                               <div className="flex items-center gap-1.5">
                                 <span
-                                  className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${confidenceBadgeClass(found.confidence)}`}
+                                  className={`rounded px-1.5 py-0.5 text-xs font-semibold uppercase ${confidenceBadgeClass(found.confidence)}`}
                                 >
                                   {found.confidence}
                                 </span>
                                 {found.width && found.height ? (
-                                  <span className="text-[11px] text-zinc-500 tabular-nums">
+                                  <span className="text-xs text-zinc-500 tabular-nums">
                                     {found.width}×{found.height}
                                   </span>
                                 ) : null}
@@ -2098,7 +2099,7 @@ export function ImageFinderPage() {
                                 <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                                 <span>Not found</span>
                               </div>
-                              <div className="text-[11px] text-zinc-500 line-clamp-1" title={missing.reason}>
+                              <div className="text-xs text-zinc-500 line-clamp-1" title={missing.reason}>
                                 {missing.reason}
                               </div>
                             </div>
@@ -2123,7 +2124,7 @@ export function ImageFinderPage() {
                             type="button"
                             onClick={() => void handleFindSingle(product)}
                             disabled={finderRunning || detectRunning || Boolean(activeStep)}
-                            className="rounded-lg border border-zinc-200 dark:border-zinc-700 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 cursor-pointer"
+                            className="min-h-[44px] rounded-lg border border-zinc-200 dark:border-zinc-700 px-3 py-1 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 cursor-pointer"
                           >
                             {found ? 'Re-find' : 'Find 1'}
                           </button>
@@ -2162,7 +2163,7 @@ function KpiCard({
             : 'text-zinc-900 dark:text-zinc-100';
   return (
     <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3.5 py-3">
-      <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+      <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
         {label}
       </div>
       <div className={`text-xl font-bold tabular-nums mt-0.5 ${valueClass}`}>

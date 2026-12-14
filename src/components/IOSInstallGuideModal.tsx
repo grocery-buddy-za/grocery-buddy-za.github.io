@@ -130,7 +130,7 @@ export function IOSInstallGuideModal({
             <button
               type="button"
               onClick={() => void handleCopyUrl()}
-              className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-zinc-900 dark:text-zinc-100 shadow-xs hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-zinc-900 dark:text-zinc-100 shadow-xs hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
             >
               {copied ? (
                 <>

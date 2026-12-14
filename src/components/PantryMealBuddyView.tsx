@@ -390,7 +390,7 @@ export function PantryMealBuddyView({
               key={tab.key}
               type="button"
               onClick={() => setStorageFilter(tab.key)}
-              className={`flex-1 min-h-[44px] rounded-lg px-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`flex-1 min-h-[44px] rounded-lg px-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                 storageFilter === tab.key
                   ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-xs'
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
@@ -439,7 +439,7 @@ export function PantryMealBuddyView({
                   <button
                     type="button"
                     onClick={() => setPantrySearch('')}
-                    className="mt-2 min-h-[32px] rounded-lg px-3 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline"
+                    className="mt-2 min-h-[44px] rounded-lg px-3 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline"
                   >
                     Clear search
                   </button>
@@ -633,13 +633,13 @@ export function PantryMealBuddyView({
 
         {isGenerating && (
           <section className="rounded-2xl bg-white dark:bg-zinc-900 p-6 space-y-4 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
-            <div className="h-6 w-2/5 rounded-lg bg-zinc-100 dark:bg-zinc-800 animate-pulse" />
-            <div className="h-4 w-4/5 rounded-lg bg-zinc-100 dark:bg-zinc-800 animate-pulse" />
+            <div className="h-6 w-2/5 rounded-lg bg-zinc-100 dark:bg-zinc-800" />
+            <div className="h-4 w-4/5 rounded-lg bg-zinc-100 dark:bg-zinc-800" />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 pt-2">
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
-                  className="h-40 rounded-xl bg-zinc-50 dark:bg-zinc-950 animate-pulse"
+                  className="h-40 rounded-xl bg-zinc-50 dark:bg-zinc-950"
                 />
               ))}
             </div>

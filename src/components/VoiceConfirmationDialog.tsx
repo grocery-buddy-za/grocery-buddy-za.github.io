@@ -223,7 +223,7 @@ export function VoiceConfirmationDialog({
             <button
               type="button"
               onClick={onStopSpeakMore}
-              className="shrink-0 rounded-lg bg-orange-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-orange-700"
+              className="shrink-0 min-h-[44px] rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-700"
             >
               Stop
             </button>
@@ -287,11 +287,11 @@ export function VoiceConfirmationDialog({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             {item.isCustom ? (
-                              <p className="inline-flex items-center gap-1 rounded-md bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200">
+                              <p className="inline-flex items-center gap-1 rounded-md bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-200">
                                 <span>Unmatched · custom item</span>
                               </p>
                             ) : item.matchedProduct ? (
-                              <p className="flex items-center gap-1 truncate text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                              <p className="flex items-center gap-1 truncate text-xs font-medium text-emerald-700 dark:text-emerald-400">
                                 <Sparkles
                                   className="h-3 w-3 shrink-0"
                                   aria-hidden="true"
@@ -358,12 +358,12 @@ export function VoiceConfirmationDialog({
               onChange={(e) => setExtraInput(e.target.value)}
               placeholder="Add another item..."
               aria-label="Add another item to voice list"
-              className="h-10 flex-1 min-w-0 rounded-xl bg-zinc-100 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-600/50"
+              className="h-11 flex-1 min-w-0 rounded-xl bg-zinc-100 dark:bg-zinc-950 px-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-600/50"
             />
             <button
               type="submit"
               disabled={!extraInput.trim()}
-              className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-3.5 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-45"
+              className="inline-flex h-11 shrink-0 items-center gap-1 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-3.5 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-45"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Add</span>
@@ -389,7 +389,7 @@ export function VoiceConfirmationDialog({
               <button
                 type="button"
                 onClick={onTryAgain}
-                className="flex min-h-[42px] sm:w-36 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-zinc-900 ring-1 ring-zinc-200 dark:ring-zinc-700 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                className="flex min-h-[44px] sm:w-36 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-zinc-900 ring-1 ring-zinc-200 dark:ring-zinc-700 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
               >
                 <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Try again</span>
@@ -398,7 +398,7 @@ export function VoiceConfirmationDialog({
               <button
                 type="button"
                 onClick={isListeningMore ? onStopSpeakMore : onSpeakMore}
-                className={`flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
+                className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
                   isListeningMore
                     ? 'bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-200 ring-1 ring-orange-400'
                     : 'bg-orange-50 dark:bg-orange-950/40 text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/70'

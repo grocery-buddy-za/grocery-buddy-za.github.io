@@ -34,13 +34,13 @@ export function StoreBadge({
         </span>
       )}
       {isCheapest && (
-        <span className="inline-flex items-center rounded-[var(--gb-radius-control)] bg-[#047857] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+        <span className="inline-flex items-center rounded-[var(--gb-radius-control)] bg-[var(--gb-savings)] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-white">
           Cheapest
         </span>
       )}
       {loyaltyTag && (
         <span
-          className={`inline-flex items-center rounded-[var(--gb-radius-control)] px-2 py-0.5 text-[11px] font-semibold ${
+          className={`inline-flex items-center rounded-[var(--gb-radius-control)] px-2 py-0.5 text-xs font-semibold ${
             loyaltyTag === 'No card needed'
               ? 'bg-[var(--gb-surface-alt)] text-[var(--gb-text-secondary)] border border-[var(--gb-border)]'
               : 'bg-[var(--gb-info-bg)] text-[var(--gb-info-on-soft)]'

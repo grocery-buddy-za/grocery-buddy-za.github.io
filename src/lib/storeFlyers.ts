@@ -80,8 +80,8 @@ export function dedupeAndOrderFlyerSlides(
   const active = slides
     .map((s, idx) => ({
       slide: {
-        title: s.title.trim() || 'Weekly specials',
-        validLabel: s.validLabel.trim() || 'Weekly specials',
+        title: s.title.trim() || 'Current specials',
+        validLabel: s.validLabel.trim() || 'Current specials',
         image: upgradeFlyerImageUrl(s.image || ''),
         ...(s.url ? {url: s.url} : {}),
         ...(s.expiresOn ? {expiresOn: s.expiresOn} : {}),

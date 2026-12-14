@@ -99,6 +99,12 @@ export function getRelativeLuminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+export const GB_MAP_COLORS = {
+  pinOrange: '#C2410C',
+  pinBorder: '#FFFFFF',
+  pinGlyph: '#FFFFFF',
+} as const;
+
 export function getContrastRatio(hexA: string, hexB: string): number {
   const lumA = getRelativeLuminance(hexA);
   const lumB = getRelativeLuminance(hexB);

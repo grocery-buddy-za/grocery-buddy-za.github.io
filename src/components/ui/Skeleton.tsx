@@ -6,7 +6,7 @@ export function Skeleton({className = ''}: SkeletonProps) {
   return (
     <div
       aria-hidden="true"
-      className={`rounded-[var(--gb-radius-control)] bg-[var(--gb-surface-alt)] animate-pulse motion-reduce:animate-none ${className}`}
+      className={`rounded-[var(--gb-radius-control)] bg-[var(--gb-surface-alt)] opacity-75 ${className}`}
     />
   );
 }
@@ -16,7 +16,7 @@ export function ViewSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading view"
-      className="space-y-4 animate-pulse motion-reduce:animate-none"
+      className="space-y-4"
     >
       <div className="rounded-[var(--gb-radius-card)] bg-[var(--gb-surface)] p-5 sm:p-6 space-y-4 shadow-[var(--gb-shadow-card)]">
         <Skeleton className="h-4 w-40" />
@@ -36,8 +36,8 @@ export function SpecialsGridSkeleton() {
   return (
     <div
       aria-busy="true"
-      aria-label="Loading weekly specials"
-      className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 animate-pulse motion-reduce:animate-none"
+      aria-label="Loading current specials"
+      className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
     >
       {Array.from({length: 10}).map((_, idx) => (
         <div
@@ -60,7 +60,7 @@ export function CompareRowSkeleton() {
     <div
       aria-busy="true"
       aria-label="Comparing store prices"
-      className="grid grid-cols-1 gap-3 sm:grid-cols-3 animate-pulse motion-reduce:animate-none"
+      className="grid grid-cols-1 gap-3 sm:grid-cols-3"
     >
       {Array.from({length: 3}).map((_, idx) => (
         <div

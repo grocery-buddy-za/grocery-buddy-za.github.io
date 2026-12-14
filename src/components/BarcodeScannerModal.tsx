@@ -594,7 +594,7 @@ export function BarcodeScannerModal({
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                 <div className="h-20 sm:h-24 w-56 sm:w-64 max-w-[82%] rounded-xl border-2 border-orange-400/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
               </div>
-              <span className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-lg bg-black/75 px-2.5 py-1 text-[11px] font-medium text-white">
+              <span className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-lg bg-black/75 px-2.5 py-1 text-xs font-medium text-white">
                 Align barcode inside box
               </span>
               <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
@@ -604,7 +604,7 @@ export function BarcodeScannerModal({
                     onClick={() => void toggleTorch()}
                     aria-pressed={torchOn}
                     aria-label={torchOn ? 'Turn off flashlight' : 'Turn on flashlight'}
-                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-zinc-900/90 px-2.5 text-xs font-semibold text-white hover:bg-zinc-800"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-zinc-900/90 px-3 text-xs font-semibold text-white hover:bg-zinc-800"
                   >
                     {torchOn ? (
                       <FlashlightOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -617,7 +617,7 @@ export function BarcodeScannerModal({
                 <button
                   type="button"
                   onClick={stopCamera}
-                  className="min-h-[34px] rounded-lg bg-zinc-900/90 px-3 text-xs font-semibold text-white hover:bg-zinc-800"
+                  className="min-h-[44px] rounded-lg bg-zinc-900/90 px-3.5 text-xs font-semibold text-white hover:bg-zinc-800"
                 >
                   Stop
                 </button>
@@ -677,7 +677,7 @@ export function BarcodeScannerModal({
 
         {/* Quick SA barcodes */}
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+          <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
             Test SA barcodes:
           </span>
           {SAMPLE_BARCODES.map((sample) => (
@@ -688,7 +688,7 @@ export function BarcodeScannerModal({
                 setManualBarcode(sample.barcode);
                 void handleLookupCode(sample.barcode);
               }}
-              className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:bg-orange-50 dark:hover:bg-orange-950/30 hover:text-orange-700 dark:hover:text-orange-300"
+              className="min-h-[44px] rounded-lg bg-zinc-100 dark:bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-orange-50 dark:hover:bg-orange-950/30 hover:text-orange-700 dark:hover:text-orange-300"
             >
               {sample.label}
             </button>
@@ -717,7 +717,7 @@ export function BarcodeScannerModal({
               )}
               <div className="min-w-0 flex-1">
                 <p className="font-bold">{notice.title}</p>
-                <p className="mt-0.5 text-[11px] opacity-90">{notice.detail}</p>
+                <p className="mt-0.5 text-xs opacity-90">{notice.detail}</p>
               </div>
             </div>
             {(notice.kind === 'network-error' || notice.kind === 'camera-error') && (
@@ -726,7 +726,7 @@ export function BarcodeScannerModal({
                   <button
                     type="button"
                     onClick={() => void handleLookupCode(notice.barcode!)}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-red-800 dark:bg-red-200 px-3 text-[11px] font-semibold text-white dark:text-red-950"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-red-800 dark:bg-red-200 px-3 text-xs font-semibold text-white dark:text-red-950"
                   >
                     <RefreshCw className="h-3 w-3" aria-hidden="true" />
                     <span>Retry lookup</span>
@@ -736,7 +736,7 @@ export function BarcodeScannerModal({
                   <button
                     type="button"
                     onClick={() => void startCamera()}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-amber-900 dark:bg-amber-200 px-3 text-[11px] font-semibold text-white dark:text-amber-950"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-amber-900 dark:bg-amber-200 px-3 text-xs font-semibold text-white dark:text-amber-950"
                   >
                     <RefreshCw className="h-3 w-3" aria-hidden="true" />
                     <span>Try camera again</span>
@@ -764,7 +764,7 @@ export function BarcodeScannerModal({
               <div className="min-w-0 flex-1">
                 <p className="font-mono text-xs font-semibold text-zinc-700 dark:text-zinc-300 break-all flex flex-wrap items-center gap-1.5">
                   <span>Barcode {result.barcode}</span>
-                  <span className="font-sans text-[11px] font-normal text-zinc-500 dark:text-zinc-400">
+                  <span className="font-sans text-xs font-normal text-zinc-500 dark:text-zinc-400">
                     ·{' '}
                     {result.source === 'catalogue'
                       ? 'SA Catalogue Match'
@@ -781,7 +781,7 @@ export function BarcodeScannerModal({
                   {memorySaved && (
                     <span
                       data-testid="barcode-saved-badge"
-                      className="rounded-md bg-emerald-100 dark:bg-emerald-950/60 px-1.5 py-0.5 font-sans text-[10px] font-bold text-emerald-800 dark:text-emerald-300"
+                      className="rounded-md bg-emerald-100 dark:bg-emerald-950/60 px-1.5 py-0.5 font-sans text-xs font-bold text-emerald-800 dark:text-emerald-300"
                     >
                       Saved on device
                     </span>
@@ -802,7 +802,7 @@ export function BarcodeScannerModal({
                   </p>
                 ) : (
                   result.name && (
-                    <p className="mt-0.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
+                    <p className="mt-0.5 text-xs font-medium text-zinc-600 dark:text-zinc-300">
                       Recognized offline staple — tap Search or 7-Store Compare below to check current specials, or save straight to Pantry.
                     </p>
                   )
@@ -814,7 +814,7 @@ export function BarcodeScannerModal({
                   onChange={(e) => setCustomName(e.target.value)}
                   placeholder="Type product name to search (e.g. Sunfoil 2L)"
                   aria-label="Scanned product name"
-                  className="mt-1.5 min-h-[40px] w-full rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                  className="mt-1.5 min-h-[44px] w-full rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
                 />
               </div>
             </div>
@@ -823,11 +823,11 @@ export function BarcodeScannerModal({
               result.comparison.perStore.some((row) => Boolean(row.best)) && (
                 <div className="rounded-xl bg-white/90 dark:bg-zinc-950/60 p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[11px] font-bold text-zinc-800 dark:text-zinc-200">
+                    <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
                       7-Store Price Check
                     </p>
                     {result.comparison.saveVsDearest > 0 && (
-                      <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                      <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                         Save {formatZar(result.comparison.saveVsDearest)} vs dearest
                       </span>
                     )}
@@ -839,7 +839,7 @@ export function BarcodeScannerModal({
                         return (
                           <div
                             key={row.store}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-zinc-50/80 dark:bg-zinc-900/50 px-2.5 py-1.5 text-[11px] text-zinc-500 dark:text-zinc-400"
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-zinc-50/80 dark:bg-zinc-900/50 px-2.5 py-1.5 text-xs text-zinc-500 dark:text-zinc-400"
                           >
                             <ShopLogo store={row.store} size="sm" />
                             <span>No active special</span>
@@ -881,7 +881,7 @@ export function BarcodeScannerModal({
                                   {best.name}
                                 </p>
                               )}
-                              <p className="text-[10px] text-zinc-500 dark:text-zinc-400 tabular-nums break-words">
+                              <p className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums break-words">
                                 {best.unitDisplay || row.label}
                                 {hasCardDiscount
                                   ? ` · ${loyalty.name}: ${formatZar(best.cardPrice)} (shelf ${formatZar(best.price)})`
@@ -910,7 +910,7 @@ export function BarcodeScannerModal({
                                   onAddScannedToOrder(best);
                                   onClose();
                                 }}
-                                className="inline-flex min-h-[32px] items-center gap-0.5 rounded-lg bg-orange-700 px-2.5 text-[11px] font-semibold text-white hover:bg-orange-800 whitespace-nowrap"
+                                className="inline-flex min-h-[44px] items-center gap-0.5 rounded-lg bg-orange-700 px-3 text-xs font-semibold text-white hover:bg-orange-800 whitespace-nowrap"
                               >
                                 <Plus className="h-3 w-3" aria-hidden="true" />
                                 <span>Add</span>
@@ -932,7 +932,7 @@ export function BarcodeScannerModal({
                   onChange={(e) => setCustomQty(e.target.value)}
                   placeholder="Pack / Qty (e.g. 2 L)"
                   aria-label="Scanned quantity"
-                  className="min-h-[38px] rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                  className="min-h-[44px] rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
                 />
                 <select
                   value={customStorage}
@@ -940,7 +940,7 @@ export function BarcodeScannerModal({
                     setCustomStorage(e.target.value as PantryStorage)
                   }
                   aria-label="Scanned item storage"
-                  className="min-h-[38px] rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                  className="min-h-[44px] rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
                 >
                   <option value="pantry">Pantry</option>
                   <option value="fridge">Fridge</option>
@@ -954,7 +954,7 @@ export function BarcodeScannerModal({
                   onChange={(e) => setCustomNote(e.target.value)}
                   placeholder="Personal note or pack reminder (saved offline)"
                   aria-label="Barcode personal note"
-                  className="min-h-[38px] min-w-0 flex-1 rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-lg bg-white dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
                 />
                 <button
                   type="button"
@@ -970,7 +970,7 @@ export function BarcodeScannerModal({
                     });
                     if (saved) setMemorySaved(true);
                   }}
-                  className="min-h-[38px] shrink-0 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-3 text-[11px] font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-40 whitespace-nowrap"
+                  className="min-h-[44px] shrink-0 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-3 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-40 whitespace-nowrap"
                 >
                   {memorySaved ? 'Update note' : 'Remember'}
                 </button>
@@ -982,7 +982,7 @@ export function BarcodeScannerModal({
                       setMemorySaved(false);
                       setCustomNote('');
                     }}
-                    className="min-h-[38px] shrink-0 rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 hover:text-red-600 dark:hover:text-red-400"
+                    className="min-h-[44px] shrink-0 rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:text-red-600 dark:hover:text-red-400"
                   >
                     Forget
                   </button>

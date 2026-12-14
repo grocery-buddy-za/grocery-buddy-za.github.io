@@ -1354,7 +1354,7 @@ export function renderTillSlipPostCanvas(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(
-      'Loading weekly specials…',
+      'Loading current specials…',
       width / 2,
       slipTop + slipH / 2
     );

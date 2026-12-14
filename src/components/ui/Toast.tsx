@@ -28,7 +28,7 @@ export function Toast({
         <button
           type="button"
           onClick={onAction}
-          className="shrink-0 min-h-[36px] rounded-[var(--gb-radius-control)] px-2.5 text-xs font-bold text-[var(--gb-brand-bright)] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gb-brand)]"
+          className="shrink-0 min-h-[44px] rounded-[var(--gb-radius-control)] px-2.5 text-xs font-bold text-[var(--gb-brand-bright)] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gb-brand)]"
         >
           {actionLabel}
         </button>
@@ -38,7 +38,7 @@ export function Toast({
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss notification"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--gb-radius-control)] text-[var(--gb-surface)]/80 hover:text-[var(--gb-surface)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gb-brand)]"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--gb-radius-control)] text-[var(--gb-surface)]/80 hover:text-[var(--gb-surface)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gb-brand)]"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>

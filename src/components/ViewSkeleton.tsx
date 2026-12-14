@@ -3,7 +3,7 @@ export function ViewSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading view"
-      className="space-y-4 animate-pulse"
+      className="space-y-4"
     >
       <div className="rounded-3xl bg-white dark:bg-zinc-900 p-5 sm:p-7 space-y-4 shadow-[0_2px_10px_rgba(15,23,42,0.04)] dark:shadow-none">
         <div className="h-4 w-40 rounded bg-zinc-200 dark:bg-zinc-800" />
@@ -23,8 +23,8 @@ export function SpecialsGridSkeleton() {
   return (
     <div
       aria-busy="true"
-      aria-label="Loading weekly specials"
-      className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 animate-pulse"
+      aria-label="Loading current specials"
+      className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
     >
       {Array.from({length: 10}).map((_, idx) => (
         <div
@@ -47,7 +47,7 @@ export function CompareRowSkeleton() {
     <div
       aria-busy="true"
       aria-label="Comparing store prices"
-      className="grid grid-cols-1 gap-3 sm:grid-cols-3 animate-pulse"
+      className="grid grid-cols-1 gap-3 sm:grid-cols-3"
     >
       {Array.from({length: 3}).map((_, idx) => (
         <div

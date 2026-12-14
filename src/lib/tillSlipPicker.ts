@@ -944,14 +944,14 @@ function buildEmptyTillSlip(
     savingPct: 0,
     isTieForCheapest: false,
     validUntil: '',
-    validUntilLabel: 'Weekly specials unavailable',
+    validUntilLabel: 'Current specials unavailable',
     headline: {
       patternIndex: 0,
-      text: "Check this week's specials before you shop.",
+      text: "Check today's current specials before you shop.",
       highlightTerm: 'specials',
     },
     screenReaderSummary:
-      'Weekly specials could not be loaded right now. Tap retry to refresh or continue without signing in.',
+      'Current specials could not be loaded right now. Tap retry to refresh or continue without signing in.',
     isStaple: false,
     matchedPreference: false,
     sourceKind,

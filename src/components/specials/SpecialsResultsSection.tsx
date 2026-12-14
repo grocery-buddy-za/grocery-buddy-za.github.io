@@ -1,0 +1,305 @@
+import type {RefObject} from 'react';
+import {ArrowUp, ShieldCheck} from 'lucide-react';
+import {getShopFreshness, getStoreLoyaltyProgram} from '../../lib/format';
+import {getNextSpecialsLimit, shouldShowBackToTop} from '../../lib/saShopper';
+import type {
+  CatalogueMeta,
+  CategoryKey,
+  IndexedProduct,
+  LoyaltyCardKey,
+  ShopKey,
+} from '../../types/grocery';
+import {InfoTooltip} from '../InfoTooltip';
+import {SpecialsProductCard} from './SpecialsProductCard';
+import {SpecialsGridSkeleton} from '../ViewSkeleton';
+
+interface SpecialsResultsSectionProps {
+  resultsRef: RefObject<HTMLDivElement | null>;
+  loadMoreRef: RefObject<HTMLDivElement | null>;
+  catalogueLength: number;
+  catalogueStatus: 'loading' | 'ready' | 'error';
+  catalogueWarning: string | null;
+  catalogueMeta: CatalogueMeta | null;
+  searchQuery: string;
+  deferredSearchQuery: string;
+  fuzzyUsedQuery: string | null;
+  selectedShop: 'all' | ShopKey;
+  selectedCategory: CategoryKey;
+  inferredAisle: CategoryKey | null;
+  inferredAisleLabel: string | null;
+  ownedCards: LoyaltyCardKey[];
+  filteredProducts: IndexedProduct[];
+  visibleProducts: IndexedProduct[];
+  visibleLimit: number;
+  pageSize: number;
+  scrollDepthY: number;
+  order: Record<string, number>;
+  unitPricesEnabled: boolean;
+  isProductWatched: (prod: IndexedProduct) => boolean;
+  onRetryLoad?: () => void;
+  onJumpToInferredAisle: (aisle: CategoryKey) => void;
+  onCheckAllStores: () => void;
+  onResetFilters: () => void;
+  onLoadMore: (next: number) => void;
+  onOpenProduct: (id: string) => void;
+  onToggleOrder: (id: string) => void;
+  onToggleWatch: (product: IndexedProduct) => void;
+}
+
+export function SpecialsResultsSection({
+  resultsRef,
+  loadMoreRef,
+  catalogueLength,
+  catalogueStatus,
+  catalogueWarning,
+  catalogueMeta,
+  searchQuery,
+  deferredSearchQuery,
+  fuzzyUsedQuery,
+  selectedShop,
+  selectedCategory,
+  inferredAisle,
+  inferredAisleLabel,
+  ownedCards,
+  filteredProducts,
+  visibleProducts,
+  visibleLimit,
+  pageSize,
+  scrollDepthY,
+  order,
+  unitPricesEnabled,
+  isProductWatched,
+  onRetryLoad,
+  onJumpToInferredAisle,
+  onCheckAllStores,
+  onResetFilters,
+  onLoadMore,
+  onOpenProduct,
+  onToggleOrder,
+  onToggleWatch,
+}: SpecialsResultsSectionProps) {
+  return (
+    <>
+      <div
+        id="specials-product-grid"
+        ref={resultsRef}
+        className="scroll-mt-20 flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-[var(--gb-text-muted)]"
+      >
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <h2 className="font-display text-base sm:text-lg font-bold text-[var(--gb-text)] mr-1">
+            {searchQuery.trim() ? `Results for “${searchQuery.trim()}”` : 'All specials'}
+          </h2>
+          <span className="tabular-nums">
+            Showing {visibleProducts.length.toLocaleString('en-ZA')} of{' '}
+            {filteredProducts.length.toLocaleString('en-ZA')}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="inline-flex flex-wrap items-center gap-1 text-xs text-[var(--gb-text-muted)]">
+            {selectedShop !== 'all' &&
+              (() => {
+                const selectedFresh = getShopFreshness(catalogueMeta?.shops[selectedShop]);
+                return (
+                  <>
+                    <span
+                      className={
+                        selectedFresh.ended
+                          ? 'font-semibold text-[var(--gb-danger)]'
+                          : selectedFresh.expiringSoon
+                            ? 'font-semibold text-[var(--gb-warning)]'
+                            : ''
+                      }
+                    >
+                      {selectedFresh.label}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                  </>
+                );
+              })()}
+            <span className="inline-flex items-center gap-0.5">
+              <span>Prices may differ by store/province</span>
+              <InfoTooltip
+                topic="province"
+                ariaLabel="Why prices may differ by store or province"
+                className="-my-2 -mx-1"
+              />
+            </span>
+          </span>
+        </div>
+        {inferredAisleLabel && selectedCategory === 'all' && inferredAisle && (
+          <button
+            type="button"
+            onClick={() => onJumpToInferredAisle(inferredAisle)}
+            className="min-h-[44px] inline-flex items-center font-semibold text-[var(--gb-brand)] hover:underline"
+          >
+            Jump to {inferredAisleLabel} aisle →
+          </button>
+        )}
+      </div>
+
+      {selectedShop !== 'all' &&
+        (selectedShop === 'dischem' ||
+          selectedShop === 'clicks' ||
+          (ownedCards.includes('vitality') &&
+            Boolean(getStoreLoyaltyProgram(selectedShop).vitality))) &&
+        (() => {
+          const loyalty = getStoreLoyaltyProgram(selectedShop);
+          return (
+            <div
+              className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs leading-snug ${loyalty.surfaceClass} ${loyalty.borderClass} text-[var(--gb-text)]`}
+            >
+              <ShieldCheck
+                className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${loyalty.textClass}`}
+                aria-hidden="true"
+              />
+              <p className="min-w-0">
+                <strong className={loyalty.textClass}>{loyalty.name}:</strong> {loyalty.shortBenefit}
+                {loyalty.vitality && (
+                  <>
+                    {' '}
+                    <strong className="text-[var(--gb-brand)]">Vitality {loyalty.vitality.program}:</strong>{' '}
+                    {loyalty.vitality.headline} on marked &ldquo;V&rdquo; items (link your {loyalty.name}).
+                  </>
+                )}
+              </p>
+            </div>
+          );
+        })()}
+
+      {catalogueWarning && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-warning-bg)] px-3.5 py-2 text-xs text-[var(--gb-warning)]"
+        >
+          <span>{catalogueWarning}</span>
+          {onRetryLoad && (
+            <button
+              type="button"
+              onClick={onRetryLoad}
+              className="min-h-[44px] rounded-xl bg-[var(--gb-surface)] px-3.5 text-xs font-semibold text-[var(--gb-text)]"
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      )}
+
+      {fuzzyUsedQuery && (
+        <p
+          role="status"
+          className="rounded-xl border border-[var(--gb-border)] bg-[var(--gb-info-bg)] px-3.5 py-2 text-xs text-[var(--gb-info-on-soft)]"
+        >
+          No exact match for &ldquo;{deferredSearchQuery.trim()}&rdquo; — showing closest matches for{' '}
+          <strong>&ldquo;{fuzzyUsedQuery}&rdquo;</strong>.
+        </p>
+      )}
+
+      {catalogueStatus === 'loading' && catalogueLength <= 30 ? (
+        <SpecialsGridSkeleton />
+      ) : catalogueStatus === 'error' && catalogueLength === 0 ? (
+        <div className="rounded-2xl bg-[var(--gb-surface)] p-8 text-center shadow-[var(--gb-shadow-card)] space-y-3">
+          <p className="text-sm font-bold text-[var(--gb-text)]">
+            Ag no — we couldn&apos;t load current specials right now
+          </p>
+          <p className="mx-auto max-w-md text-xs text-[var(--gb-text-muted)]">
+            Check your connection or tap below to try fetching the latest prices again.
+          </p>
+          {onRetryLoad && (
+            <button
+              type="button"
+              onClick={onRetryLoad}
+              className="min-h-[48px] rounded-xl bg-[var(--gb-brand)] px-5 text-xs sm:text-sm font-semibold text-[var(--gb-on-brand)] hover:bg-[var(--gb-brand-hover)] transition-colors"
+            >
+              Try again
+            </button>
+          )}
+        </div>
+      ) : filteredProducts.length === 0 ? (
+        <div className="rounded-2xl bg-[var(--gb-surface)] p-8 text-center shadow-[var(--gb-shadow-card)]">
+          <p className="text-sm font-semibold text-[var(--gb-text)]">
+            {searchQuery.trim()
+              ? `No specials available for “${searchQuery.trim()}” right now`
+              : 'No matching specials found'}
+          </p>
+          <p className="mt-1 text-xs text-[var(--gb-text-muted)]">
+            {selectedShop !== 'all'
+              ? 'Not listed at this store right now. Check all stores or reset filters.'
+              : 'Try a shorter item name like milk, bread or eggs, or pick another aisle.'}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            {selectedShop !== 'all' && (
+              <button
+                type="button"
+                onClick={onCheckAllStores}
+                className="min-h-[48px] rounded-xl bg-[var(--gb-brand)] px-5 py-2 text-xs font-semibold text-[var(--gb-on-brand)] hover:bg-[var(--gb-brand-hover)]"
+              >
+                Check all stores
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="min-h-[48px] rounded-xl bg-[var(--gb-text)] px-5 py-2 text-xs font-semibold text-[var(--gb-surface)]"
+            >
+              Reset filters
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {visibleProducts.map((item, itemIdx) => (
+            <SpecialsProductCard
+              key={item.id}
+              item={item}
+              itemIdx={itemIdx}
+              qty={order[item.id] || 0}
+              watched={isProductWatched(item)}
+              shopMetaForItem={catalogueMeta?.shops[item.store]}
+              ownedCards={ownedCards}
+              unitPricesEnabled={unitPricesEnabled}
+              onOpenProduct={onOpenProduct}
+              onToggleOrder={onToggleOrder}
+              onToggleWatch={onToggleWatch}
+            />
+          ))}
+        </div>
+      )}
+
+      {(visibleLimit < filteredProducts.length ||
+        shouldShowBackToTop(scrollDepthY, visibleLimit)) && (
+        <div
+          ref={visibleLimit < filteredProducts.length ? loadMoreRef : undefined}
+          className="pt-3 flex flex-col items-center gap-2"
+        >
+          {visibleLimit < filteredProducts.length && (
+            <>
+              <p className="text-xs text-[var(--gb-text-muted)] tabular-nums">
+                Showing {visibleProducts.length.toLocaleString('en-ZA')} of{' '}
+                {filteredProducts.length.toLocaleString('en-ZA')} specials
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  onLoadMore(getNextSpecialsLimit(visibleLimit, pageSize, filteredProducts.length))
+                }
+                className="min-h-[48px] rounded-xl bg-[var(--gb-surface)] px-5 py-2.5 text-xs font-semibold text-[var(--gb-text)] border border-[var(--gb-border)] shadow-[var(--gb-shadow-card)] hover:bg-[var(--gb-surface-alt)]"
+              >
+                Load more specials (
+                {(filteredProducts.length - visibleLimit).toLocaleString('en-ZA')} remaining)
+              </button>
+            </>
+          )}
+          {shouldShowBackToTop(scrollDepthY, visibleLimit) && (
+            <button
+              type="button"
+              onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--gb-surface-alt)] px-4 text-xs font-semibold text-[var(--gb-text)] hover:opacity-85 transition-colors"
+            >
+              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Back to top</span>
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

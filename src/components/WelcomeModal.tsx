@@ -28,7 +28,7 @@ const ONBOARDING_STEPS = [
     eyebrow: 'Step 1 of 3 · Instant compare',
     title: 'Compare prices across 7 SA stores in seconds',
     description:
-      'Stop paging through weekly catalogues. Type one item or scan a barcode to see Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem, and Clicks side by side — with the cheapest store highlighted immediately.',
+      'Stop paging through store catalogues. Type one item or scan a barcode to see Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem, and Clicks side by side — with the cheapest store highlighted immediately.',
     highlights: [
       'Spots the cheapest store per item at a glance',
       'Supports Xtra Savings, Smart Shopper, WRewards, mCard, Better Rewards, ClubCard & Vitality',
@@ -39,7 +39,7 @@ const ONBOARDING_STEPS = [
     eyebrow: 'Step 2 of 3 · Smart basket',
     title: 'Find the cheapest store for your whole basket',
     description:
-      'Build or speak your weekly grocery list and watch your running total update live. Grocery Buddy ZA tells you whether one shop beats splitting across stores after petrol.',
+      'Build or speak your grocery list and watch your running total update live. Grocery Buddy ZA tells you whether one shop beats splitting across stores after petrol.',
     highlights: [
       'Shows your running total and one-stop basket winner',
       'Trim or swap pack sizes in one tap if a list runs over budget',
@@ -198,7 +198,7 @@ export function WelcomeModal({
                   aria-selected={active}
                   aria-label={`Go to step ${idx + 1} of ${ONBOARDING_STEPS.length}`}
                   onClick={() => setStepIndex(idx)}
-                  className="flex h-8 items-center justify-center px-1"
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center px-1"
                 >
                   <span
                     className={`h-2 rounded-full transition-all duration-150 ${

@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {writeSplitProductImageManifests} from './split-product-images.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -683,6 +684,7 @@ async function main() {
       brand,
     };
     await fs.writeFile(outPath, JSON.stringify(payload));
+    await writeSplitProductImageManifests(payload, path.join(ROOT, 'public'));
     await fs.writeFile(missesPath, JSON.stringify([...attemptedMisses]));
     return payload;
   };

@@ -254,5 +254,83 @@ test('shouldPrefetchSecondaryViews respects offline and Save-Data constraints', 
   assert.equal(shouldPrefetchSecondaryViews({online: true, saveData: true}), false);
 });
 
+test('detectInAppBrowser identifies Facebook, Instagram, TikTok, WhatsApp, and Android WebView', async () => {
+  const {detectInAppBrowser} = await import('./authHelpers');
+  assert.deepEqual(
+    detectInAppBrowser('Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 [FBAN/FB4A;FBAV/440.0]'),
+    {isInApp: true, appName: 'Facebook'}
+  );
+  assert.deepEqual(
+    detectInAppBrowser('Mozilla/5.0 (iPhone) Instagram 310.0.0'),
+    {isInApp: true, appName: 'Instagram'}
+  );
+  assert.deepEqual(
+    detectInAppBrowser('Mozilla/5.0 (Linux; Android 13) BytedanceWebview/d8a21c6'),
+    {isInApp: true, appName: 'TikTok'}
+  );
+  assert.deepEqual(
+    detectInAppBrowser('Mozilla/5.0 (Linux; Android 13; wv) AppleWebKit/537.36'),
+    {isInApp: true, appName: 'in-app browser'}
+  );
+  assert.deepEqual(
+    detectInAppBrowser('Mozilla/5.0 (Linux; Android 14) Chrome/126.0.0.0 Mobile Safari/537.36'),
+    {isInApp: false, appName: null}
+  );
+});
+
+test('isMissingInitialStateError matches Firebase missing initial state messages and codes', async () => {
+  const {isMissingInitialStateError} = await import('./authHelpers');
+  assert.equal(
+    isMissingInitialStateError(
+      new Error('Unable to process request due to missing initial state. This may happen if browser sessionStorage is inaccessible.')
+    ),
+    true
+  );
+  assert.equal(
+    isMissingInitialStateError({code: 'auth/web-storage-unsupported'}),
+    true
+  );
+  assert.equal(
+    isMissingInitialStateError({code: 'auth/network-request-failed'}),
+    false
+  );
+});
+
+test('getOpenInChromeHref builds Android Chrome intent URL on Android and preserves URL elsewhere', async () => {
+  const {getOpenInChromeHref} = await import('./authHelpers');
+  assert.equal(
+    getOpenInChromeHref(
+      'https://www.grocerybuddyza.co.za/?view=signin',
+      'Mozilla/5.0 (Linux; Android 14) Mobile Safari/537.36'
+    ),
+    'intent://www.grocerybuddyza.co.za/?view=signin#Intent;scheme=https;package=com.android.chrome;end'
+  );
+  assert.equal(
+    getOpenInChromeHref(
+      'https://www.grocerybuddyza.co.za/?view=signin',
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'
+    ),
+    'https://www.grocerybuddyza.co.za/?view=signin'
+  );
+});
+
+test('isAuthStorageBlocked handles blocked storage safely without throwing', async () => {
+  const {isAuthStorageBlocked} = await import('./authHelpers');
+  assert.equal(isAuthStorageBlocked(), false);
+
+  const origWindow = (globalThis as {window?: unknown}).window;
+  (globalThis as {window?: unknown}).window = {
+    get localStorage() {
+      throw new Error('SecurityError');
+    },
+    get sessionStorage() {
+      throw new Error('SecurityError');
+    },
+  };
+  assert.equal(isAuthStorageBlocked(), true);
+  (globalThis as {window?: unknown}).window = origWindow;
+});
+
+
 
 

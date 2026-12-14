@@ -732,27 +732,27 @@ export function ContentStudioPage({
     Boolean(captions) && Boolean(selectedItem) && captionsForId !== selectedItem?.id;
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#111111]">
+    <div className="min-h-screen bg-[var(--gb-studio-bg)] text-[var(--gb-slip-ink)]">
       {/* Studio Top Bar */}
-      <header className="border-b-2 border-[#111111] bg-[#FFD600]">
+      <header className="border-b-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#111111] text-sm font-black text-[#FFD600]">
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[var(--gb-slip-ink)] text-sm font-black text-[var(--gb-slip-yellow)]">
               GB
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1
                   style={{fontFamily: 'var(--font-flyer)'}}
-                  className="truncate text-lg sm:text-xl font-extrabold tracking-tight text-[#111111]"
+                  className="truncate text-lg sm:text-xl font-extrabold tracking-tight text-[var(--gb-slip-ink)]"
                 >
                   Content Studio
                 </h1>
-                <span className="rounded border border-[#111111] bg-[#FFFDF7] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]">
+                <span className="rounded border border-[var(--gb-slip-ink)] bg-[var(--gb-slip-paper)] px-1.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--gb-slip-ink)]">
                   Admin
                 </span>
               </div>
-              <p className="font-mono text-[11px] font-semibold text-[#111111]/80">
+              <p className="font-mono text-xs font-semibold text-[var(--gb-slip-ink)]/80">
                 {allSpecials.length.toLocaleString()} items across 7 stores · Multi-store &amp; single-shop
               </p>
             </div>
@@ -766,7 +766,7 @@ export function ContentStudioPage({
                   data-testid="content-header-signout-btn"
                   onClick={() => void handleAdminSignOut()}
                   title={`Authorised as ${adminActor || fbUser?.email || 'Admin'}`}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border-2 border-[#111111] bg-[#111111] px-3 py-1.5 text-xs font-bold text-[#FFD600] hover:bg-zinc-800 transition-colors cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-ink)] px-3 py-1.5 text-xs font-bold text-[var(--gb-slip-yellow)] hover:bg-zinc-800 transition-colors cursor-pointer"
                 >
                   <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="max-w-[160px] truncate">
@@ -780,21 +780,21 @@ export function ContentStudioPage({
                   data-testid="content-header-signin-btn"
                   disabled={signingIn}
                   onClick={() => void handleAdminGoogleSignIn()}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border-2 border-[#111111] bg-[#111111] px-3 py-1.5 text-xs font-bold text-[#FFD600] hover:bg-zinc-800 disabled:opacity-60 transition-colors cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-ink)] px-3 py-1.5 text-xs font-bold text-[var(--gb-slip-yellow)] hover:bg-zinc-800 disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   {signingIn ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                   ) : (
                     <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  <span>{fbUser ? 'Switch Gmail (Admin)' : 'Sign in (Admin)'}</span>
+                  <span>{fbUser ? 'Switch Google (Admin)' : 'Sign in (Admin)'}</span>
                 </button>
               )
             )}
 
             <a
               href="/"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border-2 border-[#111111] bg-[#FFFDF7] px-3 py-1.5 text-xs font-bold text-[#111111] hover:bg-white transition-colors"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-paper)] px-3 py-1.5 text-xs font-bold text-[var(--gb-slip-ink)] hover:bg-white transition-colors"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Back to app</span>
@@ -805,35 +805,35 @@ export function ContentStudioPage({
 
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:py-6">
         {catalogueStatus === 'loading' && allSpecials.length === 0 ? (
-          <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[#111111]/25 bg-white p-8 text-center">
-            <Loader2 className="h-7 w-7 animate-spin text-[#111111]" aria-hidden="true" />
-            <p className="font-mono text-sm font-semibold text-[#111111]">
-              Loading weekly specials across all 7 supermarkets…
+          <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--gb-slip-ink)]/25 bg-white p-8 text-center">
+            <Loader2 className="h-7 w-7 animate-spin text-[var(--gb-slip-ink)]" aria-hidden="true" />
+            <p className="font-mono text-sm font-semibold text-[var(--gb-slip-ink)]">
+              Loading current specials across all 7 supermarkets…
             </p>
           </div>
         ) : allSpecials.length === 0 ? (
-          <div className="flex min-h-[320px] flex-col items-center justify-center gap-4 rounded-2xl border-2 border-[#111111] bg-[#FFFDF7] p-8 text-center">
-            <p className="text-base font-bold text-[#111111]">
+          <div className="flex min-h-[320px] flex-col items-center justify-center gap-4 rounded-2xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-paper)] p-8 text-center">
+            <p className="text-base font-bold text-[var(--gb-slip-ink)]">
               No matching specials found right now.
             </p>
             <button
               type="button"
               onClick={onRetryLoad}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#111111] px-4 text-sm font-bold text-[#FFD600] cursor-pointer"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--gb-slip-ink)] px-4 text-sm font-bold text-[var(--gb-slip-yellow)] cursor-pointer"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              <span>Reload weekly specials</span>
+              <span>Reload current specials</span>
             </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-            {/* LEFT: WEEKLY & WEEKEND SPECIAL PICKER */}
+            {/* LEFT: CURRENT & WEEKEND SPECIAL PICKER */}
             <section
-              aria-label="Pick weekly special"
-              className="lg:col-span-4 rounded-2xl border-2 border-[#111111] bg-white p-4 shadow-[4px_4px_0px_#111111]"
+              aria-label="Pick current special"
+              className="lg:col-span-4 rounded-2xl border-2 border-[var(--gb-slip-ink)] bg-white p-4 shadow-[4px_4px_0px_var(--gb-slip-ink)]"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-200">
-                <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#111111]">
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-[var(--gb-slip-ink)]">
                   1. Pick Special
                 </h2>
                 {cheapestOfWeek && (
@@ -842,13 +842,13 @@ export function ContentStudioPage({
                     data-testid="pick-cheapest-week-btn"
                     onClick={handleSelectCheapestOfWeek}
                     aria-pressed={selectedItem?.id === cheapestOfWeek.id}
-                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border-2 px-2.5 py-1 text-xs font-extrabold transition-colors cursor-pointer ${
+                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border-2 px-2.5 py-1 text-xs font-extrabold transition-colors cursor-pointer ${
                       selectedItem?.id === cheapestOfWeek.id
-                        ? 'border-[#111111] bg-[#FFD600] text-[#111111]'
-                        : 'border-[#111111]/30 bg-[#FFFDF7] text-[#111111] hover:border-[#111111]'
+                        ? 'border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] text-[var(--gb-slip-ink)]'
+                        : 'border-[var(--gb-slip-ink)]/30 bg-[var(--gb-slip-paper)] text-[var(--gb-slip-ink)] hover:border-[var(--gb-slip-ink)]'
                     }`}
                   >
-                    <Trophy className="h-3.5 w-3.5 text-[#B91C1C]" aria-hidden="true" />
+                    <Trophy className="h-3.5 w-3.5 text-[var(--gb-danger)]" aria-hidden="true" />
                     <span>Top pick</span>
                   </button>
                 )}
@@ -871,7 +871,7 @@ export function ContentStudioPage({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search any product, brand, braai, liquor…"
-                    className="w-full rounded-xl border border-zinc-300 bg-zinc-50 py-2.5 pl-9 pr-3 text-sm text-[#111111] placeholder:text-zinc-400 focus:border-[#111111] focus:bg-white focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-zinc-300 bg-zinc-50 py-2.5 pl-9 pr-3 text-sm text-[var(--gb-slip-ink)] placeholder:text-zinc-400 focus:border-[var(--gb-slip-ink)] focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
@@ -892,14 +892,14 @@ export function ContentStudioPage({
                         data-testid={`theme-filter-${t.key}`}
                         aria-pressed={active}
                         onClick={() => setThemeFilter(t.key)}
-                        className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                        className={`min-h-[44px] rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
                           active
-                            ? 'border-[#111111] bg-[#111111] text-[#FFD600]'
-                            : 'border-zinc-300 bg-[#FFFDF7] text-[#111111] hover:border-[#111111]'
+                            ? 'border-[var(--gb-slip-ink)] bg-[var(--gb-slip-ink)] text-[var(--gb-slip-yellow)]'
+                            : 'border-zinc-300 bg-[var(--gb-slip-paper)] text-[var(--gb-slip-ink)] hover:border-[var(--gb-slip-ink)]'
                         }`}
                       >
                         {t.label}{' '}
-                        <span className={active ? 'text-[#FFD600]/80' : 'text-zinc-500'}>
+                        <span className={active ? 'text-[var(--gb-slip-yellow)]/80' : 'text-zinc-500'}>
                           ({themeCounts[t.key].toLocaleString()})
                         </span>
                       </button>
@@ -920,7 +920,7 @@ export function ContentStudioPage({
                   onChange={(e) =>
                     setCategoryFilter(e.target.value as 'all' | CategoryKey)
                   }
-                  className="w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-2 text-xs font-bold text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none cursor-pointer"
+                  className="min-h-[44px] w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-2 text-xs font-bold text-[var(--gb-slip-ink)] focus:border-[var(--gb-slip-ink)] focus:bg-white focus:outline-none cursor-pointer"
                 >
                   <option value="all">
                     All Categories ({themeFilteredItems.length.toLocaleString()})
@@ -937,17 +937,17 @@ export function ContentStudioPage({
 
               {/* All 7 Stores Filter Bar */}
               <div className="mt-2.5">
-                <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-zinc-600">
+                <div className="mb-1 flex items-center justify-between text-xs font-bold text-zinc-600">
                   <span>Retailers</span>
                   <button
                     type="button"
                     data-testid="toggle-single-store-btn"
                     aria-pressed={!includeSingleStore}
                     onClick={() => setIncludeSingleStore((prev) => !prev)}
-                    className={`rounded border px-2 py-0.5 font-mono text-[10px] font-bold transition-colors cursor-pointer ${
+                    className={`min-h-[44px] rounded border px-2.5 py-0.5 font-mono text-xs font-bold transition-colors cursor-pointer ${
                       !includeSingleStore
-                        ? 'border-[#111111] bg-[#FFD600] text-[#111111]'
-                        : 'border-zinc-300 bg-zinc-50 text-zinc-700 hover:border-[#111111]'
+                        ? 'border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] text-[var(--gb-slip-ink)]'
+                        : 'border-zinc-300 bg-zinc-50 text-zinc-700 hover:border-[var(--gb-slip-ink)]'
                     }`}
                   >
                     {includeSingleStore ? 'All items (1+)' : '2+ stores only'}
@@ -964,10 +964,10 @@ export function ContentStudioPage({
                     data-testid="store-filter-all"
                     aria-pressed={storeFilter === 'all'}
                     onClick={() => setStoreFilter('all')}
-                    className={`min-h-[32px] rounded-lg border px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                    className={`min-h-[44px] rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
                       storeFilter === 'all'
-                        ? 'border-[#111111] bg-[#FFD600] text-[#111111]'
-                        : 'border-zinc-300 bg-white text-zinc-700 hover:border-[#111111]'
+                        ? 'border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] text-[var(--gb-slip-ink)]'
+                        : 'border-zinc-300 bg-white text-zinc-700 hover:border-[var(--gb-slip-ink)]'
                     }`}
                   >
                     All Shops
@@ -982,14 +982,14 @@ export function ContentStudioPage({
                         data-testid={`store-filter-${shop}`}
                         aria-pressed={active}
                         onClick={() => setStoreFilter(shop)}
-                        className={`min-h-[32px] rounded-lg border px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                        className={`min-h-[44px] rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
                           active
-                            ? 'border-[#111111] bg-[#FFD600] text-[#111111]'
-                            : 'border-zinc-300 bg-white text-zinc-700 hover:border-[#111111]'
+                            ? 'border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] text-[var(--gb-slip-ink)]'
+                            : 'border-zinc-300 bg-white text-zinc-700 hover:border-[var(--gb-slip-ink)]'
                         }`}
                       >
                         {CONTENT_STORE_LABELS[shop]}{' '}
-                        <span className="font-mono text-[10px] text-zinc-500">
+                        <span className="font-mono text-xs text-zinc-500">
                           ({count.toLocaleString()})
                         </span>
                       </button>
@@ -998,7 +998,7 @@ export function ContentStudioPage({
                 </div>
               </div>
 
-              <div className="mt-2.5 flex items-center justify-between text-[11px] font-mono text-zinc-500">
+              <div className="mt-2.5 flex items-center justify-between text-xs font-mono text-zinc-500">
                 <span>{filteredItems.length.toLocaleString()} matching items</span>
                 {(themeFilter !== 'all' ||
                   categoryFilter !== 'all' ||
@@ -1012,7 +1012,7 @@ export function ContentStudioPage({
                       setStoreFilter('all');
                       setSearchQuery('');
                     }}
-                    className="font-sans font-bold text-[#111111] underline cursor-pointer"
+                    className="min-h-[44px] px-2 font-sans font-bold text-[var(--gb-slip-ink)] underline cursor-pointer"
                   >
                     Reset filters
                   </button>
@@ -1033,7 +1033,7 @@ export function ContentStudioPage({
                       <button
                         type="button"
                         onClick={() => setIncludeSingleStore(true)}
-                        className="inline-flex min-h-[38px] items-center justify-center rounded-xl border-2 border-[#111111] bg-[#FFD600] px-3 text-xs font-extrabold text-[#111111] cursor-pointer"
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-3 text-xs font-extrabold text-[var(--gb-slip-ink)] cursor-pointer"
                       >
                         Include all single-store items
                       </button>
@@ -1071,24 +1071,24 @@ export function ContentStudioPage({
                         onClick={() => handleSelectItem(item.id)}
                         className={`w-full rounded-xl border-2 p-3 text-left transition-all cursor-pointer ${
                           active
-                            ? 'border-[#111111] bg-[#FFD600]/25'
-                            : 'border-zinc-200 bg-[#FFFDF7] hover:border-[#111111]/50'
+                            ? 'border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)]/25'
+                            : 'border-zinc-200 bg-[var(--gb-slip-paper)] hover:border-[var(--gb-slip-ink)]/50'
                         }`}
                       >
                         <div className="flex items-start gap-2.5">
                           <ContentSpecialThumb item={item} manifestTick={manifestTick} />
                           <div className="min-w-0 flex-1 flex items-start justify-between gap-2">
-                            <span className="text-sm font-bold leading-snug text-[#111111]">
+                            <span className="text-sm font-bold leading-snug text-[var(--gb-slip-ink)]">
                               {item.productName}
                             </span>
                             <div className="flex shrink-0 items-center gap-1">
                               {item.isAlcohol && (
-                                <span className="rounded border border-[#B91C1C]/40 bg-red-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#B91C1C]">
+                                <span className="rounded border border-[var(--gb-danger)]/40 bg-red-50 px-1.5 py-0.5 font-mono text-xs font-bold text-[var(--gb-danger)]">
                                   18+
                                 </span>
                               )}
                               {item.sizeLabel && (
-                                <span className="rounded border border-[#111111]/25 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#111111]">
+                                <span className="rounded border border-[var(--gb-slip-ink)]/25 bg-white px-1.5 py-0.5 font-mono text-xs font-bold text-[var(--gb-slip-ink)]">
                                   {item.sizeLabel}
                                 </span>
                               )}
@@ -1096,32 +1096,32 @@ export function ContentStudioPage({
                           </div>
                         </div>
 
-                        <div className={`mt-2 grid ${gridCols} gap-1.5 font-mono text-[11px]`}>
+                        <div className={`mt-2 grid ${gridCols} gap-1.5 font-mono text-xs`}>
                           {item.stores.map((row) => (
                             <div
                               key={row.store}
                               className={`flex flex-col items-center justify-center rounded px-1.5 py-1 text-center ${
                                 row.isCheapest
-                                  ? 'bg-[#FFD600] font-extrabold text-[#111111]'
+                                  ? 'bg-[var(--gb-slip-yellow)] font-extrabold text-[var(--gb-slip-ink)]'
                                   : 'bg-zinc-100 text-zinc-700'
                               }`}
                             >
-                              <span className="text-[10px] font-semibold leading-tight">
+                              <span className="text-xs font-semibold leading-tight">
                                 {row.storeLabel}
                               </span>
-                              <span className="tabular-nums font-bold leading-tight text-[#111111]">
+                              <span className="tabular-nums font-bold leading-tight text-[var(--gb-slip-ink)]">
                                 {row.formattedPrice}
                               </span>
                             </div>
                           ))}
                         </div>
 
-                        <div className="mt-1.5 flex items-center justify-between text-[11px] font-semibold text-zinc-600">
+                        <div className="mt-1.5 flex items-center justify-between text-xs font-semibold text-zinc-600">
                           <span>
                             {item.stores.length === 1 ? 'Special at: ' : 'Cheapest: '}
-                            <strong className="text-[#111111]">{winnerLabel}</strong>
+                            <strong className="text-[var(--gb-slip-ink)]">{winnerLabel}</strong>
                           </span>
-                          <span className="font-mono text-[10px] font-bold text-zinc-500">
+                          <span className="font-mono text-xs font-bold text-zinc-500">
                             {item.stores.length === 1
                               ? '1-shop spotlight'
                               : `${item.stores.length} stores`}
@@ -1135,7 +1135,7 @@ export function ContentStudioPage({
                         type="button"
                         data-testid="load-more-content-items-btn"
                         onClick={() => setVisibleLimit((prev) => prev + 120)}
-                        className="w-full min-h-[40px] rounded-xl border-2 border-[#111111] bg-[#FFFDF7] px-3 py-2 text-xs font-extrabold text-[#111111] hover:bg-[#FFD600] transition-colors cursor-pointer"
+                        className="w-full min-h-[44px] rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-paper)] px-3 py-2 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow)] transition-colors cursor-pointer"
                       >
                         Show more ({Math.min(visibleLimit, filteredItems.length).toLocaleString()} of {filteredItems.length.toLocaleString()})
                       </button>
@@ -1148,10 +1148,10 @@ export function ContentStudioPage({
             {/* MIDDLE: VIDEO MP4 & TILL-SLIP PNG PREVIEW */}
             <section
               aria-label="Post visual preview and export"
-              className="lg:col-span-4 rounded-2xl border-2 border-[#111111] bg-white p-4 shadow-[4px_4px_0px_#111111]"
+              className="lg:col-span-4 rounded-2xl border-2 border-[var(--gb-slip-ink)] bg-white p-4 shadow-[4px_4px_0px_var(--gb-slip-ink)]"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-200">
-                <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#111111]">
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-[var(--gb-slip-ink)]">
                   2. Post Visual &amp; MP4
                 </h2>
                 <span className="font-mono text-xs font-bold text-zinc-600 tabular-nums">
@@ -1173,10 +1173,10 @@ export function ContentStudioPage({
                   data-testid="visual-mode-video"
                   aria-selected={visualMode === 'video'}
                   onClick={() => setVisualMode('video')}
-                  className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
+                  className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
                     visualMode === 'video'
-                      ? 'bg-[#111111] text-[#FFD600] shadow-sm'
-                      : 'text-zinc-700 hover:text-[#111111]'
+                      ? 'bg-[var(--gb-slip-ink)] text-[var(--gb-slip-yellow)] shadow-sm'
+                      : 'text-zinc-700 hover:text-[var(--gb-slip-ink)]'
                   }`}
                 >
                   <Film className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1188,10 +1188,10 @@ export function ContentStudioPage({
                   data-testid="visual-mode-slip"
                   aria-selected={visualMode === 'slip'}
                   onClick={() => setVisualMode('slip')}
-                  className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
+                  className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
                     visualMode === 'slip'
-                      ? 'bg-[#111111] text-[#FFD600] shadow-sm'
-                      : 'text-zinc-700 hover:text-[#111111]'
+                      ? 'bg-[var(--gb-slip-ink)] text-[var(--gb-slip-yellow)] shadow-sm'
+                      : 'text-zinc-700 hover:text-[var(--gb-slip-ink)]'
                   }`}
                 >
                   <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1216,10 +1216,10 @@ export function ContentStudioPage({
                           data-testid={`format-${fmt}-btn`}
                           aria-pressed={active}
                           onClick={() => setFormat(fmt)}
-                          className={`min-h-[42px] rounded-xl border-2 px-3 py-2 text-xs font-extrabold transition-colors cursor-pointer ${
+                          className={`min-h-[44px] rounded-xl border-2 px-3 py-2 text-xs font-extrabold transition-colors cursor-pointer ${
                             active
-                              ? 'border-[#111111] bg-[#111111] text-[#FFD600]'
-                              : 'border-zinc-300 bg-zinc-50 text-[#111111] hover:border-[#111111]'
+                              ? 'border-[var(--gb-slip-ink)] bg-[var(--gb-slip-ink)] text-[var(--gb-slip-yellow)]'
+                              : 'border-zinc-300 bg-zinc-50 text-[var(--gb-slip-ink)] hover:border-[var(--gb-slip-ink)]'
                           }`}
                         >
                           {CANVAS_DIMENSIONS[fmt].shortLabel}
@@ -1252,7 +1252,7 @@ export function ContentStudioPage({
                     data-testid="download-png-btn"
                     disabled={!selectedItem}
                     onClick={handleDownloadPng}
-                    className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[#111111] bg-[#FFD600] px-4 text-sm font-extrabold text-[#111111] hover:bg-[#FFE033] active:scale-[0.99] disabled:opacity-50 transition-all cursor-pointer"
+                    className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-4 text-sm font-extrabold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow-hover)] active:scale-[0.99] disabled:opacity-50 transition-all cursor-pointer"
                   >
                     <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>Download PNG ({dims.fileTag})</span>
@@ -1272,13 +1272,13 @@ export function ContentStudioPage({
             {/* RIGHT: GEMINI CAPTIONS + COPY BUTTONS */}
             <section
               aria-label="Gemini social captions"
-              className="lg:col-span-4 rounded-2xl border-2 border-[#111111] bg-white p-4 shadow-[4px_4px_0px_#111111]"
+              className="lg:col-span-4 rounded-2xl border-2 border-[var(--gb-slip-ink)] bg-white p-4 shadow-[4px_4px_0px_var(--gb-slip-ink)]"
             >
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-zinc-200">
-                <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#111111]">
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-[var(--gb-slip-ink)]">
                   3. Hooks &amp; Captions
                 </h2>
-                <span className="font-mono text-[11px] font-semibold text-zinc-500">
+                <span className="font-mono text-xs font-semibold text-zinc-500">
                   Max 4 hashtags · Rands only
                 </span>
               </div>
@@ -1296,7 +1296,7 @@ export function ContentStudioPage({
                     <button
                       type="button"
                       onClick={() => void handleAdminSignOut()}
-                      className="shrink-0 font-bold text-emerald-900 underline cursor-pointer"
+                      className="min-h-[44px] shrink-0 px-2 font-bold text-emerald-900 underline cursor-pointer"
                     >
                       Sign out
                     </button>
@@ -1304,20 +1304,20 @@ export function ContentStudioPage({
                 ) : (
                   <div
                     data-testid="content-admin-signin-card"
-                    className="mt-3 rounded-xl border-2 border-[#111111] bg-[#FFFDF7] p-3.5 space-y-2.5"
+                    className="mt-3 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-paper)] p-3.5 space-y-2.5"
                   >
                     <div className="flex items-start gap-2">
-                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" aria-hidden="true" />
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gb-slip-ink)]" aria-hidden="true" />
                       <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-[#111111]">
+                        <p className="text-xs font-extrabold text-[var(--gb-slip-ink)]">
                           {fbUser
                             ? `Signed in as ${fbUser.email || fbUser.name || 'non-admin account'}`
                             : 'Admin sign-in required for Gemini captions'}
                         </p>
-                        <p className="mt-0.5 text-[11px] leading-snug text-zinc-600">
+                        <p className="mt-0.5 text-xs leading-snug text-zinc-600">
                           {fbUser
-                            ? 'This Google account does not have admin access. Switch to your admin Gmail account to generate captions.'
-                            : 'Sign in with your admin Gmail account to generate hooks and captions. Picking specials and downloading PNGs already works.'}
+                            ? 'This Google account does not have admin access. Switch to your admin Google account to generate captions.'
+                            : 'Sign in with your admin Google account to generate hooks and captions. Picking specials and downloading PNGs already works.'}
                         </p>
                       </div>
                     </div>
@@ -1327,26 +1327,26 @@ export function ContentStudioPage({
                       data-testid="content-admin-google-signin-btn"
                       disabled={signingIn}
                       onClick={() => void handleAdminGoogleSignIn()}
-                      className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[#111111] bg-white px-3 text-xs font-extrabold text-[#111111] hover:bg-[#FFD600] disabled:opacity-60 transition-colors cursor-pointer"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-white px-3 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow)] disabled:opacity-60 transition-colors cursor-pointer"
                     >
                       {signingIn ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                       ) : (
                         <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
                           <path
-                            fill="#EA4335"
+                            fill="var(--gb-google-red)"
                             d="M12 10.2v3.9h5.5c-.24 1.26-.96 2.33-2.05 3.04l3.31 2.57c1.93-1.78 3.04-4.4 3.04-7.5 0-.72-.06-1.42-.19-2.09H12z"
                           />
                           <path
-                            fill="#4285F4"
+                            fill="var(--gb-google-blue)"
                             d="M12 22c2.7 0 4.97-.9 6.62-2.43l-3.31-2.57c-.92.62-2.1.99-3.31.99-2.54 0-4.7-1.72-5.47-4.03H3.11v2.64C4.75 19.86 8.11 22 12 22z"
                           />
                           <path
-                            fill="#FBBC05"
+                            fill="var(--gb-google-yellow)"
                             d="M6.53 13.96A5.99 5.99 0 0 1 6.2 12c0-.68.12-1.34.33-1.96V7.4H3.11A9.99 9.99 0 0 0 2 12c0 1.61.39 3.13 1.11 4.6l3.42-2.64z"
                           />
                           <path
-                            fill="#34A853"
+                            fill="var(--gb-google-green)"
                             d="M12 6.01c1.47 0 2.79.51 3.83 1.5l2.87-2.87C16.96 2.98 14.7 2 12 2 8.11 2 4.75 4.14 3.11 7.4l3.42 2.64C7.3 7.73 9.46 6.01 12 6.01z"
                           />
                         </svg>
@@ -1355,15 +1355,15 @@ export function ContentStudioPage({
                         {signingIn
                           ? 'Signing in…'
                           : fbUser
-                            ? 'Switch Gmail account (Admin)'
-                            : 'Continue with Gmail (Admin)'}
+                            ? 'Switch Google account (Admin)'
+                            : 'Continue with Google (Admin)'}
                       </span>
                     </button>
 
                     {authError && (
                       <div
                         role="alert"
-                        className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-950 space-y-2"
+                        className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950 space-y-2"
                       >
                         <p className="leading-snug font-medium">{authError}</p>
                         {isEmbeddedIframe ? (
@@ -1371,7 +1371,7 @@ export function ContentStudioPage({
                             href={typeof window !== 'undefined' ? window.location.href : '/content'}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#111111] px-3 text-xs font-bold text-[#FFD600]"
+                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--gb-slip-ink)] px-3 text-xs font-bold text-[var(--gb-slip-yellow)]"
                           >
                             <span>Open /content in new tab to sign in</span>
                             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1383,7 +1383,7 @@ export function ContentStudioPage({
                               type="button"
                               disabled={signingIn}
                               onClick={() => void handleAdminRedirectSignIn()}
-                              className="w-full text-center font-bold underline cursor-pointer"
+                              className="min-h-[44px] w-full text-center font-bold underline cursor-pointer"
                             >
                               Still blocked? Use redirect sign-in
                             </button>
@@ -1398,7 +1398,7 @@ export function ContentStudioPage({
                           <button
                             type="button"
                             onClick={() => setShowPasscodeForm(true)}
-                            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-zinc-700 hover:text-[#111111] underline cursor-pointer"
+                            className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-bold text-zinc-700 hover:text-[var(--gb-slip-ink)] underline cursor-pointer"
                           >
                             <KeyRound className="h-3 w-3" aria-hidden="true" />
                             <span>Or unlock with admin passcode</span>
@@ -1414,12 +1414,12 @@ export function ContentStudioPage({
                               value={passcodeInput}
                               onChange={(e) => setPasscodeInput(e.target.value)}
                               placeholder="Admin passcode"
-                              className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs focus:border-[#111111] focus:outline-none"
+                              className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs focus:border-[var(--gb-slip-ink)] focus:outline-none"
                             />
                             <button
                               type="submit"
                               disabled={unlockingPasscode || !passcodeInput.trim()}
-                              className="rounded-lg bg-[#111111] px-3 py-1.5 text-xs font-bold text-[#FFD600] disabled:opacity-50 cursor-pointer"
+                              className="min-h-[44px] rounded-lg bg-[var(--gb-slip-ink)] px-3 py-1.5 text-xs font-bold text-[var(--gb-slip-yellow)] disabled:opacity-50 cursor-pointer"
                             >
                               {unlockingPasscode ? '…' : 'Unlock'}
                             </button>
@@ -1436,7 +1436,7 @@ export function ContentStudioPage({
                 data-testid="generate-captions-btn"
                 disabled={!selectedItem || generating}
                 onClick={() => void handleGenerateCaptions()}
-                className="mt-3 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#111111] px-4 text-sm font-extrabold text-[#FFD600] hover:bg-[#27272A] active:scale-[0.99] disabled:opacity-60 transition-all cursor-pointer"
+                className="mt-3 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--gb-slip-ink)] px-4 text-sm font-extrabold text-[var(--gb-slip-yellow)] hover:bg-[var(--gb-slip-ink-hover)] active:scale-[0.99] disabled:opacity-60 transition-all cursor-pointer"
               >
                 {generating ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -1453,8 +1453,8 @@ export function ContentStudioPage({
               </button>
 
               {selectedItem && (
-                <p className="mt-2 font-mono text-[11px] text-zinc-600">
-                  Selected: <strong className="text-[#111111]">{selectedItem.productName}</strong>
+                <p className="mt-2 font-mono text-xs text-zinc-600">
+                  Selected: <strong className="text-[var(--gb-slip-ink)]">{selectedItem.productName}</strong>
                   {selectedItem.sizeLabel ? ` (${selectedItem.sizeLabel})` : ''}
                 </p>
               )}
@@ -1491,14 +1491,14 @@ export function ContentStudioPage({
                       <article
                         key={platform.key}
                         data-testid={`caption-card-${platform.key}`}
-                        className="rounded-xl border border-zinc-200 bg-[#FFFDF7] p-3.5 space-y-2.5"
+                        className="rounded-xl border border-zinc-200 bg-[var(--gb-slip-paper)] p-3.5 space-y-2.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div>
-                            <h3 className="text-sm font-extrabold text-[#111111]">
+                            <h3 className="text-sm font-extrabold text-[var(--gb-slip-ink)]">
                               {platform.label}
                             </h3>
-                            <p className="text-[11px] text-zinc-500">
+                            <p className="text-xs text-zinc-500">
                               {platform.hint} · {tagCount}/4 hashtags
                             </p>
                           </div>
@@ -1507,10 +1507,10 @@ export function ContentStudioPage({
                             type="button"
                             data-testid={`copy-${platform.key}-btn`}
                             onClick={() => void handleCopyPlatform(platform.key)}
-                            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                               isCopied
                                 ? 'border-emerald-700 bg-emerald-700 text-white'
-                                : 'border-[#111111] bg-white text-[#111111] hover:bg-[#FFD600]'
+                                : 'border-[var(--gb-slip-ink)] bg-white text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow)]'
                             }`}
                           >
                             {isCopied ? (
@@ -1524,16 +1524,16 @@ export function ContentStudioPage({
 
                         <div className="space-y-1.5 text-xs">
                           <div className="rounded-lg bg-white px-2.5 py-2 border border-zinc-200">
-                            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                            <span className="font-mono text-xs font-bold uppercase tracking-wider text-zinc-500">
                               Hook
                             </span>
-                            <p className="mt-0.5 font-bold text-[#111111]">
+                            <p className="mt-0.5 font-bold text-[var(--gb-slip-ink)]">
                               {entry.hook}
                             </p>
                           </div>
 
                           <div className="rounded-lg bg-white px-2.5 py-2 border border-zinc-200">
-                            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                            <span className="font-mono text-xs font-bold uppercase tracking-wider text-zinc-500">
                               Caption
                             </span>
                             <p className="mt-0.5 whitespace-pre-line leading-relaxed text-zinc-800">
