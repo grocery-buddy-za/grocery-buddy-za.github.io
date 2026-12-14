@@ -1,0 +1,77 @@
+const MAX_CONCURRENT_IMAGES = 6;
+
+let activeCount = 0;
+const waitQueue: Array<() => void> = [];
+const idleListeners = new Set<() => void>();
+
+function notifyIdleIfDone(): void {
+  if (activeCount === 0 && waitQueue.length === 0) {
+    for (const listener of idleListeners) {
+      listener();
+    }
+  }
+}
+
+export function getActiveImageLoadCount(): number {
+  return activeCount;
+}
+
+export function getPendingImageLoadCount(): number {
+  return activeCount + waitQueue.length;
+}
+
+export function acquireImageLoadSlot(onGrant: () => void): () => void {
+  let released = false;
+  let granted = false;
+
+  const grant = () => {
+    if (released) return;
+    granted = true;
+    activeCount += 1;
+    onGrant();
+  };
+
+  if (activeCount < MAX_CONCURRENT_IMAGES) {
+    grant();
+  } else {
+    waitQueue.push(grant);
+  }
+
+  return () => {
+    if (released) return;
+    released = true;
+    if (granted) {
+      activeCount = Math.max(0, activeCount - 1);
+      const next = waitQueue.shift();
+      if (next) {
+        next();
+      } else {
+        notifyIdleIfDone();
+      }
+    } else {
+      const idx = waitQueue.indexOf(grant);
+      if (idx !== -1) {
+        waitQueue.splice(idx, 1);
+      }
+      notifyIdleIfDone();
+    }
+  };
+}
+
+export function waitForCurrentImageBatch(timeoutMs = 2500): Promise<void> {
+  if (activeCount === 0 && waitQueue.length === 0) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      idleListeners.delete(done);
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(done, timeoutMs);
+    idleListeners.add(done);
+  });
+}

@@ -33,7 +33,7 @@ async function main() {
 
   const shopriteItems = buildShopriteCatalogueItems(allRows);
   const validFrom = '2026-12-14';
-  const validUntil = '2026-12-17';
+  const validUntil = '2026-12-27';
 
   const catalogue = JSON.parse(await fs.readFile(cataloguePath, 'utf8')) as {
     v?: number;

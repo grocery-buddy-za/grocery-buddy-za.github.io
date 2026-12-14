@@ -1,12 +1,22 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {matchItemTile, type TileDefinition} from '../data/tileLibrary';
 import {useInView} from '../hooks/useIntersectionObserver';
+import {acquireImageLoadSlot} from '../lib/imageLoadQueue';
 import {
   markOnlineImageFailed,
   PLACEHOLDER_PNG_URL,
   useOnlineProductImage,
 } from '../lib/onlineImageIndex';
-import {useDataSaverImages} from '../lib/productImages';
+import {
+  getPreferredImageSrc,
+  getProxyImageUrl,
+  hasImageFailed,
+  isHostedProductImageUrl,
+  markHotlinkFailed,
+  resolveProductImageSrc,
+  useDataSaverImages,
+  useProductImage,
+} from '../lib/productImages';
 import type {CategoryKey, ShopKey} from '../types/grocery';
 
 interface ItemTileProps {
@@ -25,6 +35,11 @@ interface ItemTileProps {
   priority?: boolean;
   forceLoad?: boolean;
   className?: string;
+}
+
+interface ImageCandidate {
+  url: string;
+  allowProxy: boolean;
 }
 
 const SIZE_MAP = {
@@ -73,55 +88,159 @@ export function ItemTile({
   const photosBlocked = dataSaverImages && !forceLoad;
 
   const [containerRef, inView] = useInView<HTMLDivElement>({
-    rootMargin: '300px',
+    rootMargin: '200px',
     disabled: priority,
   });
 
   const isStoreProduct = Boolean(store) && !tileOverride;
-  const shouldLoadOnlineImage =
-    isStoreProduct && !photosBlocked && (inView || priority);
+  const shouldLoad = isStoreProduct && !photosBlocked && (inView || priority);
 
-  const onlineImageSrc = useOnlineProductImage(
+  // RULE 1 (Primary): existing explicit URLs / hotlinks + product-images.json manifest
+  const explicitCandidates = useMemo<ImageCandidate[]>(() => {
+    const list: ImageCandidate[] = [];
+    const seen = new Set<string>();
+    const add = (raw: string | undefined, allowProxy: boolean) => {
+      const resolved = resolveProductImageSrc(raw, store);
+      if (!resolved) return;
+      if (seen.has(resolved) || hasImageFailed(resolved)) return;
+      seen.add(resolved);
+      list.push({
+        url: resolved,
+        allowProxy: allowProxy && !isHostedProductImageUrl(resolved),
+      });
+    };
+    add(imageWeb, false);
+    add(imageUrl, true);
+    add(image, true);
+    return list;
+  }, [imageWeb, imageUrl, image, store]);
+
+  const [explicitIndex, setExplicitIndex] = useState(0);
+  const [explicitExhausted, setExplicitExhausted] = useState(false);
+  const [primaryManifestFailed, setPrimaryManifestFailed] = useState(false);
+  const [srcMode, setSrcMode] = useState<'auto' | 'direct' | 'proxy'>('auto');
+  const [failedFallbackSrc, setFailedFallbackSrc] = useState<string | null>(null);
+  const [imgLoaded, setImgLoaded] = useState(false);
+
+  const hasExplicitCandidate =
+    !explicitExhausted && explicitIndex < explicitCandidates.length;
+
+  const {imageUrl: primaryManifestUrl, cacheKey} = useProductImage(
+    name,
+    store,
+    undefined,
+    !shouldLoad || hasExplicitCandidate || primaryManifestFailed,
+    false
+  );
+
+  const primaryManifestCandidate = useMemo<ImageCandidate | null>(() => {
+    if (hasExplicitCandidate || primaryManifestFailed) return null;
+    const normalized = resolveProductImageSrc(primaryManifestUrl, store);
+    if (!normalized || hasImageFailed(normalized)) return null;
+    return {
+      url: normalized,
+      allowProxy: !isHostedProductImageUrl(normalized),
+    };
+  }, [hasExplicitCandidate, primaryManifestFailed, primaryManifestUrl, store]);
+
+  const primaryCandidate = hasExplicitCandidate
+    ? (explicitCandidates[explicitIndex] ?? null)
+    : primaryManifestCandidate;
+
+  const primaryPreferred = useMemo(() => {
+    if (!primaryCandidate) return null;
+    return getPreferredImageSrc(primaryCandidate.url);
+  }, [primaryCandidate]);
+
+  const primarySrc = useMemo(() => {
+    if (!primaryCandidate || !primaryPreferred) return null;
+    if (!primaryCandidate.allowProxy) return primaryCandidate.url;
+    if (srcMode === 'proxy') return getProxyImageUrl(primaryCandidate.url);
+    if (srcMode === 'direct') return primaryCandidate.url;
+    return primaryPreferred.src;
+  }, [primaryCandidate, primaryPreferred, srcMode]);
+
+  // RULE 2 (Secondary fallback ONLY): online shop index is fetched lazily
+  // ONLY when Rule 1 has no image OR Rule 1's image failed (onerror).
+  const needsFallbackIndex = shouldLoad && !primaryCandidate;
+
+  const fallbackIndexSrc = useOnlineProductImage(
     {
       id,
       barcode,
       eans,
       name,
       store,
-      image,
-      image_web: imageWeb,
-      image_url: imageUrl,
     },
-    shouldLoadOnlineImage
+    needsFallbackIndex
   );
 
-  const imgRef = useRef<HTMLImageElement | null>(null);
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const [imgLoaded, setImgLoaded] = useState(false);
-
-  const activeImageSrc =
-    isStoreProduct && failedSrc !== onlineImageSrc
-      ? onlineImageSrc
+  const usingFallbackIndex = needsFallbackIndex;
+  const resolvedSrc = primarySrc
+    ? primarySrc
+    : usingFallbackIndex && fallbackIndexSrc !== failedFallbackSrc
+      ? fallbackIndexSrc
       : PLACEHOLDER_PNG_URL;
 
-  const isPlaceholder = activeImageSrc === PLACEHOLDER_PNG_URL;
+  const isPlaceholder = !resolvedSrc || resolvedSrc === PLACEHOLDER_PNG_URL;
+
+  // Cap concurrent active image loads to ~6 at a time
+  const [slotUrl, setSlotUrl] = useState<string | null>(null);
+  const releaseSlotRef = useRef<(() => void) | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
-    setFailedSrc(null);
+    setExplicitIndex(0);
+    setExplicitExhausted(false);
+    setPrimaryManifestFailed(false);
+    setSrcMode('auto');
+    setFailedFallbackSrc(null);
     setImgLoaded(false);
   }, [id, barcode, name, store, image, imageWeb, imageUrl]);
+
+  useEffect(() => {
+    releaseSlotRef.current?.();
+    releaseSlotRef.current = null;
+
+    if (!shouldLoad || isPlaceholder) {
+      setSlotUrl(null);
+      return;
+    }
+
+    let cancelled = false;
+    const targetUrl = resolvedSrc;
+    const release = acquireImageLoadSlot(() => {
+      if (!cancelled) {
+        setSlotUrl(targetUrl);
+      }
+    });
+    releaseSlotRef.current = release;
+
+    return () => {
+      cancelled = true;
+      release();
+      if (releaseSlotRef.current === release) {
+        releaseSlotRef.current = null;
+      }
+    };
+  }, [shouldLoad, isPlaceholder, resolvedSrc]);
+
+  const activeImageSrc = isPlaceholder ? PLACEHOLDER_PNG_URL : slotUrl;
 
   useEffect(() => {
     const img = imgRef.current;
     if (
       isStoreProduct &&
       !isPlaceholder &&
+      activeImageSrc &&
       img &&
       img.getAttribute('src') === activeImageSrc &&
       img.complete &&
       img.naturalWidth > 0
     ) {
       setImgLoaded(true);
+      releaseSlotRef.current?.();
+      releaseSlotRef.current = null;
     } else {
       setImgLoaded(false);
     }
@@ -131,10 +250,59 @@ export function ItemTile({
   const dims = IMAGE_DIMENSIONS[size];
   const imgPaddingClass = isCard ? 'p-2 sm:p-2.5' : 'p-1';
 
+  const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    if (e.currentTarget.naturalWidth === 0) {
+      handleImageError();
+      return;
+    }
+    setImgLoaded(true);
+    releaseSlotRef.current?.();
+    releaseSlotRef.current = null;
+  };
+
   const handleImageError = () => {
-    if (activeImageSrc === PLACEHOLDER_PNG_URL) return;
+    releaseSlotRef.current?.();
+    releaseSlotRef.current = null;
+
+    if (isPlaceholder || !activeImageSrc) return;
+
+    // Rule 1 error handling: try proxy/direct fallback first before moving to next candidate / Rule 2
+    if (primaryCandidate && !usingFallbackIndex) {
+      if (primaryCandidate.allowProxy && srcMode === 'auto' && primaryPreferred) {
+        if (primaryPreferred.isProxied) {
+          setSrcMode('direct');
+          setImgLoaded(false);
+          return;
+        }
+        const proxyUrl = getProxyImageUrl(primaryCandidate.url);
+        if (proxyUrl) {
+          setSrcMode('proxy');
+          setImgLoaded(false);
+          return;
+        }
+      }
+      markHotlinkFailed(activeImageSrc, undefined);
+      markHotlinkFailed(
+        primaryCandidate.url,
+        hasExplicitCandidate ? undefined : cacheKey
+      );
+      if (hasExplicitCandidate) {
+        if (explicitIndex + 1 < explicitCandidates.length) {
+          setExplicitIndex((idx) => idx + 1);
+        } else {
+          setExplicitExhausted(true);
+        }
+      } else {
+        setPrimaryManifestFailed(true);
+      }
+      setSrcMode('auto');
+      setImgLoaded(false);
+      return;
+    }
+
+    // Rule 2 error handling: mark failed and stop at placeholder (no retry loop)
     markOnlineImageFailed(activeImageSrc);
-    setFailedSrc(activeImageSrc);
+    setFailedFallbackSrc(activeImageSrc);
     setImgLoaded(false);
   };
 
@@ -180,29 +348,23 @@ export function ItemTile({
           width={dims.width}
           height={dims.height}
           loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           className={`absolute inset-0 h-full w-full object-contain rounded-lg ${imgPaddingClass}`}
         />
       )}
 
-      {isStoreProduct && (
+      {isStoreProduct && activeImageSrc && (
         <img
           ref={imgRef}
           src={activeImageSrc}
           alt={name}
           width={dims.width}
           height={dims.height}
-          loading={priority ? 'eager' : 'lazy'}
-          fetchPriority={priority ? 'high' : 'auto'}
+          loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
-          onLoad={(e) => {
-            if (e.currentTarget.naturalWidth === 0) {
-              handleImageError();
-            } else {
-              setImgLoaded(true);
-            }
-          }}
+          onLoad={handleImageLoad}
           onError={handleImageError}
           className={`absolute inset-0 h-full w-full object-contain rounded-lg ${imgPaddingClass} transition-opacity duration-150 motion-reduce:transition-none ${
             isPlaceholder || imgLoaded ? 'opacity-100' : 'opacity-0'

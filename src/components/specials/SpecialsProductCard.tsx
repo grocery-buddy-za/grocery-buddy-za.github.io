@@ -75,7 +75,7 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
             imageWeb={item.image_web}
             imageUrl={item.image_url}
             size="card"
-            priority={itemIdx < 12}
+            priority={false}
             className="group-hover:scale-[1.01]"
           />
         </button>

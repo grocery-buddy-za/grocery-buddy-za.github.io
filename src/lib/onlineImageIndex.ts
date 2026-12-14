@@ -57,16 +57,6 @@ export const norm = (s?: string | null): string =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 
-export const ONLINE_IMAGE_INDEX_SHOPS = [
-  'checkers',
-  'pnp',
-  'shoprite',
-  'woolworths',
-  'makro',
-  'dischem',
-  'clicks',
-] as const;
-
 // Exact value-to-URL converter (24-char Sixty60 hex id vs full URL)
 export const toUrl = (v: string): string =>
   /^[0-9a-f]{24}$/.test(v)
@@ -86,7 +76,6 @@ const inFlightShopLoads = new Map<string, Promise<ShopImageIndexCache | null>>()
 const seenProductsByShop = new Map<string, Map<string, OnlineImageProduct>>();
 const loggedShops = new Set<string>();
 const failedImageUrls = new Set<string>();
-const preloadedImageUrls = new Set<string>();
 const indexListeners = new Set<() => void>();
 let imageLookupPaused = false;
 
@@ -211,12 +200,6 @@ export function loadShopImageIndex(
   return promise;
 }
 
-export function preloadAllShopImageIndexes(): void {
-  for (const shop of ONLINE_IMAGE_INDEX_SHOPS) {
-    void loadShopImageIndex(shop);
-  }
-}
-
 function getExplicitProductImage(product: OnlineImageProduct): string | null {
   for (const candidate of [product.image, product.image_web, product.image_url]) {
     if (typeof candidate === 'string' && candidate.trim()) {
@@ -271,23 +254,6 @@ export function getImage(product: OnlineImageProduct): string | null {
   }
 
   return null;
-}
-
-export function preloadNextProductImages(products: OnlineImageProduct[]): void {
-  if (typeof Image === 'undefined' || !products.length) return;
-  for (const product of products) {
-    const url = resolveOnlineProductImageSrc(product);
-    if (!url || url === PLACEHOLDER_PNG_URL || preloadedImageUrls.has(url)) {
-      continue;
-    }
-    if (preloadedImageUrls.size >= 5000) {
-      const oldest = preloadedImageUrls.values().next().value;
-      if (oldest) preloadedImageUrls.delete(oldest);
-    }
-    preloadedImageUrls.add(url);
-    const img = new Image();
-    img.src = url;
-  }
 }
 
 export function hasOnlineImageFailed(url?: string | null): boolean {
@@ -362,6 +328,5 @@ export function resetOnlineImageIndexStateForTest(): void {
   seenProductsByShop.clear();
   loggedShops.clear();
   failedImageUrls.clear();
-  preloadedImageUrls.clear();
   imageLookupPaused = false;
 }

@@ -45,9 +45,9 @@ import type {
   WatchedItem,
 } from '../types/grocery';
 
-import {preloadNextProductImages} from '../lib/onlineImageIndex';
+import {waitForCurrentImageBatch} from '../lib/imageLoadQueue';
 
-export const SPECIALS_PAGE_SIZE = 30;
+export const SPECIALS_PAGE_SIZE = 24;
 const SPECIALS_STATE_KEY = 'gb_za_specials_state_v1';
 const SPECIALS_SCROLL_KEY = 'gb_za_specials_scroll_y';
 
@@ -695,25 +695,30 @@ export function useSpecialsData({
     if (visibleLimit >= filteredProducts.length) return;
     const sentinel = loadMoreRef.current;
     if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+    let active = true;
+    let pendingBatch = false;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setVisibleLimit((prev) => getNextSpecialsLimit(prev, SPECIALS_PAGE_SIZE, filteredProducts.length));
+        if (pendingBatch || !entries.some((entry) => entry.isIntersecting)) {
+          return;
         }
+        pendingBatch = true;
+        void waitForCurrentImageBatch(2500).then(() => {
+          if (!active) return;
+          setVisibleLimit((prev) =>
+            getNextSpecialsLimit(prev, SPECIALS_PAGE_SIZE, filteredProducts.length)
+          );
+          pendingBatch = false;
+        });
       },
-      {rootMargin: '400px 0px'}
+      {rootMargin: '200px 0px'}
     );
     observer.observe(sentinel);
-    return () => observer.disconnect();
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
   }, [visibleLimit, filteredProducts.length]);
-
-  // Preload images for the next 20 items when scrolling (explicit URLs first, repo index only if missing)
-  useEffect(() => {
-    if (dataSaverImages || visibleLimit >= filteredProducts.length) return;
-    preloadNextProductImages(
-      filteredProducts.slice(visibleLimit, visibleLimit + 20)
-    );
-  }, [dataSaverImages, filteredProducts, visibleLimit]);
 
 
   const jumpToSearchResults = (rawQuery = searchQuery) => {
