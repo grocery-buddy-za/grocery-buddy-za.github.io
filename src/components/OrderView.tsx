@@ -821,6 +821,8 @@ export function OrderView({
                           </button>
 
                           <ItemTile
+                            id={item.id}
+                            eans={item.eans}
                             name={item.name}
                             category={item.category}
                             store={item.store}

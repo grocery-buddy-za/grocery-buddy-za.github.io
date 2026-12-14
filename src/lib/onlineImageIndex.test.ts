@@ -1,0 +1,202 @@
+import assert from 'node:assert/strict';
+import {afterEach, beforeEach, describe, it} from 'node:test';
+import {
+  getImage,
+  loadShopImageIndex,
+  markOnlineImageFailed,
+  norm,
+  normalizeShopIndexKey,
+  observeShownShopProduct,
+  ONLINE_IMAGE_INDEX_BASE,
+  PLACEHOLDER_PNG_URL,
+  resetOnlineImageIndexStateForTest,
+  resolveOnlineProductImageSrc,
+  toUrl,
+} from './onlineImageIndex';
+
+const origFetch = globalThis.fetch;
+const origConsoleLog = console.log;
+
+describe('onlineImageIndex', () => {
+  const fetchedUrls: string[] = [];
+  const loggedLines: string[] = [];
+
+  beforeEach(() => {
+    fetchedUrls.length = 0;
+    loggedLines.length = 0;
+    resetOnlineImageIndexStateForTest();
+    console.log = (...args: unknown[]) => {
+      loggedLines.push(args.map((a) => String(a)).join(' '));
+    };
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : String(input);
+      fetchedUrls.push(url);
+      if (url === `${ONLINE_IMAGE_INDEX_BASE}shoprite.json`) {
+        return new Response(
+          JSON.stringify({
+            store: 'shoprite',
+            count: 3,
+            byId: {
+              'shoprite-id-1': '6a5a91581c9cd2b4cf58f2f2',
+            },
+            byBarcode: {
+              '6001001234567': 'https://cdn.example.com/barcode-beans.jpg',
+            },
+            byName: {
+              'clover full cream milk 2l': '6a658a25efb21343fff56e8b',
+              'cafe creme 250g': 'https://cdn.example.com/cafe.jpg',
+            },
+          }),
+          {status: 200, headers: {'Content-Type': 'application/json'}}
+        );
+      }
+      if (url === `${ONLINE_IMAGE_INDEX_BASE}pnp.json`) {
+        return new Response('Not Found', {status: 404});
+      }
+      throw new Error('network down');
+    }) as typeof fetch;
+  });
+
+  afterEach(() => {
+    resetOnlineImageIndexStateForTest();
+    globalThis.fetch = origFetch;
+    console.log = origConsoleLog;
+  });
+
+  it('norm matches exact NFKD normalisation rules', () => {
+    assert.equal(norm('  Café Crème 250g! '), 'cafe cre me 250g');
+    assert.equal(norm('Koo Baked Beans (410g)'), 'koo baked beans 410g');
+    assert.equal(norm(''), '');
+    assert.equal(norm(undefined), '');
+  });
+
+  it('toUrl converts 24-char lowercase hex ids to Sixty60 URLs and passes full URLs through', () => {
+    assert.equal(
+      toUrl('6a5a91581c9cd2b4cf58f2f2'),
+      'https://catalog.sixty60.co.za/v2/files/6a5a91581c9cd2b4cf58f2f2?width=300&height=300'
+    );
+    assert.equal(
+      toUrl('https://cdn.example.com/item.webp'),
+      'https://cdn.example.com/item.webp'
+    );
+  });
+
+  it('normalizeShopIndexKey maps store display names and keys consistently', () => {
+    assert.equal(normalizeShopIndexKey('PnP'), 'pnp');
+    assert.equal(normalizeShopIndexKey('Pick n Pay'), 'pnp');
+    assert.equal(normalizeShopIndexKey('Dis-Chem'), 'dischem');
+    assert.equal(normalizeShopIndexKey('Shoprite'), 'shoprite');
+    assert.equal(normalizeShopIndexKey('Woolworths'), 'woolworths');
+    assert.equal(normalizeShopIndexKey('woolies'), 'woolworths');
+  });
+
+  it('lazily fetches a shop index once, caches it, and follows byId > byBarcode > byName > product.image > null', async () => {
+    const pId = {id: 'shoprite-id-1', store: 'shoprite', name: 'Ignored'};
+    const pBarcode = {
+      id: 'shoprite-2',
+      store: 'shoprite',
+      eans: ['6001001234567'],
+      name: 'Beans',
+    };
+    const pName = {
+      id: 'shoprite-3',
+      store: 'shoprite',
+      name: 'Clover Full Cream Milk 2L',
+    };
+    const pExplicit = {
+      id: 'shoprite-4',
+      store: 'shoprite',
+      name: 'Unmatched Item',
+      image: 'https://cdn.example.com/direct.jpg',
+    };
+    const pMissing = {
+      id: 'shoprite-5',
+      store: 'shoprite',
+      name: 'Missing Item',
+    };
+
+    for (const p of [pId, pBarcode, pName, pExplicit, pMissing]) {
+      observeShownShopProduct(p);
+    }
+
+    await Promise.all([
+      loadShopImageIndex('Shoprite'),
+      loadShopImageIndex('shoprite'),
+    ]);
+
+    assert.deepEqual(fetchedUrls, [`${ONLINE_IMAGE_INDEX_BASE}shoprite.json`]);
+    assert.equal(getImage(pId), '6a5a91581c9cd2b4cf58f2f2');
+    assert.equal(
+      resolveOnlineProductImageSrc(pId),
+      'https://catalog.sixty60.co.za/v2/files/6a5a91581c9cd2b4cf58f2f2?width=300&height=300'
+    );
+    assert.equal(
+      getImage(pBarcode),
+      'https://cdn.example.com/barcode-beans.jpg'
+    );
+    assert.equal(getImage(pName), '6a658a25efb21343fff56e8b');
+    assert.equal(getImage(pExplicit), 'https://cdn.example.com/direct.jpg');
+    assert.equal(getImage(pMissing), null);
+    assert.equal(resolveOnlineProductImageSrc(pMissing), PLACEHOLDER_PNG_URL);
+
+    // Triggering another load or observation does not refetch or log a second time
+    observeShownShopProduct({id: 'shoprite-6', store: 'shoprite', name: 'Café Crème 250g'});
+    await loadShopImageIndex('shoprite');
+    assert.deepEqual(fetchedUrls, [`${ONLINE_IMAGE_INDEX_BASE}shoprite.json`]);
+    assert.deepEqual(loggedLines, ['shoprite: matched 4 of 5']);
+  });
+
+  it('never crashes when a shop index fails (404 or network error) and falls back to /placeholder.png', async () => {
+    const pnpItem = {id: 'pnp-1', store: 'PnP', name: 'Milk'};
+    const checkersItem = {id: 'checkers-1', store: 'checkers', name: 'Bread'};
+
+    observeShownShopProduct(pnpItem);
+    observeShownShopProduct(checkersItem);
+
+    await loadShopImageIndex('PnP');
+    await loadShopImageIndex('checkers');
+
+    assert.equal(getImage(pnpItem), null);
+    assert.equal(resolveOnlineProductImageSrc(pnpItem), PLACEHOLDER_PNG_URL);
+    assert.equal(getImage(checkersItem), null);
+    assert.equal(resolveOnlineProductImageSrc(checkersItem), PLACEHOLDER_PNG_URL);
+    assert.deepEqual(loggedLines, [
+      'pnp: matched 0 of 1',
+      'checkers: matched 0 of 1',
+    ]);
+  });
+
+  it('falls back to /placeholder.png when an image URL is marked as failed', async () => {
+    const item = {
+      id: 'shoprite-3',
+      store: 'shoprite',
+      name: 'Clover Full Cream Milk 2L',
+    };
+    observeShownShopProduct(item);
+    await loadShopImageIndex('shoprite');
+    const url = resolveOnlineProductImageSrc(item);
+    assert.ok(url.startsWith('https://catalog.sixty60.co.za/'));
+    markOnlineImageFailed(url);
+    assert.equal(resolveOnlineProductImageSrc(item), PLACEHOLDER_PNG_URL);
+  });
+
+  it('supports pausing and resuming lookups without losing listener subscriptions', async () => {
+    const {
+      isOnlineImageLookupPaused,
+      setOnlineImageLookupPaused,
+      subscribeOnlineImageIndexes,
+    } = await import('./onlineImageIndex');
+    let notifications = 0;
+    const unsub = subscribeOnlineImageIndexes(() => {
+      notifications += 1;
+    });
+    assert.equal(isOnlineImageLookupPaused(), false);
+    setOnlineImageLookupPaused(true);
+    assert.equal(isOnlineImageLookupPaused(), true);
+    assert.equal(notifications, 0);
+    setOnlineImageLookupPaused(false);
+    assert.equal(isOnlineImageLookupPaused(), false);
+    assert.equal(notifications, 1);
+    unsub();
+  });
+});

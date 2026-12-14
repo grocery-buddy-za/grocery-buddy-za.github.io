@@ -7,6 +7,7 @@ import {
   indexSplitCatalogueAsync,
   mergeCategoryChunk,
 } from '../lib/matcher';
+import {setOnlineImageLookupPaused} from '../lib/onlineImageIndex';
 import {
   type PersistedAppState,
   readCachedCatalogue,
@@ -48,6 +49,19 @@ export function useAppCatalogue(
   const [catalogueWarning, setCatalogueWarning] = useState<string | null>(null);
   const loadedChunksRef = useRef<Set<CategoryKey>>(new Set());
   const catalogueBootStartedRef = useRef(false);
+
+  const isSeedBoot =
+    catalogueStatus === 'loading' && catalogueMeta?.source === 'seed';
+  if (isSeedBoot) {
+    setOnlineImageLookupPaused(true);
+  }
+
+  useEffect(() => {
+    setOnlineImageLookupPaused(isSeedBoot);
+    return () => {
+      setOnlineImageLookupPaused(false);
+    };
+  }, [isSeedBoot]);
 
   const byId = useMemo(() => {
     const map = new Map<string, IndexedProduct>();

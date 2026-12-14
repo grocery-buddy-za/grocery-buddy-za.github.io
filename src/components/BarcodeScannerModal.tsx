@@ -752,6 +752,9 @@ export function BarcodeScannerModal({
           <div className="mt-4 rounded-xl bg-emerald-50/75 dark:bg-emerald-950/25 p-3.5 sm:p-4 space-y-3">
             <div className="flex items-start gap-3">
               <ItemTile
+                id={result.matchedProduct?.id}
+                barcode={result.barcode}
+                eans={result.matchedProduct?.eans}
                 name={customName || `Barcode ${result.barcode}`}
                 store={result.matchedProduct?.store}
                 image={result.matchedProduct?.image}

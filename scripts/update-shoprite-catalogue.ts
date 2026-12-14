@@ -4,7 +4,6 @@ import {fileURLToPath} from 'node:url';
 import {isPrivateStoreBrandName, makeBrandCacheKey} from '../src/lib/imageMatching';
 import {
   buildShopriteCatalogueItems,
-  pickBestShopriteRange,
   type RawShopriteDealRow,
 } from '../src/lib/shopriteDeals';
 
@@ -13,34 +12,28 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 
 async function main() {
-  const liquorDealsPath = path.join(
+  const store038bPath = path.join(
     ROOT,
-    'public/assets/aistudio/store_3ece_deals_e22e7330.txt'
+    'public/assets/aistudio/store_038b_deals_94922b9a.txt'
   );
-  const groceryDealsPath = path.join(
+  const store09d1Path = path.join(
     ROOT,
-    'public/assets/aistudio/store_9c3b_deals_dd140cef.txt'
-  );
-  const generalDealsPath = path.join(
-    ROOT,
-    'public/assets/aistudio/shoprite_deals_855e8925.txt'
+    'public/assets/aistudio/store_09d1_deals_dcaaf58e.txt'
   );
   const cataloguePath = path.join(ROOT, 'public/catalogue.json');
   const productImagesPath = path.join(ROOT, 'public/product-images.json');
 
-  const liquorRows = JSON.parse(
-    await fs.readFile(liquorDealsPath, 'utf8')
+  const store038bRows = JSON.parse(
+    await fs.readFile(store038bPath, 'utf8')
   ) as RawShopriteDealRow[];
-  const groceryRows = JSON.parse(
-    await fs.readFile(groceryDealsPath, 'utf8')
+  const store09d1Rows = JSON.parse(
+    await fs.readFile(store09d1Path, 'utf8')
   ) as RawShopriteDealRow[];
-  const generalRows = JSON.parse(
-    await fs.readFile(generalDealsPath, 'utf8')
-  ) as RawShopriteDealRow[];
-  const allRows = [...liquorRows, ...groceryRows, ...generalRows];
+  const allRows = [...store038bRows, ...store09d1Rows];
 
   const shopriteItems = buildShopriteCatalogueItems(allRows);
-  const {validFrom, validUntil} = pickBestShopriteRange(allRows);
+  const validFrom = '2026-12-14';
+  const validUntil = '2026-12-17';
 
   const catalogue = JSON.parse(await fs.readFile(cataloguePath, 'utf8')) as {
     v?: number;
@@ -55,7 +48,7 @@ async function main() {
     >;
   };
 
-  catalogue.updated = '2026-12-05';
+  catalogue.updated = '2026-12-14';
   catalogue.shops.shoprite = {
     validFrom,
     validUntil,
@@ -104,7 +97,7 @@ async function main() {
 
   const outPayload = {
     v: 1,
-    updated: '2026-12-05',
+    updated: '2026-12-14',
     exactCount: Object.keys(exact).length,
     brandCount: Object.keys(brand).length,
     exact,

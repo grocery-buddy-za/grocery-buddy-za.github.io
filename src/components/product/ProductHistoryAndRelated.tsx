@@ -92,6 +92,8 @@ export function ProductRelatedGrid({
             className="flex items-center justify-between gap-2.5 rounded-xl bg-[var(--gb-surface-alt)] p-2.5 text-left hover:opacity-90 min-h-[56px] transition-opacity cursor-pointer"
           >
             <ItemTile
+              id={rel.id}
+              eans={rel.eans}
               name={rel.name}
               category={rel.category}
               store={rel.store}

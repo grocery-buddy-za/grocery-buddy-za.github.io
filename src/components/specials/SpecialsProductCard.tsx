@@ -66,6 +66,8 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
           className="block w-full text-left focus-visible:outline-2 focus-visible:outline-[var(--gb-brand)] rounded-xl"
         >
           <ItemTile
+            id={item.id}
+            eans={item.eans}
             name={item.name}
             category={item.category}
             store={item.store}

@@ -892,6 +892,8 @@ export function PantryMealBuddyView({
                       >
                         <div className="flex min-w-0 flex-1 items-center gap-3">
                           <ItemTile
+                            id={match?.id}
+                            eans={match?.eans}
                             name={match?.name || entry.item}
                             store={match?.store}
                             image={match?.image}

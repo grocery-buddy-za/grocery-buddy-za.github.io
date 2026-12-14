@@ -293,6 +293,8 @@ export function SpecialsSeasonalCarousel({
                   {activeOffer ? (
                     <ItemTile
                       key={activeOffer.id}
+                      id={activeOffer.id}
+                      eans={activeOffer.eans}
                       name={activeOffer.name}
                       category={activeOffer.category}
                       store={activeOffer.store}

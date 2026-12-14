@@ -249,6 +249,8 @@ export function ProductSheet({
           <div className="mt-3 flex items-start gap-3.5 sm:gap-4">
             <div className="flex flex-col items-center gap-1.5 shrink-0">
               <ItemTile
+                id={product.id}
+                eans={product.eans}
                 name={product.name}
                 category={product.category}
                 store={product.store}

@@ -608,6 +608,8 @@ export function BuddySplitAndStores({
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <ItemTile
+                        id={item.id}
+                        eans={item.eans}
                         name={item.name}
                         category={item.category}
                         store={item.store}

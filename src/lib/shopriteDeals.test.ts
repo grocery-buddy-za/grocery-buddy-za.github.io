@@ -250,3 +250,27 @@ test('buildShopriteCatalogueItems deduplicates and pickBestShopriteRange finds d
     {validFrom: '2026-11-23', validUntil: '2026-12-06'}
   );
 });
+
+test('convertShopriteDealRow preserves valid barcode as eans', () => {
+  const withBarcode = convertShopriteDealRow({
+    store: 'Sixty60 (store ...038b)',
+    product_name: 'Koo Baked Beans in Tomato Sauce 410g',
+    barcode: '6001001234567',
+    regular_price: 16.99,
+  });
+  assert.deepEqual(withBarcode, {
+    name: 'Koo Baked Beans in Tomato Sauce 410g',
+    price: 16.99,
+    eans: ['6001001234567'],
+  });
+
+  const withoutBarcode = convertShopriteDealRow({
+    store: 'Sixty60 (store ...038b)',
+    product_name: 'TABASCO Pepper Sauce 60ml',
+    regular_price: 69.99,
+  });
+  assert.deepEqual(withoutBarcode, {
+    name: 'TABASCO Pepper Sauce 60ml',
+    price: 69.99,
+  });
+});

@@ -68,6 +68,8 @@ export function SingleItemPriceBarCard({
     >
       <div className="flex items-center gap-3 min-w-0">
         <ItemTile
+          id={result.cheapestProduct.id}
+          eans={result.cheapestProduct.eans}
           name={result.cheapestProduct.name}
           category={result.cheapestProduct.category}
           store={result.cheapestProduct.store}
@@ -304,6 +306,8 @@ export function HomeTapsBelowScan({
                     className="mt-2.5 flex min-h-[44px] items-center gap-2.5 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gb-brand)]"
                   >
                     <ItemTile
+                      id={product.id}
+                      eans={product.eans}
                       name={product.name}
                       category={product.category}
                       store={product.store}

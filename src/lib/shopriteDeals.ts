@@ -1,6 +1,7 @@
 export interface RawShopriteDealRow {
   store?: string;
   product_name?: string;
+  barcode?: string;
   regular_price?: number | string;
   combo_sales_bonus?: string;
   sold_per?: string;
@@ -11,6 +12,7 @@ export interface ShopriteCatalogueEntry {
   price: number;
   cardPrice?: number;
   card?: 'xtra';
+  eans?: string[];
   validUntil?: string;
   multiBuy?: {
     qty: number;
@@ -309,9 +311,12 @@ export function convertShopriteDealRow(
   const reg = round2(Number(row.regular_price) || 0);
   if (!name || reg <= 0) return null;
 
+  const rawBarcode = String(row.barcode || '').trim();
+  const eans = /^\d{4,18}$/.test(rawBarcode) ? [rawBarcode] : undefined;
+
   const rawBonus = String(row.combo_sales_bonus || '').trim();
   if (!rawBonus) {
-    return {name, price: reg};
+    return {name, price: reg, ...(eans ? {eans} : {})};
   }
 
   const clauses = rawBonus
@@ -332,7 +337,8 @@ export function convertShopriteDealRow(
     }
   }
 
-  return best ?? {name, price: reg};
+  const resolved = best ?? {name, price: reg};
+  return eans ? {...resolved, eans} : resolved;
 }
 
 export function buildShopriteCatalogueItems(

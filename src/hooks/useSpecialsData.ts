@@ -14,7 +14,7 @@ import {
   searchSingleItemComparison,
   suggestFuzzyTokenCorrections,
 } from '../lib/matcher';
-import {prefetchProductImages, useDataSaverImages} from '../lib/productImages';
+import {useDataSaverImages} from '../lib/productImages';
 import {
   extractTopBrands,
   getNextSpecialsLimit,
@@ -705,21 +705,6 @@ export function useSpecialsData({
     return () => observer.disconnect();
   }, [visibleLimit, filteredProducts.length]);
 
-  useEffect(() => {
-    if (dataSaverImages || catalogue.length === 0) return;
-    const queue: IndexedProduct[] = [];
-    const seenIds = new Set<string>();
-    const pushItem = (item: IndexedProduct) => {
-      if (seenIds.has(item.id)) return;
-      seenIds.add(item.id);
-      queue.push(item);
-    };
-    for (const offers of seasonalOffersMap.values()) {
-      for (const offer of offers.slice(0, 3)) pushItem(offer);
-    }
-    for (const item of filteredProducts.slice(0, 24)) pushItem(item);
-    if (queue.length > 0) prefetchProductImages(queue, true);
-  }, [dataSaverImages, catalogue.length, seasonalOffersMap, filteredProducts]);
 
   const jumpToSearchResults = (rawQuery = searchQuery) => {
     setDebouncedQuery(rawQuery);

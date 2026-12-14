@@ -184,6 +184,8 @@ export function HomeQuickCompareCard({
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <ItemTile
+            id={heroRow.product.id}
+            eans={heroRow.product.eans}
             name={heroRow.product.name}
             category={heroRow.product.category}
             store={heroRow.product.store}

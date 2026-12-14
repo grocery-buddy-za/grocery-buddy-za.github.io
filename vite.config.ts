@@ -18,6 +18,7 @@ export default defineConfig(() => {
           'icon-48.png',
           'icon-192.png',
           'apple-touch-icon.png',
+          'placeholder.png',
           'store-checkers.png',
           'store-pnp.png',
           'store-shoprite.png',
