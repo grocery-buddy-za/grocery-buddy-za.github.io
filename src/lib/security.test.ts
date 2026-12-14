@@ -8,6 +8,7 @@ import {
   FEEDBACK_MAILTO_SUBJECT,
   FEEDBACK_SUPPORT_EMAIL,
   formatFeedbackEmailBody,
+  isFirebaseAuthProxyPath,
   isKnownAppPath,
   isValidOptionalEmail,
   sanitizePublicErrorMessage,
@@ -121,10 +122,12 @@ test('checkClientFeedbackRateLimit allows bursts up to limit and blocks excess c
   assert.equal(recovered.allowed, true);
 });
 
-test('buildCspHeader removes unsafe-inline scripts and adds frame-ancestors in production', () => {
+test('buildCspHeader removes unsafe-inline scripts, adds frame-ancestors in production, and allows Open Beauty Facts & authDomain frames', () => {
   const prod = buildCspHeader({isProd: true});
   assert.ok(prod.includes("object-src 'none'"));
   assert.ok(prod.includes("frame-ancestors 'self'"));
+  assert.ok(prod.includes('https://world.openbeautyfacts.org'));
+  assert.ok(prod.includes('https://www.grocerybuddyza.co.za'));
   assert.ok(!prod.includes("'unsafe-eval'"));
   assert.ok(
     prod.includes("script-src 'self' https://maps.googleapis.com https://apis.google.com;")
@@ -132,6 +135,7 @@ test('buildCspHeader removes unsafe-inline scripts and adds frame-ancestors in p
 
   const dev = buildCspHeader({isProd: false});
   assert.ok(dev.includes("'unsafe-inline'"));
+  assert.ok(dev.includes('https://world.openbeautyfacts.org'));
   assert.ok(!dev.includes('frame-ancestors'));
 });
 
@@ -156,4 +160,14 @@ test('isKnownAppPath recognizes core and static routes and flags unknown paths',
   assert.equal(isKnownAppPath('/privacy.html'), true);
   assert.equal(isKnownAppPath('/terms.html'), true);
   assert.equal(isKnownAppPath('/unknown-page-404'), false);
+});
+
+test('isFirebaseAuthProxyPath matches Firebase auth handler and init assets only', () => {
+  assert.equal(isFirebaseAuthProxyPath('/__/auth'), true);
+  assert.equal(isFirebaseAuthProxyPath('/__/auth/handler'), true);
+  assert.equal(isFirebaseAuthProxyPath('/__/auth/iframe'), true);
+  assert.equal(isFirebaseAuthProxyPath('/__/firebase/init.json'), true);
+  assert.equal(isFirebaseAuthProxyPath('/'), false);
+  assert.equal(isFirebaseAuthProxyPath('/api/health'), false);
+  assert.equal(isFirebaseAuthProxyPath('/content'), false);
 });

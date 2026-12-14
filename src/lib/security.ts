@@ -138,8 +138,8 @@ export function buildCspHeader(options: {isProd: boolean}): string {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' https: data: blob:",
-    "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://world.openfoodfacts.org https://nominatim.openstreetmap.org https://maps.googleapis.com https://shampollionn.github.io",
-    "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com",
+    "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://world.openfoodfacts.org https://world.openbeautyfacts.org https://nominatim.openstreetmap.org https://maps.googleapis.com https://shampollionn.github.io",
+    "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.grocerybuddyza.co.za https://grocerybuddyza.co.za",
     "worker-src 'self' blob:",
     "manifest-src 'self'",
   ];
@@ -285,4 +285,13 @@ const KNOWN_APP_PATHS = new Set([
 export function isKnownAppPath(pathname: string): boolean {
   const clean = (pathname || '/').trim().replace(/\/+$/, '') || '/';
   return KNOWN_APP_PATHS.has(clean.toLowerCase());
+}
+
+export function isFirebaseAuthProxyPath(pathname: string): boolean {
+  const clean = (pathname || '').trim();
+  return (
+    clean === '/__/auth' ||
+    clean.startsWith('/__/auth/') ||
+    clean.startsWith('/__/firebase/')
+  );
 }
