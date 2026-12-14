@@ -121,13 +121,13 @@ export function HomeScreen({
   return (
     <div className="space-y-5 min-w-0 max-w-full">
       {/* Header: Logo, Desktop Nav, Help icon (? -> How it works), Profile */}
-      <header className="gb-header -mx-3 sm:-mx-6 -mt-3 sm:-mt-6 mb-2 border-b border-[var(--gb-border)] backdrop-blur-md sticky top-0 z-30">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 sm:gap-5 px-3 sm:px-6">
+      <header className="gb-header -mx-3 sm:-mx-4 -mt-3 sm:-mt-5 mb-2 w-[calc(100%+1.5rem)] sm:w-[calc(100%+2rem)] max-w-none border-b border-[var(--gb-border)] backdrop-blur-md sticky top-0 z-30 overflow-x-hidden">
+        <div className="mx-auto flex h-16 w-full max-w-[960px] items-center justify-between gap-2 sm:gap-4 px-3 sm:px-4 min-w-0">
           <button
             type="button"
             onClick={onGoHome}
             aria-label="Grocery Buddy ZA home"
-            className="flex items-center gap-2.5 rounded-[12px] px-2 py-1.5 -ml-2 min-h-[44px] font-display text-[17px] sm:text-[20px] font-bold tracking-tight text-[var(--gb-text)] hover:bg-[var(--gb-surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gb-brand)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="flex min-w-0 items-center gap-2 rounded-[12px] px-2 py-1.5 -ml-2 min-h-[44px] font-display text-[17px] sm:text-[20px] font-bold tracking-tight text-[var(--gb-text)] hover:bg-[var(--gb-surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gb-brand)] transition-colors cursor-pointer whitespace-nowrap"
           >
             <img
               src="/favicon.svg"
@@ -218,7 +218,7 @@ export function HomeScreen({
       {/* Hero Search & Actions Card */}
       <section
         aria-labelledby="compare-welcome-title"
-        className="mx-auto max-w-2xl rounded-3xl border border-[var(--gb-border)] bg-[var(--gb-surface)] px-4 py-6 sm:px-8 sm:py-8 shadow-[var(--gb-shadow-card)] space-y-5"
+        className="w-full max-w-full rounded-3xl border border-[var(--gb-border)] bg-[var(--gb-surface)] px-4 py-6 sm:px-8 sm:py-8 shadow-[var(--gb-shadow-card)] space-y-5"
       >
         {/* Headline + 1-line subtext */}
         <div className="space-y-1.5 text-center sm:text-left">
@@ -413,7 +413,7 @@ export function HomeScreen({
       </section>
 
       {/* Best deals this week + Monthly savings goal */}
-      <div className="mx-auto w-full max-w-2xl min-w-0">
+      <div className="w-full max-w-full min-w-0">
         <HomeTapsBelowScan
           language={language}
           catalogue={catalogue}

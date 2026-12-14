@@ -21,8 +21,9 @@ export function AppBottomNav({
     <nav
       aria-label="Mobile navigation"
       data-testid="mobile-nav-bar"
-      className="fixed bottom-0 left-0 right-0 z-30 flex w-full max-w-full lg:hidden items-end justify-around gap-1 border-t border-[var(--gb-border)] bg-[var(--gb-surface)]/95 px-2 pt-1.5 backdrop-blur-md pb-safe"
+      className="fixed bottom-0 left-0 right-0 z-30 w-full max-w-full lg:hidden border-t border-[var(--gb-border)] bg-[var(--gb-surface)]/95 backdrop-blur-md pb-safe"
     >
+      <div className="mx-auto flex w-full max-w-[960px] items-end justify-around gap-1 px-2 pt-1.5">
       {[
         {key: 'buddy' as const, label: t(language, 'nav_buddy_short'), icon: ListChecks},
         {key: 'pantry' as const, label: t(language, 'nav_pantry_short'), icon: ChefHat},
@@ -99,6 +100,7 @@ export function AppBottomNav({
           </button>
         );
       })}
+      </div>
     </nav>
   );
 }

@@ -151,7 +151,7 @@ export function MainAppViews({
   actions,
 }: MainAppViewsProps) {
   return (
-    <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 overflow-x-clip px-3 py-3 sm:px-6 sm:py-6 pb-nav-safe">
+    <main className="mx-auto w-full min-w-0 max-w-[960px] flex-1 overflow-x-hidden px-3 py-3 sm:px-4 sm:py-5 pb-nav-safe">
       {backendWaking && (
         <div
           role="status"

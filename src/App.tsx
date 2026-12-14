@@ -316,7 +316,7 @@ export default function App() {
 
   return (
     <NearbyStoresProvider>
-    <div className="gb-app-shell min-h-screen w-full max-w-full overflow-x-clip flex flex-col text-[var(--gb-text)]">
+    <div className="gb-app-shell min-h-[100dvh] w-full max-w-full overflow-x-hidden flex flex-col text-[var(--gb-text)]">
       {chrome.mapsQuotaExceeded && (
         <div className="bg-[var(--gb-warning-bg)] border-b border-[var(--gb-border)] text-[var(--gb-warning)] px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50">
           <span>
