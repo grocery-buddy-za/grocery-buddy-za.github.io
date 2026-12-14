@@ -5,10 +5,12 @@ import test from 'node:test';
 import {SHOPS} from '../data/categories';
 import {getJhbTodayIso} from './format';
 
+type RawCatalogueEntry = Record<string, unknown> | [string, number, ...unknown[]];
+
 interface RawCatalogueShop {
   validFrom?: string;
   validUntil?: string;
-  items?: Array<Record<string, unknown> | [string, number, ...unknown[]]>;
+  items?: RawCatalogueEntry[];
 }
 
 interface RawCatalogueFile {
@@ -17,19 +19,20 @@ interface RawCatalogueFile {
 }
 
 const cataloguePath = path.resolve(process.cwd(), 'public/catalogue.json');
-const catalogue = JSON.parse(
+const catalogue: RawCatalogueFile = JSON.parse(
   fs.readFileSync(cataloguePath, 'utf8')
 ) as RawCatalogueFile;
 
 test('catalogue sanity: every shop exists, has items, positive prices, and is not stale', () => {
   const today = getJhbTodayIso();
-  assert.ok(catalogue.shops && typeof catalogue.shops === 'object', 'catalogue.shops missing');
+  const shops: Record<string, RawCatalogueShop> | undefined = catalogue.shops;
+  assert.ok(shops && typeof shops === 'object', 'catalogue.shops missing');
 
   for (const shop of SHOPS) {
-    const shopData = catalogue.shops[shop.key];
+    const shopData: RawCatalogueShop | undefined = shops[shop.key];
     assert.ok(shopData, `Missing shop entry for ${shop.label} (${shop.key})`);
 
-    const items = Array.isArray(shopData.items) ? shopData.items : [];
+    const items: RawCatalogueEntry[] = Array.isArray(shopData.items) ? shopData.items : [];
     assert.ok(
       items.length >= 1,
       `Shop ${shop.label} (${shop.key}) has no items (found ${items.length})`

@@ -22,6 +22,7 @@ interface BuddyWatchlistSectionProps {
   onRemoveWatchId: (id: string) => void;
   onOpenProduct: (id: string) => void;
   onNotify: (msg: string) => void;
+  showNearbyStores?: boolean;
 }
 
 export function BuddyWatchlistSection({
@@ -36,13 +37,20 @@ export function BuddyWatchlistSection({
   onRemoveWatchId,
   onOpenProduct,
   onNotify,
+  showNearbyStores = true,
 }: BuddyWatchlistSectionProps) {
   const [watchQuery, setWatchQuery] = useState('');
   const [watchTarget, setWatchTarget] = useState('');
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
-      <div className="lg:col-span-6">
+    <div
+      className={
+        showNearbyStores
+          ? 'grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch'
+          : 'space-y-5'
+      }
+    >
+      <div className={showNearbyStores ? 'lg:col-span-6' : ''}>
         <section className="h-full rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-5 shadow-[var(--gb-shadow-card)]">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-[var(--gb-text)] flex items-center gap-2">
@@ -166,16 +174,18 @@ export function BuddyWatchlistSection({
         </section>
       </div>
 
-      <div className="lg:col-span-6">
-        <NearbyStoresCard
-          language={language}
-          mapsApiKey={mapsApiKey}
-          mapsQuotaExceeded={mapsQuotaExceeded}
-          mode={mode}
-          activeSplitStores={activeSplitStores}
-          onNotify={onNotify}
-        />
-      </div>
+      {showNearbyStores && (
+        <div className="lg:col-span-6">
+          <NearbyStoresCard
+            language={language}
+            mapsApiKey={mapsApiKey}
+            mapsQuotaExceeded={mapsQuotaExceeded}
+            mode={mode}
+            activeSplitStores={activeSplitStores}
+            onNotify={onNotify}
+          />
+        </div>
+      )}
     </div>
   );
 }

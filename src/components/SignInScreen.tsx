@@ -1,7 +1,6 @@
 import {
   ArrowRight,
   Check,
-  Chrome,
   Loader2,
   RefreshCw,
 } from 'lucide-react';
@@ -55,6 +54,27 @@ interface SignInScreenProps {
   onInspectProduct?: (selection: TillSlipSelection) => void;
   onRetryLoad?: () => void;
   onError: (message?: string) => void;
+}
+
+function BrowserChromeIcon({className}: {className?: string}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="12" cy="12" r="4" />
+      <line x1="21.17" x2="12" y1="8" y2="8" />
+      <line x1="3.95" x2="8.54" y1="6.06" y2="14" />
+      <line x1="10.88" x2="15.46" y1="21.94" y2="14" />
+    </svg>
+  );
 }
 
 function OfficialGoogleLogo() {
@@ -315,7 +335,7 @@ export function SignInScreen({
       >
         <div className="w-full max-w-md rounded-3xl bg-[var(--gb-surface)] border border-[var(--gb-border)] p-6 sm:p-8 shadow-xl space-y-5">
           <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--gb-brand-soft)] text-[var(--gb-brand)]">
-            <Chrome className="h-6 w-6" aria-hidden="true" />
+            <BrowserChromeIcon className="h-6 w-6" />
           </div>
 
           <div className="space-y-2">
@@ -334,7 +354,7 @@ export function SignInScreen({
               rel={isEmbeddedIframe ? 'noopener noreferrer' : undefined}
               className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--gb-brand)] px-5 text-base font-bold text-[var(--gb-on-brand)] hover:bg-[var(--gb-brand-hover)] transition-colors"
             >
-              <Chrome className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <BrowserChromeIcon className="h-5 w-5 shrink-0" />
               <span>{t(language, 'signin_open_chrome')}</span>
             </a>
 

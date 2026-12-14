@@ -17,6 +17,7 @@ import {
   VIEW_STORAGE_KEY,
 } from './hooks/useAppChrome';
 import {useAppNavigation} from './hooks/useAppNavigation';
+import {NearbyStoresProvider} from './hooks/useNearbyStores';
 import {
   readSignInDismissed,
   useShopperAccount,
@@ -279,39 +280,42 @@ export default function App() {
 
   if (view === 'signin') {
     return (
-      <SignInRouteShell
-        language={language}
-        catalogue={catalogue}
-        catalogueMeta={catalogueMeta}
-        catalogueStatus={catalogueStatus}
-        catalogueBootStarted={catalogueBootStartedRef.current}
-        appState={appState}
-        ownedCards={ownedCards}
-        user={user}
-        setUser={setUser}
-        openProduct={openProduct}
-        slipPreviewData={slipPreviewData}
-        toastMessage={chrome.toastMessage}
-        onClearSlipPreview={() => setSlipPreviewData(null)}
-        onUpdateSlipPreviewId={(id) =>
-          setSlipPreviewData((prev) => (prev ? {...prev, productId: id} : prev))
-        }
-        onInspectProduct={handleInspectTillSlipProduct}
-        onCloseProduct={nav.handleCloseProduct}
-        onOpenProduct={nav.handleOpenProduct}
-        onToggleOrder={actions.handleToggleOrder}
-        onToggleWatch={actions.handleToggleWatchProduct}
-        onAddPantryItem={actions.handleAddPantryItem}
-        onRetryLoad={() => void loadCatalogueData(() => true)}
-        onNavigateBuddy={() => handleNavigate('buddy')}
-        onNotify={chrome.notify}
-      />
+      <NearbyStoresProvider>
+        <SignInRouteShell
+          language={language}
+          catalogue={catalogue}
+          catalogueMeta={catalogueMeta}
+          catalogueStatus={catalogueStatus}
+          catalogueBootStarted={catalogueBootStartedRef.current}
+          appState={appState}
+          ownedCards={ownedCards}
+          user={user}
+          setUser={setUser}
+          openProduct={openProduct}
+          slipPreviewData={slipPreviewData}
+          toastMessage={chrome.toastMessage}
+          onClearSlipPreview={() => setSlipPreviewData(null)}
+          onUpdateSlipPreviewId={(id) =>
+            setSlipPreviewData((prev) => (prev ? {...prev, productId: id} : prev))
+          }
+          onInspectProduct={handleInspectTillSlipProduct}
+          onCloseProduct={nav.handleCloseProduct}
+          onOpenProduct={nav.handleOpenProduct}
+          onToggleOrder={actions.handleToggleOrder}
+          onToggleWatch={actions.handleToggleWatchProduct}
+          onAddPantryItem={actions.handleAddPantryItem}
+          onRetryLoad={() => void loadCatalogueData(() => true)}
+          onNavigateBuddy={() => handleNavigate('buddy')}
+          onNotify={chrome.notify}
+        />
+      </NearbyStoresProvider>
     );
   }
 
   const showTopAppHeader = notFoundRoute || !(view === 'buddy' && buddyStep === 'welcome');
 
   return (
+    <NearbyStoresProvider>
     <div className="gb-app-shell min-h-screen flex flex-col text-[var(--gb-text)]">
       {chrome.mapsQuotaExceeded && (
         <div className="bg-[var(--gb-warning-bg)] border-b border-[var(--gb-border)] text-[var(--gb-warning)] px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50">
@@ -490,5 +494,6 @@ export default function App() {
         </div>
       )}
     </div>
+    </NearbyStoresProvider>
   );
 }

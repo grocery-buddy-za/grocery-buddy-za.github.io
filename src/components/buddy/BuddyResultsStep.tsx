@@ -37,8 +37,10 @@ import type {
   WatchedItem,
 } from '../../types/grocery';
 import {HomeQuickCompareCard} from '../home/HomeQuickCompareCard';
+import {NearbyStoresCard} from '../NearbyStoresCard';
 import {ShopLogo} from '../ShopLogo';
 import {CompareRowSkeleton} from '../ViewSkeleton';
+import {WhereToBuyCard} from '../WhereToBuyCard';
 import {BuddySplitAndStores} from './BuddySplitAndStores';
 import {BuddyWatchlistSection} from './BuddyWatchlistSection';
 
@@ -691,6 +693,38 @@ export function BuddyResultsStep({
         />
       )}
 
+      {needs.length > 0 && (
+        <div className="space-y-5">
+          <WhereToBuyCard
+            needs={needs}
+            comparisonRows={comparison.rows}
+            byId={byId}
+            ownedCards={ownedCards}
+            catalogueMeta={catalogueMeta}
+            onSelectStoreMode={(store) => {
+              onSelectMode(store);
+              onNotify(`Loaded plan into My Order`);
+              onNavigate('order');
+            }}
+            onApplyTwoStoreSplit={() => {
+              onSelectMode('mix');
+              onNotify('Loaded 2-store split into My Order');
+              onNavigate('order');
+            }}
+            onReportWrongPrice={onReportWrongPrice}
+            onNotify={onNotify}
+          />
+          <NearbyStoresCard
+            language={language}
+            mapsApiKey={mapsApiKey}
+            mapsQuotaExceeded={mapsQuotaExceeded}
+            mode={mode}
+            activeSplitStores={basketSplit.buckets.map((b) => b.store)}
+            onNotify={onNotify}
+          />
+        </div>
+      )}
+
       {/* Secondary Tool Triggers */}
       <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
         <button
@@ -715,7 +749,11 @@ export function BuddyResultsStep({
             className="h-3.5 w-3.5 text-[var(--gb-brand-on-soft)]"
             aria-hidden="true"
           />
-          <span>Price alerts &amp; nearest shops</span>
+          <span>
+            {needs.length > 0
+              ? 'Price alerts & watchlist'
+              : 'Price alerts & nearest shops'}
+          </span>
         </button>
       </div>
 
@@ -774,6 +812,7 @@ export function BuddyResultsStep({
           onRemoveWatchId={onRemoveWatchId}
           onOpenProduct={onOpenProduct}
           onNotify={onNotify}
+          showNearbyStores={needs.length === 0}
         />
       )}
     </div>

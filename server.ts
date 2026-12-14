@@ -1034,6 +1034,7 @@ interface OsmNearbyStoreBranch {
   todayHoursLabel?: string;
   isOpenNow?: boolean | null;
   statusLabel?: string;
+  phone?: string;
   directionsUrl: string;
 }
 
@@ -1042,6 +1043,7 @@ const NEARBY_STORES_CACHE = new Map<
   string,
   {branches: OsmNearbyStoreBranch[]; resolvedArea?: string; expiresAt: number}
 >();
+const AREA_CENTER_CACHE = new Map<string, {lat: number; lng: number; expiresAt: number}>();
 const NEARBY_STORES_TTL_MS = 1000 * 60 * 15;
 
 const OSM_STORE_META: Record<HotlinkStore, {queryTerm: string; label: string}> = {
@@ -1257,8 +1259,8 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
 async function reverseGeocodeAreaZa(lat: number, lng: number): Promise<string | null> {
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?lat=${encodeURIComponent(
-      lat.toFixed(5)
-    )}&lon=${encodeURIComponent(lng.toFixed(5))}&format=jsonv2&addressdetails=1`;
+      lat.toFixed(2)
+    )}&lon=${encodeURIComponent(lng.toFixed(2))}&format=jsonv2&addressdetails=1`;
     const res = await fetch(url, {
       headers: {
         'User-Agent': NOMINATIM_USER_AGENT,
@@ -1277,6 +1279,48 @@ async function reverseGeocodeAreaZa(lat: number, lng: number): Promise<string | 
     };
     const a = data.address;
     return a?.suburb || a?.town || a?.city || a?.municipality || null;
+  } catch {
+    return null;
+  }
+}
+
+async function geocodeAreaCenterZa(
+  area: string
+): Promise<{lat: number; lng: number} | null> {
+  const clean = area.trim();
+  if (!clean) return null;
+  const key = clean.toLowerCase();
+  const now = Date.now();
+  const cached = AREA_CENTER_CACHE.get(key);
+  if (cached && cached.expiresAt > now) {
+    return {lat: cached.lat, lng: cached.lng};
+  }
+  try {
+    const params = new URLSearchParams({
+      q: `${clean}, South Africa`,
+      format: 'jsonv2',
+      countrycodes: 'za',
+      limit: '1',
+    });
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
+      headers: {
+        'User-Agent': NOMINATIM_USER_AGENT,
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) return null;
+    const hits = (await res.json()) as Array<{lat?: string; lon?: string}>;
+    const first = hits?.[0];
+    const lat = Number(first?.lat);
+    const lng = Number(first?.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    if (AREA_CENTER_CACHE.size > 300) {
+      const oldest = AREA_CENTER_CACHE.keys().next().value;
+      if (oldest) AREA_CENTER_CACHE.delete(oldest);
+    }
+    AREA_CENTER_CACHE.set(key, {lat, lng, expiresAt: now + 1000 * 60 * 60 * 6});
+    return {lat, lng};
   } catch {
     return null;
   }
@@ -1332,6 +1376,8 @@ async function searchNominatimStoreBranch(
       extratags?: {
         opening_hours?: string;
         brand?: string;
+        phone?: string;
+        'contact:phone'?: string;
       };
       address?: {
         road?: string;
@@ -1366,6 +1412,7 @@ async function searchNominatimStoreBranch(
     if (!best) return {branch: null, failed: false};
     const {h, hLat, hLng, dist} = best;
     const parsedHours = parseOsmOpeningHours(h.extratags?.opening_hours);
+    const phone = (h.extratags?.phone || h.extratags?.['contact:phone'] || '').trim() || undefined;
     const addrParts = [
       h.address?.road,
       h.address?.suburb,
@@ -1384,6 +1431,7 @@ async function searchNominatimStoreBranch(
         lng: hLng,
         distanceKm: dist !== undefined ? Number(dist.toFixed(1)) : undefined,
         ...parsedHours,
+        phone,
         directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${hLat},${hLng}`,
       },
       failed: false,
@@ -2551,6 +2599,7 @@ async function startServer() {
     if (coords && !area) {
       area = (await reverseGeocodeAreaZa(coords.lat, coords.lng)) || '';
     }
+    const distanceOrigin = coords || (area ? await geocodeAreaCenterZa(area) : null);
 
     const branches: OsmNearbyStoreBranch[] = [];
     const failedStores: HotlinkStore[] = [];
@@ -2566,7 +2615,7 @@ async function startServer() {
       const found = await Promise.all(
         slice.map(async (store) => ({
           store,
-          result: await searchNominatimStoreBranch(store, coords, area, perQueryTimeout),
+          result: await searchNominatimStoreBranch(store, distanceOrigin, area, perQueryTimeout),
         }))
       );
       for (const entry of found) {

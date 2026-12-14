@@ -25,8 +25,17 @@ import {
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {SHOPS} from '../data/categories';
 import {GB_MAP_COLORS} from '../design-system/tokens';
-import {getApiJson} from '../lib/api';
+import {
+  type LatLngPoint,
+  useNearbyStores,
+} from '../hooks/useNearbyStores';
 import {t} from '../lib/i18n';
+import {
+  buildTwoDecimalAreaCacheKey,
+  haversineDistanceKm,
+  readAreaCachedBranches,
+  type StoreBranchResult,
+} from '../lib/whereToBuy';
 import type {LanguageCode, ShopKey, ShopMode} from '../types/grocery';
 import {ShopLogo} from './ShopLogo';
 
@@ -39,51 +48,7 @@ interface NearbyStoresCardProps {
   onNotify: (msg: string) => void;
 }
 
-interface StoreBranchResult {
-  store: ShopKey;
-  storeLabel: string;
-  color: string;
-  placeId: string;
-  name: string;
-  address: string;
-  lat: number;
-  lng: number;
-  distanceKm: number | null;
-  googleMapsUri: string;
-  businessStatus?: string;
-  openingHoursRaw?: string;
-  todayHoursLabel?: string;
-  isOpenNow?: boolean | null;
-  statusLabel?: string;
-}
-
-interface LatLngPoint {
-  lat: number;
-  lng: number;
-}
-
-type LocationIssueKind =
-  | 'offline'
-  | 'denied'
-  | 'permanently-denied'
-  | 'gps-off'
-  | 'timeout'
-  | 'unsupported'
-  | 'lookup-error';
-
-interface LocationIssue {
-  kind: LocationIssueKind;
-  title: string;
-  detail: string;
-  canRetryGps: boolean;
-  canRetryLookup?: boolean;
-}
-
 const DEFAULT_SA_CENTER: LatLngPoint = {lat: -26.2041, lng: 28.0473};
-const LOCATION_SKIPPED_KEY = 'gb_za_location_skipped_v1';
-const LAST_BRANCHES_KEY = 'gb_za_last_branches_v1';
-const GEO_TOTAL_TIMEOUT_MS = 10_000;
-const GEO_HIGH_ACCURACY_TIMEOUT_MS = 5_500;
 const API_LOOKUP_TIMEOUT_MS = 10_000;
 const MAPS_LIB_TIMEOUT_MS = 8_000;
 
@@ -121,56 +86,18 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   });
 }
 
-async function queryGeoPermissionState(): Promise<PermissionState | 'unknown'> {
-  try {
-    if (!navigator.permissions?.query) return 'unknown';
-    const status = await navigator.permissions.query({name: 'geolocation'});
-    return status.state;
-  } catch {
-    return 'unknown';
+function formatGoogleOpenStatus(
+  isOpenNow: boolean | null,
+  todayHoursLabel?: string
+): string | undefined {
+  const cleanHours = todayHoursLabel?.trim();
+  if (isOpenNow === true) {
+    return cleanHours ? `Open · ${cleanHours}` : 'Open now';
   }
-}
-
-function readCachedBranches(): {
-  areaLabel: string;
-  branches: StoreBranchResult[];
-} | null {
-  try {
-    const raw = localStorage.getItem(LAST_BRANCHES_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as {
-      areaLabel?: string;
-      branches?: StoreBranchResult[];
-      savedAt?: number;
-    };
-    if (!Array.isArray(parsed?.branches) || parsed.branches.length === 0) return null;
-    return {
-      areaLabel: parsed.areaLabel || 'your last searched area',
-      branches: parsed.branches,
-    };
-  } catch {
-    return null;
+  if (isOpenNow === false) {
+    return cleanHours ? `Closed · ${cleanHours}` : 'Closed now';
   }
-}
-
-function writeCachedBranches(areaLabel: string, branches: StoreBranchResult[]) {
-  if (branches.length === 0) return;
-  try {
-    localStorage.setItem(
-      LAST_BRANCHES_KEY,
-      JSON.stringify({areaLabel, branches, savedAt: Date.now()})
-    );
-  } catch {
-    // ignore storage quota errors
-  }
-}
-
-function readSkippedPreference(): boolean {
-  try {
-    return localStorage.getItem(LOCATION_SKIPPED_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return cleanHours || undefined;
 }
 
 function StoreMarkerWithWindow({
@@ -233,21 +160,21 @@ function StoreMarkerWithWindow({
 
 function MapsStoreFinderInner({
   targetStores,
+  visibleStores,
   userCoords,
   areaQuery,
   searchNonce,
   onResults,
-  onFailedStores,
   onLoadingChange,
   onErrorChange,
   onFallbackToOsm,
 }: {
   targetStores: ShopKey[];
+  visibleStores: ShopKey[];
   userCoords: LatLngPoint | null;
   areaQuery: string;
   searchNonce: number;
-  onResults: (branches: StoreBranchResult[]) => void;
-  onFailedStores: (failed: ShopKey[]) => void;
+  onResults: (branches: StoreBranchResult[], failed?: ShopKey[]) => void;
   onLoadingChange: (loading: boolean) => void;
   onErrorChange: (msg: string | null) => void;
   onFallbackToOsm: () => void;
@@ -273,10 +200,31 @@ function MapsStoreFinderInner({
     if (!placesLib || searchNonce === 0) return;
     if (!userCoords && !areaQuery.trim()) return;
 
+    const cacheKey = buildTwoDecimalAreaCacheKey({
+      coords: userCoords,
+      area: areaQuery,
+      stores: targetStores,
+    });
+    const areaCached = readAreaCachedBranches(cacheKey);
+    if (areaCached && areaCached.branches.length > 0) {
+      setBranches(areaCached.branches);
+      onResults(areaCached.branches, areaCached.failedStores || []);
+      setSelectedPlaceId(areaCached.branches[0]?.placeId || null);
+      onLoadingChange(false);
+      if (map && coreLib) {
+        const bounds = new coreLib.LatLngBounds();
+        if (userCoords) bounds.extend(userCoords);
+        for (const b of areaCached.branches) {
+          bounds.extend({lat: b.lat, lng: b.lng});
+        }
+        map.fitBounds(bounds, 56);
+      }
+      return;
+    }
+
     let cancelled = false;
     onLoadingChange(true);
     onErrorChange(null);
-    onFailedStores([]);
 
     (async () => {
       try {
@@ -284,6 +232,35 @@ function MapsStoreFinderInner({
         const found: StoreBranchResult[] = [];
         const failed: ShopKey[] = [];
         const deadlineAt = Date.now() + API_LOOKUP_TIMEOUT_MS;
+
+        let distanceOrigin: LatLngPoint | null = userCoords;
+        if (!distanceOrigin && areaQuery.trim()) {
+          try {
+            const {places: areaPlaces} = await withTimeout(
+              PlaceClass.searchByText({
+                textQuery: `${areaQuery.trim()}, South Africa`,
+                fields: ['location'],
+                language: 'en',
+                region: 'ZA',
+                maxResultCount: 1,
+              }),
+              3500,
+              'Area center lookup'
+            );
+            const areaLoc = areaPlaces?.[0]?.location;
+            if (areaLoc) {
+              const areaLat =
+                typeof areaLoc.lat === 'function' ? areaLoc.lat() : Number(areaLoc.lat);
+              const areaLng =
+                typeof areaLoc.lng === 'function' ? areaLoc.lng() : Number(areaLoc.lng);
+              if (Number.isFinite(areaLat) && Number.isFinite(areaLng)) {
+                distanceOrigin = {lat: areaLat, lng: areaLng};
+              }
+            }
+          } catch {
+            // Distance origin falls back cleanly if area center lookup fails
+          }
+        }
 
         const tasks = targetStores.map(async (storeKey) => {
           const shop = SHOPS.find((s) => s.key === storeKey);
@@ -305,8 +282,10 @@ function MapsStoreFinderInner({
                   : storeKey === 'clicks'
                     ? 'Clicks Pharmacy'
                     : `${shop.label} supermarket`;
-          const queryText = userCoords
-            ? placeLabel
+          const queryText = distanceOrigin
+            ? areaQuery.trim()
+              ? `${placeLabel} near ${areaQuery.trim()}, South Africa`
+              : placeLabel
             : `${placeLabel} near ${areaQuery.trim()}, South Africa`;
 
           const request = {
@@ -320,14 +299,16 @@ function MapsStoreFinderInner({
               'businessStatus',
               'regularOpeningHours',
               'currentOpeningHours',
+              'utcOffsetMinutes',
+              'nationalPhoneNumber',
             ],
             language: 'en',
             region: 'ZA',
             maxResultCount: 3,
-            ...(userCoords
+            ...(distanceOrigin
               ? {
                   locationBias: {
-                    center: userCoords,
+                    center: distanceOrigin,
                     radius: 18000,
                   },
                 }
@@ -340,8 +321,11 @@ function MapsStoreFinderInner({
               Math.min(5500, remaining),
               `${shop.label} branch lookup`
             );
-            const candidates = (places || [])
-              .map((p: google.maps.places.Place): StoreBranchResult | null => {
+            const candidates: Array<{
+              branch: StoreBranchResult;
+              place: google.maps.places.Place;
+            }> = (places || [])
+              .map((p: google.maps.places.Place) => {
                 const loc = p.location;
                 if (!loc) return null;
                 const lat = typeof loc.lat === 'function' ? loc.lat() : Number(loc.lat);
@@ -349,11 +333,20 @@ function MapsStoreFinderInner({
                 if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
 
                 let distanceKm: number | null = null;
-                if (userCoords && geometryLib && coreLib) {
-                  const from = new coreLib.LatLng(userCoords.lat, userCoords.lng);
-                  const to = new coreLib.LatLng(lat, lng);
-                  distanceKm =
-                    geometryLib.spherical.computeDistanceBetween(from, to) / 1000;
+                if (distanceOrigin) {
+                  if (geometryLib && coreLib) {
+                    const from = new coreLib.LatLng(distanceOrigin.lat, distanceOrigin.lng);
+                    const to = new coreLib.LatLng(lat, lng);
+                    distanceKm =
+                      geometryLib.spherical.computeDistanceBetween(from, to) / 1000;
+                  } else {
+                    distanceKm = haversineDistanceKm(
+                      distanceOrigin.lat,
+                      distanceOrigin.lng,
+                      lat,
+                      lng
+                    );
+                  }
                 }
 
                 const fallbackDir = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&destination_place_id=${encodeURIComponent(p.id || '')}`;
@@ -361,8 +354,9 @@ function MapsStoreFinderInner({
                 const weekdayDescs = hoursObj?.weekdayDescriptions;
                 const jhbIdx = (new Date().getDay() + 6) % 7;
                 const todayHoursLabel = weekdayDescs?.[jhbIdx]?.replace(/^[^:]+:\s*/, '');
+                const phoneRaw = (p as unknown as {nationalPhoneNumber?: string}).nationalPhoneNumber;
 
-                return {
+                const branch: StoreBranchResult = {
                   store: storeKey,
                   storeLabel: shop.label,
                   color: shop.color,
@@ -375,21 +369,52 @@ function MapsStoreFinderInner({
                   googleMapsUri: p.googleMapsURI || fallbackDir,
                   businessStatus: p.businessStatus || undefined,
                   todayHoursLabel: todayHoursLabel || undefined,
+                  isOpenNow: null,
+                  statusLabel: todayHoursLabel || undefined,
+                  phone: typeof phoneRaw === 'string' && phoneRaw.trim() ? phoneRaw.trim() : undefined,
                 };
+                return {branch, place: p};
               })
-              .filter((x: StoreBranchResult | null): x is StoreBranchResult =>
-                Boolean(x)
+              .filter(
+                (
+                  x
+                ): x is {
+                  branch: StoreBranchResult;
+                  place: google.maps.places.Place;
+                } => Boolean(x)
               );
 
             if (candidates.length > 0) {
-              if (userCoords) {
+              if (distanceOrigin) {
                 candidates.sort(
-                  (a: StoreBranchResult, b: StoreBranchResult) =>
-                    (a.distanceKm ?? Number.POSITIVE_INFINITY) -
-                    (b.distanceKm ?? Number.POSITIVE_INFINITY)
+                  (a, b) =>
+                    (a.branch.distanceKm ?? Number.POSITIVE_INFINITY) -
+                    (b.branch.distanceKm ?? Number.POSITIVE_INFINITY)
                 );
               }
-              found.push(candidates[0]);
+              const winner = candidates[0];
+              try {
+                const isOpenFn = (
+                  winner.place as unknown as {isOpen?: () => Promise<boolean | undefined>}
+                ).isOpen;
+                if (typeof isOpenFn === 'function') {
+                  const openNow = await withTimeout(
+                    isOpenFn.call(winner.place),
+                    800,
+                    'Place isOpen check'
+                  );
+                  if (typeof openNow === 'boolean') {
+                    winner.branch.isOpenNow = openNow;
+                    winner.branch.statusLabel = formatGoogleOpenStatus(
+                      openNow,
+                      winner.branch.todayHoursLabel
+                    );
+                  }
+                }
+              } catch {
+                // ignore isOpen check failure
+              }
+              found.push(winner.branch);
             }
           } catch (err) {
             if (isQuotaError(err)) {
@@ -408,9 +433,12 @@ function MapsStoreFinderInner({
             (b.distanceKm ?? Number.POSITIVE_INFINITY)
         );
         setBranches(found);
-        onResults(found);
-        onFailedStores(failed);
-        setSelectedPlaceId(found[0]?.placeId || null);
+        onResults(found, failed);
+        setSelectedPlaceId(
+          found.find((b) => visibleStores.includes(b.store))?.placeId ||
+            found[0]?.placeId ||
+            null
+        );
 
         if (found.length === 0 && failed.length > 0) {
           onErrorChange(
@@ -419,15 +447,17 @@ function MapsStoreFinderInner({
         }
 
         if (map && coreLib) {
-          if (found.length > 0) {
+          const mapFocus = found.filter((b) => visibleStores.includes(b.store));
+          const fitList = mapFocus.length > 0 ? mapFocus : found;
+          if (fitList.length > 0) {
             const bounds = new coreLib.LatLngBounds();
-            if (userCoords) bounds.extend(userCoords);
-            for (const b of found) {
+            if (distanceOrigin) bounds.extend(distanceOrigin);
+            for (const b of fitList) {
               bounds.extend({lat: b.lat, lng: b.lng});
             }
             map.fitBounds(bounds, 56);
-          } else if (userCoords) {
-            map.panTo(userCoords);
+          } else if (distanceOrigin) {
+            map.panTo(distanceOrigin);
             map.setZoom(13);
           }
         }
@@ -454,10 +484,10 @@ function MapsStoreFinderInner({
     map,
     searchNonce,
     targetStores,
+    visibleStores,
     userCoords,
     areaQuery,
     onResults,
-    onFailedStores,
     onLoadingChange,
     onErrorChange,
   ]);
@@ -511,30 +541,41 @@ export function NearbyStoresCard({
   onNotify,
 }: NearbyStoresCardProps) {
   const areaInputRef = useRef<HTMLInputElement | null>(null);
-  const geoRequestIdRef = useRef(0);
-  const geoWatchdogRef = useRef<number | null>(null);
-
-  const [skipped, setSkipped] = useState<boolean>(() => readSkippedPreference());
-  const [areaInput, setAreaInput] = useState('');
-  const [activeArea, setActiveArea] = useState('');
-  const [resolvedArea, setResolvedArea] = useState('');
-  const [userCoords, setUserCoords] = useState<LatLngPoint | null>(null);
   const [showAllChains, setShowAllChains] = useState(false);
-  const [searchNonce, setSearchNonce] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [locating, setLocating] = useState(false);
-  const [locatingHint, setLocatingHint] = useState('Locating...');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [locationIssue, setLocationIssue] = useState<LocationIssue | null>(null);
-  const [forceOsmFallback, setForceOsmFallback] = useState(false);
-  const [branches, setBranches] = useState<StoreBranchResult[]>([]);
-  const [failedStores, setFailedStores] = useState<ShopKey[]>([]);
-  const [cachedFallback, setCachedFallback] = useState<{
-    areaLabel: string;
-    branches: StoreBranchResult[];
-  } | null>(() => readCachedBranches());
 
-  const targetStores = useMemo<ShopKey[]>(() => {
+  const {
+    userCoords,
+    activeArea,
+    resolvedArea,
+    areaInput,
+    setAreaInput,
+    skipped,
+    locating,
+    locatingHint,
+    loading,
+    errorMsg,
+    locationIssue,
+    branches,
+    failedStores,
+    cachedFallback,
+    searchNonce,
+    forceOsmFallback,
+    preferAllChains,
+    setTargetStores,
+    setForceOsmFallback,
+    setUseEmbeddedMapsProvider,
+    recordMapsResults,
+    setMapsLoadingState,
+    setMapsErrorState,
+    requestLocation,
+    cancelLocation,
+    skipLocation,
+    restoreLocation,
+    searchArea,
+    retryLookup,
+  } = useNearbyStores();
+
+  const visibleChains = useMemo<ShopKey[]>(() => {
     if (showAllChains) {
       return ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem', 'clicks'];
     }
@@ -543,265 +584,41 @@ export function NearbyStoresCard({
     return ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem', 'clicks'];
   }, [mode, activeSplitStores, showAllChains]);
 
-  const clearGeoWatchdog = useCallback(() => {
-    if (geoWatchdogRef.current !== null) {
-      window.clearTimeout(geoWatchdogRef.current);
-      geoWatchdogRef.current = null;
+  const targetStores = useMemo<ShopKey[]>(() => {
+    if (preferAllChains || showAllChains) {
+      return ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem', 'clicks'];
     }
-  }, []);
+    return visibleChains;
+  }, [preferAllChains, showAllChains, visibleChains]);
 
   useEffect(() => {
+    setTargetStores(targetStores);
+  }, [targetStores, setTargetStores]);
+
+  const visibleBranches = useMemo(
+    () => branches.filter((b) => visibleChains.includes(b.store)),
+    [branches, visibleChains]
+  );
+
+  const canUseEmbeddedMaps =
+    Boolean(mapsApiKey) && !mapsQuotaExceeded && !forceOsmFallback;
+
+  useEffect(() => {
+    setUseEmbeddedMapsProvider(canUseEmbeddedMaps);
     return () => {
-      geoRequestIdRef.current += 1;
-      clearGeoWatchdog();
+      setUseEmbeddedMapsProvider(false);
     };
-  }, [clearGeoWatchdog]);
-
-  // Re-run nearby search automatically when shop selection changes and location is already known
-  useEffect(() => {
-    if (searchNonce > 0 && (userCoords || activeArea)) {
-      setSearchNonce((n) => n + 1);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetStores.join(',')]);
-
-  const handleCancelLocation = useCallback(() => {
-    geoRequestIdRef.current += 1;
-    clearGeoWatchdog();
-    setLocating(false);
-    setLocatingHint('Locating...');
-    setLocationIssue({
-      kind: 'timeout',
-      title: 'Location cancelled',
-      detail: 'Enter your suburb, town or postcode below, tap Retry, or skip location.',
-      canRetryGps: true,
-    });
-  }, [clearGeoWatchdog]);
-
-  const handleSkipLocation = useCallback(() => {
-    geoRequestIdRef.current += 1;
-    clearGeoWatchdog();
-    setLocating(false);
-    setLoading(false);
-    setSkipped(true);
-    try {
-      localStorage.setItem(LOCATION_SKIPPED_KEY, '1');
-    } catch {
-      // ignore storage errors
-    }
-  }, [clearGeoWatchdog]);
-
-  const handleRestoreLocation = useCallback(() => {
-    setSkipped(false);
-    try {
-      localStorage.removeItem(LOCATION_SKIPPED_KEY);
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
+  }, [canUseEmbeddedMaps, setUseEmbeddedMapsProvider]);
 
   const handleUseLocation = useCallback(() => {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      const issue: LocationIssue = {
-        kind: 'offline',
-        title: 'You appear to be offline',
-        detail:
-          'We need an internet connection to find nearby branches. Reconnect and tap Retry, or enter your suburb once online.',
-        canRetryGps: true,
-      };
-      setLocationIssue(issue);
-      setLocating(false);
-      setCachedFallback(readCachedBranches());
-      onNotify(issue.title);
-      return;
-    }
-
-    if (!navigator.geolocation) {
-      const issue: LocationIssue = {
-        kind: 'unsupported',
-        title: 'Location is not supported in this browser',
-        detail: 'Enter your suburb, town or postcode below to find nearest stores.',
-        canRetryGps: false,
-      };
-      setLocationIssue(issue);
-      onNotify(issue.title);
-      return;
-    }
-
-    const requestId = ++geoRequestIdRef.current;
-    clearGeoWatchdog();
-    setLocating(true);
-    setLocatingHint('Getting GPS fix...');
-    setErrorMsg(null);
-    setLocationIssue(null);
-    setSkipped(false);
-
-    const startedAt = Date.now();
-    let settled = false;
-
-    const finishWithIssue = (issue: LocationIssue) => {
-      if (settled || geoRequestIdRef.current !== requestId) return;
-      settled = true;
-      clearGeoWatchdog();
-      setLocating(false);
-      setLocatingHint('Locating...');
-      setLocationIssue(issue);
-      onNotify(issue.title);
-    };
-
-    const finishWithPosition = (pos: GeolocationPosition) => {
-      if (settled || geoRequestIdRef.current !== requestId) return;
-      settled = true;
-      clearGeoWatchdog();
-      setUserCoords({
-        lat: pos.coords.latitude,
-        lng: pos.coords.longitude,
-      });
-      setActiveArea('');
-      setResolvedArea('');
-      setLocationIssue(null);
-      setLocating(false);
-      setLocatingHint('Locating...');
-      setSearchNonce((n) => n + 1);
-    };
-
-    // Hard JS watchdog (~10s) so a hung browser/WebView callback can NEVER spin forever
-    geoWatchdogRef.current = window.setTimeout(() => {
-      finishWithIssue({
-        kind: 'timeout',
-        title: 'Location timed out after 10 seconds',
-        detail:
-          'GPS signal may be weak indoors or location services may be paused. Tap Retry, enter your suburb/postcode manually, or skip location.',
-        canRetryGps: true,
-      });
-    }, GEO_TOTAL_TIMEOUT_MS);
-
-    const runGeoLookup = (highAccuracy: boolean, timeoutMs: number) => {
-      try {
-        navigator.geolocation.getCurrentPosition(
-          finishWithPosition,
-          (err) => {
-            if (settled || geoRequestIdRef.current !== requestId) return;
-
-            if (err.code === err.PERMISSION_DENIED) {
-              void queryGeoPermissionState().then((permState) => {
-                const isPermanent = permState === 'denied';
-                finishWithIssue(
-                  isPermanent
-                    ? {
-                        kind: 'permanently-denied',
-                        title: 'Location access is blocked in your browser',
-                        detail:
-                          'Open your browser site settings (tap the lock or tune icon beside the address bar), set Location to Allow, then tap Retry. You can also type your suburb or postcode below.',
-                        canRetryGps: true,
-                      }
-                    : {
-                        kind: 'denied',
-                        title: 'Location permission was denied',
-                        detail:
-                          'Allow location when prompted to detect your nearest shops, or enter your suburb, town or postcode manually.',
-                        canRetryGps: true,
-                      }
-                );
-              });
-              return;
-            }
-
-            // If high-accuracy GPS failed/timed out early, fall back once to network/coarse location
-            const remaining = GEO_TOTAL_TIMEOUT_MS - (Date.now() - startedAt);
-            if (highAccuracy && remaining >= 2000) {
-              setLocatingHint('Weak GPS — trying network location...');
-              runGeoLookup(false, remaining - 300);
-              return;
-            }
-
-            if (err.code === err.POSITION_UNAVAILABLE) {
-              finishWithIssue({
-                kind: 'gps-off',
-                title: 'Device GPS or location is unavailable',
-                detail:
-                  'Make sure Location / GPS is switched on in your phone settings, then tap Retry — or enter your suburb, town or postcode below.',
-                canRetryGps: true,
-              });
-              return;
-            }
-
-            finishWithIssue({
-              kind: 'timeout',
-              title: 'Location timed out (weak signal)',
-              detail:
-                'Could not get a fix within 10 seconds. Tap Retry, move near a window, enter your suburb or postcode manually, or skip location.',
-              canRetryGps: true,
-            });
-          },
-          {
-            enableHighAccuracy: highAccuracy,
-            timeout: Math.max(1500, timeoutMs),
-            maximumAge: 120_000,
-          }
-        );
-      } catch {
-        finishWithIssue({
-          kind: 'gps-off',
-          title: 'Could not start location check',
-          detail: 'Enter your suburb, town or postcode below, or tap Retry.',
-          canRetryGps: true,
-        });
-      }
-    };
-
-    void queryGeoPermissionState().then((initialPerm) => {
-      if (settled || geoRequestIdRef.current !== requestId) return;
-      if (initialPerm === 'denied') {
-        finishWithIssue({
-          kind: 'permanently-denied',
-          title: 'Location access is blocked in your browser',
-          detail:
-            'Location was previously denied. Open your browser site settings (lock/tune icon beside the address bar), change Location to Allow, then tap Retry — or enter your suburb or postcode below.',
-          canRetryGps: true,
-        });
-        return;
-      }
-      runGeoLookup(true, GEO_HIGH_ACCURACY_TIMEOUT_MS);
-    });
-  }, [clearGeoWatchdog, onNotify]);
+    requestLocation(onNotify);
+  }, [requestLocation, onNotify]);
 
   const handleAreaSearch = (areaValue?: string) => {
-    const clean = (areaValue ?? areaInput).trim();
-    if (!clean) {
-      setLocationIssue({
-        kind: 'lookup-error',
-        title: 'Enter a suburb, town or postcode',
-        detail: 'For example: Sandton, Bellville, Umhlanga, or 2196.',
-        canRetryGps: false,
-      });
+    const ok = searchArea(areaValue);
+    if (!ok && !(areaValue ?? areaInput).trim()) {
       areaInputRef.current?.focus();
-      return;
     }
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setLocationIssue({
-        kind: 'offline',
-        title: 'You appear to be offline',
-        detail:
-          'Branch lookup needs an internet connection. Reconnect and tap Retry, or skip location for now — grocery specials still work offline.',
-        canRetryGps: false,
-        canRetryLookup: true,
-      });
-      setCachedFallback(readCachedBranches());
-      return;
-    }
-    geoRequestIdRef.current += 1;
-    clearGeoWatchdog();
-    setLocating(false);
-    setSkipped(false);
-    setAreaInput(clean);
-    setActiveArea(clean);
-    setResolvedArea('');
-    setUserCoords(null);
-    setErrorMsg(null);
-    setLocationIssue(null);
-    setFailedStores([]);
-    setSearchNonce((n) => n + 1);
   };
 
   const selectedShopLabel =
@@ -813,155 +630,17 @@ export function NearbyStoresCard({
         : 'Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem & Clicks'
       : SHOPS.find((s) => s.key === mode)?.label || 'Selected shop';
 
-  const canUseEmbeddedMaps =
-    Boolean(mapsApiKey) && !mapsQuotaExceeded && !forceOsmFallback;
-  const [osmBranches, setOsmBranches] = useState<StoreBranchResult[]>([]);
-  const [osmLoading, setOsmLoading] = useState(false);
-
   const handleMapsResults = useCallback(
-    (found: StoreBranchResult[]) => {
-      setBranches(found);
-      if (found.length > 0) {
-        const label = activeArea || 'your location';
-        writeCachedBranches(label, found);
-        setCachedFallback({areaLabel: label, branches: found});
-      }
+    (found: StoreBranchResult[], failed: ShopKey[] = []) => {
+      recordMapsResults(found, failed);
     },
-    [activeArea]
+    [recordMapsResults]
   );
-
-  // When embedded Google Maps is disabled (or timed out), look up nearest SA stores + OSM opening_hours via backend with a 10s AbortController timeout
-  useEffect(() => {
-    if (canUseEmbeddedMaps || searchNonce === 0) return;
-    if (!userCoords && !activeArea.trim()) return;
-
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setOsmLoading(false);
-      setLocationIssue({
-        kind: 'offline',
-        title: 'You appear to be offline',
-        detail:
-          'Could not contact the branch finder without internet. Reconnect and tap Retry.',
-        canRetryGps: Boolean(userCoords),
-        canRetryLookup: true,
-      });
-      return;
-    }
-
-    let cancelled = false;
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), API_LOOKUP_TIMEOUT_MS);
-
-    setOsmLoading(true);
-    setErrorMsg(null);
-    setLocationIssue(null);
-    setFailedStores([]);
-
-    const params = new URLSearchParams({
-      stores: targetStores.join(','),
-    });
-    if (userCoords) {
-      params.set('lat', String(userCoords.lat));
-      params.set('lng', String(userCoords.lng));
-    }
-    if (activeArea.trim()) {
-      params.set('area', activeArea.trim());
-    }
-
-    void getApiJson<{
-      branches?: Array<{
-        store: ShopKey;
-        name: string;
-        address: string;
-        lat: number;
-        lng: number;
-        distanceKm?: number;
-        openingHoursRaw?: string;
-        todayHoursLabel?: string;
-        isOpenNow?: boolean | null;
-        statusLabel?: string;
-        directionsUrl: string;
-      }>;
-      failedStores?: ShopKey[];
-      area?: string;
-    }>(`/api/nearby-stores?${params.toString()}`, undefined, controller.signal)
-      .then((res) => {
-        if (cancelled) return;
-        const mapped: StoreBranchResult[] = (res.branches || []).map((b) => {
-          const shop = SHOPS.find((s) => s.key === b.store);
-          return {
-            store: b.store,
-            storeLabel: shop?.label || b.store,
-            color: shop?.color || GB_MAP_COLORS.pinOrange,
-            placeId: `osm-${b.store}-${b.lat}-${b.lng}`,
-            name: b.name,
-            address: b.address,
-            lat: b.lat,
-            lng: b.lng,
-            distanceKm: typeof b.distanceKm === 'number' ? b.distanceKm : null,
-            googleMapsUri: b.directionsUrl,
-            openingHoursRaw: b.openingHoursRaw,
-            todayHoursLabel: b.todayHoursLabel,
-            isOpenNow: b.isOpenNow ?? null,
-            statusLabel: b.statusLabel,
-          };
-        });
-        setOsmBranches(mapped);
-        setFailedStores(Array.isArray(res.failedStores) ? res.failedStores : []);
-        if (res.area) setResolvedArea(res.area);
-        if (mapped.length > 0) {
-          const label = res.area || activeArea || 'your location';
-          writeCachedBranches(label, mapped);
-          setCachedFallback({areaLabel: label, branches: mapped});
-        } else if (Array.isArray(res.failedStores) && res.failedStores.length > 0) {
-          setLocationIssue({
-            kind: 'lookup-error',
-            title: 'Store branch lookup timed out',
-            detail:
-              'Map data took too long to respond. Tap Retry, try a nearby town/postcode, or use the direct Google Maps links below.',
-            canRetryGps: false,
-            canRetryLookup: true,
-          });
-        }
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setOsmBranches([]);
-        const isAbort =
-          err instanceof Error &&
-          (err.name === 'AbortError' || /abort|timed out/i.test(err.message));
-        const isOffline =
-          typeof navigator !== 'undefined' && navigator.onLine === false;
-        setLocationIssue({
-          kind: isOffline ? 'offline' : 'lookup-error',
-          title: isOffline
-            ? 'You appear to be offline'
-            : isAbort
-              ? 'Nearby store search timed out (10s)'
-              : 'Could not load nearby branches',
-          detail: isOffline
-            ? 'Reconnect to search nearby branches. You can still browse & compare specials offline.'
-            : 'Tap Retry, enter a different suburb/postcode, or use the direct map links below.',
-          canRetryGps: false,
-          canRetryLookup: true,
-        });
-      })
-      .finally(() => {
-        window.clearTimeout(timeoutId);
-        if (!cancelled) setOsmLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [canUseEmbeddedMaps, searchNonce, userCoords, activeArea, targetStores]);
 
   const buildExternalMapsSearchUrl = (shopLabel: string) => {
     if (userCoords) {
       return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-        `${shopLabel} near ${userCoords.lat.toFixed(5)},${userCoords.lng.toFixed(5)}`
+        `${shopLabel} near ${userCoords.lat.toFixed(2)},${userCoords.lng.toFixed(2)}`
       )}`;
     }
     const q = activeArea || areaInput.trim();
@@ -987,7 +666,7 @@ export function NearbyStoresCard({
         </div>
         <button
           type="button"
-          onClick={handleRestoreLocation}
+          onClick={restoreLocation}
           className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700"
         >
           <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1004,7 +683,7 @@ export function NearbyStoresCard({
   return (
     <section
       id="nearest-shops-section"
-      className="h-full rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none"
+      className="scroll-mt-20 h-full rounded-2xl bg-white dark:bg-zinc-900 p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
@@ -1036,7 +715,7 @@ export function NearbyStoresCard({
           </button>
           <button
             type="button"
-            onClick={handleSkipLocation}
+            onClick={skipLocation}
             className="min-h-[44px] rounded-lg px-2.5 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-200"
           >
             Skip location
@@ -1064,7 +743,7 @@ export function NearbyStoresCard({
           {locating && (
             <button
               type="button"
-              onClick={handleCancelLocation}
+              onClick={cancelLocation}
               aria-label="Cancel location check"
               className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700"
             >
@@ -1133,11 +812,7 @@ export function NearbyStoresCard({
             {locationIssue.canRetryLookup && (userCoords || activeArea) && (
               <button
                 type="button"
-                onClick={() => {
-                  setLocationIssue(null);
-                  setErrorMsg(null);
-                  setSearchNonce((n) => n + 1);
-                }}
+                onClick={retryLookup}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-amber-900 dark:bg-amber-200 px-3 text-xs font-semibold text-white dark:text-amber-950 hover:opacity-90"
               >
                 <RefreshCw className="h-3 w-3" aria-hidden="true" />
@@ -1153,7 +828,7 @@ export function NearbyStoresCard({
             </button>
             <button
               type="button"
-              onClick={handleSkipLocation}
+              onClick={skipLocation}
               className="inline-flex min-h-[44px] items-center rounded-lg px-2.5 text-xs font-semibold text-amber-900 dark:text-amber-300 hover:underline"
             >
               Skip location
@@ -1185,7 +860,6 @@ export function NearbyStoresCard({
       {locationIssue?.kind === 'offline' &&
         cachedFallback &&
         cachedFallback.branches.length > 0 &&
-        osmBranches.length === 0 &&
         branches.length === 0 && (
           <div className="mt-3 space-y-2">
             <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
@@ -1220,7 +894,7 @@ export function NearbyStoresCard({
         )}
 
       {/* Partial store failure banner */}
-      {!loading && !osmLoading && failedLabels.length > 0 && (
+      {!loading && failedLabels.length > 0 && (
         <div
           role="status"
           className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200"
@@ -1230,7 +904,7 @@ export function NearbyStoresCard({
           </span>
           <button
             type="button"
-            onClick={() => setSearchNonce((n) => n + 1)}
+            onClick={retryLookup}
             className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-white dark:bg-zinc-900 px-3 font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
           >
             <RefreshCw className="h-3 w-3" aria-hidden="true" />
@@ -1250,13 +924,13 @@ export function NearbyStoresCard({
           >
             <MapsStoreFinderInner
               targetStores={targetStores}
+              visibleStores={visibleChains}
               userCoords={userCoords}
               areaQuery={activeArea}
               searchNonce={searchNonce}
               onResults={handleMapsResults}
-              onFailedStores={setFailedStores}
-              onLoadingChange={setLoading}
-              onErrorChange={setErrorMsg}
+              onLoadingChange={setMapsLoadingState}
+              onErrorChange={setMapsErrorState}
               onFallbackToOsm={() => setForceOsmFallback(true)}
             />
           </APIProvider>
@@ -1265,7 +939,7 @@ export function NearbyStoresCard({
             <p className="inline-flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
               <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />
               <span>
-                Finding nearest branches near {userCoords ? 'your location' : activeArea}...
+                Finding nearest branches near {userCoords ? 'your area' : activeArea}...
               </span>
             </p>
           )}
@@ -1275,10 +949,7 @@ export function NearbyStoresCard({
               <span>{errorMsg}</span>
               <button
                 type="button"
-                onClick={() => {
-                  setErrorMsg(null);
-                  setSearchNonce((n) => n + 1);
-                }}
+                onClick={retryLookup}
                 className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-100"
               >
                 <RefreshCw className="h-3 w-3" aria-hidden="true" />
@@ -1287,9 +958,9 @@ export function NearbyStoresCard({
             </div>
           )}
 
-          {!loading && branches.length > 0 && (
+          {!loading && visibleBranches.length > 0 && (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {branches.map((b) => (
+              {visibleBranches.map((b) => (
                 <div
                   key={b.placeId}
                   className="flex flex-col justify-between rounded-xl bg-zinc-50/90 dark:bg-zinc-950/60 p-3 min-w-0"
@@ -1322,7 +993,7 @@ export function NearbyStoresCard({
                     href={b.googleMapsUri}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline"
+                    className="mt-2.5 inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline"
                   >
                     <Navigation className="h-3 w-3" aria-hidden="true" />
                     <span>Directions</span>
@@ -1337,19 +1008,19 @@ export function NearbyStoresCard({
       {/* OSM Nominatim branch results + open/closing hours + map links when embedded Maps is disabled */}
       {(!canUseEmbeddedMaps || errorMsg) && (userCoords || activeArea) && (
         <div className="mt-4 space-y-3">
-          {osmLoading && (
+          {loading && (
             <p className="inline-flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
               <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />
               <span>
                 Checking nearest branches &amp; store hours near{' '}
-                {userCoords ? resolvedArea || 'your location' : activeArea}...
+                {userCoords ? resolvedArea || 'your area' : activeArea}...
               </span>
             </p>
           )}
 
-          {!osmLoading && osmBranches.length > 0 && (
+          {!loading && visibleBranches.length > 0 && (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {osmBranches.map((b) => (
+              {visibleBranches.map((b) => (
                 <div
                   key={b.placeId}
                   className="flex flex-col justify-between rounded-xl bg-zinc-50/90 dark:bg-zinc-950/60 p-3 min-w-0"
@@ -1400,7 +1071,7 @@ export function NearbyStoresCard({
                       href={b.googleMapsUri}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline"
+                      className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline"
                     >
                       <Navigation className="h-3 w-3" aria-hidden="true" />
                       <span>Directions</span>
@@ -1409,7 +1080,7 @@ export function NearbyStoresCard({
                       href={buildExternalMapsSearchUrl(b.storeLabel)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                      className="inline-flex min-h-[44px] items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
                     >
                       <span>Open map</span>
                       <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -1421,10 +1092,10 @@ export function NearbyStoresCard({
           )}
 
           {/* Direct map search links for any chains not returned by OSM search */}
-          {!osmLoading &&
+          {!loading &&
             (() => {
-              const matchedStores = new Set(osmBranches.map((b) => b.store));
-              const remaining = targetStores.filter((k) => !matchedStores.has(k));
+              const matchedStores = new Set(visibleBranches.map((b) => b.store));
+              const remaining = visibleChains.filter((k) => !matchedStores.has(k));
               if (remaining.length === 0) return null;
               return (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1437,7 +1108,7 @@ export function NearbyStoresCard({
                         href={buildExternalMapsSearchUrl(shop.label)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center justify-between gap-2 rounded-xl bg-zinc-100/80 dark:bg-zinc-800/60 p-3 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
+                        className="flex min-h-[44px] items-center justify-between gap-2 rounded-xl bg-zinc-100/80 dark:bg-zinc-800/60 p-3 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
                       >
                         <ShopLogo store={shop.key} size="sm" />
                         <span className="inline-flex items-center gap-1 text-orange-700 dark:text-orange-300">

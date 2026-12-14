@@ -4,12 +4,17 @@ import {
   ChevronUp,
   CreditCard,
   Flag,
+  Loader2,
+  LocateFixed,
+  MapPin,
   Plus,
   Scale,
   Store,
 } from 'lucide-react';
 import {useMemo} from 'react';
+import {useNearbyStores} from '../../hooks/useNearbyStores';
 import {formatZar, getShopFreshness, getShopInfo} from '../../lib/format';
+import {formatQuickCheapestNearYou} from '../../lib/whereToBuy';
 import {
   countStoresWithOffers,
   describePricingConditions,
@@ -74,6 +79,17 @@ export function HomeQuickCompareCard({
   onReportWrongPrice,
 }: HomeQuickCompareCardProps) {
   const effectiveQuery = result.fuzzyCorrectedQuery || result.query || query;
+  const {branches, locating, loading: locatingBranches, requestLocation} = useNearbyStores();
+
+  const nearYou = useMemo(
+    () =>
+      formatQuickCheapestNearYou({
+        result,
+        branches,
+        ownedCards,
+      }),
+    [result, branches, ownedCards]
+  );
 
   const summary = useMemo(
     () => computeStorePriceBars(result.perStore, ownedCards),
@@ -378,6 +394,17 @@ export function HomeQuickCompareCard({
         })}
       </div>
 
+      {/* Cheapest near you once location/branches are available */}
+      {nearYou && (
+        <div
+          data-testid="quick-cheapest-near-you"
+          className="flex items-center gap-2 rounded-xl border border-[var(--gb-savings)]/30 bg-[var(--gb-savings-bg)]/70 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[var(--gb-savings-on-soft)] tabular-nums"
+        >
+          <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{nearYou.text}</span>
+        </div>
+      )}
+
       {/* Save callout */}
       {summary.saveVsDearest > 0 && orderedRows.length > 1 && (
         <div
@@ -408,6 +435,22 @@ export function HomeQuickCompareCard({
         >
           <span>Compare on list</span>
         </button>
+        {!nearYou && (
+          <button
+            type="button"
+            data-testid="quick-compare-find-near-me"
+            onClick={() => requestLocation()}
+            disabled={locating || locatingBranches}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface)] px-3.5 text-xs font-semibold text-[var(--gb-text)] hover:bg-[var(--gb-surface-alt)] disabled:opacity-60 whitespace-nowrap"
+          >
+            {locating || locatingBranches ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none shrink-0" aria-hidden="true" />
+            ) : (
+              <LocateFixed className="h-3.5 w-3.5 shrink-0 text-[var(--gb-brand-on-soft)]" aria-hidden="true" />
+            )}
+            <span>{locating || locatingBranches ? 'Checking...' : 'Find near me'}</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={onToggleShowAllStoreCards}
