@@ -47,6 +47,11 @@ import {
   type LiveFlyerEntry,
 } from './src/lib/flyerRefresh';
 import {createImageFinderRouter} from './server/imageFinderRoutes';
+import {
+  buildCspHeader,
+  isFirebaseAuthProxyPath,
+  validateFeedbackPayload,
+} from './src/lib/security';
 
 dotenv.config();
 
@@ -2275,10 +2280,7 @@ async function startServer() {
 
   app.use((req, res, next) => {
     const isFirebaseProxyPath =
-      req.path === '/__/auth' ||
-      req.path.startsWith('/__/auth/') ||
-      req.path === '/__/firebase' ||
-      req.path.startsWith('/__/firebase/');
+      isFirebaseAuthProxyPath(req.path) || req.path === '/__/firebase';
 
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -2291,25 +2293,7 @@ async function startServer() {
     if (!isFirebaseProxyPath) {
       res.setHeader('X-Frame-Options', 'SAMEORIGIN');
       if (isProd) {
-        res.setHeader(
-          'Content-Security-Policy',
-          [
-            "default-src 'self'",
-            "base-uri 'self'",
-            "form-action 'self'",
-            "object-src 'none'",
-            "script-src 'self' https://maps.googleapis.com https://apis.google.com",
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-            "font-src 'self' https://fonts.gstatic.com data:",
-            "img-src 'self' https: data: blob:",
-            "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://world.openfoodfacts.org https://world.openbeautyfacts.org https://nominatim.openstreetmap.org https://maps.googleapis.com https://shampollionn.github.io",
-            "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com",
-            "worker-src 'self' blob:",
-            "manifest-src 'self'",
-            "frame-ancestors 'self'",
-            'upgrade-insecure-requests',
-          ].join('; ')
-        );
+        res.setHeader('Content-Security-Policy', buildCspHeader({isProd: true}));
       }
     }
 
@@ -2357,10 +2341,7 @@ async function startServer() {
       target: 'https://gen-lang-client-0582290167.firebaseapp.com',
       changeOrigin: true,
       pathFilter: (pathname) =>
-        pathname === '/__/auth' ||
-        pathname.startsWith('/__/auth/') ||
-        pathname === '/__/firebase' ||
-        pathname.startsWith('/__/firebase/'),
+        isFirebaseAuthProxyPath(pathname) || pathname === '/__/firebase',
     })
   );
 
@@ -2385,7 +2366,8 @@ async function startServer() {
       typeof rawOrigin === 'string'
         ? rawOrigin.trim().replace(/\/+$/, '')
         : '';
-    const isAdminRoute = req.path.startsWith('/admin/') || req.path === '/content-captions';
+    const isAdminRoute =
+      req.path.startsWith('/admin/') || req.path.startsWith('/content-');
     const originAllowed =
       Boolean(origin) &&
       (allowedOrigins.includes(origin) ||
@@ -3192,44 +3174,26 @@ Strict rules:
   });
 
   const feedbackFile = path.resolve(__dirname, 'data', 'feedback.json');
-  const allowedCategories = new Set([
-    'bug',
-    'missing_item',
-    'tile_issue',
-    'meal_plan',
-    'suggestion',
-  ]);
 
   app.post('/api/feedback', async (req, res) => {
-    const {
-      category = 'bug',
-      page = 'buddy',
-      summary = '',
-      details = '',
-      contact = '',
-    } = req.body || {};
+    const validated = validateFeedbackPayload(req.body);
+    if (!validated.ok) {
+      return res.status(400).json({error: validated.error});
+    }
 
-    const cleanSummary = String(summary).trim().slice(0, 140);
-    const cleanDetails = String(details).trim().slice(0, 2000);
-    const cleanContact = String(contact).trim().slice(0, 140);
-    const safeCategory = allowedCategories.has(String(category))
-      ? String(category)
-      : 'bug';
-
-    if (!cleanSummary && !cleanDetails) {
-      return res.status(400).json({
-        error: 'Please enter a short summary or details before submitting.',
-      });
+    if (validated.honeypotHit) {
+      return res.status(202).json({ok: true, ignored: true});
     }
 
     const entry = {
       id: `fb-${Date.now().toString(36)}`,
-      category: safeCategory,
-      page: String(page).slice(0, 32),
-      summary: cleanSummary || cleanDetails.slice(0, 80),
-      details: cleanDetails,
-      contact: cleanContact || undefined,
+      category: validated.category,
+      page: validated.page,
+      summary: validated.summary,
+      details: validated.details,
+      contact: validated.contact || undefined,
       createdAt: Date.now(),
+      deliveredVia: 'mailto' as const,
     };
 
     try {
@@ -3244,11 +3208,9 @@ Strict rules:
       }
       const updated = [entry, ...existing].slice(0, 200);
       await fs.writeFile(feedbackFile, JSON.stringify(updated, null, 2));
-      return res.status(201).json({ok: true, entry});
+      return res.status(201).json({ok: true, savedLocally: true, entry});
     } catch {
-      return res.status(500).json({
-        error: 'Unable to save feedback right now. Please try again.',
-      });
+      return res.status(200).json({ok: true, savedLocally: false, entry});
     }
   });
 
