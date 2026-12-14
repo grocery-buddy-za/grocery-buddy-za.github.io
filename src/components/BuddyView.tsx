@@ -217,7 +217,7 @@ export function BuddyView({
       if (quickItemRef.current) {
         quickItemRef.current.scrollIntoView({behavior: 'smooth', block: 'start'});
       } else {
-        window.scrollTo({top: 0, behavior: 'smooth'});
+        document.getElementById('scroll-area')?.scrollTo({top: 0, behavior: 'smooth'});
       }
     });
   }, [quickSearchNonce]);
@@ -287,7 +287,7 @@ export function BuddyView({
     if (result.matched > 0) {
       setShowSplitDetails(false);
       setStep('results');
-      window.scrollTo({top: 0, behavior: 'smooth'});
+      document.getElementById('scroll-area')?.scrollTo({top: 0, behavior: 'smooth'});
     } else {
       onNotify('No matches found — try simpler names like milk, bread, eggs.');
     }

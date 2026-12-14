@@ -41,8 +41,8 @@ export function AppHeader({
   ];
 
   return (
-    <header className="gb-header sticky top-0 z-30 w-full max-w-full overflow-x-hidden border-b border-[var(--gb-border)] backdrop-blur-md">
-      <div className="mx-auto flex h-16 w-full max-w-[960px] items-center justify-between gap-2 sm:gap-4 px-3 sm:px-4 min-w-0">
+    <header className="gb-header shrink-0 w-full max-w-full border-b border-[var(--gb-border)] z-20">
+      <div className="flex h-15 w-full items-center justify-between gap-2 sm:gap-4 px-3 sm:px-4 min-w-0">
         <button
           type="button"
           onClick={onGoHome}

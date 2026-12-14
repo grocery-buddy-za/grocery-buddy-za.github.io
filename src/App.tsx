@@ -79,6 +79,7 @@ export default function App() {
   const [quickSearchNonce, setQuickSearchNonce] = useState(0);
   const [homeResetNonce, setHomeResetNonce] = useState(0);
   const [toastRefMessage, setToastRefMessage] = useState<((msg: string) => void) | null>(null);
+  const scrollAreaRef = useRef<HTMLElement | null>(null);
 
   const setAppStateRef = useRef<(updater: (prev: PersistedAppState) => PersistedAppState) => void>(
     () => {}
@@ -170,7 +171,25 @@ export default function App() {
   });
   const {ownedCards, costPerExtraStore, comparison, spent, orderCount} = actions;
 
+  const closeAllOverlays = useCallback(() => {
+    setProfileOpen(false);
+    setSignOutConfirmOpen(false);
+    setFeedbackExpanded(false);
+    setPriceCheckScannerOpen(false);
+    setWelcomeOpen(false);
+    if (nav.openProductId) nav.setOpenProductId(null);
+    if (nav.familySyncOpen) nav.setFamilySyncOpen(false);
+    if (nav.legalTab !== null) nav.setLegalTab(null);
+  }, [nav]);
+
+  const resetScrollArea = useCallback(() => {
+    if (scrollAreaRef.current) {
+      scrollAreaRef.current.scrollTop = 0;
+    }
+  }, []);
+
   const handleNavigate = (nextView: AppView) => {
+    closeAllOverlays();
     if (notFoundRoute) {
       setNotFoundRoute(false);
       window.history.replaceState(
@@ -185,21 +204,16 @@ export default function App() {
     }
     if (nextView !== view) nav.pushViewHistory(nextView);
     setView(nextView);
-    window.scrollTo({top: 0, behavior: 'smooth'});
+    resetScrollArea();
   };
 
   const handleGoHome = () => {
-    setProfileOpen(false);
-    setFeedbackExpanded(false);
-    setPriceCheckScannerOpen(false);
-    if (nav.openProductId) nav.setOpenProductId(null);
-    if (nav.familySyncOpen) nav.setFamilySyncOpen(false);
-    if (nav.legalTab !== null) nav.setLegalTab(null);
+    closeAllOverlays();
     setHomeResetNonce((n) => n + 1);
     setBuddyStep('welcome');
     if (view !== 'buddy') nav.pushViewHistory('buddy');
     setView('buddy');
-    window.scrollTo({top: 0, behavior: 'smooth'});
+    resetScrollArea();
   };
 
   const handleQuickItemShortcut = useCallback(
@@ -312,13 +326,11 @@ export default function App() {
     );
   }
 
-  const showTopAppHeader = notFoundRoute || !(view === 'buddy' && buddyStep === 'welcome');
-
   return (
     <NearbyStoresProvider>
-    <div className="gb-app-shell min-h-[100dvh] w-full max-w-full overflow-x-hidden flex flex-col text-[var(--gb-text)]">
+    <div id="app-shell" className="gb-app-shell text-[var(--gb-text)]">
       {chrome.mapsQuotaExceeded && (
-        <div className="bg-[var(--gb-warning-bg)] border-b border-[var(--gb-border)] text-[var(--gb-warning)] px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50">
+        <div className="shrink-0 bg-[var(--gb-warning-bg)] border-b border-[var(--gb-border)] text-[var(--gb-warning)] px-4 py-2 text-xs md:text-sm text-center z-20">
           <span>
             Google Maps Platform quota reached. If you are the app owner, visit{' '}
             <a
@@ -334,20 +346,32 @@ export default function App() {
         </div>
       )}
 
-      {showTopAppHeader && (
-        <AppHeader
-          language={language}
-          view={view}
-          orderCount={orderCount}
-          user={user}
-          onGoHome={handleGoHome}
-          onNavigate={handleNavigate}
-          onOpenHowItWorks={() => setWelcomeOpen(true)}
-          onOpenProfile={() => setProfileOpen(true)}
-        />
-      )}
+      <AppHeader
+        language={language}
+        view={view}
+        orderCount={orderCount}
+        user={user}
+        onGoHome={handleGoHome}
+        onNavigate={handleNavigate}
+        onOpenHowItWorks={() => setWelcomeOpen(true)}
+        onOpenProfile={() => setProfileOpen(true)}
+      />
 
       <MainAppViews
+        scrollAreaRef={scrollAreaRef}
+        footer={
+          <AppFooter
+            language={language}
+            catalogueCount={catalogue.length}
+            catalogueMeta={catalogueMeta}
+            user={user}
+            onOpenLegal={nav.handleOpenLegal}
+            onOpenFeedback={() => {
+              setFeedbackPrefill(null);
+              setFeedbackExpanded(true);
+            }}
+          />
+        }
         view={view}
         notFoundRoute={notFoundRoute}
         backendWaking={chrome.backendWaking}
@@ -398,18 +422,6 @@ export default function App() {
         onStepChange={setBuddyStep}
         onNotify={chrome.notify}
         actions={actions}
-      />
-
-      <AppFooter
-        language={language}
-        catalogueCount={catalogue.length}
-        catalogueMeta={catalogueMeta}
-        user={user}
-        onOpenLegal={nav.handleOpenLegal}
-        onOpenFeedback={() => {
-          setFeedbackPrefill(null);
-          setFeedbackExpanded(true);
-        }}
       />
 
       <AppBottomNav
@@ -473,7 +485,7 @@ export default function App() {
           setWelcomeOpen(false);
           if (nav.viewRef.current !== 'buddy') nav.pushViewHistory('buddy');
           setView('buddy');
-          window.scrollTo({top: 0, behavior: 'smooth'});
+          resetScrollArea();
         }}
         onNavigate={handleNavigate}
         onResetHydration={() => {

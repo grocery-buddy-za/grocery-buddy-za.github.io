@@ -125,7 +125,7 @@ export function BuddyBuildStep({
   const [editingListName, setEditingListName] = useState('');
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="w-full max-w-full min-w-0 box-border space-y-4">
       <section
         aria-labelledby="build-list-heading"
         className="rounded-3xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-5 sm:p-7 shadow-[var(--gb-shadow-card)] space-y-6"
@@ -623,7 +623,7 @@ export function BuddyBuildStep({
       </section>
 
       {/* Primary Action Bar */}
-      <div className="sm:sticky sm:bottom-[74px] lg:bottom-4 z-20 rounded-2xl bg-[var(--gb-surface)]/95 backdrop-blur-md border border-[var(--gb-border)] p-3 sm:p-2.5 shadow-[var(--gb-shadow-card)] space-y-2">
+      <div className="rounded-2xl bg-[var(--gb-surface)] border border-[var(--gb-border)] p-3 sm:p-2.5 shadow-[var(--gb-shadow-card)] space-y-2">
         {draftItems.length > 0 && draftEstimate.matchedCount > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-1 text-xs font-semibold text-[var(--gb-text-secondary)] tabular-nums">
             <span>

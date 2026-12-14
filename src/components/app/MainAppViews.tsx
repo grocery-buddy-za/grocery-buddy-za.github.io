@@ -1,4 +1,4 @@
-import {lazy, Suspense} from 'react';
+import {lazy, type ReactNode, type RefObject, Suspense} from 'react';
 import {formatZar} from '../../lib/format';
 import type {GoogleUser} from '../../lib/google';
 import {
@@ -105,6 +105,8 @@ interface MainAppViewsProps {
     handleMoveCheckedToPantry: () => void;
   };
   onSetFeedbackPrefill?: (prefill: FeedbackPrefill) => void;
+  scrollAreaRef?: RefObject<HTMLElement | null>;
+  footer?: ReactNode;
 }
 
 export function MainAppViews({
@@ -149,9 +151,15 @@ export function MainAppViews({
   onStepChange,
   onNotify,
   actions,
+  scrollAreaRef,
+  footer,
 }: MainAppViewsProps) {
   return (
-    <main className="mx-auto w-full min-w-0 max-w-[960px] flex-1 overflow-x-hidden px-3 py-3 sm:px-4 sm:py-5 pb-nav-safe">
+    <main
+      id="scroll-area"
+      ref={scrollAreaRef}
+      className="flex-1 min-h-0 w-full max-w-full overflow-y-auto overflow-x-hidden px-3 py-3 sm:px-4 sm:py-5"
+    >
       {backendWaking && (
         <div
           role="status"
@@ -527,6 +535,7 @@ export function MainAppViews({
           )}
         </Suspense>
       </ErrorBoundary>
+      {footer}
     </main>
   );
 }

@@ -21,8 +21,8 @@ export function AppFooter({
   onOpenFeedback,
 }: AppFooterProps) {
   return (
-    <footer className="mt-4 w-full max-w-full border-t border-[var(--gb-border)] bg-[var(--gb-surface)] pt-6 pb-nav-safe transition-colors">
-      <div className="mx-auto w-full max-w-[960px] px-3 sm:px-4 space-y-5">
+    <footer className="mt-6 w-full max-w-full border-t border-[var(--gb-border)] bg-[var(--gb-surface)] py-6 transition-colors">
+      <div className="w-full max-w-full px-3 sm:px-4 space-y-5">
         <section aria-labelledby="footer-connect-heading">
           <h2
             id="footer-connect-heading"
