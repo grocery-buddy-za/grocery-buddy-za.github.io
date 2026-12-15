@@ -207,7 +207,7 @@ export default defineConfig(() => {
             },
             {
               urlPattern:
-                /^https:\/\/(?:shampollionn\.github\.io\/grocery-buddy-za-product-images|cdn-prd-02\.pnp\.co\.za|media\.takealot\.com|images\.openfoodfacts\.org|catalog\.sixty60\.co\.za|cdn\.sixty60\.co\.za|assets\.woolworthsstatic\.co\.za|www\.dischem\.co\.za|clicks\.co\.za)\/.*/i,
+                /^https:\/\/(?:pub-68ada4a1b5094bbe9709740628f15c68\.r2\.dev|shampollionn\.github\.io\/grocery-buddy-za-product-images|cdn-prd-02\.pnp\.co\.za|media\.takealot\.com|images\.openfoodfacts\.org|catalog\.sixty60\.co\.za|cdn\.sixty60\.co\.za|assets\.woolworthsstatic\.co\.za|www\.dischem\.co\.za|clicks\.co\.za)\/.*/i,
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'product-cdn-images-cache',
