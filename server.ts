@@ -22,7 +22,10 @@ import {
   createBoundedTtlSet,
   shouldRunCompactFallbackQuery,
 } from './src/lib/imageCache';
-import {sanitizeGeneratedCaptions} from './src/lib/contentPost';
+import {
+  buildSuggestedHashtags,
+  sanitizeGeneratedCaptions,
+} from './src/lib/contentPost';
 import {createHash, randomBytes} from 'crypto';
 import {spawn} from 'child_process';
 import os from 'os';
@@ -343,6 +346,7 @@ const ALLOWED_IMAGE_PROXY_HOSTS = new Set([
   'eu.kimbicdn.com',
   'shampollionn.github.io',
   'grocery-buddy-za.github.io',
+  'pub-68ada4a1b5094bbe9709740628f15c68.r2.dev',
 ]);
 
 async function ensureHotlinkCacheLoaded() {
@@ -3112,6 +3116,17 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
       );
     }
 
+    const suggestedHashtags = buildSuggestedHashtags({
+      productName: cleanName,
+      category: String(category || ''),
+      storeLabels: safeStores
+        .slice()
+        .sort((a, b) => Number(a.price) - Number(b.price))
+        .map((s) => s.storeLabel),
+      isAlcohol: alcoholPost,
+      isBraai: braaiPost,
+    });
+
     const prompt = `Write one hook and one caption for Facebook, one hook and one caption for Instagram, and one hook and one caption for TikTok for this real ${
       safeStores.length === 1 ? 'weekend spotlight special' : 'special comparison'
     } on Grocery Buddy ZA (www.grocerybuddyza.co.za).
@@ -3120,6 +3135,7 @@ Product: ${cleanName}${cleanSize ? ` (${cleanSize})` : ''}
 Validity: ${cleanValid || "This week's specials"}
 Store prices (${safeStores.length} ${safeStores.length === 1 ? 'store' : 'stores'}):
 ${priceLines}
+Suggested popular hashtags (include the brand, shop, and food/category tag): ${suggestedHashtags.join(' ')}
 
 Strict rules:
 1. Friendly, local, witty South African voice (never corporate). Light SA slang sparingly (e.g. "lekker", "sharp", "braai" only if natural).
@@ -3128,7 +3144,7 @@ Strict rules:
 4. NEVER invent savings amounts, percentages, "was" prices, or fake stats (do not say "save R20" or "25% off" — only quote the actual store prices shown).
 5. Core message: stop checking seven flyers separately, compare all 7 SA supermarkets in seconds on www.grocerybuddyza.co.za.
 6. One clear call to action per post.
-7. MAX 4 hashtags per platform (count combined hashtags across hook + caption; never exceed 4).
+7. MAX 4 hashtags per platform (count combined hashtags across hook + caption; never exceed 4). Use popular, searchable South African hashtags based on the suggested list above covering the brand, the shop, the food/category, and #GroceryBuddyZA.
 8. Tailor each platform cleanly:
    - facebook: conversational everyday SA family/budget shopper tone
    - instagram: punchy, crisp scannable lines with price breakdown
@@ -3140,9 +3156,11 @@ Strict rules:
       cleanName,
       cleanSize,
       cleanValid,
+      category: String(category || ''),
       alcoholPost,
       braaiPost,
       priceLines,
+      suggestedHashtags,
     });
     const cached = AI_RESPONSE_CACHE.get(cacheKey);
     if (cached) {

@@ -65,6 +65,7 @@ const PROXY_ALLOWLIST_HOSTS = new Set([
   'eu.kimbicdn.com',
   'shampollionn.github.io',
   'grocery-buddy-za.github.io',
+  'pub-68ada4a1b5094bbe9709740628f15c68.r2.dev',
 ]);
 
 interface CacheRecord {

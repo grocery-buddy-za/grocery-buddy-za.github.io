@@ -144,7 +144,7 @@ function loadCanvasSafeImageElement(
       img.onerror = null;
       resolve(result);
     };
-    const timer = window.setTimeout(() => finish(null), 9000);
+    const timer = window.setTimeout(() => finish(null), 5000);
     img.onload = () => {
       if (img.naturalWidth > 0 && img.naturalHeight > 0) {
         finish(img);
@@ -185,7 +185,6 @@ function ContentSpecialThumb({
       store={primary?.store}
       imageWeb={resolvedUrl || primary?.explicitImages[0]}
       size="sm"
-      forceLoad
       className="border border-zinc-200 bg-white shrink-0"
     />
   );

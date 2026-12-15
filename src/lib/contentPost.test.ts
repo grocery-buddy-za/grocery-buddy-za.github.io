@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   buildCanvasImageAttemptUrls,
   buildContentSpecialsFromOffers,
+  buildSuggestedHashtags,
   buildThreeStoreSpecialsFromOffers,
   CANVAS_DIMENSIONS,
   computeContainDrawRect,
@@ -341,6 +342,35 @@ test('enforceMaxHashtags and sanitizeGeneratedCaptions cap hashtags at 4 per pla
     const combined = formatPlatformCopyText(sanitized[key]);
     assert.ok(extractHashtags(combined).length <= 4, `${key} exceeded 4 hashtags`);
   }
+});
+
+test('buildSuggestedHashtags includes brand, shop, food/category, and GroceryBuddyZA capped at 4', () => {
+  const maize = buildSuggestedHashtags({
+    productName: 'White Star Super Maize Meal 5kg',
+    category: 'pantry',
+    storeLabels: ['Pick n Pay', 'Checkers', 'Shoprite'],
+  });
+  assert.deepEqual(maize, [
+    '#WhiteStar',
+    '#PicknPay',
+    '#SouthAfricanFood',
+    '#GroceryBuddyZA',
+  ]);
+
+  const braai = buildSuggestedHashtags({
+    productName: 'Koo Baked Beans 410g',
+    category: 'pantry',
+    storeLabels: ['Checkers'],
+    isBraai: true,
+  });
+  assert.deepEqual(braai, ['#Koo', '#Checkers', '#BraaiSA', '#GroceryBuddyZA']);
+
+  const clicks = buildSuggestedHashtags({
+    productName: 'Nivea Body Lotion 400ml',
+    category: 'personal',
+    storeLabels: ['Clicks'],
+  });
+  assert.deepEqual(clicks, ['#Nivea', '#Clicks', '#BeautySA', '#GroceryBuddyZA']);
 });
 
 test('wrapCanvasTextLines wraps long product titles cleanly without exceeding maxLines', () => {
