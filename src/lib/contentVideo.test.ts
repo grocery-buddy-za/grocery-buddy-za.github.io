@@ -191,6 +191,24 @@ test('makeVideoDownloadFilename and buildPriceDropClipHtml emit valid price-drop
     makeVideoDownloadFilename('Koo Chakalaka', 'price-drop'),
     'grocery-buddy-koo-chakalaka-price-drop-1080x1350.mp4'
   );
+  assert.equal(
+    makeVideoDownloadFilename('Goldi Chicken Mixed Portions', 'keynote-reveal'),
+    'grocery-buddy-goldi-chicken-mixed-portions-keynote-reveal-1080x1920.mp4'
+  );
+  assert.equal(
+    makeVideoDownloadFilename('Goldi Chicken Mixed Portions', 'bento-grid'),
+    'grocery-buddy-goldi-chicken-mixed-portions-bento-grid-1080x1080.mp4'
+  );
+  assert.equal(
+    makeVideoDownloadFilename('Goldi Chicken Mixed Portions', 'spotlight-split'),
+    'grocery-buddy-goldi-chicken-mixed-portions-spotlight-split-1920x1080.mp4'
+  );
+  assert.equal(CONTENT_VIDEO_SPECS['keynote-reveal'].width, 1080);
+  assert.equal(CONTENT_VIDEO_SPECS['keynote-reveal'].height, 1920);
+  assert.equal(CONTENT_VIDEO_SPECS['bento-grid'].width, 1080);
+  assert.equal(CONTENT_VIDEO_SPECS['bento-grid'].height, 1080);
+  assert.equal(CONTENT_VIDEO_SPECS['spotlight-split'].width, 1920);
+  assert.equal(CONTENT_VIDEO_SPECS['spotlight-split'].height, 1080);
 
   const html = buildPriceDropClipHtml(SAMPLE_MULTI);
   assert.ok(html.includes('const PRODUCT ='));

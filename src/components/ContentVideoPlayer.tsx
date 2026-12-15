@@ -227,13 +227,22 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
 
   return (
     <>
-      {/* MP4 Animation Format Switcher: Price Race (9:16), Braai Till Check (1:1), Price Drop (4:5) */}
+      {/* MP4 Animation Format Switcher (6 templates tailored per social platform) */}
       <div
         role="group"
         aria-label="Animated MP4 format"
-        className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3"
+        className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3"
       >
-        {(['price-race', 'braai-till-check', 'price-drop'] as const).map((vFmt) => {
+        {(
+          [
+            'price-race',
+            'braai-till-check',
+            'price-drop',
+            'keynote-reveal',
+            'bento-grid',
+            'spotlight-split',
+          ] as const
+        ).map((vFmt) => {
           const itemSpec = CONTENT_VIDEO_SPECS[vFmt];
           const active = videoFormat === vFmt;
           const testId =
@@ -241,7 +250,9 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
               ? 'video-format-price-race'
               : vFmt === 'price-drop'
                 ? 'video-format-price-drop'
-                : 'video-format-braai-till';
+                : vFmt === 'braai-till-check'
+                  ? 'video-format-braai-till'
+                  : `video-format-${vFmt}`;
           return (
             <button
               key={vFmt}

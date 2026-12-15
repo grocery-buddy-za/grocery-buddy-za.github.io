@@ -6,7 +6,13 @@ import {
   type ContentSpecialItem,
 } from './contentPost';
 
-export type ContentVideoFormat = 'price-race' | 'braai-till-check' | 'price-drop';
+export type ContentVideoFormat =
+  | 'price-race'
+  | 'braai-till-check'
+  | 'price-drop'
+  | 'keynote-reveal'
+  | 'bento-grid'
+  | 'spotlight-split';
 
 export interface ContentVideoSpec {
   format: ContentVideoFormat;
@@ -43,6 +49,33 @@ export const CONTENT_VIDEO_SPECS: Record<ContentVideoFormat, ContentVideoSpec> =
     subtitle: '1080×1350 · 4:5 Sale',
     width: 1080,
     height: 1350,
+    durationSec: 5.0,
+    fps: 30,
+  },
+  'keynote-reveal': {
+    format: 'keynote-reveal',
+    title: 'Keynote Reveal',
+    subtitle: '1080×1920 · 9:16 TikTok / Reels',
+    width: 1080,
+    height: 1920,
+    durationSec: 5.0,
+    fps: 30,
+  },
+  'bento-grid': {
+    format: 'bento-grid',
+    title: 'Bento Grid',
+    subtitle: '1080×1080 · 1:1 IG / FB',
+    width: 1080,
+    height: 1080,
+    durationSec: 5.0,
+    fps: 30,
+  },
+  'spotlight-split': {
+    format: 'spotlight-split',
+    title: 'Spotlight Split',
+    subtitle: '1920×1080 · 16:9 YT / X / FB',
+    width: 1920,
+    height: 1080,
     durationSec: 5.0,
     fps: 30,
   },
@@ -793,6 +826,15 @@ export function makeVideoDownloadFilename(
   }
   if (format === 'price-drop') {
     return `grocery-buddy-${slug}-price-drop-1080x1350.mp4`;
+  }
+  if (format === 'keynote-reveal') {
+    return `grocery-buddy-${slug}-keynote-reveal-1080x1920.mp4`;
+  }
+  if (format === 'bento-grid') {
+    return `grocery-buddy-${slug}-bento-grid-1080x1080.mp4`;
+  }
+  if (format === 'spotlight-split') {
+    return `grocery-buddy-${slug}-spotlight-split-1920x1080.mp4`;
   }
   return `grocery-buddy-${slug}-braai-till-check-1080x1080.mp4`;
 }
@@ -2425,6 +2467,844 @@ export function renderPriceDropFrame(
   ctx.restore();
 }
 
+// ============================================================================
+// Template 4: Keynote Reveal (1080×1920 · 9:16 TikTok / Reels · 5s)
+// ============================================================================
+
+const KEYNOTE_YELLOW = '#FFD60A';
+const KEYNOTE_BG = '#09090A';
+const KEYNOTE_RED = '#E53935';
+
+function drawKeynoteStoreWord(count: number): string {
+  if (count <= 1) return 'One deal.';
+  if (count === 2) return 'Two prices.';
+  if (count === 3) return 'Three prices.';
+  return `${count} prices.`;
+}
+
+function drawKeynoteProductCard(
+  ctx: CanvasRenderingContext2D,
+  productImage: HTMLImageElement | null | undefined,
+  productName: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+  padRatio = 0.08
+): void {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+  ctx.shadowBlur = 44;
+  ctx.shadowOffsetY = 18;
+  ctx.fillStyle = '#FFFFFF';
+  drawRoundedRect(ctx, x, y, w, h, radius);
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+
+  const hasImg =
+    productImage &&
+    productImage.complete &&
+    productImage.naturalWidth > 0 &&
+    productImage.naturalHeight > 0;
+
+  if (hasImg && productImage) {
+    const padX = w * padRatio;
+    const padY = h * padRatio;
+    const availW = w - padX * 2;
+    const availH = h - padY * 2;
+    const ratio = Math.min(
+      availW / productImage.naturalWidth,
+      availH / productImage.naturalHeight
+    );
+    const dw = productImage.naturalWidth * ratio;
+    const dh = productImage.naturalHeight * ratio;
+    const dx = x + (w - dw) / 2;
+    const dy = y + (h - dh) / 2;
+
+    drawRoundedRect(ctx, x + 4, y + 4, w - 8, h - 8, Math.max(8, radius - 4));
+    ctx.clip();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(productImage, dx, dy, dw, dh);
+  } else {
+    const markSize = Math.min(w, h) * 0.42;
+    drawGbLogoMark(
+      ctx,
+      x + (w - markSize) / 2,
+      y + (h - markSize) / 2,
+      markSize,
+      '#111113',
+      KEYNOTE_YELLOW,
+      '#111113'
+    );
+    void productName;
+  }
+  ctx.restore();
+}
+
+function drawKeynoteCtaPill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  alpha: number,
+  offsetY: number,
+  darkVariant = false
+): void {
+  if (alpha <= 0.01) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const py = y + offsetY;
+  const r = h / 2;
+
+  if (!darkVariant) {
+    ctx.shadowColor = 'rgba(255, 214, 10, 0.35)';
+    ctx.shadowBlur = 36;
+    ctx.shadowOffsetY = 8;
+    ctx.fillStyle = KEYNOTE_YELLOW;
+  } else {
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.16)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = '#111113';
+  }
+  drawRoundedRect(ctx, x, py, w, h, r);
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+
+  ctx.fillStyle = darkVariant ? KEYNOTE_YELLOW : '#09090A';
+  ctx.font = `800 ${Math.round(h * 0.35)}px ${DISPLAY_FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(CONTENT_WEBSITE_URL, x + h * 0.48, py + h / 2 + 1);
+
+  // Arrow circle on right
+  const btnR = h * 0.34;
+  const btnCx = x + w - h * 0.5;
+  const btnCy = py + h / 2;
+  ctx.fillStyle = darkVariant ? KEYNOTE_YELLOW : '#09090A';
+  ctx.beginPath();
+  ctx.arc(btnCx, btnCy, btnR, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = darkVariant ? '#111113' : KEYNOTE_YELLOW;
+  ctx.font = `900 ${Math.round(btnR * 1.15)}px ${DISPLAY_FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('→', btnCx + 1, btnCy + 1);
+  ctx.restore();
+}
+
+export function renderKeynoteRevealFrame(
+  ctx: CanvasRenderingContext2D,
+  item: ContentSpecialItem,
+  tSec: number,
+  productImage?: HTMLImageElement | null
+): void {
+  const W = 1080;
+  const H = 1920;
+  const t = Math.max(0, Math.min(5.0, tSec));
+  const data = buildVideoComparisonData(item, 4);
+  const displayLanes = data.lanes.slice(0, 3);
+  const savingWhole = Math.max(0, Math.round(data.savingRand));
+  const hasSaving = !data.isSingleShop && !data.allSamePrice && data.savingRand > 0;
+
+  ctx.save();
+
+  // 1. Deep near-black background + softly drifting warm amber corner glows
+  ctx.fillStyle = KEYNOTE_BG;
+  ctx.fillRect(0, 0, W, H);
+
+  const drift = Math.sin(t * 0.85) * 42;
+  const glowTop = ctx.createRadialGradient(
+    W * 0.9 + drift,
+    180 - drift * 0.5,
+    40,
+    W * 0.9 + drift,
+    180 - drift * 0.5,
+    720
+  );
+  glowTop.addColorStop(0, 'rgba(255, 196, 40, 0.22)');
+  glowTop.addColorStop(1, 'rgba(255, 196, 40, 0)');
+  ctx.fillStyle = glowTop;
+  ctx.fillRect(0, 0, W, H);
+
+  const glowBot = ctx.createRadialGradient(
+    W * 0.1 - drift * 0.7,
+    H - 220 + drift * 0.4,
+    40,
+    W * 0.1 - drift * 0.7,
+    H - 220 + drift * 0.4,
+    680
+  );
+  glowBot.addColorStop(0, 'rgba(245, 158, 11, 0.16)');
+  glowBot.addColorStop(1, 'rgba(245, 158, 11, 0)');
+  ctx.fillStyle = glowBot;
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. Top-left brand mark + tracked-out white caps
+  const brandAlpha = easeOutCubic(progressBetween(t, 0.0, 0.35));
+  ctx.save();
+  ctx.globalAlpha = brandAlpha;
+  drawGbLogoMark(ctx, 76, 86, 62, KEYNOTE_YELLOW, '#09090A', KEYNOTE_YELLOW);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = `800 28px ${DISPLAY_FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('G R O C E R Y   B U D D Y   Z A', 158, 118);
+  ctx.restore();
+
+  // 3. Headline ("Same product." / "Two prices.") -> dissolves into giant yellow savings
+  const dissolveOut = hasSaving ? easeOutCubic(progressBetween(t, 2.7, 3.15)) : 0;
+  const line1In = easeOutCubic(progressBetween(t, 0.12, 0.55));
+  const line2In = easeOutCubic(progressBetween(t, 0.32, 0.78));
+
+  const headlineAlpha = 1 - dissolveOut;
+  if (headlineAlpha > 0.01) {
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.font = `800 104px ${DISPLAY_FONT}`;
+
+    ctx.globalAlpha = line1In * headlineAlpha;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('Same product.', 76, 206 + (1 - line1In) * 34 - dissolveOut * 18);
+
+    ctx.globalAlpha = line2In * headlineAlpha;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.fillText(
+      drawKeynoteStoreWord(displayLanes.length),
+      76,
+      320 + (1 - line2In) * 34 - dissolveOut * 18
+    );
+    ctx.restore();
+  }
+
+  // Savings reveal headline
+  if (hasSaving && dissolveOut > 0.01) {
+    const saveCountU = easeOutCubic(progressBetween(t, 2.85, 3.8));
+    const shownSave = Math.round(savingWhole * saveCountU);
+    const saveText = savingWhole > 0 ? `R${shownSave}` : formatVideoRand(data.savingRand * saveCountU);
+
+    ctx.save();
+    ctx.globalAlpha = dissolveOut;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.font = `700 40px ${DISPLAY_FONT}`;
+    ctx.fillText('Shop smart and save', 76, 204 + (1 - dissolveOut) * 20);
+
+    ctx.fillStyle = KEYNOTE_YELLOW;
+    ctx.shadowColor = 'rgba(255, 214, 10, 0.38)';
+    ctx.shadowBlur = 42;
+    ctx.font = `900 168px ${DISPLAY_FONT}`;
+    ctx.fillText(saveText, 72, 248 + (1 - dissolveOut) * 24);
+    ctx.restore();
+  }
+
+  // 4. Floating white rounded-square product card with yellow halo glow
+  const cardIn = easeOutBack(progressBetween(t, 0.32, 0.95), 1.35);
+  const cardAlpha = easeOutCubic(progressBetween(t, 0.25, 0.65));
+  const floatY = Math.sin(t * 2.1) * 7;
+  const cardSize = displayLanes.length >= 3 ? 520 : 590;
+  const cardX = (W - cardSize) / 2;
+  const cardY = (displayLanes.length >= 3 ? 470 : 495) + (1 - cardIn) * 60 + floatY;
+
+  ctx.save();
+  ctx.globalAlpha = cardAlpha;
+  const halo = ctx.createRadialGradient(
+    W / 2,
+    cardY + cardSize / 2,
+    cardSize * 0.22,
+    W / 2,
+    cardY + cardSize / 2,
+    cardSize * 0.78
+  );
+  halo.addColorStop(0, 'rgba(255, 214, 10, 0.30)');
+  halo.addColorStop(1, 'rgba(255, 214, 10, 0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, cardY - 120, W, cardSize + 240);
+
+  const scale = 0.9 + 0.1 * Math.min(1.04, cardIn);
+  ctx.translate(W / 2, cardY + cardSize / 2);
+  ctx.scale(scale, scale);
+  ctx.translate(-W / 2, -(cardY + cardSize / 2));
+  drawKeynoteProductCard(ctx, productImage, data.productName, cardX, cardY, cardSize, cardSize, 46);
+  ctx.restore();
+
+  // Subtle product caption beneath card
+  ctx.save();
+  ctx.globalAlpha = cardAlpha * 0.85;
+  ctx.fillStyle = '#E4E4E7';
+  ctx.font = `700 32px ${DISPLAY_FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const nameLine = wrapCanvasTextLines(
+    (s) => ctx.measureText(s).width,
+    data.sizeLabel ? `${data.productName} · ${data.sizeLabel}` : data.productName,
+    900,
+    1
+  )[0];
+  ctx.fillText(nameLine || data.productName, W / 2, cardY + cardSize + 24);
+  ctx.restore();
+
+  // 5. Frosted-glass price cards sliding up -> winner turns solid yellow with light sweep
+  const cardsStartY = cardY + cardSize + 92;
+  const rowH = displayLanes.length >= 3 ? 132 : 162;
+  const rowGap = displayLanes.length >= 3 ? 18 : 24;
+  const revealU = easeOutCubic(progressBetween(t, 2.45, 2.9));
+  const countU = easeOutCubic(progressBetween(t, 0.9, 2.35));
+
+  displayLanes.forEach((lane, idx) => {
+    const slideIn = easeOutCubic(progressBetween(t, 0.75 + idx * 0.16, 1.35 + idx * 0.16));
+    const y = cardsStartY + idx * (rowH + rowGap) + (1 - slideIn) * 44;
+    const x = 76;
+    const cw = W - 152;
+    const isWinner = lane.isCheapest && !data.allSamePrice;
+    const winFill = isWinner ? revealU : 0;
+    const dimLoser = !isWinner && !data.allSamePrice ? revealU * 0.42 : 0;
+
+    ctx.save();
+    ctx.globalAlpha = slideIn * (1 - dimLoser);
+
+    // Card fill (frosted glass -> solid #FFD60A for winner)
+    drawRoundedRect(ctx, x, y, cw, rowH, 28);
+    if (winFill > 0.02) {
+      ctx.fillStyle = `rgba(255, 255, 255, 0.08)`;
+      ctx.fill();
+      ctx.save();
+      ctx.globalAlpha = slideIn * winFill;
+      ctx.fillStyle = KEYNOTE_YELLOW;
+      ctx.shadowColor = 'rgba(255, 214, 10, 0.35)';
+      ctx.shadowBlur = 32;
+      drawRoundedRect(ctx, x, y, cw, rowH, 28);
+      ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.fill();
+    }
+
+    ctx.strokeStyle =
+      winFill > 0.4 ? KEYNOTE_YELLOW : 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 2;
+    drawRoundedRect(ctx, x, y, cw, rowH, 28);
+    ctx.stroke();
+
+    // Diagonal light-sweep across winner card
+    if (isWinner && t >= 2.55 && t <= 3.35) {
+      const sweepU = progressBetween(t, 2.55, 3.35);
+      const sx = x - 180 + sweepU * (cw + 360);
+      ctx.save();
+      drawRoundedRect(ctx, x, y, cw, rowH, 28);
+      ctx.clip();
+      const grad = ctx.createLinearGradient(sx, y, sx + 150, y + rowH);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(0.5, 'rgba(255,255,255,0.52)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, cw, rowH);
+      ctx.restore();
+    }
+
+    // Store name
+    const textInk = winFill > 0.45 ? '#09090A' : '#FFFFFF';
+    ctx.fillStyle = textInk;
+    ctx.font = `800 ${displayLanes.length >= 3 ? 40 : 46}px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(lane.storeLabel, x + 40, y + rowH / 2 - (isWinner || lane.gapRand > 0 ? 12 : 0));
+
+    // Pills ("CHEAPEST" on winner, "+Rxx.xx" on dearer)
+    if (isWinner && revealU > 0.1) {
+      const pop = easeOutBack(progressBetween(t, 2.6, 2.95), 2.1);
+      ctx.save();
+      ctx.translate(x + 40 + 78, y + rowH / 2 + 28);
+      ctx.scale(pop, pop);
+      ctx.fillStyle = KEYNOTE_RED;
+      drawRoundedRect(ctx, -78, -17, 156, 34, 17);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `900 18px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('CHEAPEST', 0, 1);
+      ctx.restore();
+    } else if (!isWinner && lane.gapRand > 0 && revealU > 0.1) {
+      ctx.save();
+      ctx.globalAlpha = slideIn * revealU;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      drawRoundedRect(ctx, x + 40, y + rowH / 2 + 12, 148, 34, 17);
+      ctx.fill();
+      ctx.fillStyle = '#F4F4F5';
+      ctx.font = `800 20px ${MONO_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`+${lane.formattedGap}`, x + 114, y + rowH / 2 + 29);
+      ctx.restore();
+    }
+
+    // Counting price on right
+    const shownPrice = lane.price * countU;
+    ctx.fillStyle = textInk;
+    ctx.font = `900 ${displayLanes.length >= 3 ? 48 : 58}px ${MONO_FONT}`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(formatVideoRand(shownPrice), x + cw - 40, y + rowH / 2 + 2);
+
+    ctx.restore();
+  });
+
+  // 6. Small text below cards: "14% less than the dearest"
+  if (hasSaving && data.savingPct > 0) {
+    const pctAlpha = easeOutCubic(progressBetween(t, 2.75, 3.25));
+    const lastY = cardsStartY + displayLanes.length * (rowH + rowGap);
+    ctx.save();
+    ctx.globalAlpha = pctAlpha;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.font = `700 32px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`${data.savingPct}% less than the dearest`, W / 2, lastY + 18);
+    ctx.restore();
+  }
+
+  // 7. Bottom yellow rounded pill CTA
+  const ctaU = easeOutCubic(progressBetween(t, 3.1, 3.65));
+  drawKeynoteCtaPill(ctx, 76, H - 196, W - 152, 112, ctaU, (1 - ctaU) * 44, false);
+
+  ctx.restore();
+}
+
+// ============================================================================
+// Template 5: Bento Grid (1080×1080 · 1:1 IG / FB · 5s)
+// ============================================================================
+
+export function renderBentoGridFrame(
+  ctx: CanvasRenderingContext2D,
+  item: ContentSpecialItem,
+  tSec: number,
+  productImage?: HTMLImageElement | null
+): void {
+  const W = 1080;
+  const H = 1080;
+  const t = Math.max(0, Math.min(5.0, tSec));
+  const data = buildVideoComparisonData(item, 3);
+  const displayLanes = data.lanes.slice(0, 2);
+  const savingWhole = Math.max(0, Math.round(data.savingRand));
+  const hasSaving = !data.isSingleShop && !data.allSamePrice && data.savingRand > 0;
+
+  ctx.save();
+
+  // Light grey Apple bento background
+  ctx.fillStyle = '#EDEDF0';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle continuous camera push-in
+  const camScale = 1 + 0.03 * (t / 5.0);
+  ctx.translate(W / 2, H / 2);
+  ctx.scale(camScale, camScale);
+  ctx.translate(-W / 2, -H / 2);
+
+  const pad = 42;
+  const gap = 22;
+  const leftW = 528;
+  const rightX = pad + leftW + gap;
+  const rightW = W - rightX - pad;
+  const totalH = H - pad * 2;
+
+  const drawTile = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    fill: string,
+    enterU: number,
+    radius = 34
+  ) => {
+    const sc = 0.94 + 0.06 * Math.min(1.03, enterU);
+    ctx.save();
+    ctx.globalAlpha = clamp01(enterU);
+    ctx.translate(x + w / 2, y + h / 2);
+    ctx.scale(sc, sc);
+    ctx.translate(-(x + w / 2), -(y + h / 2));
+
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.08)';
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetY = 12;
+    ctx.fillStyle = fill;
+    drawRoundedRect(ctx, x, y, w, h, radius);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.restore();
+  };
+
+  // LEFT TALL TILE
+  const leftU = easeOutBack(progressBetween(t, 0.0, 0.55), 1.25);
+  drawTile(pad, pad, leftW, totalH, '#FFFFFF', leftU, 36);
+
+  ctx.save();
+  ctx.globalAlpha = clamp01(leftU);
+  drawGbLogoMark(ctx, pad + 36, pad + 36, 52, KEYNOTE_YELLOW, '#111113', KEYNOTE_YELLOW);
+  ctx.fillStyle = '#111113';
+  ctx.font = `800 22px ${DISPLAY_FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('GROCERY BUDDY ZA', pad + 102, pad + 62);
+
+  // Headline
+  ctx.font = `900 56px ${DISPLAY_FONT}`;
+  ctx.textBaseline = 'top';
+  ctx.fillText("Who's cheapest", pad + 36, pad + 122);
+  ctx.fillText('this week?', pad + 36, pad + 184);
+
+  // Floating product card over soft yellow glow
+  const prodSize = 408;
+  const prodX = pad + (leftW - prodSize) / 2;
+  const prodY = pad + 278 + Math.sin(t * 2.2) * 5;
+  const halo = ctx.createRadialGradient(
+    pad + leftW / 2,
+    prodY + prodSize / 2,
+    60,
+    pad + leftW / 2,
+    prodY + prodSize / 2,
+    250
+  );
+  halo.addColorStop(0, 'rgba(255, 214, 10, 0.36)');
+  halo.addColorStop(1, 'rgba(255, 214, 10, 0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(pad + 10, prodY - 40, leftW - 20, prodSize + 80);
+
+  drawKeynoteProductCard(ctx, productImage, data.productName, prodX, prodY, prodSize, prodSize, 32);
+
+  // Product name + yellow size pill
+  ctx.fillStyle = '#111113';
+  ctx.font = `800 28px ${DISPLAY_FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  const titleLines = wrapCanvasTextLines(
+    (s) => ctx.measureText(s).width,
+    data.productName,
+    leftW - 72,
+    2
+  );
+  titleLines.forEach((line, i) => {
+    ctx.fillText(line, pad + 36, prodY + prodSize + 24 + i * 34);
+  });
+
+  if (data.sizeLabel) {
+    const pillY = prodY + prodSize + 28 + titleLines.length * 34;
+    ctx.font = `800 20px ${MONO_FONT}`;
+    const pillW = Math.max(88, ctx.measureText(data.sizeLabel).width + 32);
+    ctx.fillStyle = KEYNOTE_YELLOW;
+    drawRoundedRect(ctx, pad + 36, pillY, pillW, 38, 19);
+    ctx.fill();
+    ctx.fillStyle = '#111113';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(data.sizeLabel, pad + 36 + pillW / 2, pillY + 20);
+  }
+
+  // Black pill CTA at bottom of left tile
+  drawKeynoteCtaPill(ctx, pad + 32, pad + totalH - 96, leftW - 64, 68, clamp01(leftU), 0, true);
+  ctx.restore();
+
+  // RIGHT COLUMN: store tiles + bottom yellow YOU SAVE tile
+  const tileCount = displayLanes.length + 1;
+  const tileH = Math.floor((totalH - gap * (tileCount - 1)) / tileCount);
+  const countU = easeOutCubic(progressBetween(t, 0.7, 2.25));
+  const flipU = easeOutCubic(progressBetween(t, 2.4, 2.85));
+
+  displayLanes.forEach((lane, idx) => {
+    const ty = pad + idx * (tileH + gap);
+    const enterU = easeOutBack(progressBetween(t, 0.22 + idx * 0.16, 0.78 + idx * 0.16), 1.25);
+    const isWinner = lane.isCheapest && !data.allSamePrice;
+    const isFlippedWinner = isWinner && flipU > 0.35;
+    const bgColor = isFlippedWinner
+      ? '#111113'
+      : !isWinner && !data.allSamePrice && flipU > 0.35
+        ? '#E4E4E7'
+        : '#FFFFFF';
+
+    drawTile(rightX, ty, rightW, tileH, bgColor, enterU, 34);
+
+    ctx.save();
+    ctx.globalAlpha = clamp01(enterU) * (!isWinner && !data.allSamePrice ? 1 - flipU * 0.28 : 1);
+
+    // Store caps label
+    ctx.fillStyle = isFlippedWinner ? 'rgba(255, 255, 255, 0.75)' : '#52525B';
+    ctx.font = `800 26px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(lane.storeLabel.toUpperCase(), rightX + 36, ty + 34);
+
+    // Red CHEAPEST pill on winner, grey +gap pill on dearer
+    if (isWinner && flipU > 0.1) {
+      const pop = easeOutBack(progressBetween(t, 2.55, 2.9), 2.1);
+      ctx.save();
+      ctx.translate(rightX + rightW - 108, ty + 48);
+      ctx.scale(pop, pop);
+      ctx.fillStyle = KEYNOTE_RED;
+      drawRoundedRect(ctx, -74, -18, 148, 36, 18);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `900 18px ${DISPLAY_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('CHEAPEST', 0, 1);
+      ctx.restore();
+    } else if (!isWinner && lane.gapRand > 0 && flipU > 0.1) {
+      ctx.save();
+      ctx.globalAlpha = clamp01(enterU) * flipU;
+      ctx.fillStyle = '#D4D4D8';
+      drawRoundedRect(ctx, rightX + rightW - 168, ty + 30, 134, 36, 18);
+      ctx.fill();
+      ctx.fillStyle = '#27272A';
+      ctx.font = `800 18px ${MONO_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`+${lane.formattedGap}`, rightX + rightW - 101, ty + 49);
+      ctx.restore();
+    }
+
+    // Big price counting up
+    const shownPrice = lane.price * countU;
+    ctx.fillStyle = isFlippedWinner ? KEYNOTE_YELLOW : '#111113';
+    ctx.font = `900 84px ${MONO_FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(formatVideoRand(shownPrice), rightX + 34, ty + tileH - 36);
+    ctx.restore();
+  });
+
+  // BOTTOM YELLOW "YOU SAVE" TILE
+  const saveY = pad + displayLanes.length * (tileH + gap);
+  const saveEnterU = easeOutBack(progressBetween(t, 0.55, 1.1), 1.25);
+  drawTile(rightX, saveY, rightW, tileH, KEYNOTE_YELLOW, saveEnterU, 34);
+
+  ctx.save();
+  ctx.globalAlpha = clamp01(saveEnterU);
+  ctx.fillStyle = '#111113';
+  ctx.font = `800 24px ${DISPLAY_FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText(hasSaving ? 'YOU SAVE' : 'BEST PRICE', rightX + 36, saveY + 34);
+
+  const saveCountU = easeOutCubic(progressBetween(t, 2.45, 3.5));
+  const saveDisplay = hasSaving
+    ? savingWhole > 0
+      ? `R${Math.round(savingWhole * saveCountU)}`
+      : formatVideoRand(data.savingRand * saveCountU)
+    : formatVideoRand(data.minPrice * countU);
+
+  ctx.font = `900 96px ${DISPLAY_FONT}`;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(saveDisplay, rightX + 34, saveY + tileH * 0.54);
+
+  ctx.font = `700 24px ${DISPLAY_FONT}`;
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(
+    hasSaving && data.savingPct > 0
+      ? `${data.savingPct}% less than the dearest`
+      : `${data.cheapestStoreLabel} · This week`,
+    rightX + 36,
+    saveY + tileH - 32
+  );
+
+  // Small circular progress ring on right side of yellow tile
+  const ringCx = rightX + rightW - 86;
+  const ringCy = saveY + tileH * 0.5;
+  const ringR = 46;
+  ctx.strokeStyle = 'rgba(17, 17, 19, 0.16)';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.arc(ringCx, ringCy, ringR, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const targetFrac = hasSaving ? Math.max(0.08, Math.min(1, data.savingPct / 100)) : 1;
+  const ringFrac = targetFrac * saveCountU;
+  ctx.strokeStyle = '#111113';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(ringCx, ringCy, ringR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ringFrac);
+  ctx.stroke();
+
+  ctx.fillStyle = '#111113';
+  ctx.font = `900 22px ${MONO_FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(
+    hasSaving ? `${Math.round(data.savingPct * saveCountU)}%` : 'TOP',
+    ringCx,
+    ringCy + 1
+  );
+  ctx.restore();
+
+  ctx.restore();
+}
+
+// ============================================================================
+// Template 6: Spotlight Split (1920×1080 · 16:9 YT / X / FB · 5s)
+// ============================================================================
+
+export function renderSpotlightSplitFrame(
+  ctx: CanvasRenderingContext2D,
+  item: ContentSpecialItem,
+  tSec: number,
+  productImage?: HTMLImageElement | null
+): void {
+  const W = 1920;
+  const H = 1080;
+  const t = Math.max(0, Math.min(5.0, tSec));
+  const data = buildVideoComparisonData(item, 3);
+  const hasSaving = !data.isSingleShop && !data.allSamePrice && data.savingRand > 0;
+
+  ctx.save();
+
+  // Deep near-black studio background with warm golden ambient glow on the right
+  ctx.fillStyle = KEYNOTE_BG;
+  ctx.fillRect(0, 0, W, H);
+
+  const glowX = W * 0.72 + Math.sin(t * 0.7) * 40;
+  const glowY = H * 0.52 + Math.cos(t * 0.6) * 24;
+  const glow = ctx.createRadialGradient(glowX, glowY, 80, glowX, glowY, 760);
+  glow.addColorStop(0, 'rgba(255, 214, 10, 0.24)');
+  glow.addColorStop(0.55, 'rgba(245, 158, 11, 0.08)');
+  glow.addColorStop(1, 'rgba(9, 9, 10, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  // Top-left brand mark
+  const brandIn = easeOutCubic(progressBetween(t, 0.0, 0.35));
+  ctx.save();
+  ctx.globalAlpha = brandIn;
+  drawGbLogoMark(ctx, 88, 70, 56, KEYNOTE_YELLOW, '#09090A', KEYNOTE_YELLOW);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = `800 26px ${DISPLAY_FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('G R O C E R Y   B U D D Y   Z A', 162, 99);
+  ctx.restore();
+
+  // LEFT: large white rounded product card (~1/3 of frame width = 620px)
+  const cardW = 620;
+  const cardH = 740;
+  const cardX = 88;
+  const cardY = 186 + Math.sin(t * 1.9) * 8;
+  const cardIn = easeOutBack(progressBetween(t, 0.12, 0.78), 1.3);
+
+  ctx.save();
+  ctx.globalAlpha = clamp01(cardIn);
+  const sc = 0.92 + 0.08 * Math.min(1.03, cardIn);
+  ctx.translate(cardX + cardW / 2, cardY + cardH / 2);
+  ctx.scale(sc, sc);
+  ctx.translate(-(cardX + cardW / 2), -(cardY + cardH / 2));
+  drawKeynoteProductCard(ctx, productImage, data.productName, cardX, cardY, cardW, cardH, 48, 0.07);
+  ctx.restore();
+
+  // RIGHT: Title + size · winning shop, giant glowing yellow price, compare line, CTA pill
+  const rightX = cardX + cardW + 96;
+  const rightMaxW = W - rightX - 96;
+  const textIn = easeOutCubic(progressBetween(t, 0.3, 0.85));
+
+  ctx.save();
+  ctx.globalAlpha = textIn;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+
+  const labelText = [
+    data.sizeLabel ? `${data.productName}, ${data.sizeLabel}` : data.productName,
+    data.cheapestStoreLabel,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = `800 58px ${DISPLAY_FONT}`;
+  const titleLines = wrapCanvasTextLines(
+    (s) => ctx.measureText(s).width,
+    labelText,
+    rightMaxW,
+    2
+  );
+  titleLines.forEach((line, idx) => {
+    ctx.fillText(line, rightX, 240 + (1 - textIn) * 28 + idx * 72);
+  });
+
+  // Giant glowing yellow price
+  const priceY = 240 + titleLines.length * 72 + 48;
+  const priceU = easeOutCubic(progressBetween(t, 0.55, 2.0));
+  const shownPrice = data.minPrice * priceU;
+
+  ctx.save();
+  ctx.fillStyle = KEYNOTE_YELLOW;
+  ctx.shadowColor = 'rgba(255, 214, 10, 0.52)';
+  ctx.shadowBlur = 58;
+  ctx.font = `900 184px ${MONO_FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText(formatVideoRand(shownPrice), rightX - 4, priceY);
+  ctx.restore();
+
+  // Comparison / savings row
+  const metaY = priceY + 228;
+  const metaIn = easeOutCubic(progressBetween(t, 1.85, 2.4));
+  ctx.save();
+  ctx.globalAlpha = metaIn;
+  if (hasSaving) {
+    const others = data.lanes
+      .filter((l) => !l.isCheapest)
+      .slice(0, 2)
+      .map((l) => `${l.storeLabel} ${l.formattedPrice}`)
+      .join('  ·  ');
+
+    ctx.fillStyle = KEYNOTE_RED;
+    drawRoundedRect(ctx, rightX, metaY, 174, 44, 22);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `900 21px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('CHEAPEST', rightX + 87, metaY + 23);
+
+    ctx.fillStyle = '#D4D4D8';
+    ctx.font = `700 32px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(
+      `Save ${formatVideoRand(data.savingRand)} (${data.savingPct}% less)`,
+      rightX + 196,
+      metaY + 23
+    );
+
+    if (others) {
+      ctx.fillStyle = '#A1A1AA';
+      ctx.font = `600 28px ${MONO_FONT}`;
+      ctx.textBaseline = 'top';
+      ctx.fillText(others, rightX, metaY + 68);
+    }
+  } else {
+    ctx.fillStyle = '#D4D4D8';
+    ctx.font = `700 32px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(
+      data.validUntilLabel || 'Compare all 7 SA supermarkets in seconds',
+      rightX,
+      metaY
+    );
+  }
+  ctx.restore();
+
+  // Bottom CTA pill
+  const ctaU = easeOutCubic(progressBetween(t, 2.4, 3.0));
+  drawKeynoteCtaPill(ctx, rightX, H - 208, 650, 96, ctaU, (1 - ctaU) * 32, false);
+
+  ctx.restore();
+  ctx.restore();
+}
+
 export function renderContentVideoFrame(
   ctx: CanvasRenderingContext2D,
   format: ContentVideoFormat,
@@ -2436,6 +3316,12 @@ export function renderContentVideoFrame(
     renderPriceRaceFrame(ctx, item, tSec, productImage);
   } else if (format === 'price-drop') {
     renderPriceDropFrame(ctx, item, tSec, productImage);
+  } else if (format === 'keynote-reveal') {
+    renderKeynoteRevealFrame(ctx, item, tSec, productImage);
+  } else if (format === 'bento-grid') {
+    renderBentoGridFrame(ctx, item, tSec, productImage);
+  } else if (format === 'spotlight-split') {
+    renderSpotlightSplitFrame(ctx, item, tSec, productImage);
   } else {
     renderBraaiTillCheckFrame(ctx, item, tSec, productImage);
   }
