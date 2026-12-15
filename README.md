@@ -28,6 +28,17 @@ npm run dev
 
 Open `http://localhost:3000`.
 
+### Production-Preview Check (Service Worker & Caching)
+
+Before deploying changes that touch the service worker or image caching, test the built bundle locally:
+
+```bash
+npm run build
+npm run preview
+```
+
+Open the preview URL in a fresh browser tab and verify that broken or cross-origin images are not added to any Cache Storage bucket.
+
 ## Deployment
 
 - **GitHub Pages (Static Frontend):** Pushes to `main` run `.github/workflows/deploy.yml`, building `./dist` with offline Pantry-first meal planning, barcode lookup, GitHub Issue feedback reporting, and cross-phone portable sync links.

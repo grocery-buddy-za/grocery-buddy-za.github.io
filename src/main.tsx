@@ -28,6 +28,16 @@ if (typeof window !== 'undefined') {
         }
       });
     } else {
+      const CLEAN_KEY = 'gb-img-cache-clean-v1';
+      if ('caches' in window && localStorage.getItem(CLEAN_KEY) !== '1') {
+        Promise.all(
+          [
+            'product-cdn-images-cache',
+            'local-product-images-cache',
+            'image-proxy-cache',
+          ].map((n) => caches.delete(n))
+        ).finally(() => localStorage.setItem(CLEAN_KEY, '1'));
+      }
       let hasReloadedOnSwUpdate = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (hasReloadedOnSwUpdate) return;

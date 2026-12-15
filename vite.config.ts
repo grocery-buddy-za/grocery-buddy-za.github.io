@@ -112,6 +112,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          importScripts: ['sw-cleanup.js'],
           skipWaiting: true,
           clientsClaim: true,
           cleanupOutdatedCaches: true,
@@ -173,7 +174,7 @@ export default defineConfig(() => {
                   maxAgeSeconds: 60 * 60 * 24 * 7,
                 },
                 cacheableResponse: {
-                  statuses: [0, 200],
+                  statuses: [200],
                 },
               },
             },
@@ -201,22 +202,7 @@ export default defineConfig(() => {
                   maxAgeSeconds: 60 * 60 * 24 * 7,
                 },
                 cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern:
-                /^https:\/\/(?:pub-68ada4a1b5094bbe9709740628f15c68\.r2\.dev|shampollionn\.github\.io\/grocery-buddy-za-product-images|cdn-prd-02\.pnp\.co\.za|media\.takealot\.com|images\.openfoodfacts\.org|catalog\.sixty60\.co\.za|cdn\.sixty60\.co\.za|assets\.woolworthsstatic\.co\.za|www\.dischem\.co\.za|clicks\.co\.za)\/.*/i,
-              handler: 'StaleWhileRevalidate',
-              options: {
-                cacheName: 'product-cdn-images-cache',
-                expiration: {
-                  maxEntries: 600,
-                  maxAgeSeconds: 60 * 60 * 24 * 7,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
+                  statuses: [200],
                 },
               },
             },

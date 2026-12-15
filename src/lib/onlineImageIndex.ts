@@ -1,5 +1,7 @@
 import {useEffect, useState} from 'react';
 
+export const IMAGE_BASE_HOST =
+  'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev';
 export const ONLINE_IMAGE_INDEX_BASE =
   'https://shampollionn.github.io/grocery-images/image_index/';
 export const PLACEHOLDER_PNG_URL = '/placeholder.png';
