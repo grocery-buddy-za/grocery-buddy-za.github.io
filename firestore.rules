@@ -483,5 +483,38 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isValidId(feedbackId) && (isAdmin() || isOwner(existing().uid));
     }
+
+    // 6. Public Aggregate Item View Counters (non-PII, +1 increment only)
+    function isValidItemViewCreate(data, productId) {
+      return data.keys().hasAll(['productId', 'views', 'updatedAt'])
+        && data.keys().hasOnly(['productId', 'views', 'updatedAt'])
+        && data.productId == productId
+        && isValidId(data.productId)
+        && data.views is int
+        && data.views == 1
+        && data.updatedAt == request.time;
+    }
+
+    function isValidItemViewUpdate(data, prev, productId) {
+      return data.keys().hasAll(['productId', 'views', 'updatedAt'])
+        && data.keys().hasOnly(['productId', 'views', 'updatedAt'])
+        && data.productId == prev.productId
+        && data.productId == productId
+        && data.views is int
+        && prev.views is int
+        && data.views == prev.views + 1
+        && data.updatedAt == request.time
+        && data.diff(prev).affectedKeys().hasOnly(['views', 'updatedAt']);
+    }
+
+    match /itemViews/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if false;
+      allow create: if isValidId(productId)
+        && isValidItemViewCreate(incoming(), productId);
+      allow update: if isValidId(productId)
+        && isValidItemViewUpdate(incoming(), existing(), productId);
+      allow delete: if false;
+    }
   }
 }

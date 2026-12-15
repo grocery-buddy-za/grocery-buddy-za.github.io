@@ -4,6 +4,7 @@ import {
   BellRing,
   Check,
   ExternalLink,
+  Eye,
   Flag,
   Image as ImageIcon,
   MoreHorizontal,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {CATEGORIES} from '../data/categories';
+import {formatItemViews, recordAndGetItemViews} from '../lib/firebase';
 import {
   formatShortDate,
   formatZar,
@@ -99,6 +101,7 @@ export function ProductSheet({
   const [showHowWeCheck, setShowHowWeCheck] = useState(false);
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [navHistory, setNavHistory] = useState<Array<{id: string; name: string}>>([]);
+  const [viewCount, setViewCount] = useState<number | null>(null);
 
   useEffect(() => {
     setManualPhotoProductId(null);
@@ -128,6 +131,22 @@ export function ProductSheet({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [product, onClose]);
+
+  useEffect(() => {
+    const productId = product?.id;
+    if (!productId) {
+      setViewCount(null);
+      return;
+    }
+    let active = true;
+    setViewCount(null);
+    void recordAndGetItemViews(productId).then((count) => {
+      if (active) setViewCount(count);
+    });
+    return () => {
+      active = false;
+    };
+  }, [product?.id]);
 
   const related = useMemo(
     () => (product ? getRelatedProducts(product, catalogue, 6) : []),
@@ -281,10 +300,23 @@ export function ProductSheet({
               >
                 {product.name}
               </h2>
-              <p className="mt-1 text-xs font-medium text-[var(--gb-text-secondary)]">
+              <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-medium text-[var(--gb-text-secondary)]">
                 <span>{categoryLabel}</span>
-                <span aria-hidden="true"> · </span>
+                <span aria-hidden="true">·</span>
                 <span className="font-semibold text-[var(--gb-brand)]">{product.aisle}</span>
+                {viewCount !== null && viewCount > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span
+                      data-testid="product-view-count"
+                      className="inline-flex items-center gap-1 tabular-nums text-[var(--gb-text-muted)]"
+                      aria-label={`${viewCount} ${viewCount === 1 ? 'view' : 'views'}`}
+                    >
+                      <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>{formatItemViews(viewCount)}</span>
+                    </span>
+                  </>
+                )}
               </p>
 
               <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">

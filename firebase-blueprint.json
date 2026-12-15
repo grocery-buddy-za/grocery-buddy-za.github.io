@@ -385,6 +385,35 @@
         "details",
         "createdAt"
       ]
+    },
+    "ItemViewCount": {
+      "title": "ItemViewCount",
+      "description": "Public aggregate view counter per catalogue product (non-PII).",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "description": "Catalogue product ID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "views": {
+          "type": "integer",
+          "description": "Total number of times shoppers have opened this item.",
+          "minimum": 1
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest view."
+        }
+      },
+      "required": [
+        "productId",
+        "views",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -411,6 +440,10 @@
     "/feedback/{feedbackId}": {
       "schema": { "$ref": "#/entities/FeedbackReport" },
       "description": "User-submitted bug and wrong-price/photo reports (creator and admin readable; immutable after creation)."
+    },
+    "/itemViews/{productId}": {
+      "schema": { "$ref": "#/entities/ItemViewCount" },
+      "description": "Non-PII aggregate view counter per catalogue product, incremented by 1 when a shopper opens the item detail sheet."
     }
   }
 }

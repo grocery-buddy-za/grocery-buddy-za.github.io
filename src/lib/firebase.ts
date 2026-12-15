@@ -21,6 +21,7 @@ import {
   getDocFromServer,
   getDocs,
   getFirestore,
+  increment,
   initializeFirestore,
   limit,
   query,
@@ -1040,5 +1041,86 @@ export async function saveFeedbackToCloud(
     return safeId;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+const VIEWED_ITEMS_SESSION_KEY = 'gb_viewed_items_v1';
+const itemViewCache = new Map<string, number>();
+
+function readSessionViewedIds(): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = window.sessionStorage.getItem(VIEWED_ITEMS_SESSION_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.filter((v): v is string => typeof v === 'string')) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function markSessionViewed(productId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const set = readSessionViewedIds();
+    set.add(productId);
+    const trimmed = Array.from(set).slice(-300);
+    window.sessionStorage.setItem(VIEWED_ITEMS_SESSION_KEY, JSON.stringify(trimmed));
+  } catch {
+    // Ignore sessionStorage limits
+  }
+}
+
+export function formatItemViews(count: number): string {
+  if (!Number.isFinite(count) || count < 0) return '0';
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (count >= 1_000) return `${(count / 1_000).toFixed(1).replace(/\.0$/, '')}k`;
+  return String(Math.floor(count));
+}
+
+export async function recordAndGetItemViews(rawProductId: string): Promise<number | null> {
+  const productId = sanitizeId(rawProductId, '');
+  if (!productId || !/^[a-zA-Z0-9_-]{1,128}$/.test(productId)) return null;
+
+  const alreadyViewedThisSession = readSessionViewedIds().has(productId);
+  const cached = itemViewCache.get(productId);
+  if (alreadyViewedThisSession && typeof cached === 'number') {
+    return cached;
+  }
+
+  const ref = doc(db, 'itemViews', productId);
+  try {
+    const snap = await getDoc(ref);
+    const currentViews =
+      snap.exists() && typeof snap.data()?.views === 'number'
+        ? Math.max(0, Math.floor(snap.data().views))
+        : 0;
+
+    if (alreadyViewedThisSession) {
+      if (currentViews > 0) itemViewCache.set(productId, currentViews);
+      return currentViews > 0 ? currentViews : null;
+    }
+
+    markSessionViewed(productId);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        productId,
+        views: 1,
+        updatedAt: serverTimestamp(),
+      });
+      itemViewCache.set(productId, 1);
+      return 1;
+    }
+
+    await updateDoc(ref, {
+      views: increment(1),
+      updatedAt: serverTimestamp(),
+    });
+    const nextViews = currentViews + 1;
+    itemViewCache.set(productId, nextViews);
+    return nextViews;
+  } catch {
+    // Graceful fallback when offline or before rules are deployed
+    return typeof cached === 'number' ? cached : null;
   }
 }
