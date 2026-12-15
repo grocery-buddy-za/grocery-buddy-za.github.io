@@ -58,6 +58,12 @@ import {
   preloadProductImagesManifest,
   subscribeProductImagesManifest,
 } from '../lib/productImages';
+import {
+  getImage as getOnlineImage,
+  loadShopImageIndex,
+  subscribeOnlineImageIndexes,
+  toUrl as toOnlineImageUrl,
+} from '../lib/onlineImageIndex';
 import {ContentVideoPlayer} from './ContentVideoPlayer';
 import {CATEGORIES} from '../data/categories';
 import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types/grocery';
@@ -248,10 +254,18 @@ export function ContentStudioPage({
 
   useEffect(() => {
     void preloadProductImagesManifest();
-    return subscribeProductImagesManifest(() => {
+    const unsubLocal = subscribeProductImagesManifest(() => {
       loadedImageCacheRef.current.clear();
       setManifestTick((t) => t + 1);
     });
+    const unsubOnline = subscribeOnlineImageIndexes(() => {
+      loadedImageCacheRef.current.clear();
+      setManifestTick((t) => t + 1);
+    });
+    return () => {
+      unsubLocal();
+      unsubOnline();
+    };
   }, []);
 
   const refreshAdminAuth = useCallback(
@@ -448,7 +462,34 @@ export function ContentStudioPage({
           }))
         : [{name: selectedItem.productName}];
 
-    const matchedUrls = findProductImageUrls(candidates);
+    // Ensure online store image indexes (R2 WebP manifests) are loaded for canvas/video
+    const onlineUrls: string[] = [];
+    const seenStores = new Set<string>();
+    for (const c of selectedItem.imageCandidates) {
+      if (c.store && !seenStores.has(c.store)) {
+        seenStores.add(c.store);
+        void loadShopImageIndex(c.store);
+      }
+      const hit = getOnlineImage({
+        store: c.store,
+        name: c.rawName,
+      });
+      if (hit) {
+        const resolved = toOnlineImageUrl(hit);
+        if (resolved) onlineUrls.push(resolved);
+      }
+    }
+    if (selectedItem.imageCandidates.length === 0) {
+      const hit = getOnlineImage({name: selectedItem.productName});
+      if (hit) {
+        const resolved = toOnlineImageUrl(hit);
+        if (resolved) onlineUrls.push(resolved);
+      }
+    }
+
+    const matchedUrls = Array.from(
+      new Set([...onlineUrls, ...findProductImageUrls(candidates)])
+    );
     const currentHost =
       typeof window !== 'undefined' ? window.location.hostname : undefined;
     const attempts = buildCanvasImageAttemptUrls(
