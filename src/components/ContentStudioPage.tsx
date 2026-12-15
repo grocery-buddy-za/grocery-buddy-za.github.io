@@ -259,7 +259,8 @@ export function ContentStudioPage({
       setManifestTick((t) => t + 1);
     });
     const unsubOnline = subscribeOnlineImageIndexes(() => {
-      loadedImageCacheRef.current.clear();
+      // Cache key includes attempts[0].src, so new URLs automatically refetch without
+      // invalidating already-decoded canvas images.
       setManifestTick((t) => t + 1);
     });
     return () => {
@@ -772,7 +773,10 @@ export function ContentStudioPage({
     Boolean(captions) && Boolean(selectedItem) && captionsForId !== selectedItem?.id;
 
   return (
-    <div className="min-h-screen bg-[var(--gb-studio-bg)] text-[var(--gb-slip-ink)]">
+    <div
+      data-testid="content-studio-scroll"
+      className="h-dvh w-full overflow-y-auto overflow-x-hidden overscroll-contain bg-[var(--gb-studio-bg)] text-[var(--gb-slip-ink)] [-webkit-overflow-scrolling:touch]"
+    >
       {/* Studio Top Bar */}
       <header className="border-b-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">

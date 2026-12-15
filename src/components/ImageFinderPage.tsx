@@ -1506,7 +1506,7 @@ export function ImageFinderPage() {
       : 0;
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
+    <div className="h-dvh w-full overflow-y-auto overflow-x-hidden overscroll-contain bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 [-webkit-overflow-scrolling:touch]">
       {/* Header */}
       <header className="sticky top-0 z-20 border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/95 backdrop-blur">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
