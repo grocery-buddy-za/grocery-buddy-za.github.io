@@ -149,6 +149,53 @@ export function observeShownShopProduct(product: OnlineImageProduct): void {
   maybeLogShopMatchSummary(shopKey);
 }
 
+const INDEX_CACHE_NAME = 'gb-online-image-index-v2';
+const INDEX_CACHE_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
+
+async function fetchShopImageIndexWithCache(
+  shopKey: string
+): Promise<RawOnlineShopImageIndex | null> {
+  const url = `${ONLINE_IMAGE_INDEX_BASE}${shopKey}.json`;
+  const hasCaches = typeof window !== 'undefined' && 'caches' in window;
+
+  if (hasCaches) {
+    try {
+      const cache = await window.caches.open(INDEX_CACHE_NAME);
+      const cached = await cache.match(url);
+      if (cached) {
+        const cachedAt = Number(cached.headers.get('x-gb-cached-at') || 0);
+        if (cachedAt > 0 && Date.now() - cachedAt < INDEX_CACHE_TTL_MS) {
+          return (await cached.json()) as RawOnlineShopImageIndex;
+        }
+      }
+    } catch {
+      // Ignore Cache API errors in restricted browsing modes
+    }
+  }
+
+  const res = await fetch(url, {cache: 'default'});
+  if (!res.ok) return null;
+
+  const text = await res.text();
+  if (hasCaches) {
+    try {
+      const cache = await window.caches.open(INDEX_CACHE_NAME);
+      await cache.put(
+        url,
+        new Response(text, {
+          headers: {
+            'content-type': 'application/json',
+            'x-gb-cached-at': String(Date.now()),
+          },
+        })
+      );
+    } catch {
+      // Ignore Cache API quota errors
+    }
+  }
+  return JSON.parse(text) as RawOnlineShopImageIndex;
+}
+
 export function loadShopImageIndex(
   shop?: string | null
 ): Promise<ShopImageIndexCache | null> {
@@ -165,16 +212,13 @@ export function loadShopImageIndex(
 
   const promise = (async () => {
     try {
-      const res = await fetch(`${ONLINE_IMAGE_INDEX_BASE}${shopKey}.json`, {
-        cache: 'default',
-      });
-      if (!res.ok) {
+      const raw = await fetchShopImageIndexWithCache(shopKey);
+      if (!raw) {
         shopIndexCache.set(shopKey, null);
         maybeLogShopMatchSummary(shopKey);
         notifyIndexListeners();
         return null;
       }
-      const raw = (await res.json()) as RawOnlineShopImageIndex;
       const cacheEntry: ShopImageIndexCache = {
         store: String(raw?.store || shopKey),
         count: Number(raw?.count) || 0,

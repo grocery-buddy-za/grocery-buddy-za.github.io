@@ -85,6 +85,7 @@ let cacheHydrated = false;
 let backendDisabled = false;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 const storeManifestPromises = new Map<ShopKey, Promise<void>>();
+const storeManifestLoaded = new Set<ShopKey>();
 let brandManifestPromise: Promise<void> | null = null;
 let dataSaverState: boolean | null = null;
 
@@ -435,11 +436,19 @@ export function preloadStoreProductImagesManifest(store: ShopKey): Promise<void>
       notifyManifestListeners();
     } catch {
       // Optional per-store manifest may not exist in offline/edge cases
+    } finally {
+      storeManifestLoaded.add(store);
+      notifyManifestListeners();
     }
   })();
 
   storeManifestPromises.set(store, promise);
   return promise;
+}
+
+export function isStoreManifestLoaded(store?: ShopKey): boolean {
+  if (!store) return true;
+  return storeManifestLoaded.has(store);
 }
 
 export function preloadBrandProductImagesManifest(): Promise<void> {
@@ -474,6 +483,7 @@ export function preloadProductImagesManifest(store?: ShopKey): Promise<void> {
 
 export function resetProductImageManifestStateForTest(): void {
   storeManifestPromises.clear();
+  storeManifestLoaded.clear();
   brandManifestPromise = null;
   memoryCache.clear();
   brandCache.clear();

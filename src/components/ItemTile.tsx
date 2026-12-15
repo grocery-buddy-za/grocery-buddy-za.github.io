@@ -12,6 +12,7 @@ import {
   getProxyImageUrl,
   hasImageFailed,
   isHostedProductImageUrl,
+  isStoreManifestLoaded,
   markHotlinkFailed,
   resolveProductImageSrc,
   useDataSaverImages,
@@ -161,8 +162,9 @@ export function ItemTile({
   }, [primaryCandidate, primaryPreferred, srcMode]);
 
   // RULE 2 (Secondary fallback ONLY): online shop index is fetched lazily
-  // ONLY when Rule 1 has no image OR Rule 1's image failed (onerror).
-  const needsFallbackIndex = shouldLoad && !primaryCandidate;
+  // ONLY after Rule 1 finishes with no image OR Rule 1's image fails (onerror).
+  const rule1Settled = primaryManifestFailed || isStoreManifestLoaded(store);
+  const needsFallbackIndex = shouldLoad && !primaryCandidate && rule1Settled;
 
   const fallbackIndexSrc = useOnlineProductImage(
     {
