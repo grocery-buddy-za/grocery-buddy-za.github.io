@@ -1,4 +1,5 @@
 const MAX_CONCURRENT_IMAGES = 6;
+const SLOT_TIMEOUT_MS = 4000;
 
 let activeCount = 0;
 const waitQueue: Array<() => void> = [];
@@ -23,23 +24,15 @@ export function getPendingImageLoadCount(): number {
 export function acquireImageLoadSlot(onGrant: () => void): () => void {
   let released = false;
   let granted = false;
+  let slotTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const grant = () => {
-    if (released) return;
-    granted = true;
-    activeCount += 1;
-    onGrant();
-  };
-
-  if (activeCount < MAX_CONCURRENT_IMAGES) {
-    grant();
-  } else {
-    waitQueue.push(grant);
-  }
-
-  return () => {
+  const release = () => {
     if (released) return;
     released = true;
+    if (slotTimer !== null) {
+      clearTimeout(slotTimer);
+      slotTimer = null;
+    }
     if (granted) {
       activeCount = Math.max(0, activeCount - 1);
       const next = waitQueue.shift();
@@ -56,6 +49,24 @@ export function acquireImageLoadSlot(onGrant: () => void): () => void {
       notifyIdleIfDone();
     }
   };
+
+  const grant = () => {
+    if (released) return;
+    granted = true;
+    activeCount += 1;
+    // Prevent permanent queue deadlock when an offscreen img with loading="lazy"
+    // or a stalled CDN connection never fires onLoad/onError.
+    slotTimer = setTimeout(release, SLOT_TIMEOUT_MS);
+    onGrant();
+  };
+
+  if (activeCount < MAX_CONCURRENT_IMAGES) {
+    grant();
+  } else {
+    waitQueue.push(grant);
+  }
+
+  return release;
 }
 
 export function waitForCurrentImageBatch(timeoutMs = 2500): Promise<void> {

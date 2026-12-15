@@ -180,6 +180,9 @@ async function main() {
         ...(card ? {card} : {}),
         store: shop.key,
         category,
+        ...(typeof item.barcode === 'string' && item.barcode.trim()
+          ? {barcode: item.barcode.trim()}
+          : {}),
         ...(eans ? {eans} : {}),
         ...(imageWeb ? {image_web: imageWeb} : {}),
         ...(imageUrl ? {image_url: imageUrl} : {}),
@@ -215,7 +218,7 @@ async function main() {
   }
 
   const indexPayload = {
-    v: 5,
+    v: 6,
     updated: payload.updated || '',
     totalItems: indexItems.length,
     shops: shopMetas,
@@ -230,7 +233,7 @@ async function main() {
 
   for (const cat of ALL_CATEGORIES) {
     const chunkPayload = {
-      v: 5,
+      v: 6,
       updated: payload.updated || '',
       category: cat,
       items: categoryBuckets[cat],
