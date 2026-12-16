@@ -6,7 +6,10 @@ const DISMISS_KEY = 'gb_pnp_outage_dismissed_v1';
 export function PnpOutageNotice() {
   const [dismissed, setDismissed] = useState<boolean>(() => {
     try {
-      return sessionStorage.getItem(DISMISS_KEY) === '1';
+      return (
+        localStorage.getItem(DISMISS_KEY) === '1' ||
+        sessionStorage.getItem(DISMISS_KEY) === '1'
+      );
     } catch {
       return false;
     }
@@ -25,6 +28,7 @@ export function PnpOutageNotice() {
   const handleDismiss = () => {
     setDismissed(true);
     try {
+      localStorage.setItem(DISMISS_KEY, '1');
       sessionStorage.setItem(DISMISS_KEY, '1');
     } catch {
       // Ignore storage errors in restricted browsing modes
@@ -32,18 +36,7 @@ export function PnpOutageNotice() {
   };
 
   if (dismissed && !open) {
-    return (
-      <div className="mb-3 flex justify-end">
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--gb-border)] bg-[var(--gb-warning-bg)] px-3 py-1 text-xs font-semibold text-[var(--gb-warning)] hover:opacity-90 transition-opacity cursor-pointer"
-        >
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>Pick n Pay outage update</span>
-        </button>
-      </div>
-    );
+    return null;
   }
 
   return (
@@ -52,14 +45,14 @@ export function PnpOutageNotice() {
         <section
           aria-label="Pick n Pay outage notice"
           data-testid="pnp-outage-banner"
-          className="mb-3 w-full max-w-full min-w-0 rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-warning-bg)] px-3 py-1.5 text-[var(--gb-text)] shadow-xs"
+          className="mb-2.5 md:mb-3 w-full max-w-full min-w-0 rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-warning-bg)] px-2.5 py-0.5 md:px-3 md:py-1.5 text-[var(--gb-text)] shadow-xs"
         >
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 md:gap-2 min-w-0">
             <AlertTriangle
               className="h-4 w-4 shrink-0 text-[var(--gb-warning)]"
               aria-hidden="true"
             />
-            <p className="min-w-0 flex-1 leading-snug text-xs sm:text-sm font-semibold text-[var(--gb-text)]">
+            <p className="min-w-0 flex-1 truncate text-xs sm:text-sm font-semibold text-[var(--gb-text)]">
               Pick n Pay asap! &amp; website are offline
             </p>
             <button
@@ -106,7 +99,7 @@ export function PnpOutageNotice() {
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close outage notice"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--gb-surface-alt)] text-[var(--gb-text-secondary)] hover:text-[var(--gb-text)] cursor-pointer"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--gb-surface-alt)] text-[var(--gb-text-secondary)] hover:text-[var(--gb-text)] cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

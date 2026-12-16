@@ -107,9 +107,9 @@ export function TodayHeroAndShelves({
               {[0, 1, 2, 3].map((cardKey) => (
                 <div
                   key={cardKey}
-                  className="flex w-[118px] shrink-0 flex-col rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-2"
+                  className="flex w-[44%] md:w-[118px] shrink-0 flex-col rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-2"
                 >
-                  <div className="aspect-square w-full rounded-xl bg-zinc-200 dark:bg-zinc-800" />
+                  <div className="aspect-square max-h-[140px] md:max-h-none w-full rounded-xl bg-zinc-200 dark:bg-zinc-800" />
                   <div className="mt-2 h-3 w-full rounded bg-zinc-200 dark:bg-zinc-800" />
                   <div className="mt-1 h-3 w-2/3 rounded bg-zinc-200 dark:bg-zinc-800" />
                   <div className="mt-2 h-3.5 w-14 rounded bg-zinc-200 dark:bg-zinc-800" />
@@ -188,7 +188,7 @@ export function TodayHeroAndShelves({
           className="space-y-2"
         >
           <div className="flex items-center justify-between gap-2 px-1">
-            <h2 className="text-base font-semibold text-[var(--gb-text)]">
+            <h2 className="gb-fluid-section md:text-base font-semibold text-[var(--gb-text)]">
               {t(language, shelf.titleKey)}
             </h2>
             <button
@@ -217,7 +217,7 @@ export function TodayHeroAndShelves({
                   key={`${shelf.id}-${item.id}`}
                   type="button"
                   onClick={() => openItem(item)}
-                  className="flex w-[118px] shrink-0 snap-start flex-col rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-2 text-left transition-transform duration-150 motion-reduce:transition-none active:scale-[0.98]"
+                  className="flex w-[44%] md:w-[118px] shrink-0 snap-start flex-col rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-2.5 md:p-2 text-left transition-transform duration-150 motion-reduce:transition-none active:scale-[0.98]"
                 >
                   <ItemTile
                     name={primary?.rawName || item.productName}
@@ -226,11 +226,12 @@ export function TodayHeroAndShelves({
                     imageWeb={primary?.explicitImages[0]}
                     size="card"
                     priority={shelfIdx === 0}
+                    className="max-h-[140px] md:max-h-none mx-auto"
                   />
                   <p className="mt-2 line-clamp-2 min-h-[2rem] text-xs font-medium leading-snug text-[var(--gb-text)]">
                     {item.productName}
                   </p>
-                  <p className="gb-price mt-1 text-sm font-medium text-[var(--gb-text)] tabular-nums">
+                  <p className="gb-price mt-1 gb-fluid-price md:text-sm font-medium text-[var(--gb-text)] tabular-nums">
                     {formatZar(item.lowestPrice)}
                   </p>
                   <p className="truncate text-xs text-[var(--gb-text-muted)]">

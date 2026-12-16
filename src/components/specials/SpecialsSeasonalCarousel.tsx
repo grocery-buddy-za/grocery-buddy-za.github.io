@@ -85,7 +85,7 @@ export function SpecialsSeasonalCarousel({
             id="right-now-heading"
             data-testid="seasonal-carousel-heading"
             aria-live="polite"
-            className="font-display min-w-0 text-lg sm:text-xl font-bold tracking-tight text-[var(--gb-text)] flex items-center gap-2 whitespace-nowrap"
+            className="font-display min-w-0 gb-fluid-section md:text-xl font-bold tracking-tight text-[var(--gb-text)] flex items-center gap-2 whitespace-nowrap"
           >
             <Clock className="h-4 w-4 shrink-0 text-[var(--gb-brand)]" aria-hidden="true" />
             <span className="truncate">
@@ -97,7 +97,7 @@ export function SpecialsSeasonalCarousel({
             {seasonalSlides.length > 0 && (
               <span
                 data-testid="seasonal-carousel-counter"
-                className="text-xs font-medium text-[var(--gb-text-muted)] tabular-nums mr-1"
+                className="text-xs font-medium text-[var(--gb-text-muted)] tabular-nums mr-0.5 md:mr-1"
               >
                 {clampedSeasonalIdx + 1}/{seasonalSlides.length}
               </span>
@@ -112,7 +112,7 @@ export function SpecialsSeasonalCarousel({
               disabled={seasonalSlides.length <= 1}
               aria-label="Previous seasonal deal"
               data-testid="seasonal-prev-btn"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--gb-surface-alt)] text-[var(--gb-text)] hover:opacity-80 disabled:opacity-40 transition-colors"
+              className="hidden md:flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--gb-surface-alt)] text-[var(--gb-text)] hover:opacity-80 disabled:opacity-40 transition-colors"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -126,7 +126,7 @@ export function SpecialsSeasonalCarousel({
               disabled={seasonalSlides.length <= 1}
               aria-label="Next seasonal deal"
               data-testid="seasonal-next-btn"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--gb-surface-alt)] text-[var(--gb-text)] hover:opacity-80 disabled:opacity-40 transition-colors"
+              className="hidden md:flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--gb-surface-alt)] text-[var(--gb-text)] hover:opacity-80 disabled:opacity-40 transition-colors"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -140,13 +140,15 @@ export function SpecialsSeasonalCarousel({
                   : 'Pause rotating seasonal deals'
               }
               data-testid="seasonal-pause-btn"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--gb-surface-alt)] text-[var(--gb-text-secondary)] hover:opacity-80 transition-colors"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full md:bg-[var(--gb-surface-alt)] text-[var(--gb-text-secondary)] hover:opacity-80 transition-colors"
             >
-              {seasonalManualPaused ? (
-                <Play className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Pause className="h-4 w-4" aria-hidden="true" />
-              )}
+              <span className="flex h-8 w-8 md:h-auto md:w-auto items-center justify-center rounded-full bg-[var(--gb-surface-alt)] md:bg-transparent">
+                {seasonalManualPaused ? (
+                  <Play className="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
+                ) : (
+                  <Pause className="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
+                )}
+              </span>
             </button>
           </div>
         </div>
@@ -192,7 +194,7 @@ export function SpecialsSeasonalCarousel({
         ref={seasonalTrackRef}
         data-testid="seasonal-carousel-track"
         onScroll={onTrackScroll}
-        className="relative flex overflow-x-auto snap-x snap-mandatory gap-0 sm:gap-3 scrollbar-none pb-1"
+        className="relative flex overflow-x-auto snap-x snap-mandatory gap-2.5 md:gap-3 scrollbar-none pb-1"
         onMouseEnter={() => onHoverPausedChange(true)}
         onMouseLeave={() => onHoverPausedChange(false)}
         onFocus={() => onHoverPausedChange(true)}
@@ -211,7 +213,7 @@ export function SpecialsSeasonalCarousel({
                   seasonalCardRefs.current[slideIdx] = el;
                 }}
                 data-testid={`seasonal-slide-${slideIdx}`}
-                className="snap-center sm:snap-start shrink-0 w-full sm:w-[260px]"
+                className="snap-start shrink-0 w-[44%] md:w-[260px]"
               >
                 <button
                   type="button"
@@ -265,17 +267,17 @@ export function SpecialsSeasonalCarousel({
               }}
               data-testid={`seasonal-slide-${slideIdx}`}
               data-seasonal-row={slide.rowId}
-              className={`snap-center sm:snap-start shrink-0 w-full sm:w-[232px] md:w-[248px] rounded-2xl bg-[var(--gb-surface)] p-3 text-left shadow-[var(--gb-shadow-card)] flex flex-col justify-between gap-2 transition-shadow ${
-                isActiveSlide ? 'sm:ring-1 sm:ring-[var(--gb-brand)]/45' : ''
+              className={`snap-start shrink-0 w-[44%] md:w-[248px] rounded-2xl bg-[var(--gb-surface)] p-2.5 md:p-3 text-left shadow-[var(--gb-shadow-card)] flex flex-col justify-between gap-1.5 md:gap-2 transition-shadow ${
+                isActiveSlide ? 'md:ring-1 md:ring-[var(--gb-brand)]/45' : ''
               }`}
             >
               <div>
-                <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="mb-1.5 md:mb-2 flex items-center justify-between gap-1.5">
                   <span className="text-xs font-bold tracking-tight text-[var(--gb-brand)] truncate">
                     {card.title}
                   </span>
                   {offers.length > 1 && (
-                    <span className="text-xs font-medium text-[var(--gb-text-muted)] shrink-0 tabular-nums">
+                    <span className="hidden md:inline text-xs font-medium text-[var(--gb-text-muted)] shrink-0 tabular-nums">
                       {offers.length} stores
                     </span>
                   )}
@@ -303,12 +305,12 @@ export function SpecialsSeasonalCarousel({
                       imageUrl={activeOffer.image_url}
                       size="card"
                       priority={slideIdx < 3}
-                      className="group-hover:scale-[1.02]"
+                      className="max-h-[140px] md:max-h-none mx-auto group-hover:scale-[1.02]"
                     />
                   ) : catalogueStatus === 'loading' ? (
                     <div
                       aria-hidden="true"
-                      className="h-32 sm:h-36 w-full rounded-xl bg-[var(--gb-surface-alt)]"
+                      className="h-[124px] max-h-[140px] md:h-36 md:max-h-none w-full rounded-xl bg-[var(--gb-surface-alt)]"
                     />
                   ) : null}
                 </button>
@@ -351,8 +353,8 @@ export function SpecialsSeasonalCarousel({
                 >
                   {activeOffer ? (
                     <>
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="gb-price text-lg font-extrabold text-[var(--gb-text)]">
+                      <div className="flex flex-wrap items-baseline gap-x-1.5">
+                        <span className="gb-price gb-fluid-price md:text-lg font-extrabold text-[var(--gb-text)]">
                           {formatZar(getSingleUnitPrice(activeOffer, ownedCards))}
                         </span>
                         {isCheapestOffer && (
@@ -372,7 +374,7 @@ export function SpecialsSeasonalCarousel({
                             Boolean(activeOffer.card) &&
                             !ownedCards.includes(activeOffer.card!);
                           return (
-                            <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[var(--gb-info-bg)] px-2 py-0.5 text-xs font-semibold italic text-[var(--gb-info-on-soft)] tabular-nums">
+                            <div className="mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md bg-[var(--gb-info-bg)] px-1.5 md:px-2 py-0.5 text-xs font-semibold italic text-[var(--gb-info-on-soft)] tabular-nums">
                               <span className="truncate">
                                 {needsCard ? 'Card: ' : ''}
                                 {activeOffer.multiBuy.qty} For{' '}
@@ -383,7 +385,7 @@ export function SpecialsSeasonalCarousel({
                             </div>
                           );
                         })()}
-                      <p className="mt-1.5 text-xs font-semibold text-[var(--gb-text)] line-clamp-2 min-h-[2rem] leading-snug">
+                      <p className="mt-1 text-xs font-semibold text-[var(--gb-text)] line-clamp-2 min-h-[2rem] leading-snug">
                         {activeOffer.name}
                       </p>
                     </>
@@ -402,7 +404,7 @@ export function SpecialsSeasonalCarousel({
                 </button>
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-1">
+              <div className="flex items-center justify-between gap-1.5 md:gap-2 pt-0.5">
                 <button
                   type="button"
                   onClick={() =>
@@ -410,15 +412,15 @@ export function SpecialsSeasonalCarousel({
                       ? onOpenProduct(activeOffer.id)
                       : onQuickItemShortcut(card.query)
                   }
-                  className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-[var(--gb-brand)] hover:underline"
+                  className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-[var(--gb-brand)] hover:underline whitespace-nowrap"
                 >
                   <span>{activeOffer ? 'View deal' : 'Cheapest price'}</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   onClick={() => onQuickItemShortcut(card.query)}
-                  className="inline-flex min-h-[44px] items-center gap-1 px-1 text-xs font-medium text-[var(--gb-text-muted)] hover:text-[var(--gb-text)] whitespace-nowrap"
+                  className="hidden md:inline-flex min-h-[44px] items-center gap-1 px-1 text-xs font-medium text-[var(--gb-text-muted)] hover:text-[var(--gb-text)] whitespace-nowrap"
                 >
                   <Search className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Compare</span>

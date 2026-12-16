@@ -159,7 +159,7 @@ export function MainAppViews({
     <main
       id="scroll-area"
       ref={scrollAreaRef}
-      className="flex-1 min-h-0 w-full max-w-full overflow-y-auto overflow-x-hidden px-3 py-3 sm:px-4 sm:py-5"
+      className="flex-1 min-h-0 w-full max-w-full overflow-y-auto overflow-x-hidden px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:px-4 sm:py-5"
     >
       {backendWaking && (
         <div

@@ -162,7 +162,7 @@ export function StoreFlyerCard({
       data-flyer-store={store.toLowerCase()}
       data-flyer-count={total}
       data-flyer-index={safeIndex}
-      className="group snap-start shrink-0 w-[47%] min-w-[160px] sm:w-[205px] lg:w-[220px] rounded-2xl bg-white dark:bg-zinc-900 overflow-hidden shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none transition-transform hover:-translate-y-0.5 flex flex-col justify-between"
+      className="group snap-start shrink-0 w-[85%] md:w-[205px] lg:w-[220px] rounded-2xl bg-white dark:bg-zinc-900 overflow-hidden shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none transition-transform hover:-translate-y-0.5 flex flex-col justify-between"
     >
       {activeSlide && resolvedSrc && (
         <div className="relative h-40 sm:h-44 w-full bg-white p-1.5">
@@ -202,7 +202,7 @@ export function StoreFlyerCard({
                   e.stopPropagation();
                   setSlideIndex((prev) => stepFlyerIndex(prev, -1, total));
                 }}
-                className="absolute left-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center rounded-full text-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-opacity"
+                className="hidden md:inline-flex absolute left-0 top-1/2 -translate-y-1/2 h-11 w-11 items-center justify-center rounded-full text-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 transition-opacity"
               >
                 <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/95 shadow-sm ring-1 ring-zinc-900/15 hover:bg-white">
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -216,7 +216,7 @@ export function StoreFlyerCard({
                   e.stopPropagation();
                   setSlideIndex((prev) => stepFlyerIndex(prev, 1, total));
                 }}
-                className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center rounded-full text-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-opacity"
+                className="hidden md:inline-flex absolute right-0 top-1/2 -translate-y-1/2 h-11 w-11 items-center justify-center rounded-full text-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 transition-opacity"
               >
                 <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/95 shadow-sm ring-1 ring-zinc-900/15 hover:bg-white">
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -257,7 +257,7 @@ export function StoreFlyerCard({
             </p>
             <p
               title={displayTitle}
-              className="text-xs font-medium text-zinc-700 dark:text-zinc-300 truncate"
+              className="text-xs font-medium leading-snug text-zinc-700 dark:text-zinc-300 line-clamp-2 md:truncate"
             >
               {displayTitle}
             </p>

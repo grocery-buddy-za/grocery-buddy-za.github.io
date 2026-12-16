@@ -35,7 +35,7 @@ export function SpecialsStoreFlyersRow({
       <div className="flex items-center justify-between px-0.5">
         <h2
           id="store-specials-heading"
-          className="font-display text-base sm:text-lg font-bold text-[var(--gb-text)] flex items-center gap-2 whitespace-nowrap shrink-0"
+          className="font-display gb-fluid-section md:text-lg font-bold text-[var(--gb-text)] flex items-center gap-2 whitespace-nowrap shrink-0"
         >
           <Store className="h-4 w-4 text-[var(--gb-brand)]" aria-hidden="true" />
           <span>Store flyers</span>

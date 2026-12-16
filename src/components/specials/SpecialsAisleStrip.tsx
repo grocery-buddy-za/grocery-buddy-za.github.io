@@ -28,7 +28,7 @@ export function SpecialsAisleStrip({
       <div className="flex items-center justify-between gap-2 px-0.5">
         <h2
           id="shop-aisle-heading"
-          className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--gb-text)]"
+          className="font-display gb-fluid-section md:text-xl font-bold tracking-tight text-[var(--gb-text)]"
         >
           Shop the aisle
         </h2>
@@ -43,7 +43,7 @@ export function SpecialsAisleStrip({
         )}
       </div>
 
-      <div className="grid grid-rows-2 grid-flow-col auto-cols-[84px] sm:auto-cols-[96px] gap-x-2.5 gap-y-3.5 overflow-x-auto scrollbar-none pb-1 lg:grid-flow-row lg:grid-rows-none lg:grid-cols-11 lg:gap-3 lg:overflow-visible">
+      <div className="grid grid-cols-4 gap-x-2 gap-y-3 pb-1 md:grid-rows-2 md:grid-flow-col md:auto-cols-[96px] md:gap-x-2.5 md:gap-y-3.5 md:overflow-x-auto md:scrollbar-none lg:grid-flow-row lg:grid-rows-none lg:grid-cols-11 lg:gap-3 lg:overflow-visible">
         {CATEGORIES.map((cat) => {
           const selected = selectedCategory === cat.key;
           const isAllTile = cat.key === 'all';
@@ -54,10 +54,10 @@ export function SpecialsAisleStrip({
               type="button"
               onClick={() => onSelectCategory(cat.key)}
               aria-pressed={selected}
-              className="group flex flex-col items-center gap-1.5 text-center focus-visible:outline-2 focus-visible:outline-[var(--gb-brand)] rounded-2xl"
+              className="group flex min-h-[44px] flex-col items-center gap-1.5 text-center focus-visible:outline-2 focus-visible:outline-[var(--gb-brand)] rounded-2xl"
             >
               <span
-                className={`flex h-[74px] w-[74px] sm:h-[82px] sm:w-[82px] lg:h-[72px] lg:w-[72px] xl:h-[80px] xl:w-[80px] items-center justify-center rounded-2xl transition-all duration-150 ${
+                className={`flex h-12 w-12 md:h-[82px] md:w-[82px] lg:h-[72px] lg:w-[72px] xl:h-[80px] xl:w-[80px] items-center justify-center rounded-2xl transition-all duration-150 ${
                   isAllTile
                     ? selected
                       ? 'bg-[var(--gb-brand)] text-[var(--gb-on-brand)] shadow-md'
@@ -68,13 +68,14 @@ export function SpecialsAisleStrip({
                 }`}
               >
                 {isAllTile ? (
-                  <span className="inline-flex items-center justify-center rounded-full bg-white/20 px-2.5 py-1 text-xs font-extrabold italic tracking-wide text-white uppercase">
-                    SHOP ALL
+                  <span className="inline-flex flex-col md:flex-row items-center justify-center rounded-full bg-white/20 px-1.5 py-1 md:px-2.5 md:py-1 text-xs font-extrabold italic tracking-tight md:tracking-wide text-white uppercase leading-[1.05] md:leading-none">
+                    <span>SHOP</span>
+                    <span className="md:ml-1">ALL</span>
                   </span>
                 ) : (
                   <svg
                     viewBox="0 0 64 64"
-                    className="h-12 w-12 sm:h-[52px] sm:w-[52px] lg:h-11 lg:w-11 xl:h-12 xl:w-12"
+                    className="h-9 w-9 md:h-[52px] md:w-[52px] lg:h-11 lg:w-11 xl:h-12 xl:w-12"
                     aria-hidden="true"
                   >
                     {tile.renderArt()}
@@ -82,7 +83,7 @@ export function SpecialsAisleStrip({
                 )}
               </span>
               <span
-                className={`line-clamp-2 w-full px-0.5 text-xs leading-tight transition-colors ${
+                className={`md:line-clamp-2 w-full px-0.5 text-xs leading-tight break-words transition-colors ${
                   selected
                     ? 'font-bold text-[var(--gb-brand)]'
                     : 'font-medium text-[var(--gb-text)]'

@@ -133,7 +133,7 @@ export function HomeScreen({
             <p className="text-xs font-semibold uppercase tracking-wide text-[var(--gb-text-muted)]">
               {t(language, 'tab_today')}
             </p>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--gb-text)] leading-tight">
+            <h1 className="font-display gb-fluid-title md:text-2xl font-bold tracking-tight text-[var(--gb-text)] leading-tight">
               {todayLabelDate}
             </h1>
           </div>
@@ -156,7 +156,7 @@ export function HomeScreen({
         <div className="space-y-1.5 text-center sm:text-left">
           <h2
             id="compare-welcome-title"
-            className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--gb-text)] leading-tight"
+            className="font-display gb-fluid-hero md:text-4xl font-extrabold tracking-tight text-[var(--gb-text)] leading-tight"
           >
             {t(language, 'home_headline')}
           </h2>
