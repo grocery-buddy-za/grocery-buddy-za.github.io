@@ -1,0 +1,182 @@
+import {ChevronRight} from 'lucide-react';
+import {useMemo} from 'react';
+import {
+  buildContentSpecialsFromCatalogue,
+  type ContentSpecialItem,
+  type ContentThemeFilter,
+} from '../../lib/contentPost';
+import {formatZar, getShopInfo} from '../../lib/format';
+import {t, tFormat} from '../../lib/i18n';
+import {buildTodayShelves, pickBestDealToday} from '../../lib/todayFeed';
+import type {
+  CatalogueMeta,
+  IndexedProduct,
+  LanguageCode,
+} from '../../types/grocery';
+import {ItemTile} from '../ItemTile';
+
+interface TodayHeroAndShelvesProps {
+  language: LanguageCode;
+  catalogue: IndexedProduct[];
+  catalogueMeta: CatalogueMeta | null;
+  onOpenProduct: (id: string) => void;
+  onCompareOnList: (query: string) => void;
+  onSeeAll: (filter: ContentThemeFilter) => void;
+}
+
+export function TodayHeroAndShelves({
+  language,
+  catalogue,
+  catalogueMeta,
+  onOpenProduct,
+  onCompareOnList,
+  onSeeAll,
+}: TodayHeroAndShelvesProps) {
+  const {productIdLookup, heroItem, shelves} = useMemo(() => {
+    const lookup = new Map<string, string>();
+    for (const prod of catalogue) {
+      const key = `${prod.store}::${prod.name.toLowerCase().trim()}`;
+      if (!lookup.has(key)) lookup.set(key, prod.id);
+    }
+
+    const contentItems = buildContentSpecialsFromCatalogue(
+      catalogue,
+      catalogueMeta
+    );
+    const best = pickBestDealToday(contentItems);
+    const builtShelves = buildTodayShelves(contentItems, new Date());
+
+    return {
+      productIdLookup: lookup,
+      heroItem: best,
+      shelves: builtShelves,
+    };
+  }, [catalogue, catalogueMeta]);
+
+  const openItem = (item: ContentSpecialItem) => {
+    const primary = item.imageCandidates[0];
+    const storeKey = primary?.store || item.stores[0]?.store;
+    const rawName = (primary?.rawName || item.productName).toLowerCase().trim();
+    const matchedId = storeKey
+      ? productIdLookup.get(`${storeKey}::${rawName}`)
+      : undefined;
+    if (matchedId) {
+      onOpenProduct(matchedId);
+      return;
+    }
+    onCompareOnList(item.productName);
+  };
+
+  if (!heroItem && shelves.length === 0) return null;
+
+  return (
+    <div className="space-y-6">
+      {/* Phase H2: Featured hero card */}
+      {heroItem && (() => {
+        const cheapest = heroItem.stores[0];
+        const primary = heroItem.imageCandidates[0];
+        const shopLabel = cheapest
+          ? getShopInfo(cheapest.store).label
+          : '';
+        return (
+          <button
+            type="button"
+            data-testid="today-hero-card"
+            onClick={() => openItem(heroItem)}
+            className="flex w-full items-center justify-between gap-4 rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-4 text-left shadow-[var(--gb-shadow-card)] transition-transform duration-150 motion-reduce:transition-none active:scale-[0.98]"
+          >
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--gb-brand)]">
+                {t(language, 'today_best_deal')}
+              </p>
+              <h2 className="line-clamp-2 text-base font-semibold leading-snug text-[var(--gb-text)]">
+                {heroItem.productName}
+              </h2>
+              <p className="gb-price text-[28px] leading-tight font-medium tracking-tight text-[var(--gb-text)] tabular-nums">
+                {formatZar(heroItem.lowestPrice)}
+              </p>
+              <p className="text-xs text-[var(--gb-text-muted)]">
+                {shopLabel}
+              </p>
+              {heroItem.priceDiff > 0 && (
+                <p className="text-xs font-medium text-[var(--gb-savings)] tabular-nums">
+                  {tFormat(language, 'card_save_amount', {
+                    amount: formatZar(heroItem.priceDiff),
+                  })}
+                </p>
+              )}
+            </div>
+            <ItemTile
+              name={primary?.rawName || heroItem.productName}
+              category={heroItem.category}
+              store={primary?.store || cheapest?.store}
+              imageWeb={primary?.explicitImages[0]}
+              size="xl"
+              priority={true}
+              className="rounded-xl"
+            />
+          </button>
+        );
+      })()}
+
+      {/* Phase H3: Horizontal shelves */}
+      {shelves.map((shelf, shelfIdx) => (
+        <section
+          key={shelf.id}
+          data-testid={`today-shelf-${shelf.id}`}
+          className="space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2 px-1">
+            <h2 className="text-base font-semibold text-[var(--gb-text)]">
+              {t(language, shelf.titleKey)}
+            </h2>
+            <button
+              type="button"
+              onClick={() => onSeeAll(shelf.filter)}
+              className="inline-flex min-h-[44px] items-center gap-0.5 px-1 text-xs font-semibold text-[var(--gb-brand)] transition-opacity motion-reduce:transition-none hover:opacity-80 whitespace-nowrap"
+            >
+              <span>{t(language, 'today_see_all')}</span>
+              <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-none px-1 pb-2">
+            {shelf.items.map((item) => {
+              const cheapest = item.stores[0];
+              const primary = item.imageCandidates[0];
+              const shopLabel = cheapest
+                ? getShopInfo(cheapest.store).label
+                : '';
+              return (
+                <button
+                  key={`${shelf.id}-${item.id}`}
+                  type="button"
+                  onClick={() => openItem(item)}
+                  className="flex w-[118px] shrink-0 snap-start flex-col rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-2 text-left transition-transform duration-150 motion-reduce:transition-none active:scale-[0.98]"
+                >
+                  <ItemTile
+                    name={primary?.rawName || item.productName}
+                    category={item.category}
+                    store={primary?.store || cheapest?.store}
+                    imageWeb={primary?.explicitImages[0]}
+                    size="card"
+                    priority={shelfIdx === 0}
+                  />
+                  <p className="mt-2 line-clamp-2 min-h-[2rem] text-xs font-medium leading-snug text-[var(--gb-text)]">
+                    {item.productName}
+                  </p>
+                  <p className="gb-price mt-1 text-sm font-medium text-[var(--gb-text)] tabular-nums">
+                    {formatZar(item.lowestPrice)}
+                  </p>
+                  <p className="truncate text-xs text-[var(--gb-text-muted)]">
+                    {shopLabel}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}

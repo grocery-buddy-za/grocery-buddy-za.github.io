@@ -25,6 +25,7 @@ import {getUserInitial} from './GoogleSignIn';
 import {HomeTapsBelowScan} from './TapsBelowScanPreview';
 import {CompareRowSkeleton} from './ViewSkeleton';
 import {HomeQuickCompareCard} from './home/HomeQuickCompareCard';
+import {TodayHeroAndShelves} from './home/TodayHeroAndShelves';
 
 const SUGGESTION_CHIPS = [
   '2l milk',
@@ -160,6 +161,15 @@ export function HomeScreen({
           </button>
         </div>
       </header>
+
+      <TodayHeroAndShelves
+        language={language}
+        catalogue={catalogue}
+        catalogueMeta={catalogueMeta}
+        onOpenProduct={onOpenProduct}
+        onCompareOnList={onCompareOnList}
+        onSeeAll={() => onNavigate('specials')}
+      />
 
       {/* Hero Search & Actions Card */}
       <section
