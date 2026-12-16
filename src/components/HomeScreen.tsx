@@ -166,6 +166,7 @@ export function HomeScreen({
         language={language}
         catalogue={catalogue}
         catalogueMeta={catalogueMeta}
+        catalogueStatus={catalogueStatus}
         onOpenProduct={onOpenProduct}
         onCompareOnList={onCompareOnList}
         onSeeAll={() => onNavigate('specials')}

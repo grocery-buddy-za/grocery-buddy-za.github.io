@@ -19,6 +19,7 @@ interface TodayHeroAndShelvesProps {
   language: LanguageCode;
   catalogue: IndexedProduct[];
   catalogueMeta: CatalogueMeta | null;
+  catalogueStatus?: 'loading' | 'ready' | 'error';
   onOpenProduct: (id: string) => void;
   onCompareOnList: (query: string) => void;
   onSeeAll: (filter: ContentThemeFilter) => void;
@@ -28,6 +29,7 @@ export function TodayHeroAndShelves({
   language,
   catalogue,
   catalogueMeta,
+  catalogueStatus = 'ready',
   onOpenProduct,
   onCompareOnList,
   onSeeAll,
@@ -66,6 +68,48 @@ export function TodayHeroAndShelves({
     }
     onCompareOnList(item.productName);
   };
+
+  if (catalogueStatus === 'loading' && catalogue.length <= 30) {
+    return (
+      <div
+        aria-hidden="true"
+        data-testid="today-skeleton"
+        className="space-y-6"
+      >
+        <div className="flex w-full items-center justify-between gap-4 rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-4">
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="h-3 w-24 rounded bg-zinc-200 dark:bg-zinc-800" />
+            <div className="h-4 w-3/4 rounded bg-zinc-200 dark:bg-zinc-800" />
+            <div className="h-7 w-24 rounded bg-zinc-200 dark:bg-zinc-800" />
+            <div className="h-3 w-20 rounded bg-zinc-200 dark:bg-zinc-800" />
+          </div>
+          <div className="h-20 w-20 shrink-0 rounded-xl bg-zinc-200 dark:bg-zinc-800" />
+        </div>
+
+        {[0, 1].map((shelfKey) => (
+          <div key={shelfKey} className="space-y-2 px-1">
+            <div className="flex items-center justify-between gap-2">
+              <div className="h-4 w-32 rounded bg-zinc-200 dark:bg-zinc-800" />
+              <div className="h-3 w-12 rounded bg-zinc-200 dark:bg-zinc-800" />
+            </div>
+            <div className="flex gap-3 overflow-hidden pb-2">
+              {[0, 1, 2, 3].map((cardKey) => (
+                <div
+                  key={cardKey}
+                  className="flex w-[118px] shrink-0 flex-col rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-2"
+                >
+                  <div className="aspect-square w-full rounded-xl bg-zinc-200 dark:bg-zinc-800" />
+                  <div className="mt-2 h-3 w-full rounded bg-zinc-200 dark:bg-zinc-800" />
+                  <div className="mt-1 h-3 w-2/3 rounded bg-zinc-200 dark:bg-zinc-800" />
+                  <div className="mt-2 h-3.5 w-14 rounded bg-zinc-200 dark:bg-zinc-800" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   if (!heroItem && shelves.length === 0) return null;
 
