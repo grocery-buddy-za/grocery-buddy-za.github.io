@@ -59,6 +59,12 @@ import {
   preloadProductImagesManifest,
   subscribeProductImagesManifest,
 } from '../lib/productImages';
+import {
+  getImage as getOnlineImage,
+  loadShopImageIndex,
+  subscribeOnlineImageIndexes,
+  toUrl as toOnlineImageUrl,
+} from '../lib/onlineImageIndex';
 import {ContentVideoPlayer} from './ContentVideoPlayer';
 import {CATEGORIES} from '../data/categories';
 import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types/grocery';
@@ -149,7 +155,7 @@ function loadCanvasSafeImageElement(
       img.onerror = null;
       resolve(result);
     };
-    const timer = window.setTimeout(() => finish(null), 9000);
+    const timer = window.setTimeout(() => finish(null), 5000);
     img.onload = () => {
       if (img.naturalWidth > 0 && img.naturalHeight > 0) {
         finish(img);
@@ -255,7 +261,6 @@ function ContentSpecialThumb({
       store={primary?.store}
       imageWeb={resolvedUrl || primary?.explicitImages[0]}
       size="sm"
-      forceLoad
       className="border border-zinc-200 bg-white shrink-0"
     />
   );
@@ -319,10 +324,19 @@ export function ContentStudioPage({
 
   useEffect(() => {
     void preloadProductImagesManifest();
-    return subscribeProductImagesManifest(() => {
+    const unsubLocal = subscribeProductImagesManifest(() => {
       loadedImageCacheRef.current.clear();
       setManifestTick((t) => t + 1);
     });
+    const unsubOnline = subscribeOnlineImageIndexes(() => {
+      // Cache key includes attempts[0].src, so new URLs automatically refetch without
+      // invalidating already-decoded canvas images.
+      setManifestTick((t) => t + 1);
+    });
+    return () => {
+      unsubLocal();
+      unsubOnline();
+    };
   }, []);
 
   const refreshAdminAuth = useCallback(
@@ -520,7 +534,34 @@ export function ContentStudioPage({
           }))
         : [{name: selectedItem.productName}];
 
-    const matchedUrls = findProductImageUrls(candidates);
+    // Ensure online store image indexes (R2 WebP manifests) are loaded for canvas/video
+    const onlineUrls: string[] = [];
+    const seenStores = new Set<string>();
+    for (const c of selectedItem.imageCandidates) {
+      if (c.store && !seenStores.has(c.store)) {
+        seenStores.add(c.store);
+        void loadShopImageIndex(c.store);
+      }
+      const hit = getOnlineImage({
+        store: c.store,
+        name: c.rawName,
+      });
+      if (hit) {
+        const resolved = toOnlineImageUrl(hit);
+        if (resolved) onlineUrls.push(resolved);
+      }
+    }
+    if (selectedItem.imageCandidates.length === 0) {
+      const hit = getOnlineImage({name: selectedItem.productName});
+      if (hit) {
+        const resolved = toOnlineImageUrl(hit);
+        if (resolved) onlineUrls.push(resolved);
+      }
+    }
+
+    const matchedUrls = Array.from(
+      new Set([...onlineUrls, ...findProductImageUrls(candidates)])
+    );
     const currentHost =
       typeof window !== 'undefined' ? window.location.hostname : undefined;
     const attempts = buildCanvasImageAttemptUrls(
@@ -806,7 +847,10 @@ export function ContentStudioPage({
     Boolean(captions) && Boolean(selectedItem) && captionsForId !== selectedItem?.id;
 
   return (
-    <div className="min-h-screen bg-[var(--gb-studio-bg)] text-[var(--gb-slip-ink)]">
+    <div
+      data-testid="content-studio-scroll"
+      className="h-dvh w-full overflow-y-auto overflow-x-hidden overscroll-contain bg-[var(--gb-studio-bg)] text-[var(--gb-slip-ink)] [-webkit-overflow-scrolling:touch]"
+    >
       {/* Studio Top Bar */}
       <header className="border-b-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">

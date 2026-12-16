@@ -7,14 +7,16 @@ import type {ContentSpecialItem, GeneratedCaptionsResponse, PlatformCaption} fro
  * Every platform gets at most MAX_TAGS tags (the app's existing cap), picked from four "slots":
  *   1. product / brand  - what the post is about (most specific, finds people searching for the item)
  *   2. niche            - the season if there is one, otherwise the aisle / theme
- *   3. local            - South African community tags
- *   4. broad            - well-known saving / grocery tags that people already follow
+ *   3. #GroceryBuddyZA  - the app's own tag, so every post builds one searchable home for the brand
+ *   4. broad            - well-known saving / grocery tags that people already follow (alcohol: #DrinkResponsibly)
+ * Local tags (#SouthAfrica, #Mzansi ...) go in the bank and fill any slot that would otherwise be empty.
  * A longer "bank" of extra tags is also returned for pasting in a first comment.
  *
  * Tag popularity changes over time - check the platform's own hashtag search now and then and edit the lists below.
  */
 
 export const MAX_TAGS = 4;
+export const APP_TAG = '#GroceryBuddyZA';
 
 export type HashtagPlatform = 'facebook' | 'instagram' | 'tiktok';
 
@@ -188,16 +190,11 @@ export function buildHashtagPlan(item: ContentSpecialItem, now: Date = new Date(
     const slots: string[] = [];
     slots.push(productPick[0] || niche[0] || '');
     slots.push(nichePick.find((t) => !slots.includes(t)) || '');
-    if (platform === 'tiktok') {
-      slots.push(item.isAlcohol ? '#DrinkResponsibly' : '#GroceryHaul');
-      slots.push('#Mzansi');
-    } else if (platform === 'instagram') {
-      slots.push('#SouthAfrica');
-      slots.push(item.isAlcohol ? '#DrinkResponsibly' : '#SupermarketSpecials');
-    } else {
-      slots.push('#SouthAfrica');
-      slots.push(item.isAlcohol ? '#DrinkResponsibly' : '#SaveMoney');
-    }
+    slots.push(APP_TAG);
+    if (item.isAlcohol) slots.push('#DrinkResponsibly');
+    else if (platform === 'tiktok') slots.push('#GroceryHaul');
+    else if (platform === 'instagram') slots.push('#SupermarketSpecials');
+    else slots.push('#SouthAfrica');
     // fill any empty slot from the remaining pools, then cap
     const pool = unique([...productPick, ...nichePick, ...retailers, ...local, ...broad]);
     const picked = unique(slots);
@@ -209,7 +206,7 @@ export function buildHashtagPlan(item: ContentSpecialItem, now: Date = new Date(
   };
 
   const bank = unique([
-    ...productPick, ...seasonal, ...niche, ...retailers, ...local, ...broad,
+    APP_TAG, ...productPick, ...seasonal, ...niche, ...retailers, ...local, ...broad,
   ]).slice(0, 15);
 
   return {
