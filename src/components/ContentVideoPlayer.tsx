@@ -7,10 +7,13 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Shuffle,
 } from 'lucide-react';
-import {memo, useCallback, useEffect, useRef, useState} from 'react';
+import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {ContentSpecialItem} from '../lib/contentPost';
 import {
+  BASKET_STORY_MIN_ITEMS,
+  type BasketStoryContext,
   buildPriceDropClipHtml,
   CONTENT_VIDEO_SPECS,
   type ContentVideoFormat,
@@ -24,7 +27,10 @@ interface ContentVideoPlayerProps {
   loadedCanvasImage: HTMLImageElement | null;
   canvasImageStatus: 'idle' | 'loading' | 'loaded' | 'none';
   onSwitchMultiStore: () => void;
-  onFormatMetaChange?: (width: number, height: number) => void;
+  onFormatMetaChange?: (width: number, height: number, durationSec: number) => void;
+  basketItems?: ContentSpecialItem[];
+  basketImages?: Map<string, HTMLImageElement | null>;
+  onShuffleBasket?: () => void;
 }
 
 export const ContentVideoPlayer = memo(function ContentVideoPlayer({
@@ -33,6 +39,9 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
   canvasImageStatus,
   onSwitchMultiStore,
   onFormatMetaChange,
+  basketItems,
+  basketImages,
+  onShuffleBasket,
 }: ContentVideoPlayerProps) {
   const [videoFormat, setVideoFormat] = useState<ContentVideoFormat>('price-race');
   const [videoTimeSec, setVideoTimeSec] = useState<number>(0);
@@ -47,10 +56,24 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
   const exportAbortRef = useRef<AbortController | null>(null);
 
   const spec = CONTENT_VIDEO_SPECS[videoFormat];
+  const basketItemsList = useMemo(() => basketItems ?? [], [basketItems]);
+  const basketReady = basketItemsList.length >= BASKET_STORY_MIN_ITEMS;
+  const isBasketFormat = videoFormat === 'basket-story';
+  const basketContext = useMemo<BasketStoryContext | undefined>(
+    () =>
+      isBasketFormat
+        ? {
+            items: basketItemsList,
+            images: basketImages,
+          }
+        : undefined,
+    [isBasketFormat, basketItemsList, basketImages]
+  );
+  const canRenderPreview = isBasketFormat ? basketReady : Boolean(selectedItem);
 
   useEffect(() => {
-    onFormatMetaChange?.(spec.width, spec.height);
-  }, [spec.width, spec.height, onFormatMetaChange]);
+    onFormatMetaChange?.(spec.width, spec.height, spec.durationSec);
+  }, [spec.width, spec.height, spec.durationSec, onFormatMetaChange]);
 
   // Reset MP4 video preview playback when item or format changes
   useEffect(() => {
@@ -60,17 +83,17 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion) {
-      setVideoTimeSec(4.95);
+      setVideoTimeSec(Math.max(0, spec.durationSec - 0.05));
       setVideoPlaying(false);
     } else {
       setVideoTimeSec(0);
       setVideoPlaying(true);
     }
-  }, [selectedItem?.id, videoFormat]);
+  }, [selectedItem?.id, videoFormat, spec.durationSec]);
 
   // Advance playback clock locally inside this isolated player component
   useEffect(() => {
-    if (!videoPlaying || !selectedItem) return;
+    if (!videoPlaying || !canRenderPreview) return;
     const duration = spec.durationSec;
     let rafId = 0;
     let lastTs = performance.now();
@@ -97,11 +120,12 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [videoPlaying, selectedItem, spec.durationSec]);
+  }, [videoPlaying, canRenderPreview, spec.durationSec]);
 
   // Render live MP4 preview canvas frame whenever timestamp, format, item, or image updates
   useEffect(() => {
-    if (!selectedItem) return;
+    const targetItem = selectedItem ?? basketItemsList[0];
+    if (!targetItem && !isBasketFormat) return;
     const canvas = videoCanvasRef.current;
     if (!canvas) return;
     if (canvas.width !== spec.width) canvas.width = spec.width;
@@ -110,7 +134,35 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
     if (!ctx) return;
 
     let active = true;
-    renderContentVideoFrame(ctx, videoFormat, selectedItem, videoTimeSec, loadedCanvasImage);
+    const dummyOrItem =
+      targetItem ??
+      ({
+        id: 'empty-basket',
+        productName: 'Basket',
+        sizeLabel: '',
+        category: 'other',
+        stores: [],
+        cheapestStores: [],
+        lowestPrice: 0,
+        highestPrice: 0,
+        priceDiff: 0,
+        hasSingleWinner: false,
+        isStaple: false,
+        isBraai: false,
+        isAlcohol: false,
+        isWeekendSpecial: false,
+        validUntilLabel: '',
+        imageCandidates: [],
+      } as ContentSpecialItem);
+
+    renderContentVideoFrame(
+      ctx,
+      videoFormat,
+      dummyOrItem,
+      videoTimeSec,
+      loadedCanvasImage,
+      basketContext
+    );
 
     if (typeof document !== 'undefined' && document.fonts?.ready) {
       void document.fonts.ready.then(() => {
@@ -120,9 +172,10 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
         renderContentVideoFrame(
           readyCtx,
           videoFormat,
-          selectedItem,
+          dummyOrItem,
           videoTimeSec,
-          loadedCanvasImage
+          loadedCanvasImage,
+          basketContext
         );
       });
     }
@@ -130,7 +183,17 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
     return () => {
       active = false;
     };
-  }, [videoFormat, spec.width, spec.height, selectedItem, videoTimeSec, loadedCanvasImage]);
+  }, [
+    videoFormat,
+    spec.width,
+    spec.height,
+    selectedItem,
+    basketItemsList,
+    isBasketFormat,
+    videoTimeSec,
+    loadedCanvasImage,
+    basketContext,
+  ]);
 
   const handleReplayVideo = useCallback(() => {
     setVideoTimeSec(0);
@@ -152,7 +215,8 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
   }, []);
 
   const handleDownloadMp4 = useCallback(async () => {
-    if (!selectedItem || exportingMp4) return;
+    const targetItem = selectedItem ?? basketItemsList[0];
+    if (!targetItem || !canRenderPreview || exportingMp4) return;
     const controller = new AbortController();
     exportAbortRef.current = controller;
     setExportingMp4(true);
@@ -162,15 +226,19 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
     try {
       const blob = await exportContentVideoMp4({
         format: videoFormat,
-        item: selectedItem,
+        item: targetItem,
         productImage: loadedCanvasImage,
+        basket: basketContext,
         signal: controller.signal,
         onProgress: (pct, stage) => {
           setExportProgress({pct, stage});
         },
       });
 
-      const filename = makeVideoDownloadFilename(selectedItem.productName, videoFormat);
+      const filename = makeVideoDownloadFilename(
+        isBasketFormat ? 'basket' : targetItem.productName,
+        videoFormat
+      );
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -194,7 +262,16 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
       setExportingMp4(false);
       setExportProgress(null);
     }
-  }, [selectedItem, exportingMp4, videoFormat, loadedCanvasImage]);
+  }, [
+    selectedItem,
+    basketItemsList,
+    canRenderPreview,
+    exportingMp4,
+    videoFormat,
+    loadedCanvasImage,
+    basketContext,
+    isBasketFormat,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -241,10 +318,12 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
             'keynote-reveal',
             'bento-grid',
             'spotlight-split',
+            'basket-story',
           ] as const
         ).map((vFmt) => {
           const itemSpec = CONTENT_VIDEO_SPECS[vFmt];
           const active = videoFormat === vFmt;
+          const basketDisabled = vFmt === 'basket-story' && !basketReady;
           const testId =
             vFmt === 'price-race'
               ? 'video-format-price-race'
@@ -259,9 +338,9 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
               type="button"
               data-testid={testId}
               aria-pressed={active}
-              disabled={exportingMp4}
+              disabled={exportingMp4 || basketDisabled}
               onClick={() => setVideoFormat(vFmt)}
-              className={`min-h-[48px] rounded-xl border-2 px-3 py-2 text-left transition-colors cursor-pointer disabled:opacity-60 ${
+              className={`min-h-[48px] rounded-xl border-2 px-3 py-2 text-left transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                 active
                   ? 'border-[var(--gb-slip-ink)] bg-[var(--gb-slip-ink)] text-[var(--gb-slip-yellow)]'
                   : 'border-zinc-300 bg-zinc-50 text-[var(--gb-slip-ink)] hover:border-[var(--gb-slip-ink)]'
@@ -282,7 +361,46 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
         })}
       </div>
 
-      {/* Live 5s Canvas Video Player */}
+      {isBasketFormat && (
+        <div
+          data-testid="basket-story-panel"
+          className="mt-2.5 rounded-xl border border-zinc-300 bg-[var(--gb-slip-paper)] p-3 space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-xs font-extrabold uppercase tracking-wider text-[var(--gb-slip-ink)]">
+              Basket ({basketItemsList.length} {basketItemsList.length === 1 ? 'product' : 'products'})
+            </span>
+            {onShuffleBasket && (
+              <button
+                type="button"
+                data-testid="basket-shuffle-btn"
+                disabled={exportingMp4 || basketItemsList.length === 0}
+                onClick={onShuffleBasket}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border-2 border-[var(--gb-slip-ink)] bg-white px-3 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow)] disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                <Shuffle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Shuffle</span>
+              </button>
+            )}
+          </div>
+          {!basketReady ? (
+            <p className="text-xs font-bold text-amber-900">
+              Needs at least 3 products in the current filter.
+            </p>
+          ) : (
+            <ol className="space-y-1 text-xs font-semibold text-[var(--gb-slip-ink)]">
+              {basketItemsList.map((bItem, idx) => (
+                <li key={bItem.id} className="truncate">
+                  <span className="font-mono text-zinc-500 mr-1.5">{idx + 1}.</span>
+                  {bItem.productName}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
+
+      {/* Live Canvas Video Player */}
       <div className="mt-3 rounded-2xl border border-zinc-800 bg-[var(--gb-video-bg)] p-3">
         <div className="flex justify-center">
           <canvas
@@ -293,9 +411,11 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
             data-item-id={selectedItem?.id || ''}
             data-has-image={canvasImageStatus}
             aria-label={
-              selectedItem
-                ? `${spec.title} 5-second MP4 preview for ${selectedItem.productName}`
-                : 'Animated MP4 preview'
+              isBasketFormat
+                ? `${spec.title} ${spec.durationSec}-second MP4 preview (${basketItemsList.length} products)`
+                : selectedItem
+                  ? `${spec.title} ${spec.durationSec}-second MP4 preview for ${selectedItem.productName}`
+                  : 'Animated MP4 preview'
             }
             className="block max-w-full w-auto max-h-[480px] h-auto rounded-xl shadow-lg"
           />
@@ -333,7 +453,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
           />
 
           <span className="shrink-0 font-mono text-xs font-bold text-zinc-300 tabular-nums">
-            {videoTimeSec.toFixed(1)}s / 5.0s
+            {videoTimeSec.toFixed(1)}s / {spec.durationSec.toFixed(1)}s
           </span>
 
           <button
@@ -377,9 +497,9 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
         <button
           type="button"
           data-testid="download-mp4-btn"
-          disabled={!selectedItem || exportingMp4}
+          disabled={!canRenderPreview || exportingMp4}
           onClick={() => void handleDownloadMp4()}
-          className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-4 text-sm font-extrabold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow-hover)] active:scale-[0.99] disabled:opacity-70 transition-all cursor-pointer"
+          className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-4 text-sm font-extrabold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow-hover)] active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed transition-all cursor-pointer"
         >
           {exportingMp4 ? (
             <>
@@ -446,7 +566,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
       )}
 
       <p className="mt-2 font-mono text-xs text-zinc-500">
-        True H.264 MP4 (.mp4) · 5.0s · {spec.fps}fps · {spec.width}×{spec.height}
+        True H.264 MP4 (.mp4) · {spec.durationSec.toFixed(1)}s · {spec.fps}fps · {spec.width}×{spec.height}
       </p>
     </>
   );

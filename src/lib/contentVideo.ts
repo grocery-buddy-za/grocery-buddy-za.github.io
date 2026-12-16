@@ -12,7 +12,8 @@ export type ContentVideoFormat =
   | 'price-drop'
   | 'keynote-reveal'
   | 'bento-grid'
-  | 'spotlight-split';
+  | 'spotlight-split'
+  | 'basket-story';
 
 export interface ContentVideoSpec {
   format: ContentVideoFormat;
@@ -77,6 +78,15 @@ export const CONTENT_VIDEO_SPECS: Record<ContentVideoFormat, ContentVideoSpec> =
     width: 1920,
     height: 1080,
     durationSec: 5.0,
+    fps: 30,
+  },
+  'basket-story': {
+    format: 'basket-story',
+    title: 'Basket Story',
+    subtitle: '1080×1920 · 20s · Shorts / Reels / TikTok',
+    width: 1080,
+    height: 1920,
+    durationSec: 20,
     fps: 30,
   },
 };
@@ -851,6 +861,9 @@ export function makeVideoDownloadFilename(
   }
   if (format === 'spotlight-split') {
     return `grocery-buddy-${slug}-spotlight-split-1920x1080.mp4`;
+  }
+  if (format === 'basket-story') {
+    return `grocery-buddy-${slug}-basket-story-1080x1920.mp4`;
   }
   return `grocery-buddy-${slug}-braai-till-check-1080x1080.mp4`;
 }
@@ -3321,13 +3334,500 @@ export function renderSpotlightSplitFrame(
   ctx.restore();
 }
 
+// ============================================================================
+// Template 7: Basket Story (1080×1920 · 20s · Shorts / Reels / TikTok)
+// ============================================================================
+
+export const BASKET_STORY_MIN_ITEMS = 3;
+export const BASKET_STORY_MAX_ITEMS = 5;
+export const BASKET_STORY_HOOK_SEC = 2.2;
+export const BASKET_STORY_TOTAL_SEC = 2.8;
+export const BASKET_STORY_CTA_SEC = 2.0;
+
+export interface BasketStoryEntry {
+  id: string;
+  name: string;
+  sizeLabel: string;
+  price: number;
+  formattedPrice: string;
+  shopLabel: string;
+}
+
+export interface BasketStoryData {
+  entries: BasketStoryEntry[];
+  total: number;
+  formattedTotal: string;
+  shopsLabel: string;
+  validUntilLabel: string;
+}
+
+export interface BasketStoryContext {
+  items: ContentSpecialItem[];
+  images?: Map<string, HTMLImageElement | null>;
+}
+
+export type BasketStoryScene = 'hook' | 'item' | 'total' | 'cta';
+
+export interface BasketStoryFrameState {
+  scene: BasketStoryScene;
+  itemIndex: number;
+  sceneProgress: number;
+  runningTotal: number;
+  displayTotal: number;
+}
+
+export function buildBasketStoryData(
+  items: ContentSpecialItem[]
+): BasketStoryData | null {
+  if (items.length < BASKET_STORY_MIN_ITEMS) {
+    return null;
+  }
+
+  const picked = items.slice(0, BASKET_STORY_MAX_ITEMS);
+  const entries: BasketStoryEntry[] = picked.map((item) => {
+    const cheapestShop =
+      item.cheapestStores[0] ??
+      [...item.stores].sort((a, b) => a.price - b.price)[0];
+    const price = round2(item.lowestPrice);
+    return {
+      id: item.id,
+      name: item.productName,
+      sizeLabel: item.sizeLabel || '',
+      price,
+      formattedPrice: formatVideoRand(price),
+      shopLabel: cheapestShop?.storeLabel || 'Special',
+    };
+  });
+
+  const total = round2(entries.reduce((sum, entry) => sum + entry.price, 0));
+  const uniqueShops: string[] = [];
+  for (const entry of entries) {
+    if (entry.shopLabel && !uniqueShops.includes(entry.shopLabel)) {
+      uniqueShops.push(entry.shopLabel);
+    }
+  }
+  const headShops = uniqueShops.slice(0, 3).join(' · ');
+  const extraShops = uniqueShops.length - 3;
+  const shopsLabel = extraShops > 0 ? `${headShops} +${extraShops}` : headShops;
+  const validUntilLabel =
+    picked.find((it) => it.validUntilLabel.trim())?.validUntilLabel.trim() || '';
+
+  return {
+    entries,
+    total,
+    formattedTotal: formatVideoRand(total),
+    shopsLabel,
+    validUntilLabel,
+  };
+}
+
+export function pickBasketStoryItems(
+  items: ContentSpecialItem[],
+  shuffle = 0
+): ContentSpecialItem[] {
+  const seenFirstWords = new Set<string>();
+  const deduped: ContentSpecialItem[] = [];
+
+  for (const item of items) {
+    if (item.isAlcohol || item.lowestPrice < 5) continue;
+    const firstWord =
+      item.productName
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)[0]
+        ?.replace(/[^a-z0-9]/g, '') || item.id.toLowerCase();
+    if (seenFirstWords.has(firstWord)) continue;
+    seenFirstWords.add(firstWord);
+    deduped.push(item);
+  }
+
+  const withPhotos = deduped.filter(
+    (item) => (item.imageCandidates[0]?.explicitImages?.length ?? 0) > 0
+  );
+  const pool =
+    withPhotos.length >= BASKET_STORY_MAX_ITEMS ? withPhotos : deduped;
+
+  if (pool.length === 0) return [];
+
+  const normalizedShuffle = Number.isFinite(shuffle)
+    ? Math.max(0, Math.floor(shuffle))
+    : 0;
+  const start = (normalizedShuffle * BASKET_STORY_MAX_ITEMS) % pool.length;
+  const count = Math.min(BASKET_STORY_MAX_ITEMS, pool.length);
+  const out: ContentSpecialItem[] = [];
+  for (let i = 0; i < count; i += 1) {
+    out.push(pool[(start + i) % pool.length]);
+  }
+  return out;
+}
+
+export function computeBasketStoryFrameState(
+  entries: BasketStoryEntry[],
+  tSec: number,
+  duration = 20
+): BasketStoryFrameState {
+  const n = entries.length;
+  const basketTotal = round2(entries.reduce((sum, e) => sum + e.price, 0));
+  const t = Math.max(0, Math.min(duration, tSec));
+
+  if (n === 0) {
+    return {
+      scene: 'hook',
+      itemIndex: -1,
+      sceneProgress: progressBetween(t, 0, Math.min(duration, BASKET_STORY_HOOK_SEC)),
+      runningTotal: 0,
+      displayTotal: 0,
+    };
+  }
+
+  const hookEnd = BASKET_STORY_HOOK_SEC;
+  const itemsWindow = Math.max(
+    0.1,
+    duration - BASKET_STORY_HOOK_SEC - BASKET_STORY_TOTAL_SEC - BASKET_STORY_CTA_SEC
+  );
+  const itemsEnd = hookEnd + itemsWindow;
+  const totalEnd = itemsEnd + BASKET_STORY_TOTAL_SEC;
+  const itemSlot = itemsWindow / n;
+
+  if (t < hookEnd) {
+    return {
+      scene: 'hook',
+      itemIndex: -1,
+      sceneProgress: progressBetween(t, 0, hookEnd),
+      runningTotal: 0,
+      displayTotal: basketTotal,
+    };
+  }
+
+  if (t < itemsEnd) {
+    const rawIdx = Math.floor((t - hookEnd) / itemSlot);
+    const itemIndex = Math.max(0, Math.min(n - 1, rawIdx));
+    const slotStart = hookEnd + itemIndex * itemSlot;
+    const runningTotal = round2(
+      entries.slice(0, itemIndex + 1).reduce((sum, e) => sum + e.price, 0)
+    );
+    return {
+      scene: 'item',
+      itemIndex,
+      sceneProgress: progressBetween(t, slotStart, slotStart + itemSlot),
+      runningTotal,
+      displayTotal: runningTotal,
+    };
+  }
+
+  if (t < totalEnd) {
+    const sceneProgress = progressBetween(t, itemsEnd, totalEnd);
+    const countU = easeOutCubic(clamp01(sceneProgress / 0.6));
+    return {
+      scene: 'total',
+      itemIndex: n - 1,
+      sceneProgress,
+      runningTotal: basketTotal,
+      displayTotal: round2(basketTotal * countU),
+    };
+  }
+
+  return {
+    scene: 'cta',
+    itemIndex: n - 1,
+    sceneProgress: progressBetween(t, totalEnd, duration),
+    runningTotal: basketTotal,
+    displayTotal: basketTotal,
+  };
+}
+
+export function renderBasketStoryFrame(
+  ctx: CanvasRenderingContext2D,
+  data: BasketStoryData | null,
+  tSec: number,
+  images?: Map<string, HTMLImageElement | null>
+): void {
+  const W = 1080;
+  const H = 1920;
+  const INK = '#141414';
+  const YELLOW = '#FFD800';
+  const PAPER = '#FAFAF7';
+  const RED = '#D61F56';
+  const duration = CONTENT_VIDEO_SPECS['basket-story'].durationSec;
+
+  if (!data || data.entries.length < BASKET_STORY_MIN_ITEMS) {
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = YELLOW;
+    ctx.font = `800 54px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Pick at least 3 products', W / 2, H / 2);
+    return;
+  }
+
+  const state = computeBasketStoryFrameState(data.entries, tSec, duration);
+  const n = data.entries.length;
+
+  if (state.scene === 'hook') {
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, 0, W, H);
+
+    const logoU = easeOutCubic(clamp01(state.sceneProgress / 0.25));
+    ctx.save();
+    ctx.globalAlpha = logoU;
+    drawGbLogoMark(ctx, (W - 124) / 2, 310, 124, YELLOW, INK, YELLOW);
+    ctx.restore();
+
+    const eyebrowU = easeOutCubic(clamp01((state.sceneProgress - 0.1) / 0.25));
+    ctx.save();
+    ctx.globalAlpha = eyebrowU;
+    ctx.fillStyle = YELLOW;
+    ctx.font = `800 34px ${MONO_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${n} PRODUCTS · ONE BASKET`, W / 2, 540);
+    ctx.restore();
+
+    const totalU = clamp01((state.sceneProgress - 0.16) / 0.42);
+    const totalScale = totalU <= 0 ? 0.4 : 0.4 + 0.6 * easeOutBack(totalU, 1.55);
+    ctx.save();
+    ctx.globalAlpha = easeOutCubic(clamp01(totalU * 1.4));
+    ctx.translate(W / 2, 790);
+    ctx.scale(totalScale, totalScale);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `900 172px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(data.formattedTotal, 0, 0);
+    ctx.restore();
+
+    const subU = easeOutCubic(clamp01((state.sceneProgress - 0.38) / 0.3));
+    ctx.save();
+    ctx.globalAlpha = subU;
+    ctx.fillStyle = '#E4E4E7';
+    ctx.font = `700 46px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    const subLines = wrapCanvasTextLines(
+      (txt) => ctx.measureText(txt).width,
+      'Lowest prices we found. Watch till the end.',
+      840,
+      2
+    );
+    subLines.forEach((line, idx) => {
+      ctx.fillText(line, W / 2, 990 + idx * 62);
+    });
+    ctx.restore();
+    return;
+  }
+
+  if (state.scene === 'item') {
+    const idx = Math.max(0, Math.min(n - 1, state.itemIndex));
+    const entry = data.entries[idx];
+
+    ctx.fillStyle = PAPER;
+    ctx.fillRect(0, 0, W, H);
+
+    // Top row: logo top-left, "i / N" top-right in mono
+    drawGbLogoMark(ctx, 80, 176, 68, INK, '#FFFFFF', YELLOW);
+    ctx.fillStyle = INK;
+    ctx.font = `800 32px ${MONO_FONT}`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${idx + 1} / ${n}`, W - 80, 210);
+
+    // 760px framed product image sliding in from the right
+    const slideU = easeOutCubic(clamp01(state.sceneProgress / 0.22));
+    const slideX = (1 - slideU) * 420;
+    const imgSize = 760;
+    const imgX = (W - imgSize) / 2 + slideX;
+    const imgY = 290;
+    const imgEl = images?.get(entry.id) ?? null;
+
+    drawFramedProductImageOrFallback(
+      ctx,
+      imgEl,
+      entry.name,
+      imgX,
+      imgY,
+      imgSize,
+      36,
+      'rgba(20, 20, 20, 0.14)',
+      1,
+      slideU
+    );
+
+    const metaAlpha = easeOutCubic(clamp01((state.sceneProgress - 0.08) / 0.2));
+    ctx.save();
+    ctx.globalAlpha = metaAlpha;
+
+    // Product name (max 2 lines) + size label
+    ctx.fillStyle = INK;
+    ctx.font = `800 50px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    const nameLines = wrapCanvasTextLines(
+      (txt) => ctx.measureText(txt).width,
+      entry.name,
+      900,
+      2
+    );
+    const nameStartY = 1094;
+    nameLines.forEach((line, lineIdx) => {
+      ctx.fillText(line, W / 2, nameStartY + lineIdx * 58);
+    });
+
+    const afterNameY = nameStartY + nameLines.length * 58 + 10;
+    if (entry.sizeLabel) {
+      ctx.fillStyle = '#52525B';
+      ctx.font = `700 30px ${MONO_FONT}`;
+      ctx.fillText(entry.sizeLabel, W / 2, afterNameY);
+    }
+
+    // Yellow rounded price box
+    const boxY = afterNameY + (entry.sizeLabel ? 54 : 14);
+    ctx.font = `900 76px ${MONO_FONT}`;
+    const priceTextW = ctx.measureText(entry.formattedPrice).width;
+    const boxW = Math.max(290, priceTextW + 96);
+    const boxH = 114;
+    const boxX = (W - boxW) / 2;
+
+    ctx.fillStyle = YELLOW;
+    drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 24);
+    ctx.fill();
+
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(entry.formattedPrice, W / 2, boxY + boxH / 2 + 2);
+
+    // "at <Shop>" under price box
+    const shopY = boxY + boxH + 22;
+    ctx.fillStyle = '#3F3F46';
+    ctx.font = `700 32px ${DISPLAY_FONT}`;
+    ctx.textBaseline = 'top';
+    ctx.fillText(`at ${entry.shopLabel}`, W / 2, shopY);
+
+    // Black pill "BASKET SO FAR" with running total
+    const pillText = `BASKET SO FAR  ${formatVideoRand(state.runningTotal)}`;
+    ctx.font = `800 28px ${MONO_FONT}`;
+    const pillW = Math.min(920, ctx.measureText(pillText).width + 64);
+    const pillH = 62;
+    const pillX = (W - pillW) / 2;
+    const pillY = 1528;
+
+    ctx.fillStyle = INK;
+    drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 31);
+    ctx.fill();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pillText, W / 2, pillY + pillH / 2 + 1);
+
+    ctx.restore();
+
+    // N progress dots, current one in RED
+    const dotR = 11;
+    const dotGap = 36;
+    const dotsTotalW = (n - 1) * dotGap;
+    const dotsStartX = W / 2 - dotsTotalW / 2;
+    const dotsY = 1642;
+    for (let d = 0; d < n; d += 1) {
+      ctx.fillStyle = d === idx ? RED : 'rgba(20, 20, 20, 0.22)';
+      ctx.beginPath();
+      ctx.arc(dotsStartX + d * dotGap, dotsY, d === idx ? dotR + 3 : dotR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return;
+  }
+
+  if (state.scene === 'total') {
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = YELLOW;
+    ctx.font = `800 36px ${MONO_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('BASKET TOTAL', W / 2, 560);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `900 184px ${DISPLAY_FONT}`;
+    ctx.fillText(formatVideoRand(state.displayTotal), W / 2, 750);
+
+    ctx.fillStyle = '#D4D4D8';
+    ctx.font = `700 42px ${DISPLAY_FONT}`;
+    ctx.fillText(`${n} products`, W / 2, 920);
+
+    // Yellow "Lowest found at <shops>" — shrink font until it fits 940px
+    const shopsText = `Lowest found at ${data.shopsLabel}`;
+    let shopsFontSize = 44;
+    ctx.font = `800 ${shopsFontSize}px ${DISPLAY_FONT}`;
+    while (shopsFontSize > 20 && ctx.measureText(shopsText).width > 940) {
+      shopsFontSize -= 2;
+      ctx.font = `800 ${shopsFontSize}px ${DISPLAY_FONT}`;
+    }
+    ctx.fillStyle = YELLOW;
+    ctx.fillText(shopsText, W / 2, 1085);
+
+    const validPrefix = data.validUntilLabel
+      ? `${data.validUntilLabel.replace(/\.+$/, '')}. `
+      : '';
+    ctx.fillStyle = '#A1A1AA';
+    ctx.font = `600 28px ${MONO_FONT}`;
+    ctx.fillText(`${validPrefix}Prices change, check the app.`, W / 2, 1520);
+    return;
+  }
+
+  // CTA scene (PAPER bg)
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(0, 0, W, H);
+
+  const logoPopU = clamp01(state.sceneProgress / 0.35);
+  const logoScale = logoPopU <= 0 ? 0.5 : 0.5 + 0.5 * easeOutBack(logoPopU, 1.5);
+  ctx.save();
+  ctx.translate(W / 2, 520);
+  ctx.scale(logoScale, logoScale);
+  drawGbLogoMark(ctx, -90, -90, 180, INK, '#FFFFFF', YELLOW);
+  ctx.restore();
+
+  ctx.fillStyle = INK;
+  ctx.font = `900 78px ${DISPLAY_FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Compare your whole list', W / 2, 770);
+
+  ctx.fillStyle = RED;
+  ctx.font = `900 84px ${DISPLAY_FONT}`;
+  ctx.fillText('free in the app', W / 2, 878);
+
+  const pillW = 860;
+  const pillH = 112;
+  const pillX = (W - pillW) / 2;
+  const pillY = 1040;
+  ctx.fillStyle = YELLOW;
+  drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 56);
+  ctx.fill();
+
+  ctx.fillStyle = INK;
+  ctx.font = `800 38px ${MONO_FONT}`;
+  ctx.fillText(CONTENT_WEBSITE_URL, W / 2, pillY + pillH / 2 + 2);
+
+  ctx.fillStyle = INK;
+  ctx.font = `800 34px ${DISPLAY_FONT}`;
+  ctx.fillText('Grocery Buddy ZA', W / 2, 1280);
+}
+
 export function renderContentVideoFrame(
   ctx: CanvasRenderingContext2D,
   format: ContentVideoFormat,
   item: ContentSpecialItem,
   tSec: number,
-  productImage?: HTMLImageElement | null
+  productImage?: HTMLImageElement | null,
+  basket?: BasketStoryContext
 ): void {
+  if (format === 'basket-story') {
+    const data = buildBasketStoryData(basket?.items ?? []);
+    renderBasketStoryFrame(ctx, data, tSec, basket?.images);
+    return;
+  }
   if (format === 'price-race') {
     renderPriceRaceFrame(ctx, item, tSec, productImage);
   } else if (format === 'price-drop') {

@@ -66,6 +66,7 @@ import {
   subscribeOnlineImageIndexes,
   toUrl as toOnlineImageUrl,
 } from '../lib/onlineImageIndex';
+import {pickBasketStoryItems} from '../lib/contentVideo';
 import {ContentVideoPlayer} from './ContentVideoPlayer';
 import {CATEGORIES} from '../data/categories';
 import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types/grocery';
@@ -284,9 +285,15 @@ export function ContentStudioPage({
   const [visibleLimit, setVisibleLimit] = useState(120);
   const [format, setFormat] = useState<ContentCanvasFormat>('square');
   const [visualMode, setVisualMode] = useState<'slip' | 'video'>('video');
-  const [videoHeaderDims, setVideoHeaderDims] = useState<{width: number; height: number}>({
+  const [basketShuffle, setBasketShuffle] = useState(0);
+  const [videoHeaderDims, setVideoHeaderDims] = useState<{
+    width: number;
+    height: number;
+    durationSec: number;
+  }>({
     width: 1080,
     height: 1920,
+    durationSec: 5,
   });
 
   const [captions, setCaptions] = useState<GeneratedCaptionsResponse | null>(null);
@@ -316,6 +323,9 @@ export function ContentStudioPage({
   const [canvasImageStatus, setCanvasImageStatus] = useState<
     'idle' | 'loading' | 'loaded' | 'none'
   >('idle');
+  const [basketImages, setBasketImages] = useState<
+    Map<string, HTMLImageElement | null>
+  >(() => new Map());
 
   const isEmbeddedIframe =
     typeof window !== 'undefined' && window.self !== window.top;
@@ -520,81 +530,75 @@ export function ContentStudioPage({
     );
   }, [allSpecials, filteredItems, selectedId, cheapestOfWeek]);
 
-  // Resolve and preload CORS-safe product image whenever selectedItem or manifest changes
-  useEffect(() => {
-    if (!selectedItem) {
-      setLoadedCanvasImage(null);
-      setCanvasImageStatus('idle');
-      return;
-    }
+  const basketItems = useMemo(
+    () => pickBasketStoryItems(filteredItems, basketShuffle),
+    [filteredItems, basketShuffle]
+  );
 
-    const candidates =
-      selectedItem.imageCandidates.length > 0
-        ? selectedItem.imageCandidates.map((c) => ({
-            store: c.store,
-            name: c.rawName,
-            explicitImages: c.explicitImages,
-          }))
-        : [{name: selectedItem.productName}];
+  const loadItemCanvasImage = useCallback(
+    async (
+      item: ContentSpecialItem,
+      isCancelled?: () => boolean
+    ): Promise<{image: HTMLImageElement | null; hasAttempts: boolean}> => {
+      const candidates =
+        item.imageCandidates.length > 0
+          ? item.imageCandidates.map((c) => ({
+              store: c.store,
+              name: c.rawName,
+              explicitImages: c.explicitImages,
+            }))
+          : [{name: item.productName}];
 
-    // Ensure online store image indexes (R2 WebP manifests) are loaded for canvas/video
-    const onlineUrls: string[] = [];
-    const seenStores = new Set<string>();
-    for (const c of selectedItem.imageCandidates) {
-      if (c.store && !seenStores.has(c.store)) {
-        seenStores.add(c.store);
-        void loadShopImageIndex(c.store);
+      const onlineUrls: string[] = [];
+      const seenStores = new Set<string>();
+      for (const c of item.imageCandidates) {
+        if (c.store && !seenStores.has(c.store)) {
+          seenStores.add(c.store);
+          void loadShopImageIndex(c.store);
+        }
+        const hit = getOnlineImage({
+          store: c.store,
+          name: c.rawName,
+        });
+        if (hit) {
+          const resolved = toOnlineImageUrl(hit);
+          if (resolved) onlineUrls.push(resolved);
+        }
       }
-      const hit = getOnlineImage({
-        store: c.store,
-        name: c.rawName,
-      });
-      if (hit) {
-        const resolved = toOnlineImageUrl(hit);
-        if (resolved) onlineUrls.push(resolved);
+      if (item.imageCandidates.length === 0) {
+        const hit = getOnlineImage({name: item.productName});
+        if (hit) {
+          const resolved = toOnlineImageUrl(hit);
+          if (resolved) onlineUrls.push(resolved);
+        }
       }
-    }
-    if (selectedItem.imageCandidates.length === 0) {
-      const hit = getOnlineImage({name: selectedItem.productName});
-      if (hit) {
-        const resolved = toOnlineImageUrl(hit);
-        if (resolved) onlineUrls.push(resolved);
+
+      const matchedUrls = Array.from(
+        new Set([...onlineUrls, ...findProductImageUrls(candidates)])
+      );
+      const currentHost =
+        typeof window !== 'undefined' ? window.location.hostname : undefined;
+      const attempts = buildCanvasImageAttemptUrls(
+        matchedUrls,
+        getCanvasProxyImageUrl,
+        currentHost
+      );
+
+      if (attempts.length === 0) {
+        return {image: null, hasAttempts: false};
       }
-    }
 
-    const matchedUrls = Array.from(
-      new Set([...onlineUrls, ...findProductImageUrls(candidates)])
-    );
-    const currentHost =
-      typeof window !== 'undefined' ? window.location.hostname : undefined;
-    const attempts = buildCanvasImageAttemptUrls(
-      matchedUrls,
-      getCanvasProxyImageUrl,
-      currentHost
-    );
+      const cacheKey = `${item.id}::${attempts[0].src}`;
+      if (loadedImageCacheRef.current.has(cacheKey)) {
+        return {
+          image: loadedImageCacheRef.current.get(cacheKey) || null,
+          hasAttempts: true,
+        };
+      }
 
-    if (attempts.length === 0) {
-      setLoadedCanvasImage(null);
-      setCanvasImageStatus('none');
-      return;
-    }
-
-    const cacheKey = `${selectedItem.id}::${attempts[0].src}`;
-    if (loadedImageCacheRef.current.has(cacheKey)) {
-      const cached = loadedImageCacheRef.current.get(cacheKey) || null;
-      setLoadedCanvasImage(cached);
-      setCanvasImageStatus(cached ? 'loaded' : 'none');
-      return;
-    }
-
-    let active = true;
-    setLoadedCanvasImage(null);
-    setCanvasImageStatus('loading');
-
-    (async () => {
       let winner: HTMLImageElement | null = null;
       for (const attempt of attempts.slice(0, 6)) {
-        if (!active) return;
+        if (isCancelled?.()) return {image: null, hasAttempts: true};
         const loaded = await loadCanvasSafeImageElement(
           attempt.src,
           attempt.crossOrigin
@@ -604,16 +608,69 @@ export function ContentStudioPage({
           break;
         }
       }
+      if (!isCancelled?.()) {
+        loadedImageCacheRef.current.set(cacheKey, winner);
+      }
+      return {image: winner, hasAttempts: true};
+    },
+    []
+  );
+
+  // Resolve and preload CORS-safe product image whenever selectedItem or manifest changes
+  useEffect(() => {
+    if (!selectedItem) {
+      setLoadedCanvasImage(null);
+      setCanvasImageStatus('idle');
+      return;
+    }
+
+    let active = true;
+    setLoadedCanvasImage(null);
+    setCanvasImageStatus('loading');
+
+    void (async () => {
+      const {image, hasAttempts} = await loadItemCanvasImage(
+        selectedItem,
+        () => !active
+      );
       if (!active) return;
-      loadedImageCacheRef.current.set(cacheKey, winner);
-      setLoadedCanvasImage(winner);
-      setCanvasImageStatus(winner ? 'loaded' : 'none');
+      if (!hasAttempts) {
+        setLoadedCanvasImage(null);
+        setCanvasImageStatus('none');
+        return;
+      }
+      setLoadedCanvasImage(image);
+      setCanvasImageStatus(image ? 'loaded' : 'none');
     })();
 
     return () => {
       active = false;
     };
-  }, [selectedItem, manifestTick]);
+  }, [selectedItem, manifestTick, loadItemCanvasImage]);
+
+  // Preload CORS-safe product images for Basket Story items using the shared cache
+  useEffect(() => {
+    if (basketItems.length === 0) {
+      setBasketImages(new Map());
+      return;
+    }
+
+    let active = true;
+    void (async () => {
+      const resolvedEntries = await Promise.all(
+        basketItems.map(async (bItem) => {
+          const {image} = await loadItemCanvasImage(bItem, () => !active);
+          return [bItem.id, image] as const;
+        })
+      );
+      if (!active) return;
+      setBasketImages(new Map(resolvedEntries));
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [basketItems, manifestTick, loadItemCanvasImage]);
 
   // Draw static till-slip PNG canvas when slip mode is active
   useEffect(() => {
@@ -686,8 +743,15 @@ export function ContentStudioPage({
     }
   }, [selectedItem, format, loadedCanvasImage]);
 
-  const handleVideoFormatDims = useCallback((width: number, height: number) => {
-    setVideoHeaderDims({width, height});
+  const handleVideoFormatDims = useCallback(
+    (width: number, height: number, durationSec = 5) => {
+      setVideoHeaderDims({width, height, durationSec});
+    },
+    []
+  );
+
+  const handleShuffleBasket = useCallback(() => {
+    setBasketShuffle((prev) => prev + 1);
   }, []);
 
   const handleSwitchToMultiStore = useCallback(() => {
@@ -1317,7 +1381,7 @@ export function ContentStudioPage({
                 </h2>
                 <span className="font-mono text-xs font-bold text-zinc-600 tabular-nums">
                   {visualMode === 'video'
-                    ? `${videoHeaderDims.width}×${videoHeaderDims.height} · 5s MP4`
+                    ? `${videoHeaderDims.width}×${videoHeaderDims.height} · ${videoHeaderDims.durationSec}s MP4`
                     : `${dims.width}×${dims.height}px`}
                 </span>
               </div>
@@ -1426,6 +1490,9 @@ export function ContentStudioPage({
                   canvasImageStatus={canvasImageStatus}
                   onSwitchMultiStore={handleSwitchToMultiStore}
                   onFormatMetaChange={handleVideoFormatDims}
+                  basketItems={basketItems}
+                  basketImages={basketImages}
+                  onShuffleBasket={handleShuffleBasket}
                 />
               )}
             </section>

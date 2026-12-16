@@ -1,6 +1,7 @@
 import {ArrayBufferTarget, Muxer} from 'mp4-muxer';
 import type {ContentSpecialItem} from './contentPost';
 import {
+  type BasketStoryContext,
   CONTENT_VIDEO_SPECS,
   renderContentVideoFrame,
   type ContentVideoFormat,
@@ -11,6 +12,7 @@ export interface ExportMp4Options {
   format: ContentVideoFormat;
   item: ContentSpecialItem;
   productImage?: HTMLImageElement | null;
+  basket?: BasketStoryContext;
   onProgress?: (pct: number, stage: string) => void;
   signal?: AbortSignal;
 }
@@ -106,7 +108,14 @@ async function encodeWithWebCodecs(
       if (encodeError) throw encodeError;
 
       const tSec = Math.min(spec.durationSec, i / spec.fps);
-      renderContentVideoFrame(ctx, options.format, options.item, tSec, options.productImage);
+      renderContentVideoFrame(
+        ctx,
+        options.format,
+        options.item,
+        tSec,
+        options.productImage,
+        options.basket
+      );
 
       const frame = new VideoFrame(canvas, {
         timestamp: i * frameDurationUs,
@@ -186,7 +195,14 @@ async function encodeViaServerFfmpeg(
   for (let i = 0; i < totalFrames; i += 1) {
     checkAborted(options.signal);
     const tSec = Math.min(spec.durationSec, i / spec.fps);
-    renderContentVideoFrame(ctx, options.format, options.item, tSec, options.productImage);
+    renderContentVideoFrame(
+      ctx,
+      options.format,
+      options.item,
+      tSec,
+      options.productImage,
+      options.basket
+    );
 
     // Slightly lower JPEG quality on taller 1080×1920 frames to keep upload lean & fast
     const quality = spec.height >= 1920 ? 0.84 : 0.88;
