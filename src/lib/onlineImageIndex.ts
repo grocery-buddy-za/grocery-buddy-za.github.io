@@ -106,12 +106,25 @@ export function subscribeOnlineImageIndexes(listener: () => void): () => void {
   };
 }
 
-function buildShopMap(rec?: Record<string, string>): Map<string, string> {
+const R2_UNKNOWN_PREFIX = `${IMAGE_BASE_HOST}/unknown/`;
+
+function normalizeIndexedImageUrl(url: string, shopKey?: string): string {
+  const trimmed = url.trim();
+  if (shopKey && trimmed.startsWith(R2_UNKNOWN_PREFIX)) {
+    return `${IMAGE_BASE_HOST}/${shopKey}/${trimmed.slice(R2_UNKNOWN_PREFIX.length)}`;
+  }
+  return trimmed;
+}
+
+function buildShopMap(
+  rec?: Record<string, string>,
+  shopKey?: string
+): Map<string, string> {
   const map = new Map<string, string>();
   if (!rec || typeof rec !== 'object') return map;
   for (const [k, v] of Object.entries(rec)) {
     if (typeof v === 'string' && v.trim()) {
-      map.set(k, v.trim());
+      map.set(k, normalizeIndexedImageUrl(v, shopKey));
     }
   }
   return map;
@@ -151,7 +164,7 @@ export function observeShownShopProduct(product: OnlineImageProduct): void {
   maybeLogShopMatchSummary(shopKey);
 }
 
-const INDEX_CACHE_NAME = 'gb-online-image-index-v4';
+const INDEX_CACHE_NAME = 'gb-online-image-index-v5';
 const INDEX_CACHE_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 
 async function fetchShopImageIndexWithCache(
@@ -222,11 +235,13 @@ export function loadShopImageIndex(
         return null;
       }
       const cacheEntry: ShopImageIndexCache = {
-        store: String(raw?.store || shopKey),
+        store: String(
+          raw?.store && raw.store !== 'unknown' ? raw.store : shopKey
+        ),
         count: Number(raw?.count) || 0,
-        byId: buildShopMap(raw?.byId),
-        byBarcode: buildShopMap(raw?.byBarcode),
-        byName: buildShopMap(raw?.byName),
+        byId: buildShopMap(raw?.byId, shopKey),
+        byBarcode: buildShopMap(raw?.byBarcode, shopKey),
+        byName: buildShopMap(raw?.byName, shopKey),
       };
       shopIndexCache.set(shopKey, cacheEntry);
       maybeLogShopMatchSummary(shopKey);

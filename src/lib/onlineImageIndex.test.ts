@@ -203,4 +203,34 @@ describe('onlineImageIndex', () => {
     assert.equal(notifications, 1);
     unsub();
   });
+
+  it('rewrites R2 /unknown/ paths to /{shopKey}/ so mislabelled Dis-Chem images load', async () => {
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          store: 'unknown',
+          count: 1,
+          byId: {'1': 'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev/unknown/1ca9b814b8d6387d.webp'},
+          byBarcode: {},
+          byName: {
+            '32gi chews 50g':
+              'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev/unknown/1ca9b814b8d6387d.webp',
+          },
+        }),
+        {status: 200, headers: {'content-type': 'application/json'}}
+      )) as typeof fetch;
+    try {
+      await loadShopImageIndex('dischem');
+      assert.equal(
+        resolveOnlineProductImageSrc({
+          store: 'dischem',
+          name: '32Gi Chews 50g',
+        }),
+        'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev/dischem/1ca9b814b8d6387d.webp'
+      );
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
+  });
 });
