@@ -140,9 +140,27 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
               ? tFormat(language, 'card_cheapest_at', {store: shopLabel})
               : shopLabel}
           </p>
+          {typeof item.wasPrice === 'number' &&
+            Number.isFinite(item.wasPrice) &&
+            item.wasPrice > cheapestPrice && (
+              <p className="mt-1 text-xs text-[var(--gb-text-muted)] line-through tabular-nums">
+                {tFormat(language, 'card_was_price', {
+                  price: formatZar(item.wasPrice),
+                })}
+              </p>
+            )}
           <p className="gb-price mt-1 text-[28px] leading-tight font-medium tracking-tight text-[var(--gb-text)] tabular-nums">
             {formatZar(cheapestPrice)}
           </p>
+          {typeof item.wasPrice === 'number' &&
+            Number.isFinite(item.wasPrice) &&
+            item.wasPrice > cheapestPrice && (
+              <p className="mt-1 text-xs font-medium text-[var(--gb-savings)] tabular-nums">
+                {tFormat(language, 'card_save_amount', {
+                  amount: formatZar(item.wasPrice - cheapestPrice),
+                })}
+              </p>
+            )}
 
           {/* 2. Saving vs dearest shop only when 2+ shops and gap > 0 */}
           {hasMultipleShops && savingVsDearest > 0 && (

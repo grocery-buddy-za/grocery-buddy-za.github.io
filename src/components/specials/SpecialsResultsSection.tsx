@@ -11,6 +11,7 @@ import type {
   ShopKey,
 } from '../../types/grocery';
 import {InfoTooltip} from '../InfoTooltip';
+import {TrustLine} from '../TrustLine';
 import {SpecialsProductCard} from './SpecialsProductCard';
 import {SpecialsGridSkeleton} from '../ViewSkeleton';
 
@@ -83,6 +84,12 @@ export function SpecialsResultsSection({
 }: SpecialsResultsSectionProps) {
   return (
     <>
+      <TrustLine
+        language={language}
+        catalogueMeta={catalogueMeta}
+        selectedShop={selectedShop}
+        className="px-1"
+      />
       <div
         id="specials-product-grid"
         ref={resultsRef}

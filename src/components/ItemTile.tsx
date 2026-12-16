@@ -27,6 +27,7 @@ export interface ItemTileCompareSummary {
   language?: LanguageCode;
   cheapestStore: ShopKey;
   cheapestPrice: number;
+  wasPrice?: number;
   sizeLabel?: string;
   otherStores?: Array<{store: ShopKey; price: number}>;
   inListQty?: number;
@@ -441,9 +442,29 @@ export function ItemTile({
               ? tFormat(lang, 'card_cheapest_at', {store: shopLabel})
               : shopLabel}
           </p>
+          {typeof compareSummary.wasPrice === 'number' &&
+            Number.isFinite(compareSummary.wasPrice) &&
+            compareSummary.wasPrice > compareSummary.cheapestPrice && (
+              <p className="mt-1 text-xs text-[var(--gb-text-muted)] line-through tabular-nums">
+                {tFormat(lang, 'card_was_price', {
+                  price: formatZar(compareSummary.wasPrice),
+                })}
+              </p>
+            )}
           <p className="gb-price mt-0.5 text-[28px] leading-tight font-medium tracking-tight text-[var(--gb-text)] tabular-nums">
             {formatZar(compareSummary.cheapestPrice)}
           </p>
+          {typeof compareSummary.wasPrice === 'number' &&
+            Number.isFinite(compareSummary.wasPrice) &&
+            compareSummary.wasPrice > compareSummary.cheapestPrice && (
+              <p className="mt-1 text-xs font-medium text-[var(--gb-savings)] tabular-nums">
+                {tFormat(lang, 'card_save_amount', {
+                  amount: formatZar(
+                    compareSummary.wasPrice - compareSummary.cheapestPrice
+                  ),
+                })}
+              </p>
+            )}
           {hasMultipleShops && savingVsDearest > 0 && (
             <p className="mt-1 text-xs font-medium text-[var(--gb-savings)] tabular-nums">
               {tFormat(lang, 'card_save_vs_dearest', {

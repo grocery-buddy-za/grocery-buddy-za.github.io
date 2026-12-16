@@ -183,6 +183,8 @@ export interface IndexedProduct {
   normalizedKey: string;
   /** Standard shelf/single price (without loyalty card) */
   price: number;
+  /** Optional previous/regular price if explicitly provided by source data */
+  wasPrice?: number;
   /** Loyalty card promotional price (equals price when no card promo) */
   cardPrice: number;
   /** Required loyalty card to unlock cardPrice/multiBuy, or null if open to all shoppers */

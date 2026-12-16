@@ -15,10 +15,12 @@ import type {
   ShopMeta,
 } from '../types/grocery';
 import {ShopLogo} from './ShopLogo';
+import {TrustLine} from './TrustLine';
 
 interface ProductComparisonTableProps {
   comparison: StoreComparisonResult;
   allShopMetas?: Partial<Record<ShopKey, ShopMeta>>;
+  catalogueUpdated?: string;
   language?: LanguageCode;
   onJumpToProduct: (productId: string) => void;
   onReportIssue?: (product: IndexedProduct) => void;
@@ -27,6 +29,7 @@ interface ProductComparisonTableProps {
 export function ProductComparisonTable({
   comparison,
   allShopMetas,
+  catalogueUpdated,
   language = 'en',
   onJumpToProduct,
   onReportIssue,
@@ -109,6 +112,11 @@ export function ProductComparisonTable({
         )}
       </div>
 
+      <TrustLine
+        language={language}
+        catalogueUpdated={catalogueUpdated}
+        shopMetas={allShopMetas}
+      />
       {cheapestQualifier?.validToLabel && (
         <p className="text-xs text-[var(--gb-text-muted)]">
           {cheapestQualifier.validToLabel}

@@ -39,6 +39,7 @@ import type {
 import {HomeQuickCompareCard} from '../home/HomeQuickCompareCard';
 import {NearbyStoresCard} from '../NearbyStoresCard';
 import {ShopLogo} from '../ShopLogo';
+import {TrustLine} from '../TrustLine';
 import {CompareRowSkeleton} from '../ViewSkeleton';
 import {WhereToBuyCard} from '../WhereToBuyCard';
 import {BuddySplitAndStores} from './BuddySplitAndStores';
@@ -246,6 +247,12 @@ export function BuddyResultsStep({
             </button>
           </div>
         </div>
+
+        <TrustLine
+          language={language}
+          catalogueMeta={catalogueMeta}
+          selectedShop={primaryOneStop?.store || 'all'}
+        />
 
         {needs.length === 0 ? (
           <div className="rounded-2xl bg-[var(--gb-surface-alt)] p-6 text-center space-y-3">

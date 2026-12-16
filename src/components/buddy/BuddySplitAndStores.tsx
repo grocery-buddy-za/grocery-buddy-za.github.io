@@ -15,7 +15,8 @@ import {
   getShopInfo,
   getStoreLoyaltyProgram,
 } from '../../lib/format';
-import {t} from '../../lib/i18n';
+import {t, tFormat} from '../../lib/i18n';
+import {computeSplitBasketSaving} from '../../lib/splitBasketSaving';
 import type {BasketSplitSummary} from '../../lib/insights';
 import {
   computeProductCostForQty,
@@ -90,6 +91,30 @@ export function BuddySplitAndStores({
   onReportWrongPrice,
   onNotify,
 }: BuddySplitAndStoresProps) {
+  const splitSummary = computeSplitBasketSaving(
+    needs.map((n) => {
+      const qty = n.qty || 1;
+      const pricesByStore: Partial<Record<ShopKey, number>> = {};
+      for (const [storeKey, pickId] of Object.entries(n.picks) as Array<[ShopKey, string | undefined]>) {
+        if (!pickId) continue;
+        const prod = byId.get(pickId);
+        if (!prod) continue;
+        const lineCost = computeProductCostForQty(prod, qty, ownedCards).cost;
+        if (Number.isFinite(lineCost) && lineCost > 0) {
+          pricesByStore[storeKey] = lineCost;
+        }
+      }
+      return {id: n.id, pricesByStore};
+    }),
+    comparison.rows.map((r) => ({
+      store: r.store,
+      label: r.label,
+      total: r.total,
+      matchedCount: r.matchedCount,
+      totalNeeds: r.totalNeeds,
+    }))
+  );
+
   return (
     <div className="space-y-5">
       <section
@@ -122,6 +147,91 @@ export function BuddySplitAndStores({
             </button>
           )}
         </div>
+
+        {/* Phase 6: Answer-first "Where to shop" summary */}
+        {splitSummary.cheapestShop && (
+          <div className="space-y-3 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)]/50 p-4">
+            <div>
+              <p className="text-xs font-medium text-[var(--gb-text-muted)]">
+                {t(language, 'where_cheapest_basket')}
+              </p>
+              <p className="mt-1 text-base font-semibold text-[var(--gb-text)]">
+                {splitSummary.cheapestShop.label}
+              </p>
+              <p className="gb-price mt-1 text-[30px] leading-tight font-medium tracking-tight text-[var(--gb-text)] tabular-nums">
+                {formatZar(splitSummary.cheapestShop.total)}
+              </p>
+              {splitSummary.savingVsDearest > 0 && (
+                <p className="mt-1 text-sm font-medium text-[var(--gb-savings)] tabular-nums">
+                  {tFormat(language, 'where_saves_vs_dearest', {
+                    amount: formatZar(splitSummary.savingVsDearest),
+                  })}
+                </p>
+              )}
+              <p className="mt-1 text-xs text-[var(--gb-text-muted)] tabular-nums">
+                {tFormat(language, 'where_items_found', {
+                  found: splitSummary.cheapestShop.matchedCount,
+                  total: splitSummary.cheapestShop.totalNeeds,
+                })}
+              </p>
+            </div>
+
+            {!splitSummary.hasMissingAnywhere &&
+              splitSummary.splitSaving > 0 &&
+              splitSummary.secondStoreLabel && (
+                <div className="rounded-xl bg-[var(--gb-brand-soft)]/70 px-3 py-2 text-xs font-medium text-[var(--gb-brand-on-soft)] tabular-nums">
+                  {tFormat(language, 'where_split_with', {
+                    store: splitSummary.secondStoreLabel,
+                    amount: formatZar(splitSummary.splitSaving),
+                  })}
+                </div>
+              )}
+
+            <ul className="space-y-2 pt-1">
+              {[...comparison.rows]
+                .filter((r) => r.matchedCount > 0)
+                .sort((a, b) => {
+                  const aBest = a.store === splitSummary.cheapestShop?.store ? 0 : 1;
+                  const bBest = b.store === splitSummary.cheapestShop?.store ? 0 : 1;
+                  if (aBest !== bBest) return aBest - bBest;
+                  if (b.matchedCount !== a.matchedCount) return b.matchedCount - a.matchedCount;
+                  return a.total - b.total;
+                })
+                .map((row) => {
+                  const isWinner = row.store === splitSummary.cheapestShop?.store;
+                  return (
+                    <li
+                      key={`summary-${row.store}`}
+                      className={`flex items-center justify-between gap-2 text-sm tabular-nums ${
+                        isWinner
+                          ? 'font-medium text-[var(--gb-text)]'
+                          : 'pl-6 text-[var(--gb-text-secondary)]'
+                      }`}
+                    >
+                      <span className="inline-flex min-w-0 items-center gap-2">
+                        {isWinner && (
+                          <Check
+                            className="h-4 w-4 shrink-0 text-[var(--gb-savings)]"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="truncate">{row.label}</span>
+                        {row.matchedCount < row.totalNeeds && (
+                          <span className="shrink-0 text-xs text-[var(--gb-text-muted)]">
+                            {tFormat(language, 'where_items_found', {
+                              found: row.matchedCount,
+                              total: row.totalNeeds,
+                            })}
+                          </span>
+                        )}
+                      </span>
+                      <span className="gb-price shrink-0">{formatZar(row.total)}</span>
+                    </li>
+                  );
+                })}
+            </ul>
+          </div>
+        )}
 
         {/* Basket Optimiser */}
         <div className="rounded-xl bg-[var(--gb-brand-soft)]/70 p-4 space-y-3">
