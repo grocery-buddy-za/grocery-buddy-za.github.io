@@ -48,9 +48,11 @@ test('hashtag plan: at most 4 tags per platform, no duplicates, product tag firs
     assert.ok(tags.length > 0 && tags.length <= MAX_TAGS, `${platform} has ${tags.length}`);
     assert.equal(new Set(tags.map((t) => t.toLowerCase())).size, tags.length);
     assert.equal(tags[0], '#Clover');
+    assert.ok(tags.includes('#GroceryBuddyZA'), `${platform} is missing the app tag`);
     assert.ok(tags.every((t) => /^#[A-Za-z0-9]+$/.test(t)), `${platform}: ${tags.join(' ')}`);
   }
   assert.ok(plan.bank.length > MAX_TAGS && plan.bank.length <= 15);
+  assert.ok(plan.bank.includes('#GroceryBuddyZA') && plan.bank.includes('#SouthAfrica'));
   assert.ok(plan.groups.retailers.includes('#Checkers') && plan.groups.retailers.includes('#PicknPay'));
 });
 
