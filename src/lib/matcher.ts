@@ -1541,12 +1541,59 @@ function hydrateCompactEntry(entry: CompactIndexEntry): IndexedProduct {
   };
 }
 
+function readSplitIndexEntries(
+  payload: CatalogueSplitIndexPayload
+): CompactIndexEntry[] {
+  if (Array.isArray(payload.items) && payload.items.length > 0) {
+    return payload.items;
+  }
+  const rows = payload.rows;
+  const stores = payload.stores;
+  const categories = payload.categories;
+  if (!Array.isArray(rows) || !Array.isArray(stores) || !Array.isArray(categories)) {
+    return [];
+  }
+  const entries: CompactIndexEntry[] = new Array(rows.length);
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const store = stores[row[0]];
+    const category = categories[row[2]] ?? 'other';
+    const meta = row[5];
+    entries[i] = {
+      id: `${store}-${row[1]}`,
+      name: row[3],
+      price: row[4],
+      store,
+      category,
+      ...(meta?.cp !== undefined ? {cardPrice: meta.cp} : {}),
+      ...(meta?.c !== undefined ? {card: meta.c} : {}),
+      ...(meta?.e !== undefined ? {eans: meta.e} : {}),
+      ...(meta?.rp !== undefined ? {regularPrice: meta.rp} : {}),
+      ...(meta?.cn !== undefined ? {comboNote: meta.cn} : {}),
+      ...(meta?.vu !== undefined ? {validUntil: meta.vu} : {}),
+      ...(meta?.mb
+        ? {
+            multiBuy: {
+              qty: meta.mb.q,
+              bundlePrice: meta.mb.bp,
+              singlePrice: meta.mb.sp,
+            },
+          }
+        : {}),
+      ...(meta?.iw !== undefined ? {image_web: meta.iw} : {}),
+      ...(meta?.iu !== undefined ? {image_url: meta.iu} : {}),
+      ...(meta?.fi !== undefined ? {fallbackImage: meta.fi} : {}),
+    };
+  }
+  return entries;
+}
+
 export function indexSplitCatalogue(
   payload: CatalogueSplitIndexPayload,
   source: CatalogueMeta['source'],
   lastSyncedAt = Date.now()
 ): {products: IndexedProduct[]; meta: CatalogueMeta} {
-  const products = (payload.items || [])
+  const products = readSplitIndexEntries(payload)
     .filter((entry) => entry && entry.name && Number(entry.price) > 0)
     .map(hydrateCompactEntry);
 
@@ -1569,7 +1616,7 @@ export async function indexSplitCatalogueAsync(
   chunkBudgetMs = 10
 ): Promise<{products: IndexedProduct[]; meta: CatalogueMeta} | null> {
   if (!isActive()) return null;
-  const items = payload.items || [];
+  const items = readSplitIndexEntries(payload);
   const products: IndexedProduct[] = [];
   const safeBudget = Math.max(1, chunkBudgetMs);
   let sliceStart = getHighResClock();

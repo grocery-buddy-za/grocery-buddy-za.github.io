@@ -602,6 +602,34 @@ test('indexSplitCatalogueAsync and indexCatalogueAsync match sync indexing and h
   assert.ok(asyncFull);
   assert.equal(asyncFull.products.length, syncFull.products.length);
   assert.equal(asyncFull.products[0].price, 34.99);
+
+  const compactPayload = {
+    v: 11,
+    updated: '2026-12-16',
+    totalItems: 2,
+    shops: {
+      checkers: {validFrom: '2026-12-01', validUntil: '2026-12-20', itemCount: 1},
+      pnp: {validFrom: '2026-12-01', validUntil: '2026-12-20', itemCount: 1},
+    },
+    categoryCounts: {dairy: 1, pantry: 1},
+    stores: ['checkers', 'pnp'],
+    categories: ['dairy', 'pantry'],
+    rows: [
+      [0, 5, 0, 'Clover Full Cream Milk 2L', 34.99],
+      [1, 12, 1, 'Koo Baked Beans 410g', 16.99, {cp: 14.99, c: 'smartshopper', vu: '2026-12-20'}],
+    ],
+  } as unknown as Parameters<typeof indexSplitCatalogue>[0];
+
+  const compactSync = indexSplitCatalogue(compactPayload, 'network', 1700000000000);
+  const compactAsync = await indexSplitCatalogueAsync(compactPayload, 'network', 1700000000000);
+  assert.ok(compactAsync);
+  assert.equal(compactSync.products.length, 2);
+  assert.equal(compactAsync.products.length, 2);
+  assert.equal(compactSync.products[0].id, 'checkers-5');
+  assert.equal(compactSync.products[0].store, 'checkers');
+  assert.equal(compactSync.products[1].id, 'pnp-12');
+  assert.equal(compactSync.products[1].cardPrice, 14.99);
+  assert.equal(compactSync.products[1].validUntil, '2026-12-20');
 });
 
 test('sortSingleItemOffersByMode ranks unit price lowest per 100g/100ml ahead of smaller nominal pack', () => {

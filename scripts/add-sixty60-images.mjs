@@ -149,7 +149,18 @@ async function main() {
 
   // 2. Catalogue items + current image map
   const catalogue = JSON.parse(await fs.readFile(path.join(ROOT, 'public/catalogue-index.json'), 'utf8'));
-  const items = (catalogue.items || []).filter((i) => STORES.includes(i.store));
+  const allItems = Array.isArray(catalogue.items)
+    ? catalogue.items
+    : (catalogue.rows || []).map((r) => ({
+        id: `${catalogue.stores[r[0]]}-${r[1]}`,
+        store: catalogue.stores[r[0]],
+        category: catalogue.categories[r[2]],
+        name: r[3],
+        price: r[4],
+        ...(r[5]?.b ? {barcode: r[5].b} : {}),
+        ...(r[5]?.e ? {eans: r[5].e} : {}),
+      }));
+  const items = allItems.filter((i) => STORES.includes(i.store));
   const mapPath = path.join(ROOT, 'public/product-images.json');
   const manifest = JSON.parse(await fs.readFile(mapPath, 'utf8'));
   const exact = manifest.exact || {};

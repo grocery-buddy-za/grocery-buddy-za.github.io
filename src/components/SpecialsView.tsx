@@ -238,6 +238,29 @@ export function SpecialsView({
         onOpenProduct={onOpenProduct}
         onToggleOrder={onToggleOrder}
         onToggleWatch={onToggleWatch}
+        sortLabel={
+          s.sortBy === 'p-asc'
+            ? undefined
+            : s.sortBy === 'p-desc'
+              ? 'Price: high to low'
+              : s.sortBy === 'u-asc'
+                ? 'Unit price'
+                : s.sortBy === 's-desc'
+                  ? 'Store: Z–A'
+                  : s.sortBy === 's-asc'
+                    ? 'Store: A–Z'
+                    : s.sortBy === 'v'
+                      ? 'Best value'
+                      : s.sortBy
+        }
+        activeFilterLabels={[
+          ...(s.onSpecialOnly ? ['On special'] : []),
+          ...(s.vatZeroOnly ? ['0% VAT'] : []),
+          ...(s.combosOnly ? ['Combos & multi-buy'] : []),
+          ...(s.hideEnded ? ['Active deals only'] : []),
+          ...(s.selectedBrand !== 'all' ? [s.selectedBrand] : []),
+          ...(!unitPricesEnabled ? ['Unit prices hidden'] : []),
+        ]}
       />
     </div>
   );

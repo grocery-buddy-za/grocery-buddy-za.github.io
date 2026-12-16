@@ -143,13 +143,37 @@ export interface CompactIndexEntry {
   validUntil?: string;
 }
 
+export interface CompactIndexRowMeta {
+  cp?: number;
+  c?: LoyaltyCardKey | null;
+  b?: string;
+  e?: string[];
+  rp?: number;
+  cn?: string;
+  vu?: string;
+  mb?: {q: number; bp: number; sp: number};
+  iw?: string;
+  iu?: string;
+  fi?: string;
+}
+
+/** Compact tuple row: [storeIdx, localIdx, categoryIdx, name, price, meta?] */
+export type CompactIndexRow =
+  | [number, number, number, string, number]
+  | [number, number, number, string, number, CompactIndexRowMeta];
+
 export interface CatalogueSplitIndexPayload {
   v: number;
   updated: string;
   totalItems: number;
   shops: Record<ShopKey, ShopMeta>;
   categoryCounts: Record<CategoryKey, number>;
-  items: CompactIndexEntry[];
+  /** v10 object array format (kept optional for backwards compatibility) */
+  items?: CompactIndexEntry[];
+  /** v11 compact row format (smaller startup download) */
+  stores?: ShopKey[];
+  categories?: CategoryKey[];
+  rows?: CompactIndexRow[];
 }
 
 export interface CatalogueCategoryChunkPayload {

@@ -672,13 +672,23 @@ export function buildPriceDropClipHtml(
     img: imageSrc || '',
     shops: shopsArray,
   };
-  const jsonProduct = JSON.stringify(configObj, null, 6).replace(/</g, '\\u003c');
+  const jsonProduct = JSON.stringify(configObj, null, 6)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+  const safeTitle = item.productName
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
   return `<!doctype html>
 <html lang="en-ZA">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Price Drop — ${item.productName.replace(/</g, '&lt;')}</title>
+  <title>Price Drop — ${safeTitle}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet" />
@@ -788,22 +798,28 @@ export function buildPriceDropClipHtml(
         div.style.setProperty('--in-delay', (1.0 + i * 0.45).toFixed(2) + 's');
         if (!isFinal) div.style.setProperty('--out-delay', (1.0 + (i + 1) * 0.45).toFixed(2) + 's');
         const diff = +(dearest - price).toFixed(2);
-        div.innerHTML = '<div class="slot-shop"></div><div class="slot-price"></div><div class="slot-chip"></div>';
-        div.querySelector('.slot-shop').textContent = shop.toUpperCase();
-        div.querySelector('.slot-price').textContent = 'R' + Number(price).toFixed(2);
-        const chip = div.querySelector('.slot-chip');
-        chip.classList.add(i === 0 ? 'is-dearest' : isFinal ? 'is-cheapest' : 'is-drop');
+        const shopEl = document.createElement('div');
+        shopEl.className = 'slot-shop';
+        shopEl.textContent = shop.toUpperCase();
+        const priceEl = document.createElement('div');
+        priceEl.className = 'slot-price';
+        priceEl.textContent = 'R' + Number(price).toFixed(2);
+        const chip = document.createElement('div');
+        chip.className = 'slot-chip ' + (i === 0 ? 'is-dearest' : isFinal ? 'is-cheapest' : 'is-drop');
         chip.textContent = i === 0 ? 'DEAREST' : (diff > 0 ? '-R' + diff.toFixed(2) : 'CHEAPEST');
+        div.appendChild(shopEl);
+        div.appendChild(priceEl);
+        div.appendChild(chip);
         slots.appendChild(div);
       });
       const frameHost = document.getElementById('frameHost'), stageScaler = document.getElementById('stageScaler');
       function resize() { const r = frameHost.getBoundingClientRect(); stageScaler.style.transform = 'scale(' + Math.max(.18, Math.min(r.width / 1080, r.height / 1350, 1)).toFixed(4) + ')'; }
       window.addEventListener('resize', resize); resize();
-      const fill = document.getElementById('progressFill'), label = document.getElementById('timeLabel'), markup = document.getElementById('stageTemplate').outerHTML;
+      const fill = document.getElementById('progressFill'), label = document.getElementById('timeLabel'), stageSnapshot = document.getElementById('stageTemplate').cloneNode(true);
       let start = performance.now(), raf = 0;
       function tick(now) { const s = Math.min(5, Math.max(0, (now - start) / 1000)); fill.style.transform = 'scaleX(' + (s / 5).toFixed(4) + ')'; label.textContent = s.toFixed(1) + 's / 5.0s'; if (s < 5) raf = requestAnimationFrame(tick); }
       function run() { cancelAnimationFrame(raf); start = performance.now(); raf = requestAnimationFrame(tick); }
-      document.getElementById('replayBtn').addEventListener('click', () => { stageScaler.innerHTML = markup; const im = stageScaler.querySelector('#productImg'); if (im && PRODUCT.img) im.src = PRODUCT.img; run(); });
+      document.getElementById('replayBtn').addEventListener('click', () => { stageScaler.replaceChildren(stageSnapshot.cloneNode(true)); const im = stageScaler.querySelector('#productImg'); if (im && PRODUCT.img) im.src = PRODUCT.img; run(); });
       run();
     })();
   </script>

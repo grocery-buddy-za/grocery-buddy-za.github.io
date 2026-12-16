@@ -217,13 +217,46 @@ async function main() {
     });
   }
 
+  const storeKeys = SHOPS.map((s) => s.key);
+  const storeIdxMap = new Map(storeKeys.map((k, i) => [k, i]));
+  const catIdxMap = new Map(ALL_CATEGORIES.map((c, i) => [c, i]));
+  const compactRows = indexItems.map((entry) => {
+    const dash = entry.id.lastIndexOf('-');
+    const localIdx = dash >= 0 ? Number(entry.id.slice(dash + 1)) : 0;
+    const storeIdx = storeIdxMap.get(entry.store) ?? 0;
+    const catIdx = catIdxMap.get(entry.category) ?? catIdxMap.get('other') ?? 0;
+    const meta = {};
+    if (entry.cardPrice !== undefined) meta.cp = entry.cardPrice;
+    if (entry.card !== undefined) meta.c = entry.card;
+    if (entry.barcode !== undefined) meta.b = entry.barcode;
+    if (entry.eans !== undefined) meta.e = entry.eans;
+    if (entry.regularPrice !== undefined) meta.rp = entry.regularPrice;
+    if (entry.comboNote !== undefined) meta.cn = entry.comboNote;
+    if (entry.validUntil !== undefined) meta.vu = entry.validUntil;
+    if (entry.multiBuy !== undefined) {
+      meta.mb = {
+        q: entry.multiBuy.qty,
+        bp: entry.multiBuy.bundlePrice,
+        sp: entry.multiBuy.singlePrice,
+      };
+    }
+    if (entry.image_web !== undefined) meta.iw = entry.image_web;
+    if (entry.image_url !== undefined) meta.iu = entry.image_url;
+    if (entry.fallbackImage !== undefined) meta.fi = entry.fallbackImage;
+    return Object.keys(meta).length > 0
+      ? [storeIdx, localIdx, catIdx, entry.name, entry.price, meta]
+      : [storeIdx, localIdx, catIdx, entry.name, entry.price];
+  });
+
   const indexPayload = {
-    v: 10,
+    v: 11,
     updated: payload.updated || '',
-    totalItems: indexItems.length,
+    totalItems: compactRows.length,
     shops: shopMetas,
     categoryCounts,
-    items: indexItems,
+    stores: storeKeys,
+    categories: ALL_CATEGORIES,
+    rows: compactRows,
   };
 
   await fs.writeFile(

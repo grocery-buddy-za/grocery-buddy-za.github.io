@@ -547,7 +547,17 @@ const STORES = ['pnp', 'checkers', 'shoprite', 'woolworths', 'makro', 'dischem',
 async function main() {
   const indexRaw = await fs.readFile(path.join(ROOT, 'public/catalogue-index.json'), 'utf8');
   const indexData = JSON.parse(indexRaw);
-  const items = indexData.items || [];
+  const items = Array.isArray(indexData.items)
+    ? indexData.items
+    : (indexData.rows || []).map((r) => ({
+        id: `${indexData.stores[r[0]]}-${r[1]}`,
+        store: indexData.stores[r[0]],
+        category: indexData.categories[r[2]],
+        name: r[3],
+        price: r[4],
+        ...(r[5]?.b ? {barcode: r[5].b} : {}),
+        ...(r[5]?.e ? {eans: r[5].e} : {}),
+      }));
 
   const exact = {};
   const brand = {};

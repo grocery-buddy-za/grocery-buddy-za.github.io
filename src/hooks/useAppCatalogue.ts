@@ -118,15 +118,18 @@ export function useAppCatalogue(
         signal: AbortSignal.timeout(12_000),
       }).catch(() => null);
 
+      const getSplitCount = (p: CatalogueSplitIndexPayload | undefined) =>
+        p ? (p.rows?.length ?? p.items?.length ?? p.totalItems ?? 0) : 0;
+
       const splitSignature = (p: CatalogueSplitIndexPayload | undefined) =>
         p
-          ? `${p.v}|${p.updated}|${p.totalItems ?? p.items?.length ?? 0}|${JSON.stringify(p.shops || {})}`
+          ? `${p.v}|${p.updated}|${getSplitCount(p)}|${JSON.stringify(p.shops || {})}`
           : '';
 
       const cachedSplit = await readCachedSplitIndex();
       if (!isActive()) return;
       let cachedSplitSig = '';
-      if (cachedSplit?.payload?.items?.length) {
+      if (getSplitCount(cachedSplit?.payload) > 0 && cachedSplit?.payload) {
         hasCachedData = true;
         cachedSplitSig = splitSignature(cachedSplit.payload);
         const indexed = await indexSplitCatalogueAsync(
@@ -160,7 +163,7 @@ export function useAppCatalogue(
         const res = await indexFetchPromise;
         if (res && res.ok) {
           const splitPayload = (await res.json()) as CatalogueSplitIndexPayload;
-          if (isActive() && splitPayload?.items?.length) {
+          if (isActive() && getSplitCount(splitPayload) > 0) {
             const nextSig = splitSignature(splitPayload);
             if (cachedSplitSig && nextSig === cachedSplitSig) {
               setCatalogueMeta((prev) =>

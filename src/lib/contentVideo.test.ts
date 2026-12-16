@@ -217,3 +217,15 @@ test('makeVideoDownloadFilename and buildPriceDropClipHtml emit valid price-drop
   assert.ok(html.includes('border-radius:28px'));
   assert.ok(html.includes('Replay'));
 });
+
+test('buildPriceDropClipHtml escapes special characters in product names and avoids innerHTML', () => {
+  const trickyItem = {
+    ...SAMPLE_MULTI,
+    productName: 'Eggs & Bacon </script><img src=x> "Large"',
+  };
+  const html = buildPriceDropClipHtml(trickyItem, 'https://example.com/a&b.png');
+  assert.ok(!html.includes('</script><img'));
+  assert.ok(html.includes('\\u003c/script\\u003e\\u003cimg'));
+  assert.ok(html.includes('&amp; Bacon &lt;/script&gt;&lt;img'));
+  assert.ok(!html.includes('.innerHTML'));
+});

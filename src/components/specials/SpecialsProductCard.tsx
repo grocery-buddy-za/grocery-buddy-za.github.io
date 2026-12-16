@@ -155,7 +155,7 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
 
   return (
     <article
-      className={`[content-visibility:auto] [contain-intrinsic-size:auto_380px] flex flex-col justify-between overflow-hidden rounded-2xl p-3 sm:p-4 transition-colors duration-150 motion-reduce:transition-none ${
+      className={`[content-visibility:auto] [contain-intrinsic-size:auto_380px] flex h-full flex-col justify-between overflow-hidden rounded-2xl p-3 sm:p-4 transition-colors duration-150 motion-reduce:transition-none ${
         inOrder
           ? 'bg-[var(--gb-savings-bg)] shadow-sm'
           : 'bg-[var(--gb-surface)] shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none'
@@ -267,7 +267,7 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
       </button>
 
       {/* Add to list and Share as full-width buttons so labels never truncate */}
-      <div className="mt-4 flex flex-col gap-2">
+      <div className="mt-auto pt-4 flex flex-col gap-2">
         <button
           type="button"
           onClick={() => onToggleOrder(item.id)}

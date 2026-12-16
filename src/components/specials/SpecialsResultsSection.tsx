@@ -47,6 +47,8 @@ interface SpecialsResultsSectionProps {
   onOpenProduct: (id: string) => void;
   onToggleOrder: (id: string) => void;
   onToggleWatch: (product: IndexedProduct) => void;
+  sortLabel?: string;
+  activeFilterLabels?: string[];
 }
 
 export function SpecialsResultsSection({
@@ -81,6 +83,8 @@ export function SpecialsResultsSection({
   onOpenProduct,
   onToggleOrder,
   onToggleWatch,
+  sortLabel,
+  activeFilterLabels = [],
 }: SpecialsResultsSectionProps) {
   return (
     <>
@@ -145,6 +149,16 @@ export function SpecialsResultsSection({
           </button>
         )}
       </div>
+
+      {(sortLabel || activeFilterLabels.length > 0) && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-[var(--gb-text-muted)]">
+          {sortLabel && <span>Sorted by {sortLabel}</span>}
+          {sortLabel && activeFilterLabels.length > 0 && <span aria-hidden="true">·</span>}
+          {activeFilterLabels.length > 0 && (
+            <span>Filters: {activeFilterLabels.join(', ')}</span>
+          )}
+        </div>
+      )}
 
       {selectedShop !== 'all' &&
         (selectedShop === 'dischem' ||
