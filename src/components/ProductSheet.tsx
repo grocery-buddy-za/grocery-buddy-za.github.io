@@ -496,7 +496,7 @@ export function ProductSheet({
 
             <div className="flex items-center justify-between gap-3">
               <a
-                href={product.url}
+                href={product.url || shopInfo.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-[var(--gb-brand)] hover:underline underline-offset-2"

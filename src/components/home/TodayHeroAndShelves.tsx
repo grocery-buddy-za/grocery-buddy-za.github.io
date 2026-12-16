@@ -56,11 +56,18 @@ export function TodayHeroAndShelves({
   }, [catalogue, catalogueMeta]);
 
   const openItem = (item: ContentSpecialItem) => {
-    const primary = item.imageCandidates[0];
-    const storeKey = primary?.store || item.stores[0]?.store;
-    const rawName = (primary?.rawName || item.productName).toLowerCase().trim();
+    const cheapest = item.stores.find((s) => s.isCheapest) || item.stores[0];
+    const matchingCandidate = cheapest
+      ? item.imageCandidates.find((c) => c.store === cheapest.store)
+      : undefined;
+    const storeKey = cheapest?.store || matchingCandidate?.store;
+    const candidateName = (matchingCandidate?.rawName || item.productName)
+      .toLowerCase()
+      .trim();
+    const fallbackName = item.productName.toLowerCase().trim();
     const matchedId = storeKey
-      ? productIdLookup.get(`${storeKey}::${rawName}`)
+      ? productIdLookup.get(`${storeKey}::${candidateName}`) ||
+        productIdLookup.get(`${storeKey}::${fallbackName}`)
       : undefined;
     if (matchedId) {
       onOpenProduct(matchedId);
@@ -117,8 +124,12 @@ export function TodayHeroAndShelves({
     <div className="space-y-6">
       {/* Phase H2: Featured hero card */}
       {heroItem && (() => {
-        const cheapest = heroItem.stores[0];
-        const primary = heroItem.imageCandidates[0];
+        const cheapest =
+          heroItem.stores.find((s) => s.isCheapest) || heroItem.stores[0];
+        const primary =
+          (cheapest &&
+            heroItem.imageCandidates.find((c) => c.store === cheapest.store)) ||
+          heroItem.imageCandidates[0];
         const shopLabel = cheapest
           ? getShopInfo(cheapest.store).label
           : '';
@@ -186,8 +197,12 @@ export function TodayHeroAndShelves({
 
           <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-none px-1 pb-2">
             {shelf.items.map((item) => {
-              const cheapest = item.stores[0];
-              const primary = item.imageCandidates[0];
+              const cheapest =
+                item.stores.find((s) => s.isCheapest) || item.stores[0];
+              const primary =
+                (cheapest &&
+                  item.imageCandidates.find((c) => c.store === cheapest.store)) ||
+                item.imageCandidates[0];
               const shopLabel = cheapest
                 ? getShopInfo(cheapest.store).label
                 : '';
