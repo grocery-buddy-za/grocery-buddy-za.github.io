@@ -52,18 +52,13 @@ import {
   renderTillSlipPostCanvas,
   sanitizeGeneratedCaptions,
 } from '../lib/contentPost';
+import {applyHashtagPlan, buildHashtagPlan} from '../lib/contentHashtags';
 import {
   findProductImageUrls,
   getCanvasProxyImageUrl,
   preloadProductImagesManifest,
   subscribeProductImagesManifest,
 } from '../lib/productImages';
-import {
-  getImage as getOnlineImage,
-  loadShopImageIndex,
-  subscribeOnlineImageIndexes,
-  toUrl as toOnlineImageUrl,
-} from '../lib/onlineImageIndex';
 import {ContentVideoPlayer} from './ContentVideoPlayer';
 import {CATEGORIES} from '../data/categories';
 import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types/grocery';
@@ -96,6 +91,10 @@ const THEME_FILTERS: Array<{
   {key: 'braai', label: 'Braai & Meat'},
   {key: 'alcohol', label: 'Alcohol'},
   {key: 'staples', label: 'Staples'},
+  {key: 'fresh', label: 'Fresh & Dairy'},
+  {key: 'snacks', label: 'Snacks & Drinks'},
+  {key: 'home', label: 'Home & Baby'},
+  {key: 'bigsave', label: 'Biggest Savings'},
 ];
 
 async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -150,7 +149,7 @@ function loadCanvasSafeImageElement(
       img.onerror = null;
       resolve(result);
     };
-    const timer = window.setTimeout(() => finish(null), 5000);
+    const timer = window.setTimeout(() => finish(null), 9000);
     img.onload = () => {
       if (img.naturalWidth > 0 && img.naturalHeight > 0) {
         finish(img);
@@ -161,6 +160,71 @@ function loadCanvasSafeImageElement(
     img.onerror = () => finish(null);
     img.src = src;
   });
+}
+
+function HashtagHelper({item}: {item: ContentSpecialItem | null}) {
+  const plan = useMemo(() => (item ? buildHashtagPlan(item) : null), [item]);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  if (!plan) return null;
+
+  const copy = async (key: string, text: string) => {
+    if (await copyTextToClipboard(text)) {
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 2000);
+    }
+  };
+
+  const rows: Array<{key: string; label: string; tags: string[]}> = [
+    ...PLATFORMS.map((p) => ({key: p.key, label: p.label, tags: plan.platforms[p.key]})),
+    {key: 'bank', label: 'More tags (first comment)', tags: plan.bank},
+  ];
+
+  return (
+    <div
+      data-testid="hashtag-helper"
+      className="mt-3 rounded-xl border border-zinc-200 bg-[var(--gb-slip-paper)] p-3.5 space-y-2.5"
+    >
+      <div>
+        <h3 className="text-sm font-extrabold text-[var(--gb-slip-ink)]">Hashtags for this item</h3>
+        <p className="text-xs text-zinc-500">
+          Product + niche + local + broad tags. Works without signing in; Gemini captions use the same set.
+        </p>
+      </div>
+      {rows.map((row) => {
+        const text = row.tags.join(' ');
+        const isCopied = copiedKey === row.key;
+        return (
+          <div key={row.key} className="rounded-lg border border-zinc-200 bg-white px-2.5 py-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-xs font-bold uppercase tracking-wider text-zinc-500">
+                {row.label}
+              </span>
+              <button
+                type="button"
+                data-testid={`copy-hashtags-${row.key}-btn`}
+                onClick={() => void copy(row.key, text)}
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                  isCopied
+                    ? 'border-emerald-700 bg-emerald-700 text-white'
+                    : 'border-[var(--gb-slip-ink)] bg-white text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow)]'
+                }`}
+              >
+                {isCopied ? (
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{isCopied ? 'Copied!' : 'Copy'}</span>
+              </button>
+            </div>
+            <p className="mt-0.5 break-words text-xs font-semibold leading-relaxed text-[var(--gb-slip-ink)]">
+              {text}
+            </p>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function ContentSpecialThumb({
@@ -191,6 +255,7 @@ function ContentSpecialThumb({
       store={primary?.store}
       imageWeb={resolvedUrl || primary?.explicitImages[0]}
       size="sm"
+      forceLoad
       className="border border-zinc-200 bg-white shrink-0"
     />
   );
@@ -254,19 +319,10 @@ export function ContentStudioPage({
 
   useEffect(() => {
     void preloadProductImagesManifest();
-    const unsubLocal = subscribeProductImagesManifest(() => {
+    return subscribeProductImagesManifest(() => {
       loadedImageCacheRef.current.clear();
       setManifestTick((t) => t + 1);
     });
-    const unsubOnline = subscribeOnlineImageIndexes(() => {
-      // Cache key includes attempts[0].src, so new URLs automatically refetch without
-      // invalidating already-decoded canvas images.
-      setManifestTick((t) => t + 1);
-    });
-    return () => {
-      unsubLocal();
-      unsubOnline();
-    };
   }, []);
 
   const refreshAdminAuth = useCallback(
@@ -348,13 +404,14 @@ export function ContentStudioPage({
   );
 
   const themeCounts = useMemo(() => {
-    return {
-      all: allSpecials.length,
-      weekend: filterAndSortContentItems(allSpecials, 'weekend').length,
-      braai: filterAndSortContentItems(allSpecials, 'braai').length,
-      alcohol: filterAndSortContentItems(allSpecials, 'alcohol').length,
-      staples: filterAndSortContentItems(allSpecials, 'staples').length,
-    };
+    const counts = {} as Record<ContentThemeFilter, number>;
+    for (const t of THEME_FILTERS) {
+      counts[t.key] =
+        t.key === 'all'
+          ? allSpecials.length
+          : filterAndSortContentItems(allSpecials, t.key).length;
+    }
+    return counts;
   }, [allSpecials]);
 
   const themeFilteredItems = useMemo(
@@ -463,34 +520,7 @@ export function ContentStudioPage({
           }))
         : [{name: selectedItem.productName}];
 
-    // Ensure online store image indexes (R2 WebP manifests) are loaded for canvas/video
-    const onlineUrls: string[] = [];
-    const seenStores = new Set<string>();
-    for (const c of selectedItem.imageCandidates) {
-      if (c.store && !seenStores.has(c.store)) {
-        seenStores.add(c.store);
-        void loadShopImageIndex(c.store);
-      }
-      const hit = getOnlineImage({
-        store: c.store,
-        name: c.rawName,
-      });
-      if (hit) {
-        const resolved = toOnlineImageUrl(hit);
-        if (resolved) onlineUrls.push(resolved);
-      }
-    }
-    if (selectedItem.imageCandidates.length === 0) {
-      const hit = getOnlineImage({name: selectedItem.productName});
-      if (hit) {
-        const resolved = toOnlineImageUrl(hit);
-        if (resolved) onlineUrls.push(resolved);
-      }
-    }
-
-    const matchedUrls = Array.from(
-      new Set([...onlineUrls, ...findProductImageUrls(candidates)])
-    );
+    const matchedUrls = findProductImageUrls(candidates);
     const currentHost =
       typeof window !== 'undefined' ? window.location.hostname : undefined;
     const attempts = buildCanvasImageAttemptUrls(
@@ -739,7 +769,10 @@ export function ContentStudioPage({
         },
         {Authorization: `Bearer ${bearer}`}
       );
-      setCaptions(sanitizeGeneratedCaptions(raw));
+      // Hashtags come from our own plan (product, niche, local, broad), not from the model.
+      setCaptions(
+        applyHashtagPlan(sanitizeGeneratedCaptions(raw), buildHashtagPlan(selectedItem))
+      );
       setCaptionsForId(selectedItem.id);
     } catch (err) {
       setCaptionError(
@@ -773,10 +806,7 @@ export function ContentStudioPage({
     Boolean(captions) && Boolean(selectedItem) && captionsForId !== selectedItem?.id;
 
   return (
-    <div
-      data-testid="content-studio-scroll"
-      className="h-dvh w-full overflow-y-auto overflow-x-hidden overscroll-contain bg-[var(--gb-studio-bg)] text-[var(--gb-slip-ink)] [-webkit-overflow-scrolling:touch]"
-    >
+    <div className="min-h-screen bg-[var(--gb-studio-bg)] text-[var(--gb-slip-ink)]">
       {/* Studio Top Bar */}
       <header className="border-b-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -1502,6 +1532,8 @@ export function ContentStudioPage({
                   {selectedItem.sizeLabel ? ` (${selectedItem.sizeLabel})` : ''}
                 </p>
               )}
+
+              <HashtagHelper item={selectedItem} />
 
               {captionsStale && !generating && (
                 <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">

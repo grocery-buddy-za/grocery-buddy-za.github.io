@@ -13,7 +13,22 @@ import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types
 
 export type ContentStoreKey = 'checkers' | 'pnp' | 'shoprite';
 export type ContentCanvasFormat = 'square' | 'story';
-export type ContentThemeFilter = 'all' | 'weekend' | 'braai' | 'alcohol' | 'staples';
+export type ContentThemeFilter =
+  | 'all'
+  | 'weekend'
+  | 'braai'
+  | 'alcohol'
+  | 'staples'
+  | 'fresh'
+  | 'snacks'
+  | 'home'
+  | 'bigsave';
+
+const FRESH_CATEGORIES = new Set<CategoryKey>(['produce', 'dairy', 'bakery', 'deli', 'frozen']);
+const SNACK_CATEGORIES = new Set<CategoryKey>(['snacks', 'drinks', 'hot']);
+const HOME_CATEGORIES = new Set<CategoryKey>(['household', 'baby', 'personal', 'health', 'pet']);
+/** Smallest price gap (Rand) between the cheapest and dearest shop for the "Biggest savings" theme. */
+export const BIG_SAVE_MIN_DIFF = 5;
 
 export const CONTENT_TARGET_STORES: readonly ContentStoreKey[] = [
   'checkers',
@@ -769,6 +784,14 @@ export function matchesContentTheme(
       return item.isAlcohol;
     case 'staples':
       return item.isStaple;
+    case 'fresh':
+      return FRESH_CATEGORIES.has(item.category);
+    case 'snacks':
+      return SNACK_CATEGORIES.has(item.category);
+    case 'home':
+      return HOME_CATEGORIES.has(item.category);
+    case 'bigsave':
+      return item.stores.length >= 2 && item.priceDiff >= BIG_SAVE_MIN_DIFF;
     default:
       return true;
   }
@@ -787,6 +810,9 @@ export function filterAndSortContentItems(
       if (b.priceDiff !== a.priceDiff) return b.priceDiff - a.priceDiff;
       return a.lowestPrice - b.lowestPrice;
     });
+  }
+  if (theme === 'bigsave') {
+    return [...filtered].sort((a, b) => b.priceDiff - a.priceDiff || a.lowestPrice - b.lowestPrice);
   }
   return filtered;
 }
@@ -887,188 +913,6 @@ export function enforceMaxHashtags(text: string, maxHashtags = 4): string {
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
-}
-
-const GENERIC_BRAND_STOP_WORDS = new Set([
-  'the',
-  'new',
-  'fresh',
-  'original',
-  'classic',
-  'value',
-  'pack',
-  'combo',
-  'buy',
-  'save',
-  'selected',
-  'assorted',
-  'large',
-  'medium',
-  'small',
-  'mini',
-  'family',
-  'super',
-  'extra',
-  'full',
-  'cream',
-  'low',
-  'fat',
-  'free',
-  'white',
-  'brown',
-  'black',
-  'gold',
-  'red',
-  'blue',
-  'green',
-]);
-
-const CATEGORY_HASHTAG_MAP: Record<string, string> = {
-  pantry: '#SouthAfricanFood',
-  dairy: '#SouthAfricanFood',
-  meat: '#BraaiSA',
-  produce: '#FreshProduceSA',
-  bakery: '#FreshBreadSA',
-  frozen: '#GroceryDealsSA',
-  deli: '#SouthAfricanFood',
-  snacks: '#SnacksSA',
-  drinks: '#DrinksSA',
-  hot: '#CoffeeLoversSA',
-  liquor: '#DrinksSA',
-  baby: '#BabyDealsSA',
-  pet: '#PetCareSA',
-  health: '#HealthSA',
-  personal: '#BeautySA',
-  household: '#HouseholdDealsSA',
-  appliances: '#HomeDealsSA',
-  outdoor: '#BraaiSA',
-  toys: '#ToysSA',
-  devices: '#TechDealsSA',
-};
-
-const STORE_HASHTAG_MAP: Record<string, string> = {
-  checkers: '#Checkers',
-  pnp: '#PicknPay',
-  'pick n pay': '#PicknPay',
-  'pick & pay': '#PicknPay',
-  shoprite: '#Shoprite',
-  woolworths: '#Woolworths',
-  woolies: '#Woolworths',
-  makro: '#Makro',
-  dischem: '#DisChem',
-  'dis-chem': '#DisChem',
-  clicks: '#Clicks',
-};
-
-function toPascalHashtag(raw: string): string {
-  const words = raw
-    .normalize('NFKD')
-    .replace(/[^A-Za-z0-9\s]+/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (words.length === 0) return '';
-  const body = words
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-    .join('');
-  return body ? `#${body}` : '';
-}
-
-function extractBrandHashtag(productName: string): string {
-  const cleaned = productName
-    .replace(/\b\d+(?:\.\d+)?\s*(?:ml|l|g|kg|s|pk|pack|x)\b/gi, ' ')
-    .replace(/[^A-Za-z0-9'\s&-]+/g, ' ')
-    .trim();
-  const tokens = cleaned.split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return '';
-
-  const first = tokens[0].replace(/[^A-Za-z0-9]/g, '');
-  // Keep well-known two-word brands together (e.g. White Star, Coca Cola, Black Label)
-  const twoWordPrefixes = new Set([
-    'white',
-    'coca',
-    'black',
-    'blue',
-    'sun',
-    'pick',
-    'four',
-    'three',
-    'old',
-    'red',
-    'golden',
-    'la',
-    'portia',
-    'royal',
-    'first',
-  ]);
-  const secondRaw = (tokens[1] || '').replace(/[^A-Za-z0-9]/g, '');
-  if (
-    first &&
-    twoWordPrefixes.has(first.toLowerCase()) &&
-    /^[A-Za-z]{2,}$/.test(secondRaw) &&
-    !GENERIC_BRAND_STOP_WORDS.has(secondRaw.toLowerCase())
-  ) {
-    return toPascalHashtag(`${first} ${secondRaw}`);
-  }
-
-  if (!first || first.length < 2 || GENERIC_BRAND_STOP_WORDS.has(first.toLowerCase())) {
-    if (secondRaw && secondRaw.length >= 2 && !GENERIC_BRAND_STOP_WORDS.has(secondRaw.toLowerCase())) {
-      return toPascalHashtag(secondRaw);
-    }
-    return '';
-  }
-
-  return toPascalHashtag(first);
-}
-
-/**
- * Builds up to 4 popular, relevant South African hashtags covering:
- * 1) the product brand, 2) the cheapest/featured shop,
- * 3) the food/category tag, and 4) #GroceryBuddyZA.
- */
-export function buildSuggestedHashtags(options: {
-  productName: string;
-  category?: string;
-  storeLabels?: string[];
-  isBraai?: boolean;
-  isAlcohol?: boolean;
-}): string[] {
-  const tags: string[] = [];
-  const seen = new Set<string>();
-  const add = (tag: string) => {
-    const clean = tag.trim();
-    if (!clean || !/^#[A-Za-z0-9_]+$/.test(clean)) return;
-    const key = clean.toLowerCase();
-    if (seen.has(key)) return;
-    seen.add(key);
-    tags.push(clean);
-  };
-
-  // 1. Brand hashtag
-  const brandTag = extractBrandHashtag(options.productName || '');
-  if (brandTag) add(brandTag);
-
-  // 2. Shop hashtag (first/cheapest store label)
-  const firstStore = (options.storeLabels?.[0] || '').toLowerCase().trim();
-  if (firstStore) {
-    const mapped = STORE_HASHTAG_MAP[firstStore];
-    add(mapped || toPascalHashtag(firstStore));
-  }
-
-  // 3. Food / category popular hashtag
-  if (options.isBraai) {
-    add('#BraaiSA');
-  } else if (options.isAlcohol) {
-    add('#DrinksSA');
-  } else {
-    const catKey = String(options.category || '').toLowerCase().trim();
-    add(CATEGORY_HASHTAG_MAP[catKey] || '#GroceryDealsSA');
-  }
-
-  // 4. Community / app anchor
-  add('#GroceryBuddyZA');
-
-  return tags.slice(0, 4);
 }
 
 export function formatPlatformCopyText(copy: PlatformCaption): string {
