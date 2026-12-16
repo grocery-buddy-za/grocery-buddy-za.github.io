@@ -6,6 +6,7 @@ import type {
   CatalogueMeta,
   CategoryKey,
   IndexedProduct,
+  LanguageCode,
   LoyaltyCardKey,
   ShopKey,
 } from '../../types/grocery';
@@ -20,6 +21,7 @@ interface SpecialsResultsSectionProps {
   catalogueStatus: 'loading' | 'ready' | 'error';
   catalogueWarning: string | null;
   catalogueMeta: CatalogueMeta | null;
+  language?: LanguageCode;
   searchQuery: string;
   deferredSearchQuery: string;
   fuzzyUsedQuery: string | null;
@@ -53,6 +55,7 @@ export function SpecialsResultsSection({
   catalogueStatus,
   catalogueWarning,
   catalogueMeta,
+  language = 'en',
   searchQuery,
   deferredSearchQuery,
   fuzzyUsedQuery,
@@ -83,10 +86,10 @@ export function SpecialsResultsSection({
       <div
         id="specials-product-grid"
         ref={resultsRef}
-        className="scroll-mt-20 flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-[var(--gb-text-muted)]"
+        className="scroll-mt-20 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[var(--gb-text-muted)]"
       >
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <h2 className="font-display text-base sm:text-lg font-bold text-[var(--gb-text)] mr-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h2 className="font-display text-base font-bold text-[var(--gb-text)] mr-1">
             {searchQuery.trim() ? `Results for “${searchQuery.trim()}”` : 'All specials'}
           </h2>
           <span className="tabular-nums">
@@ -196,7 +199,7 @@ export function SpecialsResultsSection({
       {catalogueStatus === 'loading' && catalogueLength <= 30 ? (
         <SpecialsGridSkeleton />
       ) : catalogueStatus === 'error' && catalogueLength === 0 ? (
-        <div className="rounded-2xl bg-[var(--gb-surface)] p-8 text-center shadow-[var(--gb-shadow-card)] space-y-3">
+        <div className="rounded-2xl bg-[var(--gb-surface)] p-6 text-center shadow-[var(--gb-shadow-card)] space-y-3">
           <p className="text-sm font-bold text-[var(--gb-text)]">
             Ag no — we couldn&apos;t load current specials right now
           </p>
@@ -214,7 +217,7 @@ export function SpecialsResultsSection({
           )}
         </div>
       ) : filteredProducts.length === 0 ? (
-        <div className="rounded-2xl bg-[var(--gb-surface)] p-8 text-center shadow-[var(--gb-shadow-card)]">
+        <div className="rounded-2xl bg-[var(--gb-surface)] p-6 text-center shadow-[var(--gb-shadow-card)]">
           <p className="text-sm font-semibold text-[var(--gb-text)]">
             {searchQuery.trim()
               ? `No specials available for “${searchQuery.trim()}” right now`
@@ -245,7 +248,7 @@ export function SpecialsResultsSection({
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {visibleProducts.map((item, itemIdx) => (
             <SpecialsProductCard
               key={item.id}
@@ -256,6 +259,7 @@ export function SpecialsResultsSection({
               shopMetaForItem={catalogueMeta?.shops[item.store]}
               ownedCards={ownedCards}
               unitPricesEnabled={unitPricesEnabled}
+              language={language}
               onOpenProduct={onOpenProduct}
               onToggleOrder={onToggleOrder}
               onToggleWatch={onToggleWatch}

@@ -209,6 +209,7 @@ export function SpecialsView({
         catalogueStatus={catalogueStatus}
         catalogueWarning={catalogueWarning}
         catalogueMeta={catalogueMeta}
+        language={language}
         searchQuery={s.searchQuery}
         deferredSearchQuery={s.deferredSearchQuery}
         fuzzyUsedQuery={s.fuzzyUsedQuery}

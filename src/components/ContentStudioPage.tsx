@@ -2,6 +2,7 @@ import {
   AlertCircle,
   ArrowLeft,
   Check,
+  ChevronDown,
   Copy,
   Download,
   ExternalLink,
@@ -69,6 +70,7 @@ import {ContentVideoPlayer} from './ContentVideoPlayer';
 import {CATEGORIES} from '../data/categories';
 import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types/grocery';
 import {ItemTile} from './ItemTile';
+import {t} from '../lib/i18n';
 import type {CatalogueLoadStatus} from './SignInScreen';
 
 interface ContentStudioPageProps {
@@ -274,6 +276,7 @@ export function ContentStudioPage({
 }: ContentStudioPageProps) {
   const [includeSingleStore, setIncludeSingleStore] = useState(true);
   const [themeFilter, setThemeFilter] = useState<ContentThemeFilter>('all');
+  const [showMoreThemes, setShowMoreThemes] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<'all' | CategoryKey>('all');
   const [storeFilter, setStoreFilter] = useState<'all' | ShopKey>('all');
   const [selectedId, setSelectedId] = useState<string>('');
@@ -999,30 +1002,70 @@ export function ContentStudioPage({
                 <div
                   role="group"
                   aria-label="Special theme filters"
-                  className="flex flex-wrap gap-1.5"
+                  className="flex flex-wrap gap-2"
                 >
-                  {THEME_FILTERS.map((t) => {
-                    const active = themeFilter === t.key;
+                  {THEME_FILTERS.filter((tf) => {
+                    const isPrimary =
+                      tf.key === 'all' || tf.key === 'weekend' || tf.key === 'braai';
+                    return (
+                      isPrimary ||
+                      showMoreThemes ||
+                      themeFilter === tf.key
+                    );
+                  }).map((tf) => {
+                    const active = themeFilter === tf.key;
                     return (
                       <button
-                        key={t.key}
+                        key={tf.key}
                         type="button"
-                        data-testid={`theme-filter-${t.key}`}
+                        data-testid={`theme-filter-${tf.key}`}
                         aria-pressed={active}
-                        onClick={() => setThemeFilter(t.key)}
-                        className={`min-h-[44px] rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                        onClick={() => setThemeFilter(tf.key)}
+                        className={`min-h-[44px] rounded-lg border px-3 py-1 text-xs font-bold transition-colors motion-reduce:transition-none cursor-pointer ${
                           active
                             ? 'border-[var(--gb-slip-ink)] bg-[var(--gb-slip-ink)] text-[var(--gb-slip-yellow)]'
                             : 'border-zinc-300 bg-[var(--gb-slip-paper)] text-[var(--gb-slip-ink)] hover:border-[var(--gb-slip-ink)]'
                         }`}
                       >
-                        {t.label}{' '}
+                        {tf.label}{' '}
                         <span className={active ? 'text-[var(--gb-slip-yellow)]/80' : 'text-zinc-500'}>
-                          ({themeCounts[t.key].toLocaleString()})
+                          ({themeCounts[tf.key].toLocaleString()})
                         </span>
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    data-testid="theme-filter-more"
+                    aria-expanded={
+                      showMoreThemes ||
+                      themeFilter === 'alcohol' ||
+                      themeFilter === 'staples'
+                    }
+                    onClick={() => setShowMoreThemes((prev) => !prev)}
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-zinc-300 bg-[var(--gb-slip-paper)] px-3 py-1 text-xs font-bold text-[var(--gb-slip-ink)] transition-colors motion-reduce:transition-none hover:border-[var(--gb-slip-ink)] cursor-pointer"
+                  >
+                    <span>
+                      {t(
+                        'en',
+                        showMoreThemes ||
+                          themeFilter === 'alcohol' ||
+                          themeFilter === 'staples'
+                          ? 'filter_less'
+                          : 'filter_more'
+                      )}
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none ${
+                        showMoreThemes ||
+                        themeFilter === 'alcohol' ||
+                        themeFilter === 'staples'
+                          ? 'rotate-180'
+                          : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
                 </div>
               </div>
 

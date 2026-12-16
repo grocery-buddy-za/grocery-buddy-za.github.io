@@ -1,6 +1,9 @@
+import {Check, Image as ImageIcon, Plus, Share2} from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {matchItemTile, type TileDefinition} from '../data/tileLibrary';
 import {useInView} from '../hooks/useIntersectionObserver';
+import {formatZar, getShopInfo} from '../lib/format';
+import {t, tFormat} from '../lib/i18n';
 import {acquireImageLoadSlot} from '../lib/imageLoadQueue';
 import {
   markOnlineImageFailed,
@@ -18,7 +21,18 @@ import {
   useDataSaverImages,
   useProductImage,
 } from '../lib/productImages';
-import type {CategoryKey, ShopKey} from '../types/grocery';
+import type {CategoryKey, LanguageCode, ShopKey} from '../types/grocery';
+
+export interface ItemTileCompareSummary {
+  language?: LanguageCode;
+  cheapestStore: ShopKey;
+  cheapestPrice: number;
+  sizeLabel?: string;
+  otherStores?: Array<{store: ShopKey; price: number}>;
+  inListQty?: number;
+  onShare?: () => void;
+  onAddToList?: () => void;
+}
 
 interface ItemTileProps {
   id?: string;
@@ -36,6 +50,7 @@ interface ItemTileProps {
   priority?: boolean;
   forceLoad?: boolean;
   className?: string;
+  compareSummary?: ItemTileCompareSummary;
 }
 
 interface ImageCandidate {
@@ -79,6 +94,7 @@ export function ItemTile({
   priority = false,
   forceLoad = false,
   className = '',
+  compareSummary,
 }: ItemTileProps) {
   const {tile} = useMemo(() => {
     if (tileOverride) return {tile: tileOverride};
@@ -308,7 +324,7 @@ export function ItemTile({
     setImgLoaded(false);
   };
 
-  return (
+  const tileMedia = (
     <div
       ref={containerRef}
       title={isStoreProduct ? name : tile.label}
@@ -342,36 +358,141 @@ export function ItemTile({
         </svg>
       )}
 
-      {isStoreProduct && !isPlaceholder && !imgLoaded && (
-        <img
-          src={PLACEHOLDER_PNG_URL}
-          alt=""
+      {isStoreProduct && isPlaceholder && (
+        <ImageIcon
+          className={`${
+            isCard ? 'h-8 w-8' : 'h-5 w-5'
+          } text-zinc-400 dark:text-zinc-500`}
           aria-hidden="true"
-          width={dims.width}
-          height={dims.height}
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          className={`absolute inset-0 h-full w-full object-contain rounded-lg ${imgPaddingClass}`}
         />
       )}
 
-      {isStoreProduct && activeImageSrc && (
+      {isStoreProduct && !isPlaceholder && activeImageSrc && (
         <img
           ref={imgRef}
           src={activeImageSrc}
           alt={name}
           width={dims.width}
           height={dims.height}
-          loading="lazy"
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : undefined}
           decoding="async"
           referrerPolicy="no-referrer"
           onLoad={handleImageLoad}
           onError={handleImageError}
           className={`absolute inset-0 h-full w-full object-contain rounded-lg ${imgPaddingClass} transition-opacity duration-150 motion-reduce:transition-none ${
-            isPlaceholder || imgLoaded ? 'opacity-100' : 'opacity-0'
+            imgLoaded ? 'opacity-100' : 'opacity-0'
           }`}
         />
+      )}
+    </div>
+  );
+
+  if (!compareSummary) {
+    return tileMedia;
+  }
+
+  const lang = compareSummary.language || 'en';
+  const shopLabel = getShopInfo(compareSummary.cheapestStore).label;
+  const sortedOthers = (compareSummary.otherStores || [])
+    .filter(
+      (o) =>
+        o.store !== compareSummary.cheapestStore &&
+        Number.isFinite(o.price) &&
+        o.price > 0
+    )
+    .sort((a, b) => a.price - b.price);
+  const hasMultipleShops = sortedOthers.length > 0;
+  const dearestPrice = hasMultipleShops
+    ? Math.max(...sortedOthers.map((o) => o.price))
+    : compareSummary.cheapestPrice;
+  const savingVsDearest = hasMultipleShops
+    ? dearestPrice - compareSummary.cheapestPrice
+    : 0;
+  const alsoText = hasMultipleShops
+    ? sortedOthers
+        .slice(0, 3)
+        .map((o) => `${getShopInfo(o.store).label} ${formatZar(o.price)}`)
+        .join(' · ')
+    : '';
+  const inListQty = compareSummary.inListQty || 0;
+  const inList = inListQty > 0;
+
+  return (
+    <div className="flex flex-col justify-between rounded-2xl bg-[var(--gb-surface)] p-3 sm:p-4 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none">
+      <div>
+        <div className="flex items-start gap-3">
+          {tileMedia}
+          <div className="min-w-0 flex-1">
+            <h3 className="line-clamp-2 text-sm font-medium leading-snug text-[var(--gb-text)]">
+              {name}
+            </h3>
+            {compareSummary.sizeLabel && (
+              <p className="mt-0.5 text-xs text-[var(--gb-text-muted)]">
+                {compareSummary.sizeLabel}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-3">
+          <p className="text-xs font-medium text-[var(--gb-text-muted)]">
+            {hasMultipleShops
+              ? tFormat(lang, 'card_cheapest_at', {store: shopLabel})
+              : shopLabel}
+          </p>
+          <p className="gb-price mt-0.5 text-[28px] leading-tight font-medium tracking-tight text-[var(--gb-text)] tabular-nums">
+            {formatZar(compareSummary.cheapestPrice)}
+          </p>
+          {hasMultipleShops && savingVsDearest > 0 && (
+            <p className="mt-1 text-xs font-medium text-[var(--gb-savings)] tabular-nums">
+              {tFormat(lang, 'card_save_vs_dearest', {
+                amount: formatZar(savingVsDearest),
+              })}
+            </p>
+          )}
+          {hasMultipleShops && alsoText && (
+            <p className="mt-1 line-clamp-1 text-xs text-[var(--gb-text-muted)] tabular-nums">
+              {tFormat(lang, 'card_also_at', {stores: alsoText})}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {(compareSummary.onShare || compareSummary.onAddToList) && (
+        <div className="mt-3 grid grid-cols-2 gap-2 pt-1">
+          <button
+            type="button"
+            onClick={compareSummary.onShare}
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--gb-surface-alt)] px-3 text-xs font-semibold text-[var(--gb-text)] whitespace-nowrap transition-opacity duration-150 motion-reduce:transition-none hover:opacity-85"
+          >
+            <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t(lang, 'card_share')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={compareSummary.onAddToList}
+            className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold whitespace-nowrap transition-colors duration-150 motion-reduce:transition-none ${
+              inList
+                ? 'bg-[var(--gb-savings)] text-[var(--gb-on-brand)] hover:opacity-95'
+                : 'bg-[var(--gb-brand)] text-[var(--gb-on-brand)] hover:bg-[var(--gb-brand-hover)]'
+            }`}
+          >
+            {inList ? (
+              <>
+                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {tFormat(lang, 'card_added_qty', {qty: inListQty})}
+                </span>
+              </>
+            ) : (
+              <>
+                <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t(lang, 'card_add_to_list')}</span>
+              </>
+            )}
+          </button>
+        </div>
       )}
     </div>
   );

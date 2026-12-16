@@ -1,5 +1,6 @@
-import type {RefObject} from 'react';
+import {type RefObject, useState} from 'react';
 import {
+  ChevronDown,
   Clock,
   ImageOff,
   Scale,
@@ -85,6 +86,10 @@ export function SpecialsFilterBar({
   hideEnded,
   onToggleHideEnded,
 }: SpecialsFilterBarProps) {
+  const [showMoreChips, setShowMoreChips] = useState(false);
+  const hasSecondaryActive = selectedBrand !== 'all';
+  const moreExpanded = showMoreChips || hasSecondaryActive;
+
   return (
     <section className="sm:sticky sm:top-[64px] z-20 rounded-2xl bg-[var(--gb-surface)]/95 backdrop-blur-md p-2.5 sm:p-3.5 shadow-[var(--gb-shadow-card)] border border-[var(--gb-border)] space-y-2">
       <div className="flex items-center gap-2">
@@ -214,18 +219,18 @@ export function SpecialsFilterBar({
       </div>
 
       {/* Quick SA shopper toggles & dynamic brand chips */}
-      <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5 pr-4 scroll-px-2">
+      <div className="flex flex-wrap items-center gap-2 pb-1">
         <button
           type="button"
           onClick={onToggleOnSpecialOnly}
           aria-pressed={onSpecialOnly}
-          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+          className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl px-3 text-xs font-semibold transition-colors motion-reduce:transition-none whitespace-nowrap ${
             onSpecialOnly
-              ? 'bg-[var(--gb-savings)] text-[var(--gb-on-brand)] shadow-2xs'
+              ? 'bg-[var(--gb-brand)] text-[var(--gb-on-brand)] shadow-2xs'
               : 'bg-[var(--gb-surface-alt)] text-[var(--gb-text)] hover:opacity-85'
           }`}
         >
-          <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <Tag className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>On special</span>
         </button>
 
@@ -234,9 +239,9 @@ export function SpecialsFilterBar({
           onClick={onToggleVatZeroOnly}
           aria-pressed={vatZeroOnly}
           title="Show South African 0% VAT basic essentials"
-          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+          className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl px-3 text-xs font-semibold transition-colors motion-reduce:transition-none whitespace-nowrap ${
             vatZeroOnly
-              ? 'bg-[var(--gb-savings)] text-[var(--gb-on-brand)] shadow-2xs'
+              ? 'bg-[var(--gb-brand)] text-[var(--gb-on-brand)] shadow-2xs'
               : 'bg-[var(--gb-surface-alt)] text-[var(--gb-text)] hover:opacity-85'
           }`}
         >
@@ -248,72 +253,87 @@ export function SpecialsFilterBar({
           onClick={() => setDataSaverImages(!dataSaverImages)}
           aria-pressed={dataSaverImages}
           title="Hide product photos to save mobile data — tap Load photo on any item"
-          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+          className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl px-3 text-xs font-semibold transition-colors motion-reduce:transition-none whitespace-nowrap ${
             dataSaverImages
-              ? 'bg-[var(--gb-info)] text-[var(--gb-on-brand)] shadow-2xs'
+              ? 'bg-[var(--gb-brand)] text-[var(--gb-on-brand)] shadow-2xs'
               : 'bg-[var(--gb-surface-alt)] text-[var(--gb-text)] hover:opacity-85'
           }`}
         >
-          <ImageOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <ImageOff className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{dataSaverImages ? 'Data saver: On' : 'Data saver'}</span>
         </button>
 
-        <InfoTooltip
-          mode="guide"
-          label="Price guide"
-          className="shrink-0 bg-[var(--gb-surface-alt)]"
-        />
+        <button
+          type="button"
+          onClick={() => setShowMoreChips((prev) => !prev)}
+          aria-expanded={moreExpanded}
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface)] px-3 text-xs font-semibold text-[var(--gb-text)] transition-colors motion-reduce:transition-none hover:bg-[var(--gb-surface-alt)] whitespace-nowrap"
+        >
+          <span>{t(language, moreExpanded ? 'filter_less' : 'filter_more')}</span>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none ${
+              moreExpanded ? 'rotate-180' : ''
+            }`}
+            aria-hidden="true"
+          />
+        </button>
 
-        {(topBrands.length > 0 || selectedBrand !== 'all') && (
+        {moreExpanded && (
           <>
-            <span
-              aria-hidden="true"
-              className="mx-0.5 h-5 w-px shrink-0 bg-[var(--gb-border)]"
+            <InfoTooltip
+              mode="guide"
+              label="Price guide"
+              className="shrink-0 bg-[var(--gb-surface-alt)]"
             />
-            {selectedBrand !== 'all' && (
-              <button
-                type="button"
-                onClick={() => onSelectBrand('all')}
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl bg-[var(--gb-surface-alt)] px-3 text-xs font-semibold text-[var(--gb-text)] whitespace-nowrap"
-              >
-                <span>All brands</span>
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+
+            {(topBrands.length > 0 || selectedBrand !== 'all') && (
+              <>
+                {selectedBrand !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectBrand('all')}
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl bg-[var(--gb-surface-alt)] px-3 text-xs font-semibold text-[var(--gb-text)] whitespace-nowrap"
+                  >
+                    <span>All brands</span>
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+                {selectedBrand !== 'all' &&
+                  !topBrands.some((b) => b.key === selectedBrand) && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectBrand('all')}
+                      aria-pressed="true"
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl bg-[var(--gb-brand)] px-3 text-xs font-semibold text-[var(--gb-on-brand)] whitespace-nowrap capitalize"
+                    >
+                      <span>{selectedBrand.replace(/-/g, ' ')}</span>
+                    </button>
+                  )}
+                {topBrands.map((brand) => {
+                  const active = selectedBrand === brand.key;
+                  return (
+                    <button
+                      key={brand.key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        onSelectBrand(selectedBrand === brand.key ? 'all' : brand.key)
+                      }
+                      className={`inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl px-3 text-xs font-semibold transition-colors motion-reduce:transition-none whitespace-nowrap ${
+                        active
+                          ? 'bg-[var(--gb-brand)] text-[var(--gb-on-brand)]'
+                          : 'border border-[var(--gb-border)] bg-[var(--gb-surface)] text-[var(--gb-text-secondary)] hover:bg-[var(--gb-surface-alt)]'
+                      }`}
+                    >
+                      <span>{brand.label}</span>
+                      <span className="text-xs opacity-70 tabular-nums">
+                        ({brand.count})
+                      </span>
+                    </button>
+                  );
+                })}
+              </>
             )}
-            {selectedBrand !== 'all' &&
-              !topBrands.some((b) => b.key === selectedBrand) && (
-                <button
-                  type="button"
-                  onClick={() => onSelectBrand('all')}
-                  aria-pressed="true"
-                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl bg-[var(--gb-text)] px-3.5 text-xs font-semibold text-[var(--gb-surface)] whitespace-nowrap capitalize"
-                >
-                  <span>{selectedBrand.replace(/-/g, ' ')}</span>
-                </button>
-              )}
-            {topBrands.map((brand) => {
-              const active = selectedBrand === brand.key;
-              return (
-                <button
-                  key={brand.key}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() =>
-                    onSelectBrand(selectedBrand === brand.key ? 'all' : brand.key)
-                  }
-                  className={`inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-[var(--gb-text)] text-[var(--gb-surface)]'
-                      : 'border border-[var(--gb-border)] bg-[var(--gb-surface)] text-[var(--gb-text-secondary)] hover:bg-[var(--gb-surface-alt)]'
-                  }`}
-                >
-                  <span>{brand.label}</span>
-                  <span className="text-xs opacity-70 tabular-nums">
-                    ({brand.count})
-                  </span>
-                </button>
-              );
-            })}
           </>
         )}
       </div>
