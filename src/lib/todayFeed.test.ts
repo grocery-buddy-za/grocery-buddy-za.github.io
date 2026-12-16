@@ -17,24 +17,24 @@ function makeItem(over: Partial<ContentSpecialItem> = {}): ContentSpecialItem {
       {
         store: 'checkers',
         storeLabel: 'Checkers',
-        price: 20,
-        formattedPrice: 'R20.00',
+        price: 50,
+        formattedPrice: 'R50.00',
         isCheapest: true,
         isTie: false,
       },
       {
         store: 'shoprite',
         storeLabel: 'Shoprite',
-        price: 30,
-        formattedPrice: 'R30.00',
+        price: 70,
+        formattedPrice: 'R70.00',
         isCheapest: false,
         isTie: false,
       },
     ],
     cheapestStores: [],
-    lowestPrice: 20,
-    highestPrice: 30,
-    priceDiff: 10,
+    lowestPrice: 50,
+    highestPrice: 70,
+    priceDiff: 20,
     hasSingleWinner: true,
     isStaple: true,
     isBraai: false,
@@ -46,36 +46,89 @@ function makeItem(over: Partial<ContentSpecialItem> = {}): ContentSpecialItem {
   };
 }
 
-test('pickBestDealToday chooses the multi-shop product with the largest price gap', () => {
+test('pickBestDealToday picks the best believable deal by ratio, preferring explicit images', () => {
   const singleStore = makeItem({
     id: 'single',
+    lowestPrice: 50,
+    highestPrice: 100,
     priceDiff: 50,
     stores: [makeItem().stores[0]],
   });
-  const smallGap = makeItem({id: 'small', priceDiff: 5});
-  const biggestGap = makeItem({id: 'big', priceDiff: 24.5});
+  const alcohol = makeItem({
+    id: 'wine',
+    category: 'liquor',
+    isAlcohol: true,
+    lowestPrice: 100,
+    highestPrice: 180,
+    priceDiff: 80,
+  });
+  const shampoo = makeItem({
+    id: 'shampoo',
+    category: 'personal',
+    lowestPrice: 60,
+    highestPrice: 100,
+    priceDiff: 40,
+  });
+  const mismatchedPack = makeItem({
+    id: 'mismatch',
+    lowestPrice: 25,
+    highestPrice: 100,
+    priceDiff: 75, // 75% > 60%
+  });
+  const smallRatio = makeItem({
+    id: 'small-ratio',
+    lowestPrice: 100,
+    highestPrice: 120,
+    priceDiff: 20, // 16.7%
+  });
+  const bestNoImg = makeItem({
+    id: 'best-no-img',
+    lowestPrice: 40,
+    highestPrice: 100,
+    priceDiff: 60, // 60%
+  });
+  const bestWithImg = makeItem({
+    id: 'best-with-img',
+    lowestPrice: 50,
+    highestPrice: 100,
+    priceDiff: 50, // 50%
+    imageCandidates: [
+      {
+        store: 'checkers',
+        rawName: 'Best With Img',
+        explicitImages: ['https://example.com/item.webp'],
+      },
+    ],
+  });
 
-  assert.equal(pickBestDealToday([singleStore, smallGap, biggestGap])?.id, 'big');
-  assert.equal(pickBestDealToday([singleStore]), null);
+  // Prefers explicit image among valid candidates
+  assert.equal(
+    pickBestDealToday([singleStore, alcohol, shampoo, mismatchedPack, smallRatio, bestNoImg, bestWithImg])?.id,
+    'best-with-img'
+  );
+  // Without explicit images, picks largest priceDiff / highestPrice <= 0.6
+  assert.equal(
+    pickBestDealToday([singleStore, alcohol, shampoo, mismatchedPack, smallRatio, bestNoImg])?.id,
+    'best-no-img'
+  );
+  // Returns null if none qualify
+  assert.equal(pickBestDealToday([singleStore, alcohol, shampoo, mismatchedPack]), null);
   assert.equal(pickBestDealToday([]), null);
 });
 
 test('buildTodayShelfOrder puts biggest savings first midweek and braai first Fri/Sat', () => {
-  // Wednesday in June 2026
   const wed = new Date(2026, 5, 10);
   assert.deepEqual(
     buildTodayShelfOrder(wed).map((s) => s.id),
     ['bigsave', 'braai', 'fresh', 'snacks', 'staples']
   );
 
-  // Friday in June 2026
   const fri = new Date(2026, 5, 12);
   assert.deepEqual(
     buildTodayShelfOrder(fri).map((s) => s.id),
     ['braai', 'bigsave', 'fresh', 'snacks', 'staples']
   );
 
-  // Saturday in June 2026
   const sat = new Date(2026, 5, 13);
   assert.equal(buildTodayShelfOrder(sat)[0].id, 'braai');
 });
@@ -88,13 +141,80 @@ test('buildTodayShelfOrder prepends festive season in December', () => {
   );
 });
 
+test('buildTodayShelves excludes alcohol, mismatched packs, expensive staples, and non-food staples', () => {
+  const items: ContentSpecialItem[] = [
+    ...Array.from({length: 5}, (_, i) =>
+      makeItem({
+        id: `staple-${i}`,
+        productName: `Maize Meal ${i}`,
+        isStaple: true,
+        category: 'pantry',
+        lowestPrice: 50,
+        highestPrice: 70,
+        priceDiff: 20,
+      })
+    ),
+    makeItem({
+      id: 'expensive-staple',
+      productName: 'Bulk Rice Pallet',
+      isStaple: true,
+      category: 'pantry',
+      lowestPrice: 1073.95,
+      highestPrice: 1200,
+      priceDiff: 126.05,
+    }),
+    makeItem({
+      id: 'shampoo-staple',
+      productName: 'Everyday Shampoo 500ml',
+      isStaple: true,
+      category: 'personal',
+      lowestPrice: 45,
+      highestPrice: 60,
+      priceDiff: 15,
+    }),
+    makeItem({
+      id: 'alcohol-item',
+      productName: 'Red Wine 750ml',
+      isAlcohol: true,
+      isStaple: true,
+      isWeekendSpecial: true,
+      category: 'liquor',
+      lowestPrice: 80,
+      highestPrice: 120,
+      priceDiff: 40,
+    }),
+    makeItem({
+      id: 'mismatch-bigsave',
+      productName: 'Rice 2kg vs 10kg',
+      isStaple: false,
+      category: 'pantry',
+      lowestPrice: 30,
+      highestPrice: 150,
+      priceDiff: 120, // 80% > 60%
+    }),
+  ];
+
+  const shelves = buildTodayShelves(items, new Date(2026, 5, 10));
+  for (const shelf of shelves) {
+    assert.equal(shelf.items.some((i) => i.isAlcohol), false);
+  }
+  const staples = shelves.find((s) => s.id === 'staples');
+  assert.ok(staples);
+  assert.equal(staples.items.some((i) => i.id === 'expensive-staple'), false);
+  assert.equal(staples.items.some((i) => i.id === 'shampoo-staple'), false);
+
+  const bigsave = shelves.find((s) => s.id === 'bigsave');
+  assert.ok(bigsave);
+  assert.equal(bigsave.items.some((i) => i.id === 'mismatch-bigsave'), false);
+});
+
 test('buildTodayShelves hides shelves with fewer than 4 items and caps at 10', () => {
   const items = [
     ...Array.from({length: 12}, (_, i) =>
-      makeItem({id: `staple-${i}`, isStaple: true, priceDiff: 2})
+      makeItem({id: `staple-${i}`, isStaple: true, priceDiff: 2, lowestPrice: 50, highestPrice: 52})
     ),
     ...Array.from({length: 3}, (_, i) =>
-      makeItem({id: `braai-${i}`, isBraai: true, isStaple: false, priceDiff: 1})
+      makeItem({id: `braai-${i}`, isBraai: true, isStaple: false, priceDiff: 1, lowestPrice: 50, highestPrice: 51})
     ),
   ];
 
@@ -103,4 +223,22 @@ test('buildTodayShelves hides shelves with fewer than 4 items and caps at 10', (
   const staples = shelves.find((s) => s.id === 'staples');
   assert.ok(staples);
   assert.equal(staples.items.length, 10);
+});
+
+test('Festive season shelf picks festive food first and excludes alcohol/household', () => {
+  const items: ContentSpecialItem[] = [
+    makeItem({id: 'f1', productName: 'Smoked Gammon 2kg', category: 'meat', isAlcohol: false}),
+    makeItem({id: 'f2', productName: 'Mince Pies 6 Pack', category: 'bakery', isAlcohol: false}),
+    makeItem({id: 'f3', productName: 'Nougat Bar 100g', category: 'snacks', isAlcohol: false}),
+    makeItem({id: 'f4', productName: 'Fresh Cream 250ml', category: 'dairy', isAlcohol: false}),
+    makeItem({id: 'f-alc', productName: 'Christmas Wine 750ml', category: 'liquor', isAlcohol: true}),
+    makeItem({id: 'f-hh', productName: 'Festive Cleaner 500ml', category: 'household', isAlcohol: false}),
+  ];
+
+  const shelves = buildTodayShelves(items, new Date(2026, 11, 15));
+  const festive = shelves.find((s) => s.id === 'festive');
+  assert.ok(festive);
+  assert.equal(festive.items.length, 4);
+  assert.equal(festive.items.some((i) => i.id === 'f-alc'), false);
+  assert.equal(festive.items.some((i) => i.id === 'f-hh'), false);
 });

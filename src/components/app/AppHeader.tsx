@@ -62,7 +62,7 @@ export function AppHeader({
 
         <nav
           aria-label="Primary navigation"
-          className="hidden lg:flex items-center gap-1.5 xl:gap-2.5"
+          className="hidden md:flex items-center gap-1.5 xl:gap-2.5"
         >
           {navItems.map((item) => {
             const active = view === item.key;

@@ -90,7 +90,7 @@ export function TodayHeroAndShelves({
             <div className="h-7 w-24 rounded bg-zinc-200 dark:bg-zinc-800" />
             <div className="h-3 w-20 rounded bg-zinc-200 dark:bg-zinc-800" />
           </div>
-          <div className="h-20 w-20 shrink-0 rounded-xl bg-zinc-200 dark:bg-zinc-800" />
+          <div className="h-28 w-28 shrink-0 rounded-xl bg-zinc-200 dark:bg-zinc-800" />
         </div>
 
         {[0, 1].map((shelfKey) => (
@@ -138,7 +138,7 @@ export function TodayHeroAndShelves({
             type="button"
             data-testid="today-hero-card"
             onClick={() => openItem(heroItem)}
-            className="flex w-full items-center justify-between gap-4 rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-4 text-left shadow-[var(--gb-shadow-card)] transition-transform duration-150 motion-reduce:transition-none active:scale-[0.98]"
+            className="flex w-full items-center justify-between gap-4 rounded-2xl border border-[var(--gb-brand)]/20 bg-[var(--gb-brand-soft)]/50 p-4 text-left shadow-[var(--gb-shadow-card)] transition-transform duration-150 motion-reduce:transition-none active:scale-[0.98]"
           >
             <div className="min-w-0 flex-1 space-y-1">
               <p className="text-xs font-semibold uppercase tracking-wide text-[var(--gb-brand)]">
@@ -161,15 +161,17 @@ export function TodayHeroAndShelves({
                 </p>
               )}
             </div>
-            <ItemTile
-              name={primary?.rawName || heroItem.productName}
-              category={heroItem.category}
-              store={primary?.store || cheapest?.store}
-              imageWeb={primary?.explicitImages[0]}
-              size="xl"
-              priority={true}
-              className="rounded-xl"
-            />
+            <div className="h-28 w-28 shrink-0">
+              <ItemTile
+                name={primary?.rawName || heroItem.productName}
+                category={heroItem.category}
+                store={primary?.store || cheapest?.store}
+                imageWeb={primary?.explicitImages[0]}
+                size="card"
+                priority={true}
+                className="h-28 w-28 rounded-xl bg-white"
+              />
+            </div>
           </button>
         );
       })()}

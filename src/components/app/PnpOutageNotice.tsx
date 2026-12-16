@@ -52,37 +52,28 @@ export function PnpOutageNotice() {
         <section
           aria-label="Pick n Pay outage notice"
           data-testid="pnp-outage-banner"
-          className="mb-3 w-full max-w-full min-w-0 rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-warning-bg)] px-3.5 py-3 text-[var(--gb-text)] shadow-xs"
+          className="mb-3 w-full max-w-full min-w-0 rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-warning-bg)] px-3 py-1.5 text-[var(--gb-text)] shadow-xs"
         >
-          <div className="flex items-start gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
             <AlertTriangle
-              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gb-warning)]"
+              className="h-4 w-4 shrink-0 text-[var(--gb-warning)]"
               aria-hidden="true"
             />
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="text-sm font-bold leading-snug text-[var(--gb-text)]">
-                Pick n Pay asap! &amp; website are offline
-              </p>
-              <p className="text-xs leading-relaxed text-[var(--gb-text-secondary)]">
-                In-date Pick n Pay specials are still listed below. Physical stores remain open and
-                grocery delivery works on <strong>Mr D</strong>. Bring a physical Smart Shopper
-                card or give the cashier your number at the till.
-              </p>
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setOpen(true)}
-                  className="inline-flex min-h-[36px] items-center rounded-xl bg-[var(--gb-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--gb-text)] border border-[var(--gb-border)] hover:bg-[var(--gb-surface-alt)] transition-colors cursor-pointer"
-                >
-                  What&rsquo;s affected &amp; data breach info
-                </button>
-              </div>
-            </div>
+            <p className="min-w-0 flex-1 truncate text-xs sm:text-sm font-semibold text-[var(--gb-text)]">
+              Pick n Pay asap! &amp; website are offline
+            </p>
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="inline-flex min-h-[44px] shrink-0 items-center px-1.5 text-xs font-semibold text-[var(--gb-brand)] underline underline-offset-2 hover:opacity-80 transition-opacity motion-reduce:transition-none cursor-pointer whitespace-nowrap"
+            >
+              Details
+            </button>
             <button
               type="button"
               onClick={handleDismiss}
               aria-label="Dismiss Pick n Pay outage notice"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--gb-text-secondary)] hover:bg-black/5 transition-colors cursor-pointer"
+              className="flex h-11 w-11 -mr-1.5 shrink-0 items-center justify-center rounded-full text-[var(--gb-text-secondary)] hover:bg-black/5 transition-colors motion-reduce:transition-none cursor-pointer"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

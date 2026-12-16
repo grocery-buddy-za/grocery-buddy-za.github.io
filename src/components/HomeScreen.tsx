@@ -126,23 +126,8 @@ export function HomeScreen({
 
   return (
     <div className="space-y-4 w-full min-w-0 max-w-full box-border">
-      {/* Phase H1: Today top bar — rounded search, "Today" label, date title */}
-      <header className="space-y-3 px-1">
-        <button
-          type="button"
-          onClick={() => {
-            const input = document.querySelector<HTMLInputElement>(
-              '[data-testid="home-search-input"]'
-            );
-            input?.focus();
-            input?.scrollIntoView({behavior: 'smooth', block: 'center'});
-          }}
-          className="flex min-h-[44px] w-full items-center gap-2 rounded-full border border-[var(--gb-border)] bg-[var(--gb-surface)] px-4 text-left text-sm text-[var(--gb-text-muted)] shadow-xs transition-colors motion-reduce:transition-none hover:border-[var(--gb-brand)]"
-        >
-          <Search className="h-4 w-4 shrink-0 text-[var(--gb-text-muted)]" aria-hidden="true" />
-          <span className="truncate">{t(language, 'home_search_placeholder')}</span>
-        </button>
-
+      {/* Today header */}
+      <header className="px-1">
         <div className="flex items-end justify-between gap-2">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-[var(--gb-text-muted)]">
@@ -161,16 +146,6 @@ export function HomeScreen({
           </button>
         </div>
       </header>
-
-      <TodayHeroAndShelves
-        language={language}
-        catalogue={catalogue}
-        catalogueMeta={catalogueMeta}
-        catalogueStatus={catalogueStatus}
-        onOpenProduct={onOpenProduct}
-        onCompareOnList={onCompareOnList}
-        onSeeAll={() => onNavigate('specials')}
-      />
 
       {/* Hero Search & Actions Card */}
       <section
@@ -368,6 +343,16 @@ export function HomeScreen({
           </div>
         </div>
       </section>
+
+      <TodayHeroAndShelves
+        language={language}
+        catalogue={catalogue}
+        catalogueMeta={catalogueMeta}
+        catalogueStatus={catalogueStatus}
+        onOpenProduct={onOpenProduct}
+        onCompareOnList={onCompareOnList}
+        onSeeAll={() => onNavigate('specials')}
+      />
 
       {/* Best deals this week + Monthly savings goal */}
       <div className="w-full max-w-full min-w-0">

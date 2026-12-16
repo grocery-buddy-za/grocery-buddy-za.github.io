@@ -153,7 +153,7 @@ export function pickTopWeeklyDeals(
     const savingAmount = Number(
       Math.max(comboSaving, cardSaving, multiSaving, directComboSaving).toFixed(2)
     );
-    if (savingAmount < 2 || savingAmount > effPrice * 1.4) continue;
+    if (savingAmount < 2 || savingAmount >= effPrice * 0.98) continue;
 
     const dedupeKey = `${prod.store}:${prod.normalizedKey}`;
     if (seenKeys.has(dedupeKey)) continue;

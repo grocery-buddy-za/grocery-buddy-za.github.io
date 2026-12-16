@@ -72,7 +72,7 @@ export function AppBottomNav({
       id="bottom-tabs"
       aria-label="Mobile navigation"
       data-testid="mobile-nav-bar"
-      className="border-t border-[var(--gb-border)] bg-[var(--gb-surface)] px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]"
+      className="md:hidden border-t border-[var(--gb-border)] bg-[var(--gb-surface)] px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;

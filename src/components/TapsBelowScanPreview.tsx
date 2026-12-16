@@ -378,9 +378,11 @@ export function HomeTapsBelowScan({
               {t(language, 'home_your_savings')}
             </h2>
           </div>
-          <span className="gb-price text-xs font-bold text-[var(--gb-savings)] tabular-nums">
-            {savings.progressPct}% of goal
-          </span>
+          {savings.hasLoggedEntries && (
+            <span className="gb-price text-xs font-bold text-[var(--gb-savings)] tabular-nums">
+              {savings.progressPct}% of goal
+            </span>
+          )}
         </div>
 
         <p className="text-sm text-[var(--gb-text)] tabular-nums">

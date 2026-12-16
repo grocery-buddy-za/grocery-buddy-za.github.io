@@ -3,9 +3,33 @@ import {
   type ContentThemeFilter,
   filterAndSortContentItems,
 } from './contentPost';
+import type {CategoryKey} from '../types/grocery';
 
 export const TODAY_SHELF_MAX_ITEMS = 10;
 export const TODAY_SHELF_MIN_ITEMS = 4;
+
+const NON_FOOD_CATEGORIES = new Set<CategoryKey>([
+  'household',
+  'baby',
+  'personal',
+  'health',
+  'pet',
+  'outdoor',
+]);
+
+const FESTIVE_FOOD_RE =
+  /\b(?:turkey|gammon|ham|christmas|festive|mince pies?|pudding|fruit cake|nuts|dates|nougat|marshmallows|chocolates?|sweets|cheese|cream|crackers|biscuits|trifle|custard|cranberry|cookies|panettone|roast|salmon|prawns|snacks)\b/i;
+
+function hasExplicitImage(item: ContentSpecialItem): boolean {
+  return item.imageCandidates.some(
+    (c) => Array.isArray(c.explicitImages) && c.explicitImages.length > 0
+  );
+}
+
+function getPriceGapRatio(item: ContentSpecialItem): number {
+  if (!Number.isFinite(item.highestPrice) || item.highestPrice <= 0) return Infinity;
+  return item.priceDiff / item.highestPrice;
+}
 
 export interface TodayShelfConfig {
   id: 'festive' | 'braai' | 'bigsave' | 'fresh' | 'snacks' | 'staples';
@@ -24,22 +48,39 @@ export interface TodayShelf extends TodayShelfConfig {
 }
 
 /**
- * Picks the product with the largest price gap between 2+ shops.
- * Returns null if no multi-shop item with a positive gap exists.
+ * Picks a believable featured deal across 2+ shops:
+ * - Not alcohol, not non-food (household/baby/personal/health/pet/outdoor)
+ * - Sold in 2+ shops, lowestPrice >= 20, priceDiff >= 10
+ * - priceDiff / highestPrice <= 0.6 (rejects mismatched pack sizes)
+ * - Prefers items with an explicit image if any exist
+ * - Ranks by largest priceDiff / highestPrice, breaking ties by larger priceDiff
  */
 export function pickBestDealToday(
   items: ContentSpecialItem[]
 ): ContentSpecialItem | null {
-  let best: ContentSpecialItem | null = null;
-  for (const item of items) {
-    if (item.stores.length < 2 || !Number.isFinite(item.priceDiff) || item.priceDiff <= 0) {
-      continue;
-    }
-    if (!best || item.priceDiff > best.priceDiff) {
-      best = item;
-    }
-  }
-  return best;
+  const candidates = items.filter((item) => {
+    if (item.isAlcohol) return false;
+    if (NON_FOOD_CATEGORIES.has(item.category)) return false;
+    if (item.stores.length < 2) return false;
+    if (!Number.isFinite(item.lowestPrice) || item.lowestPrice < 20) return false;
+    if (!Number.isFinite(item.priceDiff) || item.priceDiff < 10) return false;
+    if (!Number.isFinite(item.highestPrice) || item.highestPrice <= 0) return false;
+    if (item.priceDiff / item.highestPrice > 0.6) return false;
+    return true;
+  });
+
+  if (candidates.length === 0) return null;
+
+  const withImages = candidates.filter(hasExplicitImage);
+  const pool = withImages.length > 0 ? withImages : candidates;
+
+  pool.sort((a, b) => {
+    const ratioDiff = getPriceGapRatio(b) - getPriceGapRatio(a);
+    if (Math.abs(ratioDiff) > 1e-9) return ratioDiff;
+    return b.priceDiff - a.priceDiff;
+  });
+
+  return pool[0] || null;
 }
 
 /**
@@ -99,8 +140,12 @@ export function buildTodayShelfOrder(now: Date = new Date()): TodayShelfConfig[]
 
 /**
  * Builds populated Today shelves using the existing theme filters.
- * - Caps each shelf to at most 10 items.
- * - Hides any shelf with fewer than 4 items.
+ * - Excludes alcohol from every shelf.
+ * - "Biggest savings" drops items with priceDiff / highestPrice > 0.6.
+ * - "Staples" drops non-food categories and items with lowestPrice > 400.
+ * - "Festive season" shows non-alcohol, non-household festive food (or falls back to non-alcohol, non-household weekend items if < 4 match).
+ * - In every shelf, puts items with an explicit image first when there are at least 4 of them.
+ * - Caps each shelf to at most 10 items and hides any shelf with fewer than 4 items.
  */
 export function buildTodayShelves(
   items: ContentSpecialItem[],
@@ -112,11 +157,53 @@ export function buildTodayShelves(
   const shelves: TodayShelf[] = [];
 
   for (const config of buildTodayShelfOrder(now)) {
-    const matched = filterAndSortContentItems(items, config.filter);
+    let matched: ContentSpecialItem[];
+
+    if (config.id === 'festive') {
+      const festiveFood = items.filter(
+        (item) =>
+          !item.isAlcohol &&
+          item.category !== 'household' &&
+          FESTIVE_FOOD_RE.test(item.productName)
+      );
+      if (festiveFood.length >= minPerShelf) {
+        matched = festiveFood;
+      } else {
+        matched = filterAndSortContentItems(items, 'weekend').filter(
+          (item) => !item.isAlcohol && item.category !== 'household'
+        );
+      }
+    } else {
+      matched = filterAndSortContentItems(items, config.filter).filter(
+        (item) => !item.isAlcohol
+      );
+      if (config.id === 'bigsave') {
+        matched = matched.filter(
+          (item) =>
+            Number.isFinite(item.highestPrice) &&
+            item.highestPrice > 0 &&
+            item.priceDiff / item.highestPrice <= 0.6
+        );
+      } else if (config.id === 'staples') {
+        matched = matched.filter(
+          (item) =>
+            !NON_FOOD_CATEGORIES.has(item.category) &&
+            item.lowestPrice <= 400
+        );
+      }
+    }
+
     if (matched.length < minPerShelf) continue;
+
+    const withImages = matched.filter(hasExplicitImage);
+    const ordered =
+      withImages.length >= minPerShelf
+        ? [...withImages, ...matched.filter((item) => !hasExplicitImage(item))]
+        : matched;
+
     shelves.push({
       ...config,
-      items: matched.slice(0, cap),
+      items: ordered.slice(0, cap),
     });
   }
 

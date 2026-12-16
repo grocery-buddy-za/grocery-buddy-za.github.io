@@ -207,6 +207,12 @@ html.dark {
   box-sizing: border-box;
 }
 
+@media (min-width: 768px) {
+  #bottom-tabs {
+    display: none;
+  }
+}
+
 .gb-app-shell {
   background-color: var(--gb-canvas);
 }

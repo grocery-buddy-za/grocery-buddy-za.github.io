@@ -275,3 +275,51 @@ test('computeMonthlySavingsSummary totals current month entries cleanly', () => 
   assert.equal(summary.progressPct, 82);
   assert.equal(summary.hasLoggedEntries, true);
 });
+
+test('pickTopWeeklyDeals skips deals whose saving equals their effective price', () => {
+  const deals = pickTopWeeklyDeals(
+    [
+      makeProduct({
+        id: 'bogo-1',
+        name: 'Coffee Beans 1kg',
+        category: 'hot',
+        store: 'checkers',
+        price: 417.99,
+        combo: {
+          isCombo: false,
+          packQty: 1,
+          unitPrice: 417.99,
+          saving: 417.99,
+          regularPrice: 835.98,
+          bestChoice: 'single',
+          badgeText: 'Save R417.99',
+          detailText: '',
+        },
+      }),
+      makeProduct({
+        id: 'real-1',
+        name: 'Olive Oil 750ml',
+        category: 'pantry',
+        store: 'checkers',
+        price: 99.99,
+        combo: {
+          isCombo: false,
+          packQty: 1,
+          unitPrice: 99.99,
+          saving: 30,
+          regularPrice: 129.99,
+          bestChoice: 'single',
+          badgeText: 'Save R30',
+          detailText: '',
+        },
+      }),
+    ],
+    ['xtra'],
+    null,
+    5
+  );
+
+  assert.equal(deals.length, 1);
+  assert.equal(deals[0].product.id, 'real-1');
+});
+
