@@ -217,7 +217,7 @@ export function HomeQuickCompareCard({
                   : ''}
               </p>
             )}
-            <h3 className="text-sm sm:text-base font-bold text-[var(--gb-text)] line-clamp-1">
+            <h3 className="text-sm sm:text-base font-bold leading-snug text-[var(--gb-text)] break-words">
               {heroRow.product.name}
             </h3>
           </div>
@@ -332,7 +332,7 @@ export function HomeQuickCompareCard({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--gb-text-muted)]">
-                    <span className="truncate font-medium text-[var(--gb-text-secondary)]">
+                    <span className="font-medium text-[var(--gb-text-secondary)] break-words">
                       {row.product.name}
                     </span>
                     {rowQual.validToLabel && (
@@ -516,7 +516,7 @@ export function HomeQuickCompareCard({
                           onClick={() => onOpenProduct(offer.id)}
                           className="min-w-0 flex-1 text-left"
                         >
-                          <p className="text-xs font-semibold text-[var(--gb-text)] line-clamp-1">
+                          <p className="text-xs font-semibold leading-snug text-[var(--gb-text)] break-words">
                             {offer.name}
                           </p>
                           <p className="text-xs text-[var(--gb-text-muted)] tabular-nums">

@@ -47,7 +47,7 @@ export function AppHeader({
           type="button"
           onClick={onGoHome}
           aria-label="Grocery Buddy ZA home"
-          className="flex min-w-0 items-center gap-2 rounded-[12px] px-2 py-1.5 -ml-2 min-h-[44px] font-display text-[17px] sm:text-[20px] font-bold tracking-tight text-[var(--gb-text)] hover:bg-[var(--gb-surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gb-brand)] transition-colors cursor-pointer whitespace-nowrap"
+          className="flex shrink-0 items-center gap-1.5 sm:gap-2 rounded-[12px] px-1.5 sm:px-2 py-1.5 -ml-1.5 sm:-ml-2 min-h-[44px] font-display text-[15px] sm:text-[20px] font-bold tracking-tight text-[var(--gb-text)] hover:bg-[var(--gb-surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gb-brand)] transition-colors cursor-pointer whitespace-nowrap"
         >
           <img
             src="/favicon.svg"
@@ -55,7 +55,7 @@ export function AppHeader({
             width={36}
             height={36}
             onError={(e) => swapToPlaceholderImage(e.currentTarget)}
-            className="h-9 w-9 shrink-0 rounded-[10px] object-contain shadow-xs"
+            className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-[10px] object-contain shadow-xs"
           />
           <span>Grocery Buddy ZA</span>
         </button>
@@ -103,7 +103,7 @@ export function AppHeader({
                 ? `Open profile for ${user.name || user.email || 'your account'}`
                 : 'Open profile, language and settings menu'
             }
-            className="flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--gb-surface-alt)] pl-1.5 pr-3.5 text-sm font-semibold text-[var(--gb-text)] hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gb-brand)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="flex h-11 w-11 sm:h-auto sm:w-auto sm:min-h-[44px] items-center justify-center sm:justify-start gap-2 rounded-full bg-[var(--gb-surface-alt)] p-0 sm:pl-1.5 sm:pr-3.5 text-sm font-semibold text-[var(--gb-text)] hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gb-brand)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             {user?.picture && !avatarFailed ? (
               <img
@@ -124,7 +124,7 @@ export function AppHeader({
                 <CircleUserRound className="h-6 w-6" strokeWidth={1.9} aria-hidden="true" />
               </span>
             )}
-            <span className="truncate max-w-[96px] sm:max-w-[140px]">
+            <span className="hidden sm:inline truncate max-w-[140px]">
               {user ? (user.name || user.email || 'Profile').split(/\s+/)[0] : 'Profile'}
             </span>
           </button>

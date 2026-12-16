@@ -59,7 +59,7 @@ export function PnpOutageNotice() {
               className="h-4 w-4 shrink-0 text-[var(--gb-warning)]"
               aria-hidden="true"
             />
-            <p className="min-w-0 flex-1 truncate text-xs sm:text-sm font-semibold text-[var(--gb-text)]">
+            <p className="min-w-0 flex-1 leading-snug text-xs sm:text-sm font-semibold text-[var(--gb-text)]">
               Pick n Pay asap! &amp; website are offline
             </p>
             <button

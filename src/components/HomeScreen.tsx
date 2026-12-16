@@ -171,10 +171,10 @@ export function HomeScreen({
         <div data-testid="welcome-quick-search" className="space-y-3">
           <form
             onSubmit={(e) => e.preventDefault()}
-            className="flex items-center gap-2 rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)]/75 p-1.5 focus-within:border-[var(--gb-brand)] focus-within:bg-[var(--gb-surface)] focus-within:ring-2 focus-within:ring-[var(--gb-brand)]/25 transition-colors"
+            className="flex items-center gap-1 sm:gap-2 rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)]/75 p-1.5 focus-within:border-[var(--gb-brand)] focus-within:bg-[var(--gb-surface)] focus-within:ring-2 focus-within:ring-[var(--gb-brand)]/25 transition-colors"
           >
             <Search
-              className="ml-2.5 h-5 w-5 shrink-0 text-[var(--gb-text-muted)]"
+              className="ml-2 h-5 w-5 shrink-0 text-[var(--gb-text-muted)]"
               aria-hidden="true"
             />
             <input
@@ -184,7 +184,7 @@ export function HomeScreen({
               placeholder={t(language, 'home_search_placeholder')}
               aria-label="Search grocery item prices"
               data-testid="home-search-input"
-              className="min-h-[48px] min-w-0 flex-1 bg-transparent px-2 text-base text-[var(--gb-text)] placeholder:text-[var(--gb-text-muted)] focus:outline-none"
+              className="min-h-[48px] min-w-0 flex-1 bg-transparent px-1 text-[15px] sm:text-base text-[var(--gb-text)] placeholder:text-[var(--gb-text-muted)] focus:outline-none"
             />
             {singleQuery && (
               <button
@@ -214,7 +214,7 @@ export function HomeScreen({
           </form>
 
           {/* Suggestion chips */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {SUGGESTION_CHIPS.map((example) => {
               const active =
                 singleQuery.trim().toLowerCase() === example.toLowerCase();
@@ -223,7 +223,7 @@ export function HomeScreen({
                   key={example}
                   type="button"
                   onClick={() => onSingleQueryChange(example)}
-                  className={`min-h-[44px] rounded-xl px-3.5 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+                  className={`min-h-[44px] rounded-xl px-3 sm:px-3.5 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
                     active
                       ? 'bg-[var(--gb-brand)] text-white'
                       : 'border border-[var(--gb-border)] bg-[var(--gb-surface-alt)]/70 text-[var(--gb-text)] hover:bg-[var(--gb-surface-alt)]'
