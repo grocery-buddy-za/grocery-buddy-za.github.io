@@ -1,6 +1,6 @@
 import {memo} from 'react';
 import {Check, Plus, Share2} from 'lucide-react';
-import {formatZar, getShopInfo} from '../../lib/format';
+import {formatShortDate, formatZar, getShopInfo, getStoreLoyaltyProgram} from '../../lib/format';
 import {t, tFormat} from '../../lib/i18n';
 import {getSingleUnitPrice, parseSize} from '../../lib/matcher';
 import type {
@@ -50,7 +50,9 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
   item,
   itemIdx,
   qty,
+  shopMetaForItem,
   ownedCards,
+  unitPricesEnabled,
   language = 'en',
   otherOffers = [],
   onShare,
@@ -61,6 +63,63 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
   const shopLabel = getShopInfo(item.store).label;
   const cheapestPrice = getSingleUnitPrice(item, ownedCards);
   const sizeLabel = getReadableSizeLabel(item);
+  const loyaltyProgram = item.card ? getStoreLoyaltyProgram(item.store) : null;
+
+  const hasCardSpecial =
+    Boolean(item.card) &&
+    item.cardPrice > 0 &&
+    item.cardPrice < item.price;
+
+  const rawWasPrice =
+    typeof item.wasPrice === 'number' &&
+    Number.isFinite(item.wasPrice) &&
+    item.wasPrice > cheapestPrice
+      ? item.wasPrice
+      : undefined;
+
+  const comboRegularPrice =
+    typeof item.combo?.regularPrice === 'number' &&
+    Number.isFinite(item.combo.regularPrice) &&
+    item.combo.regularPrice > cheapestPrice
+      ? item.combo.regularPrice
+      : undefined;
+
+  const regularPrice =
+    rawWasPrice ??
+    comboRegularPrice ??
+    (hasCardSpecial && item.price > cheapestPrice ? item.price : undefined);
+
+  const promoSaving =
+    regularPrice !== undefined
+      ? regularPrice - cheapestPrice
+      : item.combo?.saving > 0
+        ? item.combo.saving
+        : 0;
+
+  const multiBuyText = item.multiBuy
+    ? item.multiBuy.note?.trim() ||
+      `${item.multiBuy.qty} for ${formatZar(item.multiBuy.bundlePrice)}`
+    : '';
+
+  const promoNoteText =
+    multiBuyText ||
+    item.combo?.detailText?.trim() ||
+    item.combo?.badgeText?.trim() ||
+    '';
+
+  const isOnSpecial = Boolean(
+    hasCardSpecial ||
+      regularPrice !== undefined ||
+      promoSaving > 0 ||
+      item.multiBuy ||
+      item.combo?.isCombo ||
+      promoNoteText
+  );
+
+  const validUntilDate = item.validUntil || shopMetaForItem?.validUntil || '';
+  const validUntilFormatted = validUntilDate
+    ? formatShortDate(validUntilDate)
+    : '';
 
   const sortedOthers = otherOffers
     .filter((o) => o.store !== item.store && Number.isFinite(o.price) && o.price > 0)
@@ -96,7 +155,7 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
 
   return (
     <article
-      className={`[content-visibility:auto] [contain-intrinsic-size:auto_248px] flex flex-col justify-between overflow-hidden rounded-2xl p-3 sm:p-4 transition-colors duration-150 motion-reduce:transition-none ${
+      className={`[content-visibility:auto] [contain-intrinsic-size:auto_380px] flex flex-col justify-between overflow-hidden rounded-2xl p-3 sm:p-4 transition-colors duration-150 motion-reduce:transition-none ${
         inOrder
           ? 'bg-[var(--gb-savings-bg)] shadow-sm'
           : 'bg-[var(--gb-surface)] shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none'
@@ -105,10 +164,10 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
       <button
         type="button"
         onClick={() => onOpenProduct(item.id)}
-        className="block w-full text-left focus-visible:outline-2 focus-visible:outline-[var(--gb-brand)] rounded-xl"
+        className="flex flex-1 flex-col w-full text-left focus-visible:outline-2 focus-visible:outline-[var(--gb-brand)] rounded-xl"
       >
-        {/* 4. Product name and size stay at the top next to the photo */}
-        <div className="flex items-start gap-3">
+        {/* Photo on top so the product name gets the full card width */}
+        <div className="w-full overflow-hidden rounded-xl">
           <ItemTile
             id={item.id}
             eans={item.eans}
@@ -118,69 +177,96 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
             image={item.image}
             imageWeb={item.image_web}
             imageUrl={item.image_url}
-            size="md"
+            size="card"
             priority={itemIdx < 8}
+            className="max-h-36 mx-auto"
           />
-          <div className="min-w-0 flex-1">
-            <h3 className="line-clamp-2 text-base font-medium leading-snug text-[var(--gb-text)]">
-              {item.name}
-            </h3>
-            {sizeLabel && (
-              <p className="mt-1 text-xs text-[var(--gb-text-muted)]">
-                {sizeLabel}
-              </p>
-            )}
-          </div>
         </div>
 
-        {/* 1. Small label "Cheapest at <shop>" (or shop only for single-shop), then ~28px medium price */}
-        <div className="mt-3">
-          <p className="text-xs font-medium text-[var(--gb-text-muted)]">
-            {hasMultipleShops
-              ? tFormat(language, 'card_cheapest_at', {store: shopLabel})
-              : shopLabel}
-          </p>
-          {typeof item.wasPrice === 'number' &&
-            Number.isFinite(item.wasPrice) &&
-            item.wasPrice > cheapestPrice && (
-              <p className="mt-1 text-xs text-[var(--gb-text-muted)] line-through tabular-nums">
-                {tFormat(language, 'card_was_price', {
-                  price: formatZar(item.wasPrice),
-                })}
-              </p>
+        {/* Full untruncated product name + size + unit price */}
+        <div className="mt-3 w-full">
+          <h3 className="text-sm sm:text-[15px] font-medium leading-snug text-[var(--gb-text)] break-words">
+            {item.name}
+          </h3>
+          {(sizeLabel || (unitPricesEnabled && item.unitDisplay)) && (
+            <p className="mt-1 text-xs text-[var(--gb-text-muted)] tabular-nums">
+              {[sizeLabel, unitPricesEnabled ? item.unitDisplay : '']
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          )}
+        </div>
+
+        {/* Shop label, special status, regular price, main price, savings & promo details */}
+        <div className="mt-3 w-full space-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+            <p className="text-xs font-medium text-[var(--gb-text-muted)]">
+              {hasMultipleShops
+                ? tFormat(language, 'card_cheapest_at', {store: shopLabel})
+                : shopLabel}
+            </p>
+            {isOnSpecial && (
+              <span className="text-xs font-semibold text-[var(--gb-savings)]">
+                {loyaltyProgram ? loyaltyProgram.name : 'Special'}
+              </span>
             )}
-          <p className="gb-price mt-1 text-[28px] leading-tight font-medium tracking-tight text-[var(--gb-text)] tabular-nums">
+          </div>
+
+          {regularPrice !== undefined && (
+            <p className="text-xs text-[var(--gb-text-muted)] line-through tabular-nums">
+              {tFormat(language, 'card_was_price', {
+                price: formatZar(regularPrice),
+              })}
+            </p>
+          )}
+
+          <p className="gb-price text-[26px] leading-tight font-medium tracking-tight text-[var(--gb-text)] tabular-nums">
             {formatZar(cheapestPrice)}
           </p>
-          {typeof item.wasPrice === 'number' &&
-            Number.isFinite(item.wasPrice) &&
-            item.wasPrice > cheapestPrice && (
-              <p className="mt-1 text-xs font-medium text-[var(--gb-savings)] tabular-nums">
-                {tFormat(language, 'card_save_amount', {
-                  amount: formatZar(item.wasPrice - cheapestPrice),
-                })}
-              </p>
-            )}
 
-          {/* 2. Saving vs dearest shop only when 2+ shops and gap > 0 */}
+          {promoSaving > 0 && (
+            <p className="text-xs font-medium text-[var(--gb-savings)] tabular-nums">
+              {tFormat(language, 'card_save_amount', {
+                amount: formatZar(promoSaving),
+              })}
+            </p>
+          )}
+
+          {promoNoteText && (
+            <p className="text-xs leading-snug text-[var(--gb-text-secondary)] break-words">
+              {promoNoteText}
+            </p>
+          )}
+
+          {hasCardSpecial && (
+            <p className="text-xs text-[var(--gb-text-muted)] tabular-nums">
+              Shelf price {formatZar(item.price)}
+            </p>
+          )}
+
           {hasMultipleShops && savingVsDearest > 0 && (
-            <p className="mt-1 text-sm font-medium text-[var(--gb-savings)] tabular-nums">
+            <p className="text-xs font-medium text-[var(--gb-savings)] tabular-nums">
               {tFormat(language, 'card_save_vs_dearest', {
                 amount: formatZar(savingVsDearest),
               })}
             </p>
           )}
 
-          {/* 3. Other shops as one small muted line */}
           {hasMultipleShops && alsoText && (
-            <p className="mt-1 line-clamp-1 text-xs text-[var(--gb-text-muted)] tabular-nums">
+            <p className="text-xs text-[var(--gb-text-muted)] tabular-nums break-words">
               {tFormat(language, 'card_also_at', {stores: alsoText})}
+            </p>
+          )}
+
+          {validUntilFormatted && (
+            <p className="pt-0.5 text-xs text-[var(--gb-text-muted)]">
+              Until {validUntilFormatted}
             </p>
           )}
         </div>
       </button>
 
-      {/* 5. Add to list and Share as full-width buttons so labels never truncate */}
+      {/* Add to list and Share as full-width buttons so labels never truncate */}
       <div className="mt-4 flex flex-col gap-2">
         <button
           type="button"
