@@ -90,6 +90,7 @@ export function ItemTile({
   image,
   imageWeb,
   imageUrl,
+  fallbackImage,
   tileOverride,
   size = 'md',
   priority = false,
@@ -130,8 +131,11 @@ export function ItemTile({
     add(imageWeb, false);
     add(imageUrl, true);
     add(image, true);
+    if (fallbackImage) {
+      add(fallbackImage, true);
+    }
     return list;
-  }, [imageWeb, imageUrl, image, store]);
+  }, [imageWeb, imageUrl, image, fallbackImage, store]);
 
   const [explicitIndex, setExplicitIndex] = useState(0);
   const [explicitExhausted, setExplicitExhausted] = useState(false);
@@ -215,7 +219,7 @@ export function ItemTile({
     setSrcMode('auto');
     setFailedFallbackSrc(null);
     setImgLoaded(false);
-  }, [id, barcode, name, store, image, imageWeb, imageUrl]);
+  }, [id, barcode, name, store, image, imageWeb, imageUrl, fallbackImage]);
 
   useEffect(() => {
     releaseSlotRef.current?.();

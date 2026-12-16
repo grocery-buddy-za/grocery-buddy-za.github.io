@@ -137,6 +137,7 @@ export function TillSlipArtwork({
 
                 <div className="py-2 sm:py-2.5 flex items-center gap-2.5">
                   <ItemTile
+                    id={selection.primaryProductId}
                     name={selection.productName}
                     category={selection.category}
                     store={selection.primaryStore}
@@ -145,7 +146,8 @@ export function TillSlipArtwork({
                     imageUrl={selection.imageUrl}
                     fallbackImage={selection.fallbackImage}
                     size="xs"
-                    priority={false}
+                    priority={true}
+                    forceLoad={true}
                     className="rounded-md border border-[#111111]/12 bg-[#F4F1E8]"
                   />
                   <div className="min-w-0 flex-1">
