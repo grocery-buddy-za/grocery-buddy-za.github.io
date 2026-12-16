@@ -138,7 +138,12 @@ export function TillSlipArtwork({
                 <div className="py-2 sm:py-2.5 flex items-center gap-2.5">
                   <ItemTile
                     id={selection.primaryProductId}
-                    name={selection.productName}
+                    name={
+                      selection.rawProductName ||
+                      (selection.sizeLabel
+                        ? `${selection.productName} ${selection.sizeLabel}`
+                        : selection.productName)
+                    }
                     category={selection.category}
                     store={selection.primaryStore}
                     image={selection.image}

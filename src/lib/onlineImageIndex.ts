@@ -151,7 +151,7 @@ export function observeShownShopProduct(product: OnlineImageProduct): void {
   maybeLogShopMatchSummary(shopKey);
 }
 
-const INDEX_CACHE_NAME = 'gb-online-image-index-v3';
+const INDEX_CACHE_NAME = 'gb-online-image-index-v4';
 const INDEX_CACHE_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 
 async function fetchShopImageIndexWithCache(

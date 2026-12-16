@@ -108,6 +108,7 @@ export interface TillSlipSelection {
   primaryProductId?: string;
   primaryStore?: TillSlipStore;
   productName: string;
+  rawProductName?: string;
   shortProductLabel: string;
   sizeLabel: string;
   category: CategoryKey;
@@ -905,6 +906,7 @@ interface ScoredGroupCandidate {
   primaryProductId: string;
   primaryStore: TillSlipStore;
   productName: string;
+  rawProductName?: string;
   shortProductLabel: string;
   sizeLabel: string;
   category: CategoryKey;
@@ -1012,6 +1014,7 @@ function candidateToSelection(
     imageWeb: picked.imageWeb,
     imageUrl: picked.imageUrl,
     fallbackImage: picked.fallbackImage,
+    rawProductName: picked.rawProductName,
   };
 }
 
@@ -1355,6 +1358,7 @@ export function selectTillSlipPool(
       primaryProductId: cheapestEntry[1].offer.id,
       primaryStore: cheapestEntry[0],
       productName: group.displayName,
+      rawProductName: imageEntry[1].offer.name,
       shortProductLabel: deriveShortProductLabel(group.displayName),
       sizeLabel: group.sizeLabel,
       category: group.category,
