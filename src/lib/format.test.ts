@@ -188,3 +188,21 @@ test('isItemPromoUnavailable hides expired and not-yet-started items accurately'
   );
 });
 
+test('formatShortDate caches repeated inputs and handles empty or invalid dates', () => {
+  assert.equal(formatShortDate(''), '');
+  assert.equal(formatShortDate(undefined), '');
+  assert.equal(formatShortDate('not-a-date'), 'not-a-date');
+  assert.equal(formatShortDate('not-a-date'), 'not-a-date');
+  assert.equal(formatShortDate('2026-12-15'), '15 Dec');
+  assert.equal(formatShortDate('2026-12-15'), '15 Dec');
+
+  // Exercise cache clearing past 500 entries while keeping output identical
+  const baseMs = Date.UTC(2025, 0, 1);
+  for (let i = 0; i <= 510; i++) {
+    const iso = new Date(baseMs + i * 86_400_000).toISOString().slice(0, 10);
+    formatShortDate(iso);
+  }
+  assert.equal(formatShortDate('2026-12-15'), '15 Dec');
+});
+
+

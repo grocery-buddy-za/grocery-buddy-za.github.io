@@ -25,11 +25,21 @@ export function formatZarWhole(amount: number): string {
   return `${sign}R${spacedInt}`;
 }
 
+const shortDateCache = new Map<string, string>();
+
 export function formatShortDate(dateStr?: string): string {
   if (!dateStr) return '';
+  const cached = shortDateCache.get(dateStr);
+  if (cached !== undefined) return cached;
   const d = new Date(dateStr + 'T00:00:00');
-  if (Number.isNaN(d.getTime())) return dateStr;
-  return d.toLocaleDateString('en-ZA', {day: 'numeric', month: 'short'});
+  const result = Number.isNaN(d.getTime())
+    ? dateStr
+    : d.toLocaleDateString('en-ZA', {day: 'numeric', month: 'short'});
+  if (shortDateCache.size > 500) {
+    shortDateCache.clear();
+  }
+  shortDateCache.set(dateStr, result);
+  return result;
 }
 
 export function getShopInfo(key: ShopKey) {

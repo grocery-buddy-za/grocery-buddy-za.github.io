@@ -1,5 +1,5 @@
 import {ChevronRight} from 'lucide-react';
-import {useMemo} from 'react';
+import {useDeferredValue, useMemo} from 'react';
 import {
   buildContentSpecialsFromCatalogue,
   type ContentSpecialItem,
@@ -34,16 +34,20 @@ export function TodayHeroAndShelves({
   onCompareOnList,
   onSeeAll,
 }: TodayHeroAndShelvesProps) {
+  // The catalogue is replaced several times at startup and deferring lets the first paint happen immediately.
+  const deferredCatalogue = useDeferredValue(catalogue);
+  const deferredMeta = useDeferredValue(catalogueMeta);
+
   const {productIdLookup, heroItem, shelves} = useMemo(() => {
     const lookup = new Map<string, string>();
-    for (const prod of catalogue) {
+    for (const prod of deferredCatalogue) {
       const key = `${prod.store}::${prod.name.toLowerCase().trim()}`;
       if (!lookup.has(key)) lookup.set(key, prod.id);
     }
 
     const contentItems = buildContentSpecialsFromCatalogue(
-      catalogue,
-      catalogueMeta
+      deferredCatalogue,
+      deferredMeta
     );
     const best = pickBestDealToday(contentItems);
     const builtShelves = buildTodayShelves(contentItems, new Date());
@@ -53,7 +57,7 @@ export function TodayHeroAndShelves({
       heroItem: best,
       shelves: builtShelves,
     };
-  }, [catalogue, catalogueMeta]);
+  }, [deferredCatalogue, deferredMeta]);
 
   const openItem = (item: ContentSpecialItem) => {
     const cheapest = item.stores.find((s) => s.isCheapest) || item.stores[0];
