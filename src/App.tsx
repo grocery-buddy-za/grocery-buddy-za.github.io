@@ -428,8 +428,10 @@ export default function App() {
         language={language}
         view={view}
         orderCount={orderCount}
+        profileOpen={profileOpen}
         onNavigate={handleNavigate}
         onOpenScanner={() => setPriceCheckScannerOpen(true)}
+        onOpenProfile={() => setProfileOpen(true)}
       />
 
       <AppModals

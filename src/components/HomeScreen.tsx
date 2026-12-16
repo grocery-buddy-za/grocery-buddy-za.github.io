@@ -117,9 +117,50 @@ export function HomeScreen({
   ];
 
   const itemCountFormatted = formatSaNumber(catalogue.length);
+  const todayLabelDate = new Date().toLocaleDateString('en-ZA', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
 
   return (
-    <div className="space-y-5 w-full min-w-0 max-w-full box-border">
+    <div className="space-y-4 w-full min-w-0 max-w-full box-border">
+      {/* Phase H1: Today top bar — rounded search, "Today" label, date title */}
+      <header className="space-y-3 px-1">
+        <button
+          type="button"
+          onClick={() => {
+            const input = document.querySelector<HTMLInputElement>(
+              '[data-testid="home-search-input"]'
+            );
+            input?.focus();
+            input?.scrollIntoView({behavior: 'smooth', block: 'center'});
+          }}
+          className="flex min-h-[44px] w-full items-center gap-2 rounded-full border border-[var(--gb-border)] bg-[var(--gb-surface)] px-4 text-left text-sm text-[var(--gb-text-muted)] shadow-xs transition-colors motion-reduce:transition-none hover:border-[var(--gb-brand)]"
+        >
+          <Search className="h-4 w-4 shrink-0 text-[var(--gb-text-muted)]" aria-hidden="true" />
+          <span className="truncate">{t(language, 'home_search_placeholder')}</span>
+        </button>
+
+        <div className="flex items-end justify-between gap-2">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--gb-text-muted)]">
+              {t(language, 'tab_today')}
+            </p>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--gb-text)] leading-tight">
+              {todayLabelDate}
+            </h1>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('pantry')}
+            className="inline-flex min-h-[44px] shrink-0 items-center rounded-xl bg-[var(--gb-surface-alt)] px-3 text-xs font-semibold text-[var(--gb-text)] transition-colors motion-reduce:transition-none hover:opacity-85 whitespace-nowrap"
+          >
+            {t(language, 'nav_pantry_short')}
+          </button>
+        </div>
+      </header>
+
       {/* Hero Search & Actions Card */}
       <section
         aria-labelledby="compare-welcome-title"
@@ -127,12 +168,12 @@ export function HomeScreen({
       >
         {/* Headline + 1-line subtext */}
         <div className="space-y-1.5 text-center sm:text-left">
-          <h1
+          <h2
             id="compare-welcome-title"
             className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--gb-text)] leading-tight"
           >
             {t(language, 'home_headline')}
-          </h1>
+          </h2>
           <p className="text-sm sm:text-base text-[var(--gb-text-secondary)]">
             {tFormat(language, 'home_subtext_template', {
               count: itemCountFormatted,
