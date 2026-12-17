@@ -3749,6 +3749,309 @@ function basketChip(
   ctx.restore();
 }
 
+interface BasketCutoutResult {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  knockedOut: boolean;
+}
+
+const basketCutoutCache = new WeakMap<HTMLImageElement, BasketCutoutResult>();
+
+function trimCanvasAlphaBounds(
+  work: HTMLCanvasElement,
+  px: Uint8ClampedArray,
+  cw: number,
+  ch: number
+): {canvas: HTMLCanvasElement; width: number; height: number} {
+  let minX = cw;
+  let minY = ch;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < ch; y += 1) {
+    const row = y * cw;
+    for (let x = 0; x < cw; x += 1) {
+      if (px[(row + x) * 4 + 3] > 18) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < minX || maxY < minY) {
+    return {canvas: work, width: cw, height: ch};
+  }
+  const pad = 2;
+  minX = Math.max(0, minX - pad);
+  minY = Math.max(0, minY - pad);
+  maxX = Math.min(cw - 1, maxX + pad);
+  maxY = Math.min(ch - 1, maxY + pad);
+  const bw = maxX - minX + 1;
+  const bh = maxY - minY + 1;
+  if (bw >= cw - 6 && bh >= ch - 6) {
+    return {canvas: work, width: cw, height: ch};
+  }
+  const out = document.createElement('canvas');
+  out.width = bw;
+  out.height = bh;
+  const oCtx = out.getContext('2d');
+  if (!oCtx) return {canvas: work, width: cw, height: ch};
+  oCtx.drawImage(work, minX, minY, bw, bh, 0, 0, bw, bh);
+  return {canvas: out, width: bw, height: bh};
+}
+
+function getBasketProductCutout(img: HTMLImageElement): BasketCutoutResult | null {
+  const nw = img.naturalWidth || img.width || 0;
+  const nh = img.naturalHeight || img.height || 0;
+  if (nw <= 0 || nh <= 0) return null;
+
+  if (typeof document === 'undefined') {
+    return {source: img, width: nw, height: nh, knockedOut: true};
+  }
+
+  const cached = basketCutoutCache.get(img);
+  if (cached) return cached;
+
+  const maxSide = 720;
+  const workScale = Math.max(nw, nh) > maxSide ? maxSide / Math.max(nw, nh) : 1;
+  const cw = Math.max(1, Math.round(nw * workScale));
+  const ch = Math.max(1, Math.round(nh * workScale));
+
+  const work = document.createElement('canvas');
+  work.width = cw;
+  work.height = ch;
+  const wCtx = work.getContext('2d');
+  if (!wCtx) {
+    const fallback: BasketCutoutResult = {
+      source: img,
+      width: nw,
+      height: nh,
+      knockedOut: false,
+    };
+    basketCutoutCache.set(img, fallback);
+    return fallback;
+  }
+
+  wCtx.imageSmoothingEnabled = true;
+  wCtx.imageSmoothingQuality = 'high';
+  wCtx.drawImage(img, 0, 0, cw, ch);
+
+  let imgData: ImageData;
+  try {
+    imgData = wCtx.getImageData(0, 0, cw, ch);
+  } catch {
+    const fallback: BasketCutoutResult = {
+      source: img,
+      width: nw,
+      height: nh,
+      knockedOut: false,
+    };
+    basketCutoutCache.set(img, fallback);
+    return fallback;
+  }
+
+  const px = imgData.data;
+  const totalPixels = cw * ch;
+
+  const borderIndices: number[] = [];
+  for (let x = 0; x < cw; x += 1) {
+    borderIndices.push(x);
+    if (ch > 1) borderIndices.push((ch - 1) * cw + x);
+  }
+  for (let y = 1; y < ch - 1; y += 1) {
+    borderIndices.push(y * cw);
+    if (cw > 1) borderIndices.push(y * cw + (cw - 1));
+  }
+
+  let transparentBorder = 0;
+  const lightR: number[] = [];
+  const lightG: number[] = [];
+  const lightB: number[] = [];
+
+  for (let i = 0; i < borderIndices.length; i += 1) {
+    const off = borderIndices[i] * 4;
+    if (px[off + 3] < 245) {
+      transparentBorder += 1;
+      continue;
+    }
+    const r = px[off];
+    const g = px[off + 1];
+    const b = px[off + 2];
+    const minC = Math.min(r, g, b);
+    const maxC = Math.max(r, g, b);
+    if (minC >= 208 && maxC - minC <= 30) {
+      lightR.push(r);
+      lightG.push(g);
+      lightB.push(b);
+    }
+  }
+
+  // Already has transparent cutout (e.g. PNG with alpha channel)
+  if (transparentBorder >= borderIndices.length * 0.25) {
+    const cropped = trimCanvasAlphaBounds(work, px, cw, ch);
+    const res: BasketCutoutResult = {
+      source: cropped.canvas,
+      width: cropped.width,
+      height: cropped.height,
+      knockedOut: true,
+    };
+    basketCutoutCache.set(img, res);
+    return res;
+  }
+
+  // Non-studio background: fall back to smooth rounded edges
+  if (lightR.length < borderIndices.length * 0.55) {
+    const fallback: BasketCutoutResult = {
+      source: img,
+      width: nw,
+      height: nh,
+      knockedOut: false,
+    };
+    basketCutoutCache.set(img, fallback);
+    return fallback;
+  }
+
+  lightR.sort((a, b) => a - b);
+  lightG.sort((a, b) => a - b);
+  lightB.sort((a, b) => a - b);
+  const mid = Math.floor(lightR.length / 2);
+  const bgR = lightR[mid];
+  const bgG = lightG[mid];
+  const bgB = lightB[mid];
+  const bgLuma = (bgR + bgG + bgB) / 3;
+
+  const bgMask = new Uint8Array(totalPixels);
+  const queue = new Int32Array(totalPixels);
+  let head = 0;
+  let tail = 0;
+
+  const isBgPixel = (idx: number, refLuma: number): boolean => {
+    const off = idx * 4;
+    if (px[off + 3] < 245) return true;
+    const r = px[off];
+    const g = px[off + 1];
+    const b = px[off + 2];
+    const minC = Math.min(r, g, b);
+    const maxC = Math.max(r, g, b);
+    if (minC < 198 || maxC - minC > 28) return false;
+    const diff = Math.max(Math.abs(r - bgR), Math.abs(g - bgG), Math.abs(b - bgB));
+    if (diff > 28) return false;
+    const luma = (r + g + b) / 3;
+    return Math.abs(luma - refLuma) <= 18;
+  };
+
+  for (let i = 0; i < borderIndices.length; i += 1) {
+    const idx = borderIndices[i];
+    if (bgMask[idx] === 0 && isBgPixel(idx, bgLuma)) {
+      bgMask[idx] = 1;
+      queue[tail] = idx;
+      tail += 1;
+    }
+  }
+
+  while (head < tail) {
+    const curr = queue[head];
+    head += 1;
+    const off = curr * 4;
+    const currLuma = (px[off] + px[off + 1] + px[off + 2]) / 3;
+    const cx = curr % cw;
+    const cy = (curr - cx) / cw;
+
+    if (cx > 0) {
+      const ni = curr - 1;
+      if (bgMask[ni] === 0 && isBgPixel(ni, currLuma)) {
+        bgMask[ni] = 1;
+        queue[tail++] = ni;
+      }
+    }
+    if (cx + 1 < cw) {
+      const ni = curr + 1;
+      if (bgMask[ni] === 0 && isBgPixel(ni, currLuma)) {
+        bgMask[ni] = 1;
+        queue[tail++] = ni;
+      }
+    }
+    if (cy > 0) {
+      const ni = curr - cw;
+      if (bgMask[ni] === 0 && isBgPixel(ni, currLuma)) {
+        bgMask[ni] = 1;
+        queue[tail++] = ni;
+      }
+    }
+    if (cy + 1 < ch) {
+      const ni = curr + cw;
+      if (bgMask[ni] === 0 && isBgPixel(ni, currLuma)) {
+        bgMask[ni] = 1;
+        queue[tail++] = ni;
+      }
+    }
+  }
+
+  if (tail < Math.max(8, totalPixels * 0.01) || tail > totalPixels * 0.96) {
+    const fallback: BasketCutoutResult = {
+      source: img,
+      width: nw,
+      height: nh,
+      knockedOut: false,
+    };
+    basketCutoutCache.set(img, fallback);
+    return fallback;
+  }
+
+  for (let i = 0; i < totalPixels; i += 1) {
+    if (bgMask[i] === 1) {
+      px[i * 4 + 3] = 0;
+    }
+  }
+
+  for (let y = 1; y < ch - 1; y += 1) {
+    const row = y * cw;
+    for (let x = 1; x < cw - 1; x += 1) {
+      const i = row + x;
+      if (bgMask[i] === 1) continue;
+      let bgNeighbors = 0;
+      if (bgMask[i - 1]) bgNeighbors += 1;
+      if (bgMask[i + 1]) bgNeighbors += 1;
+      if (bgMask[i - cw]) bgNeighbors += 1;
+      if (bgMask[i + cw]) bgNeighbors += 1;
+      if (bgNeighbors === 0) continue;
+
+      const off = i * 4;
+      const r = px[off];
+      const g = px[off + 1];
+      const b = px[off + 2];
+      const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
+      const sat = Math.max(r, g, b) - Math.min(r, g, b);
+      if (sat <= 40 && dist < 80) {
+        const aNorm = clamp01((dist - 16) / 64);
+        const targetA = Math.round(px[off + 3] * aNorm);
+        px[off + 3] = targetA;
+        if (targetA > 0 && aNorm > 0.08 && aNorm < 0.99) {
+          px[off] = Math.max(0, Math.min(255, Math.round((r - (1 - aNorm) * bgR) / aNorm)));
+          px[off + 1] = Math.max(0, Math.min(255, Math.round((g - (1 - aNorm) * bgG) / aNorm)));
+          px[off + 2] = Math.max(0, Math.min(255, Math.round((b - (1 - aNorm) * bgB) / aNorm)));
+        }
+      } else {
+        const mult = bgNeighbors >= 3 ? 0.6 : bgNeighbors === 2 ? 0.78 : 0.9;
+        px[off + 3] = Math.round(px[off + 3] * mult);
+      }
+    }
+  }
+
+  wCtx.putImageData(imgData, 0, 0);
+
+  const cropped = trimCanvasAlphaBounds(work, px, cw, ch);
+  const res: BasketCutoutResult = {
+    source: cropped.canvas,
+    width: cropped.width,
+    height: cropped.height,
+    knockedOut: true,
+  };
+  basketCutoutCache.set(img, res);
+  return res;
+}
+
 function drawBasketCardPhoto(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement | null | undefined,
@@ -3760,8 +4063,9 @@ function drawBasketCardPhoto(
   padRatio = 0.08
 ): boolean {
   if (!img) return false;
-  const iw = img.naturalWidth || img.width || 0;
-  const ih = img.naturalHeight || img.height || 0;
+  const cutout = getBasketProductCutout(img);
+  if (!cutout) return false;
+  const {source, width: iw, height: ih, knockedOut} = cutout;
   if (iw <= 0 || ih <= 0) return false;
 
   const padX = w * padRatio;
@@ -3777,9 +4081,13 @@ function drawBasketCardPhoto(
   ctx.save();
   drawRoundedRect(ctx, x, y, w, h, r);
   ctx.clip();
+  if (!knockedOut) {
+    drawRoundedRect(ctx, dx, dy, dw, dh, Math.min(dw, dh) * 0.16);
+    ctx.clip();
+  }
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, dx, dy, dw, dh);
+  ctx.drawImage(source, dx, dy, dw, dh);
   ctx.restore();
   return true;
 }
