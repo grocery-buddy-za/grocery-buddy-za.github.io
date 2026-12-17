@@ -407,11 +407,14 @@ export function ProductSheet({
           <ProductVitalityNote product={product} ownedCards={ownedCards} />
 
           <div className="mt-4 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2">
+            <div
+              data-testid="product-sheet-actions"
+              className="flex flex-nowrap items-center gap-1.5 sm:gap-2"
+            >
               <button
                 type="button"
                 onClick={() => onToggleOrder(product.id)}
-                className={`flex-1 min-w-[140px] min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold text-white transition-colors cursor-pointer whitespace-nowrap ${
+                className={`flex-1 min-w-0 sm:min-w-[140px] min-h-[44px] sm:min-h-[48px] inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2.5 sm:px-4 text-xs sm:text-sm font-bold text-white transition-colors cursor-pointer whitespace-nowrap ${
                   inOrder
                     ? 'bg-[var(--gb-savings)] hover:bg-[var(--gb-savings-hover)]'
                     : 'bg-[var(--gb-brand)] hover:bg-[var(--gb-brand-hover)]'
@@ -419,12 +422,12 @@ export function ProductSheet({
               >
                 {inOrder ? (
                   <>
-                    <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
                     <span>In order ({orderQty})</span>
                   </>
                 ) : (
                   <>
-                    <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
                     <span>{t(language, 'product_add_to_order')}</span>
                   </>
                 )}
@@ -433,48 +436,48 @@ export function ProductSheet({
               <button
                 type="button"
                 onClick={() => onAddToPantry(product)}
-                className={`min-h-[48px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`shrink-0 min-h-[44px] sm:min-h-[48px] inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-xl border px-2 sm:px-3.5 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   inPantry
                     ? 'border-[var(--gb-savings)] bg-[var(--gb-savings-bg)] text-[var(--gb-savings-on-soft)]'
                     : 'border-[var(--gb-border)] bg-transparent text-[var(--gb-text)] hover:bg-[var(--gb-surface-alt)]'
                 }`}
               >
-                <PackagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <PackagePlus className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
                 <span>{t(language, 'product_pantry')}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onToggleWatch(product)}
-                className={`min-h-[48px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`shrink-0 min-h-[44px] sm:min-h-[48px] inline-flex items-center justify-center gap-1 sm:gap-1.5 rounded-xl border px-2 sm:px-3.5 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   isWatched
                     ? 'border-[var(--gb-brand)] bg-[var(--gb-brand-soft)] text-[var(--gb-brand-on-soft)]'
                     : 'border-[var(--gb-border)] bg-transparent text-[var(--gb-text)] hover:bg-[var(--gb-surface-alt)]'
                 }`}
               >
                 {isWatched ? (
-                  <BellRing className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <BellRing className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
                 ) : (
-                  <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <Bell className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
                 )}
                 <span>{t(language, 'product_alert')}</span>
               </button>
 
               {onReportIssue && (
-                <div className="relative">
+                <div className="relative shrink-0">
                   <button
                     type="button"
                     aria-label={t(language, 'product_more_actions')}
                     aria-expanded={overflowOpen}
                     onClick={() => setOverflowOpen((v) => !v)}
-                    className="flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl border border-[var(--gb-border)] text-[var(--gb-text-secondary)] hover:bg-[var(--gb-surface-alt)] transition-colors cursor-pointer"
+                    className="flex min-h-[44px] min-w-[44px] sm:min-h-[48px] sm:min-w-[48px] items-center justify-center rounded-xl border border-[var(--gb-border)] text-[var(--gb-text-secondary)] hover:bg-[var(--gb-surface-alt)] transition-colors cursor-pointer"
                   >
                     <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                   </button>
                   {overflowOpen && (
                     <div
                       role="menu"
-                      className="absolute right-0 top-13 z-20 min-w-[190px] rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-1.5 shadow-lg"
+                      className="absolute right-0 top-12 sm:top-13 z-20 min-w-[190px] rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-1.5 shadow-lg"
                     >
                       <button
                         type="button"
