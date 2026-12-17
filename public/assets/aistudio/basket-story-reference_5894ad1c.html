@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Basket Story – campaign styles</title>
+<meta name="claude:search" content="Animated preview of three polished 20-second vertical grocery basket video styles (Keynote, Material, Wrapped) on a phone-shaped canvas with play, scrub, scene jumps and a 3, 4 or 5 product toggle.">
+<style>
+:root{box-sizing:border-box;--bg:#f2f1ec;--fg:#141414;--mut:#6b6b66;--card:#fff;--line:#d9d8d0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121212;--fg:#f0efe8;--mut:#9a9a92;--card:#1d1d1d;--line:#333}}
+:root[data-theme="dark"]{--bg:#121212;--fg:#f0efe8;--mut:#9a9a92;--card:#1d1d1d;--line:#333}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:520px;margin:0 auto;padding:18px 16px 28px;display:flex;flex-direction:column;align-items:center;gap:14px}
+h1{font-size:20px;margin:0;align-self:flex-start}
+p{margin:0;color:var(--mut);font-size:14px;align-self:flex-start}
+.row{display:flex;gap:8px;flex-wrap:wrap;width:100%}
+button{font:inherit;font-weight:600;font-size:14px;padding:9px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+button.on{background:#FFD800;border-color:#141414;color:#141414}
+button:focus-visible,input:focus-visible{outline:3px solid #D61F56;outline-offset:2px}
+.tabs button{flex:1}
+canvas{width:min(100%,42vh);height:auto;aspect-ratio:9/16;border-radius:18px;background:#000;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.ctl{display:flex;align-items:center;gap:10px;width:100%}
+.ctl input{flex:1;accent-color:#D61F56}
+.t{font:600 13px ui-monospace,Menlo,Consolas,monospace;min-width:84px;text-align:right}
+label{font-size:13px;color:var(--mut);align-self:flex-start}
+</style></head><body><main>
+<h1>Basket Story: campaign styles</h1>
+<p>20s, 1080×1920. Product photos show as a placeholder here.</p>
+<div class="row tabs" id="tabs"></div>
+<canvas id="cv" width="1080" height="1920"></canvas>
+<div class="ctl"><button id="pp" aria-label="Play or pause">Pause</button><input type="range" id="sl" min="0" max="20" step="0.01" value="0" aria-label="Time"><span class="t" id="tl">0.0 / 20s</span></div>
+<label>Jump to scene</label><div class="row" id="jump"></div>
+<label>Products in basket</label><div class="row" id="cnt"></div>
+</main>
+<script>
+const W=1080,H=1920,INK='#141414',Y='#FFD800',PAPER='#FAFAF7',RED='#D61F56',GR='#52525B';
+const DF='"SF Pro Display",Inter,system-ui,Arial,sans-serif',MF='ui-monospace,Menlo,Consolas,monospace';
+const PAL=['#FFD800','#38D68B','#FF6B5E','#4DA3FF','#B58CFF'],TONE=['#FFF1A8','#C4F3D8','#FFD5CF','#CFE5FF','#E5D9FF'];
+const GRAD=[['#FF3D7F','#FF9A00'],['#00C2A8','#2B5BFF'],['#FF5E3A','#FF2E93'],['#7A3CFF','#00C8FF'],['#00C46A','#E8E000']];
+const ALL=[['Clover Full Cream Long Life Milk','2L',39.99,'Checkers'],['Eskort Boerewors','500g',64.99,'Shoprite'],['Sasko White Bread','700g',17.99,'Pick n Pay'],['Koo Baked Beans','410g',14.49,'Checkers'],['Tastic Long Grain Rice','2kg',42.99,'Shoprite']].map(([name,size,price,shop])=>({name,size,price,shop}));
+const cv=document.getElementById('cv'),c=cv.getContext('2d');
+const cl=v=>Math.max(0,Math.min(1,v)),eo=u=>1-Math.pow(1-cl(u),3),eb=u=>{const x=cl(u)-1;return 1+2.70158*x*x*x+1.70158*x*x},r2=v=>Math.round(v*100)/100,R=v=>'R'+Math.max(0,v).toFixed(2);
+const fr=(k,j)=>{const x=Math.sin(k*12.9898+j*78.233)*43758.5453;return x-Math.floor(x)};
+function rr(x,y,w,h,r){r=Math.min(r,Math.abs(w)/2,h/2);c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function tx(s,x,y,f,col,al,mw){c.font=f;c.fillStyle=col;c.textAlign=al||'center';if(mw)c.fillText(s,x,y,mw);else c.fillText(s,x,y);c.textAlign='center'}
+function wrap(s,mw,ml){const w=s.split(' '),L=[];let l='';for(const x of w){const t=l?l+' '+x:x;if(c.measureText(t).width>mw&&l){L.push(l);l=x}else l=t}L.push(l);return L.slice(0,ml)}
+function lg(x0,y0,x1,y1,a,b){const g=c.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,a);g.addColorStop(1,b);return g}
+function glow(x,y,r,col,a){c.save();c.globalAlpha=a;const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,col+'00');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);c.restore()}
+function logo(x,y,s,bg,fg){c.fillStyle=bg;rr(x,y,s,s,s*.24);c.fill();c.fillStyle=fg;rr(x+.26*s,y+.42*s,.48*s,.38*s,.08*s);c.fill();c.strokeStyle=fg;c.lineWidth=.07*s;c.lineCap='round';c.beginPath();c.arc(x+.5*s,y+.45*s,.15*s,Math.PI,0);c.stroke();c.strokeStyle=bg;c.lineWidth=.045*s;c.beginPath();c.arc(x+.5*s,y+.6*s,.1*s,.15*Math.PI,.85*Math.PI);c.stroke()}
+function bp(v,x,y,big,col,al,fv){const[a0,b0]=(fv==null?v:fv).toFixed(2).split('.'),[a,b]=v.toFixed(2).split('.'),sm=big*.45,f=q=>`900 ${q}px ${DF}`;c.font=f(sm);const w1=c.measureText('R').width+big*.03,w3=c.measureText('.'+b0).width;c.font=f(big);const w2=c.measureText(a0).width,tw=w1+w2+w3,x0=al==='left'?x:al==='right'?x-tw:x-tw/2;c.textAlign='left';c.fillStyle=col;c.font=f(sm);c.fillText('R',x0,y-big*.4);c.font=f(big);c.fillText(a,x0+w1,y);c.font=f(sm);c.fillText('.'+b,x0+w1+w2,y-big*.4);c.textAlign='center'}
+function confetti(age,cols){if(age<=0)return;for(let k=0;k<90;k++){const a=-Math.PI/2+(fr(k,1)-.5)*2.6,sp=600+fr(k,2)*1100,x=540+Math.cos(a)*sp*age,y=1050+Math.sin(a)*sp*age+900*age*age,al=cl(1.6-age*.6);if(al<=0)continue;c.save();c.globalAlpha=al;c.translate(x,y);c.rotate(fr(k,3)*6+age*(6+fr(k,5)*8));c.fillStyle=cols[k%cols.length];const z=14+fr(k,4)*20;c.fillRect(-z/2,-z/4,z,z/2);c.restore()}}
+const sl=E=>{const s=[];E.forEach(e=>{if(!s.includes(e.shop))s.push(e.shop)});return 'Lowest found at '+(s.length<=3?s.join(' · '):s.slice(0,3).join(' · ')+' +'+(s.length-3))};
+function S(E,t){const n=E.length,tot=r2(E.reduce((a,e)=>a+e.price,0)),slot=(20-2.2-2.8-2)/n,ie=2.2+n*slot,te=ie+2.8;t=cl(t/20)*20;
+if(t<2.2)return{sc:'hook',i:0,p:t/2.2,run:0,prev:0,disp:0,tot};
+if(t<ie){const into=t-2.2,i=Math.min(n-1,Math.floor(into/slot)),p=cl((into-i*slot)/slot),prev=r2(E.slice(0,i).reduce((a,e)=>a+e.price,0)),run=r2(prev+E[i].price);return{sc:'item',i,p,prev,run,disp:r2(prev+(run-prev)*eo(p/.25)),tot}}
+if(t<te){const p=cl((t-ie)/2.8);return{sc:'total',i:n-1,p,prev:0,run:tot,disp:r2(tot*eo(p/.6)),tot}}
+return{sc:'cta',i:n-1,p:cl((t-te)/(20-te)),prev:0,run:tot,disp:tot,tot}}
+function bar(s,n,dark,h){h=h||10;const g=12,w=(960-g*(n-1))/n;for(let k=0;k<n;k++){const x=60+k*(w+g);c.fillStyle=dark?'rgba(255,255,255,.22)':'rgba(20,20,20,.15)';rr(x,70,w,h,h/2);c.fill();const f=k<s.i?1:k===s.i?s.p:0;if(f>0){c.fillStyle=dark?'#fff':INK;rr(x,70,w*f,h,h/2);c.fill()}}}
+function chip(s,x,y,bg,fg,e){const p=(s.p-.12)/.3;if(p<=0||p>=1)return;const yy=y-50*eo(Math.min(p/.5,1))+(p>.6?(p-.6)/.4*60:0),sc=.7+.3*eb(Math.min(p/.25,1));c.save();c.globalAlpha=p<.7?1:1-(p-.7)/.3;c.translate(x,yy);c.scale(sc,sc);c.fillStyle=bg;rr(-135,-45,270,90,45);c.fill();tx('+'+R(e.price),0,20,`900 50px ${DF}`,fg);c.restore()}
+/* ===== KEYNOTE: dark, spotlight, glass ===== */
+const K={
+item(s,E){const e=E[s.i],n=E.length,u=eo(s.p/.2),pc=PAL[s.i%5];c.fillStyle='#050507';c.fillRect(0,0,W,H);
+glow(540+Math.sin(T)*70,700,980,pc,.5*u);bar(s,n,1,6);logo(60,110,72,Y,INK);
+c.save();c.globalAlpha=u;c.translate(540,690+Math.sin(T*2.2)*10+(1-u)*120);const sc=.8+.2*eb(s.p/.25);c.scale(sc,sc);
+c.fillStyle=lg(0,-300,0,300,'rgba(255,255,255,.22)','rgba(255,255,255,.04)');rr(-300,-300,600,600,110);c.fill();c.strokeStyle='rgba(255,255,255,.3)';c.lineWidth=3;c.stroke();glow(0,0,260,pc,.6);logo(-140,-140,280,pc,INK);c.restore();
+c.save();c.translate(540,1040);c.scale(1,.14);glow(0,0,380,pc,.7*u);c.restore();
+c.globalAlpha=u;c.font=`700 64px ${DF}`;const L=wrap(e.name,900,2);L.forEach((l,k)=>tx(l,540,1170+k*76,`700 64px ${DF}`,'#fff'));tx(e.size,540,1170+L.length*76,`500 36px ${DF}`,'rgba(255,255,255,.55)');c.globalAlpha=1;
+const pp=eb((s.p-.08)/.3),v=e.price*eo((s.p-.08)/.32);c.save();c.translate(540,1480);c.scale(.8+.2*pp,.8+.2*pp);c.globalAlpha=cl(pp);c.translate(-540,-1480);bp(v,540,1560,230,lg(0,1390,0,1560,'#fff',pc),'center',e.price);c.restore();
+c.globalAlpha=cl((s.p-.35)/.15);tx('Lowest at '+e.shop,540,1640,`600 38px ${DF}`,'rgba(255,255,255,.7)');c.globalAlpha=1;
+c.fillStyle='rgba(255,255,255,.08)';rr(60,1700,960,120,60);c.fill();c.strokeStyle='rgba(255,255,255,.18)';c.lineWidth=2;c.stroke();tx('Basket',110,1772,`600 36px ${DF}`,'rgba(255,255,255,.6)','left');tx(R(s.disp),970,1776,`800 60px ${DF}`,'#fff','right');chip(s,810,1660,pc,INK,e)},
+hook(s,E){const n=E.length,u=eo(s.p/.35);c.fillStyle='#050507';c.fillRect(0,0,W,H);glow(540,1000,1100,Y,.28+.06*Math.sin(T*3));logo(W/2-70,230,140,Y,INK);
+c.globalAlpha=u;tx(`${n} products.`,540,660+(1-u)*40,`700 120px ${DF}`,'#fff');tx('One basket.',540,800+(1-u)*40,`700 120px ${DF}`,lg(0,710,0,800,'#fff',Y));c.globalAlpha=1;
+const k=eb((s.p-.25)/.5);c.save();c.translate(540,1150);c.scale(.7+.3*k,.7+.3*k);c.globalAlpha=cl(k);bp(s.tot,0,0,230,lg(0,-170,0,0,'#fff',Y),'center');c.restore();c.globalAlpha=cl((s.p-.5)/.3);tx('Lowest prices we found. Watch till the end.',540,1300,`500 44px ${DF}`,'rgba(255,255,255,.75)',0,1000);c.globalAlpha=1},
+total(s,E){c.fillStyle='#050507';c.fillRect(0,0,W,H);glow(540,950,1000,Y,.3);c.globalAlpha=cl(s.p/.15);tx('Basket total',540,680,`600 48px ${DF}`,'rgba(255,255,255,.6)');
+const x0=-200+s.p*1700,g=c.createLinearGradient(x0-300,0,x0+300,0);g.addColorStop(0,'#fff');g.addColorStop(.5,Y);g.addColorStop(1,'#fff');bp(s.disp,540,980,260,g,'center',s.tot);
+tx(E.length+' products',540,1090,`600 54px ${DF}`,'#fff');tx(sl(E),540,1170,`600 44px ${DF}`,Y,0,940);tx('Valid until Sun 20 Dec. Prices change, check the app.',540,1700,`500 32px ${DF}`,'rgba(255,255,255,.5)',0,960);c.globalAlpha=1},
+cta(s){c.fillStyle='#050507';c.fillRect(0,0,W,H);glow(540,560,700,Y,.35);const k=eb(s.p*3);c.save();c.translate(540,560);c.scale(.7+.3*k,.7+.3*k);logo(-100,-100,200,Y,INK);c.restore();c.globalAlpha=cl(s.p*3);
+tx('Compare your whole list',540,900,`700 84px ${DF}`,'#fff',0,1000);tx('free in the app',540,1000,`700 84px ${DF}`,Y);c.fillStyle='#fff';rr(150,1130,780,120,60);c.fill();tx('www.grocerybuddyza.co.za',540,1208,`800 52px ${MF}`,INK,0,720);tx('Grocery Buddy ZA',540,1400,`600 44px ${DF}`,'rgba(255,255,255,.6)');c.globalAlpha=1}};
+/* ===== MATERIAL: tonal colour, big price, pill indicator ===== */
+function blobs(pc,a){c.globalAlpha=a;c.fillStyle=pc;c.beginPath();c.arc(930+Math.sin(T)*30,260,360,0,7);c.fill();c.beginPath();c.arc(90,1500+Math.cos(T)*30,300,0,7);c.fill();c.globalAlpha=1}
+const M={
+item(s,E){const e=E[s.i],n=E.length,u=eo(s.p/.2),pc=PAL[s.i%5];c.fillStyle=s.i?TONE[(s.i-1)%5]:PAPER;c.fillRect(0,0,W,H);c.save();c.beginPath();c.arc(540,900,eo(s.p/.3)*1700,0,7);c.clip();c.fillStyle=TONE[s.i%5];c.fillRect(0,0,W,H);c.restore();blobs(pc,.5);
+const g=14,dw=18,cw=18+46*eo(s.p/.15),tw=(n-1)*(dw+g)+cw;let x=540-tw/2;for(let k=0;k<n;k++){const w=k===s.i?cw:dw;c.fillStyle=k<=s.i?INK:'rgba(20,20,20,.22)';rr(x,64,w,18,9);c.fill();x+=w+g}
+logo(60,110,76,INK,pc);
+c.save();c.globalAlpha=u;c.translate(540,660);c.rotate((1-u)*-.12);const sc=.7+.3*eb(s.p/.25);c.scale(sc,sc);c.shadowColor='rgba(20,20,20,.22)';c.shadowBlur=50;c.shadowOffsetY=20;c.fillStyle='#fff';rr(-340,-340,680,680,200);c.fill();c.shadowColor='transparent';c.fillStyle=pc;c.beginPath();c.arc(0,0,225,0,7);c.fill();logo(-130,-130,260,INK,pc);c.restore();
+c.globalAlpha=u;c.font=`800 62px ${DF}`;const L=wrap(e.name,920,2);L.forEach((l,k)=>tx(l,80,1130+k*72,`800 62px ${DF}`,INK,'left'));tx(e.size,80,1130+L.length*72,`600 36px ${DF}`,GR,'left');c.globalAlpha=1;
+const pp=eb((s.p-.08)/.3),v=e.price*eo((s.p-.08)/.32);c.save();c.globalAlpha=cl(pp);c.translate(80,1360);c.scale(.85+.15*pp,.85+.15*pp);bp(v,0,60,250,INK,'left',e.price);c.restore();
+c.globalAlpha=cl((s.p-.35)/.15);c.font=`700 36px ${DF}`;const sw=c.measureText('at '+e.shop).width+96;c.fillStyle=INK;rr(80,1470,sw,84,42);c.fill();c.fillStyle=pc;c.beginPath();c.arc(124,1512,14,0,7);c.fill();tx('at '+e.shop,152,1524,`700 36px ${DF}`,'#fff','left');c.globalAlpha=1;
+c.fillStyle=INK;rr(60,1690,960,130,65);c.fill();c.fillStyle=Y;c.beginPath();c.arc(130,1755,48,0,7);c.fill();logo(104,1729,52,INK,Y);tx('Basket',210,1748,`700 40px ${DF}`,'#fff','left');tx((s.i+1)+(s.i?' items':' item'),210,1790,`500 28px ${DF}`,'rgba(255,255,255,.6)','left');tx(R(s.disp),980,1776,`800 64px ${DF}`,'#fff','right');chip(s,810,1640,Y,INK,e)},
+hook(s,E){const n=E.length,u=eo(s.p/.4);c.fillStyle=PAPER;c.fillRect(0,0,W,H);blobs(Y,.6);logo(80,200,120,INK,Y);
+tx(`${n} products.`,80,650,`800 140px ${DF}`,INK,'left');c.font=`800 140px ${DF}`;const mw=c.measureText('One basket.').width;c.fillStyle=Y;rr(70,712,(mw+20)*eo((s.p-.15)/.35),84,14);c.fill();tx('One basket.',80,800,`800 140px ${DF}`,INK,'left');
+const k=eb((s.p-.3)/.5);c.save();c.globalAlpha=cl(k);c.translate(80,1200);c.scale(.8+.2*k,.8+.2*k);bp(s.tot,0,0,260,INK,'left');c.restore();c.globalAlpha=cl((s.p-.5)/.3);tx('Lowest prices we found. Watch till the end.',80,1320,`600 44px ${DF}`,GR,'left',920);c.globalAlpha=1},
+total(s,E){c.fillStyle=Y;c.fillRect(0,0,W,H);c.globalAlpha=.25;c.fillStyle='#fff';c.beginPath();c.arc(950,250,380,0,7);c.fill();c.beginPath();c.arc(60,1450,320,0,7);c.fill();c.globalAlpha=cl(s.p/.15);
+tx('Basket total',80,620,`700 54px ${DF}`,'rgba(20,20,20,.7)','left');bp(s.disp,80,960,300,INK,'left',s.tot);tx(E.length+' products',80,1080,`800 60px ${DF}`,INK,'left');tx(sl(E),80,1160,`600 42px ${DF}`,INK,'left',920);tx('Valid until Sun 20 Dec. Prices change, check the app.',80,1700,`500 32px ${DF}`,'rgba(20,20,20,.65)','left',920);c.globalAlpha=1;confetti(s.p*2.8,[INK,'#fff',RED,PAL[3],PAL[1]])},
+cta(s){c.fillStyle=PAPER;c.fillRect(0,0,W,H);blobs(Y,.6);const k=eb(s.p*3);c.save();c.translate(140,420);c.scale(.7+.3*k,.7+.3*k);logo(-80,-80,160,INK,Y);c.restore();c.globalAlpha=cl(s.p*3);
+tx('Compare your',80,780,`800 100px ${DF}`,INK,'left');tx('whole list',80,890,`800 100px ${DF}`,INK,'left');tx('free in the app',80,1010,`800 84px ${DF}`,RED,'left');c.fillStyle=INK;rr(80,1110,920,120,60);c.fill();tx('www.grocerybuddyza.co.za',540,1186,`800 50px ${MF}`,Y,0,840);tx('Grocery Buddy ZA',80,1340,`700 44px ${DF}`,GR,'left');c.globalAlpha=1}};
+/* ===== WRAPPED: gradients, giant numerals, stickers ===== */
+const gf=i=>lg(0,0,W,H,GRAD[i%5][0],GRAD[i%5][1]);
+function sb(x,y,r,k,rot){c.beginPath();for(let j=0;j<k*2;j++){const a=rot+j*Math.PI/k,d=j%2?r*.84:r;c.lineTo(x+Math.cos(a)*d,y+Math.sin(a)*d)}c.closePath()}
+function sh(s,x,y,f,col,mw,o){o=o||6;tx(s,x+o,y+o,f,INK,0,mw);tx(s,x,y,f,col,0,mw)}
+function band(y,rot,txt,bg,fg,dir){c.save();c.translate(540,y);c.rotate(rot);c.fillStyle=bg;c.fillRect(-900,-52,1800,104);c.font=`900 54px ${DF}`;const w=c.measureText(txt).width;c.fillStyle=fg;c.textAlign='left';const off=((T*dir*180)%w+w)%w;for(let x=-900-off;x<900;x+=w)c.fillText(txt,x,19);c.restore();c.textAlign='center'}
+function giant(t,x,y,a){c.save();c.globalAlpha=a;c.font=`900 1250px ${DF}`;c.strokeStyle='#fff';c.lineWidth=10;c.textAlign='left';c.strokeText(t,x,y);c.restore()}
+const Wr={
+item(s,E){const e=E[s.i],n=E.length,u=eo(s.p/.2);c.fillStyle=gf(s.i?s.i-1:4);c.fillRect(0,0,W,H);c.save();c.beginPath();c.rect(W*(1-eo(s.p/.25)),0,W,H);c.clip();c.fillStyle=gf(s.i);c.fillRect(0,0,W,H);c.restore();
+giant(String(s.i+1),-20-(1-u)*300,1230,.5*u);band(230,-.06,'LOWEST PRICE  ✦  ',INK,Y,1);bar(s,n,1);
+c.save();c.translate(540,760);c.rotate(-.08+(1-u)*.3);const sc=.6+.4*eb(s.p/.25);c.scale(sc,sc);c.globalAlpha=u;c.fillStyle=INK;rr(-282,-282,600,600,60);c.fill();c.fillStyle='#fff';rr(-300,-300,600,600,60);c.fill();c.strokeStyle=INK;c.lineWidth=10;c.stroke();logo(-150,-150,300,INK,Y);c.restore();
+const k=eb((s.p-.12)/.25);if(k>0){c.save();c.translate(830,1020);c.rotate(T*.4);c.scale(k,k);c.fillStyle=Y;sb(0,0,215,14,0);c.fill();c.strokeStyle=INK;c.lineWidth=8;c.stroke();c.rotate(-T*.4+.15);tx(R(e.price),0,28,`900 80px ${DF}`,INK,0,330);c.restore()}
+c.globalAlpha=u;c.font=`900 76px ${DF}`;const L=wrap(e.name,920,2);L.forEach((l,j)=>sh(l,540,1290+j*80,`900 76px ${DF}`,'#fff',960));tx(e.size,540,1290+L.length*80+4,`800 40px ${MF}`,'rgba(255,255,255,.9)');c.globalAlpha=1;
+c.globalAlpha=cl((s.p-.35)/.15);c.font=`800 36px ${MF}`;const w=c.measureText('at '+e.shop).width+80;c.fillStyle='#fff';rr(540-w/2,1500,w,72,36);c.fill();tx('at '+e.shop,540,1550,`800 36px ${MF}`,INK);c.globalAlpha=1;
+c.fillStyle=INK;rr(60,1690,960,130,34);c.fill();tx('SO FAR',110,1766,`800 32px ${MF}`,Y,'left');tx(R(s.disp),970,1774,`900 72px ${DF}`,Y,'right');chip(s,810,1650,'#fff',INK,e)},
+hook(s,E){const n=E.length,k=eb(s.p*2);c.fillStyle=gf(4);c.fillRect(0,0,W,H);giant(String(n),90,1330,.45);band(230,-.06,'ONE BASKET  ✦  ',INK,Y,1);
+c.save();c.globalAlpha=cl(k);c.translate(0,(1-cl(k))*60);sh(`${n} PRODUCTS`,540,680,`900 130px ${DF}`,'#fff',1000,8);sh('ONE BASKET.',540,820,`900 130px ${DF}`,'#fff',1000,8);c.restore();
+const q=eb((s.p-.3)/.5);c.save();c.translate(540,1160);c.rotate(-.04);c.scale(.6+.4*q,.6+.4*q);c.globalAlpha=cl(q);c.fillStyle=INK;rr(-460,-150,920,300,40);c.fill();tx(R(s.tot),0,70,`900 190px ${DF}`,Y,0,860);c.restore();
+c.globalAlpha=cl((s.p-.5)/.3);tx('Lowest prices we found. Watch till the end.',540,1420,`800 46px ${DF}`,'#fff',0,1000);c.globalAlpha=1;band(1700,.06,'WATCH TILL THE END  ✦  ',INK,Y,-1)},
+total(s,E){c.fillStyle=gf(1);c.fillRect(0,0,W,H);giant('$',0,0,0);c.globalAlpha=cl(s.p/.15);sh('BASKET TOTAL',540,620,`900 84px ${DF}`,'#fff',1000,6);
+c.save();c.translate(540,960);c.rotate(-.05);const k=eb(s.p/.35);c.scale(.7+.3*k,.7+.3*k);sh(R(s.disp),0,0,`900 250px ${DF}`,'#fff',1000,10);c.restore();
+tx(E.length+' products',540,1100,`800 56px ${DF}`,'#fff');tx(sl(E),540,1180,`700 44px ${DF}`,'#fff',0,940);
+const b=eb((s.p-.2)/.3);if(b>0){c.save();c.translate(830,1400);c.rotate(.2);c.scale(b,b);c.fillStyle=Y;sb(0,0,190,12,0);c.fill();c.strokeStyle=INK;c.lineWidth=8;c.stroke();tx('LOWEST',0,-6,`900 54px ${DF}`,INK);tx('PRICES',0,52,`900 54px ${DF}`,INK);c.restore()}
+tx('Valid until Sun 20 Dec. Prices change, check the app.',540,1700,`600 32px ${DF}`,'rgba(255,255,255,.85)',0,960);c.globalAlpha=1;confetti(s.p*2.8,[Y,'#fff',INK,'#FF3D7F','#00C8FF'])},
+cta(s){c.fillStyle=INK;c.fillRect(0,0,W,H);band(230,-.06,'FREE IN THE APP  ✦  ',Y,INK,1);band(1700,.06,'GROCERY BUDDY ZA  ✦  ',Y,INK,-1);const k=eb(s.p*3);c.save();c.translate(540,560);c.scale(.7+.3*k,.7+.3*k);c.rotate((1-k)*.4);logo(-100,-100,200,Y,INK);c.restore();c.globalAlpha=cl(s.p*3);
+tx('Compare your whole list',540,900,`900 84px ${DF}`,'#fff',0,1000);tx('free in the app',540,1000,`900 84px ${DF}`,Y);c.fillStyle=Y;rr(150,1130,780,120,60);c.fill();tx('www.grocerybuddyza.co.za',540,1208,`800 52px ${MF}`,INK,0,720);tx('Grocery Buddy ZA',540,1400,`700 44px ${DF}`,'rgba(255,255,255,.7)');c.globalAlpha=1}};
+const ST={keynote:K,material:M,wrapped:Wr};let sty='keynote',N=5,T=0,playing=true,last=performance.now();
+function draw(){const E=ALL.slice(0,N),s=S(E,T);c.save();c.setLineDash([]);c.textBaseline='alphabetic';c.globalAlpha=1;c.shadowColor='transparent';ST[sty][s.sc](s,E);c.restore()}
+const sld=document.getElementById('sl'),tl=document.getElementById('tl'),pb=document.getElementById('pp');
+function mk(id,items,fn,cur){const el=document.getElementById(id);items.forEach(([lab,val])=>{const b=document.createElement('button');b.textContent=lab;b.onclick=()=>{fn(val);if(cur){[...el.children].forEach(x=>x.classList.remove('on'));b.classList.add('on')}};if(cur&&cur(val))b.classList.add('on');el.appendChild(b)})}
+mk('tabs',[['Keynote','keynote'],['Material','material'],['Wrapped','wrapped']],v=>{sty=v},v=>v===sty);
+mk('cnt',[['3',3],['4',4],['5',5]],v=>{N=v},v=>v===N);
+mk('jump',[['Hook',1],['Product 1',3.4],['Product 3',8.4],['Total',16.5],['Call to action',19]],v=>{T=v;draw()});
+pb.onclick=()=>{playing=!playing;pb.textContent=playing?'Pause':'Play'};
+sld.oninput=()=>{T=+sld.value;playing=false;pb.textContent='Play';draw()};
+function tick(now){if(playing){T+=(now-last)/1000;if(T>=20)T=0}last=now;sld.value=T;tl.textContent=T.toFixed(1)+' / 20s';draw();requestAnimationFrame(tick)}
+requestAnimationFrame(tick);
+</script></body></html>

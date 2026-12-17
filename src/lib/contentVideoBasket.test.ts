@@ -7,6 +7,7 @@ import {
   BASKET_STORY_MAX_ITEMS,
   BASKET_STORY_MIN_ITEMS,
   BASKET_STORY_TOTAL_SEC,
+  type BasketStyle,
   buildBasketStoryData,
   computeBasketStoryFrameState,
   CONTENT_VIDEO_SPECS,
@@ -69,7 +70,8 @@ function createMockCanvasContext(): {
   texts: string[];
 } {
   const texts: string[] = [];
-  const mock = {
+  const makeGradient = () => ({addColorStop() {}});
+  const mock: Record<string, unknown> = {
     fillStyle: '#000000',
     strokeStyle: '#000000',
     lineWidth: 1,
@@ -94,23 +96,36 @@ function createMockCanvasContext(): {
     moveTo() {},
     lineTo() {},
     quadraticCurveTo() {},
+    arcTo() {},
     arc() {},
+    rect() {},
     clip() {},
     fill() {},
     stroke() {},
     fillRect() {},
     setLineDash() {},
     drawImage() {},
+    createLinearGradient: makeGradient,
+    createRadialGradient: makeGradient,
     fillText(text: string) {
       texts.push(String(text));
     },
+    strokeText(text: string) {
+      texts.push(String(text));
+    },
     measureText(text: string) {
-      const m = /\b(\d+)px\b/.exec(mock.font);
+      const m = /\b(\d+)px\b/.exec(String(mock.font));
       const px = m ? Number(m[1]) : 16;
       return {width: String(text).length * px * 0.56} as TextMetrics;
     },
   };
-  const ctx = mock as unknown as CanvasRenderingContext2D;
+  const proxy = new Proxy(mock, {
+    get(target, prop) {
+      if (prop in target) return target[prop as string];
+      return () => undefined;
+    },
+  });
+  const ctx = proxy as unknown as CanvasRenderingContext2D;
 
   return {ctx, texts};
 }
@@ -159,6 +174,18 @@ test('CONTENT_VIDEO_SPECS defines basket-story as 20s 1080x1920 30fps and filena
   assert.equal(
     makeVideoDownloadFilename('basket', 'basket-story'),
     'grocery-buddy-basket-basket-story-1080x1920.mp4'
+  );
+  assert.equal(
+    makeVideoDownloadFilename('basket-keynote', 'basket-story'),
+    'grocery-buddy-basket-keynote-basket-story-1080x1920.mp4'
+  );
+  assert.equal(
+    makeVideoDownloadFilename('basket-material', 'basket-story'),
+    'grocery-buddy-basket-material-basket-story-1080x1920.mp4'
+  );
+  assert.equal(
+    makeVideoDownloadFilename('basket-wrapped', 'basket-story'),
+    'grocery-buddy-basket-wrapped-basket-story-1080x1920.mp4'
   );
 });
 
@@ -245,6 +272,47 @@ test('computeBasketStoryFrameState resolves scene boundaries and running/count-u
   assert.equal(t3Total.scene, 'total');
 });
 
+test('computeBasketStoryFrameState tracks prevTotal and displayRunning count-up across scenes', () => {
+  const data = buildBasketStoryData(FIVE_ITEMS)!;
+  const hookState = computeBasketStoryFrameState(data.entries, 1.0, 20);
+  assert.equal(hookState.prevTotal, 0);
+  assert.equal(hookState.displayRunning, 0);
+
+  // Item 0: slot = [2.2, 4.8) (slot length = 2.6s), prevTotal = 0, runningTotal = 18.99
+  const i0Start = computeBasketStoryFrameState(data.entries, 2.2, 20);
+  assert.equal(i0Start.scene, 'item');
+  assert.equal(i0Start.itemIndex, 0);
+  assert.equal(i0Start.sceneProgress, 0);
+  assert.equal(i0Start.prevTotal, 0);
+  assert.equal(i0Start.displayRunning, 0);
+
+  const i0Settled = computeBasketStoryFrameState(data.entries, 2.2 + 2.6 * 0.25 + 1e-6, 20);
+  assert.equal(i0Settled.scene, 'item');
+  assert.equal(i0Settled.itemIndex, 0);
+  assert.ok(i0Settled.sceneProgress >= 0.25);
+  assert.equal(i0Settled.displayRunning, i0Settled.runningTotal);
+
+  // Item 1: slot = [4.8, 7.4), prevTotal = 18.99, runningTotal = 51.49
+  const i1Start = computeBasketStoryFrameState(data.entries, 4.8, 20);
+  assert.equal(i1Start.scene, 'item');
+  assert.equal(i1Start.itemIndex, 1);
+  assert.equal(i1Start.sceneProgress, 0);
+  assert.equal(i1Start.prevTotal, 18.99);
+  assert.equal(i1Start.displayRunning, i1Start.prevTotal);
+
+  const i1Mid = computeBasketStoryFrameState(data.entries, 4.8 + 2.6 * 0.12, 20);
+  assert.ok(i1Mid.displayRunning > i1Mid.prevTotal && i1Mid.displayRunning < i1Mid.runningTotal);
+
+  const i1Settled = computeBasketStoryFrameState(data.entries, 4.8 + 2.6 * 0.3, 20);
+  assert.equal(i1Settled.displayRunning, i1Settled.runningTotal);
+
+  const totalScene = computeBasketStoryFrameState(data.entries, 16.0, 20);
+  assert.equal(totalScene.displayRunning, data.total);
+
+  const ctaScene = computeBasketStoryFrameState(data.entries, 19.0, 20);
+  assert.equal(ctaScene.displayRunning, data.total);
+});
+
 test('pickBasketStoryItems excludes alcohol & < R5, dedupes first word, prefers photos when 5+ exist, and wraps shuffle', () => {
   const poolInput: ContentSpecialItem[] = [
     makeItem('alc', 'Castle Lager 6 Pack', 89.99, {store: 'pnp', label: 'Pick n Pay'}, {isAlcohol: true, hasPhoto: true}),
@@ -288,7 +356,7 @@ test('pickBasketStoryItems excludes alcohol & < R5, dedupes first word, prefers 
   );
 });
 
-test('renderBasketStoryFrame and renderContentVideoFrame run all scenes (and empty fallback) without throwing', () => {
+test('renderBasketStoryFrame renders Keynote, Material, and Wrapped styles for 3/4/5 items across 0..600 without throwing', () => {
   const {ctx: emptyCtx, texts: emptyTexts} = createMockCanvasContext();
   renderBasketStoryFrame(emptyCtx, null, 0);
   assert.ok(emptyTexts.includes('Pick at least 3 products'));
@@ -299,22 +367,89 @@ test('renderBasketStoryFrame and renderContentVideoFrame run all scenes (and emp
   });
   assert.ok(routerEmptyTexts.includes('Pick at least 3 products'));
 
-  const data = buildBasketStoryData(FIVE_ITEMS)!;
-  const seenTexts: string[] = [];
-  for (let frame = 0; frame <= 20 * 30; frame += 15) {
-    const tSec = frame / 30;
-    const {ctx, texts} = createMockCanvasContext();
-    renderBasketStoryFrame(ctx, data, tSec);
-    seenTexts.push(...texts);
+  const exactPriceItems: ContentSpecialItem[] = [
+    makeItem('p180', 'Steakhouse Rump Pack', 180.45, {store: 'checkers', label: 'Checkers'}, {
+      sizeLabel: '1kg',
+      validUntilLabel: 'Valid until 28 Dec',
+      hasPhoto: true,
+    }),
+    ...FIVE_ITEMS.slice(1),
+  ];
+  const exactData = buildBasketStoryData(exactPriceItems)!;
+  const styles: BasketStyle[] = ['keynote', 'material', 'wrapped'];
 
-    const {ctx: routedCtx} = createMockCanvasContext();
-    renderContentVideoFrame(routedCtx, 'basket-story', FIVE_ITEMS[0], tSec, null, {
-      items: FIVE_ITEMS,
-    });
+  // Verify split-price bp() rendering for keynote & material vs starburst single string for wrapped
+  for (const style of styles) {
+    const {ctx, texts} = createMockCanvasContext();
+    // t = 3.5s is inside item 0 (when price has finished animating past 0.4s into slot)
+    renderBasketStoryFrame(ctx, exactData, 3.5, new Map(), style);
+    if (style === 'wrapped') {
+      assert.ok(
+        texts.includes('R180.45'),
+        `Expected wrapped style to draw 'R180.45', got ${JSON.stringify(texts)}`
+      );
+    } else {
+      assert.ok(
+        texts.includes('180'),
+        `Expected ${style} style to draw '180', got ${JSON.stringify(texts)}`
+      );
+      assert.ok(
+        texts.includes('.45'),
+        `Expected ${style} style to draw '.45', got ${JSON.stringify(texts)}`
+      );
+    }
   }
 
-  assert.ok(seenTexts.some((txt) => txt.includes('5 PRODUCTS · ONE BASKET')));
-  assert.ok(seenTexts.some((txt) => txt.includes('BASKET TOTAL')));
-  assert.ok(seenTexts.some((txt) => txt.includes('Compare your whole list')));
-  assert.ok(seenTexts.some((txt) => txt.includes('free in the app')));
+  // Sweep frames 0..600 (step 2) across all 3 styles and 3, 4, 5 products, with empty map and null images
+  for (const style of styles) {
+    for (const count of [3, 4, 5]) {
+      const subset = FIVE_ITEMS.slice(0, count);
+      const data = buildBasketStoryData(subset)!;
+      const emptyImages = new Map<string, HTMLImageElement | null>();
+      const nullImages = new Map<string, HTMLImageElement | null>(
+        subset.map((it) => [it.id, null])
+      );
+      const loadedMockImages = new Map<string, HTMLImageElement | null>(
+        subset.map((it) => [
+          it.id,
+          {naturalWidth: 400, naturalHeight: 300, width: 400, height: 300} as HTMLImageElement,
+        ])
+      );
+
+      for (let frame = 0; frame <= 600; frame += 2) {
+        const tSec = frame / 30;
+        const {ctx: ctxEmpty} = createMockCanvasContext();
+        renderBasketStoryFrame(ctxEmpty, data, tSec, emptyImages, style);
+
+        if (frame % 30 === 0) {
+          const {ctx: ctxNull} = createMockCanvasContext();
+          renderBasketStoryFrame(ctxNull, data, tSec, nullImages, style);
+
+          const {ctx: ctxImg} = createMockCanvasContext();
+          renderContentVideoFrame(ctxImg, 'basket-story', subset[0], tSec, null, {
+            items: subset,
+            images: loadedMockImages,
+            style,
+          });
+        }
+      }
+    }
+  }
+
+  // Verify key scene copy across styles
+  for (const style of styles) {
+    const seen: string[] = [];
+    for (const tSec of [1.5, 3.5, 16.5, 19.0]) {
+      const {ctx, texts} = createMockCanvasContext();
+      renderContentVideoFrame(ctx, 'basket-story', FIVE_ITEMS[0], tSec, null, {
+        items: FIVE_ITEMS,
+        images: new Map(),
+        style,
+      });
+      seen.push(...texts);
+    }
+    assert.ok(seen.some((t) => t.toLowerCase().includes('basket total')));
+    assert.ok(seen.some((t) => t.includes('Compare your')));
+    assert.ok(seen.some((t) => t.includes('free in the app')));
+  }
 });

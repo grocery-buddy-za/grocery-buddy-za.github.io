@@ -14,6 +14,7 @@ import type {ContentSpecialItem} from '../lib/contentPost';
 import {
   BASKET_STORY_MIN_ITEMS,
   type BasketStoryContext,
+  type BasketStyle,
   buildPriceDropClipHtml,
   CONTENT_VIDEO_SPECS,
   type ContentVideoFormat,
@@ -44,6 +45,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
   onShuffleBasket,
 }: ContentVideoPlayerProps) {
   const [videoFormat, setVideoFormat] = useState<ContentVideoFormat>('price-race');
+  const [basketStyle, setBasketStyle] = useState<BasketStyle>('keynote');
   const [videoTimeSec, setVideoTimeSec] = useState<number>(0);
   const [videoPlaying, setVideoPlaying] = useState<boolean>(true);
   const [exportingMp4, setExportingMp4] = useState<boolean>(false);
@@ -65,9 +67,10 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
         ? {
             items: basketItemsList,
             images: basketImages,
+            style: basketStyle,
           }
         : undefined,
-    [isBasketFormat, basketItemsList, basketImages]
+    [isBasketFormat, basketItemsList, basketImages, basketStyle]
   );
   const canRenderPreview = isBasketFormat ? basketReady : Boolean(selectedItem);
 
@@ -236,7 +239,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
       });
 
       const filename = makeVideoDownloadFilename(
-        isBasketFormat ? 'basket' : targetItem.productName,
+        isBasketFormat ? `basket-${basketStyle}` : targetItem.productName,
         videoFormat
       );
       const url = URL.createObjectURL(blob);
@@ -271,6 +274,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
     loadedCanvasImage,
     basketContext,
     isBasketFormat,
+    basketStyle,
   ]);
 
   useEffect(() => {
@@ -383,6 +387,38 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
               </button>
             )}
           </div>
+          <div
+            role="group"
+            aria-label="Basket Story visual style"
+            className="grid grid-cols-3 gap-2"
+          >
+            {(
+              [
+                {id: 'keynote', label: 'Keynote'},
+                {id: 'material', label: 'Material'},
+                {id: 'wrapped', label: 'Wrapped'},
+              ] as const
+            ).map((opt) => {
+              const active = basketStyle === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  data-testid={`basket-style-${opt.id}`}
+                  aria-pressed={active}
+                  disabled={exportingMp4}
+                  onClick={() => setBasketStyle(opt.id)}
+                  className={`min-h-[44px] rounded-lg border-2 px-2.5 text-xs font-extrabold transition-colors cursor-pointer disabled:opacity-50 ${
+                    active
+                      ? 'border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] text-[var(--gb-slip-ink)]'
+                      : 'border-zinc-300 bg-white text-[var(--gb-slip-ink)] hover:border-[var(--gb-slip-ink)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
           {!basketReady ? (
             <p className="text-xs font-bold text-amber-900">
               Needs at least 3 products in the current filter.
@@ -407,6 +443,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
             ref={videoCanvasRef}
             data-testid="content-video-canvas"
             data-video-format={videoFormat}
+            data-basket-style={isBasketFormat ? basketStyle : undefined}
             data-time={videoTimeSec.toFixed(2)}
             data-item-id={selectedItem?.id || ''}
             data-has-image={canvasImageStatus}

@@ -3361,9 +3361,12 @@ export interface BasketStoryData {
   validUntilLabel: string;
 }
 
+export type BasketStyle = 'keynote' | 'material' | 'wrapped';
+
 export interface BasketStoryContext {
   items: ContentSpecialItem[];
   images?: Map<string, HTMLImageElement | null>;
+  style?: BasketStyle;
 }
 
 export type BasketStoryScene = 'hook' | 'item' | 'total' | 'cta';
@@ -3372,7 +3375,9 @@ export interface BasketStoryFrameState {
   scene: BasketStoryScene;
   itemIndex: number;
   sceneProgress: number;
+  prevTotal: number;
   runningTotal: number;
+  displayRunning: number;
   displayTotal: number;
 }
 
@@ -3475,7 +3480,9 @@ export function computeBasketStoryFrameState(
       scene: 'hook',
       itemIndex: -1,
       sceneProgress: progressBetween(t, 0, Math.min(duration, BASKET_STORY_HOOK_SEC)),
+      prevTotal: 0,
       runningTotal: 0,
+      displayRunning: 0,
       displayTotal: 0,
     };
   }
@@ -3494,23 +3501,33 @@ export function computeBasketStoryFrameState(
       scene: 'hook',
       itemIndex: -1,
       sceneProgress: progressBetween(t, 0, hookEnd),
+      prevTotal: 0,
       runningTotal: 0,
+      displayRunning: 0,
       displayTotal: basketTotal,
     };
   }
 
   if (t < itemsEnd) {
-    const rawIdx = Math.floor((t - hookEnd) / itemSlot);
+    const rawIdx = Math.floor((t - hookEnd) / itemSlot + 1e-9);
     const itemIndex = Math.max(0, Math.min(n - 1, rawIdx));
     const slotStart = hookEnd + itemIndex * itemSlot;
-    const runningTotal = round2(
-      entries.slice(0, itemIndex + 1).reduce((sum, e) => sum + e.price, 0)
+    const sceneProgress = progressBetween(t, slotStart, slotStart + itemSlot);
+    const prevTotal = round2(
+      entries.slice(0, itemIndex).reduce((sum, e) => sum + e.price, 0)
+    );
+    const runningTotal = round2(prevTotal + entries[itemIndex].price);
+    const displayRunning = round2(
+      prevTotal +
+        (runningTotal - prevTotal) * easeOutCubic(clamp01(sceneProgress / 0.25))
     );
     return {
       scene: 'item',
       itemIndex,
-      sceneProgress: progressBetween(t, slotStart, slotStart + itemSlot),
+      sceneProgress,
+      prevTotal,
       runningTotal,
+      displayRunning,
       displayTotal: runningTotal,
     };
   }
@@ -3522,7 +3539,9 @@ export function computeBasketStoryFrameState(
       scene: 'total',
       itemIndex: n - 1,
       sceneProgress,
+      prevTotal: 0,
       runningTotal: basketTotal,
+      displayRunning: basketTotal,
       displayTotal: round2(basketTotal * countU),
     };
   }
@@ -3531,288 +3550,1462 @@ export function computeBasketStoryFrameState(
     scene: 'cta',
     itemIndex: n - 1,
     sceneProgress: progressBetween(t, totalEnd, duration),
+    prevTotal: 0,
     runningTotal: basketTotal,
+    displayRunning: basketTotal,
     displayTotal: basketTotal,
   };
 }
+
+const BASKET_W = 1080;
+const BASKET_H = 1920;
+const BASKET_INK = '#141414';
+const BASKET_YELLOW = '#FFD800';
+const BASKET_PAPER = '#FAFAF7';
+const BASKET_RED = '#D61F56';
+const BASKET_GRAY = '#52525B';
+const BASKET_PAL = ['#FFD800', '#38D68B', '#FF6B5E', '#4DA3FF', '#B58CFF'] as const;
+const BASKET_TONE = ['#FFF1A8', '#C4F3D8', '#FFD5CF', '#CFE5FF', '#E5D9FF'] as const;
+const BASKET_GRAD: ReadonlyArray<readonly [string, string]> = [
+  ['#FF3D7F', '#FF9A00'],
+  ['#00C2A8', '#2B5BFF'],
+  ['#FF5E3A', '#FF2E93'],
+  ['#7A3CFF', '#00C8FF'],
+  ['#00C46A', '#E8E000'],
+];
+
+function basketHash(k: number, j: number): number {
+  const x = Math.sin(k * 12.9898 + j * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+function basketTx(
+  ctx: CanvasRenderingContext2D,
+  s: string,
+  x: number,
+  y: number,
+  f: string,
+  col: string | CanvasGradient,
+  al?: CanvasTextAlign,
+  mw?: number
+): void {
+  ctx.font = f;
+  ctx.fillStyle = col;
+  ctx.textAlign = al || 'center';
+  if (mw) ctx.fillText(s, x, y, mw);
+  else ctx.fillText(s, x, y);
+  ctx.textAlign = 'center';
+}
+
+function basketLg(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  a: string,
+  b: string
+): CanvasGradient {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, a);
+  g.addColorStop(1, b);
+  return g;
+}
+
+function basketGlow(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  col: string,
+  a: number
+): void {
+  ctx.save();
+  ctx.globalAlpha = a;
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, col);
+  g.addColorStop(1, `${col}00`);
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  ctx.restore();
+}
+
+function basketBp(
+  ctx: CanvasRenderingContext2D,
+  v: number,
+  x: number,
+  y: number,
+  big: number,
+  col: string | CanvasGradient,
+  al?: CanvasTextAlign,
+  fv?: number
+): void {
+  const [a0, b0] = Math.max(0, fv == null ? v : fv)
+    .toFixed(2)
+    .split('.');
+  const [a, b] = Math.max(0, v).toFixed(2).split('.');
+  const sm = big * 0.45;
+  const f = (q: number) => `900 ${q}px ${DISPLAY_FONT}`;
+  ctx.font = f(sm);
+  const w1 = ctx.measureText('R').width + big * 0.03;
+  const w3 = ctx.measureText('.' + b0).width;
+  ctx.font = f(big);
+  const w2 = ctx.measureText(a0).width;
+  const tw = w1 + w2 + w3;
+  const x0 = al === 'left' ? x : al === 'right' ? x - tw : x - tw / 2;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = col;
+  ctx.font = f(sm);
+  ctx.fillText('R', x0, y - big * 0.4);
+  ctx.font = f(big);
+  ctx.fillText(a, x0 + w1, y);
+  ctx.font = f(sm);
+  ctx.fillText('.' + b, x0 + w1 + w2, y - big * 0.4);
+  ctx.textAlign = 'center';
+}
+
+function basketConfetti(
+  ctx: CanvasRenderingContext2D,
+  age: number,
+  cols: readonly string[]
+): void {
+  if (age <= 0) return;
+  for (let k = 0; k < 90; k += 1) {
+    const a = -Math.PI / 2 + (basketHash(k, 1) - 0.5) * 2.6;
+    const sp = 600 + basketHash(k, 2) * 1100;
+    const x = 540 + Math.cos(a) * sp * age;
+    const y = 1050 + Math.sin(a) * sp * age + 900 * age * age;
+    const al = clamp01(1.6 - age * 0.6);
+    if (al <= 0) continue;
+    ctx.save();
+    ctx.globalAlpha = al;
+    ctx.translate(x, y);
+    ctx.rotate(basketHash(k, 3) * 6 + age * (6 + basketHash(k, 5) * 8));
+    ctx.fillStyle = cols[k % cols.length];
+    const z = 14 + basketHash(k, 4) * 20;
+    ctx.fillRect(-z / 2, -z / 4, z, z / 2);
+    ctx.restore();
+  }
+}
+
+function basketShopsLine(data: BasketStoryData): string {
+  return data.shopsLabel ? `Lowest found at ${data.shopsLabel}` : 'Lowest prices found';
+}
+
+function basketFooterLine(data: BasketStoryData): string {
+  const validPrefix = data.validUntilLabel.trim()
+    ? `${data.validUntilLabel.trim().replace(/\.+$/, '')}. `
+    : '';
+  return `${validPrefix}Prices change, check the app.`;
+}
+
+function basketBar(
+  ctx: CanvasRenderingContext2D,
+  s: BasketStoryFrameState,
+  n: number,
+  dark: boolean,
+  h = 10
+): void {
+  const g = 12;
+  const w = (960 - g * (n - 1)) / n;
+  for (let k = 0; k < n; k += 1) {
+    const x = 60 + k * (w + g);
+    ctx.fillStyle = dark ? 'rgba(255,255,255,.22)' : 'rgba(20,20,20,.15)';
+    drawRoundedRect(ctx, x, 70, w, h, h / 2);
+    ctx.fill();
+    const f = k < s.itemIndex ? 1 : k === s.itemIndex ? s.sceneProgress : 0;
+    if (f > 0) {
+      ctx.fillStyle = dark ? '#fff' : BASKET_INK;
+      drawRoundedRect(ctx, x, 70, w * f, h, h / 2);
+      ctx.fill();
+    }
+  }
+}
+
+function basketChip(
+  ctx: CanvasRenderingContext2D,
+  s: BasketStoryFrameState,
+  x: number,
+  y: number,
+  bg: string,
+  fg: string,
+  e: BasketStoryEntry
+): void {
+  const p = (s.sceneProgress - 0.12) / 0.3;
+  if (p <= 0 || p >= 1) return;
+  const yy =
+    y -
+    50 * easeOutCubic(Math.min(p / 0.5, 1)) +
+    (p > 0.6 ? ((p - 0.6) / 0.4) * 60 : 0);
+  const sc = 0.7 + 0.3 * easeOutBack(Math.min(p / 0.25, 1));
+  ctx.save();
+  ctx.globalAlpha = p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3;
+  ctx.translate(x, yy);
+  ctx.scale(sc, sc);
+  ctx.fillStyle = bg;
+  drawRoundedRect(ctx, -135, -45, 270, 90, 45);
+  ctx.fill();
+  basketTx(ctx, `+${formatVideoRand(e.price)}`, 0, 20, `900 50px ${DISPLAY_FONT}`, fg);
+  ctx.restore();
+}
+
+function drawBasketCardPhoto(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement | null | undefined,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  padRatio = 0.08
+): boolean {
+  if (!img) return false;
+  const iw = img.naturalWidth || img.width || 0;
+  const ih = img.naturalHeight || img.height || 0;
+  if (iw <= 0 || ih <= 0) return false;
+
+  const padX = w * padRatio;
+  const padY = h * padRatio;
+  const boxW = Math.max(1, w - padX * 2);
+  const boxH = Math.max(1, h - padY * 2);
+  const scale = Math.min(boxW / iw, boxH / ih);
+  const dw = iw * scale;
+  const dh = ih * scale;
+  const dx = x + (w - dw) / 2;
+  const dy = y + (h - dh) / 2;
+
+  ctx.save();
+  drawRoundedRect(ctx, x, y, w, h, r);
+  ctx.clip();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, dx, dy, dw, dh);
+  ctx.restore();
+  return true;
+}
+
+function drawBasketMaterialBlobs(
+  ctx: CanvasRenderingContext2D,
+  pc: string,
+  a: number,
+  tSec: number
+): void {
+  ctx.globalAlpha = a;
+  ctx.fillStyle = pc;
+  ctx.beginPath();
+  ctx.arc(930 + Math.sin(tSec) * 30, 260, 360, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(90, 1500 + Math.cos(tSec) * 30, 300, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function basketWrappedGrad(
+  ctx: CanvasRenderingContext2D,
+  i: number
+): CanvasGradient {
+  const pair = BASKET_GRAD[((i % 5) + 5) % 5];
+  return basketLg(ctx, 0, 0, BASKET_W, BASKET_H, pair[0], pair[1]);
+}
+
+function drawBasketStarburst(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  k: number,
+  rot: number
+): void {
+  ctx.beginPath();
+  for (let j = 0; j < k * 2; j += 1) {
+    const a = rot + (j * Math.PI) / k;
+    const d = j % 2 ? r * 0.84 : r;
+    const px = x + Math.cos(a) * d;
+    const py = y + Math.sin(a) * d;
+    if (j === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+function basketShadowText(
+  ctx: CanvasRenderingContext2D,
+  s: string,
+  x: number,
+  y: number,
+  f: string,
+  col: string,
+  mw?: number,
+  o = 6
+): void {
+  basketTx(ctx, s, x + o, y + o, f, BASKET_INK, undefined, mw);
+  basketTx(ctx, s, x, y, f, col, undefined, mw);
+}
+
+function drawBasketMarqueeBand(
+  ctx: CanvasRenderingContext2D,
+  y: number,
+  rot: number,
+  txt: string,
+  bg: string,
+  fg: string,
+  dir: number,
+  tSec: number
+): void {
+  ctx.save();
+  ctx.translate(540, y);
+  ctx.rotate(rot);
+  ctx.fillStyle = bg;
+  ctx.fillRect(-900, -52, 1800, 104);
+  ctx.font = `900 54px ${DISPLAY_FONT}`;
+  const w = Math.max(1, ctx.measureText(txt).width);
+  ctx.fillStyle = fg;
+  ctx.textAlign = 'left';
+  const off = (((tSec * dir * 180) % w) + w) % w;
+  for (let x = -900 - off; x < 900; x += w) {
+    ctx.fillText(txt, x, 19);
+  }
+  ctx.restore();
+  ctx.textAlign = 'center';
+}
+
+function drawBasketGiantOutline(
+  ctx: CanvasRenderingContext2D,
+  t: string,
+  x: number,
+  y: number,
+  a: number
+): void {
+  if (a <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.font = `900 1250px ${DISPLAY_FONT}`;
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 10;
+  ctx.textAlign = 'left';
+  ctx.strokeText(t, x, y);
+  ctx.restore();
+}
+
+export type BasketSceneRenderer = (
+  ctx: CanvasRenderingContext2D,
+  state: BasketStoryFrameState,
+  data: BasketStoryData,
+  images: Map<string, HTMLImageElement | null> | undefined,
+  tSec: number
+) => void;
+
+export interface BasketStyleRenderers {
+  item: BasketSceneRenderer;
+  hook: BasketSceneRenderer;
+  total: BasketSceneRenderer;
+  cta: BasketSceneRenderer;
+}
+
+/* ===== KEYNOTE: dark, spotlight, glass ===== */
+export const KEYNOTE: BasketStyleRenderers = {
+  item(ctx, s, data, images, tSec) {
+    const e = data.entries[s.itemIndex];
+    const n = data.entries.length;
+    const u = easeOutCubic(s.sceneProgress / 0.2);
+    const pc = BASKET_PAL[s.itemIndex % 5];
+
+    ctx.fillStyle = '#050507';
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+
+    basketGlow(ctx, 540 + Math.sin(tSec) * 70, 700, 980, pc, 0.5 * u);
+    basketBar(ctx, s, n, true, 6);
+    drawGbLogoMark(ctx, 60, 110, 72, BASKET_YELLOW, BASKET_INK, BASKET_YELLOW);
+
+    ctx.save();
+    ctx.globalAlpha = u;
+    ctx.translate(540, 690 + Math.sin(tSec * 2.2) * 10 + (1 - u) * 120);
+    const sc = 0.8 + 0.2 * easeOutBack(s.sceneProgress / 0.25);
+    ctx.scale(sc, sc);
+    ctx.fillStyle = basketLg(
+      ctx,
+      0,
+      -300,
+      0,
+      300,
+      'rgba(255,255,255,.22)',
+      'rgba(255,255,255,.04)'
+    );
+    drawRoundedRect(ctx, -300, -300, 600, 600, 110);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.3)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    basketGlow(ctx, 0, 0, 260, pc, 0.6);
+
+    const img = images?.get(e.id) ?? null;
+    if (!drawBasketCardPhoto(ctx, img, -298, -298, 596, 596, 108, 0.08)) {
+      drawGbLogoMark(ctx, -140, -140, 280, pc, BASKET_INK, pc);
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(540, 1040);
+    ctx.scale(1, 0.14);
+    basketGlow(ctx, 0, 0, 380, pc, 0.7 * u);
+    ctx.restore();
+
+    ctx.globalAlpha = u;
+    ctx.font = `700 64px ${DISPLAY_FONT}`;
+    const lines = wrapCanvasTextLines(
+      (txt) => ctx.measureText(txt).width,
+      e.name,
+      900,
+      2
+    );
+    lines.forEach((l, k) =>
+      basketTx(ctx, l, 540, 1170 + k * 76, `700 64px ${DISPLAY_FONT}`, '#fff')
+    );
+    if (e.sizeLabel) {
+      basketTx(
+        ctx,
+        e.sizeLabel,
+        540,
+        1170 + lines.length * 76,
+        `500 36px ${DISPLAY_FONT}`,
+        'rgba(255,255,255,.55)',
+        undefined,
+        920
+      );
+    }
+    ctx.globalAlpha = 1;
+
+    const pp = easeOutBack((s.sceneProgress - 0.08) / 0.3);
+    const v = e.price * easeOutCubic((s.sceneProgress - 0.08) / 0.32);
+    ctx.save();
+    ctx.translate(540, 1480);
+    ctx.scale(0.8 + 0.2 * pp, 0.8 + 0.2 * pp);
+    ctx.globalAlpha = clamp01(pp);
+    ctx.translate(-540, -1480);
+    basketBp(
+      ctx,
+      v,
+      540,
+      1560,
+      230,
+      basketLg(ctx, 0, 1390, 0, 1560, '#fff', pc),
+      'center',
+      e.price
+    );
+    ctx.restore();
+
+    ctx.globalAlpha = clamp01((s.sceneProgress - 0.35) / 0.15);
+    basketTx(
+      ctx,
+      `Lowest at ${e.shopLabel}`,
+      540,
+      1640,
+      `600 38px ${DISPLAY_FONT}`,
+      'rgba(255,255,255,.7)',
+      undefined,
+      940
+    );
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = 'rgba(255,255,255,.08)';
+    drawRoundedRect(ctx, 60, 1700, 960, 120, 60);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.18)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    basketTx(
+      ctx,
+      'Basket',
+      110,
+      1772,
+      `600 36px ${DISPLAY_FONT}`,
+      'rgba(255,255,255,.6)',
+      'left'
+    );
+    basketTx(
+      ctx,
+      formatVideoRand(s.displayRunning),
+      970,
+      1776,
+      `800 60px ${DISPLAY_FONT}`,
+      '#fff',
+      'right'
+    );
+    basketChip(ctx, s, 810, 1660, pc, BASKET_INK, e);
+  },
+
+  hook(ctx, s, data, _images, tSec) {
+    const n = data.entries.length;
+    const u = easeOutCubic(s.sceneProgress / 0.35);
+
+    ctx.fillStyle = '#050507';
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+    basketGlow(
+      ctx,
+      540,
+      1000,
+      1100,
+      BASKET_YELLOW,
+      0.28 + 0.06 * Math.sin(tSec * 3)
+    );
+    drawGbLogoMark(
+      ctx,
+      BASKET_W / 2 - 70,
+      230,
+      140,
+      BASKET_YELLOW,
+      BASKET_INK,
+      BASKET_YELLOW
+    );
+
+    ctx.globalAlpha = u;
+    basketTx(
+      ctx,
+      `${n} products.`,
+      540,
+      660 + (1 - u) * 40,
+      `700 120px ${DISPLAY_FONT}`,
+      '#fff',
+      undefined,
+      980
+    );
+    basketTx(
+      ctx,
+      'One basket.',
+      540,
+      800 + (1 - u) * 40,
+      `700 120px ${DISPLAY_FONT}`,
+      basketLg(ctx, 0, 710, 0, 800, '#fff', BASKET_YELLOW),
+      undefined,
+      980
+    );
+    ctx.globalAlpha = 1;
+
+    const k = easeOutBack((s.sceneProgress - 0.25) / 0.5);
+    ctx.save();
+    ctx.translate(540, 1150);
+    ctx.scale(0.7 + 0.3 * k, 0.7 + 0.3 * k);
+    ctx.globalAlpha = clamp01(k);
+    basketBp(
+      ctx,
+      data.total,
+      0,
+      0,
+      230,
+      basketLg(ctx, 0, -170, 0, 0, '#fff', BASKET_YELLOW),
+      'center'
+    );
+    ctx.restore();
+
+    ctx.globalAlpha = clamp01((s.sceneProgress - 0.5) / 0.3);
+    basketTx(
+      ctx,
+      'Lowest prices we found. Watch till the end.',
+      540,
+      1300,
+      `500 44px ${DISPLAY_FONT}`,
+      'rgba(255,255,255,.75)',
+      undefined,
+      1000
+    );
+    ctx.globalAlpha = 1;
+  },
+
+  total(ctx, s, data) {
+    ctx.fillStyle = '#050507';
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+    basketGlow(ctx, 540, 950, 1000, BASKET_YELLOW, 0.3);
+
+    ctx.globalAlpha = clamp01(s.sceneProgress / 0.15);
+    basketTx(
+      ctx,
+      'Basket total',
+      540,
+      680,
+      `600 48px ${DISPLAY_FONT}`,
+      'rgba(255,255,255,.6)'
+    );
+
+    const x0 = -200 + s.sceneProgress * 1700;
+    const g = ctx.createLinearGradient(x0 - 300, 0, x0 + 300, 0);
+    g.addColorStop(0, '#fff');
+    g.addColorStop(0.5, BASKET_YELLOW);
+    g.addColorStop(1, '#fff');
+    basketBp(ctx, s.displayTotal, 540, 980, 260, g, 'center', data.total);
+
+    basketTx(
+      ctx,
+      `${data.entries.length} products`,
+      540,
+      1090,
+      `600 54px ${DISPLAY_FONT}`,
+      '#fff'
+    );
+    basketTx(
+      ctx,
+      basketShopsLine(data),
+      540,
+      1170,
+      `600 44px ${DISPLAY_FONT}`,
+      BASKET_YELLOW,
+      undefined,
+      940
+    );
+    basketTx(
+      ctx,
+      basketFooterLine(data),
+      540,
+      1700,
+      `500 32px ${DISPLAY_FONT}`,
+      'rgba(255,255,255,.5)',
+      undefined,
+      960
+    );
+    ctx.globalAlpha = 1;
+  },
+
+  cta(ctx, s) {
+    ctx.fillStyle = '#050507';
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+    basketGlow(ctx, 540, 560, 700, BASKET_YELLOW, 0.35);
+
+    const k = easeOutBack(s.sceneProgress * 3);
+    ctx.save();
+    ctx.translate(540, 560);
+    ctx.scale(0.7 + 0.3 * k, 0.7 + 0.3 * k);
+    drawGbLogoMark(ctx, -100, -100, 200, BASKET_YELLOW, BASKET_INK, BASKET_YELLOW);
+    ctx.restore();
+
+    ctx.globalAlpha = clamp01(s.sceneProgress * 3);
+    basketTx(
+      ctx,
+      'Compare your whole list',
+      540,
+      900,
+      `700 84px ${DISPLAY_FONT}`,
+      '#fff',
+      undefined,
+      1000
+    );
+    basketTx(
+      ctx,
+      'free in the app',
+      540,
+      1000,
+      `700 84px ${DISPLAY_FONT}`,
+      BASKET_YELLOW
+    );
+
+    ctx.fillStyle = '#fff';
+    drawRoundedRect(ctx, 150, 1130, 780, 120, 60);
+    ctx.fill();
+    basketTx(
+      ctx,
+      CONTENT_WEBSITE_URL,
+      540,
+      1208,
+      `800 52px ${MONO_FONT}`,
+      BASKET_INK,
+      undefined,
+      720
+    );
+    basketTx(
+      ctx,
+      'Grocery Buddy ZA',
+      540,
+      1400,
+      `600 44px ${DISPLAY_FONT}`,
+      'rgba(255,255,255,.6)'
+    );
+    ctx.globalAlpha = 1;
+  },
+};
+
+/* ===== MATERIAL: tonal colour, big price, pill indicator ===== */
+export const MATERIAL: BasketStyleRenderers = {
+  item(ctx, s, data, images, tSec) {
+    const e = data.entries[s.itemIndex];
+    const n = data.entries.length;
+    const u = easeOutCubic(s.sceneProgress / 0.2);
+    const pc = BASKET_PAL[s.itemIndex % 5];
+
+    ctx.fillStyle = s.itemIndex ? BASKET_TONE[(s.itemIndex - 1) % 5] : BASKET_PAPER;
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(540, 900, easeOutCubic(s.sceneProgress / 0.3) * 1700, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = BASKET_TONE[s.itemIndex % 5];
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+    ctx.restore();
+
+    drawBasketMaterialBlobs(ctx, pc, 0.5, tSec);
+
+    const g = 14;
+    const dw = 18;
+    const cw = 18 + 46 * easeOutCubic(s.sceneProgress / 0.15);
+    const tw = (n - 1) * (dw + g) + cw;
+    let x = 540 - tw / 2;
+    for (let k = 0; k < n; k += 1) {
+      const w = k === s.itemIndex ? cw : dw;
+      ctx.fillStyle = k <= s.itemIndex ? BASKET_INK : 'rgba(20,20,20,.22)';
+      drawRoundedRect(ctx, x, 64, w, 18, 9);
+      ctx.fill();
+      x += w + g;
+    }
+
+    drawGbLogoMark(ctx, 60, 110, 76, BASKET_INK, pc, BASKET_INK);
+
+    ctx.save();
+    ctx.globalAlpha = u;
+    ctx.translate(540, 660);
+    ctx.rotate((1 - u) * -0.12);
+    const sc = 0.7 + 0.3 * easeOutBack(s.sceneProgress / 0.25);
+    ctx.scale(sc, sc);
+    ctx.shadowColor = 'rgba(20,20,20,.22)';
+    ctx.shadowBlur = 50;
+    ctx.shadowOffsetY = 20;
+    ctx.fillStyle = '#fff';
+    drawRoundedRect(ctx, -340, -340, 680, 680, 200);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+
+    const img = images?.get(e.id) ?? null;
+    if (!drawBasketCardPhoto(ctx, img, -340, -340, 680, 680, 200, 0.08)) {
+      ctx.fillStyle = pc;
+      ctx.beginPath();
+      ctx.arc(0, 0, 225, 0, Math.PI * 2);
+      ctx.fill();
+      drawGbLogoMark(ctx, -130, -130, 260, BASKET_INK, pc, BASKET_INK);
+    }
+    ctx.restore();
+
+    ctx.globalAlpha = u;
+    ctx.font = `800 62px ${DISPLAY_FONT}`;
+    const lines = wrapCanvasTextLines(
+      (txt) => ctx.measureText(txt).width,
+      e.name,
+      920,
+      2
+    );
+    lines.forEach((l, k) =>
+      basketTx(ctx, l, 80, 1130 + k * 72, `800 62px ${DISPLAY_FONT}`, BASKET_INK, 'left')
+    );
+    if (e.sizeLabel) {
+      basketTx(
+        ctx,
+        e.sizeLabel,
+        80,
+        1130 + lines.length * 72,
+        `600 36px ${DISPLAY_FONT}`,
+        BASKET_GRAY,
+        'left',
+        920
+      );
+    }
+    ctx.globalAlpha = 1;
+
+    const pp = easeOutBack((s.sceneProgress - 0.08) / 0.3);
+    const v = e.price * easeOutCubic((s.sceneProgress - 0.08) / 0.32);
+    ctx.save();
+    ctx.globalAlpha = clamp01(pp);
+    ctx.translate(80, 1360);
+    ctx.scale(0.85 + 0.15 * pp, 0.85 + 0.15 * pp);
+    basketBp(ctx, v, 0, 60, 250, BASKET_INK, 'left', e.price);
+    ctx.restore();
+
+    ctx.globalAlpha = clamp01((s.sceneProgress - 0.35) / 0.15);
+    ctx.font = `700 36px ${DISPLAY_FONT}`;
+    const sw = Math.min(920, ctx.measureText(`at ${e.shopLabel}`).width + 96);
+    ctx.fillStyle = BASKET_INK;
+    drawRoundedRect(ctx, 80, 1470, sw, 84, 42);
+    ctx.fill();
+    ctx.fillStyle = pc;
+    ctx.beginPath();
+    ctx.arc(124, 1512, 14, 0, Math.PI * 2);
+    ctx.fill();
+    basketTx(
+      ctx,
+      `at ${e.shopLabel}`,
+      152,
+      1524,
+      `700 36px ${DISPLAY_FONT}`,
+      '#fff',
+      'left',
+      sw - 96
+    );
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = BASKET_INK;
+    drawRoundedRect(ctx, 60, 1690, 960, 130, 65);
+    ctx.fill();
+    ctx.fillStyle = BASKET_YELLOW;
+    ctx.beginPath();
+    ctx.arc(130, 1755, 48, 0, Math.PI * 2);
+    ctx.fill();
+    drawGbLogoMark(ctx, 104, 1729, 52, BASKET_INK, BASKET_YELLOW, BASKET_INK);
+    basketTx(ctx, 'Basket', 210, 1748, `700 40px ${DISPLAY_FONT}`, '#fff', 'left');
+    basketTx(
+      ctx,
+      `${s.itemIndex + 1}${s.itemIndex ? ' items' : ' item'}`,
+      210,
+      1790,
+      `500 28px ${DISPLAY_FONT}`,
+      'rgba(255,255,255,.6)',
+      'left'
+    );
+    basketTx(
+      ctx,
+      formatVideoRand(s.displayRunning),
+      980,
+      1776,
+      `800 64px ${DISPLAY_FONT}`,
+      '#fff',
+      'right'
+    );
+    basketChip(ctx, s, 810, 1640, BASKET_YELLOW, BASKET_INK, e);
+  },
+
+  hook(ctx, s, data, _images, tSec) {
+    const n = data.entries.length;
+    ctx.fillStyle = BASKET_PAPER;
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+    drawBasketMaterialBlobs(ctx, BASKET_YELLOW, 0.6, tSec);
+    drawGbLogoMark(ctx, 80, 200, 120, BASKET_INK, BASKET_YELLOW, BASKET_INK);
+
+    basketTx(
+      ctx,
+      `${n} products.`,
+      80,
+      650,
+      `800 140px ${DISPLAY_FONT}`,
+      BASKET_INK,
+      'left',
+      920
+    );
+    ctx.font = `800 140px ${DISPLAY_FONT}`;
+    const mw = ctx.measureText('One basket.').width;
+    const barW = (mw + 20) * easeOutCubic((s.sceneProgress - 0.15) / 0.35);
+    if (barW > 0.5) {
+      ctx.fillStyle = BASKET_YELLOW;
+      drawRoundedRect(ctx, 70, 712, Math.min(940, barW), 84, 14);
+      ctx.fill();
+    }
+    basketTx(
+      ctx,
+      'One basket.',
+      80,
+      800,
+      `800 140px ${DISPLAY_FONT}`,
+      BASKET_INK,
+      'left',
+      920
+    );
+
+    const k = easeOutBack((s.sceneProgress - 0.3) / 0.5);
+    ctx.save();
+    ctx.globalAlpha = clamp01(k);
+    ctx.translate(80, 1200);
+    ctx.scale(0.8 + 0.2 * k, 0.8 + 0.2 * k);
+    basketBp(ctx, data.total, 0, 0, 260, BASKET_INK, 'left');
+    ctx.restore();
+
+    ctx.globalAlpha = clamp01((s.sceneProgress - 0.5) / 0.3);
+    basketTx(
+      ctx,
+      'Lowest prices we found. Watch till the end.',
+      80,
+      1320,
+      `600 44px ${DISPLAY_FONT}`,
+      BASKET_GRAY,
+      'left',
+      920
+    );
+    ctx.globalAlpha = 1;
+  },
+
+  total(ctx, s, data) {
+    ctx.fillStyle = BASKET_YELLOW;
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(950, 250, 380, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(60, 1450, 320, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.globalAlpha = clamp01(s.sceneProgress / 0.15);
+    basketTx(
+      ctx,
+      'Basket total',
+      80,
+      620,
+      `700 54px ${DISPLAY_FONT}`,
+      'rgba(20,20,20,.7)',
+      'left'
+    );
+    basketBp(ctx, s.displayTotal, 80, 960, 300, BASKET_INK, 'left', data.total);
+    basketTx(
+      ctx,
+      `${data.entries.length} products`,
+      80,
+      1080,
+      `800 60px ${DISPLAY_FONT}`,
+      BASKET_INK,
+      'left'
+    );
+    basketTx(
+      ctx,
+      basketShopsLine(data),
+      80,
+      1160,
+      `600 42px ${DISPLAY_FONT}`,
+      BASKET_INK,
+      'left',
+      920
+    );
+    basketTx(
+      ctx,
+      basketFooterLine(data),
+      80,
+      1700,
+      `500 32px ${DISPLAY_FONT}`,
+      'rgba(20,20,20,.65)',
+      'left',
+      920
+    );
+    ctx.globalAlpha = 1;
+
+    basketConfetti(ctx, s.sceneProgress * 2.8, [
+      BASKET_INK,
+      '#fff',
+      BASKET_RED,
+      BASKET_PAL[3],
+      BASKET_PAL[1],
+    ]);
+  },
+
+  cta(ctx, s, _data, _images, tSec) {
+    ctx.fillStyle = BASKET_PAPER;
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+    drawBasketMaterialBlobs(ctx, BASKET_YELLOW, 0.6, tSec);
+
+    const k = easeOutBack(s.sceneProgress * 3);
+    ctx.save();
+    ctx.translate(140, 420);
+    ctx.scale(0.7 + 0.3 * k, 0.7 + 0.3 * k);
+    drawGbLogoMark(ctx, -80, -80, 160, BASKET_INK, BASKET_YELLOW, BASKET_INK);
+    ctx.restore();
+
+    ctx.globalAlpha = clamp01(s.sceneProgress * 3);
+    basketTx(
+      ctx,
+      'Compare your',
+      80,
+      780,
+      `800 100px ${DISPLAY_FONT}`,
+      BASKET_INK,
+      'left',
+      920
+    );
+    basketTx(
+      ctx,
+      'whole list',
+      80,
+      890,
+      `800 100px ${DISPLAY_FONT}`,
+      BASKET_INK,
+      'left',
+      920
+    );
+    basketTx(
+      ctx,
+      'free in the app',
+      80,
+      1010,
+      `800 84px ${DISPLAY_FONT}`,
+      BASKET_RED,
+      'left',
+      920
+    );
+
+    ctx.fillStyle = BASKET_INK;
+    drawRoundedRect(ctx, 80, 1110, 920, 120, 60);
+    ctx.fill();
+    basketTx(
+      ctx,
+      CONTENT_WEBSITE_URL,
+      540,
+      1186,
+      `800 50px ${MONO_FONT}`,
+      BASKET_YELLOW,
+      undefined,
+      840
+    );
+    basketTx(
+      ctx,
+      'Grocery Buddy ZA',
+      80,
+      1340,
+      `700 44px ${DISPLAY_FONT}`,
+      BASKET_GRAY,
+      'left'
+    );
+    ctx.globalAlpha = 1;
+  },
+};
+
+/* ===== WRAPPED: gradients, giant numerals, stickers ===== */
+export const WRAPPED: BasketStyleRenderers = {
+  item(ctx, s, data, images, tSec) {
+    const e = data.entries[s.itemIndex];
+    const n = data.entries.length;
+    const u = easeOutCubic(s.sceneProgress / 0.2);
+
+    ctx.fillStyle = basketWrappedGrad(ctx, s.itemIndex ? s.itemIndex - 1 : 4);
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(
+      BASKET_W * (1 - easeOutCubic(s.sceneProgress / 0.25)),
+      0,
+      BASKET_W,
+      BASKET_H
+    );
+    ctx.clip();
+    ctx.fillStyle = basketWrappedGrad(ctx, s.itemIndex);
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+    ctx.restore();
+
+    drawBasketGiantOutline(
+      ctx,
+      String(s.itemIndex + 1),
+      -20 - (1 - u) * 300,
+      1230,
+      0.5 * u
+    );
+    drawBasketMarqueeBand(
+      ctx,
+      230,
+      -0.06,
+      'LOWEST PRICE  •  ',
+      BASKET_INK,
+      BASKET_YELLOW,
+      1,
+      tSec
+    );
+    basketBar(ctx, s, n, true);
+
+    ctx.save();
+    ctx.translate(540, 760);
+    ctx.rotate(-0.08 + (1 - u) * 0.3);
+    const sc = 0.6 + 0.4 * easeOutBack(s.sceneProgress / 0.25);
+    ctx.scale(sc, sc);
+    ctx.globalAlpha = u;
+
+    ctx.fillStyle = BASKET_INK;
+    drawRoundedRect(ctx, -282, -282, 600, 600, 60);
+    ctx.fill();
+
+    ctx.fillStyle = '#fff';
+    drawRoundedRect(ctx, -300, -300, 600, 600, 60);
+    ctx.fill();
+    ctx.strokeStyle = BASKET_INK;
+    ctx.lineWidth = 10;
+    ctx.stroke();
+
+    const img = images?.get(e.id) ?? null;
+    if (!drawBasketCardPhoto(ctx, img, -295, -295, 590, 590, 55, 0.08)) {
+      drawGbLogoMark(ctx, -150, -150, 300, BASKET_INK, BASKET_YELLOW, BASKET_INK);
+    }
+    ctx.restore();
+
+    const k = easeOutBack((s.sceneProgress - 0.12) / 0.25);
+    if (k > 0) {
+      ctx.save();
+      ctx.translate(830, 1020);
+      ctx.rotate(tSec * 0.4);
+      ctx.scale(k, k);
+      ctx.fillStyle = BASKET_YELLOW;
+      drawBasketStarburst(ctx, 0, 0, 215, 14, 0);
+      ctx.fill();
+      ctx.strokeStyle = BASKET_INK;
+      ctx.lineWidth = 8;
+      ctx.stroke();
+      ctx.rotate(-tSec * 0.4 + 0.15);
+      basketTx(
+        ctx,
+        formatVideoRand(e.price),
+        0,
+        28,
+        `900 80px ${DISPLAY_FONT}`,
+        BASKET_INK,
+        undefined,
+        330
+      );
+      ctx.restore();
+    }
+
+    ctx.globalAlpha = u;
+    ctx.font = `900 76px ${DISPLAY_FONT}`;
+    const lines = wrapCanvasTextLines(
+      (txt) => ctx.measureText(txt).width,
+      e.name,
+      920,
+      2
+    );
+    lines.forEach((l, j) =>
+      basketShadowText(ctx, l, 540, 1290 + j * 80, `900 76px ${DISPLAY_FONT}`, '#fff', 960)
+    );
+    if (e.sizeLabel) {
+      basketTx(
+        ctx,
+        e.sizeLabel,
+        540,
+        1290 + lines.length * 80 + 4,
+        `800 40px ${MONO_FONT}`,
+        'rgba(255,255,255,.9)',
+        undefined,
+        920
+      );
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.globalAlpha = clamp01((s.sceneProgress - 0.35) / 0.15);
+    ctx.font = `800 36px ${MONO_FONT}`;
+    const w = Math.min(920, ctx.measureText(`at ${e.shopLabel}`).width + 80);
+    ctx.fillStyle = '#fff';
+    drawRoundedRect(ctx, 540 - w / 2, 1500, w, 72, 36);
+    ctx.fill();
+    basketTx(
+      ctx,
+      `at ${e.shopLabel}`,
+      540,
+      1550,
+      `800 36px ${MONO_FONT}`,
+      BASKET_INK,
+      undefined,
+      w - 48
+    );
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = BASKET_INK;
+    drawRoundedRect(ctx, 60, 1690, 960, 130, 34);
+    ctx.fill();
+    basketTx(ctx, 'SO FAR', 110, 1766, `800 32px ${MONO_FONT}`, BASKET_YELLOW, 'left');
+    basketTx(
+      ctx,
+      formatVideoRand(s.displayRunning),
+      970,
+      1774,
+      `900 72px ${DISPLAY_FONT}`,
+      BASKET_YELLOW,
+      'right'
+    );
+    basketChip(ctx, s, 810, 1650, '#fff', BASKET_INK, e);
+  },
+
+  hook(ctx, s, data, _images, tSec) {
+    const n = data.entries.length;
+    const k = easeOutBack(s.sceneProgress * 2);
+
+    ctx.fillStyle = basketWrappedGrad(ctx, 4);
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+    drawBasketGiantOutline(ctx, String(n), 90, 1330, 0.45);
+    drawBasketMarqueeBand(
+      ctx,
+      230,
+      -0.06,
+      'ONE BASKET  •  ',
+      BASKET_INK,
+      BASKET_YELLOW,
+      1,
+      tSec
+    );
+
+    ctx.save();
+    ctx.globalAlpha = clamp01(k);
+    ctx.translate(0, (1 - clamp01(k)) * 60);
+    basketShadowText(
+      ctx,
+      `${n} PRODUCTS`,
+      540,
+      680,
+      `900 130px ${DISPLAY_FONT}`,
+      '#fff',
+      1000,
+      8
+    );
+    basketShadowText(
+      ctx,
+      'ONE BASKET.',
+      540,
+      820,
+      `900 130px ${DISPLAY_FONT}`,
+      '#fff',
+      1000,
+      8
+    );
+    ctx.restore();
+
+    const q = easeOutBack((s.sceneProgress - 0.3) / 0.5);
+    ctx.save();
+    ctx.translate(540, 1160);
+    ctx.rotate(-0.04);
+    ctx.scale(0.6 + 0.4 * q, 0.6 + 0.4 * q);
+    ctx.globalAlpha = clamp01(q);
+    ctx.fillStyle = BASKET_INK;
+    drawRoundedRect(ctx, -460, -150, 920, 300, 40);
+    ctx.fill();
+    basketTx(
+      ctx,
+      formatVideoRand(data.total),
+      0,
+      70,
+      `900 190px ${DISPLAY_FONT}`,
+      BASKET_YELLOW,
+      undefined,
+      860
+    );
+    ctx.restore();
+
+    ctx.globalAlpha = clamp01((s.sceneProgress - 0.5) / 0.3);
+    basketTx(
+      ctx,
+      'Lowest prices we found. Watch till the end.',
+      540,
+      1420,
+      `800 46px ${DISPLAY_FONT}`,
+      '#fff',
+      undefined,
+      1000
+    );
+    ctx.globalAlpha = 1;
+    drawBasketMarqueeBand(
+      ctx,
+      1700,
+      0.06,
+      'WATCH TILL THE END  •  ',
+      BASKET_INK,
+      BASKET_YELLOW,
+      -1,
+      tSec
+    );
+  },
+
+  total(ctx, s, data) {
+    ctx.fillStyle = basketWrappedGrad(ctx, 1);
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+    drawBasketGiantOutline(ctx, '$', 0, 0, 0);
+
+    ctx.globalAlpha = clamp01(s.sceneProgress / 0.15);
+    basketShadowText(
+      ctx,
+      'BASKET TOTAL',
+      540,
+      620,
+      `900 84px ${DISPLAY_FONT}`,
+      '#fff',
+      1000,
+      6
+    );
+
+    ctx.save();
+    ctx.translate(540, 960);
+    ctx.rotate(-0.05);
+    const k = easeOutBack(s.sceneProgress / 0.35);
+    ctx.scale(0.7 + 0.3 * k, 0.7 + 0.3 * k);
+    basketShadowText(
+      ctx,
+      formatVideoRand(s.displayTotal),
+      0,
+      0,
+      `900 250px ${DISPLAY_FONT}`,
+      '#fff',
+      1000,
+      10
+    );
+    ctx.restore();
+
+    basketTx(
+      ctx,
+      `${data.entries.length} products`,
+      540,
+      1100,
+      `800 56px ${DISPLAY_FONT}`,
+      '#fff'
+    );
+    basketTx(
+      ctx,
+      basketShopsLine(data),
+      540,
+      1180,
+      `700 44px ${DISPLAY_FONT}`,
+      '#fff',
+      undefined,
+      940
+    );
+
+    const b = easeOutBack((s.sceneProgress - 0.2) / 0.3);
+    if (b > 0) {
+      ctx.save();
+      ctx.translate(830, 1400);
+      ctx.rotate(0.2);
+      ctx.scale(b, b);
+      ctx.fillStyle = BASKET_YELLOW;
+      drawBasketStarburst(ctx, 0, 0, 190, 12, 0);
+      ctx.fill();
+      ctx.strokeStyle = BASKET_INK;
+      ctx.lineWidth = 8;
+      ctx.stroke();
+      basketTx(ctx, 'LOWEST', 0, -6, `900 54px ${DISPLAY_FONT}`, BASKET_INK);
+      basketTx(ctx, 'PRICES', 0, 52, `900 54px ${DISPLAY_FONT}`, BASKET_INK);
+      ctx.restore();
+    }
+
+    basketTx(
+      ctx,
+      basketFooterLine(data),
+      540,
+      1700,
+      `600 32px ${DISPLAY_FONT}`,
+      'rgba(255,255,255,.85)',
+      undefined,
+      960
+    );
+    ctx.globalAlpha = 1;
+    basketConfetti(ctx, s.sceneProgress * 2.8, [
+      BASKET_YELLOW,
+      '#fff',
+      BASKET_INK,
+      '#FF3D7F',
+      '#00C8FF',
+    ]);
+  },
+
+  cta(ctx, s, _data, _images, tSec) {
+    ctx.fillStyle = BASKET_INK;
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+    drawBasketMarqueeBand(
+      ctx,
+      230,
+      -0.06,
+      'FREE IN THE APP  •  ',
+      BASKET_YELLOW,
+      BASKET_INK,
+      1,
+      tSec
+    );
+    drawBasketMarqueeBand(
+      ctx,
+      1700,
+      0.06,
+      'GROCERY BUDDY ZA  •  ',
+      BASKET_YELLOW,
+      BASKET_INK,
+      -1,
+      tSec
+    );
+
+    const k = easeOutBack(s.sceneProgress * 3);
+    ctx.save();
+    ctx.translate(540, 560);
+    ctx.scale(0.7 + 0.3 * k, 0.7 + 0.3 * k);
+    ctx.rotate((1 - k) * 0.4);
+    drawGbLogoMark(ctx, -100, -100, 200, BASKET_YELLOW, BASKET_INK, BASKET_YELLOW);
+    ctx.restore();
+
+    ctx.globalAlpha = clamp01(s.sceneProgress * 3);
+    basketTx(
+      ctx,
+      'Compare your whole list',
+      540,
+      900,
+      `900 84px ${DISPLAY_FONT}`,
+      '#fff',
+      undefined,
+      1000
+    );
+    basketTx(
+      ctx,
+      'free in the app',
+      540,
+      1000,
+      `900 84px ${DISPLAY_FONT}`,
+      BASKET_YELLOW
+    );
+
+    ctx.fillStyle = BASKET_YELLOW;
+    drawRoundedRect(ctx, 150, 1130, 780, 120, 60);
+    ctx.fill();
+    basketTx(
+      ctx,
+      CONTENT_WEBSITE_URL,
+      540,
+      1208,
+      `800 52px ${MONO_FONT}`,
+      BASKET_INK,
+      undefined,
+      720
+    );
+    basketTx(
+      ctx,
+      'Grocery Buddy ZA',
+      540,
+      1400,
+      `700 44px ${DISPLAY_FONT}`,
+      'rgba(255,255,255,.7)'
+    );
+    ctx.globalAlpha = 1;
+  },
+};
 
 export function renderBasketStoryFrame(
   ctx: CanvasRenderingContext2D,
   data: BasketStoryData | null,
   tSec: number,
-  images?: Map<string, HTMLImageElement | null>
+  images?: Map<string, HTMLImageElement | null>,
+  style: BasketStyle = 'keynote'
 ): void {
-  const W = 1080;
-  const H = 1920;
-  const INK = '#141414';
-  const YELLOW = '#FFD800';
-  const PAPER = '#FAFAF7';
-  const RED = '#D61F56';
   const duration = CONTENT_VIDEO_SPECS['basket-story'].durationSec;
 
   if (!data || data.entries.length < BASKET_STORY_MIN_ITEMS) {
-    ctx.fillStyle = INK;
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = YELLOW;
-    ctx.font = `800 54px ${DISPLAY_FONT}`;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.shadowColor = 'transparent';
+    ctx.setLineDash([]);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Pick at least 3 products', W / 2, H / 2);
+    ctx.fillStyle = BASKET_INK;
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+    ctx.fillStyle = BASKET_YELLOW;
+    ctx.font = `800 54px ${DISPLAY_FONT}`;
+    ctx.fillText('Pick at least 3 products', BASKET_W / 2, BASKET_H / 2);
+    ctx.restore();
     return;
   }
 
   const state = computeBasketStoryFrameState(data.entries, tSec, duration);
-  const n = data.entries.length;
+  const styleRenderers: Record<BasketStyle, BasketStyleRenderers> = {
+    keynote: KEYNOTE,
+    material: MATERIAL,
+    wrapped: WRAPPED,
+  };
+  const styleRenderer = styleRenderers[style] ?? KEYNOTE;
 
-  if (state.scene === 'hook') {
-    ctx.fillStyle = INK;
-    ctx.fillRect(0, 0, W, H);
-
-    const logoU = easeOutCubic(clamp01(state.sceneProgress / 0.25));
-    ctx.save();
-    ctx.globalAlpha = logoU;
-    drawGbLogoMark(ctx, (W - 124) / 2, 310, 124, YELLOW, INK, YELLOW);
-    ctx.restore();
-
-    const eyebrowU = easeOutCubic(clamp01((state.sceneProgress - 0.1) / 0.25));
-    ctx.save();
-    ctx.globalAlpha = eyebrowU;
-    ctx.fillStyle = YELLOW;
-    ctx.font = `800 34px ${MONO_FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`${n} PRODUCTS · ONE BASKET`, W / 2, 540);
-    ctx.restore();
-
-    const totalU = clamp01((state.sceneProgress - 0.16) / 0.42);
-    const totalScale = totalU <= 0 ? 0.4 : 0.4 + 0.6 * easeOutBack(totalU, 1.55);
-    ctx.save();
-    ctx.globalAlpha = easeOutCubic(clamp01(totalU * 1.4));
-    ctx.translate(W / 2, 790);
-    ctx.scale(totalScale, totalScale);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = `900 172px ${DISPLAY_FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(data.formattedTotal, 0, 0);
-    ctx.restore();
-
-    const subU = easeOutCubic(clamp01((state.sceneProgress - 0.38) / 0.3));
-    ctx.save();
-    ctx.globalAlpha = subU;
-    ctx.fillStyle = '#E4E4E7';
-    ctx.font = `700 46px ${DISPLAY_FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    const subLines = wrapCanvasTextLines(
-      (txt) => ctx.measureText(txt).width,
-      'Lowest prices we found. Watch till the end.',
-      840,
-      2
-    );
-    subLines.forEach((line, idx) => {
-      ctx.fillText(line, W / 2, 990 + idx * 62);
-    });
-    ctx.restore();
-    return;
-  }
-
-  if (state.scene === 'item') {
-    const idx = Math.max(0, Math.min(n - 1, state.itemIndex));
-    const entry = data.entries[idx];
-
-    ctx.fillStyle = PAPER;
-    ctx.fillRect(0, 0, W, H);
-
-    // Top row: logo top-left, "i / N" top-right in mono
-    drawGbLogoMark(ctx, 80, 176, 68, INK, '#FFFFFF', YELLOW);
-    ctx.fillStyle = INK;
-    ctx.font = `800 32px ${MONO_FONT}`;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`${idx + 1} / ${n}`, W - 80, 210);
-
-    // 760px framed product image sliding in from the right
-    const slideU = easeOutCubic(clamp01(state.sceneProgress / 0.22));
-    const slideX = (1 - slideU) * 420;
-    const imgSize = 760;
-    const imgX = (W - imgSize) / 2 + slideX;
-    const imgY = 290;
-    const imgEl = images?.get(entry.id) ?? null;
-
-    drawFramedProductImageOrFallback(
-      ctx,
-      imgEl,
-      entry.name,
-      imgX,
-      imgY,
-      imgSize,
-      36,
-      'rgba(20, 20, 20, 0.14)',
-      1,
-      slideU
-    );
-
-    const metaAlpha = easeOutCubic(clamp01((state.sceneProgress - 0.08) / 0.2));
-    ctx.save();
-    ctx.globalAlpha = metaAlpha;
-
-    // Product name (max 2 lines) + size label
-    ctx.fillStyle = INK;
-    ctx.font = `800 50px ${DISPLAY_FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    const nameLines = wrapCanvasTextLines(
-      (txt) => ctx.measureText(txt).width,
-      entry.name,
-      900,
-      2
-    );
-    const nameStartY = 1094;
-    nameLines.forEach((line, lineIdx) => {
-      ctx.fillText(line, W / 2, nameStartY + lineIdx * 58);
-    });
-
-    const afterNameY = nameStartY + nameLines.length * 58 + 10;
-    if (entry.sizeLabel) {
-      ctx.fillStyle = '#52525B';
-      ctx.font = `700 30px ${MONO_FONT}`;
-      ctx.fillText(entry.sizeLabel, W / 2, afterNameY);
-    }
-
-    // Yellow rounded price box
-    const boxY = afterNameY + (entry.sizeLabel ? 54 : 14);
-    ctx.font = `900 76px ${MONO_FONT}`;
-    const priceTextW = ctx.measureText(entry.formattedPrice).width;
-    const boxW = Math.max(290, priceTextW + 96);
-    const boxH = 114;
-    const boxX = (W - boxW) / 2;
-
-    ctx.fillStyle = YELLOW;
-    drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 24);
-    ctx.fill();
-
-    ctx.fillStyle = INK;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(entry.formattedPrice, W / 2, boxY + boxH / 2 + 2);
-
-    // "at <Shop>" under price box
-    const shopY = boxY + boxH + 22;
-    ctx.fillStyle = '#3F3F46';
-    ctx.font = `700 32px ${DISPLAY_FONT}`;
-    ctx.textBaseline = 'top';
-    ctx.fillText(`at ${entry.shopLabel}`, W / 2, shopY);
-
-    // Black pill "BASKET SO FAR" with running total
-    const pillText = `BASKET SO FAR  ${formatVideoRand(state.runningTotal)}`;
-    ctx.font = `800 28px ${MONO_FONT}`;
-    const pillW = Math.min(920, ctx.measureText(pillText).width + 64);
-    const pillH = 62;
-    const pillX = (W - pillW) / 2;
-    const pillY = 1528;
-
-    ctx.fillStyle = INK;
-    drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 31);
-    ctx.fill();
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(pillText, W / 2, pillY + pillH / 2 + 1);
-
-    ctx.restore();
-
-    // N progress dots, current one in RED
-    const dotR = 11;
-    const dotGap = 36;
-    const dotsTotalW = (n - 1) * dotGap;
-    const dotsStartX = W / 2 - dotsTotalW / 2;
-    const dotsY = 1642;
-    for (let d = 0; d < n; d += 1) {
-      ctx.fillStyle = d === idx ? RED : 'rgba(20, 20, 20, 0.22)';
-      ctx.beginPath();
-      ctx.arc(dotsStartX + d * dotGap, dotsY, d === idx ? dotR + 3 : dotR, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    return;
-  }
-
-  if (state.scene === 'total') {
-    ctx.fillStyle = INK;
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.fillStyle = YELLOW;
-    ctx.font = `800 36px ${MONO_FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('BASKET TOTAL', W / 2, 560);
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = `900 184px ${DISPLAY_FONT}`;
-    ctx.fillText(formatVideoRand(state.displayTotal), W / 2, 750);
-
-    ctx.fillStyle = '#D4D4D8';
-    ctx.font = `700 42px ${DISPLAY_FONT}`;
-    ctx.fillText(`${n} products`, W / 2, 920);
-
-    // Yellow "Lowest found at <shops>" — shrink font until it fits 940px
-    const shopsText = `Lowest found at ${data.shopsLabel}`;
-    let shopsFontSize = 44;
-    ctx.font = `800 ${shopsFontSize}px ${DISPLAY_FONT}`;
-    while (shopsFontSize > 20 && ctx.measureText(shopsText).width > 940) {
-      shopsFontSize -= 2;
-      ctx.font = `800 ${shopsFontSize}px ${DISPLAY_FONT}`;
-    }
-    ctx.fillStyle = YELLOW;
-    ctx.fillText(shopsText, W / 2, 1085);
-
-    const validPrefix = data.validUntilLabel
-      ? `${data.validUntilLabel.replace(/\.+$/, '')}. `
-      : '';
-    ctx.fillStyle = '#A1A1AA';
-    ctx.font = `600 28px ${MONO_FONT}`;
-    ctx.fillText(`${validPrefix}Prices change, check the app.`, W / 2, 1520);
-    return;
-  }
-
-  // CTA scene (PAPER bg)
-  ctx.fillStyle = PAPER;
-  ctx.fillRect(0, 0, W, H);
-
-  const logoPopU = clamp01(state.sceneProgress / 0.35);
-  const logoScale = logoPopU <= 0 ? 0.5 : 0.5 + 0.5 * easeOutBack(logoPopU, 1.5);
   ctx.save();
-  ctx.translate(W / 2, 520);
-  ctx.scale(logoScale, logoScale);
-  drawGbLogoMark(ctx, -90, -90, 180, INK, '#FFFFFF', YELLOW);
-  ctx.restore();
-
-  ctx.fillStyle = INK;
-  ctx.font = `900 78px ${DISPLAY_FONT}`;
+  ctx.globalAlpha = 1;
+  ctx.shadowColor = 'transparent';
+  ctx.setLineDash([]);
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('Compare your whole list', W / 2, 770);
-
-  ctx.fillStyle = RED;
-  ctx.font = `900 84px ${DISPLAY_FONT}`;
-  ctx.fillText('free in the app', W / 2, 878);
-
-  const pillW = 860;
-  const pillH = 112;
-  const pillX = (W - pillW) / 2;
-  const pillY = 1040;
-  ctx.fillStyle = YELLOW;
-  drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 56);
-  ctx.fill();
-
-  ctx.fillStyle = INK;
-  ctx.font = `800 38px ${MONO_FONT}`;
-  ctx.fillText(CONTENT_WEBSITE_URL, W / 2, pillY + pillH / 2 + 2);
-
-  ctx.fillStyle = INK;
-  ctx.font = `800 34px ${DISPLAY_FONT}`;
-  ctx.fillText('Grocery Buddy ZA', W / 2, 1280);
+  ctx.textBaseline = 'alphabetic';
+  styleRenderer[state.scene](ctx, state, data, images, tSec);
+  ctx.restore();
 }
 
 export function renderContentVideoFrame(
@@ -3825,7 +5018,7 @@ export function renderContentVideoFrame(
 ): void {
   if (format === 'basket-story') {
     const data = buildBasketStoryData(basket?.items ?? []);
-    renderBasketStoryFrame(ctx, data, tSec, basket?.images);
+    renderBasketStoryFrame(ctx, data, tSec, basket?.images, basket?.style);
     return;
   }
   if (format === 'price-race') {
