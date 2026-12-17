@@ -47,16 +47,28 @@ export interface TodayShelf extends TodayShelfConfig {
   items: ContentSpecialItem[];
 }
 
+export const BEST_DEAL_HOUR_MS = 3_600_000;
+export const BEST_DEAL_ROTATION_POOL_SIZE = 24;
+
+export function getBestDealHourSlot(now: Date = new Date()): number {
+  const ms = now.getTime();
+  if (!Number.isFinite(ms)) return 0;
+  return Math.floor(ms / BEST_DEAL_HOUR_MS);
+}
+
 /**
- * Picks a believable featured deal across 2+ shops:
+ * Picks a believable featured deal across 2+ shops, rotating every hour
+ * through the top qualifying deals:
  * - Not alcohol, not non-food (household/baby/personal/health/pet/outdoor)
  * - Sold in 2+ shops, lowestPrice >= 20, priceDiff >= 10
  * - priceDiff / highestPrice <= 0.6 (rejects mismatched pack sizes)
  * - Prefers items with an explicit image if any exist
  * - Ranks by largest priceDiff / highestPrice, breaking ties by larger priceDiff
+ * - Rotates hourly across up to BEST_DEAL_ROTATION_POOL_SIZE top deals
  */
 export function pickBestDealToday(
-  items: ContentSpecialItem[]
+  items: ContentSpecialItem[],
+  now: Date = new Date()
 ): ContentSpecialItem | null {
   const candidates = items.filter((item) => {
     if (item.isAlcohol) return false;
@@ -77,10 +89,18 @@ export function pickBestDealToday(
   pool.sort((a, b) => {
     const ratioDiff = getPriceGapRatio(b) - getPriceGapRatio(a);
     if (Math.abs(ratioDiff) > 1e-9) return ratioDiff;
-    return b.priceDiff - a.priceDiff;
+    if (b.priceDiff !== a.priceDiff) return b.priceDiff - a.priceDiff;
+    return a.id.localeCompare(b.id);
   });
 
-  return pool[0] || null;
+  const rotationPool = pool.slice(0, BEST_DEAL_ROTATION_POOL_SIZE);
+  if (rotationPool.length === 0) return null;
+
+  const hourSlot = getBestDealHourSlot(now);
+  const idx =
+    ((hourSlot % rotationPool.length) + rotationPool.length) %
+    rotationPool.length;
+  return rotationPool[idx] || null;
 }
 
 /**

@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type {ContentSpecialItem} from './contentPost';
 import {
+  BEST_DEAL_HOUR_MS,
+  BEST_DEAL_ROTATION_POOL_SIZE,
   buildTodayShelfOrder,
   buildTodayShelves,
+  getBestDealHourSlot,
   pickBestDealToday,
 } from './todayFeed';
 
@@ -46,7 +49,7 @@ function makeItem(over: Partial<ContentSpecialItem> = {}): ContentSpecialItem {
   };
 }
 
-test('pickBestDealToday picks the best believable deal by ratio, preferring explicit images', () => {
+test('pickBestDealToday picks believable deals by ratio, preferring explicit images, and rotates hourly', () => {
   const singleStore = makeItem({
     id: 'single',
     lowestPrice: 50,
@@ -100,20 +103,80 @@ test('pickBestDealToday picks the best believable deal by ratio, preferring expl
       },
     ],
   });
+  const secondWithImg = makeItem({
+    id: 'second-with-img',
+    lowestPrice: 60,
+    highestPrice: 100,
+    priceDiff: 40, // 40%
+    imageCandidates: [
+      {
+        store: 'shoprite',
+        rawName: 'Second With Img',
+        explicitImages: ['https://example.com/item2.webp'],
+      },
+    ],
+  });
 
-  // Prefers explicit image among valid candidates
+  const hour0 = new Date(0);
+  const hour1 = new Date(BEST_DEAL_HOUR_MS);
+  const hour2 = new Date(BEST_DEAL_HOUR_MS * 2);
+
+  // Prefers explicit image among valid candidates and ranks by ratio on hour 0
   assert.equal(
-    pickBestDealToday([singleStore, alcohol, shampoo, mismatchedPack, smallRatio, bestNoImg, bestWithImg])?.id,
+    pickBestDealToday(
+      [singleStore, alcohol, shampoo, mismatchedPack, smallRatio, bestNoImg, bestWithImg, secondWithImg],
+      hour0
+    )?.id,
     'best-with-img'
   );
-  // Without explicit images, picks largest priceDiff / highestPrice <= 0.6
+  // Advances to the next top deal on the following hour and wraps cleanly
   assert.equal(
-    pickBestDealToday([singleStore, alcohol, shampoo, mismatchedPack, smallRatio, bestNoImg])?.id,
+    pickBestDealToday(
+      [singleStore, alcohol, shampoo, mismatchedPack, smallRatio, bestNoImg, bestWithImg, secondWithImg],
+      hour1
+    )?.id,
+    'second-with-img'
+  );
+  assert.equal(
+    pickBestDealToday(
+      [singleStore, alcohol, shampoo, mismatchedPack, smallRatio, bestNoImg, bestWithImg, secondWithImg],
+      hour2
+    )?.id,
+    'best-with-img'
+  );
+  // Without explicit images, picks largest priceDiff / highestPrice <= 0.6 on hour 0 and rotates on hour 1
+  assert.equal(
+    pickBestDealToday([singleStore, alcohol, shampoo, mismatchedPack, smallRatio, bestNoImg], hour0)?.id,
     'best-no-img'
   );
+  assert.equal(
+    pickBestDealToday([singleStore, alcohol, shampoo, mismatchedPack, smallRatio, bestNoImg], hour1)?.id,
+    'small-ratio'
+  );
+  // Caps rotation pool at BEST_DEAL_ROTATION_POOL_SIZE top deals
+  const manyDeals = Array.from({length: BEST_DEAL_ROTATION_POOL_SIZE + 5}, (_, i) =>
+    makeItem({
+      id: `deal-${String(i).padStart(2, '0')}`,
+      lowestPrice: 50 + i,
+      highestPrice: 120,
+      priceDiff: 70 - i,
+      imageCandidates: [
+        {
+          store: 'checkers',
+          rawName: `Deal ${i}`,
+          explicitImages: [`https://example.com/${i}.webp`],
+        },
+      ],
+    })
+  );
+  assert.equal(
+    pickBestDealToday(manyDeals, new Date(BEST_DEAL_HOUR_MS * BEST_DEAL_ROTATION_POOL_SIZE))?.id,
+    'deal-00'
+  );
+  assert.equal(getBestDealHourSlot(new Date(BEST_DEAL_HOUR_MS * 5 + 12345)), 5);
   // Returns null if none qualify
-  assert.equal(pickBestDealToday([singleStore, alcohol, shampoo, mismatchedPack]), null);
-  assert.equal(pickBestDealToday([]), null);
+  assert.equal(pickBestDealToday([singleStore, alcohol, shampoo, mismatchedPack], hour0), null);
+  assert.equal(pickBestDealToday([], hour0), null);
 });
 
 test('buildTodayShelfOrder puts biggest savings first midweek and braai first Fri/Sat', () => {

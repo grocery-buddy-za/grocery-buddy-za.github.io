@@ -1,5 +1,5 @@
 import {ChevronRight} from 'lucide-react';
-import {useDeferredValue, useMemo} from 'react';
+import {useDeferredValue, useEffect, useMemo, useState} from 'react';
 import {
   buildContentSpecialsFromCatalogue,
   type ContentSpecialItem,
@@ -7,7 +7,12 @@ import {
 } from '../../lib/contentPost';
 import {formatZar, getShopInfo} from '../../lib/format';
 import {t, tFormat} from '../../lib/i18n';
-import {buildTodayShelves, pickBestDealToday} from '../../lib/todayFeed';
+import {
+  BEST_DEAL_HOUR_MS,
+  buildTodayShelves,
+  getBestDealHourSlot,
+  pickBestDealToday,
+} from '../../lib/todayFeed';
 import type {
   CatalogueMeta,
   IndexedProduct,
@@ -37,6 +42,36 @@ export function TodayHeroAndShelves({
   // The catalogue is replaced several times at startup and deferring lets the first paint happen immediately.
   const deferredCatalogue = useDeferredValue(catalogue);
   const deferredMeta = useDeferredValue(catalogueMeta);
+  const [hourSlot, setHourSlot] = useState<number>(() => getBestDealHourSlot());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let timerId = 0;
+
+    const syncAndScheduleNextHour = () => {
+      const now = Date.now();
+      const nextSlot = Math.floor(now / BEST_DEAL_HOUR_MS);
+      setHourSlot((prev) => (prev === nextSlot ? prev : nextSlot));
+      const msUntilNextHour = BEST_DEAL_HOUR_MS - (now % BEST_DEAL_HOUR_MS) + 50;
+      window.clearTimeout(timerId);
+      timerId = window.setTimeout(syncAndScheduleNextHour, msUntilNextHour);
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncAndScheduleNextHour();
+      }
+    };
+
+    syncAndScheduleNextHour();
+    window.addEventListener('focus', syncAndScheduleNextHour);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.clearTimeout(timerId);
+      window.removeEventListener('focus', syncAndScheduleNextHour);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
 
   const {productIdLookup, heroItem, shelves} = useMemo(() => {
     const lookup = new Map<string, string>();
@@ -45,19 +80,20 @@ export function TodayHeroAndShelves({
       if (!lookup.has(key)) lookup.set(key, prod.id);
     }
 
+    const slotDate = new Date(hourSlot * BEST_DEAL_HOUR_MS);
     const contentItems = buildContentSpecialsFromCatalogue(
       deferredCatalogue,
       deferredMeta
     );
-    const best = pickBestDealToday(contentItems);
-    const builtShelves = buildTodayShelves(contentItems, new Date());
+    const best = pickBestDealToday(contentItems, slotDate);
+    const builtShelves = buildTodayShelves(contentItems, slotDate);
 
     return {
       productIdLookup: lookup,
       heroItem: best,
       shelves: builtShelves,
     };
-  }, [deferredCatalogue, deferredMeta]);
+  }, [deferredCatalogue, deferredMeta, hourSlot]);
 
   const openItem = (item: ContentSpecialItem) => {
     const cheapest = item.stores.find((s) => s.isCheapest) || item.stores[0];
