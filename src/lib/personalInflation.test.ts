@@ -147,6 +147,7 @@ describe('personalInflation', () => {
         },
         pnp: {validFrom: '2026-12-10', validUntil: '2026-12-28', items: []},
         shoprite: {validFrom: '2026-12-10', validUntil: '2026-12-28', items: []},
+        spar: {validFrom: '2026-12-10', validUntil: '2026-12-28', items: []},
         woolworths: {validFrom: '2026-12-10', validUntil: '2026-12-28', items: []},
         makro: {validFrom: '2026-12-10', validUntil: '2026-12-28', items: []},
         dischem: {validFrom: '2026-12-10', validUntil: '2026-12-28', items: []},

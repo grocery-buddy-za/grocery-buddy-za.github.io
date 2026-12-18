@@ -63,7 +63,7 @@ const MESSAGES = {
     open_order: 'Open Order',
     mix_match: 'Mix & Match Across Stores',
     mix_match_hint:
-      'Automatically picks the cheapest special for every item across Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem & Clicks.',
+      'Automatically picks the cheapest special for every item across Checkers, Pick n Pay, Shoprite, SPAR, Woolworths, Makro, Dis-Chem & Clicks.',
     split_breakdown_title: 'Cheapest basket split across shops',
     apply_split: 'Apply cheapest split',
     watchlist_title: 'Price alerts & watchlist',
@@ -105,7 +105,7 @@ const MESSAGES = {
     signin_headline: 'Same trolley. Less rands.',
     signin_subtext:
       'Save up to R38 on a single item by checking prices before you shop.',
-    signin_benefit_compare: 'Compare 7 SA stores in seconds',
+    signin_benefit_compare: 'Compare 8 SA stores in seconds',
     signin_benefit_sync: 'Your list on every phone',
     signin_benefit_alerts: 'Alerts when prices drop',
     signin_cta_google: 'Continue with Google',
@@ -143,7 +143,7 @@ const MESSAGES = {
     product_real_special: 'Real special · {pct}% below recent average',
     product_how_we_check: 'How we check',
     product_how_we_check_body:
-      'We compare today’s listed special against recent shelf prices across 7 SA supermarkets and highlight verified drops.',
+      'We compare today’s listed special against recent shelf prices across 8 SA supermarkets and highlight verified drops.',
     product_add_to_order: 'Add to order',
     product_pantry: 'Pantry',
     product_alert: 'Alert',
@@ -263,7 +263,7 @@ const MESSAGES = {
     open_order: 'Maak Mandjie oop',
     mix_match: 'Meng & Pas Tussen Winkels',
     mix_match_hint:
-      'Kies outomaties die goedkoopste winskopie by Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem & Clicks.',
+      'Kies outomaties die goedkoopste winskopie by Checkers, Pick n Pay, Shoprite, SPAR, Woolworths, Makro, Dis-Chem & Clicks.',
     split_breakdown_title: 'Goedkoopste mandjie verdeel per winkel',
     apply_split: 'Pas verdeling toe',
     watchlist_title: 'Pryswaarskuwings & dophoulys',
@@ -305,7 +305,7 @@ const MESSAGES = {
     signin_headline: 'Dieselfde trollie. Minder rand.',
     signin_subtext:
       'Spaar tot R38 op een item deur pryse na te gaan voor jy koop.',
-    signin_benefit_compare: 'Vergelyk 7 SA winkels in sekondes',
+    signin_benefit_compare: 'Vergelyk 8 SA winkels in sekondes',
     signin_benefit_sync: 'Jou lys op elke foon',
     signin_benefit_alerts: 'Waarskuwings wanneer pryse daal',
     signin_cta_google: 'Gaan voort met Google',
@@ -343,7 +343,7 @@ const MESSAGES = {
     product_real_special: 'Egter winskopie · {pct}% onder onlangse gemiddeld',
     product_how_we_check: 'Hoe ons nagaan',
     product_how_we_check_body:
-      'Ons vergelyk vandag se winskopieprys teen onlangse rakpryse by 7 SA supermarkte en merk geverifieerde dalings.',
+      'Ons vergelyk vandag se winskopieprys teen onlangse rakpryse by 8 SA supermarkte en merk geverifieerde dalings.',
     product_add_to_order: 'Voeg by mandjie',
     product_pantry: 'Spens',
     product_alert: 'Waarskuwing',
@@ -462,7 +462,7 @@ const MESSAGES = {
     open_order: 'Vula Inqola',
     mix_match: 'Hlanganisa Ezitolo',
     mix_match_hint:
-      'Ikhetha ngokuzenzakalela isaphulelo esishibhile ku-Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem no-Clicks.',
+      'Ikhetha ngokuzenzakalela isaphulelo esishibhile ku-Checkers, Pick n Pay, Shoprite, SPAR, Woolworths, Makro, Dis-Chem no-Clicks.',
     split_breakdown_title: 'Ukwehlukaniswa kwenqola eshibhile ezitolo',
     apply_split: 'Sebenzisa lokhu kwehlukanisa',
     watchlist_title: 'Izaziso zamanani nezinto ezibukiwe',
@@ -503,7 +503,7 @@ const MESSAGES = {
     signin_headline: 'Inqola efanayo. Amarandi amancane.',
     signin_subtext:
       'Yonga kufika ku-R38 entweni eyodwa ngokuhlola amanani ngaphambi kokuthenga.',
-    signin_benefit_compare: 'Qhathanisa izitolo ezingu-7 ze-SA ngemizuzwana',
+    signin_benefit_compare: 'Qhathanisa izitolo ezingu-8 ze-SA ngemizuzwana',
     signin_benefit_sync: 'Uhlu lwakho kuwo wonke amafoni',
     signin_benefit_alerts: 'Izaziso uma amanani ehla',
     signin_cta_google: 'Qhubeka nge-Google',
@@ -542,7 +542,7 @@ const MESSAGES = {
     product_real_special: 'Isaphulelo sangempela · {pct}% ngaphansi kwesilinganiso sakamuva',
     product_how_we_check: 'Indlela esihlola ngayo',
     product_how_we_check_body:
-      'Siqhathanisa isaphulelo sanamuhla namanani akamuva ezitolo ezinkulu eziyisi-7 zase-SA bese sigqamisa ukwehla okuqinisekisiwe.',
+      'Siqhathanisa isaphulelo sanamuhla namanani akamuva ezitolo ezinkulu eziyisi-8 zase-SA bese sigqamisa ukwehla okuqinisekisiwe.',
     product_add_to_order: 'Engeza enqoleni',
     product_pantry: 'Ikhishi',
     product_alert: 'Isaziso',
@@ -661,7 +661,7 @@ const MESSAGES = {
     open_order: 'Vula Itroli',
     mix_match: 'Xuba Ulinganise Ezivenkileni',
     mix_match_hint:
-      'Ikhetha ngokuzenzekelayo esona saphulelo siphantsi e-Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem nase-Clicks.',
+      'Ikhetha ngokuzenzekelayo esona saphulelo siphantsi e-Checkers, Pick n Pay, Shoprite, SPAR, Woolworths, Makro, Dis-Chem nase-Clicks.',
     split_breakdown_title: 'Olona lwahlulo lwetroli olufikelelekayo ezivenkileni',
     apply_split: 'Sebenzisa olona lwahlulo',
     watchlist_title: 'Izilumkiso zamaxabiso',
@@ -703,7 +703,7 @@ const MESSAGES = {
     signin_headline: 'Itroli efanayo. Iirandi ezincinci.',
     signin_subtext:
       'Yonga ukuya kuthi ga ku-R38 kwinto enye ngokukhangela amaxabiso phambi kokuba uthenge.',
-    signin_benefit_compare: 'Thelekisa iivenkile ezi-7 ze-SA ngemizuzwana',
+    signin_benefit_compare: 'Thelekisa iivenkile ezi-8 ze-SA ngemizuzwana',
     signin_benefit_sync: 'Uluhlu lwakho kuyo yonke ifowuni',
     signin_benefit_alerts: 'Izilumkiso xa amaxabiso esehla',
     signin_cta_google: 'Qhubeka nge-Google',
@@ -742,7 +742,7 @@ const MESSAGES = {
     product_real_special: 'Isaphulelo sokwenene · {pct}% ngaphantsi komyinge wakutshanje',
     product_how_we_check: 'Indlela esikhangela ngayo',
     product_how_we_check_body:
-      'Sithelekisa isaphulelo sanamhlanje namaxabiso akutshanje kwiivenkile ezi-7 zase-SA ze siphawule ukuhla okuqinisekisiweyo.',
+      'Sithelekisa isaphulelo sanamhlanje namaxabiso akutshanje kwiivenkile ezi-8 zase-SA ze siphawule ukuhla okuqinisekisiweyo.',
     product_add_to_order: 'Yongeza etrolini',
     product_pantry: 'Ikhabhathi',
     product_alert: 'Isilumkiso',
@@ -861,7 +861,7 @@ const MESSAGES = {
     open_order: 'Bula Kariki',
     mix_match: 'Hlakanya Mafelong a Mabenkele',
     mix_match_hint:
-      'E kgetha ka boitshepo theko ya fase go Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem le Clicks.',
+      'E kgetha ka boitshepo theko ya fase go Checkers, Pick n Pay, Shoprite, SPAR, Woolworths, Makro, Dis-Chem le Clicks.',
     split_breakdown_title: 'Karoganyo ya kariki ya fase mabenkeleng',
     apply_split: 'Diriša karoganyo ye',
     watchlist_title: 'Ditemošo tša ditheko',
@@ -903,7 +903,7 @@ const MESSAGES = {
     signin_headline: 'Kariki ye e swanago. Diranta tše nnyane.',
     signin_subtext:
       'Boloka go fihla go R38 go selo se tee ka go lekola ditheko pele o reka.',
-    signin_benefit_compare: 'Bapetša mabenkele a 7 a SA ka metsotswana',
+    signin_benefit_compare: 'Bapetša mabenkele a 8 a SA ka metsotswana',
     signin_benefit_sync: 'Lenaneo la gago mogaleng o mongwe le o mongwe',
     signin_benefit_alerts: 'Ditemošo ge ditheko di theoga',
     signin_cta_google: 'Tšwela pele ka Google',
@@ -942,7 +942,7 @@ const MESSAGES = {
     product_real_special: 'Theko ya nnete · {pct}% ka tlase ga palogare ya morago bjale',
     product_how_we_check: 'Ka moo re lekolago ka gona',
     product_how_we_check_body:
-      'Re bapetša theko ya lehono le ditheko tša morago bjale mabenkeleng a 7 a SA gomme ra laetša phokotšego ye e netefaditšwego.',
+      'Re bapetša theko ya lehono le ditheko tša morago bjale mabenkeleng a 8 a SA gomme ra laetša phokotšego ye e netefaditšwego.',
     product_add_to_order: 'Tsenya kariking',
     product_pantry: 'Polokelo',
     product_alert: 'Temošo',
@@ -1062,7 +1062,7 @@ const MESSAGES = {
     open_order: 'Bula Kariki',
     mix_match: 'Tswakanya mo Mabentleleng',
     mix_match_hint:
-      'E tlhopha ka bonako tlhwatlhwa e e kwa tlase mo Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem le Clicks.',
+      'E tlhopha ka bonako tlhwatlhwa e e kwa tlase mo Checkers, Pick n Pay, Shoprite, SPAR, Woolworths, Makro, Dis-Chem le Clicks.',
     split_breakdown_title: 'Karoganyo e e tlhwatlhwa e e kwa tlase',
     apply_split: 'Dirisa karoganyo e',
     watchlist_title: 'Tsiboso ya ditlhwatlhwa',
@@ -1104,7 +1104,7 @@ const MESSAGES = {
     signin_headline: 'Kariki e e tshwanang. Diranta tse dinnye.',
     signin_subtext:
       'Boloka go fitlha go R38 mo selong se le sengwe ka go tlhola ditlhwatlhwa pele o reka.',
-    signin_benefit_compare: 'Bapisa mabentlele a le 7 a SA ka metsotswana',
+    signin_benefit_compare: 'Bapisa mabentlele a le 8 a SA ka metsotswana',
     signin_benefit_sync: 'Lenaane la gago mo founong nngwe le nngwe',
     signin_benefit_alerts: 'Ditsiboso fa ditlhwatlhwa di wela kwa tlase',
     signin_cta_google: 'Tswelela ka Google',
@@ -1143,7 +1143,7 @@ const MESSAGES = {
     product_real_special: 'Theko ya nnete · {pct}% kwa tlase ga palogare ya bosheng',
     product_how_we_check: 'Ka moo re tlholang ka teng',
     product_how_we_check_body:
-      'Re bapisa tlhwatlhwa ya gompieno le ditlhwatlhwa tsa bosheng mo mabentleleng a le 7 a SA mme re supa phokotso e e netefaditsweng.',
+      'Re bapisa tlhwatlhwa ya gompieno le ditlhwatlhwa tsa bosheng mo mabentleleng a le 8 a SA mme re supa phokotso e e netefaditsweng.',
     product_add_to_order: 'Tsenya mo kariking',
     product_pantry: 'Bobolokelo',
     product_alert: 'Tsiboso',
@@ -1263,7 +1263,7 @@ const MESSAGES = {
     open_order: 'Bula Kariki',
     mix_match: 'Kopanya Mabenkeleng',
     mix_match_hint:
-      'E kgetha ka boiketsetso theko e tlase ho Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem le Clicks.',
+      'E kgetha ka boiketsetso theko e tlase ho Checkers, Pick n Pay, Shoprite, SPAR, Woolworths, Makro, Dis-Chem le Clicks.',
     split_breakdown_title: 'Karohano e theko e tlase mabenkeleng',
     apply_split: 'Sebedisa karohano ena',
     watchlist_title: 'Ditemoso tsa ditheko',
@@ -1305,7 +1305,7 @@ const MESSAGES = {
     signin_headline: 'Kariki e tshwanang. Diranta tse nyane.',
     signin_subtext:
       'Boloka ho fihla ho R38 nthong e le nngwe ka ho lekola ditheko pele o reka.',
-    signin_benefit_compare: 'Bapisa mabenkele a 7 a SA ka metsotswana',
+    signin_benefit_compare: 'Bapisa mabenkele a 8 a SA ka metsotswana',
     signin_benefit_sync: 'Lenane la hao fonong e nngwe le e nngwe',
     signin_benefit_alerts: 'Ditemoso ha ditheko di theoha',
     signin_cta_google: 'Tswela pele ka Google',
@@ -1344,7 +1344,7 @@ const MESSAGES = {
     product_real_special: 'Theko ya nnete · {pct}% ka tlase ho karolelano ya morao tjena',
     product_how_we_check: 'Kamoo re hlahlobang kateng',
     product_how_we_check_body:
-      'Re bapisa theko ya kajeno le ditheko tsa morao tjena mabenkeleng a 7 a SA mme re bontsha phokotso e netefaditsweng.',
+      'Re bapisa theko ya kajeno le ditheko tsa morao tjena mabenkeleng a 8 a SA mme re bontsha phokotso e netefaditsweng.',
     product_add_to_order: 'Kenya kariking',
     product_pantry: 'Polokelo',
     product_alert: 'Temoso',
@@ -1464,7 +1464,7 @@ const MESSAGES = {
     open_order: 'Pfula Xigolonyana',
     mix_match: 'Hlanganisa eSwitolo',
     mix_match_hint:
-      'Yi hlawula hi yoxe nxavo wa le hansi eka Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem na Clicks.',
+      'Yi hlawula hi yoxe nxavo wa le hansi eka Checkers, Pick n Pay, Shoprite, SPAR, Woolworths, Makro, Dis-Chem na Clicks.',
     split_breakdown_title: 'Ku avanyisa loku chipileke eswitolo',
     apply_split: 'Tirhisa ku avanyisa loku',
     watchlist_title: 'Switsundzuxo swa mixavo',
@@ -1506,7 +1506,7 @@ const MESSAGES = {
     signin_headline: 'Xigolonyana lexi fanaka. Tirhandi tintsongo.',
     signin_subtext:
       'Hlayisa ku fika eka R38 eka xilo xinwe hi ku kamba mixavo u nga si xava.',
-    signin_benefit_compare: 'Pimanisa switolo swa 7 swa SA hi tisekene',
+    signin_benefit_compare: 'Pimanisa switolo swa 8 swa SA hi tisekene',
     signin_benefit_sync: 'Nxaxamelo wa wena eka foni yinwana na yinwana',
     signin_benefit_alerts: 'Switsundzuxo loko mixavo yi wa',
     signin_cta_google: 'Yisa emahlweni hi Google',
@@ -1545,7 +1545,7 @@ const MESSAGES = {
     product_real_special: 'Xihunguto xa ntiyiso · {pct}% ehansi ka xiringaniso xa sweswinyana',
     product_how_we_check: 'Ndlela leyi hi kambaka ha yona',
     product_how_we_check_body:
-      'Hi pimanisa nxavo wa namuntlha na mixavo ya sweswinyana eswitolo swa 7 swa SA kutani hi komba ku hunguteka loku tiyisisiweke.',
+      'Hi pimanisa nxavo wa namuntlha na mixavo ya sweswinyana eswitolo swa 8 swa SA kutani hi komba ku hunguteka loku tiyisisiweke.',
     product_add_to_order: 'Engetela exikolonyaneni',
     product_pantry: 'Khixini',
     product_alert: 'Xitsundzuxo',
@@ -1664,7 +1664,7 @@ const MESSAGES = {
     open_order: 'Vula Incola',
     mix_match: 'Hlanganisa Titolo',
     mix_match_hint:
-      'Ikhetsa ngekutentakalela intfo leshibhile eCheckers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem naseClicks.',
+      'Ikhetsa ngekutentakalela intfo leshibhile eCheckers, Pick n Pay, Shoprite, SPAR, Woolworths, Makro, Dis-Chem naseClicks.',
     split_breakdown_title: 'Kwehlukaniswa kwencola leshibhile etitolo',
     apply_split: 'Sebentisa lokwehlukanisa',
     watchlist_title: 'Tikhumbuzo temanani',
@@ -1705,7 +1705,7 @@ const MESSAGES = {
     signin_headline: 'Incola lefanako. Emarandi lamancane.',
     signin_subtext:
       'Yonga kufika ku-R38 entfweninye ngekuhlola emanani ngaphambi kwekutsenga.',
-    signin_benefit_compare: 'Chathanisa titolo letingu-7 tase-SA ngemizuzwana',
+    signin_benefit_compare: 'Chathanisa titolo letingu-8 tase-SA ngemizuzwana',
     signin_benefit_sync: 'Luhla lwakho kuyo yonkhe ifoni',
     signin_benefit_alerts: 'Tikhumbuzo uma emanani ehla',
     signin_cta_google: 'Chubeka nge-Google',
@@ -1744,7 +1744,7 @@ const MESSAGES = {
     product_real_special: 'Saphulelo sangempela · {pct}% ngaphansi kwesilinganiso sakamva',
     product_how_we_check: 'Indlela lesihlola ngayo',
     product_how_we_check_body:
-      'Sichathanisa saphulelo salamuhla nemanani akamva etitolo leti-7 tase-SA bese sikhombisa kwehla lokucinisekisiwe.',
+      'Sichathanisa saphulelo salamuhla nemanani akamva etitolo leti-8 tase-SA bese sikhombisa kwehla lokucinisekisiwe.',
     product_add_to_order: 'Yengeta encoleni',
     product_pantry: 'Likhishi',
     product_alert: 'Sikhumbuzo',
@@ -1864,7 +1864,7 @@ const MESSAGES = {
     open_order: 'Vula Tshigoloi',
     mix_match: 'Ṱanganya Mavhengeleni',
     mix_match_hint:
-      'I khetha nga yoṱhe mutengo wa fhasi kha Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem na Clicks.',
+      'I khetha nga yoṱhe mutengo wa fhasi kha Checkers, Pick n Pay, Shoprite, SPAR, Woolworths, Makro, Dis-Chem na Clicks.',
     split_breakdown_title: 'Kovhekanyo ya mutengo wa fhasi mavhengeleni',
     apply_split: 'Shumisa kovhekanyo iyi',
     watchlist_title: 'Tsivhudzo dza mitengo',
@@ -1906,7 +1906,7 @@ const MESSAGES = {
     signin_headline: 'Tshigoloi tshithihi. Rannda ṱhukhu.',
     signin_subtext:
       'Vhulunga u swika kha R38 kha tshithu tshithihi nga u ṱola mitengo u sa athu u renga.',
-    signin_benefit_compare: 'Vhambedza mavhengele a 7 a SA nga mithethe',
+    signin_benefit_compare: 'Vhambedza mavhengele a 8 a SA nga mithethe',
     signin_benefit_sync: 'Mutevhe wau kha founu iṅwe na iṅwe',
     signin_benefit_alerts: 'Tsivhudzo musi mitengo i tshi tsa',
     signin_cta_google: 'Bvela phanḓa nga Google',
@@ -1945,7 +1945,7 @@ const MESSAGES = {
     product_real_special: 'Tshiṱhavho tsha vhukuma · {pct}% fhasi ha avhareji ya zwenezwino',
     product_how_we_check: 'Nḓila ine ra ṱola ngayo',
     product_how_we_check_body:
-      'Ri vhambedza mutengo wa ṋamusi na mitengo ya zwenezwino kha mavhengele a 7 a SA ra sumbedza u tsa ho khwaṱhiswaho.',
+      'Ri vhambedza mutengo wa ṋamusi na mitengo ya zwenezwino kha mavhengele a 8 a SA ra sumbedza u tsa ho khwaṱhiswaho.',
     product_add_to_order: 'Engedza kha tshigoloi',
     product_pantry: 'Tshisiku',
     product_alert: 'Tsivhudzo',
@@ -2064,7 +2064,7 @@ const MESSAGES = {
     open_order: 'Vula Inqola',
     mix_match: 'Hlanganisa Eentolo',
     mix_match_hint:
-      'Ikhetha ngokuzenzakalela intengo ephasi e-Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem ne-Clicks.',
+      'Ikhetha ngokuzenzakalela intengo ephasi e-Checkers, Pick n Pay, Shoprite, SPAR, Woolworths, Makro, Dis-Chem ne-Clicks.',
     split_breakdown_title: 'Ukuhlukaniswa kwenqola okutjhiphileko eentolo',
     apply_split: 'Sebenzisa ukuhlukanisa lokhu',
     watchlist_title: 'Iimyeleliso zeentengo',
@@ -2105,7 +2105,7 @@ const MESSAGES = {
     signin_headline: 'Inqola efanako. Amaranda amancani.',
     signin_subtext:
       'Yonga ukufika ku-R38 entweni yinye ngokuhlola iintengo ngaphambi kokuthenga.',
-    signin_benefit_compare: 'Madanisa iintolo ezi-7 ze-SA ngemizuzwana',
+    signin_benefit_compare: 'Madanisa iintolo ezi-8 ze-SA ngemizuzwana',
     signin_benefit_sync: 'Irhelo lakho efonini yinye neyinye',
     signin_benefit_alerts: 'Iimyeleliso lokha iintengo nazehla',
     signin_cta_google: 'Ragela phambili nge-Google',
@@ -2144,7 +2144,7 @@ const MESSAGES = {
     product_real_special: 'Inthengiso yamambala · {pct}% ngaphasi komlinganiso wanje',
     product_how_we_check: 'Indlela esihlola ngayo',
     product_how_we_check_body:
-      'Simadanisa intengo yanamhlanjesi neentengo zanje eentolo ezikulu ezi-7 ze-SA begodu sitjengisa ukwehla okuqinisekisiweko.',
+      'Simadanisa intengo yanamhlanjesi neentengo zanje eentolo ezikulu ezi-8 ze-SA begodu sitjengisa ukwehla okuqinisekisiweko.',
     product_add_to_order: 'Engeza enqoleni',
     product_pantry: 'Ikhitjhini',
     product_alert: 'Isiyeleliso',

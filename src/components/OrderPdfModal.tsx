@@ -33,6 +33,7 @@ const STORE_BORDER_CLASS: Record<ShopKey, string> = {
   checkers: 'border-l-4 border-l-teal-600',
   pnp: 'border-l-4 border-l-blue-800',
   shoprite: 'border-l-4 border-l-red-600',
+  spar: 'border-l-4 border-l-emerald-700',
   woolworths: 'border-l-4 border-l-zinc-900',
   makro: 'border-l-4 border-l-sky-700',
   dischem: 'border-l-4 border-l-emerald-700',

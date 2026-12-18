@@ -53,6 +53,15 @@ export const CATALOGUES: StoreCatalogueCard[] = [
     ],
   },
   {
+    storeKey: 'spar',
+    store: 'SPAR',
+    title: 'Current Specials',
+    validLabel: '18 – 25 Dec 2026',
+    url: 'https://www.spar.co.za',
+    color: 'var(--gb-store-spar)',
+    expiresOn: '2026-12-25',
+  },
+  {
     storeKey: 'checkers',
     store: 'Checkers',
     title: 'Festive Entertaining, But Better',

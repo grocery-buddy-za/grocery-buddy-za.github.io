@@ -121,6 +121,11 @@ function makeSampleCatalogue() {
         validUntil: '2027-01-15',
         items: [],
       },
+      spar: {
+        validFrom: '2026-12-06',
+        validUntil: '2027-01-15',
+        items: [],
+      },
     },
   };
   return indexCatalogue(payload, 'network').products;

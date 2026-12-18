@@ -140,7 +140,7 @@ test('matches jar/bottle packaging variants across stores cleanly', () => {
   assert.equal(items[0].cheapestStores[0].storeLabel, 'Shoprite');
 });
 
-test('buildContentSpecialsFromOffers includes all 7 retailers, alcohol, and braai specials', () => {
+test('buildContentSpecialsFromOffers includes all 8 retailers, alcohol, and braai specials', () => {
   const offers: SpecialOfferInput[] = [
     // 2-store alcohol across Checkers & Makro with NRB / Pack of 6 variations + multiBuy singlePrice
     {
@@ -194,6 +194,14 @@ test('buildContentSpecialsFromOffers includes all 7 retailers, alcohol, and braa
       category: 'outdoor',
       validTo: VALID_TO,
     },
+    {
+      id: 'sp-charcoal',
+      name: 'Namchar Hardwood Charcoal 4kg',
+      price: 64.99,
+      store: 'spar',
+      category: 'outdoor',
+      validTo: VALID_TO,
+    },
     // Health/Personal care across Dis-Chem & Clicks
     {
       id: 'd-tooth',
@@ -237,6 +245,7 @@ test('buildContentSpecialsFromOffers includes all 7 retailers, alcohol, and braa
   assert.ok(counts.checkers >= 1);
   assert.ok(counts.pnp >= 1);
   assert.ok(counts.shoprite >= 1);
+  assert.ok(counts.spar >= 1);
   assert.ok(counts.woolworths >= 1);
   assert.ok(counts.makro >= 1);
   assert.ok(counts.dischem >= 1);

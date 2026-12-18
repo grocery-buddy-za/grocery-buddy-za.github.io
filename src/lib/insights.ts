@@ -212,6 +212,7 @@ const STORE_ORDER: ShopKey[] = [
   'checkers',
   'pnp',
   'shoprite',
+  'spar',
   'woolworths',
   'makro',
   'dischem',

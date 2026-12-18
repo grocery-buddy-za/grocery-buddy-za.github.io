@@ -938,7 +938,7 @@ export function ContentStudioPage({
                 </span>
               </div>
               <p className="font-mono text-xs font-semibold text-[var(--gb-slip-ink)]/80">
-                {allSpecials.length.toLocaleString()} items across 7 stores · Multi-store &amp; single-shop
+                {allSpecials.length.toLocaleString()} items across 8 stores · Multi-store &amp; single-shop
               </p>
             </div>
           </div>
@@ -993,7 +993,7 @@ export function ContentStudioPage({
           <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--gb-slip-ink)]/25 bg-white p-8 text-center">
             <Loader2 className="h-7 w-7 animate-spin text-[var(--gb-slip-ink)]" aria-hidden="true" />
             <p className="font-mono text-sm font-semibold text-[var(--gb-slip-ink)]">
-              Loading current specials across all 7 supermarkets…
+              Loading current specials across all 8 supermarkets…
             </p>
           </div>
         ) : allSpecials.length === 0 ? (

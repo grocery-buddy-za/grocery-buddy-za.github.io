@@ -254,7 +254,7 @@ export interface VitalityPartnerInfo {
 
 export interface LoyaltyProgramInfo {
   name: LoyaltyProgramName;
-  cardKey: Exclude<LoyaltyCardKey, 'vitality'>;
+  cardKey?: Exclude<LoyaltyCardKey, 'vitality'>;
   shortBenefit: string;
   textClass: string;
   surfaceClass: string;
@@ -281,6 +281,16 @@ export function getStoreLoyaltyProgram(store: ShopKey): LoyaltyProgramInfo {
       textClass: 'text-red-700 dark:text-red-300',
       surfaceClass: 'bg-red-50/70 dark:bg-red-950/25',
       borderClass: 'border-red-200 dark:border-red-900/60',
+    };
+  }
+  if (store === 'spar') {
+    return {
+      name: 'SPAR Rewards',
+      shortBenefit:
+        'In-store & weekly SPAR specials for all shoppers (swipe SPAR Rewards where available).',
+      textClass: 'text-emerald-700 dark:text-emerald-300',
+      surfaceClass: 'bg-emerald-50/70 dark:bg-emerald-950/25',
+      borderClass: 'border-emerald-200 dark:border-emerald-900/60',
     };
   }
   if (store === 'woolworths') {

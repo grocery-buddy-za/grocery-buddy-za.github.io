@@ -83,12 +83,12 @@ test('stepCarouselIndex wraps cleanly forwards and backwards and clampCarouselIn
   assert.equal(clampCarouselIndex(0, 0), 0);
 });
 
-test('resolveStoreOfferIndex cycles across all matched retailers (up to 7 stores) for each carousel card', () => {
+test('resolveStoreOfferIndex cycles across all matched retailers (up to 8 stores) for each carousel card', () => {
   const seen = new Set<number>();
-  for (let tick = 0; tick < 7; tick++) {
-    seen.add(resolveStoreOfferIndex(7, tick, 1));
+  for (let tick = 0; tick < 8; tick++) {
+    seen.add(resolveStoreOfferIndex(8, tick, 1));
   }
-  assert.equal(seen.size, 7);
+  assert.equal(seen.size, 8);
   assert.equal(resolveStoreOfferIndex(0, 3, 2), 0);
   assert.equal(resolveStoreOfferIndex(1, 5, 2), 0);
 });

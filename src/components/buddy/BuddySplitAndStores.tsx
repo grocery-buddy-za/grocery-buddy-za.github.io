@@ -654,7 +654,7 @@ export function BuddySplitAndStores({
         })}
 
         <p className="pt-1 text-xs text-[var(--gb-text-muted)]">
-          More stores soon: Spar · Boxer · Prices may differ in store.
+          More stores soon: Boxer · Prices may differ in store.
         </p>
       </section>
 

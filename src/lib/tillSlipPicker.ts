@@ -19,6 +19,7 @@ export type TillSlipStore =
   | 'checkers'
   | 'pnp'
   | 'shoprite'
+  | 'spar'
   | 'woolworths'
   | 'makro'
   | 'dischem'
@@ -36,6 +37,7 @@ export const TILL_SLIP_STORES: readonly TillSlipStore[] = [
   'checkers',
   'pnp',
   'shoprite',
+  'spar',
   'woolworths',
   'makro',
   'dischem',
@@ -46,6 +48,7 @@ export const TILL_SLIP_STORE_LABELS: Record<TillSlipStore, string> = {
   checkers: 'Checkers',
   pnp: 'Pick n Pay',
   shoprite: 'Shoprite',
+  spar: 'SPAR',
   woolworths: 'Woolworths',
   makro: 'Makro',
   dischem: 'Dis-Chem',
@@ -501,6 +504,7 @@ export function isTillSlipStore(store: ShopKey): store is TillSlipStore {
     store === 'checkers' ||
     store === 'pnp' ||
     store === 'shoprite' ||
+    store === 'spar' ||
     store === 'woolworths' ||
     store === 'makro' ||
     store === 'dischem' ||

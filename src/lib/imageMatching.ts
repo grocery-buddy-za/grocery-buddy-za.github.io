@@ -14,6 +14,7 @@ const MAKRO_BRANDED_RE =
   /\b(makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
 const DISCHEM_BRANDED_RE = /\b(dis-?chem)\b/i;
 const CLICKS_BRANDED_RE = /\b(clicks)\b/i;
+const SPAR_BRANDED_RE = /\b(my\s*spar|spar|superspar|kwikspar)\b/i;
 
 const HOTLINK_STOP_WORDS = new Set([
   'and',
@@ -204,6 +205,9 @@ export function hasCompetingPrivateBrand(
   if (targetStore !== 'clicks' && CLICKS_BRANDED_RE.test(candidateName)) {
     return true;
   }
+  if (targetStore !== 'spar' && SPAR_BRANDED_RE.test(candidateName)) {
+    return true;
+  }
   return false;
 }
 
@@ -297,6 +301,10 @@ const COMPETING_STORE_URL_HINTS: ReadonlyArray<{
     owners: ['clicks'],
     pattern: /clicks\.co\.za|\/img\/clicks\/|\/product_images\/clicks\//i,
   },
+  {
+    owners: ['spar'],
+    pattern: /spar\.co\.za|\/img\/spar\/|\/product_images\/spar\//i,
+  },
 ];
 
 export function hasCompetingStoreUrlHost(
@@ -357,7 +365,7 @@ export function cleanHotlinkSearchTerm(
   if (stripStorePrefix) {
     cleaned = cleaned
       .replace(
-        /^(?:woolworths|checkers|shoprite|pick\s*n\s*pay|pnp|makro|dis-?chem|clicks)\s+/i,
+        /^(?:woolworths|checkers|shoprite|my\s*spar|superspar|kwikspar|spar|pick\s*n\s*pay|pnp|makro|dis-?chem|clicks)\s+/i,
         ''
       )
       .trim();
@@ -460,7 +468,7 @@ export function isStrictHotlinkMatch(
   const cTokens = new Set(cTokensList);
   if (!qTokens.length || !cTokens.size) return false;
 
-  const storeLeadRe = /^(?:woolworth|checker|checkers|shoprite|makro|pnp|medirite|dischem|click|clicks)$/i;
+  const storeLeadRe = /^(?:woolworth|checker|checkers|shoprite|spar|myspar|superspar|kwikspar|makro|pnp|medirite|dischem|click|clicks)$/i;
   const leadCandidates =
     storeLeadRe.test(qTokens[0]) && qTokens.length > 1
       ? [qTokens[0], qTokens[1]]

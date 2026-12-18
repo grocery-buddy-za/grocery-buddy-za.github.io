@@ -14,6 +14,7 @@ const SHOPS = [
   'checkers',
   'pnp',
   'shoprite',
+  'spar',
   'woolworths',
   'makro',
   'dischem',

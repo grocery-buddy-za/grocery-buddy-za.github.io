@@ -501,7 +501,7 @@ export function SpecialsFilterBar({
           </button>
 
           <span className="w-full sm:w-auto sm:ml-auto text-xs text-[var(--gb-text-muted)]">
-            More stores coming soon: Spar · Boxer
+            More stores coming soon: Boxer
           </span>
         </div>
       )}

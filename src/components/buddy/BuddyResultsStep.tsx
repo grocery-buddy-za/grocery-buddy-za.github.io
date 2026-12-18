@@ -694,7 +694,7 @@ export function BuddyResultsStep({
                 Your loyalty cards (basket uses prices you qualify for)
               </p>
               <p className="text-xs text-[var(--gb-text-muted)]">
-                Free store cards across all 7 SA shops
+                Free store cards across all 8 SA shops
               </p>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

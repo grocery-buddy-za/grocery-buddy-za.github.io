@@ -41,7 +41,7 @@ export function ProductVitalityNote({
   const showPharmacyCardInfo = product.store === 'dischem' || product.store === 'clicks';
   const showVitalityNote = Boolean(vitality) && (hasVitality || showPharmacyCardInfo);
   if (!showPharmacyCardInfo && !showVitalityNote) return null;
-  const hasStoreCard = ownedCards.includes(loyalty.cardKey);
+  const hasStoreCard = Boolean(loyalty.cardKey && ownedCards.includes(loyalty.cardKey));
 
   return (
     <div className="mt-3 space-y-1.5 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)] px-3 py-2.5 text-xs leading-snug text-[var(--gb-text-secondary)]">

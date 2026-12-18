@@ -26,9 +26,9 @@ const ONBOARDING_STEPS = [
   {
     icon: Search,
     eyebrow: 'Step 1 of 3 · Instant compare',
-    title: 'Compare prices across 7 SA stores in seconds',
+    title: 'Compare prices across 8 SA stores in seconds',
     description:
-      'Stop paging through store catalogues. Type one item or scan a barcode to see Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem, and Clicks side by side — with the cheapest store highlighted immediately.',
+      'Stop paging through store catalogues. Type one item or scan a barcode to see Checkers, Pick n Pay, Shoprite, SPAR, Woolworths, Makro, Dis-Chem, and Clicks side by side — with the cheapest store highlighted immediately.',
     highlights: [
       'Spots the cheapest store per item at a glance',
       'Supports Xtra Savings, Smart Shopper, WRewards, mCard, Better Rewards, ClubCard & Vitality',

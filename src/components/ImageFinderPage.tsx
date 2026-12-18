@@ -53,6 +53,7 @@ const STORE_OPTIONS: Array<{key: 'all' | ShopKey; label: string}> = [
   {key: 'checkers', label: 'Checkers'},
   {key: 'pnp', label: 'Pick n Pay'},
   {key: 'shoprite', label: 'Shoprite'},
+  {key: 'spar', label: 'SPAR'},
   {key: 'woolworths', label: 'Woolworths'},
   {key: 'makro', label: 'Makro'},
   {key: 'dischem', label: 'Dis-Chem'},

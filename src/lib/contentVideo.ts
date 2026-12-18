@@ -779,7 +779,7 @@ export function buildPriceDropClipHtml(
             <div class="tag-rig"><div class="tag-string"></div><div class="tag-card"><div class="tag-eyelet"></div><div class="tag-slots" id="tagSlots"></div></div></div>
             <div class="saving-block"><p class="saving-line">Save <span class="saving-num" id="savingNum"></span></p><p class="saving-product" id="savingProduct"></p></div>
             <div class="flash-overlay"></div>
-            <div class="footer-bar"><div class="footer-url">www.grocerybuddyza.co.za</div><div class="footer-tagline">Compare all 7 SA supermarkets in seconds</div></div>
+            <div class="footer-bar"><div class="footer-url">www.grocerybuddyza.co.za</div><div class="footer-tagline">Compare all 8 SA supermarkets in seconds</div></div>
           </div>
         </div>
       </div>
@@ -2151,7 +2151,7 @@ export function renderBraaiTillCheckFrame(
     ctx.fillStyle = '#E4E4E7';
     ctx.font = `600 18px ${DISPLAY_FONT}`;
     ctx.fillText(
-      'Compare all 7 SA supermarkets in seconds',
+      'Compare all 8 SA supermarkets in seconds',
       SIZE / 2,
       fy + footerH * 0.71
     );
@@ -2489,7 +2489,7 @@ export function renderPriceDropFrame(
 
     ctx.fillStyle = '#E5E7EB';
     ctx.font = `700 23px ${DISPLAY_FONT}`;
-    ctx.fillText('Compare all 7 SA supermarkets in seconds', W / 2, fy + 114);
+    ctx.fillText('Compare all 8 SA supermarkets in seconds', W / 2, fy + 114);
     ctx.restore();
   }
 
@@ -3319,7 +3319,7 @@ export function renderSpotlightSplitFrame(
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.fillText(
-      data.validUntilLabel || 'Compare all 7 SA supermarkets in seconds',
+      data.validUntilLabel || 'Compare all 8 SA supermarkets in seconds',
       rightX,
       metaY
     );

@@ -10,6 +10,7 @@ export const MANIFEST_STORES = [
   'pnp',
   'checkers',
   'shoprite',
+  'spar',
   'woolworths',
   'makro',
   'dischem',

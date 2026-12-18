@@ -12,11 +12,11 @@ export const VIEW_SEO_META: Record<AppView, ViewSeoMeta> = {
   buddy: {
     title: 'Grocery Buddy ZA — Compare SA Baskets & Weekly Specials',
     description:
-      'Compare your full grocery list across Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem, and Clicks to spot the cheapest basket in Rands.',
+      'Compare your full grocery list across Checkers, Pick n Pay, Shoprite, SPAR, Woolworths, Makro, Dis-Chem, and Clicks to spot the cheapest basket in Rands.',
     path: '/?view=buddy',
   },
   specials: {
-    title: 'SA Weekly Specials — Checkers, PnP, Shoprite & Woolies | Grocery Buddy ZA',
+    title: 'SA Weekly Specials — Checkers, PnP, Shoprite, SPAR & Woolies | Grocery Buddy ZA',
     description:
       'Browse 30 000+ South African grocery specials by store, brand, unit price, or barcode, with honest validity dates and data-saver mode.',
     path: '/?view=specials',

@@ -58,6 +58,8 @@ const PROXY_ALLOWLIST_HOSTS = new Set([
   'cdn.sixty60.co.za',
   'www.checkers.co.za',
   'www.shoprite.co.za',
+  'www.spar.co.za',
+  'spar.co.za',
   'assets.woolworthsstatic.co.za',
   'www.woolworths.co.za',
   'media.guzzle.co.za',
@@ -65,6 +67,7 @@ const PROXY_ALLOWLIST_HOSTS = new Set([
   'eu.kimbicdn.com',
   'shampollionn.github.io',
   'grocery-buddy-za.github.io',
+  'images.grocerybuddyza.co.za',
   'pub-68ada4a1b5094bbe9709740628f15c68.r2.dev',
 ]);
 

@@ -17,6 +17,7 @@ const WOOLWORTHS_BRANDED_RE = /\b(woolworths|w\.?lab|wbeauty|wcollection)\b/i;
 const MAKRO_BRANDED_RE = /\b(makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
 const DISCHEM_BRANDED_RE = /\b(dis-?chem)\b/i;
 const CLICKS_BRANDED_RE = /\b(clicks)\b/i;
+const SPAR_BRANDED_RE = /\b(my\s*spar|spar|superspar|kwikspar)\b/i;
 
 const HOTLINK_STOP_WORDS = new Set([
   'and', 'the', 'with', 'for', 'in', 'of', 'on', 'or', 'pack', 'ea', 'each',
@@ -64,6 +65,7 @@ function hasCompetingPrivateBrand(candidateName, targetStore) {
   }
   if (targetStore !== 'dischem' && DISCHEM_BRANDED_RE.test(candidateName)) return true;
   if (targetStore !== 'clicks' && CLICKS_BRANDED_RE.test(candidateName)) return true;
+  if (targetStore !== 'spar' && SPAR_BRANDED_RE.test(candidateName)) return true;
   return false;
 }
 
@@ -105,7 +107,7 @@ function cleanSearchTerm(raw, compact = false, stripStorePrefix = false) {
 
   if (stripStorePrefix) {
     cleaned = cleaned
-      .replace(/^(?:woolworths|checkers|shoprite|pick\s*n\s*pay|pnp|makro|dis-?chem|clicks)\s+/i, '')
+      .replace(/^(?:woolworths|checkers|shoprite|my\s*spar|superspar|kwikspar|spar|pick\s*n\s*pay|pnp|makro|dis-?chem|clicks)\s+/i, '')
       .trim();
   }
 
@@ -192,7 +194,7 @@ function isStrictMatch(queryName, candidateName, store, candidateStore) {
   const cTokens = new Set(cTokensList);
   if (!qTokens.length || !cTokens.size) return false;
 
-  const storeLeadRe = /^(?:woolworth|checker|checkers|shoprite|makro|pnp|medirite|dischem|click|clicks)$/i;
+  const storeLeadRe = /^(?:woolworth|checker|checkers|shoprite|spar|myspar|superspar|kwikspar|makro|pnp|medirite|dischem|click|clicks)$/i;
   const leadCandidates =
     storeLeadRe.test(qTokens[0]) && qTokens.length > 1
       ? [qTokens[0], qTokens[1]]
@@ -542,7 +544,7 @@ const PRIORITY_KEYWORDS = [
   'formula', 'wipes', 'dog food', 'cat food', 'huski', 'whiskas', 'pedigree',
 ];
 
-const STORES = ['pnp', 'checkers', 'shoprite', 'woolworths', 'makro', 'dischem', 'clicks'];
+const STORES = ['pnp', 'checkers', 'shoprite', 'spar', 'woolworths', 'makro', 'dischem', 'clicks'];
 
 async function main() {
   const indexRaw = await fs.readFile(path.join(ROOT, 'public/catalogue-index.json'), 'utf8');

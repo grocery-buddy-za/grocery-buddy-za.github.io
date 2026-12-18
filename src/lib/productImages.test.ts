@@ -111,12 +111,13 @@ describe('productImages split manifest loading', () => {
     assert.deepEqual(urls, ['https://media.takealot.com/selati.jpg']);
   });
 
-  it('split manifests exist on disk under public/ for all 7 stores plus brand', () => {
+  it('split manifests exist on disk under public/ for all 8 stores plus brand', () => {
     const publicDir = path.resolve(process.cwd(), 'public');
     for (const suffix of [
       'pnp',
       'checkers',
       'shoprite',
+      'spar',
       'woolworths',
       'makro',
       'dischem',

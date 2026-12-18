@@ -167,6 +167,7 @@ export function getSingleStoreMessage(storeOrLabel: ShopKey | string): string {
     storeOrLabel === 'checkers' ||
     storeOrLabel === 'pnp' ||
     storeOrLabel === 'shoprite' ||
+    storeOrLabel === 'spar' ||
     storeOrLabel === 'woolworths' ||
     storeOrLabel === 'makro' ||
     storeOrLabel === 'dischem' ||

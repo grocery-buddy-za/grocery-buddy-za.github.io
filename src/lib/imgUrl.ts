@@ -7,6 +7,7 @@ export const SHOP_FOLDERS: Record<string, string> = {
   pnp: 'pnp',
   makro: 'makro',
   shoprite: 'shoprite',
+  spar: 'spar',
   woolworths: 'woolies',
   woolies: 'woolies',
   dischem: 'dischem',

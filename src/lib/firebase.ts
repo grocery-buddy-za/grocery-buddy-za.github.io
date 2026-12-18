@@ -334,6 +334,7 @@ const VALID_SHOP_MODES = new Set<ShopMode>([
   'checkers',
   'pnp',
   'shoprite',
+  'spar',
   'woolworths',
   'makro',
   'dischem',

@@ -577,16 +577,16 @@ export function NearbyStoresCard({
 
   const visibleChains = useMemo<ShopKey[]>(() => {
     if (showAllChains) {
-      return ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem', 'clicks'];
+      return ['checkers', 'pnp', 'shoprite', 'spar', 'woolworths', 'makro', 'dischem', 'clicks'];
     }
     if (mode !== 'mix') return [mode];
     if (activeSplitStores.length > 0) return activeSplitStores;
-    return ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem', 'clicks'];
+    return ['checkers', 'pnp', 'shoprite', 'spar', 'woolworths', 'makro', 'dischem', 'clicks'];
   }, [mode, activeSplitStores, showAllChains]);
 
   const targetStores = useMemo<ShopKey[]>(() => {
     if (preferAllChains || showAllChains) {
-      return ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem', 'clicks'];
+      return ['checkers', 'pnp', 'shoprite', 'spar', 'woolworths', 'makro', 'dischem', 'clicks'];
     }
     return visibleChains;
   }, [preferAllChains, showAllChains, visibleChains]);
@@ -698,7 +698,7 @@ export function NearbyStoresCard({
             Showing nearest branches for:{' '}
             <span className="font-semibold text-zinc-800 dark:text-zinc-200">
               {showAllChains
-                ? 'Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem & Clicks'
+                ? 'Checkers, Pick n Pay, Shoprite, SPAR, Woolworths, Makro, Dis-Chem & Clicks'
                 : selectedShopLabel}
             </span>
             {resolvedArea && userCoords ? ` near ${resolvedArea}` : ''}
@@ -711,7 +711,7 @@ export function NearbyStoresCard({
             onClick={() => setShowAllChains((v) => !v)}
             className="min-h-[44px] rounded-lg bg-zinc-100 dark:bg-zinc-800/80 px-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/80 dark:hover:bg-zinc-700"
           >
-            {showAllChains ? 'Match selected shop' : 'Show all 7 chains'}
+            {showAllChains ? 'Match selected shop' : 'Show all 8 chains'}
           </button>
           <button
             type="button"

@@ -40,6 +40,7 @@ export const CONTENT_ALL_STORES: readonly ShopKey[] = [
   'checkers',
   'pnp',
   'shoprite',
+  'spar',
   'woolworths',
   'makro',
   'dischem',
@@ -50,6 +51,7 @@ export const CONTENT_STORE_LABELS: Record<ShopKey, string> = {
   checkers: 'Checkers',
   pnp: 'Pick n Pay',
   shoprite: 'Shoprite',
+  spar: 'SPAR',
   woolworths: 'Woolworths',
   makro: 'Makro',
   dischem: 'Dis-Chem',
@@ -60,6 +62,7 @@ export const CONTENT_SHORT_STORE_LABELS: Record<ShopKey, string> = {
   checkers: 'CHECKERS',
   pnp: 'PNP',
   shoprite: 'SHOPRITE',
+  spar: 'SPAR',
   woolworths: 'WOOLIES',
   makro: 'MAKRO',
   dischem: 'DIS-CHEM',
@@ -824,6 +827,7 @@ export function countStoresInContentItems(
     checkers: 0,
     pnp: 0,
     shoprite: 0,
+    spar: 0,
     woolworths: 0,
     makro: 0,
     dischem: 0,
@@ -978,6 +982,7 @@ const STORE_HASHTAG_MAP: Record<string, string> = {
   'pick n pay': '#PicknPay',
   'pick & pay': '#PicknPay',
   shoprite: '#Shoprite',
+  spar: '#SPAR',
   woolworths: '#Woolworths',
   woolies: '#Woolworths',
   makro: '#Makro',
@@ -2020,8 +2025,8 @@ export function renderTillSlipPostCanvas(
   ctx.fillStyle = '#E4E4E7';
   ctx.font = `600 ${isStory ? 21 : 17}px ${SANS_FONT}`;
   const footerSub = item?.isAlcohol
-    ? '18+ Only · Enjoy responsibly · Compare all 7 SA supermarkets'
-    : 'Compare all 7 SA supermarkets in seconds';
+    ? '18+ Only · Enjoy responsibly · Compare all 8 SA supermarkets'
+    : 'Compare all 8 SA supermarkets in seconds';
   ctx.fillText(
     footerSub,
     width / 2,

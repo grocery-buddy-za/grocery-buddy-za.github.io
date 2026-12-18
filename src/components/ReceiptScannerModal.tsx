@@ -45,6 +45,7 @@ const STORE_SUGGESTIONS = [
   'Checkers',
   'Pick n Pay',
   'Shoprite',
+  'SPAR',
   'Woolworths',
   'Makro',
   'Dis-Chem',

@@ -357,7 +357,7 @@ async function main() {
   const refBuckets = buildNationalBrandReferences(allRefs);
 
   let crossStoreMatched = 0;
-  const storesOrder: ShopKey[] = ['pnp', 'checkers', 'shoprite', 'makro', 'dischem', 'clicks'];
+  const storesOrder: ShopKey[] = ['pnp', 'checkers', 'shoprite', 'spar', 'makro', 'dischem', 'clicks'];
   for (const store of storesOrder) {
     for (const item of catalogue.shops[store]?.items || []) {
       const k = `${store}:${item.name.toLowerCase().trim()}`;
@@ -416,7 +416,7 @@ async function main() {
     todo.push({store: 'pnp', name: it.name});
   }
 
-  for (const store of ['checkers', 'shoprite', 'makro'] as const) {
+  for (const store of ['checkers', 'shoprite', 'spar', 'makro'] as const) {
     for (const it of catalogue.shops[store]?.items || []) {
       const k = `${store}:${it.name.toLowerCase().trim()}`;
       if (exact[k] || /\s\+\s/.test(it.name) || isPrivateStoreBrandName(it.name)) {
@@ -477,7 +477,7 @@ async function main() {
 
   // Final brand propagation pass after API enrichment
   let postLinked = 0;
-  for (const store of ['pnp', 'checkers', 'shoprite', 'woolworths', 'makro'] as const) {
+  for (const store of ['pnp', 'checkers', 'shoprite', 'spar', 'woolworths', 'makro'] as const) {
     for (const it of catalogue.shops[store]?.items || []) {
       const k = `${store}:${it.name.toLowerCase().trim()}`;
       if (!exact[k] && !isPrivateStoreBrandName(it.name)) {
@@ -493,7 +493,7 @@ async function main() {
   const finalPayload = await flushManifest();
   console.log(`Final manifest saved -> exact: ${finalPayload.exactCount}, brand: ${finalPayload.brandCount}, postLinked: ${postLinked}`);
 
-  for (const store of ['pnp', 'checkers', 'woolworths', 'shoprite', 'makro'] as const) {
+  for (const store of ['pnp', 'checkers', 'spar', 'woolworths', 'shoprite', 'makro'] as const) {
     const items = catalogue.shops[store]?.items || [];
     let cov = 0;
     let local = 0;

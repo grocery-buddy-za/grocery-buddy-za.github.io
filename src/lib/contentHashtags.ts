@@ -37,6 +37,7 @@ const RETAILER_TAGS: Record<ShopKey, string> = {
   checkers: '#Checkers',
   pnp: '#PicknPay',
   shoprite: '#Shoprite',
+  spar: '#SPAR',
   woolworths: '#Woolworths',
   makro: '#Makro',
   dischem: '#DisChem',
@@ -103,7 +104,7 @@ const BRAND_TAGS: Record<string, string> = {
   lux: '#Lux', vaseline: '#Vaseline', eskort: '#Eskort', lucky: '#LuckyStar', nescafe: '#Nescafe',
   ricoffy: '#Ricoffy', frisco: '#Frisco', five: '#FiveRoses', huletts: '#Huletts', selati: '#Selati',
   robertsons: '#Robertsons', knorr: '#Knorr', royco: '#Royco', bakers: '#BakersBiscuits', tennis: '#TennisBiscuits',
-  woolworths: '#Woolworths', checkers: '#Checkers', pick: '#PicknPay', shoprite: '#Shoprite',
+  woolworths: '#Woolworths', checkers: '#Checkers', pick: '#PicknPay', shoprite: '#Shoprite', spar: '#SPAR',
 };
 
 const GENERIC_FIRST_WORDS = new Set([

@@ -218,7 +218,7 @@ const mealPlanResponseSchema = {
           item: {
             type: Type.STRING,
             description:
-              'Simple grocery search term suitable for Checkers/Pick n Pay/Shoprite/Woolworths/Makro/Dis-Chem/Clicks matching (e.g. "onions", "tomato paste", "garlic").',
+              'Simple grocery search term suitable for Checkers/Pick n Pay/Shoprite/SPAR/Woolworths/Makro/Dis-Chem/Clicks matching (e.g. "onions", "tomato paste", "garlic").',
           },
           reason: {
             type: Type.STRING,
@@ -343,7 +343,7 @@ function parseGeminiError(err: unknown): {status: number; message: string} {
   };
 }
 
-type HotlinkStore = 'checkers' | 'pnp' | 'shoprite' | 'woolworths' | 'makro' | 'dischem' | 'clicks';
+type HotlinkStore = 'checkers' | 'pnp' | 'shoprite' | 'spar' | 'woolworths' | 'makro' | 'dischem' | 'clicks';
 
 interface CachedHotlinkEntry {
   url: string | null;
@@ -388,6 +388,8 @@ const ALLOWED_IMAGE_PROXY_HOSTS = new Set([
   'cdn.sixty60.co.za',
   'www.checkers.co.za',
   'www.shoprite.co.za',
+  'www.spar.co.za',
+  'spar.co.za',
   'assets.woolworthsstatic.co.za',
   'www.woolworths.co.za',
   'media.guzzle.co.za',
@@ -395,6 +397,7 @@ const ALLOWED_IMAGE_PROXY_HOSTS = new Set([
   'eu.kimbicdn.com',
   'shampollionn.github.io',
   'grocery-buddy-za.github.io',
+  'images.grocerybuddyza.co.za',
   'pub-68ada4a1b5094bbe9709740628f15c68.r2.dev',
 ]);
 
@@ -1004,6 +1007,12 @@ async function resolveStoreProductHotlink(
           primaryTasks.push(queryPnpHotlink(name, 'woolworths', false));
           primaryTasks.push(queryTakealotHotlink(name, 'woolworths'));
         }
+      } else if (store === 'spar') {
+        primaryTasks.push(queryPromoFomoHotlink(name, 'spar', false));
+        if (!privateBrand) {
+          primaryTasks.push(queryPnpHotlink(name, 'spar', false));
+          primaryTasks.push(queryTakealotHotlink(name, 'spar'));
+        }
       } else if (store === 'dischem' || store === 'clicks') {
         primaryTasks.push(queryPromoFomoHotlink(name, store, false));
         if (!privateBrand) {
@@ -1108,6 +1117,7 @@ const OSM_STORE_META: Record<HotlinkStore, {queryTerm: string; label: string}> =
   checkers: {queryTerm: 'Checkers', label: 'Checkers'},
   pnp: {queryTerm: 'Pick n Pay', label: 'Pick n Pay'},
   shoprite: {queryTerm: 'Shoprite', label: 'Shoprite'},
+  spar: {queryTerm: 'SPAR', label: 'SPAR'},
   woolworths: {queryTerm: 'Woolworths', label: 'Woolworths'},
   makro: {queryTerm: 'Makro', label: 'Makro'},
   dischem: {queryTerm: 'Dis-Chem', label: 'Dis-Chem'},
@@ -1715,6 +1725,16 @@ const STORE_CATALOGUE_META: Record<
     stripPrefix: /^Shoprite\s+catalogue\s*[-–:]?\s*/i,
     kimbinoAltRe: /Shoprite/i,
   },
+  spar: {
+    slug: 'spar',
+    store: 'SPAR',
+    url: 'https://www.spar.co.za',
+    color: '#00843D',
+    defaultTitle: 'SPAR Specials',
+    defaultValidLabel: 'Weekly specials',
+    stripPrefix: /^SPAR\s+catalogue\s*[-–:]?\s*/i,
+    kimbinoAltRe: /SPAR/i,
+  },
   checkers: {
     slug: 'checkers',
     store: 'Checkers',
@@ -1770,6 +1790,7 @@ const STORE_CATALOGUE_META: Record<
 const STORE_CATALOGUE_ORDER: HotlinkStore[] = [
   'pnp',
   'shoprite',
+  'spar',
   'checkers',
   'woolworths',
   'makro',
@@ -2624,17 +2645,17 @@ async function startServer() {
     let area = String(req.query.area || '').trim().slice(0, 80);
 
     const requestedStores = String(
-      req.query.stores || 'checkers,pnp,shoprite,woolworths,makro,dischem,clicks'
+      req.query.stores || 'checkers,pnp,shoprite,spar,woolworths,makro,dischem,clicks'
     )
       .split(',')
       .map((s) => s.trim() as HotlinkStore)
       .filter((s): s is HotlinkStore =>
-        ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem', 'clicks'].includes(s)
+        ['checkers', 'pnp', 'shoprite', 'spar', 'woolworths', 'makro', 'dischem', 'clicks'].includes(s)
       );
 
     const stores = requestedStores.length
       ? Array.from(new Set(requestedStores))
-      : (['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem', 'clicks'] as HotlinkStore[]);
+      : (['checkers', 'pnp', 'shoprite', 'spar', 'woolworths', 'makro', 'dischem', 'clicks'] as HotlinkStore[]);
 
     if (!coords && !area) {
       return res.status(400).json({error: 'Location coordinates or suburb/area name required.'});
@@ -2720,7 +2741,7 @@ async function startServer() {
   app.get('/api/product-image', async (req, res) => {
     const rawStore = String(req.query.store || '').trim() as HotlinkStore;
     const rawName = String(req.query.name || '').trim().slice(0, 140);
-    if (!['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem', 'clicks'].includes(rawStore) || !rawName) {
+    if (!['checkers', 'pnp', 'shoprite', 'spar', 'woolworths', 'makro', 'dischem', 'clicks'].includes(rawStore) || !rawName) {
       return res.status(400).json({error: 'Valid store and name are required.'});
     }
     const url = await resolveStoreProductHotlink(rawStore, rawName);
@@ -2738,7 +2759,7 @@ async function startServer() {
           Boolean(
             x &&
               typeof x === 'object' &&
-              ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem', 'clicks'].includes((x as {store?: string}).store || '') &&
+              ['checkers', 'pnp', 'shoprite', 'spar', 'woolworths', 'makro', 'dischem', 'clicks'].includes((x as {store?: string}).store || '') &&
               typeof (x as {name?: unknown}).name === 'string' &&
               (x as {name: string}).name.trim().length > 1
           )
@@ -2771,7 +2792,7 @@ async function startServer() {
           Boolean(
             x &&
               typeof x === 'object' &&
-              ['checkers', 'pnp', 'shoprite', 'woolworths', 'makro', 'dischem', 'clicks'].includes((x as {store?: string}).store || '') &&
+              ['checkers', 'pnp', 'shoprite', 'spar', 'woolworths', 'makro', 'dischem', 'clicks'].includes((x as {store?: string}).store || '') &&
               typeof (x as {name?: unknown}).name === 'string' &&
               (x as {name: string}).name.trim().length > 1
           )
@@ -3346,7 +3367,7 @@ Strict rules:
 2. Always use Rands (R), never dollars ($).
 3. Use ONLY the exact store names and prices shown above.
 4. NEVER invent savings amounts, percentages, "was" prices, or fake stats (do not say "save R20" or "25% off" — only quote the actual store prices shown).
-5. Core message: stop checking seven flyers separately, compare all 7 SA supermarkets in seconds on www.grocerybuddyza.co.za.
+5. Core message: stop checking eight flyers separately, compare all 8 SA supermarkets in seconds on www.grocerybuddyza.co.za.
 6. One clear call to action per post.
 7. MAX 4 hashtags per platform (count combined hashtags across hook + caption; never exceed 4). Use popular, searchable South African hashtags based on the suggested list above covering the brand, the shop, the food/category, and #GroceryBuddyZA.
 8. Tailor each platform cleanly:

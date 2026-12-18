@@ -2701,15 +2701,17 @@ export function searchSingleItemComparison(
         loyaltyProgram:
           shop.key === 'pnp'
             ? 'Smart Shopper'
-            : shop.key === 'woolworths'
-              ? 'WRewards'
-              : shop.key === 'makro'
-                ? 'Makro mCard'
-                : shop.key === 'dischem'
-                  ? 'Better Rewards'
-                  : shop.key === 'clicks'
-                    ? 'ClubCard'
-                    : 'Xtra Savings',
+            : shop.key === 'spar'
+              ? 'SPAR Rewards'
+              : shop.key === 'woolworths'
+                ? 'WRewards'
+                : shop.key === 'makro'
+                  ? 'Makro mCard'
+                  : shop.key === 'dischem'
+                    ? 'Better Rewards'
+                    : shop.key === 'clicks'
+                      ? 'ClubCard'
+                      : 'Xtra Savings',
         best: null,
         alternatives: [],
         totalMatches: 0,
@@ -2832,15 +2834,17 @@ export function searchSingleItemComparison(
     const loyaltyProgram: LoyaltyProgramName =
       shop.key === 'pnp'
         ? 'Smart Shopper'
-        : shop.key === 'woolworths'
-          ? 'WRewards'
-          : shop.key === 'makro'
-            ? 'Makro mCard'
-            : shop.key === 'dischem'
-              ? 'Better Rewards'
-              : shop.key === 'clicks'
-                ? 'ClubCard'
-                : 'Xtra Savings';
+        : shop.key === 'spar'
+          ? 'SPAR Rewards'
+          : shop.key === 'woolworths'
+            ? 'WRewards'
+            : shop.key === 'makro'
+              ? 'Makro mCard'
+              : shop.key === 'dischem'
+                ? 'Better Rewards'
+                : shop.key === 'clicks'
+                  ? 'ClubCard'
+                  : 'Xtra Savings';
     const topOffers = uniqueHits.slice(0, 20);
     const best = topOffers[0] || null;
     let sizeNote: string | undefined;
@@ -3196,15 +3200,17 @@ export function compareShopsForNeeds(
       loyaltyProgram:
         shop.key === 'pnp'
           ? ('Smart Shopper' as const)
-          : shop.key === 'woolworths'
-            ? ('WRewards' as const)
-            : shop.key === 'makro'
-              ? ('Makro mCard' as const)
-              : shop.key === 'dischem'
-                ? ('Better Rewards' as const)
-                : shop.key === 'clicks'
-                  ? ('ClubCard' as const)
-                  : ('Xtra Savings' as const),
+          : shop.key === 'spar'
+            ? ('SPAR Rewards' as const)
+            : shop.key === 'woolworths'
+              ? ('WRewards' as const)
+              : shop.key === 'makro'
+                ? ('Makro mCard' as const)
+                : shop.key === 'dischem'
+                  ? ('Better Rewards' as const)
+                  : shop.key === 'clicks'
+                    ? ('ClubCard' as const)
+                    : ('Xtra Savings' as const),
       requiredCard: reqCard,
       loyaltySaved: round2(loyaltySaved),
       potentialCardSavings: round2(potentialCardSavings),

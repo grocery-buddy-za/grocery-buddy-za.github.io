@@ -148,6 +148,7 @@ export function buildOrderPdfSummary({
     checkers: [],
     pnp: [],
     shoprite: [],
+    spar: [],
     woolworths: [],
     makro: [],
     dischem: [],

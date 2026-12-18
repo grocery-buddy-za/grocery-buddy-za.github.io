@@ -233,4 +233,34 @@ describe('onlineImageIndex', () => {
       globalThis.fetch = prevFetch;
     }
   });
+
+  it('rewrites images.grocerybuddyza.co.za URLs to R2 IMAGE_BASE_HOST so SPAR images load over valid TLS', async () => {
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          store: 'spar',
+          count: 1,
+          byId: {},
+          byBarcode: {},
+          byName: {
+            'parmalat white cheddar cheese 850g':
+              'https://images.grocerybuddyza.co.za/spar/parmalat-parmalat-white-cheddar-cheese-850g-1271c757.webp',
+          },
+        }),
+        {status: 200, headers: {'content-type': 'application/json'}}
+      )) as typeof fetch;
+    try {
+      await loadShopImageIndex('spar');
+      assert.equal(
+        resolveOnlineProductImageSrc({
+          store: 'spar',
+          name: 'Parmalat White Cheddar Cheese 850g',
+        }),
+        'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev/spar/parmalat-parmalat-white-cheddar-cheese-850g-1271c757.webp'
+      );
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
+  });
 });

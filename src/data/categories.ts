@@ -38,6 +38,13 @@ export const SHOPS: ShopConfig[] = [
     color: '#D9261C',
   },
   {
+    key: 'spar',
+    label: 'SPAR',
+    logo: '/store-spar.svg',
+    url: 'https://www.spar.co.za',
+    color: '#00843D',
+  },
+  {
     key: 'woolworths',
     label: 'Woolworths',
     logo: '/store-woolworths.svg',
@@ -76,13 +83,6 @@ export interface ComingSoonShopConfig {
 }
 
 export const COMING_SOON_SHOPS: ComingSoonShopConfig[] = [
-  {
-    key: 'spar',
-    label: 'SPAR',
-    shortLabel: 'SPAR',
-    accentColor: '#00843D',
-    url: 'https://www.spar.co.za',
-  },
   {
     key: 'boxer',
     label: 'Boxer',

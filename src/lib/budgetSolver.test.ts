@@ -71,6 +71,11 @@ function buildTestCatalogue(): {
         validUntil: '2026-12-28',
         items: [{name: 'Panado Tablets 24s', price: 45.0}],
       },
+      spar: {
+        validFrom: '2026-12-10',
+        validUntil: '2026-12-28',
+        items: [],
+      },
     },
   };
 
@@ -351,6 +356,7 @@ describe('budgetSolver', () => {
         },
         pnp: emptyShop,
         shoprite: emptyShop,
+        spar: emptyShop,
         woolworths: emptyShop,
         makro: emptyShop,
         dischem: emptyShop,

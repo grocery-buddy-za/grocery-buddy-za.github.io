@@ -18,6 +18,7 @@ test('SHOP_FOLDERS maps lowercase shop names to hosted repo folders', () => {
     pnp: 'pnp',
     makro: 'makro',
     shoprite: 'shoprite',
+    spar: 'spar',
     woolworths: 'woolies',
     woolies: 'woolies',
     dischem: 'dischem',
@@ -66,6 +67,10 @@ test('imgUrl builds encoded GitHub Pages URLs and strips full paths to filename'
   assert.equal(
     imgUrl('clicks', 'abc.webp'),
     `${PRODUCT_IMAGES_BASE_URL}clicks/abc.webp`
+  );
+  assert.equal(
+    imgUrl('spar', 'abc.webp'),
+    `${PRODUCT_IMAGES_BASE_URL}spar/abc.webp`
   );
   assert.equal(imgUrl('unknownshop', 'abc.webp'), '');
   assert.equal(imgUrl('checkers', ''), '');

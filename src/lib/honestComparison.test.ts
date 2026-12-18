@@ -66,6 +66,7 @@ describe('honestComparison rules', () => {
         checkers: {validFrom: '2026-12-01', validUntil: '2026-12-20', itemCount: 100},
         pnp: {validFrom: '2026-12-01', validUntil: '2026-12-21', itemCount: 100},
         shoprite: {validFrom: '2026-12-01', validUntil: '2026-12-20', itemCount: 100},
+        spar: {validFrom: '2026-12-01', validUntil: '2026-12-20', itemCount: 100},
         woolworths: {validFrom: '2026-12-01', validUntil: '2026-12-20', itemCount: 100},
         makro: {validFrom: '2026-12-01', validUntil: '2026-12-20', itemCount: 100},
         dischem: {validFrom: '2026-12-01', validUntil: '2026-12-20', itemCount: 100},

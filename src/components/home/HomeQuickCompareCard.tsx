@@ -138,7 +138,7 @@ export function HomeQuickCompareCard({
   if (!result.cheapestProduct || orderedRows.length === 0) {
     const trimmed = query.trim();
     const isBarcode = /^\d{6,14}$/.test(trimmed);
-    const isComingSoonStore = /\b(?:spar|boxer)\b/i.test(trimmed);
+    const isComingSoonStore = /\bboxer\b/i.test(trimmed);
     return (
       <div
         data-testid="home-no-result-card"
@@ -148,7 +148,7 @@ export function HomeQuickCompareCard({
           {isBarcode
             ? `Barcode "${trimmed}" was not found in store catalogues.`
             : isComingSoonStore
-              ? 'SPAR and Boxer catalogues are not loaded yet (coming soon).'
+              ? 'Boxer catalogue is not loaded yet (coming soon).'
               : `No current specials matched "${trimmed}" right now.`}
         </p>
         <p className="text-xs text-[var(--gb-text-muted)]">
@@ -473,7 +473,7 @@ export function HomeQuickCompareCard({
         </button>
       </div>
 
-      {/* Expandable 7-store comparison cards */}
+      {/* Expandable 8-store comparison cards */}
       {showAllStoreCards && (
         <div
           data-testid="single-item-store-grid"

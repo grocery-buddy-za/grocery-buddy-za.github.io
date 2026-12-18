@@ -42,6 +42,11 @@ const SHOP_KEY_MAPPING: Record<string, string> = {
   'pick & pay': 'pnp',
   "pick 'n pay": 'pnp',
   picknpay: 'pnp',
+  spar: 'spar',
+  'my spar': 'spar',
+  myspar: 'spar',
+  superspar: 'spar',
+  kwikspar: 'spar',
   woolworths: 'woolworths',
   woolies: 'woolworths',
   makro: 'makro',
@@ -59,11 +64,18 @@ export const norm = (s?: string | null): string =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 
+const LEGACY_IMAGES_CUSTOM_HOST = 'https://images.grocerybuddyza.co.za/';
+
 // Exact value-to-URL converter (24-char Sixty60 hex id vs full URL)
-export const toUrl = (v: string): string =>
-  /^[0-9a-f]{24}$/.test(v)
-    ? `https://catalog.sixty60.co.za/v2/files/${v}?width=200&height=200`
-    : v;
+export const toUrl = (v: string): string => {
+  if (/^[0-9a-f]{24}$/.test(v)) {
+    return `https://catalog.sixty60.co.za/v2/files/${v}?width=200&height=200`;
+  }
+  if (v.startsWith(LEGACY_IMAGES_CUSTOM_HOST)) {
+    return `${IMAGE_BASE_HOST}/${v.slice(LEGACY_IMAGES_CUSTOM_HOST.length)}`;
+  }
+  return v;
+};
 
 export function normalizeShopIndexKey(shop?: string | null): string {
   const raw = String(shop || '')
@@ -109,7 +121,10 @@ export function subscribeOnlineImageIndexes(listener: () => void): () => void {
 const R2_UNKNOWN_PREFIX = `${IMAGE_BASE_HOST}/unknown/`;
 
 function normalizeIndexedImageUrl(url: string, shopKey?: string): string {
-  const trimmed = url.trim();
+  let trimmed = url.trim();
+  if (trimmed.startsWith(LEGACY_IMAGES_CUSTOM_HOST)) {
+    trimmed = `${IMAGE_BASE_HOST}/${trimmed.slice(LEGACY_IMAGES_CUSTOM_HOST.length)}`;
+  }
   if (shopKey && trimmed.startsWith(R2_UNKNOWN_PREFIX)) {
     return `${IMAGE_BASE_HOST}/${shopKey}/${trimmed.slice(R2_UNKNOWN_PREFIX.length)}`;
   }
@@ -164,7 +179,7 @@ export function observeShownShopProduct(product: OnlineImageProduct): void {
   maybeLogShopMatchSummary(shopKey);
 }
 
-const INDEX_CACHE_NAME = 'gb-online-image-index-v5';
+const INDEX_CACHE_NAME = 'gb-online-image-index-v6';
 const INDEX_CACHE_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 
 async function fetchShopImageIndexWithCache(
