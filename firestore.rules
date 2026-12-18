@@ -185,6 +185,11 @@ service cloud.firestore {
           'pantryItems',
           'watchedItems',
           'spendingHistory',
+          'budgetConfig',
+          'budgetItemTiers',
+          'rejectedBudgetSwapIds',
+          'acceptedBudgetSwapSavings',
+          'receiptConsent',
           'createdAt',
           'updatedAt'
         ])
@@ -193,6 +198,48 @@ service cloud.firestore {
         && isValidMapArray(data.pantryItems, 120)
         && isValidMapArray(data.watchedItems, 60)
         && isValidMapArray(data.spendingHistory, 60)
+        && (!('budgetConfig' in data) || data.budgetConfig is map)
+        && (!('budgetItemTiers' in data) || data.budgetItemTiers is map)
+        && (!('rejectedBudgetSwapIds' in data) || isValidStringArray(data.rejectedBudgetSwapIds, 120, 128))
+        && (!('acceptedBudgetSwapSavings' in data) || (data.acceptedBudgetSwapSavings is number && data.acceptedBudgetSwapSavings >= 0 && data.acceptedBudgetSwapSavings <= 100000))
+        && (!('receiptConsent' in data) || data.receiptConsent is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReceiptSlip(data, userId, slipId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'store',
+          'date',
+          'monthKey',
+          'lines',
+          'total',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'store',
+          'date',
+          'monthKey',
+          'lines',
+          'total',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id == slipId
+        && isValidId(data.id)
+        && data.id.size() <= 80
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && data.store is string && data.store.size() >= 1 && data.store.size() <= 60
+        && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.monthKey is string && data.monthKey.matches('^\\d{4}-\\d{2}$')
+        && isValidMapArray(data.lines, 150)
+        && data.total is number && data.total >= 0 && data.total <= 100000
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -395,10 +442,46 @@ service cloud.firestore {
               'pantryItems',
               'watchedItems',
               'spendingHistory',
+              'budgetConfig',
+              'budgetItemTiers',
+              'rejectedBudgetSwapIds',
+              'acceptedBudgetSwapSavings',
+              'receiptConsent',
               'updatedAt'
             ])
           );
         allow delete: if isValidId(userId) && docId == 'state' && isOwner(userId);
+      }
+
+      // User's Consented Receipt Slips (text/numbers only; never images)
+      match /receiptSlips/{slipId} {
+        allow get: if isValidId(userId) && isValidId(slipId) && isOwner(userId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(slipId)
+          && isOwner(userId)
+          && isValidReceiptSlip(incoming(), userId, slipId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(slipId)
+          && isOwner(userId)
+          && isValidReceiptSlip(incoming(), userId, slipId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'store',
+              'date',
+              'monthKey',
+              'lines',
+              'total',
+              'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(slipId) && isOwner(userId) && (resource == null || existing().ownerUid == request.auth.uid);
       }
     }
 

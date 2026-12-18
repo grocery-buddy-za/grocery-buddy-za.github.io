@@ -216,14 +216,17 @@ export function pickTopWeeklyDeals(
 export function computeMonthlySavingsSummary(
   spendingHistory: SpendLogEntry[],
   monthKey: string,
-  goalAmount = 500
+  goalAmount = 500,
+  extraSavedAmount = 0
 ): MonthlySavingsSummary {
   const safeGoal = Math.max(50, goalAmount);
   const monthlyEntries = spendingHistory.filter((entry) => entry.monthKey === monthKey);
+  const extraSaved = Number.isFinite(extraSavedAmount) ? Math.max(0, extraSavedAmount) : 0;
   const savedThisMonth = Number(
-    monthlyEntries
-      .reduce((sum, entry) => sum + Math.max(0, entry.estimatedSaved || 0), 0)
-      .toFixed(2)
+    (
+      monthlyEntries.reduce((sum, entry) => sum + Math.max(0, entry.estimatedSaved || 0), 0) +
+      extraSaved
+    ).toFixed(2)
   );
   const remainingToGoal = Number(Math.max(0, safeGoal - savedThisMonth).toFixed(2));
   const progressPct = Math.min(100, Math.max(0, Math.round((savedThisMonth / safeGoal) * 100)));
@@ -233,6 +236,6 @@ export function computeMonthlySavingsSummary(
     goalAmount: safeGoal,
     remainingToGoal,
     progressPct,
-    hasLoggedEntries: monthlyEntries.length > 0,
+    hasLoggedEntries: monthlyEntries.length > 0 || extraSaved > 0,
   };
 }

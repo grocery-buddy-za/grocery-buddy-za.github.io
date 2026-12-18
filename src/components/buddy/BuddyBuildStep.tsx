@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Search,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import {useState, type RefObject} from 'react';
@@ -77,6 +78,8 @@ interface BuddyBuildStepProps {
   onDismissVoiceError: () => void;
   onClearEverything: () => void;
   onFindBestPrices: () => void;
+  onOpenBudgetSetup?: () => void;
+  budgetModeEnabled?: boolean;
 }
 
 export function BuddyBuildStep({
@@ -117,6 +120,8 @@ export function BuddyBuildStep({
   onDismissVoiceError,
   onClearEverything,
   onFindBestPrices,
+  onOpenBudgetSetup,
+  budgetModeEnabled = false,
 }: BuddyBuildStepProps) {
   const [showSavedLists, setShowSavedLists] = useState(false);
   const [showNewListForm, setShowNewListForm] = useState(false);
@@ -166,6 +171,21 @@ export function BuddyBuildStep({
           </div>
 
           <div className="flex items-center gap-2">
+            {onOpenBudgetSetup && (
+              <button
+                type="button"
+                onClick={onOpenBudgetSetup}
+                data-testid="buddy-build-budget-btn"
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold hover:opacity-90 whitespace-nowrap ${
+                  budgetModeEnabled
+                    ? 'bg-[var(--gb-brand-soft)] text-[var(--gb-brand-on-soft)]'
+                    : 'bg-[var(--gb-surface-alt)] text-[var(--gb-text)]'
+                }`}
+              >
+                <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">{t(language, 'budget_mode_title')}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowSavedLists((v) => !v)}

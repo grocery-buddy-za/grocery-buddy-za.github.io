@@ -25,13 +25,17 @@ import {
 } from '../lib/offlineDb';
 import type {
   AppView,
+  BudgetItemTier,
+  BudgetModeConfig,
   IndexedProduct,
   LoyaltyCardKey,
   PantryItem,
   PantryStorage,
+  ReceiptConsentState,
   SavedList,
   ShopKey,
   ShopMode,
+  StoredReceiptSlip,
   SubstituteSuggestion,
 } from '../types/grocery';
 
@@ -905,6 +909,118 @@ export function useShopperActions({
     notify('Moved checked items into your Pantry!');
   }, [byId, notify, updateState]);
 
+  const handleSaveBudgetConfig = useCallback(
+    (nextConfig: BudgetModeConfig) => {
+      updateState((prev) => ({
+        ...prev,
+        budgetConfig: nextConfig,
+        budget: nextConfig.enabled && nextConfig.amount > 0 ? nextConfig.amount : prev.budget,
+        acceptedBudgetSwapSavings: nextConfig.enabled ? prev.acceptedBudgetSwapSavings : 0,
+      }));
+      notify(nextConfig.enabled ? 'Budget Mode active' : 'Budget Mode turned off');
+    },
+    [notify, updateState]
+  );
+
+  const handleSetBudgetItemTier = useCallback(
+    (needId: string, tier: BudgetItemTier) => {
+      updateState((prev) => ({
+        ...prev,
+        budgetItemTiers: {
+          ...prev.budgetItemTiers,
+          [needId]: tier,
+        },
+      }));
+    },
+    [updateState]
+  );
+
+  const handleToggleRejectBudgetSwap = useCallback(
+    (swapId: string) => {
+      updateState((prev) => {
+        const current = prev.rejectedBudgetSwapIds || [];
+        const nextRejected = current.includes(swapId)
+          ? current.filter((id) => id !== swapId)
+          : [...current, swapId];
+        return {
+          ...prev,
+          rejectedBudgetSwapIds: nextRejected,
+        };
+      });
+    },
+    [updateState]
+  );
+
+  const handleApplyBudgetBasket = useCallback(
+    (nextOrder: Record<string, number>, savedAmount: number) => {
+      updateState((prev) => ({
+        ...prev,
+        mode: 'mix',
+        order: nextOrder,
+        acceptedBudgetSwapSavings: Math.max(0, Number(savedAmount) || 0),
+      }));
+      notify(
+        savedAmount > 0
+          ? `Applied budget basket (saving ${formatZar(savedAmount)})`
+          : 'Applied budget basket to My Order'
+      );
+    },
+    [notify, updateState]
+  );
+
+  const handleUpdateReceiptConsent = useCallback(
+    (nextConsent: ReceiptConsentState) => {
+      updateState((prev) => ({
+        ...prev,
+        receiptConsent: nextConsent,
+      }));
+    },
+    [updateState]
+  );
+
+  const handleSaveReceiptSlip = useCallback(
+    (slip: StoredReceiptSlip, nextConsent: ReceiptConsentState) => {
+      updateState((prev) => ({
+        ...prev,
+        receiptConsent: nextConsent,
+        receiptSlips: [
+          slip,
+          ...(prev.receiptSlips || []).filter((s) => s.id !== slip.id),
+        ].slice(0, 200),
+      }));
+      if (user && fbAuthUid && nextConsent.cloudSyncConsented) {
+        void loadFirebaseModule()
+          .then((fb) => {
+            const uid = fb.auth.currentUser?.uid;
+            if (uid) return fb.saveReceiptSlipToCloud(uid, slip);
+          })
+          .catch(() => {});
+      }
+      notify(`Saved ${slip.store} till slip (${formatZar(slip.total)})`);
+    },
+    [fbAuthUid, notify, updateState, user]
+  );
+
+  const handleDeleteAllReceiptSlips = useCallback(async () => {
+    updateState((prev) => ({
+      ...prev,
+      receiptSlips: [],
+      receiptConsent: {
+        scanConsented: false,
+        cloudSyncConsented: false,
+      },
+    }));
+    if (user && fbAuthUid) {
+      try {
+        const fb = await loadFirebaseModule();
+        const uid = fb.auth.currentUser?.uid;
+        if (uid) await fb.deleteAllReceiptSlipsFromCloud(uid);
+      } catch {
+        // local state is already wiped; non-fatal if offline
+      }
+    }
+  }, [fbAuthUid, updateState, user]);
+
   return {
     ownedCards,
     costPerExtraStore,
@@ -927,5 +1043,12 @@ export function useShopperActions({
     handleRenameSavedList,
     handleDeleteSavedList,
     handleMoveCheckedToPantry,
+    handleSaveBudgetConfig,
+    handleSetBudgetItemTier,
+    handleToggleRejectBudgetSwap,
+    handleApplyBudgetBasket,
+    handleUpdateReceiptConsent,
+    handleSaveReceiptSlip,
+    handleDeleteAllReceiptSlips,
   };
 }

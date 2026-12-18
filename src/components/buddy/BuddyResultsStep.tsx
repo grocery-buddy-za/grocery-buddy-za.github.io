@@ -25,6 +25,8 @@ import type {SingleItemSearchResult, SingleItemSortMode} from '../../lib/matcher
 import {TRAVEL_DELIVERY_PRESETS} from '../../lib/saShopper';
 import type {
   AppView,
+  BudgetItemTier,
+  BudgetModeConfig,
   CatalogueMeta,
   IndexedProduct,
   LanguageCode,
@@ -33,9 +35,11 @@ import type {
   ShopComparisonRow,
   ShopKey,
   ShopMode,
+  SpendLogEntry,
   SubstituteSuggestion,
   WatchedItem,
 } from '../../types/grocery';
+import {BudgetModePanel} from '../BudgetModePanel';
 import {HomeQuickCompareCard} from '../home/HomeQuickCompareCard';
 import {NearbyStoresCard} from '../NearbyStoresCard';
 import {ShopLogo} from '../ShopLogo';
@@ -138,6 +142,14 @@ interface BuddyResultsStepProps {
   onOpenProduct: (id: string) => void;
   onReportWrongPrice: (product: IndexedProduct) => void;
   onNotify: (msg: string) => void;
+  budgetConfig?: BudgetModeConfig;
+  budgetItemTiers?: Record<string, BudgetItemTier>;
+  rejectedBudgetSwapIds?: string[];
+  spendingHistory?: SpendLogEntry[];
+  onOpenBudgetSetup?: () => void;
+  onChangeBudgetItemTier?: (needId: string, tier: BudgetItemTier) => void;
+  onToggleRejectBudgetSwap?: (swapId: string) => void;
+  onApplyBudgetBasket?: (order: Record<string, number>, savedAmount: number) => void;
 }
 
 export function BuddyResultsStep({
@@ -210,9 +222,40 @@ export function BuddyResultsStep({
   onOpenProduct,
   onReportWrongPrice,
   onNotify,
+  budgetConfig,
+  budgetItemTiers = {},
+  rejectedBudgetSwapIds = [],
+  spendingHistory = [],
+  onOpenBudgetSetup,
+  onChangeBudgetItemTier,
+  onToggleRejectBudgetSwap,
+  onApplyBudgetBasket,
 }: BuddyResultsStepProps) {
   return (
     <div className="space-y-5">
+      {budgetConfig?.enabled &&
+        onOpenBudgetSetup &&
+        onChangeBudgetItemTier &&
+        onToggleRejectBudgetSwap &&
+        onApplyBudgetBasket && (
+          <BudgetModePanel
+            language={language}
+            needs={needs}
+            config={budgetConfig}
+            byId={byId}
+            catalogue={catalogue}
+            ownedCards={ownedCards}
+            tierOverrides={budgetItemTiers}
+            rejectedSwapIds={rejectedBudgetSwapIds}
+            spendingHistory={spendingHistory}
+            preferredMode={mode}
+            onOpenSetup={onOpenBudgetSetup}
+            onChangeItemTier={onChangeBudgetItemTier}
+            onToggleRejectSwap={onToggleRejectBudgetSwap}
+            onApplyBudgetBasket={onApplyBudgetBasket}
+          />
+        )}
+
       {/* Winner Summary */}
       <section
         aria-labelledby="results-winner-heading"
@@ -477,19 +520,36 @@ export function BuddyResultsStep({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-1 text-xs">
-              <button
-                type="button"
-                onClick={onTogglePreferences}
-                aria-expanded={showPreferences}
-                className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-[var(--gb-text-secondary)] hover:text-[var(--gb-brand-on-soft)]"
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
-                  {showPreferences
-                    ? 'Hide budget & loyalty cards'
-                    : 'Change budget or loyalty cards'}
-                </span>
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={onTogglePreferences}
+                  aria-expanded={showPreferences}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-[var(--gb-text-secondary)] hover:text-[var(--gb-brand-on-soft)]"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {showPreferences
+                      ? 'Hide budget & loyalty cards'
+                      : 'Change budget or loyalty cards'}
+                  </span>
+                </button>
+                {onOpenBudgetSetup && (
+                  <button
+                    type="button"
+                    data-testid="buddy-results-budget-btn"
+                    onClick={onOpenBudgetSetup}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-[var(--gb-brand-on-soft)] hover:underline"
+                  >
+                    <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {budgetConfig?.enabled
+                        ? t(language, 'budget_mode_edit')
+                        : t(language, 'budget_mode_setup')}
+                    </span>
+                  </button>
+                )}
+              </div>
 
               <div className="flex flex-wrap items-center gap-3">
                 <button

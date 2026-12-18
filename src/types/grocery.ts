@@ -399,3 +399,145 @@ export interface FeedbackSubmission {
   createdAt: number;
   deliveredVia?: 'web3forms' | 'server' | 'mailto' | 'local';
 }
+
+export type BudgetPeriod = 'week' | 'fortnight' | 'month';
+export type BudgetItemTier = 'essential' | 'normal' | 'nice_to_have';
+
+export interface BudgetModeConfig {
+  enabled: boolean;
+  amount: number;
+  period: BudgetPeriod;
+  householdSize: number;
+  paydayDay: number;
+  allowedStores: ShopKey[];
+  hasStorage: boolean;
+}
+
+export type BudgetSwapStepKind =
+  | 'store_switch'
+  | 'cheaper_brand'
+  | 'bulk_pack'
+  | 'reduce_qty'
+  | 'remove_nice_to_have';
+
+export interface BudgetSwapSuggestion {
+  id: string;
+  step: BudgetSwapStepKind;
+  needId: string;
+  itemName: string;
+  description: string;
+  fromProductId?: string;
+  fromProductName?: string;
+  fromStore?: ShopKey;
+  toProductId?: string;
+  toProductName?: string;
+  toStore?: ShopKey;
+  fromQty: number;
+  toQty: number;
+  savingAmount: number;
+}
+
+export interface BudgetBasketLine {
+  needId: string;
+  needName: string;
+  tier: BudgetItemTier;
+  qty: number;
+  product: IndexedProduct | null;
+  lineCost: number;
+}
+
+export interface BudgetPacingInfo {
+  daysUntilPayday: number;
+  weeksUntilPayday: number;
+  perWeekBudget: number;
+  spentSoFarThisCycle: number;
+  remainingCycleBudget: number;
+  remainingPerWeek: number;
+  onTrack: boolean;
+  hasHistoryData: boolean;
+}
+
+export interface BudgetSolverResult {
+  budget: number;
+  period: BudgetPeriod;
+  initialTotal: number;
+  initialSingleStoreBest: {store: ShopKey; total: number} | null;
+  initialSplitTotal: number;
+  headroom: number;
+  overBy: number;
+  finalTotal: number;
+  remainingAfterSwaps: number;
+  fitsBudget: boolean;
+  essentialsTotal: number;
+  essentialsExceedBudget: boolean;
+  essentialsShortfall: number;
+  acceptedSavingsTotal: number;
+  swaps: BudgetSwapSuggestion[];
+  acceptedSwapIds: string[];
+  lines: BudgetBasketLine[];
+  initialLines: BudgetBasketLine[];
+  order: Record<string, number>;
+  pacing: BudgetPacingInfo;
+}
+
+export interface ReceiptLineItem {
+  id: string;
+  name: string;
+  normalisedName: string;
+  qty: number;
+  unitPrice: number;
+  lineTotal: number;
+  confidenceFlag?: boolean;
+  productId?: string;
+  matchedProductName?: string;
+  unitMetric?: '100g' | '100ml' | 'item';
+  unitAmount?: number;
+}
+
+export interface ParsedReceiptSlip {
+  store: string;
+  branch?: string;
+  date: string;
+  lines: ReceiptLineItem[];
+  total: number;
+}
+
+export interface StoredReceiptSlip {
+  id: string;
+  store: string;
+  date: string;
+  monthKey: string;
+  lines: ReceiptLineItem[];
+  total: number;
+  createdAt: number;
+}
+
+export interface ReceiptConsentState {
+  scanConsented: boolean;
+  scanConsentedAt?: number;
+  cloudSyncConsented: boolean;
+  cloudSyncConsentedAt?: number;
+}
+
+export interface PersonalInflationItem {
+  key: string;
+  displayName: string;
+  firstMonth: string;
+  latestMonth: string;
+  firstUnitPrice: number;
+  latestUnitPrice: number;
+  latestQty: number;
+  changePct: number;
+  monthCount: number;
+}
+
+export interface PersonalInflationResult {
+  status: 'insufficient_data' | 'ready';
+  repeatProductCount: number;
+  minimumRequired: number;
+  slipCount: number;
+  monthCount: number;
+  weightedInflationPct: number | null;
+  items: PersonalInflationItem[];
+}
+

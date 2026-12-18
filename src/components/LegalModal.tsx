@@ -405,9 +405,18 @@ export function LegalModal({
                   unmatched barcodes in Open Food Facts. When using the AI
                   Pantry Meal Planner, only your pantry ingredients, servings,
                   and dietary preferences are sent via our server to Google
-                  Gemini AI (never your account email or credentials). Any
-                  feedback or price/photo correction reports you submit are
-                  stored solely to fix catalogue inaccuracies.
+                  Gemini AI (never your account email or credentials). When
+                  using the Till Slip Scanner, you must explicitly consent first:
+                  your slip photo is resized locally, sent over HTTPS strictly in
+                  server memory to extract store name, date, line items, and
+                  totals, and immediately discarded (never saved, cached, or
+                  logged). Store branch locations are never stored; only
+                  structured item text and prices stay on-device or optionally
+                  sync to your Cloud Firestore account if you opt in. You can
+                  erase all saved slips and revoke consent at any time via
+                  &ldquo;Delete all my slip data&rdquo;. Any feedback or
+                  price/photo correction reports you submit are stored solely to
+                  fix catalogue inaccuracies.
                 </p>
               </section>
 

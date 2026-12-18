@@ -1,5 +1,7 @@
 import {isSupportedLanguage} from './i18n';
 import type {
+  BudgetItemTier,
+  BudgetModeConfig,
   CatalogueCategoryChunkPayload,
   CatalogueSplitIndexPayload,
   CategoryKey,
@@ -11,9 +13,12 @@ import type {
   PantryItem,
   PriceHistorySnapshot,
   RawCataloguePayload,
+  ReceiptConsentState,
   SavedList,
+  ShopKey,
   ShopMode,
   SpendLogEntry,
+  StoredReceiptSlip,
   WatchedItem,
 } from '../types/grocery';
 
@@ -53,6 +58,12 @@ export interface PersistedAppState {
   familyCode: string | null;
   ownedCards?: LoyaltyCardKey[];
   costPerExtraStore?: number;
+  budgetConfig?: BudgetModeConfig;
+  budgetItemTiers?: Record<string, BudgetItemTier>;
+  rejectedBudgetSwapIds?: string[];
+  acceptedBudgetSwapSavings?: number;
+  receiptSlips?: StoredReceiptSlip[];
+  receiptConsent?: ReceiptConsentState;
 }
 
 export const STARTER_PANTRY_ITEMS: PantryItem[] = [
@@ -185,6 +196,31 @@ export const DEFAULT_APP_STATE: PersistedAppState = {
     'clubcard',
   ],
   costPerExtraStore: 40,
+  budgetConfig: {
+    enabled: false,
+    amount: 1000,
+    period: 'week',
+    householdSize: 2,
+    paydayDay: 25,
+    allowedStores: [
+      'checkers',
+      'pnp',
+      'shoprite',
+      'woolworths',
+      'makro',
+      'dischem',
+      'clicks',
+    ],
+    hasStorage: false,
+  },
+  budgetItemTiers: {},
+  rejectedBudgetSwapIds: [],
+  acceptedBudgetSwapSavings: 0,
+  receiptSlips: [],
+  receiptConsent: {
+    scanConsented: false,
+    cloudSyncConsented: false,
+  },
 };
 
 export const SEED_CATALOGUE: RawCataloguePayload = {
@@ -473,6 +509,134 @@ export function normalizeAppState(
       ? Math.max(0, Math.min(500, Math.round(raw.costPerExtraStore)))
       : 40;
 
+  const validStores = new Set<ShopKey>([
+    'checkers',
+    'pnp',
+    'shoprite',
+    'woolworths',
+    'makro',
+    'dischem',
+    'clicks',
+  ]);
+  const rawBc = raw.budgetConfig;
+  const defaultBc = DEFAULT_APP_STATE.budgetConfig!;
+  const allowedStores =
+    rawBc && Array.isArray(rawBc.allowedStores)
+      ? Array.from(new Set(rawBc.allowedStores.filter((s) => validStores.has(s))))
+      : defaultBc.allowedStores;
+  const budgetConfig: BudgetModeConfig = {
+    enabled: Boolean(rawBc?.enabled),
+    amount:
+      typeof rawBc?.amount === 'number' && Number.isFinite(rawBc.amount) && rawBc.amount >= 0
+        ? Math.min(250000, Math.round(rawBc.amount * 100) / 100)
+        : defaultBc.amount,
+    period:
+      rawBc?.period === 'week' || rawBc?.period === 'fortnight' || rawBc?.period === 'month'
+        ? rawBc.period
+        : defaultBc.period,
+    householdSize:
+      typeof rawBc?.householdSize === 'number' && Number.isFinite(rawBc.householdSize)
+        ? Math.max(1, Math.min(20, Math.round(rawBc.householdSize)))
+        : defaultBc.householdSize,
+    paydayDay:
+      typeof rawBc?.paydayDay === 'number' && Number.isFinite(rawBc.paydayDay)
+        ? Math.max(1, Math.min(31, Math.round(rawBc.paydayDay)))
+        : defaultBc.paydayDay,
+    allowedStores: allowedStores.length > 0 ? allowedStores : defaultBc.allowedStores,
+    hasStorage: Boolean(rawBc?.hasStorage),
+  };
+
+  const budgetItemTiers: Record<string, BudgetItemTier> = {};
+  if (raw.budgetItemTiers && typeof raw.budgetItemTiers === 'object') {
+    for (const [k, v] of Object.entries(raw.budgetItemTiers)) {
+      if (v === 'essential' || v === 'normal' || v === 'nice_to_have') {
+        budgetItemTiers[k] = v;
+      }
+    }
+  }
+
+  const rejectedBudgetSwapIds = Array.isArray(raw.rejectedBudgetSwapIds)
+    ? Array.from(
+        new Set(
+          raw.rejectedBudgetSwapIds
+            .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+            .slice(0, 120)
+        )
+      )
+    : [];
+
+  const acceptedBudgetSwapSavings =
+    typeof raw.acceptedBudgetSwapSavings === 'number' &&
+    Number.isFinite(raw.acceptedBudgetSwapSavings) &&
+    raw.acceptedBudgetSwapSavings >= 0
+      ? Math.round(raw.acceptedBudgetSwapSavings * 100) / 100
+      : 0;
+
+  const receiptSlips: StoredReceiptSlip[] = Array.isArray(raw.receiptSlips)
+    ? raw.receiptSlips
+        .filter((s) => s && typeof s === 'object' && typeof s.id === 'string' && Array.isArray(s.lines))
+        .slice(0, 200)
+        .map((s) => ({
+          id: String(s.id).slice(0, 80),
+          store: String(s.store || 'Unknown Store').slice(0, 60),
+          date: /^\d{4}-\d{2}-\d{2}$/.test(String(s.date || ''))
+            ? String(s.date)
+            : new Date().toISOString().slice(0, 10),
+          monthKey: /^\d{4}-\d{2}$/.test(String(s.monthKey || ''))
+            ? String(s.monthKey)
+            : String(s.date || new Date().toISOString().slice(0, 10)).slice(0, 7),
+          lines: s.lines
+            .filter((l) => l && typeof l === 'object' && typeof l.name === 'string')
+            .slice(0, 150)
+            .map((l, idx) => ({
+              id: String(l.id || `line-${idx + 1}`).slice(0, 64),
+              name: String(l.name).slice(0, 140),
+              normalisedName: String(l.normalisedName || l.name).toLowerCase().slice(0, 140),
+              qty: typeof l.qty === 'number' && Number.isFinite(l.qty) && l.qty > 0 ? l.qty : 1,
+              unitPrice:
+                typeof l.unitPrice === 'number' && Number.isFinite(l.unitPrice) && l.unitPrice >= 0
+                  ? Math.round(l.unitPrice * 100) / 100
+                  : 0,
+              lineTotal:
+                typeof l.lineTotal === 'number' && Number.isFinite(l.lineTotal) && l.lineTotal >= 0
+                  ? Math.round(l.lineTotal * 100) / 100
+                  : 0,
+              ...(typeof l.confidenceFlag === 'boolean' ? {confidenceFlag: l.confidenceFlag} : {}),
+              ...(typeof l.productId === 'string' && l.productId ? {productId: l.productId.slice(0, 128)} : {}),
+              ...(typeof l.matchedProductName === 'string' && l.matchedProductName
+                ? {matchedProductName: l.matchedProductName.slice(0, 140)}
+                : {}),
+              ...(l.unitMetric === '100g' || l.unitMetric === '100ml' || l.unitMetric === 'item'
+                ? {unitMetric: l.unitMetric}
+                : {}),
+              ...(typeof l.unitAmount === 'number' && Number.isFinite(l.unitAmount)
+                ? {unitAmount: l.unitAmount}
+                : {}),
+            })),
+          total:
+            typeof s.total === 'number' && Number.isFinite(s.total) && s.total >= 0
+              ? Math.round(s.total * 100) / 100
+              : 0,
+          createdAt:
+            typeof s.createdAt === 'number' && Number.isFinite(s.createdAt)
+              ? s.createdAt
+              : Date.now(),
+        }))
+    : [];
+
+  const rawRc = raw.receiptConsent;
+  const receiptConsent: ReceiptConsentState = {
+    scanConsented: Boolean(rawRc?.scanConsented),
+    ...(typeof rawRc?.scanConsentedAt === 'number' && Number.isFinite(rawRc.scanConsentedAt)
+      ? {scanConsentedAt: rawRc.scanConsentedAt}
+      : {}),
+    cloudSyncConsented: Boolean(rawRc?.cloudSyncConsented),
+    ...(typeof rawRc?.cloudSyncConsentedAt === 'number' &&
+    Number.isFinite(rawRc.cloudSyncConsentedAt)
+      ? {cloudSyncConsentedAt: rawRc.cloudSyncConsentedAt}
+      : {}),
+  };
+
   return {
     ...DEFAULT_APP_STATE,
     ...raw,
@@ -502,6 +666,12 @@ export function normalizeAppState(
     language: isSupportedLanguage(raw.language) ? raw.language : 'en',
     ownedCards,
     costPerExtraStore,
+    budgetConfig,
+    budgetItemTiers,
+    rejectedBudgetSwapIds,
+    acceptedBudgetSwapSavings,
+    receiptSlips,
+    receiptConsent,
   };
 }
 

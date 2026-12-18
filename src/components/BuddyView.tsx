@@ -9,6 +9,8 @@ import type {SingleItemSortMode} from '../lib/matcher';
 import type {ListItem} from '../lib/voiceListParser';
 import type {
   AppView,
+  BudgetItemTier,
+  BudgetModeConfig,
   CatalogueMeta,
   CustomListItem,
   IndexedProduct,
@@ -88,6 +90,14 @@ interface BuddyViewProps {
   onOpenProfile?: () => void;
   onReportWrongPrice?: (product: IndexedProduct) => void;
   onStepChange?: (step: BuddyStep) => void;
+  budgetConfig?: BudgetModeConfig;
+  budgetItemTiers?: Record<string, BudgetItemTier>;
+  rejectedBudgetSwapIds?: string[];
+  acceptedBudgetSwapSavings?: number;
+  onOpenBudgetSetup?: () => void;
+  onChangeBudgetItemTier?: (needId: string, tier: BudgetItemTier) => void;
+  onToggleRejectBudgetSwap?: (swapId: string) => void;
+  onApplyBudgetBasket?: (order: Record<string, number>, savedAmount: number) => void;
 }
 
 export function BuddyView({
@@ -147,6 +157,14 @@ export function BuddyView({
   onOpenProfile,
   onReportWrongPrice,
   onStepChange,
+  budgetConfig,
+  budgetItemTiers = {},
+  rejectedBudgetSwapIds = [],
+  acceptedBudgetSwapSavings = 0,
+  onOpenBudgetSetup,
+  onChangeBudgetItemTier,
+  onToggleRejectBudgetSwap,
+  onApplyBudgetBasket,
 }: BuddyViewProps) {
   const [step, setStep] = useState<BuddyStep>(() =>
     needs.length > 0 ? 'results' : 'welcome'
@@ -383,6 +401,9 @@ export function BuddyView({
           onGoHome={() => (onGoHome ? onGoHome() : setStep('welcome'))}
           onOpenHowItWorks={() => onOpenHowItWorks?.()}
           onOpenProfile={() => onOpenProfile?.()}
+          budgetConfig={budgetConfig}
+          acceptedBudgetSwapSavings={acceptedBudgetSwapSavings}
+          onOpenBudgetSetup={onOpenBudgetSetup}
         />
       )}
 
@@ -434,6 +455,8 @@ export function BuddyView({
           onDismissVoiceError={() => voice.setVoiceError(null)}
           onClearEverything={handleClearEverything}
           onFindBestPrices={handleFindBestPrices}
+          onOpenBudgetSetup={onOpenBudgetSetup}
+          budgetModeEnabled={Boolean(budgetConfig?.enabled)}
         />
       )}
 
@@ -517,6 +540,14 @@ export function BuddyView({
           onOpenProduct={onOpenProduct}
           onReportWrongPrice={(prod) => onReportWrongPrice?.(prod)}
           onNotify={onNotify}
+          budgetConfig={budgetConfig}
+          budgetItemTiers={budgetItemTiers}
+          rejectedBudgetSwapIds={rejectedBudgetSwapIds}
+          spendingHistory={spendingHistory}
+          onOpenBudgetSetup={onOpenBudgetSetup}
+          onChangeBudgetItemTier={onChangeBudgetItemTier}
+          onToggleRejectBudgetSwap={onToggleRejectBudgetSwap}
+          onApplyBudgetBasket={onApplyBudgetBasket}
         />
       )}
 

@@ -75,6 +75,8 @@ export default function App() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [priceCheckScannerOpen, setPriceCheckScannerOpen] = useState(false);
+  const [budgetSetupOpen, setBudgetSetupOpen] = useState(false);
+  const [receiptScannerOpen, setReceiptScannerOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [quickSearchNonce, setQuickSearchNonce] = useState(0);
   const [homeResetNonce, setHomeResetNonce] = useState(0);
@@ -140,7 +142,9 @@ export default function App() {
     welcomeOpen ||
     profileOpen ||
     feedbackExpanded ||
-    priceCheckScannerOpen;
+    priceCheckScannerOpen ||
+    budgetSetupOpen ||
+    receiptScannerOpen;
 
   const chrome = useAppChrome({view, notFoundRoute, appState, anyModalOpen});
 
@@ -176,6 +180,8 @@ export default function App() {
     setSignOutConfirmOpen(false);
     setFeedbackExpanded(false);
     setPriceCheckScannerOpen(false);
+    setBudgetSetupOpen(false);
+    setReceiptScannerOpen(false);
     setWelcomeOpen(false);
     if (nav.openProductId) nav.setOpenProductId(null);
     if (nav.familySyncOpen) nav.setFamilySyncOpen(false);
@@ -421,6 +427,8 @@ export default function App() {
         onQuickItemShortcut={handleQuickItemShortcut}
         onStepChange={setBuddyStep}
         onNotify={chrome.notify}
+        onOpenBudgetSetup={() => setBudgetSetupOpen(true)}
+        onOpenReceiptScanner={() => setReceiptScannerOpen(true)}
         actions={actions}
       />
 
@@ -495,6 +503,14 @@ export default function App() {
           setHydrated(false);
         }}
         onNotify={chrome.notify}
+        budgetSetupOpen={budgetSetupOpen}
+        onSetBudgetSetupOpen={setBudgetSetupOpen}
+        onToggleCard={actions.handleToggleCard}
+        onSaveBudgetConfig={actions.handleSaveBudgetConfig}
+        receiptScannerOpen={receiptScannerOpen}
+        onSetReceiptScannerOpen={setReceiptScannerOpen}
+        onSaveReceiptConsent={actions.handleUpdateReceiptConsent}
+        onSaveReceiptSlip={actions.handleSaveReceiptSlip}
       />
 
       <OfflineBanner />

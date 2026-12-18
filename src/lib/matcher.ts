@@ -1881,7 +1881,7 @@ export function parsePackCount(name: string): number | null {
   return null;
 }
 
-interface ParsedQuery {
+export interface ParsedQuery {
   qty: number;
   rest: string;
   normalizedRest: string;
@@ -2215,7 +2215,7 @@ function getCatalogueTokenIndex(
   return index;
 }
 
-function scoreCandidatesForQuery(
+export function scoreCandidatesForQuery(
   parsed: ParsedQuery,
   catalogue: IndexedProduct[],
   strict: boolean,

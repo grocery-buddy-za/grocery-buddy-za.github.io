@@ -4,6 +4,7 @@ import type {LegalTab} from '../LegalModal';
 import type {GoogleUser} from '../../lib/google';
 import {formatZar, getShopInfo} from '../../lib/format';
 import {getSingleUnitPrice} from '../../lib/matcher';
+import {DEFAULT_BUDGET_MODE_CONFIG} from '../../lib/budgetSolver';
 import {
   clearDeviceAccountData,
   DEFAULT_APP_STATE,
@@ -18,11 +19,14 @@ import {
 } from '../../hooks/useShopperAccount';
 import type {
   AppView,
+  BudgetModeConfig,
   CatalogueMeta,
   IndexedProduct,
   LanguageCode,
   LoyaltyCardKey,
   PantryStorage,
+  ReceiptConsentState,
+  StoredReceiptSlip,
 } from '../../types/grocery';
 
 const BarcodeScannerModal = lazy(() =>
@@ -45,6 +49,12 @@ const ProfileModal = lazy(() =>
 );
 const SignOutConfirmModal = lazy(() =>
   import('../SignOutConfirmModal').then((m) => ({default: m.SignOutConfirmModal}))
+);
+const BudgetSetupSheet = lazy(() =>
+  import('../BudgetSetupSheet').then((m) => ({default: m.BudgetSetupSheet}))
+);
+const ReceiptScannerModal = lazy(() =>
+  import('../ReceiptScannerModal').then((m) => ({default: m.ReceiptScannerModal}))
 );
 const WelcomeModal = lazy(() =>
   import('../WelcomeModal').then((m) => ({default: m.WelcomeModal}))
@@ -103,6 +113,14 @@ export interface AppModalsProps {
   onNavigate: (nextView: AppView) => void;
   onResetHydration: () => void;
   onNotify: (msg: string) => void;
+  budgetSetupOpen: boolean;
+  onSetBudgetSetupOpen: (open: boolean) => void;
+  onToggleCard: (card: LoyaltyCardKey) => void;
+  onSaveBudgetConfig: (next: BudgetModeConfig) => void;
+  receiptScannerOpen: boolean;
+  onSetReceiptScannerOpen: (open: boolean) => void;
+  onSaveReceiptConsent: (next: ReceiptConsentState) => void;
+  onSaveReceiptSlip: (slip: StoredReceiptSlip, nextConsent: ReceiptConsentState) => void;
 }
 
 export function AppModals({
@@ -154,6 +172,14 @@ export function AppModals({
   onNavigate,
   onResetHydration,
   onNotify,
+  budgetSetupOpen,
+  onSetBudgetSetupOpen,
+  onToggleCard,
+  onSaveBudgetConfig,
+  receiptScannerOpen,
+  onSetReceiptScannerOpen,
+  onSaveReceiptConsent,
+  onSaveReceiptSlip,
 }: AppModalsProps) {
   return (
     <>
@@ -396,6 +422,41 @@ export function AppModals({
               onSetPriceCheckScannerOpen(false);
               onOpenProduct(id);
             }}
+          />
+        </Suspense>
+      )}
+
+      {budgetSetupOpen && (
+        <Suspense fallback={null}>
+          <BudgetSetupSheet
+            open={budgetSetupOpen}
+            onClose={() => onSetBudgetSetupOpen(false)}
+            language={language}
+            config={appState.budgetConfig ?? DEFAULT_BUDGET_MODE_CONFIG}
+            ownedCards={ownedCards}
+            onToggleCard={onToggleCard}
+            onSaveConfig={onSaveBudgetConfig}
+          />
+        </Suspense>
+      )}
+
+      {receiptScannerOpen && (
+        <Suspense fallback={null}>
+          <ReceiptScannerModal
+            open={receiptScannerOpen}
+            onClose={() => onSetReceiptScannerOpen(false)}
+            language={language}
+            isSignedIn={Boolean(user)}
+            consent={
+              appState.receiptConsent ?? {
+                scanConsented: false,
+                cloudSyncConsented: false,
+              }
+            }
+            catalogue={catalogue}
+            ownedCards={ownedCards}
+            onSaveConsent={onSaveReceiptConsent}
+            onSaveSlip={onSaveReceiptSlip}
           />
         </Suspense>
       )}

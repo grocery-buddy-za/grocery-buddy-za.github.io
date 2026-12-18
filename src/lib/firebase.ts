@@ -40,11 +40,15 @@ import type {GoogleUser} from './google';
 import type {PersistedAppState} from './offlineDb';
 import type {
   AppView,
+  BudgetItemTier,
+  BudgetModeConfig,
   FamilyListRecord,
   FeedbackCategory,
   LoyaltyCardKey,
+  ReceiptConsentState,
   SavedList,
   ShopMode,
+  StoredReceiptSlip,
 } from '../types/grocery';
 
 export const app = initializeApp(firebaseConfig);
@@ -444,6 +448,28 @@ export async function loadUserCloudState(
   const activeList =
     savedLists.find((l) => l.id === activeListId) || savedLists[0];
 
+  const cloudReceiptConsent =
+    workspaceData &&
+    workspaceData.receiptConsent &&
+    typeof workspaceData.receiptConsent === 'object'
+      ? (workspaceData.receiptConsent as ReceiptConsentState)
+      : undefined;
+
+  let receiptSlips: StoredReceiptSlip[] | undefined;
+  if (cloudReceiptConsent?.cloudSyncConsented) {
+    try {
+      const loadedSlips = await loadReceiptSlipsFromCloud(uid);
+      receiptSlips = loadedSlips;
+      for (const s of loadedSlips) {
+        if (s.createdAt > cloudUpdatedAt) {
+          // keep cloudUpdatedAt consistent if needed
+        }
+      }
+    } catch {
+      // Non-fatal: fallback to local slips if list fails
+    }
+  }
+
   const partial: Partial<PersistedAppState> = {
     updatedAt: cloudUpdatedAt,
     activeListId,
@@ -500,6 +526,23 @@ export async function loadUserCloudState(
           spendingHistory: Array.isArray(workspaceData.spendingHistory)
             ? (workspaceData.spendingHistory as PersistedAppState['spendingHistory'])
             : undefined,
+          budgetConfig:
+            workspaceData.budgetConfig && typeof workspaceData.budgetConfig === 'object'
+              ? (workspaceData.budgetConfig as BudgetModeConfig)
+              : undefined,
+          budgetItemTiers:
+            workspaceData.budgetItemTiers && typeof workspaceData.budgetItemTiers === 'object'
+              ? (workspaceData.budgetItemTiers as Record<string, BudgetItemTier>)
+              : undefined,
+          rejectedBudgetSwapIds: Array.isArray(workspaceData.rejectedBudgetSwapIds)
+            ? (workspaceData.rejectedBudgetSwapIds as string[])
+            : undefined,
+          acceptedBudgetSwapSavings:
+            typeof workspaceData.acceptedBudgetSwapSavings === 'number'
+              ? workspaceData.acceptedBudgetSwapSavings
+              : undefined,
+          receiptConsent: cloudReceiptConsent,
+          ...(receiptSlips !== undefined ? {receiptSlips} : {}),
         }
       : {}),
   };
@@ -618,6 +661,20 @@ export async function saveWorkspaceToCloud(
     pantryItems: (state.pantryItems || []).slice(0, 120),
     watchedItems: (state.watchedItems || []).slice(0, 60),
     spendingHistory: (state.spendingHistory || []).slice(0, 60),
+    ...(state.budgetConfig ? {budgetConfig: state.budgetConfig} : {}),
+    ...(state.budgetItemTiers ? {budgetItemTiers: state.budgetItemTiers} : {}),
+    ...(Array.isArray(state.rejectedBudgetSwapIds)
+      ? {rejectedBudgetSwapIds: state.rejectedBudgetSwapIds.slice(0, 120)}
+      : {}),
+    ...(typeof state.acceptedBudgetSwapSavings === 'number'
+      ? {
+          acceptedBudgetSwapSavings: Math.max(
+            0,
+            Math.min(100000, Math.round(state.acceptedBudgetSwapSavings * 100) / 100)
+          ),
+        }
+      : {}),
+    ...(state.receiptConsent ? {receiptConsent: state.receiptConsent} : {}),
   });
 
   try {
@@ -637,6 +694,103 @@ export async function saveWorkspaceToCloud(
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function loadReceiptSlipsFromCloud(
+  uid: string
+): Promise<StoredReceiptSlip[]> {
+  const path = `users/${uid}/receiptSlips`;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'receiptSlips'),
+      where('ownerUid', '==', uid)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => {
+        const raw = d.data() as Record<string, unknown>;
+        return {
+          id: String(raw.id || d.id),
+          store: String(raw.store || 'Unknown Store').slice(0, 60),
+          date: String(raw.date || new Date().toISOString().slice(0, 10)).slice(0, 10),
+          monthKey: String(raw.monthKey || '').slice(0, 7),
+          lines: Array.isArray(raw.lines)
+            ? (raw.lines as StoredReceiptSlip['lines'])
+            : [],
+          total: typeof raw.total === 'number' ? raw.total : 0,
+          createdAt: toEpochMs(raw.createdAt, Date.now()),
+        };
+      })
+      .sort((a, b) => b.date.localeCompare(a.date));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveReceiptSlipToCloud(
+  uid: string,
+  slip: StoredReceiptSlip
+): Promise<void> {
+  const slipId = sanitizeId(slip.id, `slip-${Date.now()}`);
+  const path = `users/${uid}/receiptSlips/${slipId}`;
+  const ref = doc(db, 'users', uid, 'receiptSlips', slipId);
+  const mutableFields = stripUndefined({
+    store: String(slip.store || 'Unknown Store').trim().slice(0, 60) || 'Unknown Store',
+    date: String(slip.date || new Date().toISOString().slice(0, 10)).slice(0, 10),
+    monthKey: String(slip.monthKey || slip.date || new Date().toISOString().slice(0, 7)).slice(0, 7),
+    lines: (slip.lines || []).slice(0, 150).map((line) => ({
+      id: String(line.id || '').slice(0, 64),
+      name: String(line.name || '').slice(0, 140),
+      normalisedName: String(line.normalisedName || line.name || '').toLowerCase().slice(0, 140),
+      qty: typeof line.qty === 'number' && line.qty > 0 ? line.qty : 1,
+      unitPrice: typeof line.unitPrice === 'number' && line.unitPrice >= 0 ? line.unitPrice : 0,
+      lineTotal: typeof line.lineTotal === 'number' && line.lineTotal >= 0 ? line.lineTotal : 0,
+      ...(typeof line.confidenceFlag === 'boolean' ? {confidenceFlag: line.confidenceFlag} : {}),
+      ...(typeof line.productId === 'string' && line.productId ? {productId: line.productId.slice(0, 128)} : {}),
+      ...(typeof line.matchedProductName === 'string' && line.matchedProductName
+        ? {matchedProductName: line.matchedProductName.slice(0, 140)}
+        : {}),
+      ...(line.unitMetric ? {unitMetric: line.unitMetric} : {}),
+      ...(typeof line.unitAmount === 'number' ? {unitAmount: line.unitAmount} : {}),
+    })),
+    total: clampBudget(slip.total, 100000, 0),
+  });
+
+  try {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) {
+      await setDoc(ref, {
+        id: slipId,
+        ownerUid: uid,
+        ...mutableFields,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        ...mutableFields,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteAllReceiptSlipsFromCloud(uid: string): Promise<void> {
+  const path = `users/${uid}/receiptSlips`;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'receiptSlips'),
+      where('ownerUid', '==', uid)
+    );
+    const snap = await getDocs(q);
+    for (const d of snap.docs) {
+      await deleteDoc(d.ref);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 
@@ -796,6 +950,12 @@ export async function deleteUserAccountAndData(uid: string): Promise<void> {
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, listsPath);
+  }
+
+  try {
+    await deleteAllReceiptSlipsFromCloud(uid);
+  } catch {
+    // Non-fatal if user never synced receipt slips
   }
 
   const workspacePath = `users/${uid}/workspace/state`;

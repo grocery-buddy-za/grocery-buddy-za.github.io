@@ -183,6 +183,26 @@
           "type": "array",
           "description": "Logged grocery trip totals and savings."
         },
+        "budgetConfig": {
+          "type": "object",
+          "description": "Optional Budget Mode preferences (amount, period, householdSize, paydayDay, allowedStores, hasStorage)."
+        },
+        "budgetItemTiers": {
+          "type": "object",
+          "description": "Per-item budget priority overrides (essential, normal, nice_to_have)."
+        },
+        "rejectedBudgetSwapIds": {
+          "type": "array",
+          "description": "Swap IDs the shopper opted out of in Budget Mode."
+        },
+        "acceptedBudgetSwapSavings": {
+          "type": "number",
+          "description": "Accepted Budget Mode savings applied toward monthly goal tracking."
+        },
+        "receiptConsent": {
+          "type": "object",
+          "description": "POPIA receipt scanning consent and optional cloud sync opt-in flags."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -414,6 +434,70 @@
         "views",
         "updatedAt"
       ]
+    },
+    "ReceiptSlip": {
+      "title": "ReceiptSlip",
+      "description": "Structured till slip record stored only when the user opts into cloud sync (parsed text and numbers only, never image bytes or branch location).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Slip identifier matching the document ID.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the slip owner.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "store": {
+          "type": "string",
+          "description": "Supermarket chain name.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "date": {
+          "type": "string",
+          "description": "Purchase date in YYYY-MM-DD format.",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Purchase month in YYYY-MM format.",
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "lines": {
+          "type": "array",
+          "description": "Sanitized purchased grocery line items (no image bytes)."
+        },
+        "total": {
+          "type": "number",
+          "description": "Receipt grand total in ZAR."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "store",
+        "date",
+        "monthKey",
+        "lines",
+        "total",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -427,7 +511,11 @@
     },
     "/users/{userId}/workspace/{docId}": {
       "schema": { "$ref": "#/entities/UserWorkspace" },
-      "description": "Synced pantry, price watchlist, and spend log document (docId = 'state')."
+      "description": "Synced pantry, price watchlist, spend log, Budget Mode config, and POPIA receipt consent document (docId = 'state')."
+    },
+    "/users/{userId}/receiptSlips/{slipId}": {
+      "schema": { "$ref": "#/entities/ReceiptSlip" },
+      "description": "Structured till slip line items synced only when signed in and explicitly consented (owner read/write/delete; never contains image data)."
     },
     "/familyLists/{code}": {
       "schema": { "$ref": "#/entities/FamilyList" },

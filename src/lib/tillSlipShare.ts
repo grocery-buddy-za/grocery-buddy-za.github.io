@@ -1,5 +1,7 @@
 import {formatZar} from './format';
+import {buildPersonalInflationShareSummaryText} from './personalInflation';
 import {MAX_SLIP_STORES, type TillSlipSelection} from './tillSlipPicker';
+import type {PersonalInflationResult} from '../types/grocery';
 
 const SHARE_APP_URL = 'https://www.grocerybuddyza.co.za';
 
@@ -355,5 +357,186 @@ export async function shareTillSlip(
       status: 'error',
       message: 'Could not share slip right now',
     };
+  }
+}
+
+export async function renderPersonalInflationShareBlob(
+  result: PersonalInflationResult
+): Promise<Blob | null> {
+  if (typeof document === 'undefined' || result.status !== 'ready' || result.weightedInflationPct === null) {
+    return null;
+  }
+
+  const topMovers = result.items.slice(0, 5);
+  const width = 760;
+  const toothH = 14;
+  const slipTop = 180;
+  const slipBodyH = 290 + topMovers.length * 56;
+  const height = slipTop + slipBodyH + toothH + 74;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.fillStyle = '#FFD600';
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.fillStyle = '#111111';
+  drawRoundedRectPath(ctx, 64, 44, 34, 34, 8);
+  ctx.fill();
+  ctx.fillStyle = '#FFD600';
+  ctx.font = '800 16px Outfit, system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  ctx.fillText('GB', 81, 62);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#111111';
+  ctx.font = '700 18px "JetBrains Mono", ui-monospace, monospace';
+  ctx.fillText('GROCERY BUDDY ZA · BASKET INFLATION', 112, 62);
+
+  ctx.font = '800 40px Outfit, system-ui, sans-serif';
+  ctx.textBaseline = 'top';
+  ctx.fillText('My Personal Basket Change', 64, 104);
+
+  const slipX = 72;
+  const slipW = width - 144;
+  const teeth = 24;
+  const toothW = slipW / teeth;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(17, 17, 17, 0.22)';
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetY = 14;
+  ctx.fillStyle = '#FFFDF7';
+  ctx.beginPath();
+  ctx.moveTo(slipX, slipTop + toothH);
+  for (let i = 0; i < teeth; i++) {
+    ctx.lineTo(slipX + i * toothW + toothW / 2, slipTop);
+    ctx.lineTo(slipX + (i + 1) * toothW, slipTop + toothH);
+  }
+  ctx.lineTo(slipX + slipW, slipTop + slipBodyH);
+  for (let i = teeth - 1; i >= 0; i--) {
+    ctx.lineTo(slipX + i * toothW + toothW / 2, slipTop + slipBodyH + toothH);
+    ctx.lineTo(slipX + i * toothW, slipTop + slipBodyH);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  const padX = slipX + 42;
+  const rightX = slipX + slipW - 42;
+  let y = slipTop + toothH + 32;
+
+  ctx.font = '700 18px "JetBrains Mono", ui-monospace, monospace';
+  ctx.fillStyle = '#27272A';
+  ctx.textAlign = 'left';
+  ctx.fillText(`${result.repeatProductCount} REPEAT ITEMS · ${result.monthCount} MONTHS`, padX, y);
+
+  y += 38;
+  drawDashedDivider(ctx, padX, rightX, y);
+  y += 28;
+
+  const pct = result.weightedInflationPct;
+  const sign = pct > 0 ? '+' : '';
+  ctx.fillStyle = pct > 0 ? '#B91C1C' : '#047857';
+  ctx.font = '900 52px "JetBrains Mono", ui-monospace, monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(`${sign}${pct.toFixed(1)}%`, padX, y);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#3F3F46';
+  ctx.font = '600 18px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText('Weighted repeat basket', rightX, y + 18);
+
+  y += 74;
+  drawDashedDivider(ctx, padX, rightX, y);
+  y += 24;
+
+  for (const item of topMovers) {
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#111111';
+    ctx.font = '700 20px "JetBrains Mono", ui-monospace, monospace';
+    const label = wrapTextLines(ctx, item.displayName, slipW - 260, 1)[0] || item.displayName;
+    ctx.fillText(label, padX, y);
+
+    const itemSign = item.changePct > 0 ? '+' : '';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = item.changePct > 0 ? '#B91C1C' : item.changePct < 0 ? '#047857' : '#3F3F46';
+    ctx.fillText(`${itemSign}${item.changePct.toFixed(1)}%`, rightX, y);
+    y += 54;
+  }
+
+  drawDashedDivider(ctx, padX, rightX, y);
+  y += 22;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#52525B';
+  ctx.font = '600 16px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText('Aggregate summary only · No store branch or personal details', padX, y);
+
+  const bottomY = slipTop + slipBodyH + toothH + 26;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(17, 17, 17, 0.8)';
+  ctx.font = '600 18px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText('Track your own slips · www.grocerybuddyza.co.za', width / 2, Math.min(height - 38, bottomY));
+
+  return await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), 'image/png');
+  });
+}
+
+export async function sharePersonalInflationCard(
+  result: PersonalInflationResult
+): Promise<ShareTillSlipResult> {
+  if (result.status !== 'ready' || result.weightedInflationPct === null) {
+    return {status: 'error', message: 'Not enough repeat items yet'};
+  }
+  const caption = buildPersonalInflationShareSummaryText(result);
+  const title = 'My Personal Basket Inflation — Grocery Buddy ZA';
+  try {
+    const blob = await renderPersonalInflationShareBlob(result);
+    const nav = typeof navigator !== 'undefined' ? navigator : undefined;
+
+    if (blob && typeof File !== 'undefined' && nav?.share) {
+      const file = new File([blob], 'personal-basket-inflation.png', {type: 'image/png'});
+      const canShareFiles = typeof nav.canShare === 'function' && nav.canShare({files: [file]});
+      if (canShareFiles) {
+        await nav.share({files: [file], title, text: caption, url: SHARE_APP_URL});
+        return {status: 'shared', message: 'Summary card shared'};
+      }
+    }
+
+    if (nav?.share) {
+      await nav.share({title, text: caption, url: SHARE_APP_URL});
+      return {status: 'shared', message: 'Summary shared'};
+    }
+
+    if (blob && typeof document !== 'undefined') {
+      const objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objectUrl;
+      a.download = 'personal-basket-inflation.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+      if (nav?.clipboard?.writeText) {
+        void nav.clipboard.writeText(caption).catch(() => {});
+      }
+      return {status: 'downloaded', message: 'Inflation card image saved'};
+    }
+
+    if (nav?.clipboard?.writeText) {
+      await nav.clipboard.writeText(caption);
+      return {status: 'copied', message: 'Summary copied'};
+    }
+
+    return {status: 'error', message: 'Sharing not available on this browser'};
+  } catch (err) {
+    const name = err instanceof Error ? err.name : '';
+    if (name === 'AbortError') return {status: 'cancelled', message: ''};
+    return {status: 'error', message: 'Could not share summary card right now'};
   }
 }

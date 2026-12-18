@@ -5,9 +5,11 @@ import {
   Mic,
   Search,
   ShoppingCart,
+  Wallet,
   X,
 } from 'lucide-react';
 import {useState} from 'react';
+import {formatZarWhole} from '../lib/format';
 import {formatSaNumber} from '../lib/honestComparison';
 import {t, tFormat} from '../lib/i18n';
 import type {SingleItemSearchResult, SingleItemSortMode} from '../lib/matcher';
@@ -15,6 +17,7 @@ import {swapToPlaceholderImage} from '../lib/productImages';
 import type {GoogleUser} from '../lib/google';
 import type {
   AppView,
+  BudgetModeConfig,
   CatalogueMeta,
   IndexedProduct,
   LanguageCode,
@@ -69,6 +72,9 @@ interface HomeScreenProps {
   onGoHome: () => void;
   onOpenHowItWorks: () => void;
   onOpenProfile: () => void;
+  budgetConfig?: BudgetModeConfig;
+  acceptedBudgetSwapSavings?: number;
+  onOpenBudgetSetup?: () => void;
 }
 
 export function HomeScreen({
@@ -106,6 +112,9 @@ export function HomeScreen({
   onGoHome,
   onOpenHowItWorks,
   onOpenProfile,
+  budgetConfig,
+  acceptedBudgetSwapSavings = 0,
+  onOpenBudgetSetup,
 }: HomeScreenProps) {
   const [showAllStoreCards, setShowAllStoreCards] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
@@ -341,6 +350,36 @@ export function HomeScreen({
               <span>{t(language, 'home_action_build_own')}</span>
             </button>
           </div>
+
+          {onOpenBudgetSetup && (
+            <button
+              type="button"
+              onClick={onOpenBudgetSetup}
+              data-testid="home-budget-mode-btn"
+              className={`flex min-h-[48px] w-full items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-left transition-colors cursor-pointer ${
+                budgetConfig?.enabled
+                  ? 'border-[var(--gb-brand)]/45 bg-[var(--gb-brand-soft)]/55 text-[var(--gb-text)]'
+                  : 'border-[var(--gb-border)] bg-[var(--gb-surface-alt)]/70 text-[var(--gb-text)] hover:bg-[var(--gb-surface-alt)]'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Wallet className="h-4 w-4 shrink-0 text-[var(--gb-brand)]" aria-hidden="true" />
+                <div className="min-w-0">
+                  <span className="block text-xs sm:text-sm font-bold truncate">
+                    {t(language, 'budget_mode_title')}
+                  </span>
+                  <span className="block text-xs text-[var(--gb-text-muted)] truncate tabular-nums">
+                    {budgetConfig?.enabled
+                      ? `${formatZarWhole(budgetConfig.amount)} / ${budgetConfig.period} · ${budgetConfig.householdSize}p`
+                      : t(language, 'budget_mode_subtitle')}
+                  </span>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-lg bg-[var(--gb-surface)] border border-[var(--gb-border)] px-2.5 py-1 text-xs font-semibold text-[var(--gb-brand-on-soft)]">
+                {budgetConfig?.enabled ? t(language, 'budget_mode_edit') : t(language, 'budget_mode_setup')}
+              </span>
+            </button>
+          )}
         </div>
       </section>
 
@@ -363,6 +402,7 @@ export function HomeScreen({
           ownedCards={ownedCards}
           order={order}
           spendingHistory={spendingHistory}
+          acceptedBudgetSwapSavings={acceptedBudgetSwapSavings}
           onQuickAddProduct={onQuickAddProduct}
           onOpenProduct={onOpenProduct}
           onNavigate={onNavigate}

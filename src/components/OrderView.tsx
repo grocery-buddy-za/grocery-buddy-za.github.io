@@ -55,8 +55,10 @@ import type {
   LoyaltyCardKey,
   ShopKey,
   SpendLogEntry,
+  StoredReceiptSlip,
 } from '../types/grocery';
 import {ItemTile} from './ItemTile';
+import {PersonalInflationPanel} from './PersonalInflationPanel';
 import {ShopLogo} from './ShopLogo';
 
 const OrderPdfModal = lazy(() =>
@@ -91,6 +93,9 @@ interface OrderViewProps {
   onOpenProduct: (id: string) => void;
   onNavigate: (view: AppView) => void;
   onNotify: (msg: string) => void;
+  receiptSlips?: StoredReceiptSlip[];
+  onOpenReceiptScanner?: () => void;
+  onDeleteAllReceiptSlips?: () => Promise<void> | void;
 }
 
 type RemovedOrderUndo =
@@ -299,6 +304,9 @@ export function OrderView({
   onOpenProduct,
   onNavigate,
   onNotify,
+  receiptSlips = [],
+  onOpenReceiptScanner,
+  onDeleteAllReceiptSlips,
 }: OrderViewProps) {
   const [localShowUnitPrices, setLocalShowUnitPrices] = useState(true);
   const unitPricesEnabled = showUnitPrices ?? localShowUnitPrices;
@@ -558,6 +566,16 @@ export function OrderView({
           </div>
         )}
       </section>
+
+      {onOpenReceiptScanner && onDeleteAllReceiptSlips && (
+        <PersonalInflationPanel
+          language={language}
+          slips={receiptSlips}
+          onOpenScanner={onOpenReceiptScanner}
+          onDeleteAllSlips={onDeleteAllReceiptSlips}
+          onNotify={onNotify}
+        />
+      )}
 
       {lastRemovedUndo && (
         <div

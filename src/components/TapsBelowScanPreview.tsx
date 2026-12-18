@@ -221,6 +221,7 @@ interface HomeHighlightsProps {
   ownedCards: LoyaltyCardKey[];
   order: Record<string, number>;
   spendingHistory: SpendLogEntry[];
+  acceptedBudgetSwapSavings?: number;
   onQuickAddProduct: (product: IndexedProduct) => void;
   onOpenProduct: (id: string) => void;
   onNavigate: (view: AppView) => void;
@@ -234,6 +235,7 @@ export function HomeTapsBelowScan({
   ownedCards,
   order,
   spendingHistory,
+  acceptedBudgetSwapSavings = 0,
   onQuickAddProduct,
   onOpenProduct,
   onNavigate,
@@ -246,8 +248,14 @@ export function HomeTapsBelowScan({
 
   const monthKey = useMemo(() => new Date().toISOString().slice(0, 7), []);
   const savings = useMemo(
-    () => computeMonthlySavingsSummary(spendingHistory, monthKey, 500),
-    [spendingHistory, monthKey]
+    () =>
+      computeMonthlySavingsSummary(
+        spendingHistory,
+        monthKey,
+        500,
+        acceptedBudgetSwapSavings
+      ),
+    [spendingHistory, monthKey, acceptedBudgetSwapSavings]
   );
 
   return (

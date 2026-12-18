@@ -266,6 +266,55 @@ const contentCaptionsResponseSchema = {
   required: ['facebook', 'instagram', 'tiktok'],
 };
 
+const receiptParseResponseSchema = {
+  type: Type.OBJECT,
+  properties: {
+    store: {
+      type: Type.STRING,
+      description:
+        'Retailer name detected on the till slip (e.g. Checkers, Pick n Pay, Shoprite, Woolworths, Makro, Dis-Chem, Clicks, or other).',
+    },
+    branch: {
+      type: Type.STRING,
+      description: 'Optional store branch/suburb line if clearly visible, otherwise empty string.',
+    },
+    date: {
+      type: Type.STRING,
+      description: 'Receipt purchase date formatted as YYYY-MM-DD.',
+    },
+    lines: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          name: {
+            type: Type.STRING,
+            description: 'Clean product description from the till slip line.',
+          },
+          qty: {
+            type: Type.NUMBER,
+            description: 'Quantity purchased (default 1 if single item).',
+          },
+          unitPrice: {
+            type: Type.NUMBER,
+            description: 'Price per unit in South African Rands (ZAR).',
+          },
+          lineTotal: {
+            type: Type.NUMBER,
+            description: 'Total charged for this line in Rands (ZAR).',
+          },
+        },
+        required: ['name', 'qty', 'unitPrice', 'lineTotal'],
+      },
+    },
+    total: {
+      type: Type.NUMBER,
+      description: 'Grand total printed on the till slip in Rands (ZAR).',
+    },
+  },
+  required: ['store', 'date', 'lines', 'total'],
+};
+
 function parseGeminiError(err: unknown): {status: number; message: string} {
   const raw = err instanceof Error ? err.message : String(err);
   if (/API_KEY_INVALID|API key not valid|PERMISSION_DENIED/i.test(raw)) {
@@ -2510,6 +2559,29 @@ async function startServer() {
     }
   );
 
+  app.use(
+    '/api/receipt-parse',
+    requireMealPlanOrigin,
+    rateLimit(15, 60 * 60_000, {
+      bucket: 'receipt-parse',
+      message: 'Too many till slip scans. Please try again later.',
+    }),
+    express.json({limit: '4mb'}),
+    (
+      err: {status?: number; type?: string},
+      _req: express.Request,
+      res: express.Response,
+      next: express.NextFunction
+    ) => {
+      if (err?.type === 'entity.too.large' || err?.status === 413) {
+        return res.status(413).json({
+          error: 'Receipt image is too large (max 4MB). Try a closer or clearer photo.',
+        });
+      }
+      return next(err);
+    }
+  );
+
   app.use(express.json({limit: '100kb'}));
 
   app.use('/api/feedback', rateLimit(5, 60_000));
@@ -3023,6 +3095,138 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
       const result = {...parsed, generatedAt: Date.now()};
       AI_RESPONSE_CACHE.set(cacheKey, result);
       return res.json(result);
+    } catch (err) {
+      const {status, message} = parseGeminiError(err);
+      return res.status(status).json({error: message});
+    }
+  });
+
+  app.post('/api/receipt-parse', requireAiSessionToken, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const ai = createGeminiClient();
+    if (!ai) {
+      return res.status(500).json({
+        error:
+          'GEMINI_API_KEY is not configured on the server. Please add it in Settings > Secrets.',
+      });
+    }
+
+    const rawDataUrl = typeof req.body?.imageDataUrl === 'string'
+      ? req.body.imageDataUrl.trim()
+      : '';
+    const match = rawDataUrl.match(/^data:image\/(jpeg|jpg);base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) {
+      return res.status(400).json({
+        error: 'Please upload a valid JPEG receipt image.',
+      });
+    }
+
+    const base64Data = match[2];
+    const buf = Buffer.from(base64Data, 'base64');
+    if (buf.byteLength === 0 || buf.byteLength > 2_500_000) {
+      return res.status(413).json({
+        error: 'Receipt image is too large after compression (max 2.5MB).',
+      });
+    }
+    if (buf.byteLength < 4 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) {
+      return res.status(400).json({
+        error: 'Uploaded image failed JPEG validation.',
+      });
+    }
+
+    try {
+      const response = await generateWithFallback(ai, {
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                inlineData: {
+                  mimeType: 'image/jpeg',
+                  data: base64Data,
+                },
+              },
+              {
+                text: 'Extract the store name, optional branch, purchase date (YYYY-MM-DD), purchased grocery line items (name, qty, unitPrice, lineTotal), and receipt total in ZAR from this South African supermarket till slip. Exclude tender/change/VAT/subtotal summary rows from lines. If quantity is omitted, use 1 and set unitPrice equal to lineTotal.',
+              },
+            ],
+          },
+        ],
+        config: {
+          systemInstruction:
+            'You are a careful South African grocery till slip parser. Extract only printed line items, prices in Rands (ZAR), store name, and date. Never invent items or prices that are not printed on the slip.',
+          responseMimeType: 'application/json',
+          responseSchema: receiptParseResponseSchema,
+          maxOutputTokens: 2048,
+        },
+      });
+
+      const rawText = (response.text ?? '{}').trim();
+      const parsed = JSON.parse(rawText) as {
+        store?: unknown;
+        branch?: unknown;
+        date?: unknown;
+        lines?: Array<{
+          name?: unknown;
+          qty?: unknown;
+          unitPrice?: unknown;
+          lineTotal?: unknown;
+        }>;
+        total?: unknown;
+      };
+
+      const cleanStore = String(parsed.store || 'Unknown Store').trim().slice(0, 60) || 'Unknown Store';
+      const cleanBranch = typeof parsed.branch === 'string'
+        ? parsed.branch.trim().slice(0, 80)
+        : undefined;
+      const rawDate = String(parsed.date || '').trim();
+      const fallbackDate = new Date().toISOString().slice(0, 10);
+      const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : fallbackDate;
+
+      const rawLines = Array.isArray(parsed.lines) ? parsed.lines.slice(0, 150) : [];
+      const sanitizedLines = rawLines
+        .map((line, index) => {
+          const name = String(line?.name || '').trim().slice(0, 140);
+          const rawQty = Number(line?.qty);
+          const qty = Number.isFinite(rawQty) && rawQty > 0
+            ? Math.round(rawQty * 100) / 100
+            : 1;
+          const rawUnit = Number(line?.unitPrice);
+          const rawTotal = Number(line?.lineTotal);
+          let unitPrice = Number.isFinite(rawUnit) && rawUnit >= 0 ? Math.round(rawUnit * 100) / 100 : 0;
+          let lineTotal = Number.isFinite(rawTotal) && rawTotal >= 0 ? Math.round(rawTotal * 100) / 100 : 0;
+          if (unitPrice === 0 && lineTotal > 0) {
+            unitPrice = Math.round((lineTotal / qty) * 100) / 100;
+          } else if (lineTotal === 0 && unitPrice > 0) {
+            lineTotal = Math.round(qty * unitPrice * 100) / 100;
+          }
+          const confidenceFlag = Math.abs(qty * unitPrice - lineTotal) > 0.05;
+          return {
+            id: `line-${index + 1}`,
+            name,
+            qty,
+            unitPrice,
+            lineTotal,
+            confidenceFlag,
+          };
+        })
+        .filter((l) => l.name.length > 0 && (l.lineTotal > 0 || l.unitPrice > 0));
+
+      const rawTotal = Number(parsed.total);
+      const linesSum = Math.round(
+        sanitizedLines.reduce((acc, item) => acc + item.lineTotal, 0) * 100
+      ) / 100;
+      const total = Number.isFinite(rawTotal) && rawTotal > 0
+        ? Math.round(rawTotal * 100) / 100
+        : linesSum;
+
+      return res.json({
+        store: cleanStore,
+        ...(cleanBranch ? {branch: cleanBranch} : {}),
+        date: cleanDate,
+        lines: sanitizedLines,
+        total,
+      });
     } catch (err) {
       const {status, message} = parseGeminiError(err);
       return res.status(status).json({error: message});

@@ -9,6 +9,7 @@ import {
 import {type PersistedAppState, STARTER_PANTRY_ITEMS} from '../../lib/offlineDb';
 import type {
   AppView,
+  BudgetItemTier,
   CatalogueMeta,
   CategoryKey,
   CustomListItem,
@@ -84,6 +85,8 @@ interface MainAppViewsProps {
   onQuickItemShortcut: (q: string) => void;
   onStepChange: (step: BuddyStep) => void;
   onNotify: (msg: string) => void;
+  onOpenBudgetSetup: () => void;
+  onOpenReceiptScanner: () => void;
   actions: {
     handleToggleCard: (card: LoyaltyCardKey) => void;
     handleSelectSavedList: (id: string) => void;
@@ -104,6 +107,10 @@ interface MainAppViewsProps {
     handleAddPantryItem: (name: string, qty: string, storage: PantryStorage) => void;
     handleAddMissingToShoppingList: (names: string[]) => void;
     handleMoveCheckedToPantry: () => void;
+    handleSetBudgetItemTier: (needId: string, tier: BudgetItemTier) => void;
+    handleToggleRejectBudgetSwap: (swapId: string) => void;
+    handleApplyBudgetBasket: (nextOrder: Record<string, number>, savedAmount: number) => void;
+    handleDeleteAllReceiptSlips: () => Promise<void>;
   };
   onSetFeedbackPrefill?: (prefill: FeedbackPrefill) => void;
   scrollAreaRef?: RefObject<HTMLElement | null>;
@@ -151,6 +158,8 @@ export function MainAppViews({
   onQuickItemShortcut,
   onStepChange,
   onNotify,
+  onOpenBudgetSetup,
+  onOpenReceiptScanner,
   actions,
   scrollAreaRef,
   footer,
@@ -340,6 +349,17 @@ export function MainAppViews({
                   onOpenProfile={onOpenProfile}
                   onReportWrongPrice={(prod) => onReportWrongPrice(prod, 'buddy')}
                   onStepChange={onStepChange}
+                  budgetConfig={appState.budgetConfig}
+                  budgetItemTiers={appState.budgetItemTiers}
+                  rejectedBudgetSwapIds={appState.rejectedBudgetSwapIds}
+                  acceptedBudgetSwapSavings={appState.acceptedBudgetSwapSavings}
+                  onOpenBudgetSetup={onOpenBudgetSetup}
+                  onChangeBudgetItemTier={actions.handleSetBudgetItemTier}
+                  onToggleRejectBudgetSwap={actions.handleToggleRejectBudgetSwap}
+                  onApplyBudgetBasket={(nextOrder, savedAmount) => {
+                    actions.handleApplyBudgetBasket(nextOrder, savedAmount);
+                    onNavigate('order');
+                  }}
                 />
               )}
 
@@ -516,6 +536,9 @@ export function MainAppViews({
                   onOpenProduct={onOpenProduct}
                   onNavigate={onNavigate}
                   onNotify={onNotify}
+                  receiptSlips={appState.receiptSlips}
+                  onOpenReceiptScanner={onOpenReceiptScanner}
+                  onDeleteAllReceiptSlips={actions.handleDeleteAllReceiptSlips}
                 />
               )}
 
