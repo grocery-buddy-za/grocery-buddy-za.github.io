@@ -26,7 +26,6 @@ import type {BuddyStep} from '../BuddyView';
 import {ErrorBoundary} from '../ErrorBoundary';
 import type {FeedbackPrefill} from '../FeedbackSection';
 import {ViewSkeleton} from '../ViewSkeleton';
-import {PnpOutageNotice} from './PnpOutageNotice';
 
 const BuddyView = lazy(() =>
   import('../BuddyView').then((m) => ({default: m.BuddyView}))
@@ -179,8 +178,6 @@ export function MainAppViews({
           Waking up server&hellip; this can take a few seconds on free hosting. Your lists &amp; specials continue working offline.
         </div>
       )}
-
-      <PnpOutageNotice />
 
       <ErrorBoundary resetKey={notFoundRoute ? '404' : view} compact>
         <Suspense fallback={<ViewSkeleton />}>

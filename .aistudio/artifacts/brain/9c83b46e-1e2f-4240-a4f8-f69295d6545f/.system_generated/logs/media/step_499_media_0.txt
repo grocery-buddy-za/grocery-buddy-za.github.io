@@ -1,0 +1,22 @@
+Catalogue file: catalogue.json  (updated 2026-12-06, 6 shops)
+Shape: {updated, shops: {<shop>: {validFrom, validUntil, items: [{name, price, cardPrice?, card?, multiBuy?, combo{packQty, singleEst, note}}]}}}
+Do NOT paste the catalogue - it is far too large. Use the summary below.
+
+- checkers: 5912 items, valid 2026-11-23 -> 2027-01-31
+    e.g. {"name":"Clover UHT Process Full Cream Milk 6 x 1L","price":114.99,"cardPrice":99.99,"card":"xtra","combo":{"packQty":1,"singleEst":114.99,"note":"Xtra Savings: R99.99 (reg R114.99)"}}
+    e.g. {"name":"ButtaNutt Almond Milk 1L","price":60,"card":"xtra","multiBuy":{"qty":2,"bundlePrice":60,"singlePrice":37.99,"note":"Any 2 for R60 (vs R37.99 each)"},"combo":{"packQty":2,"singleEst":75.98,"note":"Any 2 for R60 (vs R37.99 each)"}}
+- pnp: 4466 items, valid 2026-11-30 -> 2026-12-13
+    e.g. {"name":"PnP White Burger Bun 4 Pack","price":19.99}
+    e.g. {"name":"Clover Cheddar Processed Cheese 100g","price":22.99}
+- shoprite: 1970 items, valid 2026-11-23 -> 2026-12-06
+    e.g. {"name":"Clover Full Cream Milk 1L","price":22.99,"cardPrice":16.99,"card":"xtra","combo":{"packQty":1,"singleEst":22.99,"note":"Xtra Savings: R16.99 (reg R22.99)"}}
+    e.g. {"name":"Parmalat Everfresh UHT Full Cream Milk 6 x 1L","price":94.99}
+- woolworths: 1372 items, valid 2026-11-23 -> 2026-12-06
+    e.g. {"name":"Long Life Full Cream Milk 6 x 1 L","price":99.99}
+    e.g. {"name":"Super Absorbent 2 Ply Printed Roller Towel 2 pk","price":66,"multiBuy":{"qty":3,"bundlePrice":66,"singlePrice":29.99,"note":"Buy any 3 for R66 Roller Towels"},"combo":{"packQty":3,"singleEst":89.97,"note":"Buy any 3 for R66 Roller Towels"}}
+- makro: 1548 items, valid 2026-12-01 -> 2026-12-15
+    e.g. {"name":"Yardley English Blazer Gold Deodorant Spray - For Men 125 ml","price":42.95,"combo":{"packQty":1,"singleEst":56.95,"note":"Sale: R42.95 (reg R56.95)"}}
+    e.g. {"name":"Yardley English Blazer Deodorant Spray Deodorant Spray - For Men 125 ml","price":42.95,"combo":{"packQty":1,"singleEst":56.95,"note":"Sale: R42.95 (reg R56.95)"}}
+- dischem: 3602 items, valid 2026-12-06 -> 2027-01-15
+    e.g. {"name":"Vichy Ideal Soleil Spf50+ Hydrating Milk For Adults And Chil","price":592.99}
+    e.g. {"name":"Vichy Vichy Capital Soleil Spf50+ Hydra Mist 200ml","price":541.99}
