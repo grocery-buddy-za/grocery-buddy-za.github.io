@@ -35,7 +35,7 @@
     "firebase": "^13.4.0",
     "http-proxy-middleware": "^4.2.2",
     "jspdf": "^4.2.1",
-    "lucide-react": "^0.546.0",
+    "lucide-react": "^1.92.0",
     "motion": "^15.0.3",
     "mp4-muxer": "^5.2.2",
     "react": "^19.0.1",
