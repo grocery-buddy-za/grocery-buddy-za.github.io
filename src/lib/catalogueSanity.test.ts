@@ -5,37 +5,84 @@ import test from 'node:test';
 import {SHOPS} from '../data/categories';
 import {getJhbTodayIso} from './format';
 
-type RawCatalogueEntry = Record<string, unknown> | [string, number, ...unknown[]];
+interface RawCatalogueItem {
+  name?: string;
+  price?: number;
+  cardPrice?: number | null;
+  store?: string;
+}
 
-interface RawCatalogueShop {
+interface RawCatalogueIndexShop {
   validFrom?: string;
   validUntil?: string;
-  items?: RawCatalogueEntry[];
+  itemCount?: number;
 }
 
-interface RawCatalogueFile {
+interface RawCatalogueIndex {
   updated?: string;
-  shops?: Record<string, RawCatalogueShop>;
+  shops?: Record<string, RawCatalogueIndexShop>;
 }
 
-const cataloguePath = path.resolve(process.cwd(), 'public/catalogue.json');
-const catalogue: RawCatalogueFile = JSON.parse(
-  fs.readFileSync(cataloguePath, 'utf8')
-) as RawCatalogueFile;
+interface RawCategoryChunk {
+  items?: RawCatalogueItem[];
+}
+
+const publicDir = path.resolve(process.cwd(), 'public');
+const indexPath = path.join(publicDir, 'catalogue-index.json');
+const catalogueIndex: RawCatalogueIndex = JSON.parse(
+  fs.readFileSync(indexPath, 'utf8')
+) as RawCatalogueIndex;
 
 test('catalogue sanity: every shop exists, has items, positive prices, and is not stale', () => {
   const today = getJhbTodayIso();
-  const shops: Record<string, RawCatalogueShop> | undefined = catalogue.shops;
-  assert.ok(shops && typeof shops === 'object', 'catalogue.shops missing');
+  const shops = catalogueIndex.shops;
+  assert.ok(shops && typeof shops === 'object', 'catalogue-index.json shops missing');
+
+  const countByShop = new Map<string, number>();
+  const badPricesByShop = new Map<string, string[]>();
+
+  const chunkFiles = fs
+    .readdirSync(publicDir)
+    .filter((f) => /^catalogue-cat-.+\.json$/.test(f));
+  assert.ok(chunkFiles.length >= 1, 'No public/catalogue-cat-*.json chunks found');
+
+  for (const file of chunkFiles) {
+    const chunk = JSON.parse(
+      fs.readFileSync(path.join(publicDir, file), 'utf8')
+    ) as RawCategoryChunk;
+    const items = Array.isArray(chunk.items) ? chunk.items : [];
+    for (let i = 0; i < items.length; i++) {
+      const entry = items[i];
+      const store = typeof entry?.store === 'string' ? entry.store : '';
+      if (!store) continue;
+      countByShop.set(store, (countByShop.get(store) || 0) + 1);
+
+      const name = String(entry?.name ?? `${file}#${i}`);
+      const price = Number(entry?.price);
+      if (!Number.isFinite(price) || price <= 0) {
+        const list = badPricesByShop.get(store) || [];
+        list.push(`${name}: ${price}`);
+        badPricesByShop.set(store, list);
+      }
+      if (entry?.cardPrice != null) {
+        const cardPrice = Number(entry.cardPrice);
+        if (!Number.isFinite(cardPrice) || cardPrice <= 0) {
+          const list = badPricesByShop.get(store) || [];
+          list.push(`${name} cardPrice: ${cardPrice}`);
+          badPricesByShop.set(store, list);
+        }
+      }
+    }
+  }
 
   for (const shop of SHOPS) {
-    const shopData: RawCatalogueShop | undefined = shops[shop.key];
+    const shopData = shops[shop.key];
     assert.ok(shopData, `Missing shop entry for ${shop.label} (${shop.key})`);
 
-    const items: RawCatalogueEntry[] = Array.isArray(shopData.items) ? shopData.items : [];
+    const itemCount = countByShop.get(shop.key) || 0;
     assert.ok(
-      items.length >= 1,
-      `Shop ${shop.label} (${shop.key}) has no items (found ${items.length})`
+      itemCount >= 1,
+      `Shop ${shop.label} (${shop.key}) has no items (found ${itemCount})`
     );
 
     const validUntil: string =
@@ -50,24 +97,7 @@ test('catalogue sanity: every shop exists, has items, positive prices, and is no
       `Shop ${shop.label} (${shop.key}) is stale: validUntil ${validUntil} is before today (${today})`
     );
 
-    const badPrices: string[] = [];
-    for (let i = 0; i < items.length; i++) {
-      const entry = items[i];
-      const name = Array.isArray(entry)
-        ? String(entry[0] ?? `item #${i}`)
-        : String(entry?.name ?? `item #${i}`);
-      const price = Array.isArray(entry) ? Number(entry[1]) : Number(entry?.price);
-      if (!Number.isFinite(price) || price <= 0) {
-        badPrices.push(`${name}: ${price}`);
-      }
-      if (!Array.isArray(entry) && entry?.cardPrice != null) {
-        const cardPrice = Number(entry.cardPrice);
-        if (!Number.isFinite(cardPrice) || cardPrice <= 0) {
-          badPrices.push(`${name} cardPrice: ${cardPrice}`);
-        }
-      }
-    }
-
+    const badPrices = badPricesByShop.get(shop.key) || [];
     assert.equal(
       badPrices.length,
       0,

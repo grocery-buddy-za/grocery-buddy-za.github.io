@@ -15,6 +15,7 @@ export const ALLOWED_FEEDBACK_PAGES = new Set<AppView>([
   'order',
   'tech',
   'signin',
+  'stokvel',
 ]);
 
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,253}\.[^\s@]{2,}$/;
@@ -278,6 +279,8 @@ const KNOWN_APP_PATHS = new Set([
   '/privacy.html',
   '/terms',
   '/terms.html',
+  '/legal',
+  '/legal.html',
   '/delete-account',
   '/delete-account.html',
   '/offline',

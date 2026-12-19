@@ -807,4 +807,3 @@ export function buildOrderShareText({
 
   return lines.join('\n');
 }
-

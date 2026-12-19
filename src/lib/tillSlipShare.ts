@@ -540,3 +540,236 @@ export async function sharePersonalInflationCard(
     return {status: 'error', message: 'Could not share summary card right now'};
   }
 }
+
+export interface StokvelShareCardInput {
+  stokvelName: string;
+  dateLabel: string;
+  buyingModeLabel: string;
+  memberCount: number;
+  hamperLineLabels: string[];
+  totalCost: number;
+  perMemberCost: number;
+  bestShopLabel: string;
+  potPaidSoFar: number;
+  includeWhoPaid: boolean;
+  paidMemberNames?: string[];
+  captionText: string;
+}
+
+export async function renderStokvelShareBlob(
+  input: StokvelShareCardInput
+): Promise<Blob | null> {
+  if (typeof document === 'undefined') return null;
+
+  const lines = input.hamperLineLabels.slice(0, 8);
+  const extraLineCount = Math.max(0, input.hamperLineLabels.length - lines.length);
+  const paidRowHeight =
+    input.includeWhoPaid && (input.paidMemberNames?.length || 0) > 0 ? 74 : 0;
+
+  const width = 760;
+  const toothH = 14;
+  const slipTop = 178;
+  const slipBodyH =
+    330 +
+    Math.max(1, lines.length) * 40 +
+    (extraLineCount > 0 ? 32 : 0) +
+    paidRowHeight;
+  const height = slipTop + slipBodyH + toothH + 78;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.fillStyle = '#FFD600';
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.fillStyle = '#111111';
+  drawRoundedRectPath(ctx, 64, 44, 34, 34, 8);
+  ctx.fill();
+  ctx.fillStyle = '#FFD600';
+  ctx.font = '800 16px Outfit, system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  ctx.fillText('GB', 81, 62);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#111111';
+  ctx.font = '700 18px "JetBrains Mono", ui-monospace, monospace';
+  ctx.fillText('GROCERY BUDDY ZA · STOKVEL SUMMARY', 112, 62);
+
+  ctx.font = '800 38px Outfit, system-ui, sans-serif';
+  ctx.textBaseline = 'top';
+  const titleLine =
+    wrapTextLines(ctx, input.stokvelName || 'Stokvel Plan', width - 128, 1)[0] ||
+    'Stokvel Plan';
+  ctx.fillText(titleLine, 64, 102);
+
+  const slipX = 72;
+  const slipW = width - 144;
+  const teeth = 24;
+  const toothW = slipW / teeth;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(17, 17, 17, 0.22)';
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetY = 14;
+  ctx.fillStyle = '#FFFDF7';
+  ctx.beginPath();
+  ctx.moveTo(slipX, slipTop + toothH);
+  for (let i = 0; i < teeth; i++) {
+    ctx.lineTo(slipX + i * toothW + toothW / 2, slipTop);
+    ctx.lineTo(slipX + (i + 1) * toothW, slipTop + toothH);
+  }
+  ctx.lineTo(slipX + slipW, slipTop + slipBodyH);
+  for (let i = teeth - 1; i >= 0; i--) {
+    ctx.lineTo(slipX + i * toothW + toothW / 2, slipTop + slipBodyH + toothH);
+    ctx.lineTo(slipX + i * toothW, slipTop + slipBodyH);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  const padX = slipX + 42;
+  const rightX = slipX + slipW - 42;
+  let y = slipTop + toothH + 30;
+
+  ctx.font = '700 18px "JetBrains Mono", ui-monospace, monospace';
+  ctx.fillStyle = '#27272A';
+  ctx.textAlign = 'left';
+  ctx.fillText(`${input.memberCount} MEMBERS · ${input.buyingModeLabel}`, padX, y);
+  ctx.textAlign = 'right';
+  ctx.fillText(input.dateLabel.toUpperCase(), rightX, y);
+
+  y += 34;
+  drawDashedDivider(ctx, padX, rightX, y);
+  y += 24;
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#111111';
+  ctx.font = '800 20px "JetBrains Mono", ui-monospace, monospace';
+  if (lines.length === 0) {
+    ctx.fillText('No hamper items added yet', padX, y);
+    y += 40;
+  } else {
+    for (const itemLabel of lines) {
+      const clipped = wrapTextLines(ctx, itemLabel, slipW - 96, 1)[0] || itemLabel;
+      ctx.fillText(`• ${clipped}`, padX, y);
+      y += 40;
+    }
+    if (extraLineCount > 0) {
+      ctx.fillStyle = '#52525B';
+      ctx.font = '700 18px "JetBrains Mono", ui-monospace, monospace';
+      ctx.fillText(`+ ${extraLineCount} more items`, padX, y);
+      y += 32;
+    }
+  }
+
+  y += 8;
+  drawDashedDivider(ctx, padX, rightX, y);
+  y += 26;
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#3F3F46';
+  ctx.font = '700 20px "JetBrains Mono", ui-monospace, monospace';
+  ctx.fillText(`BEST SHOP: ${input.bestShopLabel.toUpperCase()}`, padX, y);
+  y += 36;
+
+  ctx.fillStyle = '#111111';
+  ctx.font = '800 22px "JetBrains Mono", ui-monospace, monospace';
+  ctx.fillText('ALL HAMPERS TOTAL', padX, y);
+  ctx.textAlign = 'right';
+  ctx.fillText(formatZar(input.totalCost), rightX, y);
+  y += 38;
+
+  ctx.textAlign = 'left';
+  ctx.fillText('PER MEMBER SHARE', padX, y + 6);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#B91C1C';
+  ctx.font = '900 36px "JetBrains Mono", ui-monospace, monospace';
+  ctx.fillText(formatZar(input.perMemberCost), rightX, y);
+  y += 48;
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#047857';
+  ctx.font = '700 18px "JetBrains Mono", ui-monospace, monospace';
+  ctx.fillText(`POT SAVED SO FAR: ${formatZar(input.potPaidSoFar)}`, padX, y);
+  y += 30;
+
+  if (input.includeWhoPaid && (input.paidMemberNames?.length || 0) > 0) {
+    drawDashedDivider(ctx, padX, rightX, y);
+    y += 18;
+    ctx.fillStyle = '#27272A';
+    ctx.font = '700 16px "Plus Jakarta Sans", system-ui, sans-serif';
+    const namesText = `Contributions recorded: ${input.paidMemberNames!.join(', ')}`;
+    const wrapped = wrapTextLines(ctx, namesText, slipW - 84, 2);
+    for (const wLine of wrapped) {
+      ctx.fillText(wLine, padX, y);
+      y += 24;
+    }
+  }
+
+  const bottomY = slipTop + slipBodyH + toothH + 24;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(17, 17, 17, 0.85)';
+  ctx.font = '600 17px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(
+    'Planning & record-keeping only · No payments handled · www.grocerybuddyza.co.za',
+    width / 2,
+    Math.min(height - 36, bottomY)
+  );
+
+  return await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), 'image/png');
+  });
+}
+
+export async function shareStokvelCard(
+  input: StokvelShareCardInput
+): Promise<ShareTillSlipResult> {
+  const title = `${input.stokvelName || 'Stokvel'} — Group Grocery Summary`;
+  const caption = input.captionText;
+  try {
+    const blob = await renderStokvelShareBlob(input);
+    const nav = typeof navigator !== 'undefined' ? navigator : undefined;
+
+    if (blob && typeof File !== 'undefined' && nav?.share) {
+      const file = new File([blob], 'grocery-buddy-stokvel-summary.png', {
+        type: 'image/png',
+      });
+      const canShareFiles =
+        typeof nav.canShare === 'function' && nav.canShare({files: [file]});
+      if (canShareFiles) {
+        await nav.share({files: [file], title, text: caption, url: SHARE_APP_URL});
+        return {status: 'shared', message: 'Stokvel summary shared'};
+      }
+    }
+
+    if (blob && typeof document !== 'undefined') {
+      const objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objectUrl;
+      a.download = 'grocery-buddy-stokvel-summary.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+      if (nav?.clipboard?.writeText) {
+        void nav.clipboard.writeText(caption).catch(() => {});
+      }
+      return {status: 'downloaded', message: 'Stokvel slip image downloaded'};
+    }
+
+    if (nav?.clipboard?.writeText) {
+      await nav.clipboard.writeText(caption);
+      return {status: 'copied', message: 'Summary text copied'};
+    }
+
+    return {status: 'error', message: 'Sharing not available on this browser'};
+  } catch (err) {
+    const name = err instanceof Error ? err.name : '';
+    if (name === 'AbortError') return {status: 'cancelled', message: ''};
+    return {status: 'error', message: 'Could not share Stokvel summary'};
+  }
+}

@@ -127,6 +127,7 @@ interface NearbyStoresContextValue {
   errorMsg: string | null;
   locationIssue: LocationIssue | null;
   branches: StoreBranchResult[];
+  branchDistanceByStore: Partial<Record<ShopKey, number>>;
   failedStores: ShopKey[];
   cachedFallback: {areaLabel: string; branches: StoreBranchResult[]} | null;
   searchNonce: number;
@@ -618,6 +619,20 @@ export function NearbyStoresProvider({children}: {children: ReactNode}) {
     };
   }, [useEmbeddedMapsProvider, searchNonce, userCoords, activeArea, targetStores]);
 
+  const branchDistanceByStore = useMemo(() => {
+    const out: Partial<Record<ShopKey, number>> = {};
+    for (const b of branches) {
+      if (typeof b.distanceKm !== 'number' || !Number.isFinite(b.distanceKm) || b.distanceKm <= 0) {
+        continue;
+      }
+      const existing = out[b.store];
+      if (existing === undefined || b.distanceKm < existing) {
+        out[b.store] = b.distanceKm;
+      }
+    }
+    return out;
+  }, [branches]);
+
   const value = useMemo<NearbyStoresContextValue>(
     () => ({
       userCoords,
@@ -632,6 +647,7 @@ export function NearbyStoresProvider({children}: {children: ReactNode}) {
       errorMsg,
       locationIssue,
       branches,
+      branchDistanceByStore,
       failedStores,
       cachedFallback,
       searchNonce,
@@ -666,6 +682,7 @@ export function NearbyStoresProvider({children}: {children: ReactNode}) {
       errorMsg,
       locationIssue,
       branches,
+      branchDistanceByStore,
       failedStores,
       cachedFallback,
       searchNonce,
