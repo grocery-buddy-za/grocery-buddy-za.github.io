@@ -31,6 +31,7 @@ import {spawn} from 'child_process';
 import os from 'os';
 import {MAX_TOTAL_FRAMES_BYTES, parseJpegFramesBinary} from './src/lib/mp4Binary';
 import {createSignedAiToken, verifySignedAiToken} from './src/lib/aiToken';
+import {validateListPhotoResponse} from './src/lib/listPhotoParse';
 import {
   buildCompactRefinePlan,
   createTtlCache,
@@ -314,6 +315,38 @@ const receiptParseResponseSchema = {
     },
   },
   required: ['store', 'date', 'lines', 'total'],
+};
+
+const listPhotoParseResponseSchema = {
+  type: Type.OBJECT,
+  properties: {
+    items: {
+      type: Type.ARRAY,
+      description: 'Individual grocery items read from the list photo or screenshot.',
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          text: {
+            type: Type.STRING,
+            description:
+              'Clean grocery item line translated or kept in plain South African grocery wording (include size/brand/descriptor if written, e.g. "2l milk", "bread (brown)", "5kg maize meal").',
+          },
+          qty: {
+            type: Type.NUMBER,
+            description:
+              'Optional positive numeric quantity to buy if written (omit if single item).',
+          },
+          unit: {
+            type: Type.STRING,
+            description:
+              'Optional unit or pack size if separate from text (e.g. "2l", "kg", "pack", "dozen").',
+          },
+        },
+        required: ['text'],
+      },
+    },
+  },
+  required: ['items'],
 };
 
 function parseGeminiError(err: unknown): {status: number; message: string} {
@@ -2635,6 +2668,29 @@ async function startServer() {
     }
   );
 
+  app.use(
+    '/api/list-photo-parse',
+    requireMealPlanOrigin,
+    rateLimit(15, 60 * 60_000, {
+      bucket: 'list-photo-parse',
+      message: 'Too many list photo scans. Please try again later.',
+    }),
+    express.json({limit: '4mb'}),
+    (
+      err: {status?: number; type?: string},
+      _req: express.Request,
+      res: express.Response,
+      next: express.NextFunction
+    ) => {
+      if (err?.type === 'entity.too.large' || err?.status === 413) {
+        return res.status(413).json({
+          error: 'List photo is too large (max 4MB). Try a closer or clearer photo.',
+        });
+      }
+      return next(err);
+    }
+  );
+
   app.use(express.json({limit: '100kb'}));
 
   app.use('/api/feedback', rateLimit(5, 60_000));
@@ -3286,6 +3342,119 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
     }
   });
 
+  app.post('/api/list-photo-parse', requireAiSessionToken, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const ai = createGeminiClient();
+    if (!ai) {
+      return res.status(503).json({
+        error:
+          'Photo list scanning is unavailable right now. Please add your items manually.',
+      });
+    }
+
+    const rawDataUrl =
+      typeof req.body?.imageDataUrl === 'string'
+        ? req.body.imageDataUrl.trim()
+        : '';
+    const match = rawDataUrl.match(
+      /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/
+    );
+    if (!match) {
+      return res.status(400).json({
+        error: 'Please upload a valid JPEG, PNG, or WebP image of your list.',
+      });
+    }
+
+    const rawSubtype = match[1];
+    const mimeType =
+      rawSubtype === 'jpg' || rawSubtype === 'jpeg'
+        ? 'image/jpeg'
+        : `image/${rawSubtype}`;
+    const base64Data = match[2];
+    const buf = Buffer.from(base64Data, 'base64');
+    if (buf.byteLength === 0 || buf.byteLength > 2_500_000) {
+      return res.status(413).json({
+        error: 'List image is too large after compression (max 2.5MB).',
+      });
+    }
+
+    // In-memory magic-byte validation; image bytes are never stored or logged.
+    const isValidJpeg =
+      mimeType === 'image/jpeg' &&
+      buf.byteLength >= 4 &&
+      buf[0] === 0xff &&
+      buf[1] === 0xd8 &&
+      buf[2] === 0xff;
+    const isValidPng =
+      mimeType === 'image/png' &&
+      buf.byteLength >= 8 &&
+      buf[0] === 0x89 &&
+      buf[1] === 0x50 &&
+      buf[2] === 0x4e &&
+      buf[3] === 0x47;
+    const isValidWebp =
+      mimeType === 'image/webp' &&
+      buf.byteLength >= 12 &&
+      buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buf.subarray(8, 12).toString('ascii') === 'WEBP';
+
+    if (!isValidJpeg && !isValidPng && !isValidWebp) {
+      return res.status(400).json({
+        error: 'Uploaded image failed format validation.',
+      });
+    }
+
+    try {
+      const response = await generateWithFallback(ai, {
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                inlineData: {
+                  mimeType,
+                  data: base64Data,
+                },
+              },
+              {
+                text: 'Read every shopping list line from this handwritten note, printed list, or WhatsApp screenshot. Support English, Afrikaans, isiZulu, isiXhosa, Sesotho, Setswana, Sepedi, Xitsonga, siSwati, Tshivenda, and isiNdebele. Return ONLY a JSON object matching the schema {items:[{text, qty?, unit?}]}. Preserve written sizes/brands (e.g. "2x 2l milk", "bread (brown)"). Translate non-English grocery words to common South African English grocery names when clear (e.g. "melk" -> "milk", "brood" -> "bread", "eiers" -> "eggs", "suiker" -> "sugar", "ubisi" -> "milk", "isinkwa" -> "bread"). Do not invent items.',
+              },
+            ],
+          },
+        ],
+        config: {
+          systemInstruction:
+            'You are a careful South African shopping list reader. Extract only items visibly written in the image. Never invent items, prices, or store names. Return strictly valid JSON matching the requested schema.',
+          responseMimeType: 'application/json',
+          responseSchema: listPhotoParseResponseSchema,
+          maxOutputTokens: 1536,
+        },
+      });
+
+      const rawText = (response.text ?? '').trim();
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        return res.status(502).json({
+          error: 'Could not read a valid item list from that photo. Please try a clearer image or add items manually.',
+        });
+      }
+
+      const validated = validateListPhotoResponse(parsed);
+      if (!validated.ok) {
+        return res.status(502).json({
+          error: 'Could not read a valid item list from that photo. Please try a clearer image or add items manually.',
+        });
+      }
+
+      return res.json({items: validated.items});
+    } catch (err) {
+      const {status, message} = parseGeminiError(err);
+      return res.status(status).json({error: message});
+    }
+  });
+
   app.get('/api/content-auth/status', async (req, res) => {
     const verifiedAdmin = await imageFinderRouter.verifyAdminBearerToken(
       String(req.headers.authorization || '')
@@ -3768,7 +3937,7 @@ Strict rules:
         },
       })
     );
-    app.get('*', (req, res, next) => {
+    app.get('*', async (req, res, next) => {
       if (
         req.path.startsWith('/__/') ||
         req.path.startsWith('/api/') ||
@@ -3778,6 +3947,24 @@ Strict rules:
       }
       if (path.extname(req.path)) {
         return res.status(404).send('Not found');
+      }
+      // Serve pre-rendered static SEO pages (e.g. /specials/spar/, /category/dairy/, /cheapest/2l-full-cream-milk/)
+      if (
+        req.path.startsWith('/specials/') ||
+        req.path.startsWith('/category/') ||
+        req.path.startsWith('/cheapest/')
+      ) {
+        const cleanRel = req.path.replace(/^\/+/, '').replace(/\/+$/, '');
+        const candidate = path.resolve(distDir, cleanRel, 'index.html');
+        if (candidate.startsWith(distDir + path.sep)) {
+          try {
+            await fs.access(candidate);
+            res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
+            return res.sendFile(candidate);
+          } catch {
+            // Fall through to SPA index.html when static page does not exist
+          }
+        }
       }
       return res.sendFile(path.join(distDir, 'index.html'));
     });

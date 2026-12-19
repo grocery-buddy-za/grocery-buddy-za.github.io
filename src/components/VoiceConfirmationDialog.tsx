@@ -23,6 +23,9 @@ interface VoiceConfirmationDialogProps {
   onSpeakMore: () => void;
   onStopSpeakMore: () => void;
   onClose: () => void;
+  title?: string;
+  subtitle?: string;
+  skippedNote?: string;
 }
 
 export function VoiceConfirmationDialog({
@@ -39,6 +42,9 @@ export function VoiceConfirmationDialog({
   onSpeakMore,
   onStopSpeakMore,
   onClose,
+  title = 'Is this your list?',
+  subtitle,
+  skippedNote,
 }: VoiceConfirmationDialogProps) {
   const [extraInput, setExtraInput] = useState('');
   const extraInputRef = useRef<HTMLInputElement | null>(null);
@@ -179,15 +185,21 @@ export function VoiceConfirmationDialog({
               id="voice-confirm-title"
               className="font-display text-lg sm:text-xl font-bold tracking-tight text-zinc-900 dark:text-white"
             >
-              Is this your list?
+              {title}
             </h2>
             <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-              {validItems.length}{' '}
-              {validItems.length === 1 ? 'item' : 'items'} detected
-              {customCount > 0
-                ? ` · ${customCount} custom ${customCount === 1 ? 'item' : 'items'} not in specials`
-                : ' · all matched to store specials'}
+              {subtitle ||
+                `${validItems.length} ${validItems.length === 1 ? 'item' : 'items'} detected${
+                  customCount > 0
+                    ? ` · ${customCount} custom ${customCount === 1 ? 'item' : 'items'} not in specials`
+                    : ' · all matched to store specials'
+                }`}
             </p>
+            {skippedNote && (
+              <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-200">
+                {skippedNote}
+              </p>
+            )}
           </div>
           <button
             type="button"

@@ -188,6 +188,10 @@ export function resolveInitialAppView(input: InitialAppViewInput): EntryAppView 
     return explicitView;
   }
 
+  if (params.get('q')?.trim()) {
+    return 'specials';
+  }
+
   const fallbackMainView: EntryAppView =
     input.savedView && input.savedView !== 'signin' ? input.savedView : 'buddy';
 

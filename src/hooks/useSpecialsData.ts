@@ -82,21 +82,38 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
     visibleLimit: SPECIALS_PAGE_SIZE,
   };
   if (typeof window === 'undefined') return defaults;
+  const params = new URLSearchParams(window.location.search);
+  const urlQuery = (params.get('q') || '').trim();
+  const urlShop = (params.get('shop') || '').trim();
+  const urlCat = (params.get('category') || '').trim();
+  const validShopKey = (v: unknown): v is 'all' | ShopKey =>
+    v === 'all' ||
+    v === 'checkers' ||
+    v === 'pnp' ||
+    v === 'shoprite' ||
+    v === 'spar' ||
+    v === 'woolworths' ||
+    v === 'makro' ||
+    v === 'dischem' ||
+    v === 'clicks';
+  const validCatKey = (v: unknown): v is CategoryKey =>
+    CATEGORIES.some((c) => c.key === v);
+
+  if (urlQuery || urlShop || urlCat) {
+    return {
+      ...defaults,
+      searchQuery: urlQuery,
+      selectedShop: validShopKey(urlShop) ? urlShop : 'all',
+      selectedCategory: validCatKey(urlCat) ? urlCat : 'all',
+    };
+  }
+
   try {
     const raw = window.sessionStorage.getItem(SPECIALS_STATE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<SavedSpecialsFilters>;
-    const validCat = CATEGORIES.some((c) => c.key === parsed.selectedCategory);
-    const validShop =
-      parsed.selectedShop === 'all' ||
-      parsed.selectedShop === 'checkers' ||
-      parsed.selectedShop === 'pnp' ||
-      parsed.selectedShop === 'shoprite' ||
-      parsed.selectedShop === 'spar' ||
-      parsed.selectedShop === 'woolworths' ||
-      parsed.selectedShop === 'makro' ||
-      parsed.selectedShop === 'dischem' ||
-      parsed.selectedShop === 'clicks';
+    const validCat = validCatKey(parsed.selectedCategory);
+    const validShop = validShopKey(parsed.selectedShop);
     const validSort =
       parsed.sortBy === 'best' ||
       parsed.sortBy === 'p-asc' ||

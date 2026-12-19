@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {useBuddyComparison} from '../hooks/useBuddyComparison';
 import {useBuddyDraft} from '../hooks/useBuddyDraft';
 import {useBuddyVoice} from '../hooks/useBuddyVoice';
+import {useListPhotoSnap} from '../hooks/useListPhotoSnap';
 import {draftToSearchString, needsToDraft, parseListTextToDraft} from '../lib/basketEstimate';
 import {formatZar} from '../lib/format';
 import type {GoogleUser} from '../lib/google';
@@ -188,6 +189,7 @@ export function BuddyView({
 
   const draft = useBuddyDraft({needs, budget, catalogue, onBudgetChange});
   const voice = useBuddyVoice(catalogue, step);
+  const photoSnap = useListPhotoSnap(catalogue);
   const activeListName = savedLists.find((l) => l.id === activeListId)?.name || 'My List';
 
   const comp = useBuddyComparison({
@@ -256,8 +258,14 @@ export function BuddyView({
   const handleConfirmVoiceItems = (confirmed: ListItem[]) => {
     if (confirmed.length === 0) return;
     draft.appendConfirmedVoiceItems(confirmed);
-    voice.resetVoiceConfirm();
-    onNotify(`Added ${confirmed.length} voice ${confirmed.length === 1 ? 'item' : 'items'} to your list`);
+    const isPhoto = photoSnap.confirmOpen;
+    if (isPhoto) photoSnap.resetConfirm();
+    else voice.resetVoiceConfirm();
+    onNotify(
+      `Added ${confirmed.length} ${isPhoto ? 'snapped' : 'voice'} ${
+        confirmed.length === 1 ? 'item' : 'items'
+      } to your list`
+    );
   };
 
   const handleStartWithQuickList = () => {
@@ -457,6 +465,15 @@ export function BuddyView({
           onFindBestPrices={handleFindBestPrices}
           onOpenBudgetSetup={onOpenBudgetSetup}
           budgetModeEnabled={Boolean(budgetConfig?.enabled)}
+          photoFileInputRef={photoSnap.fileInputRef}
+          isPhotoParsing={photoSnap.isParsing}
+          photoError={photoSnap.error}
+          photoConsentPromptOpen={photoSnap.consentPromptOpen}
+          onSnapListClick={photoSnap.triggerSnapClick}
+          onConfirmPhotoConsent={photoSnap.confirmConsentAndOpenPicker}
+          onDismissPhotoConsent={photoSnap.dismissConsentPrompt}
+          onDismissPhotoError={() => photoSnap.setError(null)}
+          onPhotoFileChange={(e) => void photoSnap.handleFileChange(e)}
         />
       )}
 
@@ -553,19 +570,27 @@ export function BuddyView({
       )}
 
       <VoiceConfirmationDialog
-        open={voice.voiceConfirmOpen}
-        items={voice.voiceConfirmItems}
+        open={voice.voiceConfirmOpen || photoSnap.confirmOpen}
+        items={photoSnap.confirmOpen ? photoSnap.confirmItems : voice.voiceConfirmItems}
         catalogue={catalogue}
-        isVoiceSupported={voice.isVoiceSupported}
-        voiceError={voice.voiceError}
+        isVoiceSupported={photoSnap.confirmOpen ? false : voice.isVoiceSupported}
+        voiceError={photoSnap.confirmOpen ? null : voice.voiceError}
         isListeningMore={voice.isVoiceListening && voice.voiceConfirmOpen}
         liveTranscript={voice.voiceLiveTranscript}
-        onUpdateItems={voice.setVoiceConfirmItems}
+        onUpdateItems={
+          photoSnap.confirmOpen ? photoSnap.setConfirmItems : voice.setVoiceConfirmItems
+        }
         onConfirmAdd={handleConfirmVoiceItems}
         onTryAgain={voice.handleVoiceTryAgain}
         onSpeakMore={voice.handleVoiceSpeakMore}
         onStopSpeakMore={voice.handleStopVoice}
-        onClose={voice.closeVoiceDialog}
+        onClose={photoSnap.confirmOpen ? photoSnap.closeConfirm : voice.closeVoiceDialog}
+        title={photoSnap.confirmOpen ? 'Check your snapped list' : undefined}
+        skippedNote={
+          photoSnap.confirmOpen && photoSnap.skippedLines.length > 0
+            ? `Skipped non-grocery: ${photoSnap.skippedLines.join(', ')}`
+            : undefined
+        }
       />
     </div>
   );

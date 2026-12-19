@@ -1,8 +1,10 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Camera,
   Check,
   ListChecks,
+  Loader2,
   Mic,
   Minus,
   Pencil,
@@ -13,7 +15,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import {useState, type RefObject} from 'react';
+import {type ChangeEvent, useState, type RefObject} from 'react';
 import type {QUICK_PRESETS} from '../../data/categories';
 import {
   type DraftItem,
@@ -80,6 +82,15 @@ interface BuddyBuildStepProps {
   onFindBestPrices: () => void;
   onOpenBudgetSetup?: () => void;
   budgetModeEnabled?: boolean;
+  photoFileInputRef?: RefObject<HTMLInputElement | null>;
+  isPhotoParsing?: boolean;
+  photoError?: string | null;
+  photoConsentPromptOpen?: boolean;
+  onSnapListClick?: () => void;
+  onConfirmPhotoConsent?: () => void;
+  onDismissPhotoConsent?: () => void;
+  onDismissPhotoError?: () => void;
+  onPhotoFileChange?: (e: ChangeEvent<HTMLInputElement>) => void;
 }
 
 export function BuddyBuildStep({
@@ -122,6 +133,15 @@ export function BuddyBuildStep({
   onFindBestPrices,
   onOpenBudgetSetup,
   budgetModeEnabled = false,
+  photoFileInputRef,
+  isPhotoParsing = false,
+  photoError = null,
+  photoConsentPromptOpen = false,
+  onSnapListClick,
+  onConfirmPhotoConsent,
+  onDismissPhotoConsent,
+  onDismissPhotoError,
+  onPhotoFileChange,
 }: BuddyBuildStepProps) {
   const [showSavedLists, setShowSavedLists] = useState(false);
   const [showNewListForm, setShowNewListForm] = useState(false);
@@ -436,7 +456,87 @@ export function BuddyBuildStep({
                 )}
               </button>
             )}
+
+            {onSnapListClick && (
+              <>
+                <input
+                  ref={photoFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={onPhotoFileChange}
+                  className="hidden"
+                  aria-label="Choose a photo or screenshot of your shopping list"
+                />
+                <button
+                  type="button"
+                  onClick={onSnapListClick}
+                  disabled={isPhotoParsing}
+                  aria-label="Snap your list"
+                  data-testid="snap-list-btn"
+                  className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--gb-surface-alt)] px-3 text-xs font-semibold text-[var(--gb-text)] hover:bg-[var(--gb-brand-soft)] hover:text-[var(--gb-brand-on-soft)] transition-all whitespace-nowrap disabled:opacity-60"
+                >
+                  {isPhotoParsing ? (
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span className="hidden sm:inline">
+                    {isPhotoParsing ? 'Reading…' : 'Snap your list'}
+                  </span>
+                </button>
+              </>
+            )}
           </form>
+
+          {photoConsentPromptOpen && (
+            <div
+              role="region"
+              aria-label="List photo privacy notice"
+              data-testid="snap-list-consent"
+              className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-brand-soft)] px-3.5 py-3 flex flex-wrap items-center justify-between gap-2.5"
+            >
+              <p className="text-xs font-medium text-[var(--gb-brand-on-soft)] leading-relaxed">
+                Your list photo is sent securely to extract items, never saved or logged.
+              </p>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={onDismissPhotoConsent}
+                  className="min-h-[44px] rounded-xl bg-[var(--gb-surface)] px-3 text-xs font-semibold text-[var(--gb-text)] hover:opacity-90"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={onConfirmPhotoConsent}
+                  data-testid="snap-list-consent-continue"
+                  className="min-h-[44px] rounded-xl bg-[var(--gb-brand)] px-3.5 text-xs font-semibold text-[var(--gb-on-brand)] hover:bg-[var(--gb-brand-hover)]"
+                >
+                  Continue
+                </button>
+              </div>
+            </div>
+          )}
+
+          {photoError && (
+            <div
+              role="alert"
+              data-testid="snap-list-error"
+              className="rounded-2xl bg-[var(--gb-warning-bg)] border border-[var(--gb-border)] px-3.5 py-2.5 flex items-start justify-between gap-3"
+            >
+              <p className="text-xs font-medium text-[var(--gb-warning)] leading-relaxed">
+                {photoError}
+              </p>
+              <button
+                type="button"
+                onClick={onDismissPhotoError}
+                aria-label="Dismiss photo message"
+                className="flex h-11 w-11 -mr-2 -mt-2 shrink-0 items-center justify-center rounded-xl text-[var(--gb-warning)]"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
 
           {isVoiceListening && !voiceConfirmOpen && (
             <div
