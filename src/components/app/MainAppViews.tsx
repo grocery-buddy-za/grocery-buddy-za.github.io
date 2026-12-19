@@ -1,4 +1,5 @@
-import {lazy, type ReactNode, type RefObject, Suspense} from 'react';
+import {lazy, type ReactNode, type RefObject, Suspense, useEffect, useState} from 'react';
+import {trackEvent} from '../../lib/analytics';
 import {formatZar} from '../../lib/format';
 import type {GoogleUser} from '../../lib/google';
 import {
@@ -7,6 +8,7 @@ import {
   smartFillUnderBudget,
 } from '../../lib/matcher';
 import {type PersistedAppState, STARTER_PANTRY_ITEMS} from '../../lib/offlineDb';
+import {decodeSharedListLink, type SharedSimpleListItem} from '../../lib/sharedListLink';
 import type {
   AppView,
   BudgetItemTier,
@@ -23,6 +25,7 @@ import type {
   SpendLogEntry,
   Stokvel,
 } from '../../types/grocery';
+import {SharedListBanner} from '../buddy/SharedListBanner';
 import type {BuddyStep} from '../BuddyView';
 import {ErrorBoundary} from '../ErrorBoundary';
 import type {FeedbackPrefill} from '../FeedbackSection';
@@ -169,6 +172,41 @@ export function MainAppViews({
   scrollAreaRef,
   footer,
 }: MainAppViewsProps) {
+  const [sharedListItems, setSharedListItems] = useState<SharedSimpleListItem[]>([]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const search = window.location.search || '';
+    if (!search.includes('list=')) return;
+    let active = true;
+    void decodeSharedListLink(search).then((items) => {
+      if (active && items && items.length > 0) {
+        setSharedListItems(items);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (view === 'specials') trackEvent('specials_viewed');
+  }, [view]);
+
+  const clearSharedListParam = () => {
+    setSharedListItems([]);
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('list')) return;
+    params.delete('list');
+    const qs = params.toString();
+    window.history.replaceState(
+      {view},
+      '',
+      `${window.location.pathname}${qs ? `?${qs}` : ''}`
+    );
+  };
+
   return (
     <main
       id="scroll-area"
@@ -183,6 +221,27 @@ export function MainAppViews({
         >
           Waking up server&hellip; this can take a few seconds on free hosting. Your lists &amp; specials continue working offline.
         </div>
+      )}
+
+      {sharedListItems.length > 0 && (
+        <SharedListBanner
+          items={sharedListItems}
+          catalogue={catalogue}
+          ownedCards={ownedCards}
+          catalogueStatus={catalogueStatus}
+          onAddToMyList={(rawText) => {
+            const res = actions.handleSearchList(rawText, true);
+            trackEvent('list_created');
+            clearSharedListParam();
+            onNavigate('buddy');
+            onNotify(
+              res.matched > 0
+                ? `Added ${res.matched} shared item${res.matched === 1 ? '' : 's'} to your list!`
+                : 'Shared items added to your list!'
+            );
+          }}
+          onDismiss={clearSharedListParam}
+        />
       )}
 
       <ErrorBoundary resetKey={notFoundRoute ? '404' : view} compact>
@@ -249,7 +308,10 @@ export function MainAppViews({
                   savedLists={appState.savedLists}
                   activeListId={appState.activeListId}
                   onSelectSavedList={actions.handleSelectSavedList}
-                  onCreateSavedList={actions.handleCreateSavedList}
+                  onCreateSavedList={(name) => {
+                    trackEvent('list_created');
+                    actions.handleCreateSavedList(name);
+                  }}
                   onRenameSavedList={actions.handleRenameSavedList}
                   onDeleteSavedList={actions.handleDeleteSavedList}
                   onApplySubstitute={actions.handleApplySubstitute}
@@ -300,7 +362,10 @@ export function MainAppViews({
                     }))
                   }
                   onOpenFamilySync={onOpenFamilySync}
-                  onSearchList={actions.handleSearchList}
+                  onSearchList={(rawText, append) => {
+                    trackEvent('compare_run');
+                    return actions.handleSearchList(rawText, append);
+                  }}
                   onQuickAddProduct={actions.handleQuickAddProduct}
                   onSyncOrderFromNeeds={actions.handleSyncOrderFromNeeds}
                   onSmartFill={() => {
@@ -566,7 +631,11 @@ export function MainAppViews({
                   stokvels={appState.stokvels ?? []}
                   catalogue={catalogue}
                   ownedCards={ownedCards}
-                  onSaveStokvel={actions.handleSaveStokvel}
+                  onSaveStokvel={(stokvel) => {
+                    const isNew = !(appState.stokvels ?? []).some((s) => s.id === stokvel.id);
+                    if (isNew) trackEvent('stokvel_created');
+                    actions.handleSaveStokvel(stokvel);
+                  }}
                   onDeleteStokvel={actions.handleDeleteStokvel}
                   onOpenBarcodeScanner={onOpenBarcodeScanner}
                   onNotify={onNotify}

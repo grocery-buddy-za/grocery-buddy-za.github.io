@@ -3,7 +3,6 @@ import {
   buildDraftPriceMapFromLabels,
   computeDraftBasketEstimate,
   type DraftItem,
-  draftToSearchString,
 } from '../lib/basketEstimate';
 import {formatZar} from '../lib/format';
 import {computeBasketSplit, findWatchlistMatches} from '../lib/insights';
@@ -12,7 +11,8 @@ import {
   type SingleItemSortMode,
   sortSingleItemOffersByMode,
 } from '../lib/matcher';
-import {buildCompressedListShareUrl} from '../lib/offlineDb';
+import {trackEvent} from '../lib/analytics';
+import {encodeSharedListLink} from '../lib/sharedListLink';
 import type {
   CatalogueMeta,
   CustomListItem,
@@ -69,28 +69,29 @@ export function useBuddyComparison({
   const hasShareableItems =
     needs.length > 0 || customItems.length > 0 || draftItems.length > 0;
 
+  const simpleShareItems = useMemo(() => {
+    if (needs.length > 0 || customItems.length > 0) {
+      return [
+        ...needs.map((n) => ({name: n.raw || n.need, qty: n.qty || 1})),
+        ...customItems.map((c) => ({name: c.name, qty: c.qty || 1})),
+      ];
+    }
+    return draftItems.map((d) => ({name: d.label, qty: d.qty || 1}));
+  }, [customItems, draftItems, needs]);
+
   useEffect(() => {
     let cancelled = false;
     if (!hasShareableItems) {
       setShareUrl('');
       return;
     }
-    const rawDraft = needs.length === 0 ? draftToSearchString(draftItems) : undefined;
-    void buildCompressedListShareUrl({
-      listName: activeListName,
-      budget,
-      mode,
-      needs,
-      order,
-      customItems,
-      rawText: rawDraft,
-    }).then((url) => {
-      if (!cancelled) setShareUrl(url);
+    void encodeSharedListLink(simpleShareItems).then((encoded) => {
+      if (!cancelled) setShareUrl(encoded.url);
     });
     return () => {
       cancelled = true;
     };
-  }, [activeListName, budget, customItems, draftItems, hasShareableItems, mode, needs, order]);
+  }, [hasShareableItems, simpleShareItems]);
 
   const handleCopyShareableLink = useCallback(async () => {
     if (!hasShareableItems) {
@@ -98,27 +99,26 @@ export function useBuddyComparison({
       return;
     }
     try {
-      const rawDraft = needs.length === 0 ? draftToSearchString(draftItems) : undefined;
-      const url =
-        shareUrl ||
-        (await buildCompressedListShareUrl({
-          listName: activeListName,
-          budget,
-          mode,
-          needs,
-          order,
-          customItems,
-          rawText: rawDraft,
-        }));
+      const encoded = await encodeSharedListLink(simpleShareItems);
+      const url = encoded.url;
+      if (!url) {
+        onNotify('List is too large for a share link. Try sharing fewer items.');
+        return;
+      }
       if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
       setShareUrl(url);
       setCopiedShareLink(true);
-      onNotify('Shareable link copied — paste it into WhatsApp!');
+      trackEvent('list_shared');
+      onNotify(
+        encoded.oversized
+          ? `Share link copied (first ${encoded.includedCount} items fit in link limit).`
+          : 'Share list link copied — paste it into WhatsApp!'
+      );
       window.setTimeout(() => setCopiedShareLink(false), 2400);
     } catch {
       onNotify('Could not copy link automatically. Please try again.');
     }
-  }, [activeListName, budget, customItems, draftItems, hasShareableItems, mode, needs, onNotify, order, shareUrl]);
+  }, [hasShareableItems, onNotify, simpleShareItems]);
 
   const whatsappShareHref = useMemo(() => {
     if (!shareUrl) return '#';

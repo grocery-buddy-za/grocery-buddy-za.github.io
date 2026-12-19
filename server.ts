@@ -52,6 +52,8 @@ import {
   type LiveFlyerEntry,
 } from './src/lib/flyerRefresh';
 import {createImageFinderRouter} from './server/imageFinderRoutes';
+import {createAnalyticsRouter} from './server/analyticsRoutes';
+import {createAskBuddyRouter} from './server/askBuddy';
 import {
   buildCspHeader,
   isFirebaseAuthProxyPath,
@@ -2689,6 +2691,42 @@ async function startServer() {
       }
       return next(err);
     }
+  );
+
+  const analyticsRouter = createAnalyticsRouter({
+    rootDir: __dirname,
+    verifyAdminBearerToken: imageFinderRouter.verifyAdminBearerToken,
+    rateLimit,
+  });
+  app.use('/api', analyticsRouter);
+
+  const askBuddyRouter = createAskBuddyRouter({
+    rootDir: __dirname,
+    createGeminiClient,
+    modelNames: MODEL_NAMES,
+    getClientKey: getAiClientKey,
+  });
+  app.use(
+    '/api/ask-buddy',
+    requireMealPlanOrigin,
+    rateLimit(15, 60_000, {
+      bucket: 'ask-buddy-min',
+      message: 'Please wait a moment before asking another question.',
+    }),
+    express.json({limit: '24kb'}),
+    (
+      err: {status?: number; type?: string},
+      _req: express.Request,
+      res: express.Response,
+      next: express.NextFunction
+    ) => {
+      if (err?.type === 'entity.too.large' || err?.status === 413) {
+        return res.status(413).json({error: 'Question payload too large.'});
+      }
+      return next(err);
+    },
+    requireAiSessionToken,
+    askBuddyRouter
   );
 
   app.use(express.json({limit: '100kb'}));

@@ -26,6 +26,8 @@ import {
 import {parseValidAppView, resolveInitialAppView} from './lib/authHelpers';
 import {isContentAdminPath} from './lib/contentPost';
 import {isImageFinderAdminPath} from './lib/imageFinder';
+import {isAnalyticsAdminPath, trackEvent} from './lib/analytics';
+import {AskBuddyLauncher} from './components/ask/AskBuddyLauncher';
 import type {PersistedAppState} from './lib/offlineDb';
 import {setDataSaverImages, useDataSaverImages} from './lib/productImages';
 import {isKnownAppPath} from './lib/security';
@@ -39,12 +41,17 @@ const ContentStudioPage = lazy(() =>
 const ImageFinderPage = lazy(() =>
   import('./components/ImageFinderPage').then((m) => ({default: m.ImageFinderPage}))
 );
+const MetricsPage = lazy(() =>
+  import('./components/MetricsPage').then((m) => ({default: m.MetricsPage}))
+);
 
 export default function App() {
   const isContentRoute =
     typeof window !== 'undefined' && isContentAdminPath(window.location.pathname);
   const isImageFinderRoute =
     typeof window !== 'undefined' && isImageFinderAdminPath(window.location.pathname);
+  const isMetricsRoute =
+    typeof window !== 'undefined' && isAnalyticsAdminPath(window.location.pathname);
   const [notFoundRoute, setNotFoundRoute] = useState(
     () => typeof window !== 'undefined' && !isKnownAppPath(window.location.pathname)
   );
@@ -161,6 +168,10 @@ export default function App() {
     if (user && view === 'signin' && params.get('view') !== 'signin') {
       setView('buddy');
     }
+    trackEvent('app_open');
+    const onInstalled = () => trackEvent('pwa_installed');
+    window.addEventListener('appinstalled', onInstalled);
+    return () => window.removeEventListener('appinstalled', onInstalled);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -282,6 +293,13 @@ export default function App() {
     return (
       <Suspense fallback={<ViewSkeleton />}>
         <ImageFinderPage />
+      </Suspense>
+    );
+  }
+  if (isMetricsRoute) {
+    return (
+      <Suspense fallback={<ViewSkeleton />}>
+        <MetricsPage />
       </Suspense>
     );
   }
@@ -511,6 +529,31 @@ export default function App() {
         onSetReceiptScannerOpen={setReceiptScannerOpen}
         onSaveReceiptConsent={actions.handleUpdateReceiptConsent}
         onSaveReceiptSlip={actions.handleSaveReceiptSlip}
+      />
+
+      <AskBuddyLauncher
+        visible={view === 'buddy' && !anyModalOpen}
+        language={language}
+        budget={appState.budget}
+        catalogueDate={
+          catalogueMeta?.shops
+            ? Object.values(catalogueMeta.shops)
+                .map((s) => s?.validFrom || s?.validUntil || '')
+                .filter(Boolean)
+                .sort()
+                .pop()
+            : undefined
+        }
+        onAddToList={(query) => {
+          actions.handleSearchList(query, true);
+          chrome.notify(`Added "${query.slice(0, 32)}" to your list`);
+        }}
+        onOpenProduct={nav.handleOpenProduct}
+        onOpenSpecials={(q) => {
+          if (q) chrome.setQuickItemQuery(q);
+          handleNavigate('specials');
+        }}
+        onNotify={chrome.notify}
       />
 
       <OfflineBanner />

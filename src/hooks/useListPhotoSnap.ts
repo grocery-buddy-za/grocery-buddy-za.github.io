@@ -1,5 +1,6 @@
 import {type ChangeEvent, useCallback, useRef, useState} from 'react';
 import {postAiJson} from '../lib/api';
+import {trackEvent} from '../lib/analytics';
 import {downscaleImageToJpegDataUrl} from '../lib/imageDownscale';
 import {
   buildListPhotoItems,
@@ -95,6 +96,7 @@ export function useListPhotoSnap(catalogue: IndexedProduct[]) {
       setSkippedLines(built.skipped);
       setConfirmItems(built.listItems);
       setConfirmOpen(true);
+      trackEvent('photo_list_used');
     } catch (err) {
       imageDataUrl = null;
       const rawMessage = err instanceof Error ? err.message : '';

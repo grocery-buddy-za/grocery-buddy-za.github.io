@@ -682,5 +682,93 @@ service cloud.firestore {
         && isValidItemViewUpdate(incoming(), existing(), productId);
       allow delete: if false;
     }
+
+    // 7. Cookieless Daily Aggregate Analytics Counters (no PII, no IP, no account/install ID)
+    function isValidDayKey(day) {
+      return day is string && day.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidAnalyticsCounts(data, day) {
+      return data.keys().hasAll([
+          'day',
+          'totalEvents',
+          'uniqueUsers',
+          'returningUsers',
+          'd1Eligible',
+          'd1Returned',
+          'd7Eligible',
+          'd7Returned',
+          'events',
+          'refs',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'day',
+          'totalEvents',
+          'uniqueUsers',
+          'returningUsers',
+          'd1Eligible',
+          'd1Returned',
+          'd7Eligible',
+          'd7Returned',
+          'events',
+          'refs',
+          'updatedAt'
+        ])
+        && data.day == day
+        && isValidDayKey(data.day)
+        && data.totalEvents is int && data.totalEvents >= 1
+        && data.uniqueUsers is int && data.uniqueUsers >= 0
+        && data.returningUsers is int && data.returningUsers >= 0
+        && data.d1Eligible is int && data.d1Eligible >= 0
+        && data.d1Returned is int && data.d1Returned >= 0
+        && data.d7Eligible is int && data.d7Eligible >= 0
+        && data.d7Returned is int && data.d7Returned >= 0
+        && data.events is map
+        && data.events.keys().hasOnly([
+          'app_open',
+          'list_created',
+          'compare_run',
+          'list_shared',
+          'pwa_installed',
+          'specials_viewed',
+          'budget_set',
+          'stokvel_created',
+          'receipt_scanned',
+          'photo_list_used'
+        ])
+        && data.refs is map
+        && data.refs.keys().hasOnly(['whatsapp', 'tiktok', 'play', 'direct', 'other'])
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAnalyticsDelta(next, prev) {
+      return next.totalEvents == prev.totalEvents + 1
+        && (next.uniqueUsers == prev.uniqueUsers || next.uniqueUsers == prev.uniqueUsers + 1)
+        && (next.returningUsers == prev.returningUsers || next.returningUsers == prev.returningUsers + 1)
+        && (next.d1Eligible == prev.d1Eligible || next.d1Eligible == prev.d1Eligible + 1)
+        && (next.d1Returned == prev.d1Returned || next.d1Returned == prev.d1Returned + 1)
+        && (next.d7Eligible == prev.d7Eligible || next.d7Eligible == prev.d7Eligible + 1)
+        && (next.d7Returned == prev.d7Returned || next.d7Returned == prev.d7Returned + 1);
+    }
+
+    match /analyticsDaily/{dayKey} {
+      allow get: if isValidDayKey(dayKey) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidDayKey(dayKey)
+        && isValidAnalyticsCounts(incoming(), dayKey)
+        && incoming().totalEvents == 1
+        && incoming().uniqueUsers <= 1
+        && incoming().returningUsers <= 1
+        && incoming().d1Eligible <= 1
+        && incoming().d1Returned <= 1
+        && incoming().d7Eligible <= 1
+        && incoming().d7Returned <= 1;
+      allow update: if isValidDayKey(dayKey)
+        && isValidAnalyticsCounts(incoming(), dayKey)
+        && incoming().day == existing().day
+        && isValidAnalyticsDelta(incoming(), existing());
+      allow delete: if false;
+    }
   }
 }

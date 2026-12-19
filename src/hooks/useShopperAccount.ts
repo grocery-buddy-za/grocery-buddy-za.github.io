@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {trackEvent} from '../lib/analytics';
 import {shouldBootstrapFirebaseOnBoot} from '../lib/authHelpers';
 import {formatZar} from '../lib/format';
 import {type GoogleUser, readStoredUser, storeUser} from '../lib/google';
@@ -917,6 +918,9 @@ export function useShopperActions({
         budget: nextConfig.enabled && nextConfig.amount > 0 ? nextConfig.amount : prev.budget,
         acceptedBudgetSwapSavings: nextConfig.enabled ? prev.acceptedBudgetSwapSavings : 0,
       }));
+      if (nextConfig.enabled && nextConfig.amount > 0) {
+        trackEvent('budget_set');
+      }
       notify(nextConfig.enabled ? 'Budget Mode active' : 'Budget Mode turned off');
     },
     [notify, updateState]
@@ -996,6 +1000,7 @@ export function useShopperActions({
           })
           .catch(() => {});
       }
+      trackEvent('receipt_scanned');
       notify(`Saved ${slip.store} till slip (${formatZar(slip.total)})`);
     },
     [fbAuthUid, notify, updateState, user]

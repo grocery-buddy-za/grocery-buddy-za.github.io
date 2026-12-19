@@ -1,0 +1,219 @@
+import {ArrowLeft, BarChart3, RefreshCw} from 'lucide-react';
+import {useCallback, useEffect, useState} from 'react';
+import {getApiJson} from '../lib/api';
+import {
+  ANALYTICS_EVENTS,
+  ANALYTICS_REFS,
+  type AnalyticsMetricsSummary,
+} from '../lib/analyticsCore';
+
+const EVENT_LABELS: Record<string, string> = {
+  app_open: 'App opens',
+  list_created: 'Lists created',
+  compare_run: 'Comparisons run',
+  list_shared: 'Lists shared',
+  pwa_installed: 'PWA installs',
+  specials_viewed: 'Specials views',
+  budget_set: 'Budgets set',
+  stokvel_created: 'Stokvels created',
+  receipt_scanned: 'Receipts scanned',
+  photo_list_used: 'List photos snapped',
+};
+
+const REF_LABELS: Record<string, string> = {
+  direct: 'Direct',
+  whatsapp: 'WhatsApp',
+  tiktok: 'TikTok',
+  play: 'Google Play',
+  other: 'Other',
+};
+
+async function getFirebaseIdToken(): Promise<string | null> {
+  try {
+    const fb = await import('../lib/firebase');
+    const current = fb.auth.currentUser;
+    if (!current) return null;
+    return await current.getIdToken();
+  } catch {
+    return null;
+  }
+}
+
+export function MetricsPage() {
+  const [metrics, setMetrics] = useState<AnalyticsMetricsSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadMetrics = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const token = await getFirebaseIdToken();
+      if (!token) {
+        setError('Sign in with the admin Google account to view aggregate metrics.');
+        setMetrics(null);
+        return;
+      }
+      const data = await getApiJson<AnalyticsMetricsSummary>('/api/admin/metrics?days=30', {
+        Authorization: `Bearer ${token}`,
+      });
+      setMetrics(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load metrics.');
+      setMetrics(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadMetrics();
+  }, [loadMetrics]);
+
+  const maxDayEvents = metrics
+    ? Math.max(1, ...metrics.days.map((d) => d.totalEvents))
+    : 1;
+
+  return (
+    <div className="min-h-screen bg-[var(--gb-canvas)] text-[var(--gb-text)] px-4 py-6 sm:px-8">
+      <div className="mx-auto max-w-4xl space-y-6">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <a
+              href="/"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface)] text-[var(--gb-text)] hover:bg-[var(--gb-surface-alt)]"
+              aria-label="Back to Grocery Buddy ZA"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            </a>
+            <div>
+              <h1 className="font-display text-xl font-bold flex items-center gap-2">
+                <BarChart3 className="h-5 w-5 text-[var(--gb-brand)]" aria-hidden="true" />
+                <span>Aggregate Usage Metrics</span>
+              </h1>
+              <p className="text-xs text-[var(--gb-text-muted)]">
+                Cookieless daily counters only · no IPs, no cookies, no account IDs
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadMetrics()}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface)] px-4 text-xs font-semibold text-[var(--gb-text)] hover:bg-[var(--gb-surface-alt)]"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            <span>Refresh</span>
+          </button>
+        </header>
+
+        {loading && (
+          <div className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-8 text-center text-sm text-[var(--gb-text-muted)]">
+            Loading last 30 days…
+          </div>
+        )}
+
+        {!loading && error && (
+          <div className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-6 space-y-3">
+            <p className="text-sm font-medium text-[var(--gb-text)]">{error}</p>
+            <a
+              href="/?view=signin"
+              className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--gb-brand)] px-4 text-xs font-semibold text-[var(--gb-surface)]"
+            >
+              Go to Sign in
+            </a>
+          </div>
+        )}
+
+        {!loading && metrics && (
+          <>
+            <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-4">
+                <p className="text-xs text-[var(--gb-text-muted)]">Events (30d)</p>
+                <p className="mt-1 text-2xl font-extrabold tabular-nums">
+                  {metrics.totalEvents}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-4">
+                <p className="text-xs text-[var(--gb-text-muted)]">Unique user-days</p>
+                <p className="mt-1 text-2xl font-extrabold tabular-nums">
+                  {metrics.totalUniqueUserDays}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-4">
+                <p className="text-xs text-[var(--gb-text-muted)]">D1 return rate</p>
+                <p className="mt-1 text-2xl font-extrabold tabular-nums">
+                  {metrics.d1ReturnRatePct !== null ? `${metrics.d1ReturnRatePct}%` : '—'}
+                </p>
+                <p className="text-xs text-[var(--gb-text-muted)]">
+                  {metrics.d1Returned}/{metrics.d1Eligible} eligible
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-4">
+                <p className="text-xs text-[var(--gb-text-muted)]">D7 return rate</p>
+                <p className="mt-1 text-2xl font-extrabold tabular-nums">
+                  {metrics.d7ReturnRatePct !== null ? `${metrics.d7ReturnRatePct}%` : '—'}
+                </p>
+                <p className="text-xs text-[var(--gb-text-muted)]">
+                  {metrics.d7Returned}/{metrics.d7Eligible} eligible
+                </p>
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-4 space-y-3">
+              <h2 className="text-sm font-bold">
+                Daily events ({metrics.startDay} to {metrics.endDay})
+              </h2>
+              <div className="flex items-end gap-1 h-28 overflow-x-auto pb-1">
+                {metrics.days.map((d) => {
+                  const pct = Math.max(2, Math.round((d.totalEvents / maxDayEvents) * 100));
+                  return (
+                    <div
+                      key={d.day}
+                      className="flex-1 min-w-[8px] flex flex-col items-center justify-end h-full"
+                      title={`${d.day}: ${d.totalEvents} events, ${d.uniqueUsers} unique`}
+                    >
+                      <div
+                        className="w-full rounded-t bg-[var(--gb-brand)] opacity-85"
+                        style={{height: d.totalEvents > 0 ? `${pct}%` : '2px'}}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <section className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-4 space-y-2">
+                <h2 className="text-sm font-bold">By event</h2>
+                <ul className="divide-y divide-[var(--gb-border)] text-sm">
+                  {ANALYTICS_EVENTS.map((ev) => (
+                    <li key={ev} className="flex items-center justify-between py-2">
+                      <span>{EVENT_LABELS[ev] || ev}</span>
+                      <span className="font-bold tabular-nums">
+                        {metrics.eventTotals[ev] || 0}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              <section className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-4 space-y-2">
+                <h2 className="text-sm font-bold">By source (?ref=)</h2>
+                <ul className="divide-y divide-[var(--gb-border)] text-sm">
+                  {ANALYTICS_REFS.map((rf) => (
+                    <li key={rf} className="flex items-center justify-between py-2">
+                      <span>{REF_LABELS[rf] || rf}</span>
+                      <span className="font-bold tabular-nums">
+                        {metrics.refTotals[rf] || 0}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

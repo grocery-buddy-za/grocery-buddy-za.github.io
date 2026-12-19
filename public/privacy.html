@@ -146,6 +146,22 @@
           data&rdquo;.
         </li>
         <li>
+          <strong>Cookieless Aggregate-Only Analytics:</strong> To understand which features are
+          useful (such as app opens, list compares, or shared links), we send anonymous daily
+          counter events (plus an optional referral source tag such as <code>whatsapp</code>,
+          <code>tiktok</code>, or <code>play</code>). We do <strong>not</strong> use cookies, do
+          <strong>not</strong> store IP addresses, and never link usage events to your Google
+          account. A random per-install ID stays strictly inside your device&rsquo;s
+          <code>localStorage</code> solely to detect returning visits and is never sent to our
+          server.
+        </li>
+        <li>
+          <strong>Ask Buddy AI Assistant (Optional &amp; Consent-Gated):</strong> When you ask a
+          grocery question in Ask Buddy, your question is sent securely through our server to Google
+          Gemini AI to look up prices and deals in our own catalogue. Questions are not stored and
+          never include your email address, account credentials, or profile details.
+        </li>
+        <li>
           <strong>Feedback &amp; Price Reports (Optional):</strong> When you submit a bug, feedback,
           or wrong-price/photo correction report, your report details and optional contact info are
           stored so we can fix catalogue inaccuracies.

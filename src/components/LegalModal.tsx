@@ -396,8 +396,12 @@ export function LegalModal({
                 <p>
                   Grocery Buddy ZA does not run third-party advertising
                   trackers, cross-site behavioral analytics, or profiling
-                  cookies. Standard server health checks do not sell or share
-                  your browsing activity. When you tap &ldquo;Use my
+                  cookies. We use cookieless, aggregate-only daily event
+                  counters (plus an optional referral tag such as whatsapp,
+                  tiktok, or play) with no IP addresses stored and no link to
+                  your Google account. A random per-install ID stays strictly in
+                  your device&rsquo;s localStorage to measure returning visits
+                  and is never sent to our server. When you tap &ldquo;Use my
                   location&rdquo; or enter a suburb, coordinates or the suburb
                   name are sent to Google Maps / OpenStreetMap Nominatim to find
                   nearby store branches and opening hours. Camera access for
@@ -406,22 +410,25 @@ export function LegalModal({
                   Pantry Meal Planner, only your pantry ingredients, servings,
                   and dietary preferences are sent via our server to Google
                   Gemini AI (never your account email or credentials). When
-                  using the Till Slip Scanner, you must explicitly consent first:
-                  your slip photo is resized locally, sent over HTTPS strictly in
-                  server memory to extract store name, date, line items, and
-                  totals, and immediately discarded (never saved, cached, or
-                  logged). Store branch locations are never stored; only
-                  structured item text and prices stay on-device or optionally
-                  sync to your Cloud Firestore account if you opt in. You can
-                  erase all saved slips and revoke consent at any time via
-                  &ldquo;Delete all my slip data&rdquo;. Any feedback or
-                  price/photo correction reports you submit are stored solely to
-                  fix catalogue inaccuracies. In Stokvel Mode (planning and
-                  record-keeping only, no money or payments handled), store only
-                  first names and amounts you are comfortable saving — never
-                  phone numbers or ID numbers. Stokvel data stays local on your
-                  device and, when signed in, in your owner-only cloud storage,
-                  and can be deleted permanently inside the app at any time.
+                  using Ask Buddy (after one-time consent), your grocery
+                  question is processed via our server by Google Gemini AI
+                  against our own catalogue and is not stored. When using the
+                  Till Slip Scanner or Snap Your List, you must explicitly
+                  consent first: your photo is resized locally, sent over HTTPS
+                  strictly in server memory to extract text, and immediately
+                  discarded (never saved, cached, or logged). Store branch
+                  locations are never stored; only structured item text and
+                  prices stay on-device or optionally sync to your Cloud
+                  Firestore account if you opt in. You can erase all saved slips
+                  and revoke consent at any time via &ldquo;Delete all my slip
+                  data&rdquo;. Any feedback or price/photo correction reports
+                  you submit are stored solely to fix catalogue inaccuracies. In
+                  Stokvel Mode (planning and record-keeping only, no money or
+                  payments handled), store only first names and amounts you are
+                  comfortable saving — never phone numbers or ID numbers.
+                  Stokvel data stays local on your device and, when signed in,
+                  in your owner-only cloud storage, and can be deleted
+                  permanently inside the app at any time.
                 </p>
               </section>
 

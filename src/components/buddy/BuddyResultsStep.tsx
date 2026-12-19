@@ -557,6 +557,7 @@ export function BuddyResultsStep({
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
+                  data-testid="share-list-link-btn"
                   onClick={onCopyShareableLink}
                   className="inline-flex min-h-[44px] items-center gap-1 font-medium text-[var(--gb-text-secondary)] hover:text-[var(--gb-brand-on-soft)]"
                 >
@@ -568,7 +569,7 @@ export function BuddyResultsStep({
                   ) : (
                     <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  <span>{copiedShareLink ? 'Copied!' : 'Copy link'}</span>
+                  <span>{copiedShareLink ? 'Copied!' : 'Share list link'}</span>
                 </button>
 
                 <a
