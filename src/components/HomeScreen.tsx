@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  BarChart3,
   CircleUserRound,
   HelpCircle,
   Mic,
@@ -403,6 +404,27 @@ export function HomeScreen({
               {t(language, 'stokvel_mode_open')}
             </span>
           </button>
+
+          <a
+            href="/index/"
+            data-testid="home-basket-index-link"
+            className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)]/70 px-4 py-2.5 text-left text-[var(--gb-text)] hover:bg-[var(--gb-surface-alt)] transition-colors"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <BarChart3 className="h-4 w-4 shrink-0 text-[var(--gb-brand)]" aria-hidden="true" />
+              <div className="min-w-0">
+                <span className="block text-xs sm:text-sm font-bold truncate">
+                  {t(language, 'bi_home_title')}
+                </span>
+                <span className="block text-xs text-[var(--gb-text-muted)] truncate">
+                  {t(language, 'bi_home_subtitle')}
+                </span>
+              </div>
+            </div>
+            <span className="shrink-0 rounded-lg bg-[var(--gb-surface)] border border-[var(--gb-border)] px-2.5 py-1 text-xs font-semibold text-[var(--gb-brand-on-soft)]">
+              {t(language, 'bi_home_open')}
+            </span>
+          </a>
         </div>
       </section>
 

@@ -3986,8 +3986,10 @@ Strict rules:
       if (path.extname(req.path)) {
         return res.status(404).send('Not found');
       }
-      // Serve pre-rendered static SEO pages (e.g. /specials/spar/, /category/dairy/, /cheapest/2l-full-cream-milk/)
+      // Serve pre-rendered static SEO pages (e.g. /specials/spar/, /category/dairy/, /cheapest/2l-full-cream-milk/, /index/)
       if (
+        req.path === '/index' ||
+        req.path === '/index/' ||
         req.path.startsWith('/specials/') ||
         req.path.startsWith('/category/') ||
         req.path.startsWith('/cheapest/')

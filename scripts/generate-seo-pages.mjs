@@ -354,6 +354,112 @@ function main() {
     }
   }
 
+  // 3b. Generate static SEO page for /index/ (Grocery Buddy Basket Index)
+  let basketIndexGenerated = false;
+  const basketIndexJsonPath = path.join(PUBLIC_DIR, 'index', 'basket-index.json');
+  if (fs.existsSync(basketIndexJsonPath)) {
+    const esc = (s) =>
+      String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    const archive = JSON.parse(fs.readFileSync(basketIndexJsonPath, 'utf8'));
+    const latest = Array.isArray(archive.snapshots)
+      ? archive.snapshots[archive.snapshots.length - 1]
+      : null;
+    const branded = latest?.tiers?.branded;
+    const shopOrder = ['checkers', 'pnp', 'shoprite', 'spar', 'woolworths', 'makro', 'dischem', 'clicks'];
+    const shopRowsHtml = shopOrder
+      .map((key) => {
+        const s = branded?.shops?.[key];
+        if (!s) return '';
+        return `<tr><td>${esc(s.label)}</td><td>${s.coveredCount} / ${s.totalItems}</td><td>${esc(s.statusText)}</td></tr>`;
+      })
+      .join('');
+    const jsonLd = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'Dataset',
+      name: 'Grocery Buddy Basket Index',
+      description: archive.disclaimer || 'Independent tracked basket of 30 fixed-size packaged staples in South Africa. Not an official inflation measure.',
+      url: `${siteUrl}/index/`,
+      dateModified: archive.lastUpdated || catalogueDate,
+      creator: {
+        '@type': 'Organization',
+        name: 'Grocery Buddy ZA',
+        url: siteUrl,
+      },
+      spatialCoverage: 'ZA',
+      isAccessibleForFree: true,
+    });
+    const biHtml = `<!doctype html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Grocery Buddy Basket Index — 30 SA Staples Compared</title>
+<meta name="description" content="Transparent weekly tracker of 30 fixed-size packaged staples across South African supermarkets. Independent price tracker, not an official inflation measure." />
+<link rel="canonical" href="${esc(siteUrl)}/index/" />
+<meta property="og:title" content="Grocery Buddy Basket Index" />
+<meta property="og:description" content="Independent tracker of 30 fixed-size packaged staples across SA shops. Not an official inflation measure." />
+<meta property="og:url" content="${esc(siteUrl)}/index/" />
+<meta property="og:type" content="website" />
+<script type="application/ld+json">${jsonLd.replace(/</g, '\\u003c')}</script>
+<style>
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a;line-height:1.55}
+.wrap{max-width:860px;margin:0 auto;padding:24px 16px 48px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;margin-top:16px}
+.badge{display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700}
+h1{margin:10px 0 8px;font-size:28px}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+th,td{padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:left}
+th{background:#f1f5f9}
+.cta{display:inline-block;margin-top:14px;background:#0f766e;color:#fff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:12px}
+a.link{color:#0f766e}
+</style>
+</head>
+<body>
+<div class="wrap">
+<a class="link" href="/">&larr; Grocery Buddy ZA</a>
+<div class="card">
+<span class="badge">Not an official inflation measure</span>
+<h1>Grocery Buddy Basket Index</h1>
+<p>${esc(archive.disclaimer || 'Independent tracker of 30 fixed-size packaged staples across South African supermarkets.')}</p>
+<p><strong>Last updated:</strong> ${esc(archive.lastUpdated || catalogueDate)}</p>
+<a class="cta" href="/">Open full Grocery Buddy app</a>
+</div>
+<div class="card">
+<h2>Branded Basket Coverage (${archive.itemCount || 30} Staples)</h2>
+<p>Totals are published only when a shop reaches 100% owner-approved coverage. Missing items are never estimated or filled in.</p>
+<table>
+<thead><tr><th>Shop</th><th>Covered</th><th>Basket Status / Total</th></tr></thead>
+<tbody>${shopRowsHtml}</tbody>
+</table>
+</div>
+<div class="card">
+<h2>Methodology &amp; Disclosures</h2>
+<ul>
+<li>30 fixed-size packaged staples only (no variable-weight meat or fresh produce).</li>
+<li>Two tiers: branded staples and store-brand equivalents.</li>
+<li>${esc(archive.sparNotice || SPAR2U_NOTICE)}</li>
+<li>Not an official statistic or CPI.</li>
+<li>Contact: <a class="link" href="mailto:${esc(archive.contactEmail || 'simphiwe@grocerybuddyza.co.za')}">${esc(archive.contactEmail || 'simphiwe@grocerybuddyza.co.za')}</a></li>
+</ul>
+</div>
+</div>
+</body>
+</html>`;
+    if (writePage('index', biHtml)) {
+      generatedUrls.push({
+        loc: `${siteUrl}/index/`,
+        lastmod: archive.lastUpdated || catalogueDate,
+        changefreq: 'weekly',
+        priority: '0.85',
+      });
+      basketIndexGenerated = true;
+    }
+  }
+
   // 4. Write sitemap.xml (core SPA views + legal pages + all generated SEO pages)
   const coreEntries = [
     { loc: `${siteUrl}/`, lastmod: catalogueDate, changefreq: 'daily', priority: '1.0' },
@@ -373,7 +479,7 @@ function main() {
   fs.writeFileSync(path.join(DIST_DIR, 'sitemap.xml'), sitemapXml, 'utf8');
 
   console.log(
-    `[seo] Generated ${generatedUrls.length} static pages (${shopPages} shops, ${categoryPages} categories, ${cheapestPages} cheapest staples) + sitemap.xml (${coreEntries.length + generatedUrls.length} URLs)`
+    `[seo] Generated ${generatedUrls.length} static pages (${shopPages} shops, ${categoryPages} categories, ${cheapestPages} cheapest staples${basketIndexGenerated ? ', 1 basket index' : ''}) + sitemap.xml (${coreEntries.length + generatedUrls.length} URLs)`
   );
 }
 

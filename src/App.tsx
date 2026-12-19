@@ -27,6 +27,7 @@ import {parseValidAppView, resolveInitialAppView} from './lib/authHelpers';
 import {isContentAdminPath} from './lib/contentPost';
 import {isImageFinderAdminPath} from './lib/imageFinder';
 import {isAnalyticsAdminPath, trackEvent} from './lib/analytics';
+import {isBasketIndexPath} from './lib/basketIndex';
 import {AskBuddyLauncher} from './components/ask/AskBuddyLauncher';
 import type {PersistedAppState} from './lib/offlineDb';
 import {setDataSaverImages, useDataSaverImages} from './lib/productImages';
@@ -44,6 +45,9 @@ const ImageFinderPage = lazy(() =>
 const MetricsPage = lazy(() =>
   import('./components/MetricsPage').then((m) => ({default: m.MetricsPage}))
 );
+const BasketIndexPage = lazy(() =>
+  import('./components/index/BasketIndexPage').then((m) => ({default: m.BasketIndexPage}))
+);
 
 export default function App() {
   const isContentRoute =
@@ -52,6 +56,8 @@ export default function App() {
     typeof window !== 'undefined' && isImageFinderAdminPath(window.location.pathname);
   const isMetricsRoute =
     typeof window !== 'undefined' && isAnalyticsAdminPath(window.location.pathname);
+  const isBasketIndexRoute =
+    typeof window !== 'undefined' && isBasketIndexPath(window.location.pathname);
   const [notFoundRoute, setNotFoundRoute] = useState(
     () => typeof window !== 'undefined' && !isKnownAppPath(window.location.pathname)
   );
@@ -300,6 +306,13 @@ export default function App() {
     return (
       <Suspense fallback={<ViewSkeleton />}>
         <MetricsPage />
+      </Suspense>
+    );
+  }
+  if (isBasketIndexRoute) {
+    return (
+      <Suspense fallback={<ViewSkeleton />}>
+        <BasketIndexPage language={language} />
       </Suspense>
     );
   }

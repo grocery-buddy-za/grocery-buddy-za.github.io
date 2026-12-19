@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.js",
-    "build": "vite build && node scripts/generate-seo-pages.mjs && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js",
+    "build": "tsx scripts/build-basket-index.mjs && vite build && node scripts/generate-seo-pages.mjs && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js",
+    "build-basket-index": "tsx scripts/build-basket-index.mjs",
     "preview": "vite preview",
     "split-catalogue": "tsx scripts/split-catalogue.mjs",
     "warm-images": "node scripts/warm-product-images.mjs",

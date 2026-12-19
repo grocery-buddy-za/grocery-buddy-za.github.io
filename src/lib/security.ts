@@ -270,6 +270,7 @@ const KNOWN_APP_PATHS = new Set([
   '/',
   '/index.html',
   '/content',
+  '/index',
   '/image-finder',
   '/metrics',
   '/price-drop-clip.html',
