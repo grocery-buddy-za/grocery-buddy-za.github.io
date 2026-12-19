@@ -10,7 +10,7 @@ export type ShopKey =
 export type ComingSoonShopKey = 'boxer';
 export type ShopMode = 'mix' | ShopKey;
 export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'stokvel' | 'tech' | 'signin';
-export type SortOption = 'p-asc' | 'p-desc' | 'u-asc' | 's-asc' | 's-desc' | 'v';
+export type SortOption = 'best' | 'p-asc' | 'p-desc' | 'u-asc' | 's-asc' | 's-desc' | 'v';
 export type LoyaltyCardKey =
   | 'xtra'
   | 'smart_shopper'

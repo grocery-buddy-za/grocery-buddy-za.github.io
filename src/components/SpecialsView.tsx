@@ -95,13 +95,15 @@ export function SpecialsView({
     onSelectCategoryChunk,
   });
 
+  const hasActiveSearch = Boolean(s.searchQuery.trim() || s.deferredSearchQuery.trim());
+
   const activeFilterCount =
-    (s.sortBy !== 'p-asc' ? 1 : 0) +
+    (s.sortBy !== 'best' ? 1 : 0) +
     (s.onSpecialOnly ? 1 : 0) +
     (s.vatZeroOnly ? 1 : 0) +
     (s.selectedBrand !== 'all' ? 1 : 0) +
     (s.combosOnly ? 1 : 0) +
-    (s.hideEnded ? 1 : 0) +
+    (!s.hideEnded ? 1 : 0) +
     (!unitPricesEnabled ? 1 : 0);
 
   return (
@@ -160,47 +162,51 @@ export function SpecialsView({
         onSelectAisle={s.setSelectedAisle}
       />
 
-      <SpecialsSeasonalCarousel
-        seasonalSlides={s.seasonalSlides}
-        seasonalSections={s.seasonalSections}
-        clampedSeasonalIdx={s.clampedSeasonalIdx}
-        activeSeasonalSlide={s.activeSeasonalSlide}
-        seasonalOffersMap={s.seasonalOffersMap}
-        seasonalCycleTick={s.seasonalCycleTick}
-        manualStoreOffsets={s.manualStoreOffsets}
-        seasonalManualPaused={s.seasonalManualPaused}
-        catalogueStatus={catalogueStatus}
-        ownedCards={ownedCards}
-        seasonalTrackRef={s.seasonalTrackRef}
-        seasonalCardRefs={s.seasonalCardRefs}
-        onSlideIndexChange={s.setSeasonalSlideIdx}
-        onSelectSlideIndex={s.setSeasonalSlideIdx}
-        onToggleManualPaused={() => s.setSeasonalManualPaused((p) => !p)}
-        onHoverPausedChange={s.setSeasonalHoverPaused}
-        onTrackScroll={s.handleSeasonalTrackScroll}
-        onConfirm18Plus={() => s.setConfirmed18Plus(true)}
-        onCycleManualStore={(slideKey, totalOffers) =>
-          s.setManualStoreOffsets((prev) => ({
-            ...prev,
-            [slideKey]: ((prev[slideKey] ?? 0) + 1) % totalOffers,
-          }))
-        }
-        onOpenProduct={onOpenProduct}
-        onQuickItemShortcut={onQuickItemShortcut}
-      />
+      {!hasActiveSearch && (
+        <>
+          <SpecialsSeasonalCarousel
+            seasonalSlides={s.seasonalSlides}
+            seasonalSections={s.seasonalSections}
+            clampedSeasonalIdx={s.clampedSeasonalIdx}
+            activeSeasonalSlide={s.activeSeasonalSlide}
+            seasonalOffersMap={s.seasonalOffersMap}
+            seasonalCycleTick={s.seasonalCycleTick}
+            manualStoreOffsets={s.manualStoreOffsets}
+            seasonalManualPaused={s.seasonalManualPaused}
+            catalogueStatus={catalogueStatus}
+            ownedCards={ownedCards}
+            seasonalTrackRef={s.seasonalTrackRef}
+            seasonalCardRefs={s.seasonalCardRefs}
+            onSlideIndexChange={s.setSeasonalSlideIdx}
+            onSelectSlideIndex={s.setSeasonalSlideIdx}
+            onToggleManualPaused={() => s.setSeasonalManualPaused((p) => !p)}
+            onHoverPausedChange={s.setSeasonalHoverPaused}
+            onTrackScroll={s.handleSeasonalTrackScroll}
+            onConfirm18Plus={() => s.setConfirmed18Plus(true)}
+            onCycleManualStore={(slideKey, totalOffers) =>
+              s.setManualStoreOffsets((prev) => ({
+                ...prev,
+                [slideKey]: ((prev[slideKey] ?? 0) + 1) % totalOffers,
+              }))
+            }
+            onOpenProduct={onOpenProduct}
+            onQuickItemShortcut={onQuickItemShortcut}
+          />
 
-      <SpecialsStoreFlyersRow
-        mergedCatalogues={s.mergedCatalogues}
-        flyerRefreshedAt={s.flyerRefreshedAt}
-        nowMs={s.now.getTime()}
-        hasAnyActiveCatalogueImage={s.hasAnyActiveCatalogueImage}
-        isRefreshingFlyers={s.isRefreshingFlyers}
-        failedCoverUrls={s.failedCoverUrls}
-        onRefreshFlyers={() => void s.handleRefreshFlyers()}
-        onMarkUrlFailed={(rawUrl) =>
-          s.setFailedCoverUrls((prev) => (prev[rawUrl] ? prev : {...prev, [rawUrl]: true}))
-        }
-      />
+          <SpecialsStoreFlyersRow
+            mergedCatalogues={s.mergedCatalogues}
+            flyerRefreshedAt={s.flyerRefreshedAt}
+            nowMs={s.now.getTime()}
+            hasAnyActiveCatalogueImage={s.hasAnyActiveCatalogueImage}
+            isRefreshingFlyers={s.isRefreshingFlyers}
+            failedCoverUrls={s.failedCoverUrls}
+            onRefreshFlyers={() => void s.handleRefreshFlyers()}
+            onMarkUrlFailed={(rawUrl) =>
+              s.setFailedCoverUrls((prev) => (prev[rawUrl] ? prev : {...prev, [rawUrl]: true}))
+            }
+          />
+        </>
+      )}
 
       <SpecialsResultsSection
         resultsRef={s.resultsRef}
@@ -239,25 +245,29 @@ export function SpecialsView({
         onToggleOrder={onToggleOrder}
         onToggleWatch={onToggleWatch}
         sortLabel={
-          s.sortBy === 'p-asc'
-            ? undefined
-            : s.sortBy === 'p-desc'
-              ? 'Price: high to low'
-              : s.sortBy === 'u-asc'
-                ? 'Unit price'
-                : s.sortBy === 's-desc'
-                  ? 'Store: Z–A'
-                  : s.sortBy === 's-asc'
-                    ? 'Store: A–Z'
-                    : s.sortBy === 'v'
-                      ? 'Best value'
-                      : s.sortBy
+          s.sortBy === 'best'
+            ? s.deferredSearchQuery.trim()
+              ? 'Best match'
+              : undefined
+            : s.sortBy === 'p-asc'
+              ? 'Price: low to high'
+              : s.sortBy === 'p-desc'
+                ? 'Price: high to low'
+                : s.sortBy === 'u-asc'
+                  ? 'Unit price'
+                  : s.sortBy === 's-desc'
+                    ? 'Store: Z–A'
+                    : s.sortBy === 's-asc'
+                      ? 'Store: A–Z'
+                      : s.sortBy === 'v'
+                        ? 'Best value'
+                        : s.sortBy
         }
         activeFilterLabels={[
           ...(s.onSpecialOnly ? ['On special'] : []),
           ...(s.vatZeroOnly ? ['0% VAT'] : []),
           ...(s.combosOnly ? ['Combos & multi-buy'] : []),
-          ...(s.hideEnded ? ['Active deals only'] : []),
+          ...(!s.hideEnded ? ['Including ended deals'] : []),
           ...(s.selectedBrand !== 'all' ? [s.selectedBrand] : []),
           ...(!unitPricesEnabled ? ['Unit prices hidden'] : []),
         ]}

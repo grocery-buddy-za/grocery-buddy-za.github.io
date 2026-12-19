@@ -316,7 +316,9 @@ export function SpecialsResultsSection({
           {shouldShowBackToTop(scrollDepthY, visibleLimit) && (
             <button
               type="button"
-              onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}
+              onClick={() =>
+                document.getElementById('scroll-area')?.scrollTo({top: 0, behavior: 'smooth'})
+              }
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--gb-surface-alt)] px-4 text-xs font-semibold text-[var(--gb-text)] hover:opacity-85 transition-colors"
             >
               <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />

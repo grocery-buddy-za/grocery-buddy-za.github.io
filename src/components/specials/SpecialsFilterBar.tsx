@@ -91,7 +91,7 @@ export function SpecialsFilterBar({
   const moreExpanded = showMoreChips || hasSecondaryActive;
 
   return (
-    <section className="sm:sticky sm:top-[64px] z-20 rounded-2xl bg-[var(--gb-surface)]/95 backdrop-blur-md p-2.5 sm:p-3.5 shadow-[var(--gb-shadow-card)] border border-[var(--gb-border)] space-y-2">
+    <section className="sticky top-0 z-20 rounded-2xl bg-[var(--gb-surface)]/95 backdrop-blur-md p-2.5 sm:p-3.5 shadow-[var(--gb-shadow-card)] border border-[var(--gb-border)] space-y-2">
       <div className="flex items-center gap-2">
         <form
           onSubmit={(e) => {
@@ -449,6 +449,7 @@ export function SpecialsFilterBar({
             aria-label="Sort specials"
             className="min-h-[44px] flex-1 sm:flex-initial sm:min-w-[180px] rounded-xl bg-[var(--gb-surface-alt)] px-3 text-xs font-semibold text-[var(--gb-text)] focus:ring-2 focus:ring-[var(--gb-brand)] focus:outline-none"
           >
+            <option value="best">Best match</option>
             <option value="p-asc">Price: Low to High</option>
             <option value="p-desc">Price: High to Low</option>
             <option value="u-asc">Unit Price: Best Value</option>

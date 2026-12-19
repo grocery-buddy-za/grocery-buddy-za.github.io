@@ -11,6 +11,8 @@ import {
   getProductSavingAmount,
   getSingleUnitPrice,
   inferAisleForQuery,
+  parseSingleQuery,
+  scoreCandidatesForQuery,
   searchSingleItemComparison,
   suggestFuzzyTokenCorrections,
 } from '../lib/matcher';
@@ -72,11 +74,11 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
     selectedAisle: 'all',
     selectedShop: 'all',
     selectedBrand: 'all',
-    sortBy: 'p-asc',
+    sortBy: 'best',
     onSpecialOnly: false,
     vatZeroOnly: false,
     combosOnly: false,
-    hideEnded: false,
+    hideEnded: true,
     visibleLimit: SPECIALS_PAGE_SIZE,
   };
   if (typeof window === 'undefined') return defaults;
@@ -96,6 +98,7 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
       parsed.selectedShop === 'dischem' ||
       parsed.selectedShop === 'clicks';
     const validSort =
+      parsed.sortBy === 'best' ||
       parsed.sortBy === 'p-asc' ||
       parsed.sortBy === 'p-desc' ||
       parsed.sortBy === 'u-asc' ||
@@ -117,11 +120,11 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
         typeof parsed.selectedBrand === 'string' && parsed.selectedBrand.trim()
           ? parsed.selectedBrand
           : 'all',
-      sortBy: validSort ? parsed.sortBy! : 'p-asc',
+      sortBy: validSort ? parsed.sortBy! : 'best',
       onSpecialOnly: Boolean(parsed.onSpecialOnly),
       vatZeroOnly: Boolean(parsed.vatZeroOnly),
       combosOnly: Boolean(parsed.combosOnly),
-      hideEnded: Boolean(parsed.hideEnded),
+      hideEnded: typeof parsed.hideEnded === 'boolean' ? parsed.hideEnded : true,
       visibleLimit:
         typeof parsed.visibleLimit === 'number' && parsed.visibleLimit >= SPECIALS_PAGE_SIZE
           ? parsed.visibleLimit
@@ -256,7 +259,10 @@ export function useSpecialsData({
     let raf1 = 0;
     let raf2 = 0;
     raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => window.scrollTo({top: savedY, behavior: 'auto'}));
+      raf2 = requestAnimationFrame(() => {
+        const scrollEl = document.getElementById('scroll-area');
+        scrollEl?.scrollTo({top: savedY, behavior: 'auto'});
+      });
     });
     return () => {
       if (raf1) cancelAnimationFrame(raf1);
@@ -265,12 +271,14 @@ export function useSpecialsData({
   }, [catalogue.length, catalogueStatus]);
 
   useEffect(() => {
+    const scrollEl = document.getElementById('scroll-area');
+    if (!scrollEl) return;
     let scrollTimer: ReturnType<typeof setTimeout> | null = null;
     const onScroll = () => {
       if (scrollTimer) return;
       scrollTimer = setTimeout(() => {
         scrollTimer = null;
-        const y = Math.round(window.scrollY);
+        const y = Math.round(scrollEl.scrollTop);
         setScrollDepthY(y);
         try {
           window.sessionStorage.setItem(SPECIALS_SCROLL_KEY, String(y));
@@ -279,9 +287,9 @@ export function useSpecialsData({
         }
       }, 200);
     };
-    window.addEventListener('scroll', onScroll, {passive: true});
+    scrollEl.addEventListener('scroll', onScroll, {passive: true});
     return () => {
-      window.removeEventListener('scroll', onScroll);
+      scrollEl.removeEventListener('scroll', onScroll);
       if (scrollTimer) clearTimeout(scrollTimer);
     };
   }, []);
@@ -610,38 +618,81 @@ export function useSpecialsData({
     const shopMetas = catalogueMeta?.shops;
     const isBarcodeQuery = /^\d{6,14}$/.test(q);
 
-    const runTokenFilter = (activeTokens: string[]) =>
-      catalogue.filter((item) => {
-        if (selectedShop !== 'all' && item.store !== selectedShop) return false;
-        if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
-        if (selectedCategory !== 'all' && selectedAisle !== 'all' && item.aisleKey !== selectedAisle) return false;
-        if (onSpecialOnly && !isItemOnSpecial(item)) return false;
-        if (vatZeroOnly && !isVatZeroRatedItem(item)) return false;
-        if (combosOnly && !item.combo.isCombo) return false;
-        if (hideEnded) {
-          const until = item.validUntil || shopMetas?.[item.store]?.validUntil || '';
-          if (until && until < todayIso) return false;
-        }
-        if (isBarcodeQuery && activeTokens === tokens && item.eans?.some((ean) => ean === q || ean.includes(q))) {
-          return true;
-        }
-        return activeTokens.every((tk) => item.lowerName.includes(tk));
-      });
+    const basePool = catalogue.filter((item) => {
+      if (selectedShop !== 'all' && item.store !== selectedShop) return false;
+      if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
+      if (selectedCategory !== 'all' && selectedAisle !== 'all' && item.aisleKey !== selectedAisle) return false;
+      if (onSpecialOnly && !isItemOnSpecial(item)) return false;
+      if (vatZeroOnly && !isVatZeroRatedItem(item)) return false;
+      if (combosOnly && !item.combo.isCombo) return false;
+      if (hideEnded) {
+        const until = item.validUntil || shopMetas?.[item.store]?.validUntil || '';
+        if (until && until < todayIso) return false;
+      }
+      return true;
+    });
 
-    let filtered = runTokenFilter(tokens);
+    if (!q) {
+      return {productsBeforeBrand: basePool, fuzzyUsedQuery: null};
+    }
+
+    const eanMatches = isBarcodeQuery
+      ? basePool.filter((item) => item.eans?.some((ean) => ean === q || ean.includes(q)))
+      : [];
+
+    const matchAllTokens = (activeTokens: string[]) =>
+      activeTokens.length === 0
+        ? []
+        : basePool.filter((item) => activeTokens.every((tk) => item.lowerName.includes(tk)));
+
+    let effectiveQuery = deferredSearchQuery.trim();
+    let parsedQuery = parseSingleQuery(effectiveQuery);
+    let candidatePool = matchAllTokens(tokens);
     let corrected: string | null = null;
-    if (filtered.length === 0 && tokens.length > 0) {
+
+    // Allow size-parsed queries like "2l milk" to match items written "Milk 2 L"
+    if (candidatePool.length === 0 && parsedQuery.tokens.length > 0) {
+      candidatePool = matchAllTokens(parsedQuery.tokens);
+    }
+
+    // Keep fuzzy fallback when neither exact/EAN nor token matching finds anything
+    if (candidatePool.length === 0 && eanMatches.length === 0 && tokens.length > 0) {
       const fuzzy = suggestFuzzyTokenCorrections(tokens, catalogue);
       if (fuzzy.changed) {
-        const fuzzyHits = runTokenFilter(fuzzy.correctedTokens);
+        const fuzzyHits = matchAllTokens(fuzzy.correctedTokens);
         if (fuzzyHits.length > 0) {
-          filtered = fuzzyHits;
+          candidatePool = fuzzyHits;
           corrected = fuzzy.correctedTokens.join(' ');
+          effectiveQuery = corrected;
+          parsedQuery = parseSingleQuery(effectiveQuery);
         }
       }
     }
-    return {productsBeforeBrand: filtered, fuzzyUsedQuery: corrected};
-  }, [catalogue, catalogueMeta, deferredSearchQuery, selectedCategory, selectedAisle, selectedShop, onSpecialOnly, vatZeroOnly, combosOnly, hideEnded]);
+
+    const scoredProducts =
+      candidatePool.length > 0 && parsedQuery.tokens.length > 0
+        ? scoreCandidatesForQuery(parsedQuery, candidatePool, false, ownedCards).map((s) => s.c)
+        : candidatePool;
+
+    // Pin exact/partial barcode EAN matches first, then append ranked query matches without duplicates
+    const seen = new Set<string>();
+    const combined: IndexedProduct[] = [];
+    for (const item of eanMatches) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        combined.push(item);
+      }
+    }
+    const rankedList = scoredProducts.length > 0 ? scoredProducts : candidatePool;
+    for (const item of rankedList) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        combined.push(item);
+      }
+    }
+
+    return {productsBeforeBrand: combined, fuzzyUsedQuery: corrected};
+  }, [catalogue, catalogueMeta, deferredSearchQuery, selectedCategory, selectedAisle, selectedShop, onSpecialOnly, vatZeroOnly, combosOnly, hideEnded, ownedCards]);
 
   const showBrandChips =
     deferredSearchQuery.trim().length > 0 ||
@@ -663,8 +714,12 @@ export function useSpecialsData({
       selectedBrand !== 'all'
         ? productsBeforeBrand.filter((item) => itemMatchesBrand(item, selectedBrand))
         : productsBeforeBrand;
+    const hasQuery = deferredSearchQuery.trim().length > 0;
+    if (sortBy === 'best' && hasQuery) {
+      return base;
+    }
     const sorted = [...base];
-    if (sortBy === 'p-asc') {
+    if (sortBy === 'best' || sortBy === 'p-asc') {
       sorted.sort((a, b) => getSingleUnitPrice(a, ownedCards) - getSingleUnitPrice(b, ownedCards) || a.price - b.price);
     } else if (sortBy === 'p-desc') {
       sorted.sort((a, b) => getSingleUnitPrice(b, ownedCards) - getSingleUnitPrice(a, ownedCards) || b.price - a.price);
@@ -687,7 +742,7 @@ export function useSpecialsData({
       );
     }
     return sorted;
-  }, [productsBeforeBrand, selectedBrand, sortBy, ownedCards]);
+  }, [productsBeforeBrand, selectedBrand, sortBy, ownedCards, deferredSearchQuery]);
 
   useEffect(() => {
     if (!filterDidMountRef.current) {
@@ -746,10 +801,11 @@ export function useSpecialsData({
     setSelectedAisle('all');
     setSelectedShop('all');
     setSelectedBrand('all');
+    setSortBy('best');
     setOnSpecialOnly(false);
     setVatZeroOnly(false);
     setCombosOnly(false);
-    setHideEnded(false);
+    setHideEnded(true);
   }, []);
 
   return {
