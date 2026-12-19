@@ -66,7 +66,13 @@ import {
   subscribeOnlineImageIndexes,
   toUrl as toOnlineImageUrl,
 } from '../lib/onlineImageIndex';
-import {pickBasketStoryItems} from '../lib/contentVideo';
+import {pickBasketStoryItems, prepareBasketImage} from '../lib/contentVideo';
+import {
+  type BasketImageAttempt,
+  type BasketImagesLoadState,
+  createBrowserBasketImageLoader,
+} from '../lib/basketImages';
+import {encodeSharedListLink} from '../lib/sharedListLink';
 import {ContentVideoPlayer} from './ContentVideoPlayer';
 import {CATEGORIES} from '../data/categories';
 import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types/grocery';
@@ -326,12 +332,23 @@ export function ContentStudioPage({
   const [basketImages, setBasketImages] = useState<
     Map<string, HTMLImageElement | null>
   >(() => new Map());
+  const [basketLoadState, setBasketLoadState] = useState<BasketImagesLoadState>({
+    loadedCount: 0,
+    totalCount: 0,
+    isLoading: false,
+  });
 
   const isEmbeddedIframe =
     typeof window !== 'undefined' && window.self !== window.top;
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const loadedImageCacheRef = useRef<Map<string, HTMLImageElement | null>>(new Map());
+  const basketLoaderRef = useRef(
+    createBrowserBasketImageLoader(prepareBasketImage)
+  );
+  const basketImagesReadyRef = useRef<
+    Promise<Map<string, HTMLImageElement | null>> | undefined
+  >(undefined);
   const userPickedManuallyRef = useRef(false);
   const upgradedFullPickRef = useRef(false);
 
@@ -339,6 +356,7 @@ export function ContentStudioPage({
     void preloadProductImagesManifest();
     const unsubLocal = subscribeProductImagesManifest(() => {
       loadedImageCacheRef.current.clear();
+      basketLoaderRef.current.clearAllCaches();
       setManifestTick((t) => t + 1);
     });
     const unsubOnline = subscribeOnlineImageIndexes(() => {
@@ -530,16 +548,8 @@ export function ContentStudioPage({
     );
   }, [allSpecials, filteredItems, selectedId, cheapestOfWeek]);
 
-  const basketItems = useMemo(
-    () => pickBasketStoryItems(filteredItems, basketShuffle),
-    [filteredItems, basketShuffle]
-  );
-
-  const loadItemCanvasImage = useCallback(
-    async (
-      item: ContentSpecialItem,
-      isCancelled?: () => boolean
-    ): Promise<{image: HTMLImageElement | null; hasAttempts: boolean}> => {
+  const getItemCanvasAttempts = useCallback(
+    (item: ContentSpecialItem): BasketImageAttempt[] => {
       const candidates =
         item.imageCandidates.length > 0
           ? item.imageCandidates.map((c) => ({
@@ -578,11 +588,32 @@ export function ContentStudioPage({
       );
       const currentHost =
         typeof window !== 'undefined' ? window.location.hostname : undefined;
-      const attempts = buildCanvasImageAttemptUrls(
+      return buildCanvasImageAttemptUrls(
         matchedUrls,
         getCanvasProxyImageUrl,
         currentHost
       );
+    },
+    []
+  );
+
+  const basketItems = useMemo(
+    () =>
+      pickBasketStoryItems(filteredItems, basketShuffle, (item) =>
+        basketLoaderRef.current.isPreferredForBasket(
+          item.id,
+          getItemCanvasAttempts(item)
+        )
+      ),
+    [filteredItems, basketShuffle, getItemCanvasAttempts]
+  );
+
+  const loadItemCanvasImage = useCallback(
+    async (
+      item: ContentSpecialItem,
+      isCancelled?: () => boolean
+    ): Promise<{image: HTMLImageElement | null; hasAttempts: boolean}> => {
+      const attempts = getItemCanvasAttempts(item);
 
       if (attempts.length === 0) {
         return {image: null, hasAttempts: false};
@@ -613,7 +644,7 @@ export function ContentStudioPage({
       }
       return {image: winner, hasAttempts: true};
     },
-    []
+    [getItemCanvasAttempts]
   );
 
   // Resolve and preload CORS-safe product image whenever selectedItem or manifest changes
@@ -648,29 +679,58 @@ export function ContentStudioPage({
     };
   }, [selectedItem, manifestTick, loadItemCanvasImage]);
 
-  // Preload CORS-safe product images for Basket Story items using the shared cache
+  // Race attempt URLs in parallel per Basket Story item, update progressively,
+  // warm cutout + dominant colour caches, and idle-prefetch the next 2 shuffle batches.
   useEffect(() => {
     if (basketItems.length === 0) {
+      basketImagesReadyRef.current = Promise.resolve(new Map());
       setBasketImages(new Map());
+      setBasketLoadState({loadedCount: 0, totalCount: 0, isLoading: false});
       return;
     }
 
     let active = true;
-    void (async () => {
-      const resolvedEntries = await Promise.all(
-        basketItems.map(async (bItem) => {
-          const {image} = await loadItemCanvasImage(bItem, () => !active);
-          return [bItem.id, image] as const;
-        })
+    let cancelPrefetch: (() => void) | null = null;
+    const batchInputs = basketItems.map((bItem) => ({
+      id: bItem.id,
+      attempts: getItemCanvasAttempts(bItem),
+    }));
+
+    const {readyPromise, cancel} = basketLoaderRef.current.loadBatch(batchInputs, {
+      onUpdate: (nextMap, state) => {
+        if (!active) return;
+        setBasketImages(nextMap);
+        setBasketLoadState(state);
+      },
+      isCancelled: () => !active,
+    });
+    basketImagesReadyRef.current = readyPromise;
+
+    void readyPromise.then(() => {
+      if (!active || filteredItems.length === 0) return;
+      const upcoming = [basketShuffle + 1, basketShuffle + 2].map((s) =>
+        pickBasketStoryItems(filteredItems, s, (item) =>
+          basketLoaderRef.current.isPreferredForBasket(
+            item.id,
+            getItemCanvasAttempts(item)
+          )
+        ).map((bItem) => ({
+          id: bItem.id,
+          attempts: getItemCanvasAttempts(bItem),
+        }))
       );
-      if (!active) return;
-      setBasketImages(new Map(resolvedEntries));
-    })();
+      cancelPrefetch = basketLoaderRef.current.prefetchBatches(
+        upcoming,
+        () => !active
+      );
+    });
 
     return () => {
       active = false;
+      cancel();
+      cancelPrefetch?.();
     };
-  }, [basketItems, manifestTick, loadItemCanvasImage]);
+  }, [basketItems, basketShuffle, filteredItems, manifestTick, getItemCanvasAttempts]);
 
   // Draw static till-slip PNG canvas when slip mode is active
   useEffect(() => {
@@ -878,9 +938,47 @@ export function ContentStudioPage({
         {Authorization: `Bearer ${bearer}`}
       );
       // Hashtags come from our own plan (product, niche, local, broad), not from the model.
-      setCaptions(
-        applyHashtagPlan(sanitizeGeneratedCaptions(raw), buildHashtagPlan(selectedItem))
+      let nextCaptions = applyHashtagPlan(
+        sanitizeGeneratedCaptions(raw),
+        buildHashtagPlan(selectedItem)
       );
+      if (basketItems.length > 0) {
+        try {
+          const linkRes = await encodeSharedListLink(
+            basketItems.map((it) => ({
+              name: it.sizeLabel
+                ? `${it.productName} ${it.sizeLabel}`
+                : it.productName,
+              qty: 1,
+            }))
+          );
+          if (linkRes.url && !linkRes.oversized) {
+            const line = `Compare this basket: ${linkRes.url}`;
+            const append = (cap: string) =>
+              cap.includes(linkRes.url)
+                ? cap
+                : `${cap.trim()}\n\n${line}`.trim();
+            nextCaptions = {
+              ...nextCaptions,
+              facebook: {
+                ...nextCaptions.facebook,
+                caption: append(nextCaptions.facebook.caption),
+              },
+              instagram: {
+                ...nextCaptions.instagram,
+                caption: append(nextCaptions.instagram.caption),
+              },
+              tiktok: {
+                ...nextCaptions.tiktok,
+                caption: append(nextCaptions.tiktok.caption),
+              },
+            };
+          }
+        } catch {
+          // Keep generated captions if link encoding fails
+        }
+      }
+      setCaptions(nextCaptions);
       setCaptionsForId(selectedItem.id);
     } catch (err) {
       setCaptionError(
@@ -891,7 +989,7 @@ export function ContentStudioPage({
     } finally {
       setGenerating(false);
     }
-  }, [selectedItem, generating, passcodeToken]);
+  }, [selectedItem, generating, passcodeToken, basketItems]);
 
   const handleCopyPlatform = useCallback(
     async (platform: 'facebook' | 'instagram' | 'tiktok') => {
@@ -1492,6 +1590,8 @@ export function ContentStudioPage({
                   onFormatMetaChange={handleVideoFormatDims}
                   basketItems={basketItems}
                   basketImages={basketImages}
+                  basketLoadState={basketLoadState}
+                  basketImagesReadyPromise={basketImagesReadyRef.current}
                   onShuffleBasket={handleShuffleBasket}
                 />
               )}

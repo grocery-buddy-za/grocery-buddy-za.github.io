@@ -9,9 +9,12 @@ import {
   BASKET_STORY_TOTAL_SEC,
   type BasketStyle,
   buildBasketStoryData,
+  computeBasketSavings,
   computeBasketStoryFrameState,
   CONTENT_VIDEO_SPECS,
+  getDominantColour,
   makeVideoDownloadFilename,
+  pickBasketPersonality,
   pickBasketStoryItems,
   renderBasketStoryFrame,
   renderContentVideoFrame,
@@ -68,8 +71,12 @@ function makeItem(
 function createMockCanvasContext(): {
   ctx: CanvasRenderingContext2D;
   texts: string[];
+  fontSizes: Set<number>;
+  strokeTextCount: () => number;
 } {
   const texts: string[] = [];
+  const fontSizes = new Set<number>();
+  let strokeTextCalls = 0;
   const makeGradient = () => ({addColorStop() {}});
   const mock: Record<string, unknown> = {
     fillStyle: '#000000',
@@ -109,8 +116,11 @@ function createMockCanvasContext(): {
     createRadialGradient: makeGradient,
     fillText(text: string) {
       texts.push(String(text));
+      const m = /\b(\d+)px\b/.exec(String(mock.font));
+      if (m) fontSizes.add(Number(m[1]));
     },
     strokeText(text: string) {
+      strokeTextCalls += 1;
       texts.push(String(text));
     },
     measureText(text: string) {
@@ -127,7 +137,7 @@ function createMockCanvasContext(): {
   });
   const ctx = proxy as unknown as CanvasRenderingContext2D;
 
-  return {ctx, texts};
+  return {ctx, texts, fontSizes, strokeTextCount: () => strokeTextCalls};
 }
 
 const FIVE_ITEMS: ContentSpecialItem[] = [
@@ -452,4 +462,179 @@ test('renderBasketStoryFrame renders Keynote, Material, and Wrapped styles for 3
     assert.ok(seen.some((t) => t.includes('Compare your')));
     assert.ok(seen.some((t) => t.includes('free in the app')));
   }
+});
+
+test('computeBasketSavings only reports positive savings when comparing 2+ stores', () => {
+  const single = computeBasketSavings({
+    lowestPrice: 39.99,
+    highestPrice: 59.99,
+    stores: [
+      {store: 'checkers', storeLabel: 'Checkers', price: 39.99, formattedPrice: 'R39.99', isCheapest: true, isTie: false},
+    ],
+  });
+  assert.equal(single.storeCount, 1);
+  assert.equal(single.savings, 0);
+
+  const equal = computeBasketSavings({
+    lowestPrice: 25,
+    highestPrice: 25,
+    stores: [
+      {store: 'checkers', storeLabel: 'Checkers', price: 25, formattedPrice: 'R25.00', isCheapest: true, isTie: true},
+      {store: 'pnp', storeLabel: 'Pick n Pay', price: 25, formattedPrice: 'R25.00', isCheapest: true, isTie: true},
+    ],
+  });
+  assert.equal(equal.storeCount, 2);
+  assert.equal(equal.savings, 0);
+
+  const multi = computeBasketSavings({
+    lowestPrice: 29.95,
+    highestPrice: 44.5,
+    stores: [
+      {store: 'checkers', storeLabel: 'Checkers', price: 29.95, formattedPrice: 'R29.95', isCheapest: true, isTie: false},
+      {store: 'pnp', storeLabel: 'Pick n Pay', price: 44.5, formattedPrice: 'R44.50', isCheapest: false, isTie: false},
+    ],
+  });
+  assert.equal(multi.storeCount, 2);
+  assert.equal(multi.highestPrice, 44.5);
+  assert.equal(multi.savings, 14.55);
+});
+
+test('pickBasketPersonality classifies baskets deterministically across all labels', () => {
+  assert.equal(
+    pickBasketPersonality([
+      {category: 'meat', shopLabel: 'Checkers'},
+      {category: 'outdoor', shopLabel: 'Shoprite'},
+      {category: 'drinks', shopLabel: 'Checkers'},
+    ]),
+    'The Braai Legend'
+  );
+  assert.equal(
+    pickBasketPersonality([
+      {category: 'pantry', shopLabel: 'Shoprite'},
+      {category: 'pantry', shopLabel: 'Checkers'},
+      {category: 'drinks', shopLabel: 'Pick n Pay'},
+    ]),
+    'The Pantry Planner'
+  );
+  assert.equal(
+    pickBasketPersonality([
+      {category: 'dairy', shopLabel: 'Checkers'},
+      {category: 'bakery', shopLabel: 'Checkers'},
+      {category: 'pantry', shopLabel: 'Pick n Pay'},
+    ]),
+    'The Breakfast Club'
+  );
+  assert.equal(
+    pickBasketPersonality([
+      {category: 'drinks', shopLabel: 'Checkers'},
+      {category: 'snacks', shopLabel: 'Pick n Pay'},
+      {category: 'frozen', shopLabel: 'Shoprite'},
+    ]),
+    'The Shop-Hopper'
+  );
+  assert.equal(
+    pickBasketPersonality([
+      {category: 'drinks', shopLabel: 'Checkers'},
+      {category: 'snacks', shopLabel: 'Checkers'},
+      {category: 'frozen', shopLabel: 'Checkers'},
+    ]),
+    'The One-Stop Shopper'
+  );
+  assert.equal(
+    pickBasketPersonality([
+      {category: 'drinks', shopLabel: 'Checkers'},
+      {category: 'snacks', shopLabel: 'Pick n Pay'},
+      {category: 'frozen', shopLabel: 'Checkers'},
+    ]),
+    'The All-Rounder'
+  );
+});
+
+test('getDominantColour picks chromatic product hue and falls back to brand colour for white/transparent images', () => {
+  // 2x2 all-white image -> brand fallback
+  const white = new Uint8ClampedArray([
+    255, 255, 255, 255,
+    252, 252, 252, 255,
+    248, 248, 248, 255,
+    255, 255, 255, 0,
+  ]);
+  const fallback = getDominantColour({data: white, width: 2, height: 2});
+  assert.equal(fallback.hex, '#B08426');
+
+  // Mostly white background with 2 crisp emerald green pixels -> green hue wins
+  const greenProduct = new Uint8ClampedArray([
+    255, 255, 255, 255,
+    255, 255, 255, 255,
+    16, 163, 127, 255,
+    16, 163, 127, 255,
+    0, 0, 0, 255,
+    0, 0, 0, 0,
+  ]);
+  const green = getDominantColour({data: greenProduct, width: 3, height: 2});
+  assert.ok(green.h >= 150 && green.h <= 180, `Expected teal/green hue, got ${green.h}`);
+  assert.ok(green.s <= 0.5, `Expected capped saturation <= 0.5, got ${green.s}`);
+});
+
+test('pickBasketStoryItems prefers cached items when isCached predicate is provided', () => {
+  const pool = [
+    makeItem('u1', 'Apple Juice', 20, {store: 'checkers', label: 'Checkers'}, {hasPhoto: true}),
+    makeItem('u2', 'Bread Loaf', 18, {store: 'pnp', label: 'Pick n Pay'}, {hasPhoto: true}),
+    makeItem('c1', 'Cheese Block', 65, {store: 'shoprite', label: 'Shoprite'}, {hasPhoto: true}),
+    makeItem('u3', 'Detergent Pack', 89, {store: 'checkers', label: 'Checkers'}, {hasPhoto: true}),
+    makeItem('c2', 'Eggs Tray', 42, {store: 'pnp', label: 'Pick n Pay'}, {hasPhoto: true}),
+    makeItem('u4', 'Flour Bag', 30, {store: 'shoprite', label: 'Shoprite'}, {hasPhoto: true}),
+  ];
+  const cachedIds = new Set(['c1', 'c2']);
+  const picked = pickBasketStoryItems(pool, 0, (item) => cachedIds.has(item.id));
+  assert.equal(picked[0].id, 'c1');
+  assert.equal(picked[1].id, 'c2');
+});
+
+test('WRAPPED redesign shows savings, personality, max 3 font sizes per scene, and no outlined numerals', () => {
+  const multiItems: ContentSpecialItem[] = [
+    {
+      ...FIVE_ITEMS[0],
+      stores: [
+        {store: 'checkers', storeLabel: 'Checkers', price: 29.95, formattedPrice: 'R29.95', isCheapest: true, isTie: false},
+        {store: 'pnp', storeLabel: 'Pick n Pay', price: 39.95, formattedPrice: 'R39.95', isCheapest: false, isTie: false},
+      ],
+      lowestPrice: 29.95,
+      highestPrice: 39.95,
+      priceDiff: 10,
+    },
+    ...FIVE_ITEMS.slice(1),
+  ];
+  const data = buildBasketStoryData(multiItems)!;
+  assert.equal(data.totalSavings, 10);
+  assert.ok(data.personality.startsWith('The '));
+
+  const hook = createMockCanvasContext();
+  renderBasketStoryFrame(hook.ctx, data, 1.8, new Map(), 'wrapped');
+  assert.ok(hook.texts.some((t) => t.startsWith('Your R')));
+  assert.ok(hook.texts.includes('Lowest prices we found today.'));
+  assert.equal(hook.strokeTextCount(), 0);
+  assert.ok(hook.fontSizes.size <= 3, `Hook used ${hook.fontSizes.size} font sizes: ${Array.from(hook.fontSizes)}`);
+
+  const item = createMockCanvasContext();
+  renderBasketStoryFrame(item.ctx, data, 3.6, new Map(), 'wrapped');
+  assert.ok(item.texts.some((t) => t.startsWith('Lowest at ')));
+  assert.ok(item.texts.some((t) => t.includes('Save R10.00 vs the dearest shop')));
+  assert.ok(item.texts.includes('SO FAR'));
+  assert.equal(item.strokeTextCount(), 0);
+  assert.ok(item.fontSizes.size <= 3, `Item used ${item.fontSizes.size} font sizes: ${Array.from(item.fontSizes)}`);
+
+  const total = createMockCanvasContext();
+  renderBasketStoryFrame(total.ctx, data, 16.8, new Map(), 'wrapped');
+  assert.ok(total.texts.includes('You save R10.00'));
+  assert.ok(total.texts.includes('vs the dearest shop we compare'));
+  assert.ok(total.texts.includes(data.personality));
+  assert.equal(total.strokeTextCount(), 0);
+  assert.ok(total.fontSizes.size <= 3, `Total used ${total.fontSizes.size} font sizes: ${Array.from(total.fontSizes)}`);
+
+  const cta = createMockCanvasContext();
+  renderBasketStoryFrame(cta.ctx, data, 19.2, new Map(), 'wrapped');
+  assert.ok(cta.texts.includes('Compare your whole list'));
+  assert.ok(cta.texts.includes('free in the app'));
+  assert.equal(cta.strokeTextCount(), 0);
+  assert.ok(cta.fontSizes.size <= 3, `CTA used ${cta.fontSizes.size} font sizes: ${Array.from(cta.fontSizes)}`);
 });

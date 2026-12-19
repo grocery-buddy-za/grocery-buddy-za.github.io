@@ -1,4 +1,5 @@
 import {formatZar} from './format';
+import type {CategoryKey} from '../types/grocery';
 import {
   CONTENT_WEBSITE_URL,
   selectDisplayStoresForSlip,
@@ -3351,12 +3352,19 @@ export interface BasketStoryEntry {
   price: number;
   formattedPrice: string;
   shopLabel: string;
+  category: CategoryKey;
+  storeCount: number;
+  highestPrice: number;
+  savings: number;
+  isBraai?: boolean;
 }
 
 export interface BasketStoryData {
   entries: BasketStoryEntry[];
   total: number;
   formattedTotal: string;
+  totalSavings: number;
+  personality: string;
   shopsLabel: string;
   validUntilLabel: string;
 }
@@ -3367,6 +3375,7 @@ export interface BasketStoryContext {
   items: ContentSpecialItem[];
   images?: Map<string, HTMLImageElement | null>;
   style?: BasketStyle;
+  readyPromise?: Promise<Map<string, HTMLImageElement | null>>;
 }
 
 export type BasketStoryScene = 'hook' | 'item' | 'total' | 'cta';
@@ -3379,6 +3388,54 @@ export interface BasketStoryFrameState {
   runningTotal: number;
   displayRunning: number;
   displayTotal: number;
+}
+
+export function computeBasketSavings(
+  item: Pick<ContentSpecialItem, 'lowestPrice' | 'highestPrice' | 'stores'>
+): {storeCount: number; highestPrice: number; savings: number} {
+  const storeCount = item.stores.length;
+  const maxFromStores =
+    storeCount > 0 ? Math.max(...item.stores.map((s) => s.price)) : 0;
+  const highestPrice = round2(Math.max(item.highestPrice, maxFromStores));
+  const lowestPrice = round2(item.lowestPrice);
+  const diff = round2(highestPrice - lowestPrice);
+  const savings = storeCount >= 2 && diff > 0 ? diff : 0;
+  return {storeCount, highestPrice, savings};
+}
+
+export function pickBasketPersonality(
+  entries: ReadonlyArray<
+    Pick<BasketStoryEntry, 'category' | 'shopLabel'> & {isBraai?: boolean}
+  >
+): string {
+  if (entries.length === 0) return 'The All-Rounder';
+
+  const threshold = Math.max(2, Math.ceil(entries.length * 0.5));
+  let braaiCount = 0;
+  let staplesCount = 0;
+  let breakfastCount = 0;
+  const uniqueShops = new Set<string>();
+
+  for (const e of entries) {
+    if (e.isBraai || e.category === 'meat' || e.category === 'outdoor') {
+      braaiCount += 1;
+    }
+    if (e.category === 'pantry') {
+      staplesCount += 1;
+    }
+    if (e.category === 'dairy' || e.category === 'bakery') {
+      breakfastCount += 1;
+    }
+    const shop = e.shopLabel.trim();
+    if (shop) uniqueShops.add(shop);
+  }
+
+  if (braaiCount >= threshold) return 'The Braai Legend';
+  if (staplesCount >= threshold) return 'The Pantry Planner';
+  if (breakfastCount >= threshold) return 'The Breakfast Club';
+  if (uniqueShops.size >= 3) return 'The Shop-Hopper';
+  if (uniqueShops.size === 1) return 'The One-Stop Shopper';
+  return 'The All-Rounder';
 }
 
 export function buildBasketStoryData(
@@ -3394,6 +3451,7 @@ export function buildBasketStoryData(
       item.cheapestStores[0] ??
       [...item.stores].sort((a, b) => a.price - b.price)[0];
     const price = round2(item.lowestPrice);
+    const {storeCount, highestPrice, savings} = computeBasketSavings(item);
     return {
       id: item.id,
       name: item.productName,
@@ -3401,10 +3459,19 @@ export function buildBasketStoryData(
       price,
       formattedPrice: formatVideoRand(price),
       shopLabel: cheapestShop?.storeLabel || 'Special',
+      category: item.category,
+      storeCount,
+      highestPrice,
+      savings,
+      isBraai: item.isBraai,
     };
   });
 
   const total = round2(entries.reduce((sum, entry) => sum + entry.price, 0));
+  const totalSavings = round2(
+    entries.reduce((sum, entry) => sum + entry.savings, 0)
+  );
+  const personality = pickBasketPersonality(entries);
   const uniqueShops: string[] = [];
   for (const entry of entries) {
     if (entry.shopLabel && !uniqueShops.includes(entry.shopLabel)) {
@@ -3421,6 +3488,8 @@ export function buildBasketStoryData(
     entries,
     total,
     formattedTotal: formatVideoRand(total),
+    totalSavings,
+    personality,
     shopsLabel,
     validUntilLabel,
   };
@@ -3428,7 +3497,8 @@ export function buildBasketStoryData(
 
 export function pickBasketStoryItems(
   items: ContentSpecialItem[],
-  shuffle = 0
+  shuffle = 0,
+  isCached?: (item: ContentSpecialItem) => boolean
 ): ContentSpecialItem[] {
   const seenFirstWords = new Set<string>();
   const deduped: ContentSpecialItem[] = [];
@@ -3449,10 +3519,17 @@ export function pickBasketStoryItems(
   const withPhotos = deduped.filter(
     (item) => (item.imageCandidates[0]?.explicitImages?.length ?? 0) > 0
   );
-  const pool =
+  const basePool =
     withPhotos.length >= BASKET_STORY_MAX_ITEMS ? withPhotos : deduped;
 
-  if (pool.length === 0) return [];
+  if (basePool.length === 0) return [];
+
+  const pool = isCached
+    ? [
+        ...basePool.filter((item) => isCached(item)),
+        ...basePool.filter((item) => !isCached(item)),
+      ]
+    : basePool;
 
   const normalizedShuffle = Number.isFinite(shuffle)
     ? Math.max(0, Math.floor(shuffle))
@@ -4050,6 +4127,208 @@ function getBasketProductCutout(img: HTMLImageElement): BasketCutoutResult | nul
   };
   basketCutoutCache.set(img, res);
   return res;
+}
+
+export interface DominantColourResult {
+  r: number;
+  g: number;
+  b: number;
+  h: number;
+  s: number;
+  l: number;
+  hex: string;
+}
+
+const WRAPPED_BRAND_FALLBACK: DominantColourResult = {
+  r: 176,
+  g: 132,
+  b: 38,
+  h: 41,
+  s: 0.48,
+  l: 0.42,
+  hex: '#B08426',
+};
+
+const basketDominantColourCache = new WeakMap<
+  HTMLImageElement,
+  DominantColourResult
+>();
+
+function rgbToHsl(r: number, g: number, b: number): {h: number; s: number; l: number} {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  if (max === min) {
+    return {h: 0, s: 0, l};
+  }
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === rn) {
+    h = (gn - bn) / d + (gn < bn ? 6 : 0);
+  } else if (max === gn) {
+    h = (bn - rn) / d + 2;
+  } else {
+    h = (rn - gn) / d + 4;
+  }
+  return {h: h * 60, s, l};
+}
+
+function hslToRgb(h: number, s: number, l: number): {r: number; g: number; b: number} {
+  const hn = (((h % 360) + 360) % 360) / 360;
+  if (s === 0) {
+    const v = Math.round(l * 255);
+    return {r: v, g: v, b: v};
+  }
+  const hue2rgb = (p: number, q: number, t: number): number => {
+    let tt = t;
+    if (tt < 0) tt += 1;
+    if (tt > 1) tt -= 1;
+    if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+    if (tt < 1 / 2) return q;
+    if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+    return p;
+  };
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  return {
+    r: Math.round(hue2rgb(p, q, hn + 1 / 3) * 255),
+    g: Math.round(hue2rgb(p, q, hn) * 255),
+    b: Math.round(hue2rgb(p, q, hn - 1 / 3) * 255),
+  };
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const toHex = (n: number) =>
+    Math.max(0, Math.min(255, Math.round(n)))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const {r, g, b} = hslToRgb(h, s, l);
+  return rgbToHex(r, g, b);
+}
+
+export function getDominantColour(imageData: {
+  data: Uint8ClampedArray | number[];
+  width: number;
+  height: number;
+}): DominantColourResult {
+  const {data, width, height} = imageData;
+  const totalPixels = Math.min(
+    width * height,
+    Math.floor(data.length / 4)
+  );
+  if (totalPixels <= 0) return WRAPPED_BRAND_FALLBACK;
+
+  const stride = Math.max(1, Math.floor(totalPixels / 1800));
+  const bucketCount = 24;
+  const weights = new Float64Array(bucketCount);
+  const sumR = new Float64Array(bucketCount);
+  const sumG = new Float64Array(bucketCount);
+  const sumB = new Float64Array(bucketCount);
+  let totalWeight = 0;
+
+  for (let p = 0; p < totalPixels; p += stride) {
+    const off = p * 4;
+    const a = data[off + 3];
+    if (a < 180) continue;
+    const r = data[off];
+    const g = data[off + 1];
+    const b = data[off + 2];
+    const maxC = Math.max(r, g, b);
+    const minC = Math.min(r, g, b);
+    if (minC > 228 || maxC < 22) continue;
+
+    const {h, s, l} = rgbToHsl(r, g, b);
+    if (l > 0.9 || l < 0.08 || s < 0.14) continue;
+
+    const weight = s * Math.max(0.15, 1 - Math.abs(l - 0.48) * 1.4);
+    const bucket = Math.min(
+      bucketCount - 1,
+      Math.floor((((h % 360) + 360) % 360) / (360 / bucketCount))
+    );
+    weights[bucket] += weight;
+    sumR[bucket] += r * weight;
+    sumG[bucket] += g * weight;
+    sumB[bucket] += b * weight;
+    totalWeight += weight;
+  }
+
+  if (totalWeight <= 0) {
+    return WRAPPED_BRAND_FALLBACK;
+  }
+
+  let bestIdx = 0;
+  let bestWeight = -1;
+  for (let i = 0; i < bucketCount; i += 1) {
+    if (weights[i] > bestWeight) {
+      bestWeight = weights[i];
+      bestIdx = i;
+    }
+  }
+
+  const r = Math.round(sumR[bestIdx] / bestWeight);
+  const g = Math.round(sumG[bestIdx] / bestWeight);
+  const b = Math.round(sumB[bestIdx] / bestWeight);
+  const {h, s, l} = rgbToHsl(r, g, b);
+  return {
+    r,
+    g,
+    b,
+    h: Math.round(h),
+    s: round2(Math.min(0.5, Math.max(0.22, s))),
+    l: round2(l),
+    hex: rgbToHex(r, g, b),
+  };
+}
+
+function getCachedBasketDominantColour(
+  img: HTMLImageElement | null | undefined
+): DominantColourResult {
+  if (!img) return WRAPPED_BRAND_FALLBACK;
+  const cached = basketDominantColourCache.get(img);
+  if (cached) return cached;
+  if (typeof document === 'undefined') return WRAPPED_BRAND_FALLBACK;
+
+  try {
+    const cutout = getBasketProductCutout(img);
+    const src = cutout?.source ?? img;
+    const sw = cutout?.width ?? (img.naturalWidth || img.width || 0);
+    const sh = cutout?.height ?? (img.naturalHeight || img.height || 0);
+    if (sw <= 0 || sh <= 0) {
+      basketDominantColourCache.set(img, WRAPPED_BRAND_FALLBACK);
+      return WRAPPED_BRAND_FALLBACK;
+    }
+    const sampleSize = 48;
+    const work = document.createElement('canvas');
+    work.width = sampleSize;
+    work.height = sampleSize;
+    const wCtx = work.getContext('2d');
+    if (!wCtx) {
+      basketDominantColourCache.set(img, WRAPPED_BRAND_FALLBACK);
+      return WRAPPED_BRAND_FALLBACK;
+    }
+    wCtx.drawImage(src, 0, 0, sampleSize, sampleSize);
+    const imgData = wCtx.getImageData(0, 0, sampleSize, sampleSize);
+    const dominant = getDominantColour(imgData);
+    basketDominantColourCache.set(img, dominant);
+    return dominant;
+  } catch {
+    basketDominantColourCache.set(img, WRAPPED_BRAND_FALLBACK);
+    return WRAPPED_BRAND_FALLBACK;
+  }
+}
+
+export function prepareBasketImage(img: HTMLImageElement): void {
+  if (!img) return;
+  getBasketProductCutout(img);
+  getCachedBasketDominantColour(img);
 }
 
 function drawBasketCardPhoto(
@@ -4867,409 +5146,655 @@ export const MATERIAL: BasketStyleRenderers = {
   },
 };
 
-/* ===== WRAPPED: gradients, giant numerals, stickers ===== */
+/* ===== WRAPPED: deep dominant-colour gradients, frosted cards, real savings ===== */
+function wrappedGradientStops(dom: DominantColourResult): {
+  top: string;
+  bottom: string;
+  glow: string;
+} {
+  const s = Math.min(0.48, Math.max(0.24, dom.s));
+  return {
+    top: hslToHex(dom.h, s, 0.28),
+    bottom: hslToHex(dom.h, Math.max(0.18, s * 0.85), 0.12),
+    glow: hslToHex(dom.h, Math.min(0.55, s + 0.08), 0.56),
+  };
+}
+
+function drawWrappedBackground(
+  ctx: CanvasRenderingContext2D,
+  dom: DominantColourResult,
+  glowX: number,
+  glowY: number,
+  glowRadius: number,
+  glowAlpha = 0.28
+): void {
+  const stops = wrappedGradientStops(dom);
+  ctx.fillStyle = basketLg(ctx, 0, 0, 0, BASKET_H, stops.top, stops.bottom);
+  ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+  basketGlow(ctx, glowX, glowY, glowRadius, stops.glow, glowAlpha);
+}
+
+function drawWrappedHeader(
+  ctx: CanvasRenderingContext2D,
+  eyebrowSize: number,
+  yTop = 114
+): void {
+  const markSize = 44;
+  ctx.font = `700 ${eyebrowSize}px ${MONO_FONT}`;
+  const label = 'GROCERY BUDDY ZA';
+  const tw = ctx.measureText(label).width;
+  const totalW = markSize + 16 + tw;
+  const x0 = 540 - totalW / 2;
+  drawGbLogoMark(
+    ctx,
+    x0,
+    yTop,
+    markSize,
+    'rgba(255,255,255,0.16)',
+    '#FFFFFF',
+    'rgba(255,255,255,0.28)'
+  );
+  basketTx(
+    ctx,
+    label,
+    x0 + markSize + 16,
+    yTop + markSize * 0.72,
+    `700 ${eyebrowSize}px ${MONO_FONT}`,
+    'rgba(255,255,255,0.86)',
+    'left'
+  );
+}
+
+function drawWrappedFrostedCard(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  tintDom?: DominantColourResult
+): void {
+  if (tintDom) {
+    const s = Math.min(0.42, Math.max(0.2, tintDom.s));
+    ctx.fillStyle = hslToHex(tintDom.h, s, 0.21);
+    drawRoundedRect(ctx, x, y, w, h, r);
+    ctx.fill();
+  }
+  const sheen = ctx.createLinearGradient(x, y, x, y + h);
+  sheen.addColorStop(0, tintDom ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.16)');
+  sheen.addColorStop(1, tintDom ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.06)');
+  ctx.fillStyle = sheen;
+  drawRoundedRect(ctx, x, y, w, h, r);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.24)';
+  ctx.lineWidth = 2;
+  drawRoundedRect(ctx, x, y, w, h, r);
+  ctx.stroke();
+}
+
 export const WRAPPED: BasketStyleRenderers = {
   item(ctx, s, data, images, tSec) {
     const e = data.entries[s.itemIndex];
     const n = data.entries.length;
-    const u = easeOutCubic(s.sceneProgress / 0.2);
+    const prevEntry = s.itemIndex > 0 ? data.entries[s.itemIndex - 1] : null;
+    const curImg = images?.get(e.id) ?? null;
+    const prevImg = prevEntry ? (images?.get(prevEntry.id) ?? null) : null;
+    const dom = getCachedBasketDominantColour(curImg);
+    const prevDom = prevEntry
+      ? getCachedBasketDominantColour(prevImg)
+      : WRAPPED_BRAND_FALLBACK;
 
-    ctx.fillStyle = basketWrappedGrad(ctx, s.itemIndex ? s.itemIndex - 1 : 4);
-    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
-
+    // Cross-fade smoothly from previous scene's dominant gradient
+    const fadeIn = easeOutCubic(clamp01(s.sceneProgress / 0.16));
+    drawWrappedBackground(ctx, prevDom, 540, 690, 560, 0.22);
     ctx.save();
+    ctx.globalAlpha = fadeIn;
+    drawWrappedBackground(ctx, dom, 540, 690, 600, 0.32);
+    ctx.restore();
+
+    // Story progress segments + compact brand header
+    basketBar(ctx, s, n, true, 6);
+    drawWrappedHeader(ctx, 26, 108);
+
+    // Strictly 3 font sizes for item scene: 132 (price), 50 (name & running total), 26 (mono labels)
+    const cardW = 720;
+    const cardH = 660;
+    const floatY = Math.sin(tSec * 2.1 + s.itemIndex * 1.4) * 10;
+    const enter = easeOutCubic(clamp01(s.sceneProgress / 0.22));
+    const cardY = 230 + (1 - enter) * 44 + floatY;
+
+    // Soft contact shadow directly beneath the frosted card
+    ctx.save();
+    ctx.globalAlpha = 0.42 * enter;
+    const shadowGrad = ctx.createRadialGradient(
+      540,
+      945,
+      20,
+      540,
+      945,
+      300
+    );
+    shadowGrad.addColorStop(0, 'rgba(0,0,0,0.68)');
+    shadowGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = shadowGrad;
+    ctx.save();
+    ctx.translate(540, 945);
+    ctx.scale(1, 0.22);
     ctx.beginPath();
-    ctx.rect(
-      BASKET_W * (1 - easeOutCubic(s.sceneProgress / 0.25)),
-      0,
-      BASKET_W,
-      BASKET_H
-    );
-    ctx.clip();
-    ctx.fillStyle = basketWrappedGrad(ctx, s.itemIndex);
-    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+    ctx.arc(0, 0, 300, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
     ctx.restore();
 
-    drawBasketGiantOutline(
-      ctx,
-      String(s.itemIndex + 1),
-      -20 - (1 - u) * 300,
-      1230,
-      0.5 * u
-    );
-    drawBasketMarqueeBand(
-      ctx,
-      230,
-      -0.06,
-      'LOWEST PRICE  •  ',
-      BASKET_INK,
-      BASKET_YELLOW,
-      1,
-      tSec
-    );
-    basketBar(ctx, s, n, true);
-
+    // Frosted-glass rounded product card
     ctx.save();
-    ctx.translate(540, 760);
-    ctx.rotate(-0.08 + (1 - u) * 0.3);
-    const sc = 0.6 + 0.4 * easeOutBack(s.sceneProgress / 0.25);
-    ctx.scale(sc, sc);
-    ctx.globalAlpha = u;
+    ctx.globalAlpha = enter;
+    ctx.translate(540, cardY + cardH / 2);
+    const scale = 0.94 + 0.06 * easeOutCubic(clamp01(s.sceneProgress / 0.26));
+    ctx.scale(scale, scale);
+    drawWrappedFrostedCard(ctx, -cardW / 2, -cardH / 2, cardW, cardH, 48);
 
-    ctx.fillStyle = BASKET_INK;
-    drawRoundedRect(ctx, -282, -282, 600, 600, 60);
-    ctx.fill();
-
-    ctx.fillStyle = '#fff';
-    drawRoundedRect(ctx, -300, -300, 600, 600, 60);
-    ctx.fill();
-    ctx.strokeStyle = BASKET_INK;
-    ctx.lineWidth = 10;
-    ctx.stroke();
-
-    const img = images?.get(e.id) ?? null;
-    if (!drawBasketCardPhoto(ctx, img, -295, -295, 590, 590, 55, 0.08)) {
-      drawGbLogoMark(ctx, -150, -150, 300, BASKET_INK, BASKET_YELLOW, BASKET_INK);
+    if (
+      !drawBasketCardPhoto(
+        ctx,
+        curImg,
+        -cardW / 2 + 28,
+        -cardH / 2 + 28,
+        cardW - 56,
+        cardH - 56,
+        36,
+        0.08
+      )
+    ) {
+      drawGbLogoMark(
+        ctx,
+        -112,
+        -112,
+        224,
+        'transparent',
+        '#FFFFFF',
+        'rgba(255,255,255,0.22)'
+      );
     }
     ctx.restore();
 
-    const k = easeOutBack((s.sceneProgress - 0.12) / 0.25);
-    if (k > 0) {
-      ctx.save();
-      ctx.translate(830, 1020);
-      ctx.rotate(tSec * 0.4);
-      ctx.scale(k, k);
-      ctx.fillStyle = BASKET_YELLOW;
-      drawBasketStarburst(ctx, 0, 0, 215, 14, 0);
-      ctx.fill();
-      ctx.strokeStyle = BASKET_INK;
-      ctx.lineWidth = 8;
-      ctx.stroke();
-      ctx.rotate(-tSec * 0.4 + 0.15);
-      basketTx(
-        ctx,
-        formatVideoRand(e.price),
-        0,
-        28,
-        `900 80px ${DISPLAY_FONT}`,
-        BASKET_INK,
-        undefined,
-        330
-      );
-      ctx.restore();
-    }
-
-    ctx.globalAlpha = u;
-    ctx.font = `900 76px ${DISPLAY_FONT}`;
+    // Product name (max 2 lines) + size label
+    const textFade = easeOutCubic(clamp01((s.sceneProgress - 0.05) / 0.2));
+    ctx.save();
+    ctx.globalAlpha = textFade;
+    ctx.font = `800 50px ${DISPLAY_FONT}`;
     const lines = wrapCanvasTextLines(
       (txt) => ctx.measureText(txt).width,
       e.name,
-      920,
+      880,
       2
     );
-    lines.forEach((l, j) =>
-      basketShadowText(ctx, l, 540, 1290 + j * 80, `900 76px ${DISPLAY_FONT}`, '#fff', 960)
-    );
+    const nameStartY = 1046;
+    lines.forEach((line, idx) => {
+      basketTx(
+        ctx,
+        line,
+        540,
+        nameStartY + idx * 60,
+        `800 50px ${DISPLAY_FONT}`,
+        '#FFFFFF',
+        'center',
+        900
+      );
+    });
+    const afterNameY = nameStartY + lines.length * 60;
     if (e.sizeLabel) {
       basketTx(
         ctx,
         e.sizeLabel,
         540,
-        1290 + lines.length * 80 + 4,
-        `800 40px ${MONO_FONT}`,
-        'rgba(255,255,255,.9)',
-        undefined,
-        920
+        afterNameY - 4,
+        `700 26px ${MONO_FONT}`,
+        'rgba(255,255,255,0.82)',
+        'center',
+        860
       );
     }
-    ctx.globalAlpha = 1;
 
-    ctx.globalAlpha = clamp01((s.sceneProgress - 0.35) / 0.15);
-    ctx.font = `800 36px ${MONO_FONT}`;
-    const w = Math.min(920, ctx.measureText(`at ${e.shopLabel}`).width + 80);
-    ctx.fillStyle = '#fff';
-    drawRoundedRect(ctx, 540 - w / 2, 1500, w, 72, 36);
-    ctx.fill();
+    // Large count-up price
+    const countU = easeOutCubic(clamp01((s.sceneProgress - 0.04) / 0.34));
+    const displayItemPrice = round2(e.price * countU);
+    const priceY = e.sizeLabel ? afterNameY + 138 : afterNameY + 116;
     basketTx(
       ctx,
-      `at ${e.shopLabel}`,
+      formatVideoRand(displayItemPrice),
       540,
-      1550,
-      `800 36px ${MONO_FONT}`,
-      BASKET_INK,
-      undefined,
-      w - 48
+      priceY,
+      `900 132px ${DISPLAY_FONT}`,
+      '#FFFFFF',
+      'center',
+      900
     );
-    ctx.globalAlpha = 1;
 
-    ctx.fillStyle = BASKET_INK;
-    drawRoundedRect(ctx, 60, 1690, 960, 130, 34);
+    // "Lowest at <shop>" pill
+    const shopText = `Lowest at ${e.shopLabel}`;
+    ctx.font = `700 26px ${MONO_FONT}`;
+    const shopPillW = Math.min(860, ctx.measureText(shopText).width + 64);
+    const shopPillY = Math.min(1498, priceY + 42);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    drawRoundedRect(ctx, 540 - shopPillW / 2, shopPillY, shopPillW, 60, 30);
     ctx.fill();
-    basketTx(ctx, 'SO FAR', 110, 1766, `800 32px ${MONO_FONT}`, BASKET_YELLOW, 'left');
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = 1.5;
+    drawRoundedRect(ctx, 540 - shopPillW / 2, shopPillY, shopPillW, 60, 30);
+    ctx.stroke();
+    basketTx(
+      ctx,
+      shopText,
+      540,
+      shopPillY + 39,
+      `700 26px ${MONO_FONT}`,
+      '#FFFFFF',
+      'center',
+      shopPillW - 36
+    );
+
+    // Real savings chip (only shown when comparing 2+ stores with savings > 0)
+    if (e.savings > 0) {
+      const saveFade = easeOutCubic(clamp01((s.sceneProgress - 0.16) / 0.2));
+      ctx.save();
+      ctx.globalAlpha = textFade * saveFade;
+      const saveLabel = `Save ${formatVideoRand(e.savings)} vs the dearest shop`;
+      ctx.font = `700 26px ${MONO_FONT}`;
+      const saveW = Math.min(880, ctx.measureText(saveLabel).width + 60);
+      const saveY = Math.min(1588, shopPillY + 78);
+      ctx.fillStyle = '#0D6E4E';
+      drawRoundedRect(ctx, 540 - saveW / 2, saveY, saveW, 56, 28);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(110,231,183,0.45)';
+      ctx.lineWidth = 1.5;
+      drawRoundedRect(ctx, 540 - saveW / 2, saveY, saveW, 56, 28);
+      ctx.stroke();
+      basketTx(
+        ctx,
+        saveLabel,
+        540,
+        saveY + 37,
+        `700 26px ${MONO_FONT}`,
+        '#FFFFFF',
+        'center',
+        saveW - 36
+      );
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Slim "So far" running-total bar at bottom
+    const barY = 1700;
+    const barH = 92;
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    drawRoundedRect(ctx, 84, barY, 912, barH, 46);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = 1.5;
+    drawRoundedRect(ctx, 84, barY, 912, barH, 46);
+    ctx.stroke();
+    basketTx(
+      ctx,
+      'SO FAR',
+      132,
+      barY + 55,
+      `700 26px ${MONO_FONT}`,
+      'rgba(255,255,255,0.82)',
+      'left'
+    );
     basketTx(
       ctx,
       formatVideoRand(s.displayRunning),
-      970,
-      1774,
-      `900 72px ${DISPLAY_FONT}`,
-      BASKET_YELLOW,
-      'right'
-    );
-    basketChip(ctx, s, 810, 1650, '#fff', BASKET_INK, e);
-  },
-
-  hook(ctx, s, data, _images, tSec) {
-    const n = data.entries.length;
-    const k = easeOutBack(s.sceneProgress * 2);
-
-    ctx.fillStyle = basketWrappedGrad(ctx, 4);
-    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
-    drawBasketGiantOutline(ctx, String(n), 90, 1330, 0.45);
-    drawBasketMarqueeBand(
-      ctx,
-      230,
-      -0.06,
-      'ONE BASKET  •  ',
-      BASKET_INK,
-      BASKET_YELLOW,
-      1,
-      tSec
-    );
-
-    ctx.save();
-    ctx.globalAlpha = clamp01(k);
-    ctx.translate(0, (1 - clamp01(k)) * 60);
-    basketShadowText(
-      ctx,
-      `${n} PRODUCTS`,
-      540,
-      680,
-      `900 130px ${DISPLAY_FONT}`,
-      '#fff',
-      1000,
-      8
-    );
-    basketShadowText(
-      ctx,
-      'ONE BASKET.',
-      540,
-      820,
-      `900 130px ${DISPLAY_FONT}`,
-      '#fff',
-      1000,
-      8
-    );
-    ctx.restore();
-
-    const q = easeOutBack((s.sceneProgress - 0.3) / 0.5);
-    ctx.save();
-    ctx.translate(540, 1160);
-    ctx.rotate(-0.04);
-    ctx.scale(0.6 + 0.4 * q, 0.6 + 0.4 * q);
-    ctx.globalAlpha = clamp01(q);
-    ctx.fillStyle = BASKET_INK;
-    drawRoundedRect(ctx, -460, -150, 920, 300, 40);
-    ctx.fill();
-    basketTx(
-      ctx,
-      formatVideoRand(data.total),
-      0,
-      70,
-      `900 190px ${DISPLAY_FONT}`,
-      BASKET_YELLOW,
-      undefined,
-      860
-    );
-    ctx.restore();
-
-    ctx.globalAlpha = clamp01((s.sceneProgress - 0.5) / 0.3);
-    basketTx(
-      ctx,
-      'Lowest prices we found. Watch till the end.',
-      540,
-      1420,
-      `800 46px ${DISPLAY_FONT}`,
-      '#fff',
-      undefined,
-      1000
-    );
-    ctx.globalAlpha = 1;
-    drawBasketMarqueeBand(
-      ctx,
-      1700,
-      0.06,
-      'WATCH TILL THE END  •  ',
-      BASKET_INK,
-      BASKET_YELLOW,
-      -1,
-      tSec
+      948,
+      barY + 62,
+      `800 50px ${DISPLAY_FONT}`,
+      '#FFFFFF',
+      'right',
+      520
     );
   },
 
-  total(ctx, s, data) {
-    ctx.fillStyle = basketWrappedGrad(ctx, 1);
-    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
-    drawBasketGiantOutline(ctx, '$', 0, 0, 0);
+  hook(ctx, s, data, images) {
+    const firstImg = data.entries[0] ? (images?.get(data.entries[0].id) ?? null) : null;
+    const dom = getCachedBasketDominantColour(firstImg);
 
-    ctx.globalAlpha = clamp01(s.sceneProgress / 0.15);
-    basketShadowText(
-      ctx,
-      'BASKET TOTAL',
-      540,
-      620,
-      `900 84px ${DISPLAY_FONT}`,
-      '#fff',
-      1000,
-      6
-    );
+    drawWrappedBackground(ctx, dom, 540, 620, 640, 0.34);
+    drawWrappedHeader(ctx, 24, 118);
 
-    ctx.save();
-    ctx.translate(540, 960);
-    ctx.rotate(-0.05);
-    const k = easeOutBack(s.sceneProgress / 0.35);
-    ctx.scale(0.7 + 0.3 * k, 0.7 + 0.3 * k);
-    basketShadowText(
-      ctx,
-      formatVideoRand(s.displayTotal),
-      0,
-      0,
-      `900 250px ${DISPLAY_FONT}`,
-      '#fff',
-      1000,
-      10
-    );
-    ctx.restore();
+    // Strictly 3 font sizes for hook scene: 116 (headline), 44 (tagline), 24 (mono header)
+    // Staggered opaque-tinted frosted product thumbnail stack (prevents bleed-through)
+    const stackCount = Math.min(5, data.entries.length);
+    const fanAngles = [-0.18, -0.09, 0, 0.09, 0.18];
+    const fanOffsets = [-285, -148, 0, 148, 285];
+    const fanY = [64, 24, 0, 24, 64];
+    const order = [0, 4, 1, 3, 2].filter((idx) => idx < stackCount);
 
-    basketTx(
-      ctx,
-      `${data.entries.length} products`,
-      540,
-      1100,
-      `800 56px ${DISPLAY_FONT}`,
-      '#fff'
-    );
-    basketTx(
-      ctx,
-      basketShopsLine(data),
-      540,
-      1180,
-      `700 44px ${DISPLAY_FONT}`,
-      '#fff',
-      undefined,
-      940
-    );
+    for (const idx of order) {
+      const entry = data.entries[idx];
+      const staggerStart = idx * 0.08;
+      const p = clamp01((s.sceneProgress - staggerStart) / 0.36);
+      if (p <= 0) continue;
+      const eP = easeOutBack(p, 1.3);
+      const slot =
+        stackCount === 5
+          ? idx
+          : Math.round((idx / Math.max(1, stackCount - 1)) * 4);
+      const tx = 540 + fanOffsets[slot];
+      const ty = 605 + fanY[slot] + (1 - easeOutCubic(p)) * 70;
 
-    const b = easeOutBack((s.sceneProgress - 0.2) / 0.3);
-    if (b > 0) {
       ctx.save();
-      ctx.translate(830, 1400);
-      ctx.rotate(0.2);
-      ctx.scale(b, b);
-      ctx.fillStyle = BASKET_YELLOW;
-      drawBasketStarburst(ctx, 0, 0, 190, 12, 0);
+      ctx.globalAlpha = easeOutCubic(p);
+      ctx.translate(tx, ty);
+      ctx.rotate(fanAngles[slot] * easeOutCubic(p));
+      ctx.scale(0.84 + 0.16 * eP, 0.84 + 0.16 * eP);
+
+      const tw = 276;
+      const th = 316;
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      drawRoundedRect(ctx, -tw / 2 + 4, -th / 2 + 20, tw, th, 36);
       ctx.fill();
-      ctx.strokeStyle = BASKET_INK;
-      ctx.lineWidth = 8;
-      ctx.stroke();
-      basketTx(ctx, 'LOWEST', 0, -6, `900 54px ${DISPLAY_FONT}`, BASKET_INK);
-      basketTx(ctx, 'PRICES', 0, 52, `900 54px ${DISPLAY_FONT}`, BASKET_INK);
+
+      const thumbImg = images?.get(entry.id) ?? null;
+      const cardDom = thumbImg ? getCachedBasketDominantColour(thumbImg) : dom;
+      drawWrappedFrostedCard(ctx, -tw / 2, -th / 2, tw, th, 36, cardDom);
+
+      if (
+        !drawBasketCardPhoto(
+          ctx,
+          thumbImg,
+          -tw / 2 + 18,
+          -th / 2 + 18,
+          tw - 36,
+          th - 36,
+          24,
+          0.08
+        )
+      ) {
+        drawGbLogoMark(
+          ctx,
+          -58,
+          -58,
+          116,
+          'transparent',
+          '#FFFFFF',
+          'rgba(255,255,255,0.22)'
+        );
+      }
       ctx.restore();
     }
 
+    // Headline + tagline
+    const headAlpha = easeOutCubic(clamp01((s.sceneProgress - 0.16) / 0.28));
+    const headLift = (1 - headAlpha) * 32;
+    ctx.save();
+    ctx.globalAlpha = headAlpha;
+    ctx.translate(0, headLift);
+
+    basketTx(
+      ctx,
+      `Your ${formatVideoRand(data.total)}`,
+      540,
+      1155,
+      `900 116px ${DISPLAY_FONT}`,
+      '#FFFFFF',
+      'center',
+      900
+    );
+    basketTx(
+      ctx,
+      'basket',
+      540,
+      1277,
+      `900 116px ${DISPLAY_FONT}`,
+      '#FFFFFF',
+      'center',
+      900
+    );
+
+    const tagAlpha = easeOutCubic(clamp01((s.sceneProgress - 0.36) / 0.28));
+    ctx.globalAlpha = headAlpha * tagAlpha;
+    basketTx(
+      ctx,
+      'Lowest prices we found today.',
+      540,
+      1412,
+      `700 44px ${DISPLAY_FONT}`,
+      'rgba(255,255,255,0.9)',
+      'center',
+      880
+    );
+    ctx.restore();
+  },
+
+  total(ctx, s, data, images, tSec) {
+    const lastEntry = data.entries[data.entries.length - 1];
+    const lastImg = lastEntry ? (images?.get(lastEntry.id) ?? null) : null;
+    const dom = getCachedBasketDominantColour(lastImg);
+    const fadeIn = easeOutCubic(clamp01(s.sceneProgress / 0.16));
+
+    drawWrappedBackground(ctx, dom, 540, 820, 680, 0.32);
+
+    // Subtle floating bokeh dots (no harsh confetti)
+    ctx.save();
+    for (let k = 0; k < 16; k += 1) {
+      const bx = 120 + basketHash(k, 11) * 840;
+      const by =
+        220 +
+        basketHash(k, 12) * 1440 -
+        ((tSec * (14 + basketHash(k, 13) * 20)) % 90);
+      const r = 10 + basketHash(k, 14) * 32;
+      ctx.globalAlpha = (0.06 + basketHash(k, 15) * 0.09) * fadeIn;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(bx, by, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    drawWrappedHeader(ctx, 26, 118);
+
+    // Strictly 3 font sizes for total scene: 148 (total), 46 (savings + personality), 26 (mono labels)
+    ctx.save();
+    ctx.globalAlpha = fadeIn;
+
+    basketTx(
+      ctx,
+      'BASKET TOTAL',
+      540,
+      580,
+      `700 26px ${MONO_FONT}`,
+      'rgba(255,255,255,0.84)',
+      'center',
+      860
+    );
+
+    basketTx(
+      ctx,
+      formatVideoRand(s.displayTotal),
+      540,
+      748,
+      `900 148px ${DISPLAY_FONT}`,
+      '#FFFFFF',
+      'center',
+      900
+    );
+
+    let nextY = 852;
+    if (data.totalSavings > 0) {
+      const savAlpha = easeOutCubic(clamp01((s.sceneProgress - 0.18) / 0.24));
+      ctx.save();
+      ctx.globalAlpha = fadeIn * savAlpha;
+      const savText = `You save ${formatVideoRand(data.totalSavings)}`;
+      ctx.font = `800 46px ${DISPLAY_FONT}`;
+      const savW = Math.min(880, ctx.measureText(savText).width + 88);
+      ctx.fillStyle = '#0D6E4E';
+      drawRoundedRect(ctx, 540 - savW / 2, nextY, savW, 92, 46);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(110,231,183,0.45)';
+      ctx.lineWidth = 2;
+      drawRoundedRect(ctx, 540 - savW / 2, nextY, savW, 92, 46);
+      ctx.stroke();
+      basketTx(
+        ctx,
+        savText,
+        540,
+        nextY + 62,
+        `800 46px ${DISPLAY_FONT}`,
+        '#FFFFFF',
+        'center',
+        savW - 44
+      );
+      basketTx(
+        ctx,
+        'vs the dearest shop we compare',
+        540,
+        nextY + 132,
+        `700 26px ${MONO_FONT}`,
+        'rgba(255,255,255,0.86)',
+        'center',
+        880
+      );
+      ctx.restore();
+      nextY += 196;
+    }
+
+    // Personality badge
+    const badgeAlpha = easeOutCubic(clamp01((s.sceneProgress - 0.34) / 0.26));
+    ctx.save();
+    ctx.globalAlpha = fadeIn * badgeAlpha;
+    const personalityText = data.personality;
+    ctx.font = `800 46px ${DISPLAY_FONT}`;
+    const pW = Math.min(880, ctx.measureText(personalityText).width + 92);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    drawRoundedRect(ctx, 540 - pW / 2, nextY, pW, 92, 46);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.30)';
+    ctx.lineWidth = 2;
+    drawRoundedRect(ctx, 540 - pW / 2, nextY, pW, 92, 46);
+    ctx.stroke();
+    basketTx(
+      ctx,
+      personalityText,
+      540,
+      nextY + 62,
+      `800 46px ${DISPLAY_FONT}`,
+      '#FFFFFF',
+      'center',
+      pW - 44
+    );
+    ctx.restore();
+
+    // Supporting metadata + honest disclaimer footer
+    basketTx(
+      ctx,
+      `${data.entries.length} products · ${basketShopsLine(data)}`,
+      540,
+      1540,
+      `700 26px ${MONO_FONT}`,
+      'rgba(255,255,255,0.86)',
+      'center',
+      900
+    );
     basketTx(
       ctx,
       basketFooterLine(data),
       540,
-      1700,
-      `600 32px ${DISPLAY_FONT}`,
-      'rgba(255,255,255,.85)',
-      undefined,
-      960
+      1720,
+      `700 26px ${MONO_FONT}`,
+      'rgba(255,255,255,0.78)',
+      'center',
+      900
     );
-    ctx.globalAlpha = 1;
-    basketConfetti(ctx, s.sceneProgress * 2.8, [
-      BASKET_YELLOW,
-      '#fff',
-      BASKET_INK,
-      '#FF3D7F',
-      '#00C8FF',
-    ]);
+    ctx.restore();
   },
 
-  cta(ctx, s, _data, _images, tSec) {
-    ctx.fillStyle = BASKET_INK;
-    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
-    drawBasketMarqueeBand(
-      ctx,
-      230,
-      -0.06,
-      'FREE IN THE APP  •  ',
-      BASKET_YELLOW,
-      BASKET_INK,
-      1,
-      tSec
-    );
-    drawBasketMarqueeBand(
-      ctx,
-      1700,
-      0.06,
-      'GROCERY BUDDY ZA  •  ',
-      BASKET_YELLOW,
-      BASKET_INK,
-      -1,
-      tSec
-    );
+  cta(ctx, s, data, images) {
+    const firstImg = data.entries[0] ? (images?.get(data.entries[0].id) ?? null) : null;
+    const dom = getCachedBasketDominantColour(firstImg);
+    const fadeIn = easeOutCubic(clamp01(s.sceneProgress / 0.22));
 
-    const k = easeOutBack(s.sceneProgress * 3);
+    drawWrappedBackground(ctx, dom, 540, 680, 620, 0.30);
+
+    // Strictly 3 font sizes for cta scene: 84 (headline), 44 (URL pill + brand), 26 (mono eyebrow)
+    ctx.save();
+    ctx.globalAlpha = fadeIn;
+
+    const scale = 0.92 + 0.08 * easeOutCubic(clamp01(s.sceneProgress / 0.3));
     ctx.save();
     ctx.translate(540, 560);
-    ctx.scale(0.7 + 0.3 * k, 0.7 + 0.3 * k);
-    ctx.rotate((1 - k) * 0.4);
-    drawGbLogoMark(ctx, -100, -100, 200, BASKET_YELLOW, BASKET_INK, BASKET_YELLOW);
+    ctx.scale(scale, scale);
+    drawWrappedFrostedCard(ctx, -104, -104, 208, 208, 52);
+    drawGbLogoMark(
+      ctx,
+      -68,
+      -68,
+      136,
+      'transparent',
+      '#FFFFFF',
+      'rgba(255,255,255,0.22)'
+    );
     ctx.restore();
 
-    ctx.globalAlpha = clamp01(s.sceneProgress * 3);
+    basketTx(
+      ctx,
+      'COMPARE PRICES DAILY',
+      540,
+      768,
+      `700 26px ${MONO_FONT}`,
+      'rgba(255,255,255,0.82)',
+      'center',
+      880
+    );
+
     basketTx(
       ctx,
       'Compare your whole list',
       540,
-      900,
+      910,
       `900 84px ${DISPLAY_FONT}`,
-      '#fff',
-      undefined,
-      1000
+      '#FFFFFF',
+      'center',
+      900
     );
     basketTx(
       ctx,
       'free in the app',
       540,
-      1000,
+      1012,
       `900 84px ${DISPLAY_FONT}`,
-      BASKET_YELLOW
+      '#FFFFFF',
+      'center',
+      900
     );
 
-    ctx.fillStyle = BASKET_YELLOW;
-    drawRoundedRect(ctx, 150, 1130, 780, 120, 60);
+    const pillW = 760;
+    const pillH = 112;
+    ctx.fillStyle = '#FFFFFF';
+    drawRoundedRect(ctx, 540 - pillW / 2, 1148, pillW, pillH, 56);
     ctx.fill();
     basketTx(
       ctx,
       CONTENT_WEBSITE_URL,
       540,
-      1208,
-      `800 52px ${MONO_FONT}`,
-      BASKET_INK,
-      undefined,
-      720
+      1219,
+      `800 44px ${DISPLAY_FONT}`,
+      '#141414',
+      'center',
+      pillW - 56
     );
+
     basketTx(
       ctx,
       'Grocery Buddy ZA',
       540,
-      1400,
+      1390,
       `700 44px ${DISPLAY_FONT}`,
-      'rgba(255,255,255,.7)'
+      'rgba(255,255,255,0.86)',
+      'center',
+      880
     );
-    ctx.globalAlpha = 1;
+    ctx.restore();
   },
 };
 

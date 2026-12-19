@@ -274,13 +274,29 @@ export async function exportContentVideoMp4(options: ExportMp4Options): Promise<
 
   options.onProgress?.(2, 'Preparing frames…');
 
-  const webCodecsBlob = await encodeWithWebCodecs(canvas, ctx, options);
+  let effectiveOptions = options;
+  if (options.format === 'basket-story' && options.basket?.readyPromise) {
+    options.onProgress?.(4, 'Loading basket photos…');
+    const resolvedImages = await options.basket.readyPromise.catch(
+      () => options.basket?.images ?? new Map<string, HTMLImageElement | null>()
+    );
+    checkAborted(options.signal);
+    effectiveOptions = {
+      ...options,
+      basket: {
+        ...options.basket,
+        images: resolvedImages,
+      },
+    };
+  }
+
+  const webCodecsBlob = await encodeWithWebCodecs(canvas, ctx, effectiveOptions);
   if (webCodecsBlob) {
     options.onProgress?.(100, 'Done');
     return webCodecsBlob;
   }
 
-  const serverBlob = await encodeViaServerFfmpeg(canvas, ctx, options);
+  const serverBlob = await encodeViaServerFfmpeg(canvas, ctx, effectiveOptions);
   options.onProgress?.(100, 'Done');
   return serverBlob;
 }

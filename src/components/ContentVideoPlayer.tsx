@@ -21,6 +21,7 @@ import {
   makeVideoDownloadFilename,
   renderContentVideoFrame,
 } from '../lib/contentVideo';
+import type {BasketImagesLoadState} from '../lib/basketImages';
 import {exportContentVideoMp4} from '../lib/mp4Exporter';
 
 interface ContentVideoPlayerProps {
@@ -31,6 +32,8 @@ interface ContentVideoPlayerProps {
   onFormatMetaChange?: (width: number, height: number, durationSec: number) => void;
   basketItems?: ContentSpecialItem[];
   basketImages?: Map<string, HTMLImageElement | null>;
+  basketLoadState?: BasketImagesLoadState;
+  basketImagesReadyPromise?: Promise<Map<string, HTMLImageElement | null>>;
   onShuffleBasket?: () => void;
 }
 
@@ -42,6 +45,8 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
   onFormatMetaChange,
   basketItems,
   basketImages,
+  basketLoadState,
+  basketImagesReadyPromise,
   onShuffleBasket,
 }: ContentVideoPlayerProps) {
   const [videoFormat, setVideoFormat] = useState<ContentVideoFormat>('price-race');
@@ -61,6 +66,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
   const basketItemsList = useMemo(() => basketItems ?? [], [basketItems]);
   const basketReady = basketItemsList.length >= BASKET_STORY_MIN_ITEMS;
   const isBasketFormat = videoFormat === 'basket-story';
+  const basketLoading = Boolean(isBasketFormat && basketLoadState?.isLoading);
   const basketContext = useMemo<BasketStoryContext | undefined>(
     () =>
       isBasketFormat
@@ -68,9 +74,10 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
             items: basketItemsList,
             images: basketImages,
             style: basketStyle,
+            readyPromise: basketImagesReadyPromise,
           }
         : undefined,
-    [isBasketFormat, basketItemsList, basketImages, basketStyle]
+    [isBasketFormat, basketItemsList, basketImages, basketStyle, basketImagesReadyPromise]
   );
   const canRenderPreview = isBasketFormat ? basketReady : Boolean(selectedItem);
 
@@ -219,7 +226,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
 
   const handleDownloadMp4 = useCallback(async () => {
     const targetItem = selectedItem ?? basketItemsList[0];
-    if (!targetItem || !canRenderPreview || exportingMp4) return;
+    if (!targetItem || !canRenderPreview || exportingMp4 || basketLoading) return;
     const controller = new AbortController();
     exportAbortRef.current = controller;
     setExportingMp4(true);
@@ -270,6 +277,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
     basketItemsList,
     canRenderPreview,
     exportingMp4,
+    basketLoading,
     videoFormat,
     loadedCanvasImage,
     basketContext,
@@ -371,9 +379,23 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
           className="mt-2.5 rounded-xl border border-zinc-300 bg-[var(--gb-slip-paper)] p-3 space-y-2"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-xs font-extrabold uppercase tracking-wider text-[var(--gb-slip-ink)]">
-              Basket ({basketItemsList.length} {basketItemsList.length === 1 ? 'product' : 'products'})
-            </span>
+            <div className="min-w-0">
+              <span className="font-mono text-xs font-extrabold uppercase tracking-wider text-[var(--gb-slip-ink)]">
+                Basket ({basketItemsList.length} {basketItemsList.length === 1 ? 'product' : 'products'})
+              </span>
+              {basketLoading && basketLoadState && (
+                <p
+                  data-testid="basket-loading-photos"
+                  aria-live="polite"
+                  className="mt-0.5 flex items-center gap-1.5 font-mono text-xs font-semibold text-zinc-600"
+                >
+                  <Loader2 className="h-3 w-3 animate-spin shrink-0" aria-hidden="true" />
+                  <span>
+                    Loading photos {basketLoadState.loadedCount}/{basketLoadState.totalCount}
+                  </span>
+                </p>
+              )}
+            </div>
             {onShuffleBasket && (
               <button
                 type="button"
@@ -534,7 +556,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
         <button
           type="button"
           data-testid="download-mp4-btn"
-          disabled={!canRenderPreview || exportingMp4}
+          disabled={!canRenderPreview || exportingMp4 || basketLoading}
           onClick={() => void handleDownloadMp4()}
           className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-4 text-sm font-extrabold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow-hover)] active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed transition-all cursor-pointer"
         >
@@ -545,6 +567,13 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
                 {exportProgress
                   ? `${exportProgress.stage} ${exportProgress.pct}%`
                   : 'Exporting MP4…'}
+              </span>
+            </>
+          ) : basketLoading && basketLoadState ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+              <span>
+                Loading photos {basketLoadState.loadedCount}/{basketLoadState.totalCount}
               </span>
             </>
           ) : (
