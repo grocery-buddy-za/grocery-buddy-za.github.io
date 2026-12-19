@@ -17,6 +17,7 @@ import {LANGUAGE_OPTIONS, t} from '../lib/i18n';
 import type {LanguageCode} from '../types/grocery';
 import {GoogleSignIn} from './GoogleSignIn';
 import type {LegalTab} from './LegalModal';
+import {DeliveryFuelSettings} from './profile/DeliveryFuelSettings';
 import {PWAInstallButton} from './PWAInstallButton';
 
 interface ProfileModalProps {
@@ -302,6 +303,8 @@ export function ProfileModal({
                 </button>
               </div>
             </div>
+
+            <DeliveryFuelSettings />
           </section>
 
           {/* Settings & Info */}

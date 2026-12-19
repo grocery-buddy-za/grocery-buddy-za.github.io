@@ -48,6 +48,7 @@ import {CompareRowSkeleton} from '../ViewSkeleton';
 import {WhereToBuyCard} from '../WhereToBuyCard';
 import {BuddySplitAndStores} from './BuddySplitAndStores';
 import {BuddyWatchlistSection} from './BuddyWatchlistSection';
+import {TrueCostSection} from './TrueCostSection';
 
 const LOYALTY_CARDS: Array<{
   key: LoyaltyCardKey;
@@ -150,6 +151,7 @@ interface BuddyResultsStepProps {
   onChangeBudgetItemTier?: (needId: string, tier: BudgetItemTier) => void;
   onToggleRejectBudgetSwap?: (swapId: string) => void;
   onApplyBudgetBasket?: (order: Record<string, number>, savedAmount: number) => void;
+  onOpenSettings?: () => void;
 }
 
 export function BuddyResultsStep({
@@ -230,6 +232,7 @@ export function BuddyResultsStep({
   onChangeBudgetItemTier,
   onToggleRejectBudgetSwap,
   onApplyBudgetBasket,
+  onOpenSettings,
 }: BuddyResultsStepProps) {
   return (
     <div className="space-y-5">
@@ -587,6 +590,19 @@ export function BuddyResultsStep({
           </>
         )}
       </section>
+
+      {needs.length > 0 && catalogueStatus !== 'loading' && (
+        <TrueCostSection
+          needs={needs}
+          byId={byId}
+          catalogue={catalogue}
+          ownedCards={ownedCards}
+          costPerExtraStore={costPerExtraStore}
+          onToggleCard={onToggleCard}
+          onQuickAddProduct={onQuickAddProduct}
+          onOpenSettings={onOpenSettings}
+        />
+      )}
 
       {/* Budget & Loyalty Preferences Drawer */}
       {showPreferences && (

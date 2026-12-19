@@ -90,6 +90,7 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
       parsed.selectedShop === 'checkers' ||
       parsed.selectedShop === 'pnp' ||
       parsed.selectedShop === 'shoprite' ||
+      parsed.selectedShop === 'spar' ||
       parsed.selectedShop === 'woolworths' ||
       parsed.selectedShop === 'makro' ||
       parsed.selectedShop === 'dischem' ||
@@ -329,9 +330,16 @@ export function useSpecialsData({
     for (const item of res.catalogues) {
       if (
         !item.storeKey ||
-        !['pnp', 'shoprite', 'checkers', 'woolworths', 'makro', 'dischem', 'clicks'].includes(
-          item.storeKey
-        )
+        ![
+          'pnp',
+          'shoprite',
+          'spar',
+          'checkers',
+          'woolworths',
+          'makro',
+          'dischem',
+          'clicks',
+        ].includes(item.storeKey)
       ) {
         continue;
       }

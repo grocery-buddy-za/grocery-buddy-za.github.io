@@ -45,6 +45,7 @@ import {
   FLYER_DISK_CACHE_PATH,
   FLYER_INITIAL_WARMUP_DELAY_MS,
   FLYER_REFRESH_INTERVAL_MS,
+  isCompleteLiveFlyerSnapshot,
   isValidLiveFlyerSnapshot,
   type LiveFlyerCacheSnapshot,
   type LiveFlyerEntry,
@@ -1532,7 +1533,7 @@ async function readLiveCatalogueDiskSnapshot(): Promise<LiveFlyerCacheSnapshot |
     const raw = await fs.readFile(FLYER_DISK_CACHE_PATH, 'utf8');
     const parsed = JSON.parse(raw) as unknown;
     if (
-      isValidLiveFlyerSnapshot(parsed, Date.now(), FLYER_DISK_CACHE_MAX_AGE_MS)
+      isCompleteLiveFlyerSnapshot(parsed, Date.now(), FLYER_DISK_CACHE_MAX_AGE_MS)
     ) {
       return parsed;
     }
@@ -1918,7 +1919,11 @@ async function fetchLiveGuzzleSlides(
       if (storeKey === 'pnp') continue;
       const cfg = STORE_CATALOGUE_META[storeKey];
       const prefixRe =
-        storeKey === 'dischem' ? /^Dis-?Chem\b/i : new RegExp(`^${cfg.store}\\b`, 'i');
+        storeKey === 'dischem'
+          ? /^Dis-?Chem\b/i
+          : storeKey === 'spar'
+            ? /^(?:SPAR|SUPERSPAR|KWIKSPAR|TOPS\s+AT\s+SPAR)\b/i
+            : new RegExp(`^${cfg.store}\\b`, 'i');
 
       const general: ScoredFlyerSlide[] = [];
       const secondary: ScoredFlyerSlide[] = [];
@@ -2203,6 +2208,24 @@ async function fetchFreshLiveStoreCatalogues(): Promise<LiveStoreCatalogue[]> {
         flyers,
         source: 'live',
       });
+    } else if (storeKey === 'spar') {
+      const fallbackSlide: NonNullable<LiveStoreCatalogue['flyers']>[number] = {
+        title: cfg.defaultTitle,
+        validLabel: cfg.defaultValidLabel,
+        url: cfg.url,
+        image: '/catalogue-spar.svg',
+      };
+      ordered.push({
+        storeKey,
+        store: cfg.store,
+        title: cfg.defaultTitle,
+        validLabel: cfg.defaultValidLabel,
+        url: cfg.url,
+        color: cfg.color,
+        image: fallbackSlide.image,
+        flyers: [fallbackSlide],
+        source: 'live',
+      });
     }
   }
   return ordered;
@@ -2232,7 +2255,16 @@ async function getLiveStoreCatalogues(options?: {
     };
   }
 
-  if (!forceRefresh && liveCatalogueCache && liveCatalogueCache.expiresAt > now) {
+  const hasSparInMem = Boolean(
+    liveCatalogueCache?.data?.some((entry) => entry.storeKey === 'spar')
+  );
+
+  if (
+    !forceRefresh &&
+    liveCatalogueCache &&
+    hasSparInMem &&
+    liveCatalogueCache.expiresAt > now
+  ) {
     return {
       catalogues: liveCatalogueCache.data,
       refreshedAt: liveCatalogueCache.refreshedAt,
@@ -2241,7 +2273,7 @@ async function getLiveStoreCatalogues(options?: {
     };
   }
 
-  if (!forceRefresh && !liveCatalogueCache) {
+  if (!forceRefresh && (!liveCatalogueCache || !hasSparInMem)) {
     const diskSnapshot = await readLiveCatalogueDiskSnapshot();
     if (diskSnapshot) {
       const diskRefreshedMs = Date.parse(diskSnapshot.refreshedAt);

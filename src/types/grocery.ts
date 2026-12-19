@@ -9,7 +9,7 @@ export type ShopKey =
   | 'clicks';
 export type ComingSoonShopKey = 'boxer';
 export type ShopMode = 'mix' | ShopKey;
-export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'tech' | 'signin';
+export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'stokvel' | 'tech' | 'signin';
 export type SortOption = 'p-asc' | 'p-desc' | 'u-asc' | 's-asc' | 's-desc' | 'v';
 export type LoyaltyCardKey =
   | 'xtra'
@@ -543,3 +543,46 @@ export interface PersonalInflationResult {
   items: PersonalInflationItem[];
 }
 
+export type StokvelType = 'hamper' | 'monthly';
+export type StokvelHamperTemplateKey = 'festive' | 'monthly_staples' | 'braai' | 'custom';
+
+export interface StokvelMember {
+  id: string;
+  /** First name only — never phone numbers or ID numbers. */
+  firstName: string;
+  contributionOverride?: number;
+}
+
+export interface StokvelLedgerEntry {
+  id: string;
+  memberId: string;
+  /** YYYY-MM */
+  monthKey: string;
+  amount: number;
+  /** ISO YYYY-MM-DD when marked paid, or omitted/undefined if unpaid. */
+  paidOn?: string;
+}
+
+export interface StokvelHamperLine {
+  id: string;
+  query: string;
+  qtyPerHamper: number;
+  productId?: string;
+}
+
+export interface Stokvel {
+  id: string;
+  name: string;
+  type: StokvelType;
+  members: StokvelMember[];
+  /** Default monthly contribution in Rand per member. */
+  monthlyContribution: number;
+  /** Optional target payout/buying date (ISO YYYY-MM-DD, e.g. 2026-12-15). */
+  targetDate?: string;
+  hamperTemplate?: StokvelHamperTemplateKey;
+  /** False = hamperCount equals member count; true = one shared bulk buy. */
+  sharedBulkBuy?: boolean;
+  hamperLines?: StokvelHamperLine[];
+  ledger?: StokvelLedgerEntry[];
+  createdAt: number;
+}

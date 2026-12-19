@@ -48,6 +48,7 @@ import type {
   ReceiptConsentState,
   SavedList,
   ShopMode,
+  Stokvel,
   StoredReceiptSlip,
 } from '../types/grocery';
 
@@ -471,6 +472,16 @@ export async function loadUserCloudState(
     }
   }
 
+  let stokvels: Stokvel[] | undefined;
+  try {
+    const loadedStokvels = await loadStokvelsFromCloud(uid);
+    if (loadedStokvels.length > 0) {
+      stokvels = loadedStokvels;
+    }
+  } catch {
+    // Non-fatal: keep local stokvels if offline
+  }
+
   const partial: Partial<PersistedAppState> = {
     updatedAt: cloudUpdatedAt,
     activeListId,
@@ -546,6 +557,7 @@ export async function loadUserCloudState(
           ...(receiptSlips !== undefined ? {receiptSlips} : {}),
         }
       : {}),
+    ...(stokvels !== undefined ? {stokvels} : {}),
   };
 
   return {partial, cloudUpdatedAt};
@@ -795,6 +807,172 @@ export async function deleteAllReceiptSlipsFromCloud(uid: string): Promise<void>
   }
 }
 
+export async function loadStokvelsFromCloud(uid: string): Promise<Stokvel[]> {
+  const path = `users/${uid}/stokvels`;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'stokvels'),
+      where('ownerUid', '==', uid)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => {
+        const raw = d.data() as Record<string, unknown>;
+        return {
+          id: String(raw.id || d.id),
+          name: String(raw.name || 'Our Stokvel').slice(0, 80),
+          type: raw.type === 'monthly' ? ('monthly' as const) : ('hamper' as const),
+          members: Array.isArray(raw.members)
+            ? (raw.members as Stokvel['members'])
+            : [],
+          monthlyContribution:
+            typeof raw.monthlyContribution === 'number' ? raw.monthlyContribution : 0,
+          ...(typeof raw.targetDate === 'string' ? {targetDate: raw.targetDate} : {}),
+          ...(typeof raw.hamperTemplate === 'string'
+            ? {hamperTemplate: raw.hamperTemplate as Stokvel['hamperTemplate']}
+            : {}),
+          sharedBulkBuy: Boolean(raw.sharedBulkBuy),
+          hamperLines: Array.isArray(raw.hamperLines)
+            ? (raw.hamperLines as Stokvel['hamperLines'])
+            : [],
+          ledger: Array.isArray(raw.ledger)
+            ? (raw.ledger as Stokvel['ledger'])
+            : [],
+          createdAt:
+            typeof raw.clientCreatedAt === 'number'
+              ? raw.clientCreatedAt
+              : toEpochMs(raw.createdAt, Date.now()),
+        };
+      })
+      .sort((a, b) => b.createdAt - a.createdAt);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveStokvelToCloud(
+  uid: string,
+  stokvel: Stokvel
+): Promise<void> {
+  const stokvelId = sanitizeId(stokvel.id, `stokvel-${Date.now()}`);
+  const path = `users/${uid}/stokvels/${stokvelId}`;
+  const ref = doc(db, 'users', uid, 'stokvels', stokvelId);
+  const cleanFirstName = (s: string, idx: number) =>
+    String(s || '')
+      .replace(/[0-9+@#()]/g, ' ')
+      .trim()
+      .split(/\s+/)[0]
+      ?.slice(0, 32) || `Member ${idx + 1}`;
+
+  const mutableFields = stripUndefined({
+    name: String(stokvel.name || 'Our Stokvel').trim().slice(0, 80) || 'Our Stokvel',
+    type: stokvel.type === 'monthly' ? 'monthly' : 'hamper',
+    members: (stokvel.members || []).slice(0, 60).map((m, idx) =>
+      stripUndefined({
+        id: sanitizeId(m.id, `m-${idx + 1}`).slice(0, 64),
+        firstName: cleanFirstName(m.firstName, idx),
+        contributionOverride:
+          typeof m.contributionOverride === 'number' &&
+          Number.isFinite(m.contributionOverride) &&
+          m.contributionOverride >= 0
+            ? Math.round(m.contributionOverride * 100) / 100
+            : undefined,
+      })
+    ),
+    monthlyContribution: clampBudget(stokvel.monthlyContribution, 100000, 0),
+    targetDate:
+      typeof stokvel.targetDate === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(stokvel.targetDate)
+        ? stokvel.targetDate
+        : undefined,
+    hamperTemplate: stokvel.hamperTemplate,
+    sharedBulkBuy: Boolean(stokvel.sharedBulkBuy),
+    hamperLines: (stokvel.hamperLines || []).slice(0, 80).map((line, idx) =>
+      stripUndefined({
+        id: sanitizeId(line.id, `hl-${idx + 1}`).slice(0, 64),
+        query: String(line.query || '').trim().slice(0, 120),
+        qtyPerHamper:
+          typeof line.qtyPerHamper === 'number' && line.qtyPerHamper > 0
+            ? Math.min(50, Math.round(line.qtyPerHamper))
+            : 1,
+        productId:
+          typeof line.productId === 'string' && line.productId
+            ? line.productId.slice(0, 128)
+            : undefined,
+      })
+    ),
+    ledger: (stokvel.ledger || []).slice(0, 1000).map((entry, idx) =>
+      stripUndefined({
+        id: sanitizeId(entry.id, `le-${idx + 1}`).slice(0, 80),
+        memberId: String(entry.memberId || '').slice(0, 64),
+        monthKey: String(entry.monthKey || '').slice(0, 7),
+        amount:
+          typeof entry.amount === 'number' && entry.amount >= 0
+            ? Math.round(entry.amount * 100) / 100
+            : 0,
+        paidOn:
+          typeof entry.paidOn === 'string' &&
+          /^\d{4}-\d{2}-\d{2}$/.test(entry.paidOn)
+            ? entry.paidOn
+            : undefined,
+      })
+    ),
+  });
+
+  try {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) {
+      await setDoc(ref, {
+        id: stokvelId,
+        ownerUid: uid,
+        ...mutableFields,
+        clientCreatedAt:
+          typeof stokvel.createdAt === 'number' && stokvel.createdAt >= 0
+            ? stokvel.createdAt
+            : Date.now(),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        ...mutableFields,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteStokvelFromCloud(
+  uid: string,
+  stokvelId: string
+): Promise<void> {
+  const cleanId = sanitizeId(stokvelId, stokvelId);
+  const path = `users/${uid}/stokvels/${cleanId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'stokvels', cleanId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function deleteAllStokvelsFromCloud(uid: string): Promise<void> {
+  const path = `users/${uid}/stokvels`;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'stokvels'),
+      where('ownerUid', '==', uid)
+    );
+    const snap = await getDocs(q);
+    for (const d of snap.docs) {
+      await deleteDoc(d.ref);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 export async function syncFullAccountToCloud(
   uid: string,
   user: GoogleUser,
@@ -957,6 +1135,12 @@ export async function deleteUserAccountAndData(uid: string): Promise<void> {
     await deleteAllReceiptSlipsFromCloud(uid);
   } catch {
     // Non-fatal if user never synced receipt slips
+  }
+
+  try {
+    await deleteAllStokvelsFromCloud(uid);
+  } catch {
+    // Non-fatal if user never synced stokvels
   }
 
   const workspacePath = `users/${uid}/workspace/state`;

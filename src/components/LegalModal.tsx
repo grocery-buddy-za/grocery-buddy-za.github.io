@@ -416,7 +416,12 @@ export function LegalModal({
                   erase all saved slips and revoke consent at any time via
                   &ldquo;Delete all my slip data&rdquo;. Any feedback or
                   price/photo correction reports you submit are stored solely to
-                  fix catalogue inaccuracies.
+                  fix catalogue inaccuracies. In Stokvel Mode (planning and
+                  record-keeping only, no money or payments handled), store only
+                  first names and amounts you are comfortable saving — never
+                  phone numbers or ID numbers. Stokvel data stays local on your
+                  device and, when signed in, in your owner-only cloud storage,
+                  and can be deleted permanently inside the app at any time.
                 </p>
               </section>
 
@@ -584,8 +589,11 @@ export function LegalModal({
                 <p>
                   Store opening and closing times are sourced live from Google
                   Maps or OpenStreetMap community data when available and may
-                  omit public-holiday changes. Basket totals, unit prices, and
-                  monthly spend logs are household budgeting aids only.
+                  omit public-holiday changes. Basket totals, unit prices,
+                  delivery fees, fuel trip costs, and monthly spend logs are
+                  user-editable planning aids only. Stokvel Mode is strictly for
+                  group planning and record-keeping and never handles money or
+                  payments.
                 </p>
               </section>
 

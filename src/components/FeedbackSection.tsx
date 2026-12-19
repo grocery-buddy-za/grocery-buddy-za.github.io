@@ -89,6 +89,7 @@ const VIEW_LABELS: Record<AppView, string> = {
   buddy: 'List Buddy',
   pantry: 'Pantry & AI',
   specials: 'Specials',
+  stokvel: 'Stokvel Mode',
   order: 'My Order',
   tech: 'SaveTechCache ZA',
   signin: 'Sign-In Flyer',

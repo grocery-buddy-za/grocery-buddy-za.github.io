@@ -548,6 +548,7 @@ export function BuddyView({
           onChangeBudgetItemTier={onChangeBudgetItemTier}
           onToggleRejectBudgetSwap={onToggleRejectBudgetSwap}
           onApplyBudgetBasket={onApplyBudgetBasket}
+          onOpenSettings={onOpenProfile}
         />
       )}
 

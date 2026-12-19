@@ -21,6 +21,7 @@ import type {
   ShopComparisonRow,
   ShopMode,
   SpendLogEntry,
+  Stokvel,
 } from '../../types/grocery';
 import type {BuddyStep} from '../BuddyView';
 import {ErrorBoundary} from '../ErrorBoundary';
@@ -41,6 +42,9 @@ const SaveTechCacheView = lazy(() =>
 );
 const SpecialsView = lazy(() =>
   import('../SpecialsView').then((m) => ({default: m.SpecialsView}))
+);
+const StokvelView = lazy(() =>
+  import('../stokvel/StokvelView').then((m) => ({default: m.StokvelView}))
 );
 
 interface MainAppViewsProps {
@@ -110,6 +114,8 @@ interface MainAppViewsProps {
     handleToggleRejectBudgetSwap: (swapId: string) => void;
     handleApplyBudgetBasket: (nextOrder: Record<string, number>, savedAmount: number) => void;
     handleDeleteAllReceiptSlips: () => Promise<void>;
+    handleSaveStokvel: (stokvel: Stokvel) => void;
+    handleDeleteStokvel: (id: string) => void;
   };
   onSetFeedbackPrefill?: (prefill: FeedbackPrefill) => void;
   scrollAreaRef?: RefObject<HTMLElement | null>;
@@ -552,6 +558,18 @@ export function MainAppViews({
                   )}
                   onBrowseSpecials={() => onNavigate('specials')}
                   onRequestSignIn={() => onNavigate('signin')}
+                />
+              )}
+
+              {view === 'stokvel' && (
+                <StokvelView
+                  stokvels={appState.stokvels ?? []}
+                  catalogue={catalogue}
+                  ownedCards={ownedCards}
+                  onSaveStokvel={actions.handleSaveStokvel}
+                  onDeleteStokvel={actions.handleDeleteStokvel}
+                  onOpenBarcodeScanner={onOpenBarcodeScanner}
+                  onNotify={onNotify}
                 />
               )}
             </>

@@ -33,6 +33,12 @@ export const VIEW_SEO_META: Record<AppView, ViewSeoMeta> = {
       'Tick off items down the aisle, see exact totals per store, export a printable PDF checklist, or share your grocery list on WhatsApp.',
     path: '/?view=order',
   },
+  stokvel: {
+    title: 'Stokvel Mode — Group Hamper & Savings Planner | Grocery Buddy ZA',
+    description:
+      'Plan group hampers and bulk grocery buys together: track contributions with first names only, compare bulk unit prices across 8 SA retailers, and share clean summaries.',
+    path: '/?view=stokvel',
+  },
   tech: {
     title: 'SaveTechCache ZA — SA Tech & Appliance Compare (Coming Soon)',
     description:

@@ -18,6 +18,7 @@ import type {
   ShopKey,
   ShopMode,
   SpendLogEntry,
+  Stokvel,
   StoredReceiptSlip,
   WatchedItem,
 } from '../types/grocery';
@@ -64,6 +65,7 @@ export interface PersistedAppState {
   acceptedBudgetSwapSavings?: number;
   receiptSlips?: StoredReceiptSlip[];
   receiptConsent?: ReceiptConsentState;
+  stokvels?: Stokvel[];
 }
 
 export const STARTER_PANTRY_ITEMS: PantryItem[] = [
@@ -222,6 +224,7 @@ export const DEFAULT_APP_STATE: PersistedAppState = {
     scanConsented: false,
     cloudSyncConsented: false,
   },
+  stokvels: [],
 };
 
 export const SEED_CATALOGUE: RawCataloguePayload = {
@@ -651,6 +654,98 @@ export function normalizeAppState(
       : {}),
   };
 
+  const sanitizeMemberFirstName = (name: unknown, idx: number): string => {
+    const cleaned = String(name || '')
+      .replace(/[0-9+@#()]/g, ' ')
+      .trim()
+      .split(/\s+/)[0] || `Member ${idx + 1}`;
+    return cleaned.slice(0, 32);
+  };
+
+  const stokvels: Stokvel[] = Array.isArray(raw.stokvels)
+    ? raw.stokvels
+        .filter((sv) => sv && typeof sv === 'object' && typeof sv.id === 'string')
+        .slice(0, 20)
+        .map((sv) => ({
+          id: String(sv.id).slice(0, 64),
+          name: String(sv.name || 'Our Stokvel').trim().slice(0, 80) || 'Our Stokvel',
+          type: sv.type === 'monthly' ? 'monthly' : 'hamper',
+          members: Array.isArray(sv.members)
+            ? sv.members
+                .filter((m) => m && typeof m === 'object')
+                .slice(0, 60)
+                .map((m, idx) => ({
+                  id: String(m.id || `m-${idx + 1}`).slice(0, 64),
+                  firstName: sanitizeMemberFirstName(m.firstName, idx),
+                  ...(typeof m.contributionOverride === 'number' &&
+                  Number.isFinite(m.contributionOverride) &&
+                  m.contributionOverride >= 0
+                    ? {contributionOverride: Math.round(m.contributionOverride * 100) / 100}
+                    : {}),
+                }))
+            : [],
+          monthlyContribution:
+            typeof sv.monthlyContribution === 'number' &&
+            Number.isFinite(sv.monthlyContribution) &&
+            sv.monthlyContribution >= 0
+              ? Math.round(sv.monthlyContribution * 100) / 100
+              : 0,
+          ...(typeof sv.targetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sv.targetDate)
+            ? {targetDate: sv.targetDate}
+            : {}),
+          ...(sv.hamperTemplate === 'festive' ||
+          sv.hamperTemplate === 'monthly_staples' ||
+          sv.hamperTemplate === 'braai' ||
+          sv.hamperTemplate === 'custom'
+            ? {hamperTemplate: sv.hamperTemplate}
+            : {}),
+          sharedBulkBuy: Boolean(sv.sharedBulkBuy),
+          hamperLines: Array.isArray(sv.hamperLines)
+            ? sv.hamperLines
+                .filter((hl) => hl && typeof hl === 'object' && typeof hl.query === 'string')
+                .slice(0, 80)
+                .map((hl, idx) => ({
+                  id: String(hl.id || `hl-${idx + 1}`).slice(0, 64),
+                  query: String(hl.query).trim().slice(0, 120),
+                  qtyPerHamper:
+                    typeof hl.qtyPerHamper === 'number' && Number.isFinite(hl.qtyPerHamper) && hl.qtyPerHamper > 0
+                      ? Math.min(50, Math.round(hl.qtyPerHamper))
+                      : 1,
+                  ...(typeof hl.productId === 'string' && hl.productId
+                    ? {productId: hl.productId.slice(0, 128)}
+                    : {}),
+                }))
+            : [],
+          ledger: Array.isArray(sv.ledger)
+            ? sv.ledger
+                .filter(
+                  (le) =>
+                    le &&
+                    typeof le === 'object' &&
+                    typeof le.memberId === 'string' &&
+                    typeof le.monthKey === 'string'
+                )
+                .slice(0, 1000)
+                .map((le, idx) => ({
+                  id: String(le.id || `le-${idx + 1}`).slice(0, 80),
+                  memberId: String(le.memberId).slice(0, 64),
+                  monthKey: String(le.monthKey).slice(0, 7),
+                  amount:
+                    typeof le.amount === 'number' && Number.isFinite(le.amount) && le.amount >= 0
+                      ? Math.round(le.amount * 100) / 100
+                      : 0,
+                  ...(typeof le.paidOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(le.paidOn)
+                    ? {paidOn: le.paidOn}
+                    : {}),
+                }))
+            : [],
+          createdAt:
+            typeof sv.createdAt === 'number' && Number.isFinite(sv.createdAt)
+              ? sv.createdAt
+              : Date.now(),
+        }))
+    : [];
+
   return {
     ...DEFAULT_APP_STATE,
     ...raw,
@@ -686,6 +781,7 @@ export function normalizeAppState(
     acceptedBudgetSwapSavings,
     receiptSlips,
     receiptConsent,
+    stokvels,
   };
 }
 

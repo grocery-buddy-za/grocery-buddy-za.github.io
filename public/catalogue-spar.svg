@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 352" role="img" aria-label="SPAR Weekly Specials Flyer Cover">
+  <defs>
+    <linearGradient id="sparBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#007A3E"/>
+      <stop offset="100%" stop-color="#005A2C"/>
+    </linearGradient>
+  </defs>
+  <rect width="440" height="352" rx="18" fill="url(#sparBg)"/>
+  <rect x="18" y="18" width="404" height="316" rx="14" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="2"/>
+  <rect x="148" y="38" width="144" height="40" rx="20" fill="#E31837"/>
+  <text x="220" y="64" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="900" letter-spacing="2" fill="#FFFFFF">SPAR</text>
+  <text x="220" y="128" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="800" fill="#FFFFFF">Weekly Specials</text>
+  <text x="220" y="160" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" fill="#DCFCE7">SUPERSPAR · SPAR · KWIKSPAR</text>
+  <rect x="48" y="190" width="344" height="82" rx="12" fill="#FFFFFF"/>
+  <text x="220" y="224" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="800" fill="#007A3E">Fresh Produce, Pantry &amp; Braai Deals</text>
+  <text x="220" y="252" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#374151">SPAR Rewards &amp; Store Catalogue</text>
+  <text x="220" y="308" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#FEF08A">Check live in-store &amp; regional flyers</text>
+</svg>

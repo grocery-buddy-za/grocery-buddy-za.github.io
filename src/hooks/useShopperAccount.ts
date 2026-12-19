@@ -1001,6 +1001,50 @@ export function useShopperActions({
     [fbAuthUid, notify, updateState, user]
   );
 
+  const handleSaveStokvel = useCallback(
+    (stokvel: import('../types/grocery').Stokvel) => {
+      updateState((prev) => {
+        const list = prev.stokvels || [];
+        const exists = list.some((s) => s.id === stokvel.id);
+        const nextList = exists
+          ? list.map((s) => (s.id === stokvel.id ? stokvel : s))
+          : [stokvel, ...list].slice(0, 20);
+        return {
+          ...prev,
+          stokvels: nextList,
+        };
+      });
+      if (user && fbAuthUid) {
+        void loadFirebaseModule()
+          .then((fb) => {
+            const uid = fb.auth.currentUser?.uid;
+            if (uid) return fb.saveStokvelToCloud(uid, stokvel);
+          })
+          .catch(() => {});
+      }
+    },
+    [fbAuthUid, updateState, user]
+  );
+
+  const handleDeleteStokvel = useCallback(
+    (stokvelId: string) => {
+      updateState((prev) => ({
+        ...prev,
+        stokvels: (prev.stokvels || []).filter((s) => s.id !== stokvelId),
+      }));
+      if (user && fbAuthUid) {
+        void loadFirebaseModule()
+          .then((fb) => {
+            const uid = fb.auth.currentUser?.uid;
+            if (uid) return fb.deleteStokvelFromCloud(uid, stokvelId);
+          })
+          .catch(() => {});
+      }
+      notify('Deleted stokvel and all its data');
+    },
+    [fbAuthUid, notify, updateState, user]
+  );
+
   const handleDeleteAllReceiptSlips = useCallback(async () => {
     updateState((prev) => ({
       ...prev,
@@ -1050,5 +1094,7 @@ export function useShopperActions({
     handleUpdateReceiptConsent,
     handleSaveReceiptSlip,
     handleDeleteAllReceiptSlips,
+    handleSaveStokvel,
+    handleDeleteStokvel,
   };
 }

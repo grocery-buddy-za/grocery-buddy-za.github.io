@@ -4,6 +4,7 @@ import {
   computeFlyerSchedule,
   FLYER_REFRESH_INTERVAL_MS,
   formatFlyerSyncAge,
+  isCompleteLiveFlyerSnapshot,
   isFlyerSnapshotStale,
   isValidLiveFlyerSnapshot,
 } from './flyerRefresh';
@@ -34,6 +35,24 @@ test('isValidLiveFlyerSnapshot accepts fresh snapshots and rejects stale or malf
     ],
   };
   assert.equal(isValidLiveFlyerSnapshot(fresh, now), true);
+  assert.equal(isCompleteLiveFlyerSnapshot(fresh, now), false);
+
+  const complete = {
+    ...fresh,
+    catalogues: [
+      ...fresh.catalogues,
+      {
+        storeKey: 'spar',
+        store: 'SPAR',
+        title: 'Weekly Specials',
+        validLabel: 'Weekly',
+        url: 'https://www.spar.co.za',
+        color: '#006837',
+        source: 'live',
+      },
+    ],
+  };
+  assert.equal(isCompleteLiveFlyerSnapshot(complete, now), true);
 
   const expired = {
     ...fresh,

@@ -244,6 +244,53 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidStokvel(data, userId, stokvelId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'name',
+          'type',
+          'members',
+          'monthlyContribution',
+          'clientCreatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'name',
+          'type',
+          'members',
+          'monthlyContribution',
+          'targetDate',
+          'hamperTemplate',
+          'sharedBulkBuy',
+          'hamperLines',
+          'ledger',
+          'clientCreatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id == stokvelId
+        && isValidId(data.id)
+        && data.id.size() <= 64
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.type is string && data.type in ['hamper', 'monthly']
+        && isValidMapArray(data.members, 60)
+        && data.monthlyContribution is number && data.monthlyContribution >= 0 && data.monthlyContribution <= 100000
+        && (!('targetDate' in data) || (data.targetDate is string && data.targetDate.matches('^\\d{4}-\\d{2}-\\d{2}$')))
+        && (!('hamperTemplate' in data) || (data.hamperTemplate is string && data.hamperTemplate in ['festive', 'monthly_staples', 'braai', 'custom']))
+        && (!('sharedBulkBuy' in data) || data.sharedBulkBuy is bool)
+        && (!('hamperLines' in data) || isValidMapArray(data.hamperLines, 80))
+        && (!('ledger' in data) || isValidMapArray(data.ledger, 1000))
+        && data.clientCreatedAt is number && data.clientCreatedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidFamilyList(data, code) {
       return data.keys().hasAll([
           'code',
@@ -315,7 +362,7 @@ service cloud.firestore {
         && isValidId(data.id)
         && data.uid == request.auth.uid
         && data.category is string && data.category in ['bug', 'missing_item', 'tile_issue', 'meal_plan', 'suggestion']
-        && data.page is string && data.page in ['buddy', 'pantry', 'specials', 'order', 'tech', 'signin']
+        && data.page is string && data.page in ['buddy', 'pantry', 'specials', 'order', 'stokvel', 'tech', 'signin']
         && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 140
         && data.details is string && data.details.size() <= 2000
         && (!('contact' in data) || (data.contact is string && data.contact.size() <= 140))
@@ -482,6 +529,42 @@ service cloud.firestore {
             ])
           );
         allow delete: if isValidId(userId) && isValidId(slipId) && isOwner(userId) && (resource == null || existing().ownerUid == request.auth.uid);
+      }
+
+      // User's Owner-Only Stokvel Groups (first names & ledger records only; no phone/ID numbers or payments)
+      match /stokvels/{stokvelId} {
+        allow get: if isValidId(userId) && isValidId(stokvelId) && isOwner(userId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(stokvelId)
+          && isOwner(userId)
+          && isValidStokvel(incoming(), userId, stokvelId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(stokvelId)
+          && isOwner(userId)
+          && isValidStokvel(incoming(), userId, stokvelId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().clientCreatedAt == existing().clientCreatedAt
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name',
+              'type',
+              'members',
+              'monthlyContribution',
+              'targetDate',
+              'hamperTemplate',
+              'sharedBulkBuy',
+              'hamperLines',
+              'ledger',
+              'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(stokvelId) && isOwner(userId) && (resource == null || existing().ownerUid == request.auth.uid);
       }
     }
 

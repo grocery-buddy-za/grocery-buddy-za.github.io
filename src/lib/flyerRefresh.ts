@@ -74,6 +74,15 @@ export function isValidLiveFlyerSnapshot(
   );
 }
 
+export function isCompleteLiveFlyerSnapshot(
+  raw: unknown,
+  nowMs: number = Date.now(),
+  maxAgeMs: number = FLYER_DISK_CACHE_MAX_AGE_MS
+): raw is LiveFlyerCacheSnapshot {
+  if (!isValidLiveFlyerSnapshot(raw, nowMs, maxAgeMs)) return false;
+  return raw.catalogues.some((entry) => entry.storeKey === 'spar');
+}
+
 export function isFlyerSnapshotStale(
   refreshedAtIso: string | null | undefined,
   nowMs: number = Date.now(),

@@ -133,3 +133,20 @@ test('formatFlyerCheckedAtLabel returns honest empty string for invalid timestam
   assert.match(label, /\d{2}:\d{2}/);
 });
 
+test('SPAR flyer slide stays active with valid image and expiry', () => {
+  const slides = dedupeAndOrderFlyerSlides(
+    [
+      {
+        title: 'Weekly Specials',
+        validLabel: '18 – 25 Dec 2026',
+        image: '/catalogue-spar.svg',
+        expiresOn: '2026-12-25',
+        score: 50,
+      },
+    ],
+    '2026-12-18',
+    6
+  );
+  assert.equal(slides.length, 1);
+  assert.equal(slides[0].image, '/catalogue-spar.svg');
+});

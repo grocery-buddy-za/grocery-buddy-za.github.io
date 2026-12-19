@@ -498,6 +498,38 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "Stokvel": {
+      "title": "Stokvel",
+      "description": "Owner-only group grocery planning and contribution record-keeping ledger (first names only, never handles money, payments, phone numbers, or ID numbers).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "type": { "type": "string", "enum": ["hamper", "monthly"] },
+        "members": { "type": "array", "description": "Member first names only and optional contribution override." },
+        "monthlyContribution": { "type": "number" },
+        "targetDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "hamperTemplate": { "type": "string", "enum": ["festive", "monthly_staples", "braai", "custom"] },
+        "sharedBulkBuy": { "type": "boolean" },
+        "hamperLines": { "type": "array", "description": "Selected hamper items and quantities per hamper." },
+        "ledger": { "type": "array", "description": "Member x month paid/unpaid planning entries." },
+        "clientCreatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "name",
+        "type",
+        "members",
+        "monthlyContribution",
+        "clientCreatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -516,6 +548,10 @@
     "/users/{userId}/receiptSlips/{slipId}": {
       "schema": { "$ref": "#/entities/ReceiptSlip" },
       "description": "Structured till slip line items synced only when signed in and explicitly consented (owner read/write/delete; never contains image data)."
+    },
+    "/users/{userId}/stokvels/{stokvelId}": {
+      "schema": { "$ref": "#/entities/Stokvel" },
+      "description": "Owner-only Stokvel planning groups, first-name member records, hamper lists, and contribution ledger entries."
     },
     "/familyLists/{code}": {
       "schema": { "$ref": "#/entities/FamilyList" },

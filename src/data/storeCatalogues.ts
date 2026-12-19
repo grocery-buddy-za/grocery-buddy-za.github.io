@@ -55,11 +55,20 @@ export const CATALOGUES: StoreCatalogueCard[] = [
   {
     storeKey: 'spar',
     store: 'SPAR',
-    title: 'Current Specials',
+    title: 'Weekly Specials',
     validLabel: '18 – 25 Dec 2026',
     url: 'https://www.spar.co.za',
     color: 'var(--gb-store-spar)',
+    image: '/catalogue-spar.svg',
     expiresOn: '2026-12-25',
+    flyers: [
+      {
+        title: 'Weekly Specials',
+        validLabel: '18 – 25 Dec 2026',
+        image: '/catalogue-spar.svg',
+        expiresOn: '2026-12-25',
+      },
+    ],
   },
   {
     storeKey: 'checkers',
