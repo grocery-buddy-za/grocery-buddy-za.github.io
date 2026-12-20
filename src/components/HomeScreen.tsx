@@ -31,6 +31,7 @@ import {HomeTapsBelowScan} from './TapsBelowScanPreview';
 import {CompareRowSkeleton} from './ViewSkeleton';
 import {HomeQuickCompareCard} from './home/HomeQuickCompareCard';
 import {TodayHeroAndShelves} from './home/TodayHeroAndShelves';
+import {InstallAppCard} from './InstallAppCard';
 
 const SUGGESTION_CHIPS = [
   '2l milk',
@@ -427,6 +428,8 @@ export function HomeScreen({
           </a>
         </div>
       </section>
+
+      <InstallAppCard language={language} route={activeView} />
 
       <TodayHeroAndShelves
         language={language}
