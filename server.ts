@@ -26,6 +26,7 @@ import {
   buildSuggestedHashtags,
   sanitizeGeneratedCaptions,
 } from './src/lib/contentPost';
+import {validateContentCaptionsBasket} from './src/lib/contentCaptionsValidation';
 import {createHash, randomBytes} from 'crypto';
 import {spawn} from 'child_process';
 import os from 'os';
@@ -3519,6 +3520,129 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
         error:
           'GEMINI_API_KEY is not configured on the server. Please add it in Settings > Secrets.',
       });
+    }
+
+    if (req.body && req.body.basket !== undefined) {
+      const validated = validateContentCaptionsBasket(req.body);
+      if (!validated.ok) {
+        return res.status(400).json({error: validated.error});
+      }
+      const {
+        items: basketItems,
+        total,
+        totalSavings,
+        personality,
+        validUntilLabel,
+        hasAlcohol,
+        hasBraai,
+      } = validated.value;
+
+      const basketLines = basketItems
+        .map(
+          (item, idx) =>
+            `${idx + 1}. ${item.productName}${item.sizeLabel ? ` (${item.sizeLabel})` : ''} — R${item.lowestPrice.toFixed(2)} at ${item.cheapestStoreLabel}${
+              item.savings > 0
+                ? ` (R${item.savings.toFixed(2)} less than dearest shop)`
+                : ''
+            }`
+        )
+        .join('\n');
+
+      const shopLabels = Array.from(
+        new Set(basketItems.map((item) => item.cheapestStoreLabel))
+      );
+      const leadCategory =
+        basketItems.find((item) => item.category)?.category || 'pantry';
+      const suggestedBasketTags = buildSuggestedHashtags({
+        productName: basketItems[0].productName,
+        category: leadCategory,
+        storeLabels: shopLabels,
+        isAlcohol: hasAlcohol,
+        isBraai: hasBraai,
+      });
+
+      const basketExtraRules: string[] = [];
+      if (hasAlcohol) {
+        basketExtraRules.push(
+          'Include a brief responsible drinking note ("18+ Enjoy responsibly") naturally at the end of each caption.'
+        );
+      }
+      if (hasBraai) {
+        basketExtraRules.push(
+          'Lean naturally into weekend braai vibes where appropriate.'
+        );
+      }
+
+      const savingsLine =
+        totalSavings > 0
+          ? `Real basket saving: R${totalSavings.toFixed(2)} vs the dearest shop we compare`
+          : 'No multi-store saving amount provided — do NOT invent any savings amount or percentage.';
+
+      const basketPrompt = `Write one hook and one caption for Facebook, one hook and one caption for Instagram, and one hook and one caption for TikTok for this whole Grocery Buddy ZA basket story (www.grocerybuddyza.co.za).
+
+Basket personality: ${personality}
+Validity: ${validUntilLabel || "This week's specials"}
+Basket items (${basketItems.length} products):
+${basketLines}
+Basket total (at lowest prices shown): R${total.toFixed(2)}
+${savingsLine}
+Suggested popular hashtags: ${suggestedBasketTags.join(' ')}
+
+Strict rules:
+1. Write about the WHOLE basket — not just one item.
+2. Friendly, local, witty South African voice (never corporate). Light SA slang sparingly (e.g. "lekker", "sharp", "braai" only if natural).
+3. Always use Rands (R), never dollars ($).
+4. Use ONLY the exact product names, store names, prices, and total shown above.
+5. NEVER invent savings amounts, percentages, "was" prices, or fake stats.${
+        totalSavings > 0
+          ? ' Only quote the exact saving vs the dearest shop shown above.'
+          : ' Do NOT claim any rand saving or percentage off.'
+      }
+6. Core message: stop checking eight flyers separately, compare your whole list across all 8 SA supermarkets in seconds on www.grocerybuddyza.co.za.
+7. One clear call to action per post.
+8. MAX 4 hashtags per platform (count combined hashtags across hook + caption; never exceed 4).
+9. Tailor each platform cleanly:
+   - facebook: conversational everyday SA family/budget shopper tone
+   - instagram: punchy, crisp scannable lines with the basket breakdown and total
+   - tiktok: 2-second spoken/text-on-screen opening hook + snappy short caption${
+     basketExtraRules.length > 0 ? `\n10. ${basketExtraRules.join(' ')}` : ''
+   }`;
+
+      const basketCacheKey = makeAiCacheKey('content-captions-basket', {
+        basketItems,
+        total,
+        totalSavings,
+        personality,
+        validUntilLabel,
+        suggestedBasketTags,
+      });
+      const cachedBasket = AI_RESPONSE_CACHE.get(basketCacheKey);
+      if (cachedBasket) {
+        return res.json({...cachedBasket, cached: true});
+      }
+
+      try {
+        const response = await generateWithFallback(ai, {
+          contents: basketPrompt,
+          config: {
+            systemInstruction:
+              'You are the social media content writer for Grocery Buddy ZA (www.grocerybuddyza.co.za). You write warm, witty South African copy in Rands about an entire grocery basket using strictly verified prices, never inventing savings or fake stats, with max 4 hashtags per platform.',
+            responseMimeType: 'application/json',
+            responseSchema: contentCaptionsResponseSchema,
+            maxOutputTokens: 700,
+          },
+        });
+
+        const rawText = (response.text ?? '{}').trim();
+        const parsed = JSON.parse(rawText);
+        const sanitized = sanitizeGeneratedCaptions(parsed);
+        const result = {...sanitized, generatedAt: Date.now()};
+        AI_RESPONSE_CACHE.set(basketCacheKey, result);
+        return res.json(result);
+      } catch (err) {
+        const {status, message} = parseGeminiError(err);
+        return res.status(status).json({error: message});
+      }
     }
 
     const {

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   applyHashtagPlan,
+  buildBasketHashtagPlan,
+  buildCaptionsTargetKey,
   buildHashtagPlan,
   MAX_TAGS,
   seasonalTags,
@@ -115,3 +117,90 @@ test('new content themes: fresh, snacks, home and biggest savings', () => {
   const single = makeItem({id: 's', stores: [milk.stores[0]], priceDiff: 20});
   assert.ok(!matchesContentTheme(single, 'bigsave'));
 });
+
+test('buildBasketHashtagPlan covers basket niches, shops, braai/alcohol rules, and caps at 4 per platform', () => {
+  const empty = buildBasketHashtagPlan([], DEC);
+  assert.ok(empty.platforms.facebook.includes('#GroceryBuddyZA'));
+  assert.ok(empty.platforms.facebook.length <= MAX_TAGS);
+
+  const basket = [
+    makeItem({
+      id: 'b1',
+      productName: 'Eskort Boerewors 1kg',
+      category: 'meat',
+      isBraai: true,
+      cheapestStores: [
+        {store: 'checkers', storeLabel: 'Checkers', price: 89.99, formattedPrice: 'R89.99', isCheapest: true, isTie: false},
+      ],
+    }),
+    makeItem({
+      id: 'b2',
+      productName: 'Braai Briquettes 4kg',
+      category: 'outdoor',
+      isBraai: true,
+      cheapestStores: [
+        {store: 'makro', storeLabel: 'Makro', price: 79.99, formattedPrice: 'R79.99', isCheapest: true, isTie: false},
+      ],
+    }),
+    makeItem({
+      id: 'b3',
+      productName: 'Simba Chips 120g',
+      category: 'snacks',
+      cheapestStores: [
+        {store: 'checkers', storeLabel: 'Checkers', price: 19.99, formattedPrice: 'R19.99', isCheapest: true, isTie: false},
+      ],
+    }),
+  ];
+
+  const plan = buildBasketHashtagPlan(basket, DEC);
+  for (const platform of ['facebook', 'instagram', 'tiktok'] as const) {
+    const tags = plan.platforms[platform];
+    assert.ok(tags.length > 0 && tags.length <= MAX_TAGS, `${platform} has ${tags.length}`);
+    assert.equal(new Set(tags.map((t) => t.toLowerCase())).size, tags.length);
+    assert.ok(tags.includes('#GroceryBuddyZA'), `${platform} missing app tag`);
+    assert.ok(tags.includes('#Braai'), `${platform} missing braai tag`);
+  }
+  assert.ok(plan.groups.retailers.includes('#Checkers'));
+  assert.ok(plan.groups.retailers.includes('#Makro'));
+  assert.ok(plan.bank.length <= 15);
+
+  const withAlcohol = buildBasketHashtagPlan(
+    [
+      ...basket,
+      makeItem({
+        id: 'b4',
+        productName: 'Savanna Dry 6 Pack',
+        category: 'liquor',
+        isAlcohol: true,
+      }),
+    ],
+    DEC
+  );
+  for (const platform of ['facebook', 'instagram', 'tiktok'] as const) {
+    assert.ok(
+      withAlcohol.platforms[platform].includes('#DrinkResponsibly'),
+      `${platform} missing responsible drinking tag`
+    );
+  }
+});
+
+test('buildCaptionsTargetKey flips when switching modes, pinning, or shuffling basket', () => {
+  const a = {id: 'a'};
+  const b = {id: 'b'};
+  const c = {id: 'c'};
+  assert.equal(buildCaptionsTargetKey(false, null, [a, b, c]), '');
+  assert.equal(buildCaptionsTargetKey(false, a, [a, b, c]), 'item:a');
+  assert.notEqual(
+    buildCaptionsTargetKey(false, a, [a, b, c]),
+    buildCaptionsTargetKey(false, b, [a, b, c])
+  );
+  assert.equal(buildCaptionsTargetKey(true, a, []), '');
+  const k1 = buildCaptionsTargetKey(true, null, [a, b, c]);
+  const k2 = buildCaptionsTargetKey(true, null, [a, c, b]);
+  const k3 = buildCaptionsTargetKey(true, null, [a, b]);
+  assert.equal(k1, 'basket:a,b,c');
+  assert.notEqual(k1, k2);
+  assert.notEqual(k1, k3);
+  assert.notEqual(k1, buildCaptionsTargetKey(false, a, [a, b, c]));
+});
+

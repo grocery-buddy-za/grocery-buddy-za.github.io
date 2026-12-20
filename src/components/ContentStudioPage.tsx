@@ -53,7 +53,12 @@ import {
   renderTillSlipPostCanvas,
   sanitizeGeneratedCaptions,
 } from '../lib/contentPost';
-import {applyHashtagPlan, buildHashtagPlan} from '../lib/contentHashtags';
+import {
+  applyHashtagPlan,
+  buildBasketHashtagPlan,
+  buildCaptionsTargetKey,
+  buildHashtagPlan,
+} from '../lib/contentHashtags';
 import {
   findProductImageUrls,
   getCanvasProxyImageUrl,
@@ -66,7 +71,14 @@ import {
   subscribeOnlineImageIndexes,
   toUrl as toOnlineImageUrl,
 } from '../lib/onlineImageIndex';
-import {pickBasketStoryItems, prepareBasketImage} from '../lib/contentVideo';
+import {
+  BASKET_STORY_MAX_ITEMS,
+  BASKET_STORY_MIN_ITEMS,
+  buildBasketStoryData,
+  type ContentVideoFormat,
+  pickBasketStoryItems,
+  prepareBasketImage,
+} from '../lib/contentVideo';
 import {
   type BasketImageAttempt,
   type BasketImagesLoadState,
@@ -177,8 +189,21 @@ function loadCanvasSafeImageElement(
   });
 }
 
-function HashtagHelper({item}: {item: ContentSpecialItem | null}) {
-  const plan = useMemo(() => (item ? buildHashtagPlan(item) : null), [item]);
+function HashtagHelper({
+  item,
+  basketItems,
+  isBasketMode,
+}: {
+  item: ContentSpecialItem | null;
+  basketItems: ContentSpecialItem[];
+  isBasketMode: boolean;
+}) {
+  const plan = useMemo(() => {
+    if (isBasketMode) {
+      return basketItems.length > 0 ? buildBasketHashtagPlan(basketItems) : null;
+    }
+    return item ? buildHashtagPlan(item) : null;
+  }, [isBasketMode, basketItems, item]);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   if (!plan) return null;
 
@@ -200,9 +225,13 @@ function HashtagHelper({item}: {item: ContentSpecialItem | null}) {
       className="mt-3 rounded-xl border border-zinc-200 bg-[var(--gb-slip-paper)] p-3.5 space-y-2.5"
     >
       <div>
-        <h3 className="text-sm font-extrabold text-[var(--gb-slip-ink)]">Hashtags for this item</h3>
+        <h3 className="text-sm font-extrabold text-[var(--gb-slip-ink)]">
+          {isBasketMode ? 'Hashtags for this basket' : 'Hashtags for this item'}
+        </h3>
         <p className="text-xs text-zinc-500">
-          Product + niche + local + broad tags. Works without signing in; Gemini captions use the same set.
+          {isBasketMode
+            ? 'Basket niche + shops + local + broad tags. Works without signing in; Gemini captions use the same set.'
+            : 'Product + niche + local + broad tags. Works without signing in; Gemini captions use the same set.'}
         </p>
       </div>
       {rows.map((row) => {
@@ -291,7 +320,10 @@ export function ContentStudioPage({
   const [visibleLimit, setVisibleLimit] = useState(120);
   const [format, setFormat] = useState<ContentCanvasFormat>('square');
   const [visualMode, setVisualMode] = useState<'slip' | 'video'>('video');
+  const [videoFormat, setVideoFormat] = useState<ContentVideoFormat>('price-race');
   const [basketShuffle, setBasketShuffle] = useState(0);
+  const [pinnedIds, setPinnedIds] = useState<string[]>([]);
+  const [includeBulkPacks, setIncludeBulkPacks] = useState(false);
   const [videoHeaderDims, setVideoHeaderDims] = useState<{
     width: number;
     height: number;
@@ -349,8 +381,6 @@ export function ContentStudioPage({
   const basketImagesReadyRef = useRef<
     Promise<Map<string, HTMLImageElement | null>> | undefined
   >(undefined);
-  const userPickedManuallyRef = useRef(false);
-  const upgradedFullPickRef = useRef(false);
 
   useEffect(() => {
     void preloadProductImagesManifest();
@@ -514,39 +544,14 @@ export function ContentStudioPage({
     [filteredItems, allSpecials]
   );
 
-  // Keep selected item synced with active filters / catalogue load
-  useEffect(() => {
-    const pool = filteredItems.length > 0 ? filteredItems : allSpecials;
-    if (pool.length === 0) return;
-
-    const shouldUpgradeToFullCatalogue =
-      catalogue.length > 500 &&
-      !upgradedFullPickRef.current &&
-      !userPickedManuallyRef.current;
-
-    if (
-      !selectedId ||
-      shouldUpgradeToFullCatalogue ||
-      !pool.some((item) => item.id === selectedId)
-    ) {
-      const preferred = pickCheapestOfTheWeek(pool) || pool[0];
-      setSelectedId(preferred.id);
-      if (catalogue.length > 500) {
-        upgradedFullPickRef.current = true;
-      }
-    }
-  }, [filteredItems, allSpecials, selectedId, catalogue.length]);
-
   const selectedItem: ContentSpecialItem | null = useMemo(() => {
-    if (allSpecials.length === 0) return null;
+    if (!selectedId || allSpecials.length === 0) return null;
     return (
       filteredItems.find((item) => item.id === selectedId) ||
       allSpecials.find((item) => item.id === selectedId) ||
-      cheapestOfWeek ||
-      filteredItems[0] ||
-      allSpecials[0]
+      null
     );
-  }, [allSpecials, filteredItems, selectedId, cheapestOfWeek]);
+  }, [allSpecials, filteredItems, selectedId]);
 
   const getItemCanvasAttempts = useCallback(
     (item: ContentSpecialItem): BasketImageAttempt[] => {
@@ -597,15 +602,41 @@ export function ContentStudioPage({
     []
   );
 
+  const isBasketMode = visualMode === 'video' && videoFormat === 'basket-story';
+
+  const pinnedItems = useMemo(() => {
+    if (pinnedIds.length === 0 || allSpecials.length === 0) return [];
+    const byId = new Map<string, ContentSpecialItem>();
+    for (const item of allSpecials) {
+      byId.set(item.id, item);
+    }
+    const ordered: ContentSpecialItem[] = [];
+    for (const id of pinnedIds) {
+      const found = byId.get(id);
+      if (found) ordered.push(found);
+    }
+    return ordered;
+  }, [pinnedIds, allSpecials]);
+
   const basketItems = useMemo(
     () =>
-      pickBasketStoryItems(filteredItems, basketShuffle, (item) =>
-        basketLoaderRef.current.isPreferredForBasket(
-          item.id,
-          getItemCanvasAttempts(item)
-        )
+      pickBasketStoryItems(
+        filteredItems,
+        basketShuffle,
+        (item) =>
+          basketLoaderRef.current.isPreferredForBasket(
+            item.id,
+            getItemCanvasAttempts(item)
+          ),
+        pinnedItems,
+        {includeBulkPacks}
       ),
-    [filteredItems, basketShuffle, getItemCanvasAttempts]
+    [filteredItems, basketShuffle, getItemCanvasAttempts, pinnedItems, includeBulkPacks]
+  );
+
+  const basketSummaryData = useMemo(
+    () => buildBasketStoryData(basketItems),
+    [basketItems]
   );
 
   const loadItemCanvasImage = useCallback(
@@ -709,11 +740,16 @@ export function ContentStudioPage({
     void readyPromise.then(() => {
       if (!active || filteredItems.length === 0) return;
       const upcoming = [basketShuffle + 1, basketShuffle + 2].map((s) =>
-        pickBasketStoryItems(filteredItems, s, (item) =>
-          basketLoaderRef.current.isPreferredForBasket(
-            item.id,
-            getItemCanvasAttempts(item)
-          )
+        pickBasketStoryItems(
+          filteredItems,
+          s,
+          (item) =>
+            basketLoaderRef.current.isPreferredForBasket(
+              item.id,
+              getItemCanvasAttempts(item)
+            ),
+          pinnedItems,
+          {includeBulkPacks}
         ).map((bItem) => ({
           id: bItem.id,
           attempts: getItemCanvasAttempts(bItem),
@@ -730,11 +766,19 @@ export function ContentStudioPage({
       cancel();
       cancelPrefetch?.();
     };
-  }, [basketItems, basketShuffle, filteredItems, manifestTick, getItemCanvasAttempts]);
+  }, [
+    basketItems,
+    basketShuffle,
+    filteredItems,
+    manifestTick,
+    getItemCanvasAttempts,
+    pinnedItems,
+    includeBulkPacks,
+  ]);
 
-  // Draw static till-slip PNG canvas when slip mode is active
+  // Draw static till-slip PNG canvas when slip mode is active and an item is chosen
   useEffect(() => {
-    if (visualMode !== 'slip') return;
+    if (visualMode !== 'slip' || !selectedItem) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     let active = true;
@@ -758,18 +802,54 @@ export function ContentStudioPage({
     };
   }, [visualMode, selectedItem, format, loadedCanvasImage]);
 
-  const handleSelectCheapestOfWeek = useCallback(() => {
-    if (!cheapestOfWeek) return;
-    userPickedManuallyRef.current = true;
-    setSelectedId(cheapestOfWeek.id);
-    setCaptionError(null);
-  }, [cheapestOfWeek]);
-
-  const handleSelectItem = useCallback((id: string) => {
-    userPickedManuallyRef.current = true;
-    setSelectedId(id);
+  const handleTogglePinItem = useCallback((id: string) => {
+    setPinnedIds((prev) => {
+      if (prev.includes(id)) {
+        return prev.filter((p) => p !== id);
+      }
+      if (prev.length >= BASKET_STORY_MAX_ITEMS) {
+        return prev;
+      }
+      return [...prev, id];
+    });
     setCaptionError(null);
   }, []);
+
+  const handleUnpinItem = useCallback((id: string) => {
+    setPinnedIds((prev) => prev.filter((p) => p !== id));
+    setCaptionError(null);
+  }, []);
+
+  const handleClearPins = useCallback(() => {
+    setPinnedIds([]);
+    setCaptionError(null);
+  }, []);
+
+  const handleToggleBulkPacks = useCallback(() => {
+    setIncludeBulkPacks((prev) => !prev);
+  }, []);
+
+  const handleSelectCheapestOfWeek = useCallback(() => {
+    if (!cheapestOfWeek) return;
+    if (isBasketMode) {
+      handleTogglePinItem(cheapestOfWeek.id);
+      return;
+    }
+    setSelectedId(cheapestOfWeek.id);
+    setCaptionError(null);
+  }, [cheapestOfWeek, isBasketMode, handleTogglePinItem]);
+
+  const handleSelectItem = useCallback(
+    (id: string) => {
+      if (isBasketMode) {
+        handleTogglePinItem(id);
+        return;
+      }
+      setSelectedId(id);
+      setCaptionError(null);
+    },
+    [isBasketMode, handleTogglePinItem]
+  );
 
   const handleDownloadPng = useCallback(() => {
     const canvas = canvasRef.current;
@@ -903,7 +983,12 @@ export function ContentStudioPage({
   );
 
   const handleGenerateCaptions = useCallback(async () => {
-    if (!selectedItem || generating) return;
+    if (generating) return;
+    if (isBasketMode) {
+      if (basketItems.length < BASKET_STORY_MIN_ITEMS || !basketSummaryData) return;
+    } else if (!selectedItem) {
+      return;
+    }
     setGenerating(true);
     setCaptionError(null);
     setCopiedPlatform(null);
@@ -920,32 +1005,73 @@ export function ContentStudioPage({
         setGenerating(false);
         return;
       }
-      const raw = await postApiJson<GeneratedCaptionsResponse>(
-        '/api/content-captions',
-        {
-          productName: selectedItem.productName,
-          sizeLabel: selectedItem.sizeLabel,
-          validUntilLabel: selectedItem.validUntilLabel,
-          category: selectedItem.category,
-          isAlcohol: selectedItem.isAlcohol,
-          isBraai: selectedItem.isBraai,
-          stores: selectedItem.stores.map((s) => ({
-            storeLabel: s.storeLabel,
-            price: s.price,
-            isCheapest: s.isCheapest,
-          })),
-        },
-        {Authorization: `Bearer ${bearer}`}
+
+      const targetKey = buildCaptionsTargetKey(
+        isBasketMode,
+        selectedItem,
+        basketItems
       );
-      // Hashtags come from our own plan (product, niche, local, broad), not from the model.
+
+      let raw: GeneratedCaptionsResponse;
+      if (isBasketMode && basketSummaryData) {
+        raw = await postApiJson<GeneratedCaptionsResponse>(
+          '/api/content-captions',
+          {
+            basket: basketSummaryData.entries.map((entry, idx) => ({
+              productName: entry.name,
+              sizeLabel: entry.sizeLabel,
+              lowestPrice: entry.price,
+              cheapestStoreLabel: entry.shopLabel,
+              savings: entry.savings,
+              category: entry.category,
+              isBraai: entry.isBraai,
+              isAlcohol: basketItems[idx]?.isAlcohol ?? false,
+            })),
+            total: basketSummaryData.total,
+            totalSavings: basketSummaryData.totalSavings,
+            personality: basketSummaryData.personality,
+            validUntilLabel: basketSummaryData.validUntilLabel,
+          },
+          {Authorization: `Bearer ${bearer}`}
+        );
+      } else {
+        const item = selectedItem!;
+        raw = await postApiJson<GeneratedCaptionsResponse>(
+          '/api/content-captions',
+          {
+            productName: item.productName,
+            sizeLabel: item.sizeLabel,
+            validUntilLabel: item.validUntilLabel,
+            category: item.category,
+            isAlcohol: item.isAlcohol,
+            isBraai: item.isBraai,
+            stores: item.stores.map((s) => ({
+              storeLabel: s.storeLabel,
+              price: s.price,
+              isCheapest: s.isCheapest,
+            })),
+          },
+          {Authorization: `Bearer ${bearer}`}
+        );
+      }
+
+      // Hashtags come from our own plan (product/basket, niche, local, broad), not from the model.
       let nextCaptions = applyHashtagPlan(
         sanitizeGeneratedCaptions(raw),
-        buildHashtagPlan(selectedItem)
+        isBasketMode
+          ? buildBasketHashtagPlan(basketItems)
+          : buildHashtagPlan(selectedItem!)
       );
-      if (basketItems.length > 0) {
+
+      const linkItems = isBasketMode
+        ? basketItems
+        : selectedItem
+          ? [selectedItem]
+          : [];
+      if (linkItems.length > 0) {
         try {
           const linkRes = await encodeSharedListLink(
-            basketItems.map((it) => ({
+            linkItems.map((it) => ({
               name: it.sizeLabel
                 ? `${it.productName} ${it.sizeLabel}`
                 : it.productName,
@@ -953,7 +1079,9 @@ export function ContentStudioPage({
             }))
           );
           if (linkRes.url && !linkRes.oversized) {
-            const line = `Compare this basket: ${linkRes.url}`;
+            const line = isBasketMode
+              ? `Compare this basket: ${linkRes.url}`
+              : `Compare this item: ${linkRes.url}`;
             const append = (cap: string) =>
               cap.includes(linkRes.url)
                 ? cap
@@ -979,7 +1107,7 @@ export function ContentStudioPage({
         }
       }
       setCaptions(nextCaptions);
-      setCaptionsForId(selectedItem.id);
+      setCaptionsForId(targetKey);
     } catch (err) {
       setCaptionError(
         err instanceof Error && err.message.trim()
@@ -989,7 +1117,7 @@ export function ContentStudioPage({
     } finally {
       setGenerating(false);
     }
-  }, [selectedItem, generating, passcodeToken, basketItems]);
+  }, [isBasketMode, basketItems, basketSummaryData, selectedItem, generating, passcodeToken]);
 
   const handleCopyPlatform = useCallback(
     async (platform: 'facebook' | 'instagram' | 'tiktok') => {
@@ -1008,8 +1136,16 @@ export function ContentStudioPage({
   );
 
   const dims = CANVAS_DIMENSIONS[format];
+  const captionsTargetKey = buildCaptionsTargetKey(
+    isBasketMode,
+    selectedItem,
+    basketItems
+  );
+  const canGenerateCaptions = isBasketMode
+    ? basketItems.length >= BASKET_STORY_MIN_ITEMS && Boolean(basketSummaryData)
+    : Boolean(selectedItem);
   const captionsStale =
-    Boolean(captions) && Boolean(selectedItem) && captionsForId !== selectedItem?.id;
+    Boolean(captions) && Boolean(captionsTargetKey) && captionsForId !== captionsTargetKey;
 
   return (
     <div
@@ -1116,17 +1252,35 @@ export function ContentStudioPage({
               className="lg:col-span-4 rounded-2xl border-2 border-[var(--gb-slip-ink)] bg-white p-4 shadow-[4px_4px_0px_var(--gb-slip-ink)]"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-200">
-                <h2 className="text-sm font-extrabold uppercase tracking-wider text-[var(--gb-slip-ink)]">
-                  1. Pick Special
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-extrabold uppercase tracking-wider text-[var(--gb-slip-ink)]">
+                    {isBasketMode ? '1. Pin Basket Items' : '1. Pick Special'}
+                  </h2>
+                  {isBasketMode && (
+                    <span
+                      data-testid="picker-basket-pin-count"
+                      className="rounded border border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-1.5 py-0.5 font-mono text-xs font-extrabold text-[var(--gb-slip-ink)]"
+                    >
+                      In basket {pinnedIds.length}/{BASKET_STORY_MAX_ITEMS}
+                    </span>
+                  )}
+                </div>
                 {cheapestOfWeek && (
                   <button
                     type="button"
                     data-testid="pick-cheapest-week-btn"
                     onClick={handleSelectCheapestOfWeek}
-                    aria-pressed={selectedItem?.id === cheapestOfWeek.id}
+                    aria-pressed={
+                      isBasketMode
+                        ? pinnedIds.includes(cheapestOfWeek.id)
+                        : selectedItem?.id === cheapestOfWeek.id
+                    }
                     className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border-2 px-2.5 py-1 text-xs font-extrabold transition-colors cursor-pointer ${
-                      selectedItem?.id === cheapestOfWeek.id
+                      (
+                        isBasketMode
+                          ? pinnedIds.includes(cheapestOfWeek.id)
+                          : selectedItem?.id === cheapestOfWeek.id
+                      )
                         ? 'border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] text-[var(--gb-slip-ink)]'
                         : 'border-[var(--gb-slip-ink)]/30 bg-[var(--gb-slip-paper)] text-[var(--gb-slip-ink)] hover:border-[var(--gb-slip-ink)]'
                     }`}
@@ -1365,7 +1519,15 @@ export function ContentStudioPage({
                 ) : (
                   <>
                     {filteredItems.slice(0, visibleLimit).map((item) => {
-                    const active = item.id === selectedItem?.id;
+                    const pinOrder = isBasketMode ? pinnedIds.indexOf(item.id) : -1;
+                    const isPinned = pinOrder >= 0;
+                    const active = isBasketMode
+                      ? isPinned
+                      : item.id === selectedItem?.id;
+                    const pinFull =
+                      isBasketMode &&
+                      !isPinned &&
+                      pinnedIds.length >= BASKET_STORY_MAX_ITEMS;
                     const winnerLabel =
                       item.stores.length === 1
                         ? item.stores[0].storeLabel
@@ -1390,9 +1552,12 @@ export function ContentStudioPage({
                         type="button"
                         role="option"
                         data-testid="content-special-option"
+                        data-item-id={item.id}
+                        data-pinned={isPinned ? 'true' : 'false'}
                         aria-selected={active}
+                        disabled={pinFull}
                         onClick={() => handleSelectItem(item.id)}
-                        className={`w-full rounded-xl border-2 p-3 text-left transition-all cursor-pointer ${
+                        className={`w-full rounded-xl border-2 p-3 text-left transition-all cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${
                           active
                             ? 'border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)]/25'
                             : 'border-zinc-200 bg-[var(--gb-slip-paper)] hover:border-[var(--gb-slip-ink)]/50'
@@ -1405,6 +1570,15 @@ export function ContentStudioPage({
                               {item.productName}
                             </span>
                             <div className="flex shrink-0 items-center gap-1">
+                              {isPinned && (
+                                <span
+                                  data-testid="pinned-card-badge"
+                                  className="inline-flex items-center gap-1 rounded border border-[var(--gb-slip-ink)] bg-[var(--gb-slip-ink)] px-1.5 py-0.5 font-mono text-xs font-extrabold text-[var(--gb-slip-yellow)]"
+                                >
+                                  <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                  <span>{pinOrder + 1}</span>
+                                </span>
+                              )}
                               {item.isAlcohol && (
                                 <span className="rounded border border-[var(--gb-danger)]/40 bg-red-50 px-1.5 py-0.5 font-mono text-xs font-bold text-[var(--gb-danger)]">
                                   18+
@@ -1553,21 +1727,31 @@ export function ContentStudioPage({
 
                   {/* Canvas Preview Container */}
                   <div className="mt-4 flex justify-center rounded-2xl border border-zinc-200 bg-zinc-100 p-3">
-                    <canvas
-                      ref={canvasRef}
-                      data-testid="content-post-canvas"
-                      data-format={format}
-                      data-width={dims.width}
-                      data-height={dims.height}
-                      data-item-id={selectedItem?.id || ''}
-                      data-has-image={canvasImageStatus}
-                      aria-label={
-                        selectedItem
-                          ? `Till-slip comparison post for ${selectedItem.productName}`
-                          : 'Till-slip comparison post preview'
-                      }
-                      className="block max-w-full w-auto max-h-[520px] h-auto rounded-xl shadow-md"
-                    />
+                    {!selectedItem ? (
+                      <div
+                        data-testid="slip-empty-state"
+                        className="flex min-h-[300px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-300 bg-white px-6 text-center"
+                      >
+                        <p className="text-sm font-extrabold text-[var(--gb-slip-ink)]">
+                          Pick a special on the left
+                        </p>
+                        <p className="text-xs text-zinc-600">
+                          Select any product card or tap Top pick to preview and download.
+                        </p>
+                      </div>
+                    ) : (
+                      <canvas
+                        ref={canvasRef}
+                        data-testid="content-post-canvas"
+                        data-format={format}
+                        data-width={dims.width}
+                        data-height={dims.height}
+                        data-item-id={selectedItem.id}
+                        data-has-image={canvasImageStatus}
+                        aria-label={`Till-slip comparison post for ${selectedItem.productName}`}
+                        className="block max-w-full w-auto max-h-[520px] h-auto rounded-xl shadow-md"
+                      />
+                    )}
                   </div>
 
                   <button
@@ -1575,7 +1759,7 @@ export function ContentStudioPage({
                     data-testid="download-png-btn"
                     disabled={!selectedItem}
                     onClick={handleDownloadPng}
-                    className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-4 text-sm font-extrabold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow-hover)] active:scale-[0.99] disabled:opacity-50 transition-all cursor-pointer"
+                    className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-4 text-sm font-extrabold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow-hover)] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
                   >
                     <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>Download PNG ({dims.fileTag})</span>
@@ -1588,11 +1772,18 @@ export function ContentStudioPage({
                   canvasImageStatus={canvasImageStatus}
                   onSwitchMultiStore={handleSwitchToMultiStore}
                   onFormatMetaChange={handleVideoFormatDims}
+                  videoFormat={videoFormat}
+                  onVideoFormatChange={setVideoFormat}
                   basketItems={basketItems}
                   basketImages={basketImages}
                   basketLoadState={basketLoadState}
                   basketImagesReadyPromise={basketImagesReadyRef.current}
                   onShuffleBasket={handleShuffleBasket}
+                  pinnedIds={pinnedIds}
+                  includeBulkPacks={includeBulkPacks}
+                  onToggleBulkPacks={handleToggleBulkPacks}
+                  onUnpinItem={handleUnpinItem}
+                  onClearPins={handleClearPins}
                 />
               )}
             </section>
@@ -1762,9 +1953,9 @@ export function ContentStudioPage({
               <button
                 type="button"
                 data-testid="generate-captions-btn"
-                disabled={!selectedItem || generating}
+                disabled={!canGenerateCaptions || generating}
                 onClick={() => void handleGenerateCaptions()}
-                className="mt-3 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--gb-slip-ink)] px-4 text-sm font-extrabold text-[var(--gb-slip-yellow)] hover:bg-[var(--gb-slip-ink-hover)] active:scale-[0.99] disabled:opacity-60 transition-all cursor-pointer"
+                className="mt-3 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--gb-slip-ink)] px-4 text-sm font-extrabold text-[var(--gb-slip-yellow)] hover:bg-[var(--gb-slip-ink-hover)] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed transition-all cursor-pointer"
               >
                 {generating ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -1780,18 +1971,47 @@ export function ContentStudioPage({
                 </span>
               </button>
 
-              {selectedItem && (
-                <p className="mt-2 font-mono text-xs text-zinc-600">
-                  Selected: <strong className="text-[var(--gb-slip-ink)]">{selectedItem.productName}</strong>
-                  {selectedItem.sizeLabel ? ` (${selectedItem.sizeLabel})` : ''}
-                </p>
+              {isBasketMode ? (
+                basketSummaryData && (
+                  <div
+                    data-testid="captions-target-summary"
+                    className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 font-mono text-xs text-zinc-700"
+                  >
+                    <p className="font-bold text-[var(--gb-slip-ink)]">
+                      Basket: {basketSummaryData.entries.length} products,{' '}
+                      {basketSummaryData.formattedTotal}
+                    </p>
+                    <p className="mt-0.5 leading-snug text-zinc-600">
+                      {basketSummaryData.entries.map((entry) => entry.name).join(' · ')}
+                    </p>
+                  </div>
+                )
+              ) : (
+                selectedItem && (
+                  <p
+                    data-testid="captions-target-summary"
+                    className="mt-2 font-mono text-xs text-zinc-600"
+                  >
+                    Selected: <strong className="text-[var(--gb-slip-ink)]">{selectedItem.productName}</strong>
+                    {selectedItem.sizeLabel ? ` (${selectedItem.sizeLabel})` : ''}
+                  </p>
+                )
               )}
 
-              <HashtagHelper item={selectedItem} />
+              <HashtagHelper
+                item={selectedItem}
+                basketItems={basketItems}
+                isBasketMode={isBasketMode}
+              />
 
               {captionsStale && !generating && (
-                <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
-                  You picked a different item. Click Regenerate Captions for updated prices.
+                <p
+                  data-testid="captions-stale-warning"
+                  className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900"
+                >
+                  {isBasketMode
+                    ? 'Your basket changed. Click Regenerate Captions for updated prices.'
+                    : 'You picked a different item. Click Regenerate Captions for updated prices.'}
                 </p>
               )}
 

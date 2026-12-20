@@ -246,3 +246,161 @@ export function applyHashtagPlan(
     tiktok: apply('tiktok', captions.tiktok),
   };
 }
+
+/**
+ * Deterministic hashtag plan for a multi-item Basket Story post.
+ * Covers dominant categories/niches, cheapest retailers, braai/alcohol rules,
+ * local SA tags, and #GroceryBuddyZA — strictly capped at MAX_TAGS per platform.
+ */
+export function buildBasketHashtagPlan(
+  items: ReadonlyArray<ContentSpecialItem>,
+  now: Date = new Date()
+): HashtagPlan {
+  if (items.length === 0) {
+    const fallback = unique([APP_TAG, '#SouthAfrica', '#GroceryHaul', '#SaveMoney']);
+    return {
+      platforms: {
+        facebook: fallback.slice(0, MAX_TAGS),
+        instagram: fallback.slice(0, MAX_TAGS),
+        tiktok: fallback.slice(0, MAX_TAGS),
+      },
+      groups: {
+        product: [],
+        niche: [],
+        seasonal: seasonalTags(now),
+        retailers: [],
+        local: [...LOCAL_TAGS],
+        broad: [...BROAD_TAGS],
+      },
+      bank: unique([...fallback, ...LOCAL_TAGS, ...BROAD_TAGS]).slice(0, 15),
+    };
+  }
+
+  const catCounts = new Map<CategoryKey, number>();
+  const shopCounts = new Map<ShopKey, number>();
+  let hasBraai = false;
+  let hasAlcohol = false;
+  const productTags: string[] = [];
+
+  for (const item of items) {
+    catCounts.set(item.category, (catCounts.get(item.category) ?? 0) + 1);
+    const cheapest =
+      item.cheapestStores[0]?.store ??
+      [...item.stores].sort((a, b) => a.price - b.price)[0]?.store;
+    if (cheapest) {
+      shopCounts.set(cheapest, (shopCounts.get(cheapest) ?? 0) + 1);
+    }
+    if (item.isBraai || item.category === 'meat' || item.category === 'outdoor') {
+      hasBraai = true;
+    }
+    if (item.isAlcohol || item.category === 'liquor') {
+      hasAlcohol = true;
+    }
+    const brand = brandTag(item.productName);
+    if (brand) productTags.push(brand);
+  }
+
+  const rankedCats = [...catCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([cat]) => cat);
+  const rankedShops = [...shopCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([shop]) => RETAILER_TAGS[shop])
+    .filter(Boolean);
+
+  const seasonal = seasonalTags(now);
+  const niche = unique([
+    ...(hasBraai ? ['#Braai', '#BraaiTime'] : []),
+    ...rankedCats.flatMap((cat) => CATEGORY_TAGS[cat] || []),
+    ...(hasAlcohol ? ['#LiquorSpecials'] : []),
+  ]);
+  const retailers = unique(rankedShops);
+  const productPick = unique(productTags);
+  const local = [...LOCAL_TAGS];
+  const broad = hasAlcohol
+    ? ['#DrinkResponsibly', ...BROAD_TAGS]
+    : [...BROAD_TAGS];
+
+  const nicheLead =
+    (hasBraai ? '#Braai' : '') ||
+    niche[0] ||
+    seasonal[0] ||
+    '#GroceryHaul';
+
+  const build = (platform: HashtagPlatform): string[] => {
+    const slots: string[] = [];
+    slots.push(nicheLead);
+    slots.push(
+      platform === 'facebook'
+        ? retailers[0] || local[0]
+        : platform === 'instagram'
+          ? seasonal[0] || retailers[0] || '#SupermarketSpecials'
+          : '#GroceryHaul'
+    );
+    slots.push(APP_TAG);
+    slots.push(
+      hasAlcohol
+        ? '#DrinkResponsibly'
+        : platform === 'facebook'
+          ? '#SouthAfrica'
+          : platform === 'instagram'
+            ? '#SupermarketSpecials'
+            : '#SaveMoney'
+    );
+
+    const pool = unique([
+      ...niche,
+      ...retailers,
+      ...seasonal,
+      ...local,
+      ...broad,
+      ...productPick,
+    ]);
+    const picked = unique(slots);
+    for (const tag of pool) {
+      if (picked.length >= MAX_TAGS) break;
+      if (!picked.some((p) => p.toLowerCase() === tag.toLowerCase())) {
+        picked.push(tag);
+      }
+    }
+    return picked.slice(0, MAX_TAGS);
+  };
+
+  const bank = unique([
+    APP_TAG,
+    ...niche,
+    ...retailers,
+    ...seasonal,
+    ...productPick,
+    ...local,
+    ...broad,
+  ]).slice(0, 15);
+
+  return {
+    platforms: {
+      facebook: build('facebook'),
+      instagram: build('instagram'),
+      tiktok: build('tiktok'),
+    },
+    groups: {product: productPick, niche, seasonal, retailers, local, broad},
+    bank,
+  };
+}
+
+/**
+ * Stable key identifying the active caption target (single item vs Basket Story set).
+ * Changing pins, shuffling other slots, or switching modes flips the key so captions mark stale.
+ */
+export function buildCaptionsTargetKey(
+  isBasketMode: boolean,
+  selectedItem: Pick<ContentSpecialItem, 'id'> | null,
+  basketItems: ReadonlyArray<Pick<ContentSpecialItem, 'id'>>
+): string {
+  if (isBasketMode) {
+    return basketItems.length > 0
+      ? `basket:${basketItems.map((i) => i.id).join(',')}`
+      : '';
+  }
+  return selectedItem ? `item:${selectedItem.id}` : '';
+}
+

@@ -13,6 +13,7 @@ import {
   computeBasketStoryFrameState,
   CONTENT_VIDEO_SPECS,
   getDominantColour,
+  isBulkPackItem,
   makeVideoDownloadFilename,
   pickBasketPersonality,
   pickBasketStoryItems,
@@ -386,17 +387,17 @@ test('renderBasketStoryFrame renders Keynote, Material, and Wrapped styles for 3
     ...FIVE_ITEMS.slice(1),
   ];
   const exactData = buildBasketStoryData(exactPriceItems)!;
-  const styles: BasketStyle[] = ['keynote', 'material', 'wrapped'];
+  const styles: BasketStyle[] = ['keynote', 'material', 'wrapped', 'receipt'];
 
-  // Verify split-price bp() rendering for keynote & material vs starburst single string for wrapped
+  // Verify split-price bp() rendering for keynote & material vs single string for wrapped & receipt
   for (const style of styles) {
     const {ctx, texts} = createMockCanvasContext();
     // t = 3.5s is inside item 0 (when price has finished animating past 0.4s into slot)
     renderBasketStoryFrame(ctx, exactData, 3.5, new Map(), style);
-    if (style === 'wrapped') {
+    if (style === 'wrapped' || style === 'receipt') {
       assert.ok(
         texts.includes('R180.45'),
-        `Expected wrapped style to draw 'R180.45', got ${JSON.stringify(texts)}`
+        `Expected ${style} style to draw 'R180.45', got ${JSON.stringify(texts)}`
       );
     } else {
       assert.ok(
@@ -410,7 +411,7 @@ test('renderBasketStoryFrame renders Keynote, Material, and Wrapped styles for 3
     }
   }
 
-  // Sweep frames 0..600 (step 2) across all 3 styles and 3, 4, 5 products, with empty map and null images
+  // Sweep frames 0..600 (step 2) across all 4 styles and 3, 4, 5 products, with empty map and null images
   for (const style of styles) {
     for (const count of [3, 4, 5]) {
       const subset = FIVE_ITEMS.slice(0, count);
@@ -458,7 +459,14 @@ test('renderBasketStoryFrame renders Keynote, Material, and Wrapped styles for 3
       });
       seen.push(...texts);
     }
-    assert.ok(seen.some((t) => t.toLowerCase().includes('basket total')));
+    if (style === 'receipt') {
+      assert.ok(seen.includes('GROCERY BUDDY'));
+      assert.ok(seen.includes('LOWEST PRICES TODAY'));
+      assert.ok(seen.includes('YOUR BASKET'));
+      assert.ok(seen.includes('TOTAL'));
+    } else {
+      assert.ok(seen.some((t) => t.toLowerCase().includes('basket total')));
+    }
     assert.ok(seen.some((t) => t.includes('Compare your')));
     assert.ok(seen.some((t) => t.includes('free in the app')));
   }
@@ -638,3 +646,91 @@ test('WRAPPED redesign shows savings, personality, max 3 font sizes per scene, a
   assert.equal(cta.strokeTextCount(), 0);
   assert.ok(cta.fontSizes.size <= 3, `CTA used ${cta.fontSizes.size} font sizes: ${Array.from(cta.fontSizes)}`);
 });
+
+test('isBulkPackItem and pickBasketStoryItems filter bulk packs while keeping pinned items first and fixed during shuffle', () => {
+  const bulkCase = makeItem('bulk-case', 'Coke Case', 289.99, {store: 'makro', label: 'Makro'}, {
+    sizeLabel: '24 x 330ml',
+    hasPhoto: true,
+  });
+  const expensiveSingle = makeItem('exp', 'Wagyu Ribeye Slab', 449.99, {store: 'woolworths', label: 'Woolworths'}, {
+    sizeLabel: '1.2kg',
+    hasPhoto: true,
+  });
+  const smallMultipack = makeItem('small-mp', 'Roka Instant Noodles', 34.99, {store: 'checkers', label: 'Checkers'}, {
+    sizeLabel: '5 x 85g',
+    hasPhoto: true,
+  });
+
+  assert.equal(isBulkPackItem(bulkCase), true);
+  assert.equal(isBulkPackItem(expensiveSingle), true);
+  assert.equal(isBulkPackItem(smallMultipack), false);
+
+  const pool: ContentSpecialItem[] = [
+    bulkCase,
+    expensiveSingle,
+    smallMultipack,
+    ...FIVE_ITEMS,
+    makeItem('extra1', 'Oros Squash', 42.99, {store: 'clicks', label: 'Clicks'}, {hasPhoto: true}),
+    makeItem('extra2', 'Nutella Jar', 79.99, {store: 'dischem', label: 'Dis-Chem'}, {hasPhoto: true}),
+  ];
+
+  // Default excludes bulk case & >R400 items
+  const defaultPick = pickBasketStoryItems(pool, 0);
+  assert.ok(!defaultPick.some((it) => it.id === 'bulk-case' || it.id === 'exp'));
+  assert.ok(defaultPick.some((it) => it.id === 'small-mp'));
+
+  // includeBulkPacks: true allows them back
+  const withBulk = pickBasketStoryItems(pool, 0, undefined, [], {includeBulkPacks: true});
+  assert.ok(withBulk.some((it) => it.id === 'bulk-case'));
+  assert.ok(withBulk.some((it) => it.id === 'exp'));
+
+  // Pinned items appear FIRST in click order, bypass bulk-pack filter, and stay put on shuffle
+  const pinned = [bulkCase, FIVE_ITEMS[4]];
+  const s0 = pickBasketStoryItems(pool, 0, undefined, pinned);
+  const s1 = pickBasketStoryItems(pool, 1, undefined, pinned);
+  assert.deepEqual(
+    s0.slice(0, 2).map((it) => it.id),
+    ['bulk-case', 'i5']
+  );
+  assert.deepEqual(
+    s1.slice(0, 2).map((it) => it.id),
+    ['bulk-case', 'i5']
+  );
+  assert.equal(s0.length, 5);
+  assert.equal(s1.length, 5);
+  assert.notDeepEqual(
+    s0.slice(2).map((it) => it.id),
+    s1.slice(2).map((it) => it.id)
+  );
+  assert.ok(!s0.slice(2).some((it) => it.id === 'bulk-case' || it.id === 'i5'));
+});
+
+test('RECEIPT style shows savings stamp only when multi-store savings > 0 and uses honest copy', () => {
+  const multiItems: ContentSpecialItem[] = [
+    {
+      ...FIVE_ITEMS[0],
+      stores: [
+        {store: 'checkers', storeLabel: 'Checkers', price: 29.95, formattedPrice: 'R29.95', isCheapest: true, isTie: false},
+        {store: 'pnp', storeLabel: 'Pick n Pay', price: 39.95, formattedPrice: 'R39.95', isCheapest: false, isTie: false},
+      ],
+      lowestPrice: 29.95,
+      highestPrice: 39.95,
+      priceDiff: 10,
+    },
+    ...FIVE_ITEMS.slice(1),
+  ];
+  const dataWithSavings = buildBasketStoryData(multiItems)!;
+  const totalSaved = createMockCanvasContext();
+  renderBasketStoryFrame(totalSaved.ctx, dataWithSavings, 17.2, new Map(), 'receipt');
+  assert.ok(totalSaved.texts.includes('TOTAL'));
+  assert.ok(totalSaved.texts.includes('YOU SAVED R10.00'));
+  assert.ok(totalSaved.texts.includes('vs the dearest shop we compare'));
+  assert.ok(totalSaved.texts.includes(dataWithSavings.personality.toUpperCase()));
+
+  const dataNoSavings = buildBasketStoryData(FIVE_ITEMS)!;
+  const totalZero = createMockCanvasContext();
+  renderBasketStoryFrame(totalZero.ctx, dataNoSavings, 17.2, new Map(), 'receipt');
+  assert.ok(!totalZero.texts.some((t) => t.startsWith('YOU SAVED')));
+  assert.ok(!totalZero.texts.includes('vs the dearest shop we compare'));
+});
+

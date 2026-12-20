@@ -3369,7 +3369,7 @@ export interface BasketStoryData {
   validUntilLabel: string;
 }
 
-export type BasketStyle = 'keynote' | 'material' | 'wrapped';
+export type BasketStyle = 'keynote' | 'material' | 'wrapped' | 'receipt';
 
 export interface BasketStoryContext {
   items: ContentSpecialItem[];
@@ -3495,16 +3495,52 @@ export function buildBasketStoryData(
   };
 }
 
+export interface PickBasketStoryOptions {
+  includeBulkPacks?: boolean;
+}
+
+const BULK_PACK_SIZE_RE =
+  /\b\d+\s*[x×]\s*\d+(?:\.\d+)?\s*(?:g|kg|ml|l|pack|s|pk|rolls?|tabs?|caps?)?\b/i;
+
+export function isBulkPackItem(
+  item: Pick<ContentSpecialItem, 'lowestPrice' | 'sizeLabel'>
+): boolean {
+  if (item.lowestPrice > 400) return true;
+  if (item.lowestPrice > 250 && BULK_PACK_SIZE_RE.test(item.sizeLabel || '')) {
+    return true;
+  }
+  return false;
+}
+
 export function pickBasketStoryItems(
   items: ContentSpecialItem[],
   shuffle = 0,
-  isCached?: (item: ContentSpecialItem) => boolean
+  isCached?: (item: ContentSpecialItem) => boolean,
+  pinned: ContentSpecialItem[] = [],
+  options?: PickBasketStoryOptions
 ): ContentSpecialItem[] {
+  const includeBulkPacks = Boolean(options?.includeBulkPacks);
+
+  // Pinned items always come first in user click order and bypass realism/alcohol filters.
+  const pinnedOut: ContentSpecialItem[] = [];
+  const pinnedIds = new Set<string>();
+  for (const p of pinned) {
+    if (!p || pinnedIds.has(p.id)) continue;
+    pinnedIds.add(p.id);
+    pinnedOut.push(p);
+    if (pinnedOut.length >= BASKET_STORY_MAX_ITEMS) {
+      return pinnedOut;
+    }
+  }
+
+  const remainingSlots = BASKET_STORY_MAX_ITEMS - pinnedOut.length;
   const seenFirstWords = new Set<string>();
   const deduped: ContentSpecialItem[] = [];
 
   for (const item of items) {
+    if (pinnedIds.has(item.id)) continue;
     if (item.isAlcohol || item.lowestPrice < 5) continue;
+    if (!includeBulkPacks && isBulkPackItem(item)) continue;
     const firstWord =
       item.productName
         .trim()
@@ -3520,9 +3556,9 @@ export function pickBasketStoryItems(
     (item) => (item.imageCandidates[0]?.explicitImages?.length ?? 0) > 0
   );
   const basePool =
-    withPhotos.length >= BASKET_STORY_MAX_ITEMS ? withPhotos : deduped;
+    withPhotos.length >= remainingSlots ? withPhotos : deduped;
 
-  if (basePool.length === 0) return [];
+  if (basePool.length === 0) return pinnedOut;
 
   const pool = isCached
     ? [
@@ -3534,10 +3570,10 @@ export function pickBasketStoryItems(
   const normalizedShuffle = Number.isFinite(shuffle)
     ? Math.max(0, Math.floor(shuffle))
     : 0;
-  const start = (normalizedShuffle * BASKET_STORY_MAX_ITEMS) % pool.length;
-  const count = Math.min(BASKET_STORY_MAX_ITEMS, pool.length);
-  const out: ContentSpecialItem[] = [];
-  for (let i = 0; i < count; i += 1) {
+  const start = (normalizedShuffle * remainingSlots) % pool.length;
+  const fillCount = Math.min(remainingSlots, pool.length);
+  const out: ContentSpecialItem[] = [...pinnedOut];
+  for (let i = 0; i < fillCount; i += 1) {
     out.push(pool[(start + i) % pool.length]);
   }
   return out;
@@ -5798,6 +5834,858 @@ export const WRAPPED: BasketStyleRenderers = {
   },
 };
 
+const RECEIPT_SLIP_W = 820;
+const RECEIPT_SLIP_X = (BASKET_W - RECEIPT_SLIP_W) / 2;
+const RECEIPT_PAD_X = 56;
+const RECEIPT_INNER_W = RECEIPT_SLIP_W - RECEIPT_PAD_X * 2;
+const RECEIPT_PAPER = '#FFFFFF';
+const RECEIPT_INK = '#141414';
+const RECEIPT_GREY = '#52525B';
+const RECEIPT_RULE = '#CBD5E1';
+const RECEIPT_GREEN = '#047857';
+const RECEIPT_GREEN_BG = '#ECFDF5';
+const RECEIPT_YELLOW_RGB: readonly [number, number, number] = [255, 216, 0];
+
+function hexToRgbTuple(hex: string): readonly [number, number, number] {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return RECEIPT_YELLOW_RGB;
+  const n = Number.parseInt(clean, 16);
+  if (!Number.isFinite(n)) return RECEIPT_YELLOW_RGB;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function lerpRgbColor(
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+  u: number
+): string {
+  const t = clamp01(u);
+  const r = Math.round(a[0] + (b[0] - a[0]) * t);
+  const g = Math.round(a[1] + (b[1] - a[1]) * t);
+  const bl = Math.round(a[2] + (b[2] - a[2]) * t);
+  return `rgb(${r}, ${g}, ${bl})`;
+}
+
+function getReceiptBackdropRgb(
+  img: HTMLImageElement | null | undefined
+): readonly [number, number, number] {
+  if (!img) return RECEIPT_YELLOW_RGB;
+  const dom = getCachedBasketDominantColour(img);
+  if (dom === WRAPPED_BRAND_FALLBACK || dom.hex === WRAPPED_BRAND_FALLBACK.hex) {
+    return RECEIPT_YELLOW_RGB;
+  }
+  const isYellowHue = dom.h >= 36 && dom.h <= 72;
+  const sat = isYellowHue
+    ? Math.max(0.76, Math.min(0.95, dom.s * 1.9))
+    : Math.max(0.56, Math.min(0.78, dom.s * 1.55));
+  const light = isYellowHue ? 0.52 : 0.44;
+  return hexToRgbTuple(hslToHex(dom.h, sat, light));
+}
+
+function ellipsisCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean || maxWidth <= 0) return '';
+  if (ctx.measureText(clean).width <= maxWidth) return clean;
+  const ell = '…';
+  let lo = 0;
+  let hi = clean.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    const candidate = `${clean.slice(0, mid).trimEnd()}${ell}`;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return lo > 0 ? `${clean.slice(0, lo).trimEnd()}${ell}` : ell;
+}
+
+function drawReceiptZigZagPaper(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  toothCount = 34,
+  toothH = 14
+): void {
+  const toothW = w / toothCount;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.22)';
+  ctx.shadowBlur = 44;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 20;
+
+  ctx.beginPath();
+  ctx.moveTo(x, y + toothH);
+  for (let i = 0; i < toothCount; i += 1) {
+    const mx = x + i * toothW + toothW / 2;
+    const ex = x + (i + 1) * toothW;
+    ctx.lineTo(mx, y);
+    ctx.lineTo(ex, y + toothH);
+  }
+  ctx.lineTo(x + w, y + h - toothH);
+  for (let i = toothCount - 1; i >= 0; i -= 1) {
+    const mx = x + i * toothW + toothW / 2;
+    const sx = x + i * toothW;
+    ctx.lineTo(mx, y + h);
+    ctx.lineTo(sx, y + h - toothH);
+  }
+  ctx.closePath();
+  ctx.fillStyle = RECEIPT_PAPER;
+  ctx.fill();
+  ctx.restore();
+
+  // Subtle top paper fold sheen for crisp edge definition without harsh border
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x, y + toothH);
+  for (let i = 0; i < toothCount; i += 1) {
+    const mx = x + i * toothW + toothW / 2;
+    const ex = x + (i + 1) * toothW;
+    ctx.lineTo(mx, y);
+    ctx.lineTo(ex, y + toothH);
+  }
+  ctx.strokeStyle = 'rgba(20,20,20,0.06)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawReceiptDashedRule(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number
+): void {
+  ctx.save();
+  ctx.setLineDash([10, 8]);
+  ctx.strokeStyle = RECEIPT_RULE;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w, y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawReceiptBarcode(
+  ctx: CanvasRenderingContext2D,
+  seed: number,
+  cx: number,
+  y: number,
+  totalW: number,
+  barH: number,
+  label?: string
+): void {
+  const barCount = 54;
+  const unitW = totalW / (barCount * 1.45);
+  const startX = cx - totalW / 2;
+  ctx.save();
+  ctx.fillStyle = RECEIPT_INK;
+  let cursor = startX;
+  for (let i = 0; i < barCount; i += 1) {
+    const h = basketHash(seed + i * 3, 29);
+    const barW = Math.max(2, unitW * (h > 0.68 ? 1.55 : h > 0.3 ? 1.0 : 0.62));
+    const gap = Math.max(2, unitW * (basketHash(seed + i, 41) > 0.6 ? 0.95 : 0.52));
+    if (cursor + barW > startX + totalW) break;
+    const isGuard = i < 3 || i >= barCount - 3 || i === Math.floor(barCount / 2);
+    ctx.fillRect(cursor, y, barW, isGuard ? barH + 8 : barH);
+    cursor += barW + gap;
+  }
+  if (label) {
+    basketTx(
+      ctx,
+      label,
+      cx,
+      y + barH + 34,
+      `600 22px ${MONO_FONT}`,
+      RECEIPT_GREY,
+      'center',
+      totalW
+    );
+  }
+  ctx.restore();
+}
+
+function drawReceiptHeader(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  topY: number
+): void {
+  const markSize = 68;
+  drawGbLogoMark(
+    ctx,
+    cx - markSize / 2,
+    topY,
+    markSize,
+    RECEIPT_INK,
+    BASKET_YELLOW,
+    RECEIPT_INK
+  );
+  basketTx(
+    ctx,
+    'GROCERY BUDDY',
+    cx,
+    topY + markSize + 50,
+    `900 40px ${MONO_FONT}`,
+    RECEIPT_INK,
+    'center',
+    RECEIPT_INNER_W
+  );
+  basketTx(
+    ctx,
+    'LOWEST PRICES TODAY',
+    cx,
+    topY + markSize + 88,
+    `700 23px ${MONO_FONT}`,
+    RECEIPT_GREY,
+    'center',
+    RECEIPT_INNER_W
+  );
+}
+
+function drawReceiptLineRow(
+  ctx: CanvasRenderingContext2D,
+  entry: BasketStoryEntry,
+  x: number,
+  y: number,
+  maxW: number,
+  opts?: {
+    revealChars?: number;
+    stampProgress?: number;
+    compact?: boolean;
+  }
+): void {
+  const nameFontSize = opts?.compact ? 25 : 29;
+  const subFontSize = opts?.compact ? 20 : 22;
+  const priceText = entry.formattedPrice;
+
+  ctx.font = `800 ${nameFontSize}px ${MONO_FONT}`;
+  const priceW = ctx.measureText(priceText).width;
+  const rawName = `1x ${entry.name}`;
+  const maxNameW = Math.max(120, maxW - priceW - 44);
+  const fullName = ellipsisCanvasText(ctx, rawName, maxNameW);
+  const shownName =
+    opts?.revealChars !== undefined
+      ? fullName.slice(0, Math.max(1, opts.revealChars))
+      : fullName;
+  const lineFinished =
+    opts?.revealChars === undefined || opts.revealChars >= fullName.length;
+
+  // Name on left
+  basketTx(
+    ctx,
+    shownName,
+    x,
+    y,
+    `700 ${nameFontSize}px ${MONO_FONT}`,
+    RECEIPT_INK,
+    'left'
+  );
+
+  // Dot leader between name and price once name has started typing
+  const nameW = ctx.measureText(shownName).width;
+  const dotsStart = x + nameW + 12;
+  const dotsEnd = x + maxW - priceW - 18;
+  if (dotsEnd > dotsStart + 20) {
+    ctx.font = `600 ${nameFontSize}px ${MONO_FONT}`;
+    const dotW = Math.max(8, ctx.measureText('.').width);
+    const dotCount = Math.max(0, Math.floor((dotsEnd - dotsStart) / dotW));
+    if (dotCount > 0) {
+      basketTx(
+        ctx,
+        '.'.repeat(dotCount),
+        dotsStart,
+        y,
+        `600 ${nameFontSize}px ${MONO_FONT}`,
+        '#A1A1AA',
+        'left'
+      );
+    }
+  }
+
+  // Price right-aligned
+  if (lineFinished) {
+    basketTx(
+      ctx,
+      priceText,
+      x + maxW,
+      y,
+      `800 ${nameFontSize}px ${MONO_FONT}`,
+      RECEIPT_INK,
+      'right'
+    );
+  }
+
+  // Shop label in grey beneath (measure with exact sub font)
+  ctx.font = `600 ${subFontSize}px ${MONO_FONT}`;
+  const subText = ellipsisCanvasText(
+    ctx,
+    `at ${entry.shopLabel}${entry.sizeLabel ? ` · ${entry.sizeLabel}` : ''}`,
+    entry.savings > 0 ? maxW - 220 : maxW - 42
+  );
+  basketTx(
+    ctx,
+    subText,
+    x + 40,
+    y + (opts?.compact ? 34 : 38),
+    `600 ${subFontSize}px ${MONO_FONT}`,
+    RECEIPT_GREY,
+    'left'
+  );
+
+  // Optional tilted green SAVE stamp if multi-store savings > 0
+  if (entry.savings > 0 && lineFinished) {
+    const sp = opts?.stampProgress ?? 1;
+    if (sp > 0) {
+      const label = `SAVE ${formatVideoRand(entry.savings)}`;
+      const stampFontPx = opts?.compact ? 17 : 19;
+      ctx.save();
+      ctx.font = `800 ${stampFontPx}px ${MONO_FONT}`;
+      const badgeW = Math.min(206, ctx.measureText(label).width + 22);
+      const badgeH = opts?.compact ? 29 : 34;
+      const bx = x + maxW - badgeW / 2 - 4;
+      const by = y + (opts?.compact ? 31 : 33);
+      const sc = 0.6 + 0.4 * easeOutBack(clamp01(sp));
+      ctx.globalAlpha = clamp01(sp * 2.2);
+      ctx.translate(bx, by);
+      ctx.rotate(-0.055);
+      ctx.scale(sc, sc);
+      ctx.fillStyle = RECEIPT_GREEN_BG;
+      drawRoundedRect(ctx, -badgeW / 2, -badgeH / 2, badgeW, badgeH, 7);
+      ctx.fill();
+      ctx.strokeStyle = RECEIPT_GREEN;
+      ctx.lineWidth = 2.2;
+      drawRoundedRect(ctx, -badgeW / 2, -badgeH / 2, badgeW, badgeH, 7);
+      ctx.stroke();
+      basketTx(
+        ctx,
+        label,
+        0,
+        opts?.compact ? 6 : 7,
+        `800 ${stampFontPx}px ${MONO_FONT}`,
+        RECEIPT_GREEN,
+        'center',
+        badgeW - 14
+      );
+      ctx.restore();
+    }
+  }
+}
+
+function drawReceiptSaveStamp(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  cy: number,
+  progress: number
+): void {
+  const u = clamp01(progress);
+  if (u <= 0) return;
+  const slam = easeOutBack(u);
+  const scale = 1.45 - 0.45 * slam;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, u * 3);
+  ctx.translate(cx, cy);
+  ctx.rotate(-0.055);
+  ctx.scale(scale, scale);
+
+  ctx.font = `900 38px ${MONO_FONT}`;
+  const tw = ctx.measureText(text).width;
+  const w = Math.min(RECEIPT_INNER_W - 24, tw + 64);
+  const h = 84;
+
+  ctx.fillStyle = RECEIPT_GREEN;
+  drawRoundedRect(ctx, -w / 2, -h / 2, w, h, 14);
+  ctx.fill();
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 4;
+  drawRoundedRect(ctx, -w / 2 + 6, -h / 2 + 6, w - 12, h - 12, 10);
+  ctx.stroke();
+  basketTx(
+    ctx,
+    text,
+    0,
+    13,
+    `900 38px ${MONO_FONT}`,
+    '#FFFFFF',
+    'center',
+    w - 36
+  );
+  ctx.restore();
+}
+
+export const RECEIPT: BasketStyleRenderers = {
+  hook(ctx, s, data, images) {
+    const firstImg = images?.get(data.entries[0]?.id) ?? null;
+    const bgRgb = getReceiptBackdropRgb(firstImg);
+    ctx.fillStyle = lerpRgbColor(bgRgb, bgRgb, 1);
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+
+    // Subtle paper slip printing rise
+    const enter = easeOutCubic(clamp01(s.sceneProgress / 0.42));
+    const slipW = RECEIPT_SLIP_W;
+    const slipH = 1180;
+    const slipX = RECEIPT_SLIP_X;
+    const slipY = 360 + (1 - enter) * 140;
+
+    drawReceiptZigZagPaper(ctx, slipX, slipY, slipW, slipH);
+
+    const cx = BASKET_W / 2;
+    const innerX = slipX + RECEIPT_PAD_X;
+    drawReceiptHeader(ctx, cx, slipY + 86);
+    drawReceiptDashedRule(ctx, innerX, slipY + 300, RECEIPT_INNER_W);
+
+    basketTx(
+      ctx,
+      'YOUR BASKET',
+      cx,
+      slipY + 382,
+      `800 32px ${MONO_FONT}`,
+      RECEIPT_GREY,
+      'center',
+      RECEIPT_INNER_W
+    );
+    basketTx(
+      ctx,
+      formatVideoRand(data.total),
+      cx,
+      slipY + 528,
+      `900 132px ${DISPLAY_FONT}`,
+      RECEIPT_INK,
+      'center',
+      RECEIPT_INNER_W
+    );
+
+    ctx.font = `700 24px ${MONO_FONT}`;
+    const meta = ellipsisCanvasText(
+      ctx,
+      `${data.entries.length} PRODUCTS · ${data.shopsLabel}`,
+      RECEIPT_INNER_W
+    );
+    basketTx(
+      ctx,
+      meta,
+      cx,
+      slipY + 602,
+      `700 24px ${MONO_FONT}`,
+      RECEIPT_GREY,
+      'center',
+      RECEIPT_INNER_W
+    );
+
+    drawReceiptDashedRule(ctx, innerX, slipY + 662, RECEIPT_INNER_W);
+
+    if (data.validUntilLabel) {
+      ctx.font = `700 22px ${MONO_FONT}`;
+      basketTx(
+        ctx,
+        ellipsisCanvasText(ctx, data.validUntilLabel.toUpperCase(), RECEIPT_INNER_W),
+        cx,
+        slipY + 728,
+        `700 22px ${MONO_FONT}`,
+        RECEIPT_GREY,
+        'center',
+        RECEIPT_INNER_W
+      );
+    }
+
+    drawReceiptBarcode(
+      ctx,
+      data.entries.length * 97 + Math.round(data.total * 10),
+      cx,
+      slipY + 810,
+      540,
+      152,
+      `GB-${String(Math.round(data.total * 100)).padStart(6, '0')}-${data.entries.length}`
+    );
+  },
+
+  item(ctx, s, data, images, tSec) {
+    const e = data.entries[s.itemIndex];
+    const n = data.entries.length;
+    const itemsWindow =
+      CONTENT_VIDEO_SPECS['basket-story'].durationSec -
+      BASKET_STORY_HOOK_SEC -
+      BASKET_STORY_TOTAL_SEC -
+      BASKET_STORY_CTA_SEC;
+    const itemSlot = Math.max(0.5, itemsWindow / Math.max(1, n));
+    const tInSlot = s.sceneProgress * itemSlot;
+
+    const curImg = images?.get(e.id) ?? null;
+    const prevEntry = s.itemIndex > 0 ? data.entries[s.itemIndex - 1] : data.entries[0];
+    const prevImg = prevEntry ? (images?.get(prevEntry.id) ?? null) : null;
+    const curRgb = getReceiptBackdropRgb(curImg);
+    const prevRgb = getReceiptBackdropRgb(prevImg);
+    const crossU = s.itemIndex === 0 ? 1 : clamp01(tInSlot / 0.4);
+
+    ctx.fillStyle = lerpRgbColor(prevRgb, curRgb, crossU);
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+
+    // Subtle printer-feed micro-shake while line types in
+    const printing = tInSlot < 0.36;
+    const shakeX = printing ? Math.sin(tSec * 92) * 3 * (1 - tInSlot / 0.36) : 0;
+    const shakeY = printing ? Math.cos(tSec * 78) * 2.5 * (1 - tInSlot / 0.36) : 0;
+
+    const slipX = RECEIPT_SLIP_X + shakeX;
+    const slipY = 470 + shakeY;
+    const slipW = RECEIPT_SLIP_W;
+    const slipH = 1230;
+    const innerX = slipX + RECEIPT_PAD_X;
+    const cx = slipX + slipW / 2;
+
+    drawReceiptZigZagPaper(ctx, slipX, slipY, slipW, slipH);
+
+    // Compact receipt header inside slip below overlapping photo card
+    basketTx(
+      ctx,
+      'GROCERY BUDDY',
+      cx,
+      slipY + 286,
+      `900 32px ${MONO_FONT}`,
+      RECEIPT_INK,
+      'center',
+      RECEIPT_INNER_W
+    );
+    basketTx(
+      ctx,
+      `ITEM ${s.itemIndex + 1} OF ${n}`,
+      cx,
+      slipY + 322,
+      `700 22px ${MONO_FONT}`,
+      RECEIPT_GREY,
+      'center',
+      RECEIPT_INNER_W
+    );
+    drawReceiptDashedRule(ctx, innerX, slipY + 356, RECEIPT_INNER_W);
+
+    // Clip scrolling receipt lines so camera follows newest line cleanly
+    const listTop = slipY + 382;
+    const listH = 590;
+    const rowStep = 112;
+    const maxVisible = Math.floor(listH / rowStep);
+    const activeRowBottom = (s.itemIndex + 1) * rowStep;
+    const prevRowBottom = Math.max(0, s.itemIndex * rowStep);
+    const scrollTarget = Math.max(0, activeRowBottom - listH + 20);
+    const scrollFrom = Math.max(0, prevRowBottom - listH + 20);
+    const scrollY =
+      scrollFrom + (scrollTarget - scrollFrom) * easeOutCubic(clamp01(tInSlot / 0.3));
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(innerX - 6, listTop - 16, RECEIPT_INNER_W + 12, listH + 24);
+    ctx.clip();
+
+    const typeU = clamp01(tInSlot / 0.34);
+    const stampU = clamp01((tInSlot - 0.38) / 0.32);
+
+    for (let i = 0; i <= s.itemIndex; i += 1) {
+      const entry = data.entries[i];
+      const ry = listTop + 44 + i * rowStep - scrollY;
+      if (ry < listTop - rowStep || ry > listTop + listH + rowStep) continue;
+      const isCurrent = i === s.itemIndex;
+      const revealChars = isCurrent
+        ? Math.ceil((`1x ${entry.name}`.length + 2) * typeU)
+        : undefined;
+      drawReceiptLineRow(ctx, entry, innerX, ry, RECEIPT_INNER_W, {
+        revealChars,
+        stampProgress: isCurrent ? stampU : 1,
+        compact: maxVisible < 5,
+      });
+    }
+    ctx.restore();
+
+    // Running subtotal footer on slip
+    const footY = slipY + 1018;
+    drawReceiptDashedRule(ctx, innerX, footY, RECEIPT_INNER_W);
+    basketTx(
+      ctx,
+      'RUNNING TOTAL',
+      innerX,
+      footY + 68,
+      `700 26px ${MONO_FONT}`,
+      RECEIPT_GREY,
+      'left'
+    );
+    basketTx(
+      ctx,
+      formatVideoRand(s.displayRunning),
+      innerX + RECEIPT_INNER_W,
+      footY + 76,
+      `900 56px ${DISPLAY_FONT}`,
+      RECEIPT_INK,
+      'right'
+    );
+    basketTx(
+      ctx,
+      `SAVED SO FAR: ${formatVideoRand(
+        data.entries
+          .slice(0, s.itemIndex + 1)
+          .reduce((sum, it) => sum + it.savings, 0)
+      )}`,
+      cx,
+      footY + 132,
+      `700 22px ${MONO_FONT}`,
+      data.entries.slice(0, s.itemIndex + 1).some((it) => it.savings > 0)
+        ? RECEIPT_GREEN
+        : RECEIPT_GREY,
+      'center',
+      RECEIPT_INNER_W
+    );
+
+    // Rounded hero photo card (~420px) popping out of the slip's top edge
+    const photoEnter = easeOutBack(clamp01(tInSlot / 0.32));
+    const cardSize = 420;
+    const cardCx = cx;
+    const cardCy = slipY + 4 + (1 - clamp01(tInSlot / 0.32)) * 28;
+    ctx.save();
+    ctx.translate(cardCx, cardCy);
+    ctx.scale(0.84 + 0.16 * photoEnter, 0.84 + 0.16 * photoEnter);
+    ctx.shadowColor = 'rgba(0,0,0,0.22)';
+    ctx.shadowBlur = 32;
+    ctx.shadowOffsetY = 16;
+    ctx.fillStyle = RECEIPT_PAPER;
+    drawRoundedRect(ctx, -cardSize / 2, -cardSize / 2, cardSize, cardSize, 42);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = 'rgba(20,20,20,0.08)';
+    ctx.lineWidth = 3;
+    drawRoundedRect(ctx, -cardSize / 2, -cardSize / 2, cardSize, cardSize, 42);
+    ctx.stroke();
+
+    if (
+      !drawBasketCardPhoto(
+        ctx,
+        curImg,
+        -cardSize / 2 + 16,
+        -cardSize / 2 + 16,
+        cardSize - 32,
+        cardSize - 32,
+        28,
+        0.06
+      )
+    ) {
+      drawGbLogoMark(
+        ctx,
+        -110,
+        -110,
+        220,
+        RECEIPT_INK,
+        BASKET_YELLOW,
+        RECEIPT_INK
+      );
+    }
+    ctx.restore();
+  },
+
+  total(ctx, s, data, images) {
+    const lastImg =
+      images?.get(data.entries[data.entries.length - 1]?.id) ?? null;
+    const bgRgb = getReceiptBackdropRgb(lastImg);
+    ctx.fillStyle = lerpRgbColor(bgRgb, bgRgb, 1);
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+
+    const slipX = RECEIPT_SLIP_X;
+    const slipY = 190;
+    const slipW = RECEIPT_SLIP_W;
+    const slipH = 1520;
+    const innerX = slipX + RECEIPT_PAD_X;
+    const cx = BASKET_W / 2;
+
+    drawReceiptZigZagPaper(ctx, slipX, slipY, slipW, slipH);
+    drawReceiptHeader(ctx, cx, slipY + 74);
+    drawReceiptDashedRule(ctx, innerX, slipY + 266, RECEIPT_INNER_W);
+
+    // Compact summary of all items
+    const rowStep = data.entries.length >= 5 ? 96 : 108;
+    let curY = slipY + 322;
+    for (const entry of data.entries) {
+      drawReceiptLineRow(ctx, entry, innerX, curY, RECEIPT_INNER_W, {
+        compact: true,
+        stampProgress: 1,
+      });
+      curY += rowStep;
+    }
+
+    const ruleY = Math.max(curY + 8, slipY + 804);
+    drawReceiptDashedRule(ctx, innerX, ruleY, RECEIPT_INNER_W);
+
+    basketTx(
+      ctx,
+      'TOTAL',
+      cx,
+      ruleY + 62,
+      `800 32px ${MONO_FONT}`,
+      RECEIPT_GREY,
+      'center',
+      RECEIPT_INNER_W
+    );
+    basketTx(
+      ctx,
+      formatVideoRand(s.displayTotal),
+      cx,
+      ruleY + 196,
+      `900 132px ${DISPLAY_FONT}`,
+      RECEIPT_INK,
+      'center',
+      RECEIPT_INNER_W
+    );
+
+    let nextY = ruleY + 286;
+    if (data.totalSavings > 0) {
+      const stampProgress = clamp01((s.sceneProgress - 0.34) / 0.24);
+      drawReceiptSaveStamp(
+        ctx,
+        `YOU SAVED ${formatVideoRand(data.totalSavings)}`,
+        cx,
+        nextY,
+        stampProgress
+      );
+      ctx.save();
+      ctx.globalAlpha = clamp01((s.sceneProgress - 0.42) / 0.2);
+      basketTx(
+        ctx,
+        'vs the dearest shop we compare',
+        cx,
+        nextY + 82,
+        `700 24px ${MONO_FONT}`,
+        RECEIPT_GREY,
+        'center',
+        RECEIPT_INNER_W
+      );
+      ctx.restore();
+      nextY += 144;
+    }
+
+    // Personality badge
+    const badgeAlpha = clamp01((s.sceneProgress - 0.5) / 0.22);
+    ctx.save();
+    ctx.globalAlpha = badgeAlpha;
+    ctx.font = `800 26px ${MONO_FONT}`;
+    const pText = ellipsisCanvasText(
+      ctx,
+      data.personality.toUpperCase(),
+      RECEIPT_INNER_W - 60
+    );
+    const pw = Math.min(RECEIPT_INNER_W, ctx.measureText(pText).width + 52);
+    const ph = 56;
+    ctx.fillStyle = RECEIPT_INK;
+    drawRoundedRect(ctx, cx - pw / 2, nextY - ph / 2, pw, ph, 12);
+    ctx.fill();
+    basketTx(
+      ctx,
+      pText,
+      cx,
+      nextY + 9,
+      `800 26px ${MONO_FONT}`,
+      BASKET_YELLOW,
+      'center',
+      pw - 24
+    );
+    ctx.restore();
+
+    drawReceiptBarcode(
+      ctx,
+      data.entries.length * 131 + Math.round(data.totalSavings * 100),
+      cx,
+      slipY + slipH - 220,
+      460,
+      104,
+      'THANK YOU FOR COMPARING'
+    );
+  },
+
+  cta(ctx, s, data, images) {
+    const firstImg = images?.get(data.entries[0]?.id) ?? null;
+    const bgRgb = getReceiptBackdropRgb(firstImg);
+    ctx.fillStyle = lerpRgbColor(bgRgb, bgRgb, 1);
+    ctx.fillRect(0, 0, BASKET_W, BASKET_H);
+
+    // Slip tears off cleanly: subtle lift + tilt
+    const tearU = easeOutCubic(clamp01(s.sceneProgress / 0.5));
+    const slipW = RECEIPT_SLIP_W;
+    const slipH = 1220;
+
+    ctx.save();
+    ctx.translate(BASKET_W / 2, 920 - tearU * 56);
+    ctx.rotate(-0.04 * tearU);
+
+    drawReceiptZigZagPaper(ctx, -slipW / 2, -slipH / 2, slipW, slipH);
+
+    const cx = 0;
+    const innerX = -slipW / 2 + RECEIPT_PAD_X;
+    drawReceiptHeader(ctx, cx, -slipH / 2 + 96);
+    drawReceiptDashedRule(ctx, innerX, -slipH / 2 + 314, RECEIPT_INNER_W);
+
+    basketTx(
+      ctx,
+      'Compare your whole list',
+      cx,
+      -slipH / 2 + 448,
+      `800 44px ${MONO_FONT}`,
+      RECEIPT_INK,
+      'center',
+      RECEIPT_INNER_W
+    );
+    basketTx(
+      ctx,
+      'free in the app',
+      cx,
+      -slipH / 2 + 528,
+      `700 34px ${MONO_FONT}`,
+      RECEIPT_GREEN,
+      'center',
+      RECEIPT_INNER_W
+    );
+
+    drawReceiptDashedRule(ctx, innerX, -slipH / 2 + 602, RECEIPT_INNER_W);
+
+    // URL pill button on slip
+    const urlY = -slipH / 2 + 706;
+    ctx.fillStyle = RECEIPT_INK;
+    drawRoundedRect(ctx, -RECEIPT_INNER_W / 2, urlY - 48, RECEIPT_INNER_W, 96, 16);
+    ctx.fill();
+    basketTx(
+      ctx,
+      CONTENT_WEBSITE_URL,
+      cx,
+      urlY + 12,
+      `800 34px ${MONO_FONT}`,
+      BASKET_YELLOW,
+      'center',
+      RECEIPT_INNER_W - 40
+    );
+
+    basketTx(
+      ctx,
+      'Grocery Buddy ZA',
+      cx,
+      -slipH / 2 + 836,
+      `800 32px ${MONO_FONT}`,
+      RECEIPT_INK,
+      'center',
+      RECEIPT_INNER_W
+    );
+
+    drawReceiptBarcode(
+      ctx,
+      707 + data.entries.length * 17,
+      cx,
+      -slipH / 2 + 912,
+      520,
+      148,
+      '8 SA SUPERMARKETS · ONE SEARCH'
+    );
+    ctx.restore();
+  },
+};
+
 export function renderBasketStoryFrame(
   ctx: CanvasRenderingContext2D,
   data: BasketStoryData | null,
@@ -5828,6 +6716,7 @@ export function renderBasketStoryFrame(
     keynote: KEYNOTE,
     material: MATERIAL,
     wrapped: WRAPPED,
+    receipt: RECEIPT,
   };
   const styleRenderer = styleRenderers[style] ?? KEYNOTE;
 

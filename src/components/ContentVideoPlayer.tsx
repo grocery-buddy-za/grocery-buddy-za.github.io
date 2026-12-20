@@ -8,6 +8,7 @@ import {
   Play,
   RotateCcw,
   Shuffle,
+  X,
 } from 'lucide-react';
 import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {ContentSpecialItem} from '../lib/contentPost';
@@ -30,11 +31,18 @@ interface ContentVideoPlayerProps {
   canvasImageStatus: 'idle' | 'loading' | 'loaded' | 'none';
   onSwitchMultiStore: () => void;
   onFormatMetaChange?: (width: number, height: number, durationSec: number) => void;
+  videoFormat?: ContentVideoFormat;
+  onVideoFormatChange?: (format: ContentVideoFormat) => void;
   basketItems?: ContentSpecialItem[];
   basketImages?: Map<string, HTMLImageElement | null>;
   basketLoadState?: BasketImagesLoadState;
   basketImagesReadyPromise?: Promise<Map<string, HTMLImageElement | null>>;
   onShuffleBasket?: () => void;
+  pinnedIds?: string[];
+  includeBulkPacks?: boolean;
+  onToggleBulkPacks?: () => void;
+  onUnpinItem?: (id: string) => void;
+  onClearPins?: () => void;
 }
 
 export const ContentVideoPlayer = memo(function ContentVideoPlayer({
@@ -43,13 +51,29 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
   canvasImageStatus,
   onSwitchMultiStore,
   onFormatMetaChange,
+  videoFormat: controlledFormat,
+  onVideoFormatChange,
   basketItems,
   basketImages,
   basketLoadState,
   basketImagesReadyPromise,
   onShuffleBasket,
+  pinnedIds = [],
+  includeBulkPacks = false,
+  onToggleBulkPacks,
+  onUnpinItem,
+  onClearPins,
 }: ContentVideoPlayerProps) {
-  const [videoFormat, setVideoFormat] = useState<ContentVideoFormat>('price-race');
+  const [internalVideoFormat, setInternalVideoFormat] =
+    useState<ContentVideoFormat>('price-race');
+  const videoFormat = controlledFormat ?? internalVideoFormat;
+  const setVideoFormat = useCallback(
+    (next: ContentVideoFormat) => {
+      if (onVideoFormatChange) onVideoFormatChange(next);
+      else setInternalVideoFormat(next);
+    },
+    [onVideoFormatChange]
+  );
   const [basketStyle, setBasketStyle] = useState<BasketStyle>('keynote');
   const [videoTimeSec, setVideoTimeSec] = useState<number>(0);
   const [videoPlaying, setVideoPlaying] = useState<boolean>(true);
@@ -376,13 +400,21 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
       {isBasketFormat && (
         <div
           data-testid="basket-story-panel"
-          className="mt-2.5 rounded-xl border border-zinc-300 bg-[var(--gb-slip-paper)] p-3 space-y-2"
+          className="mt-2.5 rounded-xl border border-zinc-300 bg-[var(--gb-slip-paper)] p-3 space-y-2.5"
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <span className="font-mono text-xs font-extrabold uppercase tracking-wider text-[var(--gb-slip-ink)]">
-                Basket ({basketItemsList.length} {basketItemsList.length === 1 ? 'product' : 'products'})
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs font-extrabold uppercase tracking-wider text-[var(--gb-slip-ink)]">
+                  Basket ({basketItemsList.length} {basketItemsList.length === 1 ? 'product' : 'products'})
+                </span>
+                <span
+                  data-testid="basket-pin-count"
+                  className="rounded border border-[var(--gb-slip-ink)]/25 bg-white px-1.5 py-0.5 font-mono text-xs font-bold text-[var(--gb-slip-ink)]"
+                >
+                  In basket {pinnedIds.length}/5
+                </span>
+              </div>
               {basketLoading && basketLoadState && (
                 <p
                   data-testid="basket-loading-photos"
@@ -396,29 +428,58 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
                 </p>
               )}
             </div>
-            {onShuffleBasket && (
-              <button
-                type="button"
-                data-testid="basket-shuffle-btn"
-                disabled={exportingMp4 || basketItemsList.length === 0}
-                onClick={onShuffleBasket}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border-2 border-[var(--gb-slip-ink)] bg-white px-3 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow)] disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                <Shuffle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Shuffle</span>
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              {pinnedIds.length > 0 && onClearPins && (
+                <button
+                  type="button"
+                  data-testid="basket-clear-pins-btn"
+                  disabled={exportingMp4}
+                  onClick={onClearPins}
+                  className="min-h-[44px] px-2 text-xs font-bold text-zinc-700 underline hover:text-[var(--gb-slip-ink)] disabled:opacity-50 cursor-pointer"
+                >
+                  Clear picks
+                </button>
+              )}
+              {onShuffleBasket && (
+                <button
+                  type="button"
+                  data-testid="basket-shuffle-btn"
+                  disabled={exportingMp4 || basketItemsList.length === 0}
+                  onClick={onShuffleBasket}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border-2 border-[var(--gb-slip-ink)] bg-white px-3 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow)] disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  <Shuffle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Shuffle other slots</span>
+                </button>
+              )}
+            </div>
           </div>
+
+          {onToggleBulkPacks && (
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-bold text-[var(--gb-slip-ink)]">
+              <input
+                type="checkbox"
+                data-testid="basket-include-bulk-toggle"
+                checked={includeBulkPacks}
+                disabled={exportingMp4}
+                onChange={onToggleBulkPacks}
+                className="h-4 w-4 accent-[var(--gb-slip-ink)] cursor-pointer"
+              />
+              <span>Include bulk packs</span>
+            </label>
+          )}
+
           <div
             role="group"
             aria-label="Basket Story visual style"
-            className="grid grid-cols-3 gap-2"
+            className="grid grid-cols-2 gap-2"
           >
             {(
               [
                 {id: 'keynote', label: 'Keynote'},
                 {id: 'material', label: 'Material'},
                 {id: 'wrapped', label: 'Wrapped'},
+                {id: 'receipt', label: 'Receipt'},
               ] as const
             ).map((opt) => {
               const active = basketStyle === opt.id;
@@ -447,12 +508,40 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
             </p>
           ) : (
             <ol className="space-y-1 text-xs font-semibold text-[var(--gb-slip-ink)]">
-              {basketItemsList.map((bItem, idx) => (
-                <li key={bItem.id} className="truncate">
-                  <span className="font-mono text-zinc-500 mr-1.5">{idx + 1}.</span>
-                  {bItem.productName}
-                </li>
-              ))}
+              {basketItemsList.map((bItem, idx) => {
+                const isPinned = pinnedIds.includes(bItem.id);
+                return (
+                  <li
+                    key={bItem.id}
+                    data-testid="basket-preview-item"
+                    data-item-id={bItem.id}
+                    data-pinned={isPinned ? 'true' : 'false'}
+                    className="flex min-h-[36px] items-center justify-between gap-2 rounded-lg bg-white/70 px-2 py-0.5"
+                  >
+                    <span className="min-w-0 flex-1 truncate">
+                      <span className="font-mono text-zinc-500 mr-1.5">{idx + 1}.</span>
+                      {bItem.productName}
+                      {isPinned && (
+                        <span className="ml-1.5 rounded bg-[var(--gb-slip-yellow)] px-1.5 py-0.5 font-mono text-xs font-extrabold uppercase text-[var(--gb-slip-ink)]">
+                          Pinned
+                        </span>
+                      )}
+                    </span>
+                    {isPinned && onUnpinItem && (
+                      <button
+                        type="button"
+                        data-testid={`basket-unpin-${bItem.id}`}
+                        aria-label={`Unpin ${bItem.productName}`}
+                        disabled={exportingMp4}
+                        onClick={() => onUnpinItem(bItem.id)}
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-zinc-300 bg-white text-zinc-700 hover:border-[var(--gb-slip-ink)] hover:text-[var(--gb-slip-ink)] cursor-pointer disabled:opacity-50"
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           )}
         </div>
@@ -460,25 +549,39 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
 
       {/* Live Canvas Video Player */}
       <div className="mt-3 rounded-2xl border border-zinc-800 bg-[var(--gb-video-bg)] p-3">
-        <div className="flex justify-center">
-          <canvas
-            ref={videoCanvasRef}
-            data-testid="content-video-canvas"
-            data-video-format={videoFormat}
-            data-basket-style={isBasketFormat ? basketStyle : undefined}
-            data-time={videoTimeSec.toFixed(2)}
-            data-item-id={selectedItem?.id || ''}
-            data-has-image={canvasImageStatus}
-            aria-label={
-              isBasketFormat
-                ? `${spec.title} ${spec.durationSec}-second MP4 preview (${basketItemsList.length} products)`
-                : selectedItem
-                  ? `${spec.title} ${spec.durationSec}-second MP4 preview for ${selectedItem.productName}`
-                  : 'Animated MP4 preview'
-            }
-            className="block max-w-full w-auto max-h-[480px] h-auto rounded-xl shadow-lg"
-          />
-        </div>
+        {!canRenderPreview && !isBasketFormat ? (
+          <div
+            data-testid="video-empty-state"
+            className="flex min-h-[300px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 bg-white/5 px-6 text-center"
+          >
+            <p className="text-sm font-extrabold text-[var(--gb-slip-yellow)]">
+              Pick a special on the left
+            </p>
+            <p className="text-xs text-zinc-300">
+              Select any product card or tap Top pick to preview and download.
+            </p>
+          </div>
+        ) : (
+          <div className="flex justify-center">
+            <canvas
+              ref={videoCanvasRef}
+              data-testid="content-video-canvas"
+              data-video-format={videoFormat}
+              data-basket-style={isBasketFormat ? basketStyle : undefined}
+              data-time={videoTimeSec.toFixed(2)}
+              data-item-id={selectedItem?.id || ''}
+              data-has-image={canvasImageStatus}
+              aria-label={
+                isBasketFormat
+                  ? `${spec.title} ${spec.durationSec}-second MP4 preview (${basketItemsList.length} products)`
+                  : selectedItem
+                    ? `${spec.title} ${spec.durationSec}-second MP4 preview for ${selectedItem.productName}`
+                    : 'Animated MP4 preview'
+              }
+              className="block max-w-full w-auto max-h-[480px] h-auto rounded-xl shadow-lg"
+            />
+          </div>
+        )}
 
         {/* Playback Controls + Timeline Scrubber + Replay */}
         <div className="mt-3 flex items-center gap-2 border-t border-white/10 pt-2.5">
@@ -486,8 +589,9 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
             type="button"
             data-testid="video-play-toggle-btn"
             aria-label={videoPlaying ? 'Pause preview' : 'Play preview'}
+            disabled={!canRenderPreview}
             onClick={handleTogglePlayVideo}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white hover:bg-[var(--gb-slip-yellow)] hover:text-[var(--gb-slip-ink)] transition-colors cursor-pointer"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white hover:bg-[var(--gb-slip-yellow)] hover:text-[var(--gb-slip-ink)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             {videoPlaying ? (
               <Pause className="h-3.5 w-3.5" aria-hidden="true" />
@@ -500,6 +604,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
             type="range"
             data-testid="video-scrubber"
             aria-label="Seek video preview timeline"
+            disabled={!canRenderPreview}
             min={0}
             max={spec.durationSec}
             step={0.05}
@@ -508,7 +613,7 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
               setVideoPlaying(false);
               setVideoTimeSec(Number(e.target.value));
             }}
-            className="h-1.5 flex-1 accent-[var(--gb-slip-yellow)] cursor-pointer"
+            className="h-1.5 min-w-0 flex-1 accent-[var(--gb-slip-yellow)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
           />
 
           <span className="shrink-0 font-mono text-xs font-bold text-zinc-300 tabular-nums">
@@ -518,8 +623,9 @@ export const ContentVideoPlayer = memo(function ContentVideoPlayer({
           <button
             type="button"
             data-testid="video-replay-btn"
+            disabled={!canRenderPreview}
             onClick={handleReplayVideo}
-            className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg border border-[var(--gb-slip-yellow)]/40 bg-[var(--gb-slip-yellow)] px-3 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow-hover)] transition-colors cursor-pointer"
+            className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg border border-[var(--gb-slip-yellow)]/40 bg-[var(--gb-slip-yellow)] px-3 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Replay</span>
