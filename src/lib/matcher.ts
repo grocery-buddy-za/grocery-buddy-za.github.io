@@ -1294,6 +1294,26 @@ export function computeComboInfo(
   };
 }
 
+const BARE_PROMO_NAME_RE =
+  /^\s*(?:any|buy|get|save|mix\s*(?:&|and)?\s*match|combo|special|deal|promo|each|bundle|\d+\s*for\s*r?\s*\d+(?:\.\d{1,2})?)\s*(?:\d+\s*)?(?:for\s*r?\s*\d+(?:\.\d{1,2})?)?\s*$/i;
+
+function isBarePromoWithoutPhoto(entry: {
+  name?: string;
+  image?: string;
+  image_web?: string;
+  image_url?: string;
+  fallbackImage?: string | null;
+}): boolean {
+  const name = String(entry.name || '').trim();
+  if (!name || !BARE_PROMO_NAME_RE.test(name)) return false;
+  return !(
+    (typeof entry.image === 'string' && entry.image.trim()) ||
+    (typeof entry.image_web === 'string' && entry.image_web.trim()) ||
+    (typeof entry.image_url === 'string' && entry.image_url.trim()) ||
+    (typeof entry.fallbackImage === 'string' && entry.fallbackImage.trim())
+  );
+}
+
 function buildIndexedRawProduct(
   rawEntry: RawCatalogueItem | RawCatalogueTuple,
   shop: (typeof SHOPS)[number],
@@ -1304,7 +1324,7 @@ function buildIndexedRawProduct(
     shop.key
   );
   const price = Number(item.price) || 0;
-  if (!item.name || price <= 0) return null;
+  if (!item.name || price <= 0 || isBarePromoWithoutPhoto(item)) return null;
   const isNoCardOrMultiBuy = shop.key === 'dischem' || shop.key === 'clicks';
   const size = parseSize(item.name);
   const combo = computeComboInfo(item, {allowMultiBuy: !isNoCardOrMultiBuy});
@@ -1596,7 +1616,13 @@ export function indexSplitCatalogue(
   lastSyncedAt = Date.now()
 ): {products: IndexedProduct[]; meta: CatalogueMeta} {
   const products = readSplitIndexEntries(payload)
-    .filter((entry) => entry && entry.name && Number(entry.price) > 0)
+    .filter(
+      (entry) =>
+        entry &&
+        entry.name &&
+        Number(entry.price) > 0 &&
+        !isBarePromoWithoutPhoto(entry)
+    )
     .map(hydrateCompactEntry);
 
   return {
@@ -1625,7 +1651,12 @@ export async function indexSplitCatalogueAsync(
 
   for (let i = 0; i < items.length; i++) {
     const entry = items[i];
-    if (entry && entry.name && Number(entry.price) > 0) {
+    if (
+      entry &&
+      entry.name &&
+      Number(entry.price) > 0 &&
+      !isBarePromoWithoutPhoto(entry)
+    ) {
       products.push(hydrateCompactEntry(entry));
     }
     if (i > 0 && i % 250 === 0 && getHighResClock() - sliceStart >= safeBudget) {

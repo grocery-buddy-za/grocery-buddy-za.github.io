@@ -766,6 +766,47 @@ test('parsePackCount and computeUnitPrice handle N Pack, Pack of N, Ns, and igno
   assert.equal(milkUp?.totalQuantity, 2000);
 });
 
+test('indexCatalogue and indexSplitCatalogue skip bare promo placeholders like "Any 2" without a photo', () => {
+  const rawProducts = makeCatalogue({
+    spar: {
+      validFrom: '2026-12-18',
+      validUntil: '2026-12-25',
+      items: [
+        {name: 'Any 2', price: 2},
+        {name: 'PnP Matches', price: 1.2},
+        {name: 'Any 2 Coca-Cola 2L', price: 44},
+        {name: 'Any 2', price: 5, image: '/img/real-promo.webp'},
+      ],
+    },
+  });
+  assert.deepEqual(
+    rawProducts.map((p) => p.name),
+    ['PnP Matches', 'Any 2 Coca-Cola 2L', 'Any 2']
+  );
+
+  const split = indexSplitCatalogue(
+    {
+      v: 1,
+      updated: '2026-12-18',
+      totalItems: 2,
+      shops: {
+        spar: {validFrom: '2026-12-18', validUntil: '2026-12-25', itemCount: 2},
+      } as unknown as Record<import('../types/grocery').ShopKey, import('../types/grocery').ShopMeta>,
+      categoryCounts: {other: 2} as Record<import('../types/grocery').CategoryKey, number>,
+      items: [
+        {id: 'spar-2063', name: 'Any 2', price: 2, store: 'spar', category: 'other'},
+        {id: 'pnp-1', name: 'PnP Matches', price: 1.2, store: 'pnp', category: 'other'},
+      ],
+    },
+    'network'
+  );
+  assert.deepEqual(
+    split.products.map((p) => p.name),
+    ['PnP Matches']
+  );
+});
+
+
 
 
 
