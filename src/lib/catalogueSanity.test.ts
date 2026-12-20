@@ -76,7 +76,7 @@ test('catalogue sanity: every shop exists, has items, positive prices, and is no
   }
 
   for (const shop of SHOPS) {
-    const shopData = shops[shop.key];
+    const shopData: RawCatalogueIndexShop | undefined = shops[shop.key];
     assert.ok(shopData, `Missing shop entry for ${shop.label} (${shop.key})`);
 
     const itemCount = countByShop.get(shop.key) || 0;
