@@ -49,3 +49,10 @@ Open the preview URL in a fresh browser tab and verify that broken or cross-orig
 - **Multi-Flyer Rotation:** Whenever a retailer runs multiple active promotional leaflets simultaneously — especially **Shoprite** (e.g. *Christmas Favourites*, *Clover Dairy Cheese Savings*, *Cash & Carry Stokvel / Mid-Month / Weekend Rush*, and *LiquorShop Festive Savings*) — keep **all** distinct active flyers in `/api/store-catalogues` (`flyers[]`) and in the offline fallback `CATALOGUES` list so the store's flyer card automatically rotates through them (with pause-on-hover and manual previous/next/dot controls).
 - **Extended Promo Dates:** On every catalogue sync, verify active and extended store flyer dates across all supported retailers (`checkers`, `pnp`, `shoprite`, `woolworths`, `makro`, `dischem`, `clicks`) and update each store's `validFrom` / `validUntil` in `public/catalogue.json` (plus per-item `validUntil` where provided) before running `npm run split-catalogue`.
 
+## Catalogue update runbook
+
+1. Update retailer items and `validFrom` / `validUntil` dates in `public/catalogue.json`, and bump its top-level `updated` date (`YYYY-MM-DD`).
+2. Run `npm run verify-catalogue` to inspect item counts, expiry dates, and any sync errors before splitting.
+3. Run `npm run split-catalogue` to regenerate `public/catalogue-index.json` and `public/catalogue-cat-*.json`. It refuses to run if the master looks stale or mismatched compared to the existing index; reconcile `public/catalogue.json` first (or pass `--force` only when intentionally overwriting the index).
+4. Confirm with `npm run verify-catalogue --strict` (exits `1` on errors or shops expiring within 3 days / already expired).
+5. Run `npm test` and check the **Catalogue health & expiry** table on `/metrics` (admin account) after deploy.

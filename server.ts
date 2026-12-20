@@ -56,6 +56,11 @@ import {createImageFinderRouter} from './server/imageFinderRoutes';
 import {createAnalyticsRouter} from './server/analyticsRoutes';
 import {createAskBuddyRouter} from './server/askBuddy';
 import {
+  getJhbTodayIso,
+  verifyCatalogueFiles,
+  type CatalogueVerifyReport,
+} from './scripts/verify-catalogue.mjs';
+import {
   buildCspHeader,
   isFirebaseAuthProxyPath,
   validateFeedbackPayload,
@@ -2620,11 +2625,41 @@ async function startServer() {
     }
   );
 
+  let cachedCatalogueReport: {
+    key: string;
+    report: CatalogueVerifyReport;
+  } | null = null;
+
+  const getCachedCatalogueReport = async (): Promise<CatalogueVerifyReport | null> => {
+    try {
+      const masterPath = path.resolve(__dirname, 'public', 'catalogue.json');
+      const indexPath = path.resolve(__dirname, 'public', 'catalogue-index.json');
+      const [masterStat, indexStat] = await Promise.all([
+        fs.stat(masterPath),
+        fs.stat(indexPath),
+      ]);
+      const today = getJhbTodayIso();
+      const key = `${masterStat.mtimeMs}:${indexStat.mtimeMs}:${today}`;
+      if (cachedCatalogueReport && cachedCatalogueReport.key === key) {
+        return cachedCatalogueReport.report;
+      }
+      const report = verifyCatalogueFiles({masterPath, indexPath, today});
+      cachedCatalogueReport = {key, report};
+      return report;
+    } catch {
+      return null;
+    }
+  };
+
   app.get('/api/admin/status', rateLimit(30, 60_000), async (req, res) => {
     const verified = await imageFinderRouter.verifyAdminBearerToken(
       String(req.headers.authorization || '')
     );
-    return res.json({isAdmin: Boolean(verified.ok)});
+    if (!verified.ok) {
+      return res.json({isAdmin: false});
+    }
+    const catalogue = await getCachedCatalogueReport();
+    return res.json({isAdmin: true, catalogue});
   });
 
   app.use(

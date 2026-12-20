@@ -7,6 +7,32 @@ import {
   type AnalyticsMetricsSummary,
 } from '../lib/analyticsCore';
 
+interface CatalogueShopRow {
+  shop: string;
+  items: number;
+  masterItems: number | null;
+  indexItems: number | null;
+  validFrom: string;
+  validUntil: string;
+  daysLeft: number | null;
+  status: 'ok' | 'warning' | 'error';
+}
+
+interface CatalogueStatusReport {
+  today: string;
+  masterUpdated: string;
+  indexUpdated: string;
+  rows: CatalogueShopRow[];
+  errors: string[];
+  warnings: string[];
+  ok: boolean;
+}
+
+interface AdminStatusResponse {
+  isAdmin: boolean;
+  catalogue?: CatalogueStatusReport | null;
+}
+
 const EVENT_LABELS: Record<string, string> = {
   app_open: 'App opens',
   list_created: 'Lists created',
@@ -41,6 +67,7 @@ async function getFirebaseIdToken(): Promise<string | null> {
 
 export function MetricsPage() {
   const [metrics, setMetrics] = useState<AnalyticsMetricsSummary | null>(null);
+  const [catalogue, setCatalogue] = useState<CatalogueStatusReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,12 +79,24 @@ export function MetricsPage() {
       if (!token) {
         setError('Sign in with the admin Google account to view aggregate metrics.');
         setMetrics(null);
+        setCatalogue(null);
         return;
       }
-      const data = await getApiJson<AnalyticsMetricsSummary>('/api/admin/metrics?days=30', {
-        Authorization: `Bearer ${token}`,
-      });
-      setMetrics(data);
+      const headers = {Authorization: `Bearer ${token}`};
+      const [metricsResult, statusResult] = await Promise.allSettled([
+        getApiJson<AnalyticsMetricsSummary>('/api/admin/metrics?days=30', headers),
+        getApiJson<AdminStatusResponse>('/api/admin/status', headers),
+      ]);
+      if (statusResult.status === 'fulfilled' && statusResult.value.isAdmin) {
+        setCatalogue(statusResult.value.catalogue ?? null);
+      } else {
+        setCatalogue(null);
+      }
+      if (metricsResult.status === 'fulfilled') {
+        setMetrics(metricsResult.value);
+      } else {
+        throw metricsResult.reason;
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load metrics.');
       setMetrics(null);
@@ -212,6 +251,102 @@ export function MetricsPage() {
               </section>
             </div>
           </>
+        )}
+
+        {!loading && catalogue && (
+          <section className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold">Catalogue health &amp; expiry</h2>
+                <p className="text-xs text-[var(--gb-text-muted)]">
+                  Master updated {catalogue.masterUpdated || 'unknown'} · Index updated{' '}
+                  {catalogue.indexUpdated || 'unknown'} · Today {catalogue.today}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                {catalogue.errors.length > 0 && (
+                  <span className="rounded-lg bg-[var(--gb-danger-bg)] px-2.5 py-1 text-[var(--gb-danger)]">
+                    {catalogue.errors.length} error{catalogue.errors.length === 1 ? '' : 's'}
+                  </span>
+                )}
+                {catalogue.warnings.length > 0 && (
+                  <span className="rounded-lg bg-[var(--gb-warning-bg)] px-2.5 py-1 text-[var(--gb-warning)]">
+                    {catalogue.warnings.length} warning{catalogue.warnings.length === 1 ? '' : 's'}
+                  </span>
+                )}
+                {catalogue.errors.length === 0 && catalogue.warnings.length === 0 && (
+                  <span className="rounded-lg bg-[var(--gb-savings-bg)] px-2.5 py-1 text-[var(--gb-savings)]">
+                    All in sync
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--gb-border)] text-[var(--gb-text-muted)]">
+                    <th className="py-2 pr-3 font-semibold">Shop</th>
+                    <th className="py-2 px-3 font-semibold text-right">Items</th>
+                    <th className="py-2 px-3 font-semibold">validFrom</th>
+                    <th className="py-2 px-3 font-semibold">validUntil</th>
+                    <th className="py-2 px-3 font-semibold text-right">Days left</th>
+                    <th className="py-2 pl-3 font-semibold">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--gb-border)]">
+                  {catalogue.rows.map((row) => (
+                    <tr key={row.shop}>
+                      <td className="py-2 pr-3 font-semibold">{row.shop}</td>
+                      <td className="py-2 px-3 text-right tabular-nums">
+                        {row.items}
+                        {row.masterItems !== null &&
+                          row.indexItems !== null &&
+                          row.masterItems !== row.indexItems && (
+                            <span className="ml-1 text-[var(--gb-danger)]">
+                              (master {row.masterItems})
+                            </span>
+                          )}
+                      </td>
+                      <td className="py-2 px-3 tabular-nums">{row.validFrom || '—'}</td>
+                      <td className="py-2 px-3 tabular-nums">{row.validUntil || '—'}</td>
+                      <td className="py-2 px-3 text-right tabular-nums">
+                        {row.daysLeft === null
+                          ? '—'
+                          : row.daysLeft < 0
+                            ? `${row.daysLeft} (expired)`
+                            : row.daysLeft}
+                      </td>
+                      <td className="py-2 pl-3 font-semibold">
+                        {row.status === 'error' ? (
+                          <span className="text-[var(--gb-danger)]">Error</span>
+                        ) : row.status === 'warning' ? (
+                          <span className="text-[var(--gb-warning)]">Expiring</span>
+                        ) : (
+                          <span className="text-[var(--gb-savings)]">OK</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {(catalogue.errors.length > 0 || catalogue.warnings.length > 0) && (
+              <ul className="space-y-1 border-t border-[var(--gb-border)] pt-2 text-xs">
+                {catalogue.errors.map((err) => (
+                  <li key={err} className="text-[var(--gb-danger)]">
+                    Error: {err}
+                  </li>
+                ))}
+                {catalogue.warnings.map((warn) => (
+                  <li key={warn} className="text-[var(--gb-warning)]">
+                    Warning: {warn}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         )}
       </div>
     </div>

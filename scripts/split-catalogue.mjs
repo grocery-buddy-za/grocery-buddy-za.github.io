@@ -6,6 +6,7 @@ import {
   classifyCategory,
 } from '../src/lib/categoriser.ts';
 import {normalizeCataloguePromoItem} from '../src/lib/promoNormalizer.ts';
+import {formatCatalogueReport, verifyCatalogueData} from './verify-catalogue.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -98,11 +99,39 @@ function deriveMultiBuy(item) {
 }
 
 async function main() {
-  const rawText = await fs.readFile(
-    path.join(ROOT, 'public/catalogue.json'),
-    'utf8'
-  );
+  const force = process.argv.includes('--force');
+  const masterPath = path.join(ROOT, 'public/catalogue.json');
+  const indexPath = path.join(ROOT, 'public/catalogue-index.json');
+  const rawText = await fs.readFile(masterPath, 'utf8');
   const payload = JSON.parse(rawText);
+
+  let existingIndex = null;
+  try {
+    const existingRaw = await fs.readFile(indexPath, 'utf8');
+    existingIndex = JSON.parse(existingRaw);
+  } catch (err) {
+    if (err && typeof err === 'object' && 'code' in err && err.code === 'ENOENT') {
+      existingIndex = null;
+    } else {
+      throw err;
+    }
+  }
+
+  if (existingIndex) {
+    const report = verifyCatalogueData(payload, existingIndex);
+    if (report.errors.length > 0) {
+      console.error(formatCatalogueReport(report));
+      if (!force) {
+        console.error(
+          '\nAborted: catalogue-index.json has newer or mismatched data compared to public/catalogue.json.\nReconcile public/catalogue.json first, or re-run with --force if you intend to overwrite it.'
+        );
+        process.exit(1);
+      }
+      console.warn('\n--force supplied: proceeding despite catalogue sync errors.');
+    } else if (report.warnings.length > 0) {
+      console.warn(formatCatalogueReport(report));
+    }
+  }
 
   const shopMetas = {};
   const categoryBuckets = Object.fromEntries(
