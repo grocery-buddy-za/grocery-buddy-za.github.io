@@ -9,8 +9,10 @@ import {
   isPopupCancelledCode,
   isPopupFallbackToRedirectCode,
   isSameOriginAuthHandlerUsable,
+  parseValidOpenParam,
   resolveInitialAppView,
   shouldProbeSameOriginAuthDomain,
+  stripOpenParamFromUrl,
 } from './authHelpers';
 
 test('shouldProbeSameOriginAuthDomain only allows custom production domains over https', () => {
@@ -330,6 +332,40 @@ test('isAuthStorageBlocked handles blocked storage safely without throwing', asy
   assert.equal(isAuthStorageBlocked(), true);
   (globalThis as {window?: unknown}).window = origWindow;
 });
+
+test('parseValidOpenParam accepts only budget and ask and ignores unknown values', () => {
+  assert.equal(parseValidOpenParam('budget'), 'budget');
+  assert.equal(parseValidOpenParam('ask'), 'ask');
+  assert.equal(parseValidOpenParam(''), null);
+  assert.equal(parseValidOpenParam(null), null);
+  assert.equal(parseValidOpenParam('pantry'), null);
+  assert.equal(parseValidOpenParam('BUDGET'), null);
+  assert.equal(parseValidOpenParam('settings'), null);
+});
+
+test('stripOpenParamFromUrl removes only open while preserving view, list, family, and hash', () => {
+  assert.equal(
+    stripOpenParamFromUrl({pathname: '/', search: '?open=ask', hash: ''}),
+    '/'
+  );
+  assert.equal(
+    stripOpenParamFromUrl({pathname: '/', search: '?view=buddy&open=budget', hash: ''}),
+    '/?view=buddy'
+  );
+  assert.equal(
+    stripOpenParamFromUrl({
+      pathname: '/',
+      search: '?view=specials&open=ask&list=abc123&family=FAM-1',
+      hash: '#top',
+    }),
+    '/?view=specials&list=abc123&family=FAM-1#top'
+  );
+  assert.equal(
+    stripOpenParamFromUrl({pathname: '/', search: '?view=pantry', hash: '#meals'}),
+    '/?view=pantry#meals'
+  );
+});
+
 
 
 

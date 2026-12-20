@@ -173,6 +173,26 @@ export function parseValidAppView(raw: string | null): EntryAppView | null {
   return null;
 }
 
+export type EntryOpenParam = 'budget' | 'ask';
+
+export function parseValidOpenParam(raw: string | null): EntryOpenParam | null {
+  if (raw === 'budget' || raw === 'ask') {
+    return raw;
+  }
+  return null;
+}
+
+export function stripOpenParamFromUrl(url: {
+  pathname: string;
+  search: string;
+  hash: string;
+}): string {
+  const params = new URLSearchParams(url.search);
+  params.delete('open');
+  const qs = params.toString();
+  return `${url.pathname}${qs ? `?${qs}` : ''}${url.hash}`;
+}
+
 export interface InitialAppViewInput {
   search: string;
   hash: string;

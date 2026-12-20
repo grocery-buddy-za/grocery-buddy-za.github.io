@@ -8,6 +8,8 @@ const AskBuddySheet = lazy(() =>
 
 interface AskBuddyLauncherProps {
   visible: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   language: LanguageCode;
   budget?: number;
   catalogueDate?: string;
@@ -19,6 +21,8 @@ interface AskBuddyLauncherProps {
 
 export function AskBuddyLauncher({
   visible,
+  open: controlledOpen,
+  onOpenChange,
   language,
   budget,
   catalogueDate,
@@ -27,7 +31,12 @@ export function AskBuddyLauncher({
   onOpenSpecials,
   onNotify,
 }: AskBuddyLauncherProps) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    if (onOpenChange) onOpenChange(next);
+    else setInternalOpen(next);
+  };
 
   if (!visible && !open) return null;
 

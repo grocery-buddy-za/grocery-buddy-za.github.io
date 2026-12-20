@@ -10,20 +10,11 @@ import type {FeedbackPrefill} from './components/FeedbackSection';
 import {OfflineBanner} from './components/OfflineBanner';
 import {ViewSkeleton} from './components/ViewSkeleton';
 import {useAppCatalogue} from './hooks/useAppCatalogue';
-import {
-  buildSlipPreviewProducts,
-  buildWrongPricePrefill,
-  useAppChrome,
-  VIEW_STORAGE_KEY,
-} from './hooks/useAppChrome';
+import {buildSlipPreviewProducts, buildWrongPricePrefill, useAppChrome, VIEW_STORAGE_KEY} from './hooks/useAppChrome';
 import {useAppNavigation} from './hooks/useAppNavigation';
 import {NearbyStoresProvider} from './hooks/useNearbyStores';
-import {
-  readSignInDismissed,
-  useShopperAccount,
-  useShopperActions,
-} from './hooks/useShopperAccount';
-import {parseValidAppView, resolveInitialAppView} from './lib/authHelpers';
+import {readSignInDismissed, useShopperAccount, useShopperActions} from './hooks/useShopperAccount';
+import {parseValidAppView, parseValidOpenParam, resolveInitialAppView, stripOpenParamFromUrl} from './lib/authHelpers';
 import {isContentAdminPath} from './lib/contentPost';
 import {isImageFinderAdminPath} from './lib/imageFinder';
 import {isAnalyticsAdminPath, trackEvent} from './lib/analytics';
@@ -89,6 +80,7 @@ export default function App() {
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [priceCheckScannerOpen, setPriceCheckScannerOpen] = useState(false);
   const [budgetSetupOpen, setBudgetSetupOpen] = useState(false);
+  const [askBuddyOpen, setAskBuddyOpen] = useState(false);
   const [receiptScannerOpen, setReceiptScannerOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [quickSearchNonce, setQuickSearchNonce] = useState(0);
@@ -108,14 +100,8 @@ export default function App() {
 
   const catHook = useAppCatalogue(view === 'signin', recordSnapshotUpdater);
   const {
-    catalogue,
-    catalogueMeta,
-    catalogueStatus,
-    catalogueWarning,
-    byId,
-    catalogueBootStartedRef,
-    loadCategoryChunk,
-    loadCatalogueData,
+    catalogue, catalogueMeta, catalogueStatus, catalogueWarning,
+    byId, catalogueBootStartedRef, loadCategoryChunk, loadCatalogueData,
   } = catHook;
 
   const nav = useAppNavigation({
@@ -174,6 +160,20 @@ export default function App() {
     if (user && view === 'signin' && params.get('view') !== 'signin') {
       setView('buddy');
     }
+
+    const isPrimaryMainRoute =
+      !isContentRoute && !isImageFinderRoute && !isMetricsRoute && !isBasketIndexRoute && view !== 'signin';
+    const openParam = parseValidOpenParam(params.get('open'));
+    if (openParam && isPrimaryMainRoute) {
+      if (openParam === 'budget') {
+        if (view !== 'buddy') setView('buddy');
+        setBudgetSetupOpen(true);
+      } else {
+        setAskBuddyOpen(true);
+      }
+      window.history.replaceState(window.history.state, '', stripOpenParamFromUrl(window.location));
+    }
+
     trackEvent('app_open');
     const onInstalled = () => trackEvent('pwa_installed');
     window.addEventListener('appinstalled', onInstalled);
@@ -198,6 +198,7 @@ export default function App() {
     setFeedbackExpanded(false);
     setPriceCheckScannerOpen(false);
     setBudgetSetupOpen(false);
+    setAskBuddyOpen(false);
     setReceiptScannerOpen(false);
     setWelcomeOpen(false);
     if (nav.openProductId) nav.setOpenProductId(null);
@@ -546,6 +547,8 @@ export default function App() {
 
       <AskBuddyLauncher
         visible={view === 'buddy' && !anyModalOpen}
+        open={askBuddyOpen}
+        onOpenChange={setAskBuddyOpen}
         language={language}
         budget={appState.budget}
         catalogueDate={
