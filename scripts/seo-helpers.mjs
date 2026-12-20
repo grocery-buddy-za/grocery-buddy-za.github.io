@@ -1,7 +1,8 @@
 /**
- * Pure helpers for static SEO landing page generation.
- * Shared by scripts/generate-seo-pages.mjs and src/lib/seoPages.test.ts.
+ * Pure helpers for static SEO landing page generation and verification.
+ * Shared by scripts/generate-seo-pages.mjs, scripts/verify-seo-pages.mjs, and src/lib/seoPages.test.ts.
  */
+import {parseSize} from '../src/lib/matcher.ts';
 
 export const SPAR2U_NOTICE = 'SPAR2U app prices, in-store may differ';
 
@@ -44,46 +45,20 @@ export const CATEGORY_LABELS = {
   other: 'Everyday Essentials',
 };
 
-export const SEASONAL_STAPLES = [
-  // Braai
-  { query: 'braai', group: 'braai', label: 'Braai Essentials' },
-  { query: 'boerewors', group: 'braai', label: 'Boerewors' },
-  { query: 'charcoal', group: 'braai', label: 'Charcoal' },
-  { query: 'briquettes', group: 'braai', label: 'Braai Briquettes' },
-  { query: 'braai spice', group: 'braai', label: 'Braai Spice' },
-  { query: 'lamb chops', group: 'braai', label: 'Lamb Chops' },
-  { query: 'beef steak', group: 'braai', label: 'Beef Steak' },
-  { query: 'chicken wings', group: 'braai', label: 'Chicken Wings' },
-  { query: 'chakalaka', group: 'braai', label: 'Chakalaka' },
-  { query: 'firelighters', group: 'braai', label: 'Firelighters' },
-  { query: 'sosaties', group: 'braai', label: 'Sosaties' },
-  { query: 'braai sauce', group: 'braai', label: 'Braai Sauce' },
-  // Festive
-  { query: 'festive', group: 'festive', label: 'Festive Deals' },
-  { query: 'gammon', group: 'festive', label: 'Gammon' },
-  { query: 'christmas hamper', group: 'festive', label: 'Christmas Hampers' },
-  { query: 'custard', group: 'festive', label: 'Custard' },
-  { query: 'fruit cake', group: 'festive', label: 'Fruit Cake' },
-  { query: 'ginger beer', group: 'festive', label: 'Ginger Beer' },
-  { query: 'shortbread', group: 'festive', label: 'Shortbread' },
-  { query: 'mince pies', group: 'festive', label: 'Mince Pies' },
-  { query: 'trifle', group: 'festive', label: 'Trifle' },
-  { query: 'biscuits', group: 'festive', label: 'Biscuits' },
-  { query: 'sparkling juice', group: 'festive', label: 'Sparkling Juice' },
-  // Back to school
-  { query: 'back to school', group: 'back-to-school', label: 'Back to School' },
-  { query: 'lunchbox', group: 'back-to-school', label: 'Lunchbox Snacks' },
-  { query: 'juice box', group: 'back-to-school', label: 'Juice Boxes' },
-  { query: 'exercise book', group: 'back-to-school', label: 'Exercise Books' },
-  { query: 'stationery', group: 'back-to-school', label: 'Stationery' },
-  { query: 'crayons', group: 'back-to-school', label: 'Crayons' },
-  { query: 'pencils', group: 'back-to-school', label: 'Pencils' },
-  { query: 'glue stick', group: 'back-to-school', label: 'Glue Sticks' },
-  { query: 'water bottle', group: 'back-to-school', label: 'Water Bottles' },
-  { query: 'backpack', group: 'back-to-school', label: 'School Backpacks' },
-  { query: 'rusks', group: 'back-to-school', label: 'Rusks' },
-  { query: 'yoghurt', group: 'back-to-school', label: 'Yoghurt' },
-];
+export const GENERIC_TITLE_WORDS = new Set([
+  'smart', 'nestl', 'nestle', 'bake', 'baked', 'supreme', 'original', 'classic', 'regular',
+  'fresh', 'frozen', 'instant', 'pure', 'natural', 'value', 'size', 'pack', 'bulk', 'mini',
+  'large', 'small', 'medium', 'extra', 'super', 'ultra', 'mega', 'multi', 'total', 'daily',
+  'best', 'good', 'easy', 'fast', 'real', 'rich', 'soft', 'mild', 'sweet', 'white', 'black',
+  'blue', 'green', 'pink', 'gold', 'silver', 'dark', 'light', 'clear', 'whole', 'plus',
+  'zero', 'lite', 'lean', 'organic', 'premium', 'quality', 'choice', 'select', 'grade',
+  'brand', 'housebrand', 'special', 'deal', 'deals', 'offer', 'price', 'prices', 'sale',
+  'save', 'assorted', 'selected', 'flavour', 'flavoured', 'flavor', 'flavored', 'style',
+  'home', 'care', 'skin', 'body', 'face', 'hair', 'hand', 'wash', 'baby', 'kids', 'mens',
+  'women', 'woman', 'adult', 'family', 'combo', 'bundle', 'hamper', 'twin', 'single',
+  'double', 'triple', 'bottle', 'jar', 'tub', 'box', 'bag', 'tin', 'can', 'pouch', 'sachet',
+  'refill', 'roll', 'rolls', 'liquid', 'solid', 'powder', 'foam', 'cream', 'spray',
+]);
 
 export const LEGAL_SITEMAP_PAGES = [
   { path: '/privacy.html', changefreq: 'monthly', priority: '0.4' },
@@ -179,88 +154,334 @@ export function getEffectivePrice(item) {
   return item.price;
 }
 
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function normalizeForWordMatch(raw) {
+  return String(raw ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+/**
+ * Whole-word (or whole-phrase) matcher. Never matches substrings inside longer words.
+ * Hyphens and punctuation act as word boundaries, except inside hyphenated phrases like "coca-cola".
+ */
+export function hasWholeWord(text, phrase) {
+  const normText = normalizeForWordMatch(text);
+  const normPhrase = normalizeForWordMatch(phrase).trim();
+  if (!normPhrase) return false;
+  const pattern = normPhrase
+    .split(/[\s-]+/)
+    .filter(Boolean)
+    .map(escapeRegExp)
+    .join('[\\s-]+');
+  if (!pattern) return false;
+  const re = new RegExp(`(?:^|[^a-z0-9])${pattern}(?:$|[^a-z0-9])`);
+  return re.test(normText);
+}
+
+/**
+ * Parses an explicit item/pack count from a product name (e.g. "18 Large Eggs", "30s", "18 Toilet Rolls").
+ * Deliberately ignores ply counts ("2-ply") and weight/volume quantities ("500g", "2L").
+ */
+export function parseItemCount(name) {
+  const text = String(name || '');
+  // Explicit multipack like "6 x 1L" -> 6
+  const parsedSize = parseSize(text);
+  if (parsedSize?.packCount && parsedSize.packCount > 1) {
+    return parsedSize.packCount;
+  }
+
+  // Strip ply tokens so "2-ply 18 pack" doesn't return 2
+  const cleaned = text.replace(/\b\d+\s*-?\s*ply\b/gi, ' ');
+
+  const patterns = [
+    /\b(\d{1,3})\s*(?:rolls?|eggs?|teabags?|tea\s*bags?|bags?|cans?|bottles?|packs?|pk|pck|sachets?|tablets?|tabs?|pods?|capsules?|tins?|sheets?|nappies?|diapers?|wipes?|bars?|units?|pieces?|pcs?|'s)\b/i,
+    /\b(\d{1,3})s\b/i,
+    /\b(\d{1,3})\s+(?:extra\s+)?(?:large|medium|small|jumbo|xl|free\s*range|barn|mixed|white|brown)\s+eggs?\b/i,
+    /\b(\d{1,3})\s+(?:single|double|2-?ply|3-?ply|luxury|soft|quilted|mega|comfort|toilet)\s+rolls?\b/i,
+  ];
+  for (const re of patterns) {
+    const m = cleaned.match(re);
+    if (m) {
+      const count = Number(m[1]);
+      if (Number.isFinite(count) && count >= 2 && count <= 500) {
+        return count;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Returns normalized unit price info for accurate cross-size ranking.
+ * Weight -> per 100g, Volume -> per 100ml, Count -> per item.
+ */
+export function computeUnitPriceInfo(name, price) {
+  const p = Number(price);
+  if (!Number.isFinite(p) || p <= 0) return null;
+
+  const size = parseSize(String(name || ''));
+  if (size && size.base > 0) {
+    if (size.vol) {
+      const per100ml = (p / size.base) * 100;
+      return {
+        kind: 'volume',
+        sortValue: per100ml,
+        unitLabel: `R${per100ml.toFixed(2)} / 100ml`,
+        displayLabel:
+          size.base >= 1000
+            ? `R${(p / (size.base / 1000)).toFixed(2)} / L`
+            : `R${per100ml.toFixed(2)} / 100ml`,
+      };
+    }
+    const per100g = (p / size.base) * 100;
+    return {
+      kind: 'weight',
+      sortValue: per100g,
+      unitLabel: `R${per100g.toFixed(2)} / 100g`,
+      displayLabel:
+        size.base >= 1000
+          ? `R${(p / (size.base / 1000)).toFixed(2)} / kg`
+          : `R${per100g.toFixed(2)} / 100g`,
+    };
+  }
+
+  const count = parseItemCount(name);
+  if (count && count >= 2) {
+    const perItem = p / count;
+    return {
+      kind: 'count',
+      sortValue: perItem,
+      unitLabel: `R${perItem.toFixed(2)} / item`,
+      displayLabel: `R${perItem.toFixed(2)} / ea`,
+    };
+  }
+
+  return null;
+}
+
 /**
  * Extracts a human-readable unit price string from a product name and price.
  * Never invents sizes; returns '—' when no unit size is present.
  */
-export function computeUnitPriceLabel(name, price) {
-  const text = String(name || '');
-  const p = Number(price);
-  if (!Number.isFinite(p) || p <= 0) return '—';
-
-  // Multi-pack like "6 x 1L" or "12 x 400g"
-  const multi = text.match(/\b(\d{1,3})\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(kg|g|l|ml)\b/i);
-  if (multi) {
-    const count = Number(multi[1]);
-    const qty = Number(multi[2].replace(',', '.'));
-    const unit = multi[3].toLowerCase();
-    if (count > 0 && qty > 0) {
-      const total = count * qty;
-      return formatUnitPrice(p, total, unit);
-    }
-  }
-
-  // Single weight/volume like "2L", "500g", "2.5kg", "750ml"
-  const single = text.match(/\b(\d+(?:[.,]\d+)?)\s*(kg|g|l|ml)\b/i);
-  if (single) {
-    const qty = Number(single[1].replace(',', '.'));
-    const unit = single[2].toLowerCase();
-    if (qty > 0) return formatUnitPrice(p, qty, unit);
-  }
-
-  // Pack counts like "18 eggs", "18s", "18 pack", "18 rolls"
-  const pack = text.match(/\b(\d{1,3})\s*(?:s\b|pack\b|rolls?\b|eggs?\b|bags?\b|teabags?\b)/i);
-  if (pack) {
-    const count = Number(pack[1]);
-    if (count >= 2 && count <= 500) {
-      return `R${(p / count).toFixed(2)} / ea`;
-    }
-  }
-
-  return '—';
+export function computeUnitPriceLabel(name, price, {normalized = false} = {}) {
+  const info = computeUnitPriceInfo(name, price);
+  if (!info) return '—';
+  return normalized ? info.unitLabel : info.displayLabel;
 }
 
-function formatUnitPrice(price, amount, unit) {
-  if (unit === 'kg') return `R${(price / amount).toFixed(2)} / kg`;
-  if (unit === 'g') {
-    const per100g = (price / amount) * 100;
-    return amount >= 1000
-      ? `R${(price / (amount / 1000)).toFixed(2)} / kg`
-      : `R${per100g.toFixed(2)} / 100g`;
+/**
+ * Returns true if the staple spec targets a single fixed size or pack count.
+ */
+export function isFixedSizeSpec(spec) {
+  return Boolean(
+    spec &&
+      ((typeof spec.sizeGrams === 'number' && spec.sizeGrams > 0) ||
+        (typeof spec.sizeMl === 'number' && spec.sizeMl > 0) ||
+        (typeof spec.count === 'number' && spec.count > 0))
+  );
+}
+
+/**
+ * Strictly checks whether a product matches a curated staple spec:
+ * 1) category filter (when provided)
+ * 2) whole-word mustHaveWords (all required)
+ * 3) whole-word mustNotHaveWords (none allowed)
+ * 4) exact parsed size (via parseSize from src/lib/matcher.ts) and/or count with no pack-class mixing
+ */
+export function itemMatchesStapleSpec(item, spec) {
+  if (!item || !spec || typeof item.name !== 'string') return false;
+
+  if (Array.isArray(spec.categories) && spec.categories.length > 0) {
+    if (!spec.categories.includes(item.category)) return false;
   }
-  if (unit === 'l') return `R${(price / amount).toFixed(2)} / L`;
-  if (unit === 'ml') {
-    return amount >= 1000
-      ? `R${(price / (amount / 1000)).toFixed(2)} / L`
-      : `R${((price / amount) * 100).toFixed(2)} / 100ml`;
+
+  const mustHave = Array.isArray(spec.mustHaveWords) ? spec.mustHaveWords : [];
+  if (mustHave.length === 0) return false;
+  for (const word of mustHave) {
+    if (!hasWholeWord(item.name, word)) return false;
   }
-  return '—';
+
+  const mustNotHave = Array.isArray(spec.mustNotHaveWords) ? spec.mustNotHaveWords : [];
+  for (const word of mustNotHave) {
+    if (hasWholeWord(item.name, word)) return false;
+  }
+
+  const hasGrams = typeof spec.sizeGrams === 'number' && spec.sizeGrams > 0;
+  const hasMl = typeof spec.sizeMl === 'number' && spec.sizeMl > 0;
+  const hasCount = typeof spec.count === 'number' && spec.count > 0;
+
+  if (hasGrams || hasMl) {
+    const parsed = parseSize(item.name);
+    if (!parsed) return false;
+    if (hasGrams && parsed.vol) return false;
+    if (hasMl && !parsed.vol) return false;
+    const expectedBase = hasGrams ? spec.sizeGrams : spec.sizeMl;
+    if (Math.abs(parsed.base - expectedBase) > 0.5) return false;
+
+    // Never mix pack-size classes on a fixed-size page:
+    // If count is specified (e.g. 6 x 1L -> sizeMl: 6000, count: 6), packCount must match.
+    // Otherwise reject multi-packs (e.g. 2 x 1kg must not appear on a single 2kg page).
+    if (hasCount) {
+      if ((parsed.packCount || 1) !== spec.count) return false;
+    } else if (parsed.packCount && parsed.packCount > 1) {
+      return false;
+    }
+  } else if (hasCount) {
+    const parsedSize = parseSize(item.name);
+    if (parsedSize) return false;
+    const itemCount = parseItemCount(item.name);
+    if (itemCount !== spec.count) return false;
+  }
+
+  return true;
+}
+
+/**
+ * Checks whether a single product matches a curated spec and returns the violation reason (or null if valid).
+ */
+export function getStapleSpecViolation(item, spec) {
+  if (!item || typeof item.name !== 'string') return 'missing product name';
+  if (Array.isArray(spec.categories) && spec.categories.length > 0 && item.category) {
+    if (!spec.categories.includes(item.category)) {
+      return `category "${item.category}" not in [${spec.categories.join(', ')}]`;
+    }
+  }
+  const mustHave = Array.isArray(spec.mustHaveWords) ? spec.mustHaveWords : [];
+  for (const word of mustHave) {
+    if (!hasWholeWord(item.name, word)) {
+      return `missing required word "${word}"`;
+    }
+  }
+  const mustNotHave = Array.isArray(spec.mustNotHaveWords) ? spec.mustNotHaveWords : [];
+  for (const word of mustNotHave) {
+    if (hasWholeWord(item.name, word)) {
+      return `contains excluded word "${word}"`;
+    }
+  }
+  const hasGrams = typeof spec.sizeGrams === 'number' && spec.sizeGrams > 0;
+  const hasMl = typeof spec.sizeMl === 'number' && spec.sizeMl > 0;
+  const hasCount = typeof spec.count === 'number' && spec.count > 0;
+  if (hasGrams || hasMl) {
+    const parsed = parseSize(item.name);
+    if (!parsed) return 'missing parseable size';
+    if (hasGrams && parsed.vol) return 'volume item on weight page';
+    if (hasMl && !parsed.vol) return 'weight item on volume page';
+    const expectedBase = hasGrams ? spec.sizeGrams : spec.sizeMl;
+    if (Math.abs(parsed.base - expectedBase) > 0.5) {
+      return `size mismatch: parsed ${parsed.base}${parsed.vol ? 'ml' : 'g'}, expected ${expectedBase}${hasMl ? 'ml' : 'g'}`;
+    }
+    if (hasCount) {
+      if ((parsed.packCount || 1) !== spec.count) {
+        return `pack count mismatch: got ${parsed.packCount || 1}, expected ${spec.count}`;
+      }
+    } else if (parsed.packCount && parsed.packCount > 1) {
+      return `multi-pack (${parsed.packCount}x) mixed onto single-unit fixed-size page`;
+    }
+  } else if (hasCount) {
+    if (parseSize(item.name)) return 'weight/volume item on count page';
+    const itemCount = parseItemCount(item.name);
+    if (itemCount !== spec.count) {
+      return `count mismatch: got ${itemCount ?? 'none'}, expected ${spec.count}`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Matches and ranks items strictly against a curated staple spec.
+ * - Fixed-size pages rank by shelf (effective) price among that exact size only.
+ * - Variable-size pages rank by normalized unit price (per 100g, per 100ml, per item) within the dominant unit kind.
+ */
+export function pickStapleMatches(items, spec, {limit = 10, minMatches = 3, minShops = 2} = {}) {
+  const fixedSize = isFixedSizeSpec(spec);
+  const rawMatches = [];
+  for (const item of items) {
+    if (itemMatchesStapleSpec(item, spec)) {
+      rawMatches.push(item);
+    }
+  }
+
+  let ranked = rawMatches;
+  let dominantUnitKind = null;
+
+  if (fixedSize) {
+    ranked.sort((a, b) => getEffectivePrice(a) - getEffectivePrice(b) || a.name.localeCompare(b.name));
+  } else {
+    const withUnit = [];
+    const kindCounts = new Map();
+    for (const item of rawMatches) {
+      const info = computeUnitPriceInfo(item.name, getEffectivePrice(item));
+      if (!info) continue;
+      withUnit.push({item, info});
+      kindCounts.set(info.kind, (kindCounts.get(info.kind) || 0) + 1);
+    }
+    if (kindCounts.size > 0) {
+      dominantUnitKind = [...kindCounts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+      const sameKind = withUnit.filter((x) => x.info.kind === dominantUnitKind);
+      sameKind.sort(
+        (a, b) => a.info.sortValue - b.info.sortValue || getEffectivePrice(a.item) - getEffectivePrice(b.item) || a.item.name.localeCompare(b.item.name)
+      );
+      ranked = sameKind.map((x) => x.item);
+    } else {
+      ranked.sort((a, b) => getEffectivePrice(a) - getEffectivePrice(b) || a.name.localeCompare(b.name));
+    }
+  }
+
+  const shops = new Set(ranked.map((item) => item.store));
+  const matches = ranked.slice(0, limit);
+  const okCount = ranked.length >= minMatches;
+  const okShops = shops.size >= minShops;
+
+  return {
+    matches,
+    totalMatched: ranked.length,
+    distinctShops: shops.size,
+    fixedSize,
+    unitPriceFirst: !fixedSize && dominantUnitKind !== null,
+    dominantUnitKind,
+    qualified: okCount && okShops,
+    skipReason: !okCount
+      ? `Only ${ranked.length} matching in-date items (need at least ${minMatches})`
+      : !okShops
+        ? `Only ${shops.size} shop (need at least ${minShops})`
+        : null,
+  };
 }
 
 /**
  * Normalizes a staple query into matching tokens.
- * Handles size tokens like "2l" vs "2 l" safely.
+ * Keeps decimal sizes like "2.5kg" and "2l" intact.
  */
 export function tokenizeSearchQuery(query) {
-  const clean = String(query || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9.\s]/g, ' ')
+  const clean = normalizeForWordMatch(query)
+    .replace(/[^a-z0-9.\-\s]/g, ' ')
     .trim();
   if (!clean) return [];
   return clean.split(/\s+/).filter(Boolean);
 }
 
 /**
- * Matches a single product name against a list of query tokens.
- * Supports compact sizes like "2l" matching "2 l" or "2l".
+ * Matches a single product name against a list of query tokens using whole-word
+ * matching and parsed size equality (never substring size matching).
  */
-export function productMatchesTokens(lowerName, compactName, tokens) {
-  if (tokens.length === 0) return false;
+export function productMatchesTokens(nameOrLower, _compactIgnored, tokens) {
+  if (!Array.isArray(tokens) || tokens.length === 0) return false;
+  const text = String(nameOrLower || '');
+  const parsedItemSize = parseSize(text);
+
   for (const tk of tokens) {
-    if (/^\d+(?:\.\d+)?(?:kg|g|l|ml)$/.test(tk)) {
-      const compactTk = tk;
-      if (!compactName.includes(compactTk)) return false;
-    } else if (!lowerName.includes(tk)) {
+    const sizeMatch = tk.match(/^(\d+(?:\.\d+)?)(kg|g|l|ml)$/);
+    if (sizeMatch) {
+      const wantedSize = parseSize(tk);
+      if (!wantedSize || !parsedItemSize) return false;
+      if (wantedSize.vol !== parsedItemSize.vol) return false;
+      if (Math.abs(parsedItemSize.base - wantedSize.base) > 0.5) return false;
+    } else if (!hasWholeWord(text, tk)) {
       return false;
     }
   }
@@ -268,21 +489,37 @@ export function productMatchesTokens(lowerName, compactName, tokens) {
 }
 
 /**
- * Filters and sorts matches for a query, returning the top N cheapest in-date items.
+ * Filters and sorts matches for a free-text query, returning the top N cheapest in-date items.
+ * Uses whole-word matching and parsed size equality.
  */
 export function pickCheapestMatches(items, query, { limit = 10 } = {}) {
   const tokens = tokenizeSearchQuery(query);
   if (tokens.length === 0) return [];
   const matches = [];
   for (const item of items) {
-    const lowerName = item._lowerName ?? String(item.name || '').toLowerCase();
-    const compactName = item._compactName ?? lowerName.replace(/\s+/g, '');
-    if (productMatchesTokens(lowerName, compactName, tokens)) {
+    if (productMatchesTokens(item.name || item._lowerName || '', '', tokens)) {
       matches.push(item);
     }
   }
   matches.sort((a, b) => getEffectivePrice(a) - getEffectivePrice(b) || a.name.localeCompare(b.name));
   return matches.slice(0, limit);
+}
+
+/**
+ * Returns true if a title core is just a single generic word (e.g. "Smart", "Bake", "Supreme").
+ */
+export function isSingleGenericWordTitle(title) {
+  const cleaned = String(title || '')
+    .replace(/^cheapest\s+/i, '')
+    .replace(/\s+in\s+(?:south africa|sa)\b.*$/i, '')
+    .replace(/\s*\|.*$/, '')
+    .trim();
+  const words = normalizeForWordMatch(cleaned)
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  if (words.length !== 1) return false;
+  const word = words[0];
+  return GENERIC_TITLE_WORDS.has(word) || word.length < 3;
 }
 
 /**
@@ -333,6 +570,8 @@ export function renderSeoPageHtml({
   shopMetaMap,
   relatedLinks,
   breadcrumbs,
+  unitPriceFirst = false,
+  noindex = false,
 }) {
   const canonicalUrl = `${siteUrl.replace(/\/+$/, '')}${canonicalPath}`;
   const safeTitle = escapeHtml(title);
@@ -342,6 +581,7 @@ export function renderSeoPageHtml({
   const safeCtaHref = escapeHtml(ctaHref);
   const safeCtaLabel = escapeHtml(ctaLabel);
   const safeDate = escapeHtml(catalogueDate);
+  const robotsTag = noindex ? '\n  <meta name="robots" content="noindex,follow" />' : '';
 
   const itemListSchema = {
     '@context': 'https://schema.org',
@@ -379,9 +619,19 @@ export function renderSeoPageHtml({
     .map((item) => {
       const effPrice = getEffectivePrice(item);
       const shopLabel = SHOP_LABEL_MAP[item.store] || item.store;
-      const unitPrice = computeUnitPriceLabel(item.name, effPrice);
+      const unitPrice = computeUnitPriceLabel(item.name, effPrice, {normalized: unitPriceFirst});
       const until = item.validUntil || shopMetaMap?.[item.store]?.validUntil || 'Check store';
       const dealNote = item.store === 'spar' ? ' *' : '';
+      if (unitPriceFirst) {
+        return `<tr>
+  <td class="col-price">${escapeHtml(unitPrice)}</td>
+  <td class="col-name">${escapeHtml(item.name)}</td>
+  <td>${escapeHtml(shopLabel)}${dealNote}</td>
+  <td class="col-num">${escapeHtml(formatZar(effPrice))}</td>
+  <td>${escapeHtml(until)}</td>
+  <td>Prices as of ${safeDate}</td>
+</tr>`;
+      }
       return `<tr>
   <td class="col-name">${escapeHtml(item.name)}</td>
   <td>${escapeHtml(shopLabel)}${dealNote}</td>
@@ -392,6 +642,24 @@ export function renderSeoPageHtml({
 </tr>`;
     })
     .join('\n');
+
+  const headerHtml = unitPriceFirst
+    ? `<tr>
+            <th>Unit price</th>
+            <th>Product</th>
+            <th>Shop</th>
+            <th>Price</th>
+            <th>Deal ends</th>
+            <th>Snapshot</th>
+          </tr>`
+    : `<tr>
+            <th>Product</th>
+            <th>Shop</th>
+            <th>Price</th>
+            <th>Unit price</th>
+            <th>Deal ends</th>
+            <th>Snapshot</th>
+          </tr>`;
 
   const relatedHtml = relatedLinks.length
     ? `<nav class="related" aria-label="Related price comparisons">
@@ -425,7 +693,7 @@ export function renderSeoPageHtml({
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${safeTitle}</title>
-  <meta name="description" content="${safeDesc}" />
+  <meta name="description" content="${safeDesc}" />${robotsTag}
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Grocery Buddy ZA" />
@@ -459,6 +727,7 @@ export function renderSeoPageHtml({
     th{font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
     .col-name{font-weight:600}
     .col-price{font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .col-num{white-space:nowrap;font-variant-numeric:tabular-nums}
     .related ul{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}
     .related a{display:inline-block;padding:8px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--ink);font-size:13px;font-weight:600}
     .related a:hover{border-color:var(--brand);color:var(--brand)}
@@ -482,17 +751,10 @@ export function renderSeoPageHtml({
       ${noticeHtml}
     </section>
     <section class="card">
-      <h2>Top ${items.length} cheapest in-date matches</h2>
+      <h2>Top ${items.length} cheapest in-date matches${unitPriceFirst ? ' (ranked by unit price)' : ''}</h2>
       <table>
         <thead>
-          <tr>
-            <th>Product</th>
-            <th>Shop</th>
-            <th>Price</th>
-            <th>Unit price</th>
-            <th>Deal ends</th>
-            <th>Snapshot</th>
-          </tr>
+          ${headerHtml}
         </thead>
         <tbody>
           ${rowsHtml}

@@ -1,0 +1,313 @@
+[
+  {
+    "slug": "rice",
+    "title": "Rice",
+    "mustHaveWords": ["rice"],
+    "mustNotHaveWords": ["hulley", "spice", "seasoning", "flavoured", "flavored", "flavour", "flavor", "cake", "cakes", "krispies", "cracker", "crackers", "flour", "bar", "snack", "pudding", "noodles", "pasta", "soup", "sauce", "mix", "meal", "milk", "drink", "vinegar", "pop", "puffs", "chips", "crisp", "crisps", "salad", "curry", "biryani", "risotto", "savoury", "combo", "hamper", "pet", "dog", "cat", "organic quinoa"],
+    "categories": ["pantry"]
+  },
+  {
+    "slug": "rice-2kg",
+    "title": "Rice 2kg",
+    "mustHaveWords": ["rice"],
+    "mustNotHaveWords": ["hulley", "spice", "seasoning", "flavoured", "flavored", "flavour", "flavor", "cake", "cakes", "krispies", "cracker", "crackers", "flour", "bar", "snack", "pudding", "noodles", "pasta", "soup", "sauce", "mix", "meal", "milk", "drink", "vinegar", "combo", "hamper"],
+    "categories": ["pantry"],
+    "sizeGrams": 2000
+  },
+  {
+    "slug": "rice-5kg",
+    "title": "Rice 5kg",
+    "mustHaveWords": ["rice"],
+    "mustNotHaveWords": ["hulley", "spice", "seasoning", "flavoured", "flavored", "flavour", "flavor", "cake", "cakes", "krispies", "cracker", "crackers", "flour", "bar", "snack", "pudding", "noodles", "pasta", "soup", "sauce", "mix", "meal", "milk", "drink", "vinegar", "combo", "hamper"],
+    "categories": ["pantry"],
+    "sizeGrams": 5000
+  },
+  {
+    "slug": "maize-meal-5kg",
+    "title": "Maize Meal 5kg",
+    "mustHaveWords": ["maize", "meal"],
+    "mustNotHaveWords": ["combo", "hamper", "porridge", "instant", "biscuit", "dog", "cat", "pet"],
+    "categories": ["pantry"],
+    "sizeGrams": 5000
+  },
+  {
+    "slug": "maize-meal-10kg",
+    "title": "Maize Meal 10kg",
+    "mustHaveWords": ["maize", "meal"],
+    "mustNotHaveWords": ["combo", "hamper", "porridge", "instant", "dog", "cat", "pet"],
+    "categories": ["pantry"],
+    "sizeGrams": 10000
+  },
+  {
+    "slug": "white-sugar-2-5kg",
+    "title": "White Sugar 2.5kg",
+    "mustHaveWords": ["white", "sugar"],
+    "mustNotHaveWords": ["brown", "icing", "caster", "castor", "syrup", "sweetener", "combo", "hamper", "free"],
+    "categories": ["pantry"],
+    "sizeGrams": 2500
+  },
+  {
+    "slug": "brown-sugar-2kg",
+    "title": "Brown Sugar 2kg",
+    "mustHaveWords": ["brown", "sugar"],
+    "mustNotHaveWords": ["white", "icing", "caster", "castor", "syrup", "sauce", "combo", "hamper", "free"],
+    "categories": ["pantry"],
+    "sizeGrams": 2000
+  },
+  {
+    "slug": "cooking-oil-2l",
+    "title": "Cooking Oil 2L",
+    "mustHaveWords": ["oil"],
+    "mustNotHaveWords": ["olive", "avocado", "coconut", "sesame", "castor", "baby", "body", "hair", "essential", "engine", "motor", "spray", "tuna", "pilchards", "sardines", "sardine", "combo", "hamper", "soap", "lotion", "serum", "massage", "beard", "bath", "lip", "aromatherapy"],
+    "categories": ["pantry"],
+    "sizeMl": 2000
+  },
+  {
+    "slug": "cooking-oil",
+    "title": "Cooking Oil",
+    "mustHaveWords": ["oil"],
+    "mustNotHaveWords": ["olive", "avocado", "coconut", "sesame", "castor", "baby", "body", "hair", "essential", "engine", "motor", "spray", "tuna", "pilchards", "sardines", "sardine", "combo", "hamper", "soap", "lotion", "serum", "massage", "beard", "bath", "lip", "aromatherapy", "vinegar", "dressing", "mayo", "mayonnaise", "garlic"],
+    "categories": ["pantry"]
+  },
+  {
+    "slug": "cake-flour-2-5kg",
+    "title": "Cake Flour 2.5kg",
+    "mustHaveWords": ["cake", "flour"],
+    "mustNotHaveWords": ["mix", "premix", "combo", "hamper", "self raising", "brown"],
+    "categories": ["pantry"],
+    "sizeGrams": 2500
+  },
+  {
+    "slug": "albany-white-bread-700g",
+    "title": "Albany White Bread 700g",
+    "mustHaveWords": ["albany", "white", "bread"],
+    "mustNotHaveWords": ["brown", "rolls", "buns", "wraps", "combo", "hamper"],
+    "categories": ["bakery"],
+    "sizeGrams": 700
+  },
+  {
+    "slug": "albany-brown-bread-700g",
+    "title": "Albany Brown Bread 700g",
+    "mustHaveWords": ["albany", "brown", "bread"],
+    "mustNotHaveWords": ["white", "rolls", "buns", "wraps", "combo", "hamper"],
+    "categories": ["bakery"],
+    "sizeGrams": 700
+  },
+  {
+    "slug": "full-cream-milk-2l",
+    "title": "Full Cream Milk 2L",
+    "mustHaveWords": ["full", "cream", "milk"],
+    "mustNotHaveWords": ["powder", "condensed", "evaporated", "chocolate", "strawberry", "flavoured", "flavored", "almond", "oat", "soy", "soya", "coconut", "yoghurt", "yogurt", "cheese", "combo", "hamper", "sachet"],
+    "categories": ["dairy"],
+    "sizeMl": 2000
+  },
+  {
+    "slug": "long-life-milk-6x1l",
+    "title": "Long Life Milk 6 x 1L",
+    "mustHaveWords": ["milk"],
+    "mustNotHaveWords": ["powder", "condensed", "evaporated", "chocolate", "strawberry", "flavoured", "flavored", "almond", "oat", "soy", "soya", "coconut", "baby", "formula", "combo", "hamper"],
+    "categories": ["dairy"],
+    "sizeMl": 6000,
+    "count": 6
+  },
+  {
+    "slug": "eggs-18",
+    "title": "Eggs 18 Pack",
+    "mustHaveWords": ["eggs"],
+    "mustNotHaveWords": ["chocolate", "easter", "cadbury", "beacon", "kinder", "noodles", "pasta", "mayo", "mayonnaise", "salad", "sandwich", "roll", "combo", "hamper"],
+    "categories": ["dairy"],
+    "count": 18
+  },
+  {
+    "slug": "eggs-30",
+    "title": "Eggs 30 Pack",
+    "mustHaveWords": ["eggs"],
+    "mustNotHaveWords": ["chocolate", "easter", "cadbury", "beacon", "kinder", "noodles", "pasta", "mayo", "mayonnaise", "salad", "sandwich", "roll", "combo", "hamper"],
+    "categories": ["dairy"],
+    "count": 30
+  },
+  {
+    "slug": "butter-500g",
+    "title": "Butter 500g",
+    "mustHaveWords": ["butter"],
+    "mustNotHaveWords": ["peanut", "almond", "cashew", "cocoa", "shea", "body", "biscuit", "biscuits", "cookie", "cookies", "popcorn", "cracker", "crackers", "rusks", "margarine", "spread", "chicken", "curry", "sauce", "toffee", "shortbread", "combo", "hamper", "garlic", "herb"],
+    "categories": ["dairy"],
+    "sizeGrams": 500
+  },
+  {
+    "slug": "margarine-500g",
+    "title": "Margarine 500g",
+    "mustHaveWords": ["margarine"],
+    "mustNotHaveWords": ["combo", "hamper"],
+    "categories": ["dairy"],
+    "sizeGrams": 500
+  },
+  {
+    "slug": "cheddar-cheese",
+    "title": "Cheddar Cheese",
+    "mustHaveWords": ["cheddar"],
+    "mustNotHaveWords": ["chips", "crisps", "sauce", "soup", "crackers", "cracker", "biscuits", "biscuit", "popcorn", "dip", "spice", "seasoning", "flavour", "flavoured", "flavor", "flavored", "noodles", "pasta", "macaroni", "pie", "sausage", "burger", "combo", "hamper", "melt", "grated mix"],
+    "categories": ["dairy"]
+  },
+  {
+    "slug": "yoghurt",
+    "title": "Yoghurt",
+    "mustHaveWords": ["yoghurt"],
+    "mustNotHaveWords": ["covered", "coated", "raisins", "nuts", "bar", "bars", "cereal", "muesli", "biscuit", "biscuits", "drink", "smoothie", "drops", "sweets", "combo", "hamper", "frozen", "ice cream", "lotion", "body", "shampoo"],
+    "categories": ["dairy"]
+  },
+  {
+    "slug": "baked-beans-410g",
+    "title": "Baked Beans 410g",
+    "mustHaveWords": ["baked", "beans"],
+    "mustNotHaveWords": ["soup", "combo", "hamper", "pasta", "sausage", "toast"],
+    "categories": ["pantry"],
+    "sizeGrams": 410
+  },
+  {
+    "slug": "peanut-butter",
+    "title": "Peanut Butter",
+    "mustHaveWords": ["peanut", "butter"],
+    "mustNotHaveWords": ["cup", "cups", "bar", "bars", "biscuit", "biscuits", "cookie", "cookies", "ice cream", "chocolate", "chocolates", "shake", "protein", "cereal", "oats", "dog", "pet", "combo", "hamper", "cake", "fudge", "popcorn", "wafer", "sandwich"],
+    "categories": ["pantry"]
+  },
+  {
+    "slug": "pasta-500g",
+    "title": "Pasta 500g",
+    "mustHaveWords": ["pasta"],
+    "mustNotHaveWords": ["sauce", "salad", "bake", "seasoning", "spice", "mix", "soup", "combo", "hamper", "dog", "pet"],
+    "categories": ["pantry"],
+    "sizeGrams": 500
+  },
+  {
+    "slug": "pilchards-400g",
+    "title": "Pilchards 400g",
+    "mustHaveWords": ["pilchards"],
+    "mustNotHaveWords": ["combo", "hamper", "dog", "cat", "pet"],
+    "categories": ["pantry", "meat"],
+    "sizeGrams": 400
+  },
+  {
+    "slug": "tinned-tuna",
+    "title": "Tinned Tuna",
+    "mustHaveWords": ["tuna"],
+    "mustNotHaveWords": ["cat", "dog", "pet", "pasta", "salad", "sandwich", "pizza", "pie", "bake", "mayo", "mayonnaise", "sushi", "combo", "hamper", "fresh", "steak", "fillet"],
+    "categories": ["pantry"]
+  },
+  {
+    "slug": "rolled-oats",
+    "title": "Oats",
+    "mustHaveWords": ["oats"],
+    "mustNotHaveWords": ["milk", "drink", "bar", "bars", "biscuit", "biscuits", "cookie", "cookies", "soap", "lotion", "body", "cream", "shampoo", "baby", "combo", "hamper", "muesli", "granola"],
+    "categories": ["pantry"]
+  },
+  {
+    "slug": "instant-coffee",
+    "title": "Instant Coffee",
+    "mustHaveWords": ["instant", "coffee"],
+    "mustNotHaveWords": ["cake", "biscuit", "biscuits", "mug", "cup", "machine", "creamer", "filter", "pods", "capsules", "combo", "hamper", "ice", "iced", "ready to drink", "3 in 1", "flavoured", "flavored", "sweet", "cappuccino", "latte", "mocha", "chai"],
+    "categories": ["hot", "pantry"]
+  },
+  {
+    "slug": "rooibos-tea-bags",
+    "title": "Rooibos Tea Bags",
+    "mustHaveWords": ["rooibos", "tea"],
+    "mustNotHaveWords": ["ice", "iced", "sparkling", "cordial", "soap", "lotion", "cream", "body", "face", "skin", "baby", "hand", "wash", "lip", "shampoo", "mask", "combo", "hamper", "syrup"],
+    "categories": ["hot", "pantry"]
+  },
+  {
+    "slug": "coca-cola-2l",
+    "title": "Coca-Cola 2L",
+    "mustHaveWords": ["coca-cola"],
+    "mustNotHaveWords": ["combo", "hamper", "can", "cans", "glass", "slush"],
+    "categories": ["drinks"],
+    "sizeMl": 2000
+  },
+  {
+    "slug": "beef-mince",
+    "title": "Beef Mince",
+    "mustHaveWords": ["beef", "mince"],
+    "mustNotHaveWords": ["spice", "seasoning", "soup", "sauce", "mix", "pie", "pies", "lasagne", "pasta", "bolognese", "dog", "cat", "pet", "pets", "posh pets", "combo", "hamper", "samosa", "curry", "gravy"],
+    "categories": ["meat"]
+  },
+  {
+    "slug": "boerewors",
+    "title": "Boerewors",
+    "mustHaveWords": ["boerewors"],
+    "mustNotHaveWords": ["spice", "seasoning", "roll", "rolls", "bun", "buns", "sauce", "chips", "crisps", "pie", "pies", "flavour", "flavoured", "combo", "hamper", "relish"],
+    "categories": ["meat"]
+  },
+  {
+    "slug": "chicken-portions",
+    "title": "Chicken Portions",
+    "mustHaveWords": ["chicken"],
+    "mustNotHaveWords": ["spice", "seasoning", "soup", "stock", "sauce", "noodles", "pasta", "pie", "pies", "flavour", "flavoured", "flavor", "dog", "cat", "pet", "pets", "chips", "crisps", "biscuit", "gravy", "wrap", "sandwich", "salad", "burger", "nuggets", "strips", "popcorn", "combo", "hamper", "polony", "vienna", "viennas", "viennese", "russians", "russian", "ham", "liver", "hearts", "feet", "heads", "gizzard", "gizzards", "hot", "cooked", "rotisserie", "roast"],
+    "categories": ["meat", "frozen"]
+  },
+  {
+    "slug": "washing-powder-2kg",
+    "title": "Washing Powder 2kg",
+    "mustHaveWords": ["washing", "powder"],
+    "mustNotHaveWords": ["dish", "dishwashing", "liquid", "pods", "capsules", "softener", "bleach", "combo", "hamper"],
+    "categories": ["household"],
+    "sizeGrams": 2000
+  },
+  {
+    "slug": "dishwashing-liquid-750ml",
+    "title": "Dishwashing Liquid 750ml",
+    "mustHaveWords": ["dishwashing", "liquid"],
+    "mustNotHaveWords": ["dishwasher", "tablets", "tabs", "pods", "salt", "rinse", "powder", "combo", "hamper"],
+    "categories": ["household"],
+    "sizeMl": 750
+  },
+  {
+    "slug": "toilet-rolls-18",
+    "title": "Toilet Rolls 18 Pack",
+    "mustHaveWords": ["toilet"],
+    "mustNotHaveWords": ["cleaner", "gel", "bleach", "block", "blocks", "duck", "brush", "seat", "freshener", "spray", "wipes", "holder", "combo", "hamper", "kitchen", "towel"],
+    "categories": ["household"],
+    "count": 18
+  },
+  {
+    "slug": "toothpaste",
+    "title": "Toothpaste",
+    "mustHaveWords": ["toothpaste"],
+    "mustNotHaveWords": ["toothbrush", "mouthwash", "floss", "combo", "hamper", "travel kit", "dog", "pet"],
+    "categories": ["personal", "health"]
+  },
+  {
+    "slug": "potatoes",
+    "title": "Potatoes",
+    "mustHaveWords": ["potatoes"],
+    "mustNotHaveWords": ["chips", "crisps", "fries", "wedges", "mash", "salad", "spice", "seasoning", "soup", "sauce", "bake", "sweet", "frozen", "combo", "hamper"],
+    "categories": ["produce"]
+  },
+  {
+    "slug": "onions",
+    "title": "Onions",
+    "mustHaveWords": ["onions"],
+    "mustNotHaveWords": ["rings", "ring", "pickled", "powder", "flakes", "soup", "dip", "sauce", "crisps", "chips", "spring", "salad", "combo", "hamper"],
+    "categories": ["produce"]
+  },
+  {
+    "slug": "tomatoes",
+    "title": "Tomatoes",
+    "mustHaveWords": ["tomatoes"],
+    "mustNotHaveWords": ["paste", "puree", "sauce", "soup", "juice", "relish", "chopped", "diced", "peeled", "crushed", "dried", "sun dried", "tinned", "canned", "combo", "hamper"],
+    "categories": ["produce"]
+  },
+  {
+    "slug": "bananas",
+    "title": "Bananas",
+    "mustHaveWords": ["bananas"],
+    "mustNotHaveWords": ["chips", "bread", "cake", "muffin", "yoghurt", "milkshake", "smoothie", "dried", "combo", "hamper", "flavour", "flavoured"],
+    "categories": ["produce"]
+  },
+  {
+    "slug": "apples",
+    "title": "Apples",
+    "mustHaveWords": ["apples"],
+    "mustNotHaveWords": ["juice", "cider", "vinegar", "pie", "tart", "sauce", "chips", "dried", "candy", "cereal", "yoghurt", "combo", "hamper", "flavour", "flavoured", "tea"],
+    "categories": ["produce"]
+  }
+]

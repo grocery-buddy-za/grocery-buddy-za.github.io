@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.js",
-    "build": "node scripts/verify-catalogue.mjs --warn-only && tsx scripts/build-basket-index.mjs && vite build && node scripts/generate-seo-pages.mjs && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js",
+    "build": "node scripts/verify-catalogue.mjs --warn-only && tsx scripts/build-basket-index.mjs && vite build && tsx scripts/generate-seo-pages.mjs && tsx scripts/verify-seo-pages.mjs && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js",
+    "generate-seo": "tsx scripts/generate-seo-pages.mjs",
+    "verify-seo": "tsx scripts/verify-seo-pages.mjs",
     "build-basket-index": "tsx scripts/build-basket-index.mjs",
     "preview": "vite preview",
     "split-catalogue": "tsx scripts/split-catalogue.mjs",
@@ -50,7 +52,7 @@
   "devDependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@types/express": "^4.17.21",
-    "@types/node": "^22.14.0",
+    "@types/node": "^24.19.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",

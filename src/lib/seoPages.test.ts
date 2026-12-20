@@ -1,16 +1,24 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import {
   buildSitemapXml,
   computeUnitPriceLabel,
   getStoreNoticeForPage,
+  hasWholeWord,
   isItemInDate,
+  isSingleGenericWordTitle,
+  itemMatchesStapleSpec,
   meetsMinResults,
   pickCheapestMatches,
+  pickStapleMatches,
   renderSeoPageHtml,
   SPAR2U_NOTICE,
   toSeoSlug,
 } from '../../scripts/seo-helpers.mjs';
+import {verifySeoBuild} from '../../scripts/verify-seo-pages.mjs';
 
 test('toSeoSlug normalizes case, punctuation, units, and ampersands', () => {
   assert.equal(toSeoSlug('Coca-Cola 2L'), 'coca-cola-2l');
@@ -42,6 +50,117 @@ test('isItemInDate excludes expired promos and invalid prices', () => {
   assert.equal(isItemInDate({store: 'checkers', price: -5}, shopMeta, today), false);
 });
 
+test('whole-word matching and exclusions reject "Hulley & Rice", Rice Krispies, and substrings like "price"', () => {
+  const riceSpec = {
+    slug: 'rice',
+    title: 'Rice',
+    mustHaveWords: ['rice'],
+    mustNotHaveWords: ['hulley', 'spice', 'seasoning', 'flavoured', 'cake', 'krispies', 'cracker', 'crackers'],
+    categories: ['pantry'],
+  };
+
+  assert.equal(hasWholeWord('Tastic Parboiled Rice 2kg', 'rice'), true);
+  assert.equal(hasWholeWord('Best Price Specials 2kg', 'rice'), false);
+  assert.equal(hasWholeWord('Allsorts Licorice 200g', 'rice'), false);
+
+  assert.equal(itemMatchesStapleSpec({name: 'Tastic Long Grain Rice 2kg', category: 'pantry'}, riceSpec), true);
+  assert.equal(itemMatchesStapleSpec({name: 'Hulley & Rice Cayenne Pepper Spice 100g', category: 'pantry'}, riceSpec), false);
+  assert.equal(itemMatchesStapleSpec({name: 'Kelloggs Rice Krispies Bar 22g', category: 'pantry'}, riceSpec), false);
+  assert.equal(itemMatchesStapleSpec({name: 'Lightly Salted Rice Cake 130g', category: 'pantry'}, riceSpec), false);
+  assert.equal(itemMatchesStapleSpec({name: 'Rice Crackers 100g', category: 'pantry'}, riceSpec), false);
+  assert.equal(itemMatchesStapleSpec({name: 'Basmati Rice 2kg', category: 'snacks'}, riceSpec), false);
+});
+
+test('parsed size matching rejects "2.5kg" for "5kg" and rejects multi-packs on single-size pages', () => {
+  const rice5kgSpec = {
+    slug: 'rice-5kg',
+    title: 'Rice 5kg',
+    mustHaveWords: ['rice'],
+    mustNotHaveWords: ['hulley', 'spice', 'cake'],
+    categories: ['pantry'],
+    sizeGrams: 5000,
+  };
+  const sugar2500Spec = {
+    slug: 'white-sugar-2-5kg',
+    title: 'White Sugar 2.5kg',
+    mustHaveWords: ['white', 'sugar'],
+    mustNotHaveWords: ['brown'],
+    categories: ['pantry'],
+    sizeGrams: 2500,
+  };
+  const milk6x1lSpec = {
+    slug: 'long-life-milk-6x1l',
+    title: 'Long Life Milk 6 x 1L',
+    mustHaveWords: ['milk'],
+    mustNotHaveWords: ['powder'],
+    categories: ['dairy'],
+    sizeMl: 6000,
+    count: 6,
+  };
+
+  // Free-text token check: "5kg" must never match "2.5kg"
+  const freeMatches = pickCheapestMatches(
+    [
+      {id: 'a', name: 'Spekko Rice 2.5kg', store: 'checkers', price: 45},
+      {id: 'b', name: 'Tastic Rice 5kg', store: 'pnp', price: 89},
+      {id: 'c', name: 'Econo Rice 5000g', store: 'shoprite', price: 85},
+    ],
+    '5kg rice'
+  );
+  assert.deepEqual(
+    freeMatches.map((m) => m.id),
+    ['c', 'b']
+  );
+
+  assert.equal(itemMatchesStapleSpec({name: 'Tastic Rice 5kg', category: 'pantry'}, rice5kgSpec), true);
+  assert.equal(itemMatchesStapleSpec({name: 'Tastic Rice 5000g', category: 'pantry'}, rice5kgSpec), true);
+  assert.equal(itemMatchesStapleSpec({name: 'Spekko Rice 2.5kg', category: 'pantry'}, rice5kgSpec), false);
+  assert.equal(itemMatchesStapleSpec({name: 'Rice 2 x 2.5kg', category: 'pantry'}, rice5kgSpec), false);
+
+  assert.equal(itemMatchesStapleSpec({name: 'Huletts White Sugar 2.5kg', category: 'pantry'}, sugar2500Spec), true);
+  assert.equal(itemMatchesStapleSpec({name: 'Selati White Sugar 2500g', category: 'pantry'}, sugar2500Spec), true);
+  assert.equal(itemMatchesStapleSpec({name: 'Huletts White Sugar 8 x 2.5kg', category: 'pantry'}, sugar2500Spec), false);
+
+  assert.equal(itemMatchesStapleSpec({name: 'Clover UHT Milk 6 x 1L', category: 'dairy'}, milk6x1lSpec), true);
+  assert.equal(itemMatchesStapleSpec({name: 'Clover UHT Milk 6L', category: 'dairy'}, milk6x1lSpec), false);
+});
+
+test('pickStapleMatches ranks variable-size pages by unit price so a 10ml sachet loses to a 2L bottle', () => {
+  const oilSpec = {
+    slug: 'cooking-oil',
+    title: 'Cooking Oil',
+    mustHaveWords: ['oil'],
+    mustNotHaveWords: ['olive', 'baby'],
+    categories: ['pantry'],
+  };
+  const res = pickStapleMatches(
+    [
+      {id: 'sachet', name: 'Sunflower Cooking Oil Sachet 10ml', store: 'checkers', category: 'pantry', price: 2.0}, // R20.00 / 100ml
+      {id: 'bottle2l', name: 'Excella Sunflower Oil 2L', store: 'pnp', category: 'pantry', price: 60.0}, // R3.00 / 100ml
+      {id: 'bottle750', name: 'Sunfoil Cooking Oil 750ml', store: 'shoprite', category: 'pantry', price: 30.0}, // R4.00 / 100ml
+    ],
+    oilSpec
+  );
+  assert.equal(res.qualified, true);
+  assert.equal(res.unitPriceFirst, true);
+  assert.deepEqual(
+    res.matches.map((m) => m.id),
+    ['bottle2l', 'bottle750', 'sachet']
+  );
+
+  // Reject single-shop pools even with >= 3 items
+  const oneShop = pickStapleMatches(
+    [
+      {id: '1', name: 'Oil A 2L', store: 'pnp', category: 'pantry', price: 50},
+      {id: '2', name: 'Oil B 2L', store: 'pnp', category: 'pantry', price: 55},
+      {id: '3', name: 'Oil C 2L', store: 'pnp', category: 'pantry', price: 60},
+    ],
+    oilSpec
+  );
+  assert.equal(oneShop.qualified, false);
+  assert.match(oneShop.skipReason || '', /1 shop/i);
+});
+
 test('pickCheapestMatches handles compact size queries and sorts ascending by effective price', () => {
   const items = [
     {id: '1', name: 'Clover Milk 2 L', store: 'pnp', price: 38.99},
@@ -56,6 +175,15 @@ test('pickCheapestMatches handles compact size queries and sorts ascending by ef
   assert.equal(matches[2].id, '1');
 });
 
+test('isSingleGenericWordTitle rejects generic single-word titles and keeps real staple titles', () => {
+  for (const bad of ['smart', 'nestl', 'bake', 'supreme', 'Cheapest Smart in South Africa']) {
+    assert.equal(isSingleGenericWordTitle(bad), true, `Expected "${bad}" to be flagged`);
+  }
+  for (const good of ['Rice', 'Rice 2kg', 'Cooking Oil 2L', 'Cheapest Maize Meal 5kg in South Africa']) {
+    assert.equal(isSingleGenericWordTitle(good), false, `Expected "${good}" to be allowed`);
+  }
+});
+
 test('SPAR2U notice appears for SPAR page and mixed pages containing SPAR items', () => {
   assert.equal(getStoreNoticeForPage({shopKey: 'spar', items: []}), SPAR2U_NOTICE);
   assert.equal(getStoreNoticeForPage({shopKey: 'checkers', items: []}), '');
@@ -66,34 +194,39 @@ test('SPAR2U notice appears for SPAR page and mixed pages containing SPAR items'
 test('computeUnitPriceLabel derives honest unit prices and never invents missing sizes', () => {
   assert.equal(computeUnitPriceLabel('Full Cream Milk 2L', 34.0), 'R17.00 / L');
   assert.equal(computeUnitPriceLabel('White Sugar 2.5kg', 50.0), 'R20.00 / kg');
+  assert.equal(computeUnitPriceLabel('Full Cream Milk 2L', 34.0, {normalized: true}), 'R1.70 / 100ml');
   assert.equal(computeUnitPriceLabel('Mystery Item', 10.0), '—');
 });
 
-test('renderSeoPageHtml escapes untrusted strings, includes canonical, JSON-LD ItemList, and stays under 60KB', () => {
+test('renderSeoPageHtml supports unitPriceFirst, noindex, canonical, JSON-LD, and HTML escaping', () => {
   const html = renderSeoPageHtml({
     siteUrl: 'https://www.grocerybuddyza.co.za',
-    canonicalPath: '/specials/spar/',
-    title: 'SPAR Specials | Grocery Buddy ZA',
-    description: 'Compare SPAR prices in SA.',
-    h1: 'SPAR Specials & <Script> Test',
+    canonicalPath: '/cheapest/cooking-oil/',
+    title: 'Cheapest Cooking Oil | Grocery Buddy ZA',
+    description: 'Compare cooking oil prices in SA.',
+    h1: 'Cheapest Cooking Oil & <Script> Test',
     intro: 'Top in-date items.',
-    ctaHref: '/?view=specials&shop=spar',
-    ctaLabel: 'Browse SPAR specials',
+    ctaHref: '/?view=specials&q=cooking+oil',
+    ctaLabel: 'Browse cooking oil specials',
     catalogueDate: '2026-12-18',
     shopNotice: SPAR2U_NOTICE,
     items: [
-      {name: 'Milk <b>2L</b>', store: 'spar', price: 32.99, validUntil: '2026-12-25'},
+      {name: 'Excella <b>Oil</b> 2L', store: 'spar', price: 60.0, validUntil: '2026-12-25'},
     ],
     shopMetaMap: {spar: {validUntil: '2026-12-25'}},
     relatedLinks: [{href: '/specials/checkers/', label: 'Checkers Specials'}],
-    breadcrumbs: [{href: '/', label: 'Home'}, {href: '/specials/spar/', label: 'SPAR'}],
+    breadcrumbs: [{href: '/', label: 'Home'}, {href: '/cheapest/cooking-oil/', label: 'Cooking Oil'}],
+    unitPriceFirst: true,
+    noindex: true,
   });
 
-  assert.ok(html.includes('<link rel="canonical" href="https://www.grocerybuddyza.co.za/specials/spar/" />'));
+  assert.ok(html.includes('<meta name="robots" content="noindex,follow" />'));
+  assert.ok(html.indexOf('<th>Unit price</th>') < html.indexOf('<th>Product</th>'));
+  assert.ok(html.includes('R3.00 / 100ml'));
+  assert.ok(html.includes('<link rel="canonical" href="https://www.grocerybuddyza.co.za/cheapest/cooking-oil/" />'));
   assert.ok(html.includes('"@type":"ItemList"'));
   assert.ok(html.includes(SPAR2U_NOTICE));
-  assert.ok(html.includes('Prices as of 2026-12-18'));
-  assert.ok(html.includes('&lt;b&gt;2L&lt;/b&gt;'));
+  assert.ok(html.includes('&lt;b&gt;Oil&lt;/b&gt;'));
   assert.ok(!html.includes('<Script> Test'));
   assert.ok(Buffer.byteLength(html, 'utf8') < 60 * 1024);
 
@@ -101,4 +234,79 @@ test('renderSeoPageHtml escapes untrusted strings, includes canonical, JSON-LD I
     {loc: 'https://www.grocerybuddyza.co.za/specials/spar/', lastmod: '2026-12-18', changefreq: 'daily', priority: '0.8'},
   ]);
   assert.ok(xml.includes('<lastmod>2026-12-18</lastmod>'));
+});
+
+test('verifySeoBuild catches bad rows, size mismatches, <3 rows, un-noindexed discovery pages, and sitemap leaks', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gb-seo-verify-'));
+  try {
+    const staplesPath = path.join(tmpDir, 'staples.json');
+    const distDir = path.join(tmpDir, 'dist');
+    const specs = [
+      {
+        slug: 'rice-5kg',
+        title: 'Rice 5kg',
+        mustHaveWords: ['rice'],
+        mustNotHaveWords: ['hulley', 'spice'],
+        categories: ['pantry'],
+        sizeGrams: 5000,
+      },
+    ];
+    fs.writeFileSync(staplesPath, JSON.stringify(specs));
+    fs.mkdirSync(path.join(distDir, 'cheapest', 'rice-5kg'), {recursive: true});
+    fs.mkdirSync(path.join(distDir, 'cheapest', 'smart'), {recursive: true});
+
+    const badRiceHtml = renderSeoPageHtml({
+      siteUrl: 'https://www.grocerybuddyza.co.za',
+      canonicalPath: '/cheapest/rice-5kg/',
+      title: 'Cheapest Rice 5kg in SA',
+      description: 'Test',
+      h1: 'Cheapest Rice 5kg in South Africa',
+      intro: 'Test',
+      ctaHref: '/',
+      ctaLabel: 'Open',
+      catalogueDate: '2026-12-19',
+      shopNotice: '',
+      items: [
+        {name: 'Spekko Rice 2.5kg', store: 'checkers', price: 40},
+        {name: 'Hulley & Rice Spice 5kg', store: 'pnp', price: 50},
+      ],
+      shopMetaMap: {},
+      relatedLinks: [],
+      breadcrumbs: [],
+    });
+    fs.writeFileSync(path.join(distDir, 'cheapest', 'rice-5kg', 'index.html'), badRiceHtml);
+
+    const leakedHtml = renderSeoPageHtml({
+      siteUrl: 'https://www.grocerybuddyza.co.za',
+      canonicalPath: '/cheapest/smart/',
+      title: 'Cheapest Smart in SA',
+      description: 'Test',
+      h1: 'Cheapest Smart in South Africa',
+      intro: 'Test',
+      ctaHref: '/',
+      ctaLabel: 'Open',
+      catalogueDate: '2026-12-19',
+      shopNotice: '',
+      items: [{name: 'Smart Loaf', store: 'checkers', price: 10}],
+      shopMetaMap: {},
+      relatedLinks: [],
+      breadcrumbs: [],
+      noindex: false,
+    });
+    fs.writeFileSync(path.join(distDir, 'cheapest', 'smart', 'index.html'), leakedHtml);
+    fs.writeFileSync(
+      path.join(distDir, 'sitemap.xml'),
+      buildSitemapXml([{loc: 'https://www.grocerybuddyza.co.za/cheapest/smart/'}])
+    );
+
+    const res = verifySeoBuild({distDir, staplesPath});
+    assert.equal(res.ok, false);
+    assert.ok(res.violations.some((v) => /2 rows/.test(v)));
+    assert.ok(res.violations.some((v) => /size mismatch/i.test(v)));
+    assert.ok(res.violations.some((v) => /hulley/i.test(v)));
+    assert.ok(res.violations.some((v) => /noindex,follow/i.test(v)));
+    assert.ok(res.violations.some((v) => /sitemap\.xml contains non-curated/i.test(v)));
+  } finally {
+    fs.rmSync(tmpDir, {recursive: true, force: true});
+  }
 });
