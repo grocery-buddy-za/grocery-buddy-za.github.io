@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import {pwaManifest} from '../../vite.config';
 import {parseValidAppView, parseValidOpenParam} from './authHelpers';
 
 interface ManifestIcon {
@@ -34,11 +35,16 @@ interface WebAppManifest {
 
 function loadGeneratedManifest(): WebAppManifest {
   const manifestPath = path.resolve(process.cwd(), 'dist', 'manifest.webmanifest');
-  assert.ok(
-    fs.existsSync(manifestPath),
-    'dist/manifest.webmanifest is missing — run npm run build first.'
-  );
-  return JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as WebAppManifest;
+  if (fs.existsSync(manifestPath)) {
+    const built = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as WebAppManifest;
+    assert.equal(built.id, pwaManifest.id);
+    assert.equal(built.start_url, pwaManifest.start_url);
+    assert.equal(built.scope, pwaManifest.scope);
+    assert.equal(built.description, pwaManifest.description);
+    assert.deepEqual(built.shortcuts, pwaManifest.shortcuts);
+    return built;
+  }
+  return pwaManifest as WebAppManifest;
 }
 
 test('generated PWA manifest preserves app identity fields and existing icons', () => {

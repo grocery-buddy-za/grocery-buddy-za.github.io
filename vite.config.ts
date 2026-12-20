@@ -3,7 +3,96 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
-import {VitePWA} from 'vite-plugin-pwa';
+import {VitePWA, type ManifestOptions} from 'vite-plugin-pwa';
+
+export const pwaManifest: Partial<ManifestOptions> = {
+  id: '/',
+  name: 'Grocery Buddy ZA',
+  short_name: 'GroceryZA',
+  description:
+    'Budget-first South African grocery comparison across Checkers, Shoprite, Pick n Pay, Woolworths, SPAR, Makro, Dis-Chem and Clicks, with a budget planner, stokvel planner, pantry and AI meal ideas.',
+  theme_color: '#9E0B38',
+  background_color: '#FAF9F6',
+  display: 'standalone',
+  orientation: 'any',
+  prefer_related_applications: false,
+  categories: ['shopping', 'food', 'lifestyle'],
+  start_url: '/',
+  scope: '/',
+  icons: [
+    {
+      src: '/icon-192.png',
+      sizes: '192x192',
+      type: 'image/png',
+      purpose: 'any',
+    },
+    {
+      src: '/icon-512.png',
+      sizes: '512x512',
+      type: 'image/png',
+      purpose: 'any',
+    },
+    {
+      src: '/icon-maskable-512.png',
+      sizes: '512x512',
+      type: 'image/png',
+      purpose: 'maskable',
+    },
+  ],
+  shortcuts: [
+    {
+      name: 'My List',
+      short_name: 'My List',
+      description: 'Build your budget-first shopping list',
+      url: '/?view=buddy',
+      icons: [{src: '/icon-192.png', sizes: '192x192', type: 'image/png'}],
+    },
+    {
+      name: 'Browse Specials',
+      short_name: 'Specials',
+      description: 'Compare Checkers, Shoprite, Pick n Pay, Woolworths, SPAR, Makro, Dis-Chem and Clicks specials',
+      url: '/?view=specials',
+      icons: [{src: '/icon-192.png', sizes: '192x192', type: 'image/png'}],
+    },
+    {
+      name: 'Budget Mode',
+      short_name: 'Budget Mode',
+      description: 'Set a budget and build a basket that fits it',
+      url: '/?view=buddy&open=budget',
+      icons: [{src: '/icon-192.png', sizes: '192x192', type: 'image/png'}],
+    },
+    {
+      name: 'Ask Buddy',
+      short_name: 'Ask Buddy',
+      description: 'Ask for meal ideas and quick price checks',
+      url: '/?open=ask',
+      icons: [{src: '/icon-192.png', sizes: '192x192', type: 'image/png'}],
+    },
+  ],
+  screenshots: [
+    {
+      src: '/og-preview.png',
+      sizes: '1200x630',
+      type: 'image/png',
+      form_factor: 'wide',
+      label: 'Grocery Buddy ZA multi-store specials and smart basket comparison',
+    },
+    {
+      src: '/screenshot-mobile.png',
+      sizes: '390x844',
+      type: 'image/png',
+      form_factor: 'narrow',
+      label: 'Grocery Buddy ZA mobile specials comparison',
+    },
+    {
+      src: '/screenshot-mobile-compare.png',
+      sizes: '390x844',
+      type: 'image/png',
+      form_factor: 'narrow',
+      label: 'Grocery Buddy ZA smart shopping list and quick price check',
+    },
+  ],
+};
 
 export default defineConfig(() => {
   return {
@@ -30,94 +119,7 @@ export default defineConfig(() => {
           'delete-account.html',
           'splash.js',
         ],
-        manifest: {
-          id: '/',
-          name: 'Grocery Buddy ZA',
-          short_name: 'GroceryZA',
-          description:
-            'Budget-first South African grocery comparison across Checkers, Shoprite, Pick n Pay, Woolworths, SPAR, Makro, Dis-Chem and Clicks, with a budget planner, stokvel planner, pantry and AI meal ideas.',
-          theme_color: '#9E0B38',
-          background_color: '#FAF9F6',
-          display: 'standalone',
-          orientation: 'any',
-          prefer_related_applications: false,
-          categories: ['shopping', 'food', 'lifestyle'],
-          start_url: '/',
-          scope: '/',
-          icons: [
-            {
-              src: '/icon-192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/icon-512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/icon-maskable-512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable',
-            },
-          ],
-          shortcuts: [
-            {
-              name: 'My List',
-              short_name: 'My List',
-              description: 'Build your budget-first shopping list',
-              url: '/?view=buddy',
-              icons: [{src: '/icon-192.png', sizes: '192x192', type: 'image/png'}],
-            },
-            {
-              name: 'Browse Specials',
-              short_name: 'Specials',
-              description: 'Compare Checkers, Shoprite, Pick n Pay, Woolworths, SPAR, Makro, Dis-Chem and Clicks specials',
-              url: '/?view=specials',
-              icons: [{src: '/icon-192.png', sizes: '192x192', type: 'image/png'}],
-            },
-            {
-              name: 'Budget Mode',
-              short_name: 'Budget Mode',
-              description: 'Set a budget and build a basket that fits it',
-              url: '/?view=buddy&open=budget',
-              icons: [{src: '/icon-192.png', sizes: '192x192', type: 'image/png'}],
-            },
-            {
-              name: 'Ask Buddy',
-              short_name: 'Ask Buddy',
-              description: 'Ask for meal ideas and quick price checks',
-              url: '/?open=ask',
-              icons: [{src: '/icon-192.png', sizes: '192x192', type: 'image/png'}],
-            },
-          ],
-          screenshots: [
-            {
-              src: '/og-preview.png',
-              sizes: '1200x630',
-              type: 'image/png',
-              form_factor: 'wide',
-              label: 'Grocery Buddy ZA multi-store specials and smart basket comparison',
-            },
-            {
-              src: '/screenshot-mobile.png',
-              sizes: '390x844',
-              type: 'image/png',
-              form_factor: 'narrow',
-              label: 'Grocery Buddy ZA mobile specials comparison',
-            },
-            {
-              src: '/screenshot-mobile-compare.png',
-              sizes: '390x844',
-              type: 'image/png',
-              form_factor: 'narrow',
-              label: 'Grocery Buddy ZA smart shopping list and quick price check',
-            },
-          ],
-        },
+        manifest: pwaManifest,
         workbox: {
           importScripts: ['sw-cleanup.js'],
           skipWaiting: true,
