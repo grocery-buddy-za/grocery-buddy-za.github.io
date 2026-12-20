@@ -868,16 +868,18 @@ export function computeUnitPrice(
     };
   }
 
+  const effectivePackCount =
+    packCount && packCount > 1 ? packCount : parsePackCount(name);
   let count = 0;
   if (multiBuy && multiBuy.qty > 1) {
-    const innerPack = packCount && packCount > 1 ? packCount : 1;
+    const innerPack = effectivePackCount && effectivePackCount > 1 ? effectivePackCount : 1;
     const isEchoedPack =
       innerPack > 1 &&
       multiBuy.qty === innerPack &&
       !hasExplicitMultiBuyPhrase(multiBuy);
     count = isEchoedPack ? innerPack : innerPack * multiBuy.qty;
-  } else if (packCount && packCount > 1) {
-    count = packCount;
+  } else if (effectivePackCount && effectivePackCount > 1) {
+    count = effectivePackCount;
   } else if (/\b(?:each|loaf|tub|tin|jar|bottle|pack)\b/i.test(name)) {
     count = 1;
   }
@@ -1841,7 +1843,12 @@ const PACK_COUNT_NOUN_RE =
   /\b(eggs?|rolls?|toilet\s+(?:rolls?|paper|tissues?)|loo\s+rolls?|tea\s*bags?|teabags?|pods?|slices?|pieces?|wipes?|napp(?:y|ies)|diapers?|pads?|sachets?|capsules?|tablets?)\b/i;
 
 export function parsePackCount(name: string): number | null {
-  const multiBox = name.match(/\b(\d+)\s*[x×]\s*(\d+)\s*(?:pack|pk|s)?\b/i);
+  // Ignore "N Ply" (e.g. "3 Ply") and "Size N" (e.g. "Size 3") so they are never treated as counts.
+  const cleaned = String(name || '')
+    .replace(/\b\d+\s*-?\s*ply\b/gi, ' ')
+    .replace(/\bsize\s+\d+\b/gi, ' ');
+
+  const multiBox = cleaned.match(/\b(\d+)\s*[x×]\s*(\d+)\s*(?:pack|pk|s)?\b/i);
   if (multiBox) {
     const a = Number(multiBox[1]);
     const b = Number(multiBox[2]);
@@ -1849,7 +1856,7 @@ export function parsePackCount(name: string): number | null {
       a > 1 &&
       b > 1 &&
       !/\b(?:ml|ltrs?|lt|litres?|l|g|gr|gms?|kgs?)\b/i.test(
-        name.slice(
+        cleaned.slice(
           multiBox.index || 0,
           (multiBox.index || 0) + multiBox[0].length + 8
         )
@@ -1858,25 +1865,30 @@ export function parsePackCount(name: string): number | null {
       return a * b;
     }
   }
-  if (/\bhalf\s*(?:a\s*)?dozen\b/i.test(name)) return 6;
-  const dozenM = name.match(/\b(?:(\d+)\s*)?dozen\b/i);
+  if (/\bhalf\s*(?:a\s*)?dozen\b/i.test(cleaned)) return 6;
+  const dozenM = cleaned.match(/\b(?:(\d+)\s*)?dozen\b/i);
   if (dozenM) {
     const mult = dozenM[1] ? Number(dozenM[1]) : 1;
     if (mult >= 1 && mult <= 12) return mult * 12;
   }
+  const packOfM = cleaned.match(/\bpack\s+of\s+(\d+)\b/i);
+  if (packOfM) {
+    const n = Number(packOfM[1]);
+    if (n >= 2 && n <= 500) return n;
+  }
   const trayM =
-    name.match(/\btray\s*(?:of\s*)?(\d+)\b/i) ||
-    name.match(/\b(\d+)\s*[-\s]?tray\b/i);
+    cleaned.match(/\btray\s*(?:of\s*)?(\d+)\b/i) ||
+    cleaned.match(/\b(\d+)\s*[-\s]?tray\b/i);
   if (trayM) {
     const n = Number(trayM[1]);
-    if (n >= 2 && n <= 200) return n;
+    if (n >= 2 && n <= 500) return n;
   }
-  const direct = name.match(
-    /\b(\d+)\s*(?:-?\s*(?:pack|pk|pck|pcs|pieces|per\s+pack|rolls?|eggs?|tea\s*bags?|teabags?|pods?|sachets?|capsules?|tablets?|pads?|wipes?)|'?s\b)/i
+  const direct = cleaned.match(
+    /\b(\d+)\s*(?:-?\s*(?:pack|pk|pck|pcs|pieces|per\s+pack|rolls?|eggs?|tea\s*bags?|teabags?|pods?|sachets?|capsules?|tablets?|pads?|wipes?|napp(?:y|ies)|diapers?|bars?|cans?|bottles?|tins?)|'?s\b)/i
   );
   if (direct) {
     const n = Number(direct[1]);
-    if (n >= 2 && n <= 200) return n;
+    if (n >= 2 && n <= 500) return n;
   }
   return null;
 }

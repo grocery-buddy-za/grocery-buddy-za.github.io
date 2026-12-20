@@ -703,5 +703,69 @@ test('indexCatalogue preserves optional fallbackImage without modifying prices o
   assert.equal(products[1].fallbackImage, undefined);
 });
 
+test('parsePackCount and computeUnitPrice handle N Pack, Pack of N, Ns, and ignore N Ply / Size N', () => {
+  const cases: Array<{
+    name: string;
+    price: number;
+    expectedCount: number;
+    expectedDisplay: string;
+  }> = [
+    {
+      name: 'Moments 3 Ply Facial Pocket Tissues Single 10 Pack',
+      price: 3.99,
+      expectedCount: 10,
+      expectedDisplay: 'R0.40 / item',
+    },
+    {
+      name: 'Always Pads 8 Pack',
+      price: 29.99,
+      expectedCount: 8,
+      expectedDisplay: 'R3.75 / item',
+    },
+    {
+      name: 'Eggs Large 18s',
+      price: 69.99,
+      expectedCount: 18,
+      expectedDisplay: 'R3.89 / item',
+    },
+    {
+      name: 'Joko Tea Bags 100s',
+      price: 39.99,
+      expectedCount: 100,
+      expectedDisplay: 'R0.40 / item',
+    },
+    {
+      name: 'Pack of 12 Pencils',
+      price: 24.0,
+      expectedCount: 12,
+      expectedDisplay: 'R2.00 / item',
+    },
+  ];
+
+  for (const c of cases) {
+    assert.equal(parsePackCount(c.name), c.expectedCount, c.name);
+    const up = computeUnitPrice(c.name, c.price, c.price, parseSize(c.name), null, null);
+    assert.ok(up, `Expected unit price for ${c.name}`);
+    assert.equal(up.unitKind, 'count', c.name);
+    assert.equal(up.totalQuantity, c.expectedCount, c.name);
+    assert.equal(up.display, c.expectedDisplay, c.name);
+  }
+
+  // Size 3 ignored, 30s parsed as count 30
+  assert.equal(parsePackCount('Pampers Nappies Size 3 30s'), 30);
+  // N's apostrophe variant
+  assert.equal(parsePackCount("Eggs Large 18's"), 18);
+  // Standalone N Ply and Size N must NOT be treated as pack counts
+  assert.equal(parsePackCount('Soft Tissues 3 Ply'), null);
+  assert.equal(parsePackCount('Nappies Size 4'), null);
+  // Weight/volume continues to win over pack count
+  const milkName = 'Clover Full Cream Milk 2L';
+  const milkUp = computeUnitPrice(milkName, 34.0, 34.0, parseSize(milkName), null, null);
+  assert.equal(milkUp?.unitKind, 'volume');
+  assert.equal(milkUp?.unitMetric, '100ml');
+  assert.equal(milkUp?.totalQuantity, 2000);
+});
+
+
 
 

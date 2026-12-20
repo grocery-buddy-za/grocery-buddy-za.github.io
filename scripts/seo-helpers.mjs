@@ -2,7 +2,7 @@
  * Pure helpers for static SEO landing page generation and verification.
  * Shared by scripts/generate-seo-pages.mjs, scripts/verify-seo-pages.mjs, and src/lib/seoPages.test.ts.
  */
-import {parseSize} from '../src/lib/matcher.ts';
+import {computeUnitPrice, parsePackCount, parseSize} from '../src/lib/matcher.ts';
 
 export const SPAR2U_NOTICE = 'SPAR2U app prices, in-store may differ';
 
@@ -184,84 +184,65 @@ export function hasWholeWord(text, phrase) {
 }
 
 /**
- * Parses an explicit item/pack count from a product name (e.g. "18 Large Eggs", "30s", "18 Toilet Rolls").
- * Deliberately ignores ply counts ("2-ply") and weight/volume quantities ("500g", "2L").
+ * Parses an explicit item/pack count from a product name using matcher.ts logic
+ * (ignoring "N Ply" and "Size N", supporting "N Pack", "Pack of N", "N's", "Ns").
  */
 export function parseItemCount(name) {
   const text = String(name || '');
-  // Explicit multipack like "6 x 1L" -> 6
   const parsedSize = parseSize(text);
   if (parsedSize?.packCount && parsedSize.packCount > 1) {
     return parsedSize.packCount;
   }
-
-  // Strip ply tokens so "2-ply 18 pack" doesn't return 2
-  const cleaned = text.replace(/\b\d+\s*-?\s*ply\b/gi, ' ');
-
-  const patterns = [
-    /\b(\d{1,3})\s*(?:rolls?|eggs?|teabags?|tea\s*bags?|bags?|cans?|bottles?|packs?|pk|pck|sachets?|tablets?|tabs?|pods?|capsules?|tins?|sheets?|nappies?|diapers?|wipes?|bars?|units?|pieces?|pcs?|'s)\b/i,
-    /\b(\d{1,3})s\b/i,
-    /\b(\d{1,3})\s+(?:extra\s+)?(?:large|medium|small|jumbo|xl|free\s*range|barn|mixed|white|brown)\s+eggs?\b/i,
-    /\b(\d{1,3})\s+(?:single|double|2-?ply|3-?ply|luxury|soft|quilted|mega|comfort|toilet)\s+rolls?\b/i,
-  ];
-  for (const re of patterns) {
-    const m = cleaned.match(re);
-    if (m) {
-      const count = Number(m[1]);
-      if (Number.isFinite(count) && count >= 2 && count <= 500) {
-        return count;
-      }
-    }
-  }
-  return null;
+  return parsePackCount(text);
 }
 
 /**
- * Returns normalized unit price info for accurate cross-size ranking.
+ * Returns normalized unit price info using computeUnitPrice from src/lib/matcher.ts
+ * so the app and SEO pages show identical unit prices.
  * Weight -> per 100g, Volume -> per 100ml, Count -> per item.
  */
 export function computeUnitPriceInfo(name, price) {
   const p = Number(price);
   if (!Number.isFinite(p) || p <= 0) return null;
 
-  const size = parseSize(String(name || ''));
-  if (size && size.base > 0) {
-    if (size.vol) {
-      const per100ml = (p / size.base) * 100;
-      return {
-        kind: 'volume',
-        sortValue: per100ml,
-        unitLabel: `R${per100ml.toFixed(2)} / 100ml`,
-        displayLabel:
-          size.base >= 1000
-            ? `R${(p / (size.base / 1000)).toFixed(2)} / L`
-            : `R${per100ml.toFixed(2)} / 100ml`,
-      };
-    }
-    const per100g = (p / size.base) * 100;
+  const text = String(name || '');
+  const size = parseSize(text);
+  const packCount = size ? null : parsePackCount(text);
+  if (!size && !(packCount && packCount > 1)) {
+    return null;
+  }
+
+  const info = computeUnitPrice(text, p, p, size, null, packCount);
+  if (!info) return null;
+
+  if (info.unitKind === 'volume' && size && size.base > 0) {
+    return {
+      kind: 'volume',
+      sortValue: info.unitCost,
+      unitLabel: info.display,
+      displayLabel:
+        size.base >= 1000
+          ? `R${(p / (size.base / 1000)).toFixed(2)} / L`
+          : info.display,
+    };
+  }
+  if (info.unitKind === 'mass' && size && size.base > 0) {
     return {
       kind: 'weight',
-      sortValue: per100g,
-      unitLabel: `R${per100g.toFixed(2)} / 100g`,
+      sortValue: info.unitCost,
+      unitLabel: info.display,
       displayLabel:
         size.base >= 1000
           ? `R${(p / (size.base / 1000)).toFixed(2)} / kg`
-          : `R${per100g.toFixed(2)} / 100g`,
+          : info.display,
     };
   }
-
-  const count = parseItemCount(name);
-  if (count && count >= 2) {
-    const perItem = p / count;
-    return {
-      kind: 'count',
-      sortValue: perItem,
-      unitLabel: `R${perItem.toFixed(2)} / item`,
-      displayLabel: `R${perItem.toFixed(2)} / ea`,
-    };
-  }
-
-  return null;
+  return {
+    kind: 'count',
+    sortValue: info.unitCost,
+    unitLabel: info.display,
+    displayLabel: info.display,
+  };
 }
 
 /**
