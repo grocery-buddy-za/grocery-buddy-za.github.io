@@ -56,3 +56,9 @@ Open the preview URL in a fresh browser tab and verify that broken or cross-orig
 3. Run `npm run split-catalogue` to regenerate `public/catalogue-index.json` and `public/catalogue-cat-*.json`. It refuses to run if the master looks stale or mismatched compared to the existing index; reconcile `public/catalogue.json` first (or pass `--force` only when intentionally overwriting the index).
 4. Confirm with `npm run verify-catalogue --strict` (exits `1` on errors or shops expiring within 3 days / already expired).
 5. Run `npm test` and check the **Catalogue health & expiry** table on `/metrics` (admin account) after deploy.
+
+## Editing with AI Studio
+
+- AI Studio must never modify `public/catalogue.json`, `public/catalogue-index.json`, or `public/catalogue-cat-*.json`. Data changes are made only through the merge and split scripts on the owner's PC.
+- Screenshots and attachments must not be saved under `public/`.
+- `package-lock.json` must only be changed by running `npm install`.
