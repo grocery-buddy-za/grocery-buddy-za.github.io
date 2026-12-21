@@ -62,3 +62,7 @@ Open the preview URL in a fresh browser tab and verify that broken or cross-orig
 - AI Studio must never modify `public/catalogue.json`, `public/catalogue-index.json`, or `public/catalogue-cat-*.json`. Data changes are made only through the merge and split scripts on the owner's PC.
 - Screenshots and attachments must not be saved under `public/`.
 - `package-lock.json` must only be changed by running `npm install`.
+
+## Rebuilding the master catalogue
+
+Use the **Rebuild master catalogue** workflow only when `public/catalogue.json` is stale or missing. Never run `npm run split-catalogue` from a rebuilt master (it renumbers product IDs). The real master lives on the owner's PC.
