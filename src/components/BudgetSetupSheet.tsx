@@ -54,8 +54,12 @@ export function BudgetSetupSheet({
 }: BudgetSetupSheetProps) {
   const [amountText, setAmountText] = useState(String(config.amount || DEFAULT_BUDGET_MODE_CONFIG.amount));
   const [period, setPeriod] = useState<BudgetPeriod>(config.period);
-  const [householdSize, setHouseholdSize] = useState(config.householdSize || 2);
-  const [paydayDay, setPaydayDay] = useState(config.paydayDay || 25);
+  const [householdSizeText, setHouseholdSizeText] = useState(
+    String(Math.max(1, config.householdSize || 2))
+  );
+  const [paydayDayText, setPaydayDayText] = useState(
+    String(Math.max(1, Math.min(31, config.paydayDay || 25)))
+  );
   const [allowedStores, setAllowedStores] = useState<ShopKey[]>(
     config.allowedStores?.length ? config.allowedStores : ALL_STORE_KEYS
   );
@@ -65,8 +69,8 @@ export function BudgetSetupSheet({
     if (!open) return;
     setAmountText(String(config.amount || DEFAULT_BUDGET_MODE_CONFIG.amount));
     setPeriod(config.period || 'week');
-    setHouseholdSize(Math.max(1, config.householdSize || 2));
-    setPaydayDay(Math.max(1, Math.min(31, config.paydayDay || 25)));
+    setHouseholdSizeText(String(Math.max(1, config.householdSize || 2)));
+    setPaydayDayText(String(Math.max(1, Math.min(31, config.paydayDay || 25))));
     setAllowedStores(
       config.allowedStores?.length ? config.allowedStores : ALL_STORE_KEYS
     );
@@ -84,12 +88,22 @@ export function BudgetSetupSheet({
 
   const handleSave = () => {
     const parsedAmount = Math.max(50, Math.round(Number(amountText) || 0) || 1000);
+    const rawHousehold = Number(householdSizeText);
+    const rawPayday = Number(paydayDayText);
+    const householdSize =
+      householdSizeText.trim() !== '' && Number.isFinite(rawHousehold) && rawHousehold >= 1
+        ? Math.min(20, Math.round(rawHousehold))
+        : Math.max(1, Math.min(20, config.householdSize || 2));
+    const paydayDay =
+      paydayDayText.trim() !== '' && Number.isFinite(rawPayday) && rawPayday >= 1
+        ? Math.min(31, Math.round(rawPayday))
+        : Math.max(1, Math.min(31, config.paydayDay || 25));
     onSaveConfig({
       enabled: true,
       amount: parsedAmount,
       period,
-      householdSize: Math.max(1, Math.min(20, householdSize)),
-      paydayDay: Math.max(1, Math.min(31, paydayDay)),
+      householdSize,
+      paydayDay,
       allowedStores: allowedStores.length ? allowedStores : ALL_STORE_KEYS,
       hasStorage,
     });
@@ -214,13 +228,13 @@ export function BudgetSetupSheet({
             <input
               id="budget-setup-household"
               data-testid="budget-setup-household"
-              type="number"
+              type="text"
               inputMode="numeric"
-              min={1}
-              max={20}
-              value={householdSize}
-              onChange={(e) => setHouseholdSize(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
-              className="min-h-[44px] w-full rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)] px-3 text-sm font-bold text-[var(--gb-text)] tabular-nums focus:border-[var(--gb-brand)] focus:outline-none"
+              pattern="[0-9]*"
+              placeholder="2"
+              value={householdSizeText}
+              onChange={(e) => setHouseholdSizeText(e.target.value.replace(/\D/g, '').slice(0, 2))}
+              className="min-h-[44px] w-full rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)] px-3 text-base font-bold text-[var(--gb-text)] tabular-nums focus:border-[var(--gb-brand)] focus:outline-none"
             />
           </div>
 
@@ -234,13 +248,13 @@ export function BudgetSetupSheet({
             <input
               id="budget-setup-payday"
               data-testid="budget-setup-payday"
-              type="number"
+              type="text"
               inputMode="numeric"
-              min={1}
-              max={31}
-              value={paydayDay}
-              onChange={(e) => setPaydayDay(Math.max(1, Math.min(31, Number(e.target.value) || 25)))}
-              className="min-h-[44px] w-full rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)] px-3 text-sm font-bold text-[var(--gb-text)] tabular-nums focus:border-[var(--gb-brand)] focus:outline-none"
+              pattern="[0-9]*"
+              placeholder="25"
+              value={paydayDayText}
+              onChange={(e) => setPaydayDayText(e.target.value.replace(/\D/g, '').slice(0, 2))}
+              className="min-h-[44px] w-full rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)] px-3 text-base font-bold text-[var(--gb-text)] tabular-nums focus:border-[var(--gb-brand)] focus:outline-none"
             />
           </div>
         </div>
