@@ -47,6 +47,15 @@ import type {
   WatchedItem,
 } from '../types/grocery';
 
+import {
+  addRecentSearch,
+  clearRecentSearches,
+  getTopCategorySuggestions,
+  persistRecentSearches,
+  readRecentSearches,
+  type WorkerSearchFilters,
+} from '../lib/specialsSearch';
+import {useSpecialsSearchWorker} from './useSpecialsSearchWorker';
 import {waitForCurrentImageBatch} from '../lib/imageLoadQueue';
 
 export const SPECIALS_PAGE_SIZE = 24;
@@ -199,6 +208,7 @@ export function useSpecialsData({
   const [scrollDepthY, setScrollDepthY] = useState(0);
   const [flyerRefreshedAt, setFlyerRefreshedAt] = useState<string | null>(null);
   const [isRefreshingFlyers, setIsRefreshingFlyers] = useState(false);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => readRecentSearches());
 
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const resultsRef = useRef<HTMLDivElement | null>(null);
@@ -496,7 +506,8 @@ export function useSpecialsData({
     return map;
   }, [activeSeasonalRows, catalogue, ownedCards]);
 
-  const isSeasonalAutoPaused = seasonalHoverPaused || seasonalManualPaused;
+  const hasActiveSearch = Boolean(searchQuery.trim() || deferredSearchQuery.trim());
+  const isSeasonalAutoPaused = seasonalHoverPaused || seasonalManualPaused || hasActiveSearch;
   useEffect(() => {
     if (isSeasonalAutoPaused) return;
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
@@ -628,60 +639,120 @@ export function useSpecialsData({
     return options;
   }, [catalogue, catalogueMeta, selectedCategory, selectedShop, selectedBrand, onSpecialOnly, vatZeroOnly, combosOnly, hideEnded, deferredSearchQuery]);
 
+  const catalogueById = useMemo(() => {
+    const map = new Map<string, IndexedProduct>();
+    for (const item of catalogue) map.set(item.id, item);
+    return map;
+  }, [catalogue]);
+
+  const topCategorySuggestions = useMemo(() => getTopCategorySuggestions(), []);
+
+  const workerFilters = useMemo<WorkerSearchFilters>(() => {
+    const shopValidUntil: Partial<Record<ShopKey, string>> = {};
+    const metas = catalogueMeta?.shops;
+    if (metas) {
+      for (const [k, m] of Object.entries(metas)) {
+        if (m?.validUntil) shopValidUntil[k as ShopKey] = m.validUntil;
+      }
+    }
+    return {
+      selectedShop,
+      selectedCategory,
+      selectedAisle,
+      onSpecialOnly,
+      vatZeroOnly,
+      combosOnly,
+      hideEnded,
+      todayIso: hideEnded ? getJhbTodayIso() : '',
+      shopValidUntil,
+    };
+  }, [catalogueMeta, selectedShop, selectedCategory, selectedAisle, onSpecialOnly, vatZeroOnly, combosOnly, hideEnded]);
+
+  const workerSearch = useSpecialsSearchWorker({
+    catalogue,
+    query: deferredSearchQuery,
+    suggestionQuery: searchQuery,
+    filters: workerFilters,
+  });
+
+  const saveRecentSearch = useCallback((rawQuery: string) => {
+    const trimmed = rawQuery.trim();
+    if (!trimmed) return;
+    setRecentSearches((prev) => persistRecentSearches(addRecentSearch(trimmed, prev)));
+  }, []);
+
+  const handleClearRecentSearches = useCallback(() => {
+    clearRecentSearches();
+    setRecentSearches([]);
+  }, []);
+
   const {productsBeforeBrand, fuzzyUsedQuery} = useMemo(() => {
     const q = deferredSearchQuery.trim().toLowerCase();
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
-    const todayIso = hideEnded ? getJhbTodayIso() : '';
-    const shopMetas = catalogueMeta?.shops;
     const isBarcodeQuery = /^\d{6,14}$/.test(q);
 
-    const basePool = catalogue.filter((item) => {
-      if (selectedShop !== 'all' && item.store !== selectedShop) return false;
-      if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
-      if (selectedCategory !== 'all' && selectedAisle !== 'all' && item.aisleKey !== selectedAisle) return false;
-      if (onSpecialOnly && !isItemOnSpecial(item)) return false;
-      if (vatZeroOnly && !isVatZeroRatedItem(item)) return false;
-      if (combosOnly && !item.combo.isCombo) return false;
-      if (hideEnded) {
-        const until = item.validUntil || shopMetas?.[item.store]?.validUntil || '';
-        if (until && until < todayIso) return false;
+    const workerMatches: IndexedProduct[] = [];
+    if (workerSearch.matchedIds) {
+      for (const id of workerSearch.matchedIds) {
+        const item = catalogueById.get(id);
+        if (item) workerMatches.push(item);
       }
-      return true;
-    });
-
-    if (!q) {
-      return {productsBeforeBrand: basePool, fuzzyUsedQuery: null};
     }
 
-    const eanMatches = isBarcodeQuery
-      ? basePool.filter((item) => item.eans?.some((ean) => ean === q || ean.includes(q)))
-      : [];
+    if (!q) {
+      return {productsBeforeBrand: workerMatches, fuzzyUsedQuery: null};
+    }
 
-    const matchAllTokens = (activeTokens: string[]) =>
-      activeTokens.length === 0
-        ? []
-        : basePool.filter((item) => activeTokens.every((tk) => item.lowerName.includes(tk)));
+    const getFallbackPool = () => {
+      const todayIso = hideEnded ? getJhbTodayIso() : '';
+      const shopMetas = catalogueMeta?.shops;
+      return catalogue.filter((item) => {
+        if (selectedShop !== 'all' && item.store !== selectedShop) return false;
+        if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
+        if (selectedCategory !== 'all' && selectedAisle !== 'all' && item.aisleKey !== selectedAisle) return false;
+        if (onSpecialOnly && !isItemOnSpecial(item)) return false;
+        if (vatZeroOnly && !isVatZeroRatedItem(item)) return false;
+        if (combosOnly && !item.combo.isCombo) return false;
+        if (hideEnded) {
+          const until = item.validUntil || shopMetas?.[item.store]?.validUntil || '';
+          if (until && until < todayIso) return false;
+        }
+        return true;
+      });
+    };
+
+    const eanMatches = isBarcodeQuery
+      ? workerMatches.filter((item) => item.eans?.some((ean) => ean === q || ean.includes(q)))
+      : [];
 
     let effectiveQuery = deferredSearchQuery.trim();
     let parsedQuery = parseSingleQuery(effectiveQuery);
-    let candidatePool = matchAllTokens(tokens);
+    let candidatePool = workerMatches;
     let corrected: string | null = null;
 
-    // Allow size-parsed queries like "2l milk" to match items written "Milk 2 L"
-    if (candidatePool.length === 0 && parsedQuery.tokens.length > 0) {
-      candidatePool = matchAllTokens(parsedQuery.tokens);
-    }
+    if (candidatePool.length === 0 && eanMatches.length === 0) {
+      const basePool = getFallbackPool();
+      const matchAllTokens = (activeTokens: string[]) =>
+        activeTokens.length === 0
+          ? []
+          : basePool.filter((item) => activeTokens.every((tk) => item.lowerName.includes(tk)));
 
-    // Keep fuzzy fallback when neither exact/EAN nor token matching finds anything
-    if (candidatePool.length === 0 && eanMatches.length === 0 && tokens.length > 0) {
-      const fuzzy = suggestFuzzyTokenCorrections(tokens, catalogue);
-      if (fuzzy.changed) {
-        const fuzzyHits = matchAllTokens(fuzzy.correctedTokens);
-        if (fuzzyHits.length > 0) {
-          candidatePool = fuzzyHits;
-          corrected = fuzzy.correctedTokens.join(' ');
-          effectiveQuery = corrected;
-          parsedQuery = parseSingleQuery(effectiveQuery);
+      // Allow size-parsed queries like "2l milk" to match items written "Milk 2 L"
+      if (parsedQuery.tokens.length > 0) {
+        candidatePool = matchAllTokens(parsedQuery.tokens);
+      }
+
+      // Keep fuzzy fallback when neither exact/EAN nor token matching finds anything
+      if (candidatePool.length === 0 && tokens.length > 0) {
+        const fuzzy = suggestFuzzyTokenCorrections(tokens, catalogue);
+        if (fuzzy.changed) {
+          const fuzzyHits = matchAllTokens(fuzzy.correctedTokens);
+          if (fuzzyHits.length > 0) {
+            candidatePool = fuzzyHits;
+            corrected = fuzzy.correctedTokens.join(' ');
+            effectiveQuery = corrected;
+            parsedQuery = parseSingleQuery(effectiveQuery);
+          }
         }
       }
     }
@@ -709,7 +780,21 @@ export function useSpecialsData({
     }
 
     return {productsBeforeBrand: combined, fuzzyUsedQuery: corrected};
-  }, [catalogue, catalogueMeta, deferredSearchQuery, selectedCategory, selectedAisle, selectedShop, onSpecialOnly, vatZeroOnly, combosOnly, hideEnded, ownedCards]);
+  }, [
+    workerSearch.matchedIds,
+    catalogueById,
+    catalogue,
+    catalogueMeta,
+    deferredSearchQuery,
+    selectedCategory,
+    selectedAisle,
+    selectedShop,
+    onSpecialOnly,
+    vatZeroOnly,
+    combosOnly,
+    hideEnded,
+    ownedCards,
+  ]);
 
   const showBrandChips =
     deferredSearchQuery.trim().length > 0 ||
@@ -802,9 +887,11 @@ export function useSpecialsData({
 
 
   const jumpToSearchResults = (rawQuery = searchQuery) => {
+    setSearchQuery(rawQuery);
     setDebouncedQuery(rawQuery);
     const trimmed = rawQuery.trim();
     if (trimmed) {
+      saveRecentSearch(trimmed);
       const targetAisle = inferAisleForQuery(trimmed, catalogue);
       if (targetAisle) onSelectCategoryChunk?.(targetAisle);
     }
@@ -891,5 +978,11 @@ export function useSpecialsData({
     handleSeasonalTrackScroll,
     jumpToSearchResults,
     resetAllFilters,
+    hasActiveSearch,
+    recentSearches,
+    saveRecentSearch,
+    handleClearRecentSearches,
+    autocompleteSuggestions: workerSearch.suggestions,
+    topCategorySuggestions,
   };
 }

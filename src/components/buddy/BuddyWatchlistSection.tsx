@@ -1,8 +1,16 @@
-import {BellRing, Trash2} from 'lucide-react';
-import {useState} from 'react';
+import {Bell, BellOff, BellRing, Trash2} from 'lucide-react';
+import {useEffect, useState} from 'react';
 import {formatZar, getShopInfo} from '../../lib/format';
 import {t} from '../../lib/i18n';
 import type {WatchMatchResult} from '../../lib/insights';
+import {
+  dismissPushPrompt,
+  getPushStatus,
+  isPushPromptDismissed,
+  subscribeToPriceAlerts,
+  unsubscribeFromPriceAlerts,
+  type PushSupportState,
+} from '../../lib/webPush';
 import type {
   LanguageCode,
   ShopKey,
@@ -41,6 +49,38 @@ export function BuddyWatchlistSection({
 }: BuddyWatchlistSectionProps) {
   const [watchQuery, setWatchQuery] = useState('');
   const [watchTarget, setWatchTarget] = useState('');
+  const [pushState, setPushState] = useState<PushSupportState | null>(null);
+  const [pushDismissed, setPushDismissed] = useState(() => isPushPromptDismissed());
+  const [pushBusy, setPushBusy] = useState(false);
+
+  useEffect(() => {
+    if (watchedItems.length === 0) return;
+    let cancelled = false;
+    void getPushStatus().then((st) => {
+      if (!cancelled) setPushState(st);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [watchedItems.length]);
+
+  const handleEnablePush = async () => {
+    setPushBusy(true);
+    const res = await subscribeToPriceAlerts(watchedItems);
+    setPushState(res.state);
+    setPushBusy(false);
+    onNotify(res.message);
+  };
+
+  const handleDisablePush = async () => {
+    setPushBusy(true);
+    const ok = await unsubscribeFromPriceAlerts();
+    if (ok) {
+      setPushState('prompt');
+      onNotify('Price-drop alerts turned off.');
+    }
+    setPushBusy(false);
+  };
 
   return (
     <div
@@ -109,6 +149,54 @@ export function BuddyWatchlistSection({
               Watch
             </button>
           </form>
+
+          {watchedItems.length > 0 && pushState === 'prompt' && !pushDismissed && (
+            <div className="mt-3 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-brand-soft)] p-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-start gap-2 min-w-0 flex-1">
+                <Bell className="h-4 w-4 shrink-0 mt-0.5 text-[var(--gb-brand-on-soft)]" aria-hidden="true" />
+                <p className="text-xs text-[var(--gb-brand-on-soft)] leading-relaxed">
+                  Get a notification when watched items hit your target or lowest tracked price (max 1 per item every 3 days).
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={pushBusy}
+                  onClick={() => void handleEnablePush()}
+                  className="min-h-[40px] rounded-xl bg-[var(--gb-brand)] px-3 text-xs font-semibold text-[var(--gb-on-brand)] hover:bg-[var(--gb-brand-hover)] disabled:opacity-60"
+                >
+                  {pushBusy ? 'Enabling…' : 'Enable alerts'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    dismissPushPrompt();
+                    setPushDismissed(true);
+                  }}
+                  className="min-h-[40px] rounded-xl px-2.5 text-xs font-semibold text-[var(--gb-brand-on-soft)] hover:opacity-80"
+                >
+                  Not now
+                </button>
+              </div>
+            </div>
+          )}
+
+          {watchedItems.length > 0 && pushState === 'subscribed' && (
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-[var(--gb-surface-alt)] px-3 py-2">
+              <span className="text-xs text-[var(--gb-text-secondary)]">
+                Price-drop alerts are on (max 1 per item every 3 days).
+              </span>
+              <button
+                type="button"
+                disabled={pushBusy}
+                onClick={() => void handleDisablePush()}
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[var(--gb-text-muted)] hover:bg-[var(--gb-surface)] hover:text-[var(--gb-text)] disabled:opacity-60"
+              >
+                <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Turn off</span>
+              </button>
+            </div>
+          )}
 
           {watchedItems.length > 0 && (
             <div className="mt-4 space-y-1.5 rounded-xl bg-[var(--gb-surface-alt)] p-1.5">

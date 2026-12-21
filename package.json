@@ -12,6 +12,7 @@
     "build-basket-index": "tsx scripts/build-basket-index.mjs",
     "preview": "vite preview",
     "split-catalogue": "tsx scripts/split-catalogue.mjs",
+    "price-history": "node scripts/price-history.mjs",
     "verify-catalogue": "node scripts/verify-catalogue.mjs",
     "rebuild-master": "node scripts/rebuild-master.mjs",
     "warm-images": "node scripts/warm-product-images.mjs",

@@ -9,11 +9,15 @@ describe('service worker image caching rules', () => {
     'utf8'
   );
 
-  it('loads sw-cleanup.js via workbox importScripts', () => {
-    assert.match(viteConfig, /importScripts:\s*\[\s*'sw-cleanup\.js'\s*\]/);
+  it('loads sw-cleanup.js and sw-push.js via workbox importScripts', () => {
+    assert.match(viteConfig, /importScripts:\s*\[\s*'sw-cleanup\.js'\s*,\s*'sw-push\.js'\s*\]/);
     assert.ok(
       fs.existsSync(path.resolve(process.cwd(), 'public/sw-cleanup.js')),
       'public/sw-cleanup.js must exist'
+    );
+    assert.ok(
+      fs.existsSync(path.resolve(process.cwd(), 'public/sw-push.js')),
+      'public/sw-push.js must exist'
     );
   });
 

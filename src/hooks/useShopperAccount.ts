@@ -24,6 +24,11 @@ import {
   type SharedListPayload,
   writeAppState,
 } from '../lib/offlineDb';
+import {
+  isPushPromptDismissed,
+  isPushSupported,
+  syncWatchedItemsToPush,
+} from '../lib/webPush';
 import type {
   AppView,
   BudgetItemTier,
@@ -588,6 +593,7 @@ export function useShopperActions({
         }));
         notify(`Removed price watch for "${existing.query}"`);
       } else {
+        const wasEmpty = appState.watchedItems.length === 0;
         updateState((prev) => ({
           ...prev,
           watchedItems: [
@@ -600,11 +606,19 @@ export function useShopperActions({
             ...prev.watchedItems,
           ],
         }));
-        notify(`Watching "${targetQuery}" for specials!`);
+        if (wasEmpty && isPushSupported() && Notification.permission === 'default' && !isPushPromptDismissed()) {
+          notify(`Watching "${targetQuery}" — enable price-drop alerts in your Watchlist!`);
+        } else {
+          notify(`Watching "${targetQuery}" for specials!`);
+        }
       }
     },
     [appState.watchedItems, notify, ownedCards, updateState]
   );
+
+  useEffect(() => {
+    void syncWatchedItemsToPush(appState.watchedItems);
+  }, [appState.watchedItems]);
 
   const handleSearchList = useCallback(
     (rawText: string, append: boolean) => {

@@ -95,7 +95,7 @@ export function SpecialsView({
     onSelectCategoryChunk,
   });
 
-  const hasActiveSearch = Boolean(s.searchQuery.trim() || s.deferredSearchQuery.trim());
+  const hasActiveSearch = s.hasActiveSearch;
 
   const activeFilterCount =
     (s.sortBy !== 'best' ? 1 : 0) +
@@ -147,6 +147,21 @@ export function SpecialsView({
         onToggleCombosOnly={() => s.setCombosOnly((v) => !v)}
         hideEnded={s.hideEnded}
         onToggleHideEnded={() => s.setHideEnded((v) => !v)}
+        recentSearches={s.recentSearches}
+        onClearRecentSearches={s.handleClearRecentSearches}
+        onSelectSuggestion={(q) => s.jumpToSearchResults(q)}
+        autocompleteSuggestions={s.autocompleteSuggestions}
+        topCategorySuggestions={s.topCategorySuggestions}
+        onSelectCategorySuggestion={(cat) => {
+          s.setSelectedCategory(cat);
+          s.setSelectedAisle('all');
+          writeLastViewedCategory(cat);
+          onSelectCategoryChunk?.(cat);
+          s.searchInputRef.current?.blur();
+          requestAnimationFrame(() =>
+            s.resultsRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'})
+          );
+        }}
       />
 
       <SpecialsAisleStrip

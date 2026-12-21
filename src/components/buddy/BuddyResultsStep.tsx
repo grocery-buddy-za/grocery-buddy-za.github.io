@@ -48,6 +48,7 @@ import {CompareRowSkeleton} from '../ViewSkeleton';
 import {WhereToBuyCard} from '../WhereToBuyCard';
 import {BuddySplitAndStores} from './BuddySplitAndStores';
 import {BuddyWatchlistSection} from './BuddyWatchlistSection';
+import {TopSplitSummaryCard} from './TopSplitSummaryCard';
 import {TrueCostSection} from './TrueCostSection';
 
 const LOYALTY_CARDS: Array<{
@@ -258,6 +259,16 @@ export function BuddyResultsStep({
             onApplyBudgetBasket={onApplyBudgetBasket}
           />
         )}
+
+      {needs.length > 0 && (
+        <TopSplitSummaryCard
+          activeListName={activeListName}
+          needs={needs}
+          byId={byId}
+          ownedCards={ownedCards}
+          costPerExtraStore={costPerExtraStore}
+        />
+      )}
 
       {/* Winner Summary */}
       <section

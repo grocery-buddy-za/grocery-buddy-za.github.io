@@ -61,6 +61,11 @@ import {
   formatShortErrorMessage,
 } from './server/errorHandling';
 import {
+  PUSH_CHECK_INTERVAL_MS,
+  registerPushRoutes,
+  sendDuePriceDropAlerts,
+} from './server/priceAlerts';
+import {
   getJhbTodayIso,
   verifyCatalogueFiles,
   type CatalogueVerifyReport,
@@ -2784,6 +2789,8 @@ async function startServer() {
     res.json({ok: true, uptimeSec: Math.round(process.uptime())});
   });
 
+  registerPushRoutes(app, rateLimit);
+
   app.get('/api/store-catalogues', asyncHandler(async (req, res) => {
     const forceRefresh =
       req.query.refresh === '1' ||
@@ -4188,6 +4195,12 @@ Strict rules:
     setInterval(() => {
       void getLiveStoreCatalogues({forceRefresh: true}).catch(() => {});
     }, FLYER_REFRESH_INTERVAL_MS).unref();
+
+    setInterval(() => {
+      void sendDuePriceDropAlerts().catch((err) => {
+        console.warn(`[push] scheduled check failed: ${formatShortErrorMessage(err)}`);
+      });
+    }, PUSH_CHECK_INTERVAL_MS).unref();
   });
 
   server.requestTimeout = 30_000;

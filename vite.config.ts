@@ -121,7 +121,7 @@ export default defineConfig(() => {
         ],
         manifest: pwaManifest,
         workbox: {
-          importScripts: ['sw-cleanup.js'],
+          importScripts: ['sw-cleanup.js', 'sw-push.js'],
           skipWaiting: true,
           clientsClaim: true,
           cleanupOutdatedCaches: true,

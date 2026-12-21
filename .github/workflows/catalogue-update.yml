@@ -1,0 +1,47 @@
+name: Catalogue update
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 3 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  catalogue-update:
+    name: Split catalogue and update price history
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Split catalogue into category chunks
+        run: npm run split-catalogue
+
+      - name: Update tracked price history
+        run: npm run price-history
+
+      - name: Verify catalogue files
+        run: npm run verify-catalogue
+
+      - name: Commit updated catalogue and price history files
+        run: |
+          if [ -z "$(git status --porcelain -- public/catalogue-index.json public/catalogue-cat-*.json price-history-state public/price-history)" ]; then
+            echo "No catalogue or price history changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/catalogue-index.json public/catalogue-cat-*.json price-history-state/ public/price-history/
+          git commit -m "chore(catalogue): update split catalogue and price history"
+          git push
