@@ -24,8 +24,8 @@ import {
   getStoreLoyaltyProgram,
 } from '../lib/format';
 import {describePricingConditions} from '../lib/honestComparison';
+import {usePriceInsight} from '../hooks/usePriceInsight';
 import {t, tFormat} from '../lib/i18n';
-import {getProductPriceHistory} from '../lib/insights';
 import {
   ALL_LOYALTY_CARDS,
   getRelatedProducts,
@@ -162,10 +162,7 @@ export function ProductSheet({
     return buildStoreComparisonRows(product, catalogue, ownedCards, metas);
   }, [product, catalogue, ownedCards, allShopMetas, shopMeta]);
 
-  const history = useMemo(
-    () => (product ? getProductPriceHistory(product, priceSnapshots, catalogue) : null),
-    [product, priceSnapshots, catalogue]
-  );
+  const priceInsight = usePriceInsight(product);
 
   if (!product) return null;
 
@@ -189,10 +186,12 @@ export function ProductSheet({
   };
 
   const pctBelowAvg =
-    history && history.avgPrice > 0
+    priceInsight && priceInsight.typical > 0
       ? Math.max(
-          1,
-          Math.round(((history.avgPrice - pricing.effectiveDisplayPrice) / history.avgPrice) * 100)
+          0,
+          Math.round(
+            ((priceInsight.typical - pricing.effectiveDisplayPrice) / priceInsight.typical) * 100
+          )
         )
       : 0;
 
@@ -361,7 +360,9 @@ export function ProductSheet({
                 </p>
               )}
 
-              {history && history.verdict === 'real_special' && pctBelowAvg > 0 && (
+              {priceInsight &&
+                (priceInsight.verdict === 'lowest' || priceInsight.verdict === 'good') &&
+                pctBelowAvg > 0 && (
                 <div className="mt-2">
                   <span
                     data-testid="product-real-special-pill"
@@ -533,7 +534,7 @@ export function ProductSheet({
             listedPrice={getSingleUnitPrice(product, ownedCards)}
           />
 
-          <ProductPriceHistoryCard history={history} />
+          <ProductPriceHistoryCard insight={priceInsight} />
 
           {comparison && (
             <ProductComparisonTable
