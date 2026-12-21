@@ -1,0 +1,8 @@
+{
+  "firestore": [
+    {
+      "database": "ai-studio-grocerybuddyzagi-ff2a7323-27d4-4a56-aed0-234b3eb8c9a3",
+      "rules": "firestore.rules"
+    }
+  ]
+}
