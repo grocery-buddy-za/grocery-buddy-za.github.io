@@ -80,7 +80,7 @@ export function VerifiedDealsShelf({
                 {shopLabel}
               </p>
               {metaLine && (
-                <p className="mt-1 line-clamp-2 text-[11px] font-semibold leading-snug text-[var(--gb-savings)] tabular-nums">
+                <p className="mt-1 line-clamp-2 text-xs font-semibold leading-snug text-[var(--gb-savings)] tabular-nums">
                   {metaLine}
                 </p>
               )}
