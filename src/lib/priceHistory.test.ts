@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  MAX_PLAUSIBLE_STEP_RATIO,
   analysePriceHistory,
   describeVerdict,
+  describeVerdictShort,
   historyKey,
   seriesToPoints,
+  trimAtDiscontinuity,
   type HistoryShard,
 } from './priceHistory';
 
@@ -90,4 +93,61 @@ test('describeVerdict localizes lowest, good, and high verdicts when a language 
   const high = analysePriceHistory(pts(['2026-11-24', 20], ['2026-12-05', 20.5]), 28, '2026-12-19');
   assert.match(describeVerdict(high, 'en') || '', /^\d+% above usual$/);
   assert.match(describeVerdict(high, 'af') || '', /^\d+% bo gewoonlik$/);
+});
+
+test('treats single-step price jumps >= 1.5x as pack/multi-buy discontinuities', () => {
+  assert.equal(MAX_PLAUSIBLE_STEP_RATIO, 1.5);
+
+  // 58.49 -> 9.99 (ratio ~5.85x) both inside history and against currentPrice
+  assert.equal(
+    analysePriceHistory(pts(['2026-11-24', 58.49], ['2026-12-10', 9.99]), 9.99, '2026-12-19').verdict,
+    'none'
+  );
+  assert.equal(
+    analysePriceHistory(pts(['2026-11-24', 58.49], ['2026-12-05', 58.49]), 9.99, '2026-12-19').verdict,
+    'none'
+  );
+
+  // 30 -> 15.99 (ratio ~1.88x) gives verdict 'none'
+  assert.equal(
+    analysePriceHistory(pts(['2026-11-24', 30], ['2026-12-10', 15.99]), 15.99, '2026-12-19').verdict,
+    'none'
+  );
+  assert.equal(
+    analysePriceHistory(pts(['2026-11-24', 30], ['2026-12-05', 30]), 15.99, '2026-12-19').verdict,
+    'none'
+  );
+
+  // 100 -> 70 (ratio ~1.43x < 1.5x) still gives 'lowest'
+  assert.equal(
+    analysePriceHistory(pts(['2026-11-24', 100], ['2026-12-10', 70]), 70, '2026-12-19').verdict,
+    'lowest'
+  );
+
+  // trimAtDiscontinuity keeps everything from the latest jump onwards
+  const trimmed = trimAtDiscontinuity(
+    pts(['2026-11-01', 50], ['2026-11-10', 10], ['2026-11-20', 11], ['2026-12-01', 9.5])
+  );
+  assert.equal(trimmed.length, 3);
+  assert.equal(trimmed[0].date, '2026-11-10');
+});
+
+test('describeVerdictShort formats lowest, good, high and returns null for usual or none', () => {
+  const lowest = analysePriceHistory(pts(['2026-11-24', 100], ['2026-12-10', 70]), 70, '2026-12-19');
+  assert.equal(describeVerdictShort(lowest), 'Lowest in 25 days');
+  assert.equal(describeVerdictShort(lowest, 'af'), 'Laagste in 25 dae');
+
+  const good = analysePriceHistory(
+    pts(['2026-11-24', 100], ['2026-12-02', 70], ['2026-12-06', 100], ['2026-12-12', 85]),
+    85,
+    '2026-12-19'
+  );
+  assert.equal(describeVerdictShort(good), '15% below usual');
+
+  const high = analysePriceHistory(pts(['2026-11-24', 20], ['2026-12-05', 20.5]), 28, '2026-12-19');
+  assert.match(describeVerdictShort(high) || '', /^\d+% above usual$/);
+
+  const usual = analysePriceHistory(pts(['2026-11-24', 80], ['2026-12-10', 79.99]), 79.99, '2026-12-19');
+  assert.equal(describeVerdictShort(usual), null);
+  assert.equal(describeVerdictShort(analysePriceHistory([], 5, '2026-12-19')), null);
 });

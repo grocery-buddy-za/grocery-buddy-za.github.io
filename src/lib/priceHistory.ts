@@ -43,6 +43,28 @@ export interface PriceInsight {
 /** Need at least this long a track record before we say anything about a price. */
 export const MIN_TRACKED_DAYS = 7;
 export const MIN_OBSERVATIONS = 2;
+/** Big single-step price jumps (>= 1.5x) usually indicate a pack/multi-buy change, not a real special. */
+export const MAX_PLAUSIBLE_STEP_RATIO = 1.5;
+
+function stepRatio(a: number, b: number): number {
+  if (!Number.isFinite(a) || !Number.isFinite(b) || a <= 0 || b <= 0) {
+    return Infinity;
+  }
+  return Math.max(a / b, b / a);
+}
+
+/**
+ * Keep only the history segment after the most recent discontinuous jump
+ * (where consecutive prices differ by a factor of MAX_PLAUSIBLE_STEP_RATIO or more).
+ */
+export function trimAtDiscontinuity(points: HistoryPoint[]): HistoryPoint[] {
+  for (let i = points.length - 1; i >= 1; i--) {
+    if (stepRatio(points[i - 1].price, points[i].price) >= MAX_PLAUSIBLE_STEP_RATIO) {
+      return points.slice(i);
+    }
+  }
+  return points;
+}
 
 export function normalizeHistoryName(name: string): string {
   return name
@@ -92,10 +114,18 @@ function daysBetween(a: string, b: string): number {
  * @param todayIso  YYYY-MM-DD used to weight the last price up to today
  */
 export function analysePriceHistory(
-  points: HistoryPoint[],
+  rawPoints: HistoryPoint[],
   currentPrice: number,
   todayIso: string
 ): PriceInsight {
+  let points = trimAtDiscontinuity(rawPoints);
+  if (
+    points.length > 0 &&
+    stepRatio(points[points.length - 1].price, currentPrice) >= MAX_PLAUSIBLE_STEP_RATIO
+  ) {
+    points = [];
+  }
+
   const empty: PriceInsight = {
     verdict: 'none',
     trackedDays: 0,
@@ -188,6 +218,33 @@ export function describeVerdict(insight: PriceInsight, lang?: LanguageCode): str
       return `${pct}% above its usual price`;
     default:
       return 'Around its usual price';
+  }
+}
+
+export function describeVerdictShort(insight: PriceInsight, lang?: LanguageCode): string | null {
+  if (insight.verdict === 'none') return null;
+  const pct = Math.round(Math.abs(insight.savingVsTypical) * 100);
+  if (lang) {
+    switch (insight.verdict) {
+      case 'lowest':
+        return tFormat(lang, 'price_lowest_in_days', {n: insight.trackedDays});
+      case 'good':
+        return tFormat(lang, 'price_pct_below_usual', {pct});
+      case 'high':
+        return tFormat(lang, 'price_pct_above_usual', {pct});
+      default:
+        return null;
+    }
+  }
+  switch (insight.verdict) {
+    case 'lowest':
+      return `Lowest in ${insight.trackedDays} days`;
+    case 'good':
+      return `${pct}% below usual`;
+    case 'high':
+      return `${pct}% above usual`;
+    default:
+      return null;
   }
 }
 
