@@ -100,6 +100,7 @@ export function SpecialsView({
   const activeFilterCount =
     (s.sortBy !== 'best' ? 1 : 0) +
     (s.onSpecialOnly ? 1 : 0) +
+    (s.verifiedOnly ? 1 : 0) +
     (s.vatZeroOnly ? 1 : 0) +
     (s.selectedBrand !== 'all' ? 1 : 0) +
     (s.combosOnly ? 1 : 0) +
@@ -133,6 +134,8 @@ export function SpecialsView({
         catalogueMeta={catalogueMeta}
         onSpecialOnly={s.onSpecialOnly}
         onToggleOnSpecialOnly={() => s.setOnSpecialOnly((v) => !v)}
+        verifiedOnly={s.verifiedOnly}
+        onToggleVerifiedOnly={() => s.setVerifiedOnly((v) => !v)}
         vatZeroOnly={s.vatZeroOnly}
         onToggleVatZeroOnly={() => s.setVatZeroOnly((v) => !v)}
         dataSaverImages={s.dataSaverImages}
@@ -280,6 +283,7 @@ export function SpecialsView({
         }
         activeFilterLabels={[
           ...(s.onSpecialOnly ? ['On special'] : []),
+          ...(s.verifiedOnly ? ['Verified deals'] : []),
           ...(s.vatZeroOnly ? ['0% VAT'] : []),
           ...(s.combosOnly ? ['Combos & multi-buy'] : []),
           ...(!s.hideEnded ? ['Including ended deals'] : []),

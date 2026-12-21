@@ -1,5 +1,6 @@
 import {type KeyboardEvent as ReactKeyboardEvent, type RefObject, useId, useMemo, useState} from 'react';
 import {
+  BadgeCheck,
   ChevronDown,
   Clock,
   ImageOff,
@@ -41,6 +42,8 @@ export interface SpecialsFilterBarProps {
   catalogueMeta: CatalogueMeta | null;
   onSpecialOnly: boolean;
   onToggleOnSpecialOnly: () => void;
+  verifiedOnly: boolean;
+  onToggleVerifiedOnly: () => void;
   vatZeroOnly: boolean;
   onToggleVatZeroOnly: () => void;
   dataSaverImages: boolean;
@@ -80,6 +83,8 @@ export function SpecialsFilterBar({
   catalogueMeta,
   onSpecialOnly,
   onToggleOnSpecialOnly,
+  verifiedOnly,
+  onToggleVerifiedOnly,
   vatZeroOnly,
   onToggleVatZeroOnly,
   dataSaverImages,
@@ -484,6 +489,21 @@ export function SpecialsFilterBar({
           >
             <Tag className="h-3.5 w-3.5 md:h-4 md:w-4 shrink-0" aria-hidden="true" />
             <span>On special</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleVerifiedOnly}
+            aria-pressed={verifiedOnly}
+            data-testid="verified-deals-chip"
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 md:gap-2 rounded-xl px-2.5 md:px-3 text-xs font-semibold transition-colors motion-reduce:transition-none whitespace-nowrap ${
+              verifiedOnly
+                ? 'bg-[var(--gb-brand)] text-[var(--gb-on-brand)] shadow-2xs'
+                : 'bg-[var(--gb-surface-alt)] text-[var(--gb-text)] hover:opacity-85'
+            }`}
+          >
+            <BadgeCheck className="h-3.5 w-3.5 md:h-4 md:w-4 shrink-0" aria-hidden="true" />
+            <span>{t(language, 'verified_deals_title')}</span>
           </button>
 
           <button

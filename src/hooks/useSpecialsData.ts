@@ -1,5 +1,5 @@
 import {useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
-import {CATEGORIES} from '../data/categories';
+import {CATEGORIES, SHOPS} from '../data/categories';
 import {CATALOGUES, type StoreCatalogueCard} from '../data/storeCatalogues';
 import {getApiJson, postApiJson} from '../lib/api';
 import type {StoreCataloguesApiResponse} from '../lib/flyerRefresh';
@@ -16,7 +16,9 @@ import {
   searchSingleItemComparison,
   suggestFuzzyTokenCorrections,
 } from '../lib/matcher';
+import {loadHistoryShard, type HistoryShard} from '../lib/priceHistory';
 import {useDataSaverImages} from '../lib/productImages';
+import {rankRealDeals} from '../lib/realDeals';
 import {
   extractTopBrands,
   getNextSpecialsLimit,
@@ -190,6 +192,8 @@ export function useSpecialsData({
   const [selectedBrand, setSelectedBrand] = useState(initialFilters.selectedBrand);
   const [sortBy, setSortBy] = useState<SortOption>(initialFilters.sortBy);
   const [onSpecialOnly, setOnSpecialOnly] = useState(initialFilters.onSpecialOnly);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [verifiedIds, setVerifiedIds] = useState<Set<string> | null>(null);
   const [vatZeroOnly, setVatZeroOnly] = useState(initialFilters.vatZeroOnly);
   const [combosOnly, setCombosOnly] = useState(initialFilters.combosOnly);
   const [hideEnded, setHideEnded] = useState(initialFilters.hideEnded);
@@ -264,6 +268,37 @@ export function useSpecialsData({
     hideEnded,
     visibleLimit,
   ]);
+
+  useEffect(() => {
+    if (!verifiedOnly || catalogue.length < 200) return;
+    let cancelled = false;
+    const storeKeys = SHOPS.map((shop) => shop.key);
+    void Promise.all(
+      storeKeys.map(async (store) => [store, await loadHistoryShard(store)] as const)
+    ).then((entries) => {
+      if (cancelled) return;
+      const shards: Partial<Record<ShopKey, HistoryShard | null>> = {};
+      for (const [store, shard] of entries) {
+        shards[store] = shard;
+      }
+      const storeValidUntil: Partial<Record<ShopKey, string>> = {};
+      if (catalogueMeta?.shops) {
+        for (const store of storeKeys) {
+          const expiry = catalogueMeta.shops[store]?.validUntil;
+          if (expiry) storeValidUntil[store] = expiry;
+        }
+      }
+      const deals = rankRealDeals(catalogue, shards, getJhbTodayIso(), {
+        maxTotal: Infinity,
+        maxPerStore: Infinity,
+        storeValidUntil,
+      });
+      setVerifiedIds(new Set(deals.map((deal) => deal.product.id)));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [verifiedOnly, catalogue, catalogueMeta]);
 
   useEffect(() => {
     let savedY = 0;
@@ -812,10 +847,15 @@ export function useSpecialsData({
   }, [showBrandChips, productsBeforeBrand]);
 
   const filteredProducts = useMemo(() => {
-    const base =
+    const branded =
       selectedBrand !== 'all'
         ? productsBeforeBrand.filter((item) => itemMatchesBrand(item, selectedBrand))
         : productsBeforeBrand;
+    const base = verifiedOnly
+      ? verifiedIds
+        ? branded.filter((item) => verifiedIds.has(item.id))
+        : []
+      : branded;
     const hasQuery = deferredSearchQuery.trim().length > 0;
     if (sortBy === 'best' && hasQuery) {
       return base;
@@ -844,7 +884,7 @@ export function useSpecialsData({
       );
     }
     return sorted;
-  }, [productsBeforeBrand, selectedBrand, sortBy, ownedCards, deferredSearchQuery]);
+  }, [productsBeforeBrand, selectedBrand, verifiedOnly, verifiedIds, sortBy, ownedCards, deferredSearchQuery]);
 
   useEffect(() => {
     if (!filterDidMountRef.current) {
@@ -852,7 +892,7 @@ export function useSpecialsData({
       return;
     }
     setVisibleLimit(SPECIALS_PAGE_SIZE);
-  }, [deferredSearchQuery, selectedCategory, selectedAisle, selectedShop, selectedBrand, onSpecialOnly, vatZeroOnly, combosOnly, hideEnded, sortBy]);
+  }, [deferredSearchQuery, selectedCategory, selectedAisle, selectedShop, selectedBrand, onSpecialOnly, verifiedOnly, verifiedIds, vatZeroOnly, combosOnly, hideEnded, sortBy]);
 
   const visibleProducts = useMemo(() => filteredProducts.slice(0, visibleLimit), [filteredProducts, visibleLimit]);
 
@@ -907,6 +947,7 @@ export function useSpecialsData({
     setSelectedBrand('all');
     setSortBy('best');
     setOnSpecialOnly(false);
+    setVerifiedOnly(false);
     setVatZeroOnly(false);
     setCombosOnly(false);
     setHideEnded(true);
@@ -931,6 +972,9 @@ export function useSpecialsData({
     setSortBy,
     onSpecialOnly,
     setOnSpecialOnly,
+    verifiedOnly,
+    setVerifiedOnly,
+    verifiedLoading: verifiedOnly && verifiedIds === null,
     vatZeroOnly,
     setVatZeroOnly,
     combosOnly,
