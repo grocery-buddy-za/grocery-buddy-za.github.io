@@ -1,69 +1,78 @@
 import {formatZar} from '../../lib/format';
-import type {ProductPriceHistorySummary} from '../../lib/insights';
 import {getSingleUnitPrice} from '../../lib/matcher';
+import {describeVerdict, type PriceInsight} from '../../lib/priceHistory';
 import type {IndexedProduct, LoyaltyCardKey} from '../../types/grocery';
 import {ItemTile} from '../ItemTile';
 import {ShopLogo} from '../ShopLogo';
 
-export function ProductPriceHistoryCard({
-  history,
-}: {
-  history: ProductPriceHistorySummary | null;
-}) {
-  if (!history || history.points.length < 2) return null;
-  const pts = history.points;
-  const w = 220;
-  const h = 44;
-  const min = Math.min(...pts.map((p) => p.price)) * 0.96;
-  const max = Math.max(...pts.map((p) => p.price)) * 1.03;
-  const span = Math.max(1, max - min);
-  const coords = pts.map((p, idx) => {
-    const x = Math.round((idx / (pts.length - 1)) * (w - 16) + 8);
-    const y = Math.round(h - 8 - ((p.price - min) / span) * (h - 16));
-    return {x, y, label: p.label, price: p.price};
-  });
-  const pathD = coords.map((c, idx) => `${idx === 0 ? 'M' : 'L'}${c.x} ${c.y}`).join(' ');
+function formatDay(iso: string): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return d.toLocaleDateString('en-ZA', {day: 'numeric', month: 'short', timeZone: 'UTC'});
+}
+
+/** Real tracked price changes only. Renders nothing when we have no record for the product. */
+export function ProductPriceHistoryCard({insight}: {insight: PriceInsight | null}) {
+  if (!insight || insight.points.length < 2) return null;
+  const pts = insight.points;
+  const verdictText = describeVerdict(insight);
+  const w = 240;
+  const h = 56;
+  const padX = 8;
+  const padY = 8;
+  const t0 = Date.parse(`${pts[0].date}T00:00:00Z`);
+  const t1 = Math.max(Date.parse(`${pts[pts.length - 1].date}T00:00:00Z`), t0 + 86_400_000);
+  const min = Math.min(...pts.map((p) => p.price));
+  const max = Math.max(...pts.map((p) => p.price));
+  const span = Math.max(0.01, max - min);
+  const x = (iso: string) =>
+    padX + ((Date.parse(`${iso}T00:00:00Z`) - t0) / (t1 - t0)) * (w - padX * 2);
+  const y = (price: number) => h - padY - ((price - min) / span) * (h - padY * 2);
+
+  // Step chart: a price holds until the next recorded change.
+  let d = `M${x(pts[0].date).toFixed(1)} ${y(pts[0].price).toFixed(1)}`;
+  for (let i = 1; i < pts.length; i++) {
+    d += ` H${x(pts[i].date).toFixed(1)} V${y(pts[i].price).toFixed(1)}`;
+  }
+  const lastPt = pts[pts.length - 1];
 
   return (
-    <div className="mt-4 rounded-xl bg-[var(--gb-surface-alt)] p-3.5">
+    <div className="mt-4 rounded-xl bg-[var(--gb-surface-alt)] p-3.5" data-testid="product-price-history">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="font-semibold text-[var(--gb-text)]">{history.verdictLabel}</span>
+        <span className="font-semibold text-[var(--gb-text)]">
+          {verdictText || 'Price history'}
+        </span>
         <span className="text-[var(--gb-text-secondary)] tabular-nums">
-          Avg {formatZar(history.avgPrice)} · Low {formatZar(history.minPrice)}
+          Low {formatZar(insight.lowest)} · High {formatZar(insight.highest)}
         </span>
       </div>
       <div className="mt-2.5 flex items-center justify-between gap-3">
         <svg
           viewBox={`0 0 ${w} ${h}`}
-          className="h-11 w-full max-w-[240px]"
+          className="h-14 w-full max-w-[260px]"
           role="img"
-          aria-label="6-week price history trend"
+          aria-label={`Tracked price changes since ${formatDay(pts[0].date)}`}
         >
           <path
-            d={pathD}
+            d={d}
             fill="none"
-            stroke={history.verdict === 'real_special' ? 'var(--gb-savings)' : 'var(--gb-brand)'}
+            stroke={insight.verdict === 'lowest' || insight.verdict === 'good' ? 'var(--gb-savings)' : 'var(--gb-brand)'}
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          {coords.map((pt, i) => (
-            <circle
-              key={pt.label + i}
-              cx={pt.x}
-              cy={pt.y}
-              r={i === coords.length - 1 ? 4 : 2.5}
-              fill={i === coords.length - 1 ? 'var(--gb-savings)' : 'var(--gb-text-muted)'}
-            />
-          ))}
+          <circle cx={x(lastPt.date)} cy={y(lastPt.price)} r="4" fill="var(--gb-savings)" />
         </svg>
         <div className="text-right text-xs text-[var(--gb-text-secondary)] shrink-0 tabular-nums">
-          <div>6-week trend</div>
+          <div>Tracked since {formatDay(pts[0].date)}</div>
           <div className="font-semibold text-[var(--gb-text)]">
-            Peak {formatZar(history.maxPrice)}
+            Usually {formatZar(insight.typical)}
           </div>
         </div>
       </div>
+      <p className="mt-2 text-xs text-[var(--gb-text-muted)]">
+        Based on {insight.observations} recorded prices over {insight.trackedDays} days. We only show
+        prices we have actually seen.
+      </p>
     </div>
   );
 }

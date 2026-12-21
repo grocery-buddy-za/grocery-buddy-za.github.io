@@ -25,7 +25,8 @@ import {
 } from '../lib/format';
 import {describePricingConditions} from '../lib/honestComparison';
 import {t, tFormat} from '../lib/i18n';
-import {getProductPriceHistory} from '../lib/insights';
+import {describeVerdict} from '../lib/priceHistory';
+import {usePriceInsight} from '../hooks/usePriceInsight';
 import {
   ALL_LOYALTY_CARDS,
   getRelatedProducts,
@@ -161,10 +162,8 @@ export function ProductSheet({
     return buildStoreComparisonRows(product, catalogue, ownedCards, metas);
   }, [product, catalogue, ownedCards, allShopMetas, shopMeta]);
 
-  const history = useMemo(
-    () => (product ? getProductPriceHistory(product, priceSnapshots, catalogue) : null),
-    [product, priceSnapshots, catalogue]
-  );
+  // Real tracked prices only. (Previously this showed an estimated trend; we no longer show estimates as history.)
+  const insight = usePriceInsight(product);
 
   if (!product) return null;
 
@@ -186,14 +185,6 @@ export function ProductSheet({
     if (sheetScrollRef.current) sheetScrollRef.current.scrollTop = 0;
     onSelectProduct(targetId);
   };
-
-  const pctBelowAvg =
-    history && history.avgPrice > 0
-      ? Math.max(
-          1,
-          Math.round(((history.avgPrice - pricing.effectiveDisplayPrice) / history.avgPrice) * 100)
-        )
-      : 0;
 
   const headerParts: string[] = [];
   if (loyalty.name) headerParts.push(loyalty.name);
@@ -360,14 +351,14 @@ export function ProductSheet({
                 </p>
               )}
 
-              {history && history.verdict === 'real_special' && pctBelowAvg > 0 && (
+              {insight && (insight.verdict === 'lowest' || insight.verdict === 'good') && (
                 <div className="mt-2">
                   <span
                     data-testid="product-real-special-pill"
                     className="inline-flex items-center gap-1.5 rounded-full bg-[var(--gb-savings-bg)] px-3 py-1 text-xs font-semibold text-[var(--gb-savings-on-soft)]"
                   >
                     <TrendingDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{tFormat(language, 'product_real_special', {pct: pctBelowAvg})}</span>
+                    <span>{describeVerdict(insight)}</span>
                   </span>
                 </div>
               )}
@@ -527,7 +518,7 @@ export function ProductSheet({
             )}
           </div>
 
-          <ProductPriceHistoryCard history={history} />
+          <ProductPriceHistoryCard insight={insight} />
 
           {comparison && (
             <ProductComparisonTable

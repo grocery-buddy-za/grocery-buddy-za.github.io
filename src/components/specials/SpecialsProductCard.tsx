@@ -10,6 +10,8 @@ import type {
   LoyaltyCardKey,
   ShopKey,
 } from '../../types/grocery';
+import {usePriceInsight} from '../../hooks/usePriceInsight';
+import {describeVerdict} from '../../lib/priceHistory';
 import {ItemTile} from '../ItemTile';
 
 export interface SpecialsProductCardOtherOffer {
@@ -61,6 +63,13 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
 }: SpecialsProductCardProps) {
   const inOrder = qty > 0;
   const shopLabel = getShopInfo(item.store).label;
+  const insight = usePriceInsight(item);
+  const priceNote: {text: string; tone: 'good' | 'warn'} | null =
+    insight && (insight.verdict === 'lowest' || insight.verdict === 'good')
+      ? {text: describeVerdict(insight) || '', tone: 'good'}
+      : insight && insight.verdict === 'high'
+        ? {text: describeVerdict(insight) || '', tone: 'warn'}
+        : null;
   const cheapestPrice = getSingleUnitPrice(item, ownedCards);
   const sizeLabel = getReadableSizeLabel(item);
   const loyaltyProgram = item.card ? getStoreLoyaltyProgram(item.store) : null;
@@ -223,6 +232,17 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
           <p className="gb-price text-[26px] leading-tight font-medium tracking-tight text-[var(--gb-text)] tabular-nums">
             {formatZar(cheapestPrice)}
           </p>
+
+          {priceNote && (
+            <p
+              data-testid="card-price-history-note"
+              className={`text-xs font-semibold ${
+                priceNote.tone === 'good' ? 'text-[var(--gb-savings)]' : 'text-[var(--gb-warning)]'
+              }`}
+            >
+              {priceNote.text}
+            </p>
+          )}
 
           {promoSaving > 0 && (
             <p className="text-xs font-medium text-[var(--gb-savings)] tabular-nums">

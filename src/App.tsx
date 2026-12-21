@@ -372,16 +372,7 @@ export default function App() {
       {chrome.mapsQuotaExceeded && (
         <div className="shrink-0 bg-[var(--gb-warning-bg)] border-b border-[var(--gb-border)] text-[var(--gb-warning)] px-4 py-2 text-xs md:text-sm text-center z-20">
           <span>
-            Google Maps Platform quota reached. If you are the app owner, visit{' '}
-            <a
-              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-semibold"
-            >
-              maps developer site
-            </a>{' '}
-            for instructions to update your account.
+            Nearby-store maps are temporarily unavailable. Your lists, specials and comparisons still work.
           </span>
         </div>
       )}

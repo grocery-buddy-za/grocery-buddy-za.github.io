@@ -160,6 +160,20 @@ export default defineConfig(() => {
               },
             },
             {
+              urlPattern: /\/price-history\/[a-z0-9-]+\.json$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'price-history-cache',
+                expiration: {
+                  maxEntries: 16,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
               urlPattern: /\/product-images\.json$/i,
               handler: 'StaleWhileRevalidate',
               options: {
