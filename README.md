@@ -8,7 +8,7 @@ South African grocery budgeting app, multi-retailer specials comparator, pantry 
 
 ## Key Features
 
-- **List Buddy & Cheapest Basket Split**: Compare weekly specials across **Checkers**, **Pick n Pay**, and **Shoprite** (`Woolworths` & `SPAR` marked *Coming soon*), view the cheapest multi-store split breakdown vs single-store totals, and fit items under a Rand budget.
+- **List Buddy & Cheapest Basket Split**: Compare weekly specials across **Checkers**, **Pick n Pay**, **Shoprite**, **SPAR**, **Woolworths**, **Makro**, **Dis-Chem**, and **Clicks**, view the cheapest multi-store split breakdown vs single-store totals, and fit items under a Rand budget.
 - **Price History & Watchlist Alerts**: Spot real specials vs everyday shelf pricing with 6-week price trends and set price-drop watch alerts on key staples.
 - **Pantry & Barcode Scanner + Meal Planner**: Scan product barcodes (camera `BarcodeDetector` + offline SA EAN directory + Open Food Facts) directly into Pantry, and plan South African pantry-first meals with Gemini AI or the built-in offline SA planner on static hosts.
 - **Shared Family Lists & Cross-Phone Sync**: Generate WhatsApp-ready family grocery links or sync lists and pantry across devices via Google Sign-In and portable transfer codes.
@@ -47,7 +47,7 @@ Open the preview URL in a fresh browser tab and verify that broken or cross-orig
 ## Store Flyers & Promo Dates Convention
 
 - **Multi-Flyer Rotation:** Whenever a retailer runs multiple active promotional leaflets simultaneously — especially **Shoprite** (e.g. *Christmas Favourites*, *Clover Dairy Cheese Savings*, *Cash & Carry Stokvel / Mid-Month / Weekend Rush*, and *LiquorShop Festive Savings*) — keep **all** distinct active flyers in `/api/store-catalogues` (`flyers[]`) and in the offline fallback `CATALOGUES` list so the store's flyer card automatically rotates through them (with pause-on-hover and manual previous/next/dot controls).
-- **Extended Promo Dates:** On every catalogue sync, verify active and extended store flyer dates across all supported retailers (`checkers`, `pnp`, `shoprite`, `woolworths`, `makro`, `dischem`, `clicks`) and update each store's `validFrom` / `validUntil` in `public/catalogue.json` (plus per-item `validUntil` where provided) before running `npm run split-catalogue`.
+- **Extended Promo Dates:** On every catalogue sync, verify active and extended store flyer dates across all 8 supported retailers (`checkers`, `pnp`, `shoprite`, `spar`, `woolworths`, `makro`, `dischem`, `clicks`) and update each store's `validFrom` / `validUntil` in `public/catalogue.json` (plus per-item `validUntil` where provided) before running `npm run split-catalogue`.
 
 ## Catalogue update runbook
 

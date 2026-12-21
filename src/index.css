@@ -163,6 +163,18 @@ html.dark {
     font-family: var(--font-display);
     text-wrap: balance;
   }
+  input[type='text'],
+  input[type='search'],
+  input[type='email'],
+  input[type='number'],
+  input[type='tel'],
+  input[type='url'],
+  input[type='password'],
+  input:not([type]),
+  textarea,
+  select {
+    font-size: max(16px, 1rem);
+  }
 }
 
 #app-shell {

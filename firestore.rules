@@ -16,8 +16,16 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidNewFamilyCode(code) {
+      return code is string && code.matches('^FAM-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{12}$');
+    }
+
+    function isValidLegacyFamilyCode(code) {
+      return code is string && code.matches('^FAM-[A-Z0-9]{4}$');
+    }
+
     function isValidFamilyCode(code) {
-      return code is string && code.size() >= 4 && code.size() <= 16 && code.matches('^[A-Z0-9\\-]+$');
+      return isValidNewFamilyCode(code) || isValidLegacyFamilyCode(code);
     }
 
     function incoming() {
@@ -572,7 +580,7 @@ service cloud.firestore {
     match /familyLists/{code} {
       allow get: if isValidFamilyCode(code) && isSignedIn();
       allow list: if false;
-      allow create: if isValidFamilyCode(code)
+      allow create: if isValidNewFamilyCode(code)
         && isSignedIn()
         && isValidFamilyList(incoming(), code)
         && incoming().ownerUid == request.auth.uid
@@ -597,7 +605,7 @@ service cloud.firestore {
             'memberUids',
             'updatedAt'
           ])) ||
-          ((!('memberUids' in existing()) || request.auth.uid in existing().memberUids) && incoming().diff(existing()).affectedKeys().hasOnly([
+          (('memberUids' in existing() && request.auth.uid in existing().memberUids) && incoming().diff(existing()).affectedKeys().hasOnly([
             'budget',
             'mode',
             'needs',
@@ -608,7 +616,7 @@ service cloud.firestore {
           (incoming().diff(existing()).affectedKeys().hasOnly([
             'memberUids',
             'updatedAt'
-          ]) && 'memberUids' in incoming() && request.auth.uid in incoming().memberUids && (!('memberUids' in existing()) || incoming().memberUids.hasAll(existing().memberUids)))
+          ]) && 'memberUids' in existing() && 'memberUids' in incoming() && request.auth.uid in incoming().memberUids && incoming().memberUids.hasAll(existing().memberUids))
         );
       allow delete: if isValidFamilyCode(code) && isSignedIn() && existing().ownerUid == request.auth.uid;
     }
