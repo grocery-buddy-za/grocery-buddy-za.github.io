@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "description": "Separate Health & Baby Basket definition so pharmacies (Dis-Chem, Clicks) and bulk stores (Makro) can be compared fairly alongside grocery chains.",
+  "shops": ["checkers", "pnp", "shoprite", "spar", "woolworths", "makro", "dischem", "clicks"],
+  "items": [
+    {
+      "id": "nappies-size-3-60s",
+      "label": "Baby nappies size 3",
+      "packSize": 60,
+      "unit": "pack",
+      "specText": "Size 3, 58–60 pack",
+      "category": "baby",
+      "keywords": ["nappies", "nappy", "diapers", "diaper"],
+      "excludeKeywords": ["size 1", "size 2", "size 4", "size 5", "size 6", "wipe", "rash", "cream", "swim", "bag", "adult", "120", "150", "112"],
+      "brandHints": ["pampers", "huggies", "cuddlers", "lovies", "drypers"],
+      "storeBrandHints": ["pnp", "tiny tots", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "clicks", "dis-chem", "dischem"]
+    },
+    {
+      "id": "bath-soap-4pack",
+      "label": "Bath soap multipack",
+      "packSize": 4,
+      "unit": "pack",
+      "specText": "4-pack soap bars",
+      "category": "personal",
+      "keywords": ["bath soap", "soap bar", "beauty soap", "hygiene soap", "soap"],
+      "excludeKeywords": ["liquid", "hand wash", "shower", "body wash", "laundry", "dish", "foam", "shave", "powder"],
+      "brandHints": ["protex", "dettol", "lux", "lifebuoy", "dove", "geisha"],
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "clicks", "dis-chem", "dischem"]
+    },
+    {
+      "id": "toothpaste-100ml",
+      "label": "Toothpaste",
+      "packSize": 100,
+      "unit": "ml",
+      "specText": "100ml tube",
+      "category": "personal",
+      "keywords": ["toothpaste"],
+      "excludeKeywords": ["brush", "mouthwash", "floss", "whitening strip", "kids", "twin", "2 x", "2x", "12 x", "75ml", "50ml"],
+      "brandHints": ["colgate", "aquafresh", "sensodyne", "oral-b", "close up", "mentadent"],
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "clicks", "dis-chem", "dischem"]
+    },
+    {
+      "id": "toilet-paper-9s",
+      "label": "Toilet paper (1-ply or 2-ply)",
+      "packSize": 9,
+      "unit": "pack",
+      "specText": "9 rolls",
+      "category": "household",
+      "keywords": ["toilet paper", "toilet tissue", "toilet roll"],
+      "excludeKeywords": ["18", "24", "48", "wet", "wipe", "paper towel", "kitchen", "holder", "brush"],
+      "brandHints": ["twinsaver", "baby soft", "cushelle", "snowsoft", "petal"],
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "clicks", "dis-chem", "dischem"]
+    }
+  ]
+}

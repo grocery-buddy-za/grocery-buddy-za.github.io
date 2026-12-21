@@ -1,11 +1,11 @@
 {
   "version": 1,
   "methodologyVersion": "2026.1",
-  "disclaimer": "An independent tracked basket of 30 fixed-size packaged staples — NOT an official inflation measure or statistic.",
+  "disclaimer": "An independent tracked basket of 28 fixed-size packaged staples — NOT an official inflation measure or statistic.",
   "contactEmail": "simphiwe@grocerybuddyza.co.za",
   "sparNotice": "SPAR prices come from the SPAR2U app and may differ by branch.",
   "lastUpdated": "2026-12-18",
-  "itemCount": 30,
+  "itemCount": 28,
   "items": [
     {
       "id": "white-bread-700g",
@@ -26,9 +26,9 @@
       "category": "dairy"
     },
     {
-      "id": "long-life-milk-1l",
+      "id": "long-life-milk-6x1l",
       "label": "Long-life full-cream milk",
-      "specText": "1L carton (single)",
+      "specText": "6 × 1L pack",
       "category": "dairy"
     },
     {
@@ -74,15 +74,15 @@
       "category": "hot"
     },
     {
-      "id": "instant-coffee-250g",
+      "id": "instant-coffee-200g",
       "label": "Instant coffee",
-      "specText": "250g tin/jar",
+      "specText": "200g jar/pouch",
       "category": "hot"
     },
     {
       "id": "baked-beans-410g",
       "label": "Baked beans in tomato sauce",
-      "specText": "410g tin",
+      "specText": "400g/410g tin",
       "category": "pantry"
     },
     {
@@ -152,22 +152,10 @@
       "category": "household"
     },
     {
-      "id": "bath-soap-4pack",
-      "label": "Bath soap multipack",
-      "specText": "4-pack soap bars",
-      "category": "personal"
-    },
-    {
       "id": "toothpaste-100ml",
       "label": "Toothpaste",
       "specText": "100ml tube",
       "category": "personal"
-    },
-    {
-      "id": "nappies-size-3-30s",
-      "label": "Baby nappies size 3",
-      "specText": "Size 3, 30 pack",
-      "category": "baby"
     },
     {
       "id": "pilchards-400g",
@@ -6730,7 +6718,7 @@
     },
     {
       "date": "2026-12-18",
-      "totalItems": 30,
+      "totalItems": 28,
       "tiers": {
         "branded": {
           "tier": "branded",
@@ -6739,12 +6727,12 @@
               "store": "checkers",
               "label": "Checkers",
               "coveredCount": 0,
-              "totalItems": 30,
+              "totalItems": 28,
               "missingItemIds": [
                 "white-bread-700g",
                 "brown-bread-700g",
                 "full-cream-milk-2l",
-                "long-life-milk-1l",
+                "long-life-milk-6x1l",
                 "eggs-18s",
                 "maize-meal-5kg",
                 "white-sugar-2-5kg",
@@ -6752,7 +6740,7 @@
                 "rice-2kg",
                 "cake-flour-2-5kg",
                 "tea-bags-100s",
-                "instant-coffee-250g",
+                "instant-coffee-200g",
                 "baked-beans-410g",
                 "pasta-500g",
                 "peanut-butter-400g",
@@ -6765,9 +6753,7 @@
                 "toilet-paper-9s",
                 "washing-powder-2kg",
                 "dishwashing-liquid-750ml",
-                "bath-soap-4pack",
                 "toothpaste-100ml",
-                "nappies-size-3-30s",
                 "pilchards-400g",
                 "tinned-tomatoes-400g",
                 "cornflakes-500g"
@@ -6776,7 +6762,7 @@
               "basketTotal": null,
               "cheapestItem": null,
               "dearestItem": null,
-              "statusText": "incomplete (0 of 30)",
+              "statusText": "incomplete (0 of 28)",
               "items": [
                 {
                   "itemId": "white-bread-700g",
@@ -6815,9 +6801,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "long-life-milk-1l",
+                  "itemId": "long-life-milk-6x1l",
                   "label": "Long-life full-cream milk",
-                  "specText": "1L carton (single)",
+                  "specText": "6 × 1L pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -6911,9 +6897,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "instant-coffee-250g",
+                  "itemId": "instant-coffee-200g",
                   "label": "Instant coffee",
-                  "specText": "250g tin/jar",
+                  "specText": "200g jar/pouch",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -6925,7 +6911,7 @@
                 {
                   "itemId": "baked-beans-410g",
                   "label": "Baked beans in tomato sauce",
-                  "specText": "410g tin",
+                  "specText": "400g/410g tin",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -7067,33 +7053,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "bath-soap-4pack",
-                  "label": "Bath soap multipack",
-                  "specText": "4-pack soap bars",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
                   "itemId": "toothpaste-100ml",
                   "label": "Toothpaste",
                   "specText": "100ml tube",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
-                  "itemId": "nappies-size-3-30s",
-                  "label": "Baby nappies size 3",
-                  "specText": "Size 3, 30 pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -7146,12 +7108,12 @@
               "store": "pnp",
               "label": "Pick n Pay",
               "coveredCount": 0,
-              "totalItems": 30,
+              "totalItems": 28,
               "missingItemIds": [
                 "white-bread-700g",
                 "brown-bread-700g",
                 "full-cream-milk-2l",
-                "long-life-milk-1l",
+                "long-life-milk-6x1l",
                 "eggs-18s",
                 "maize-meal-5kg",
                 "white-sugar-2-5kg",
@@ -7159,7 +7121,7 @@
                 "rice-2kg",
                 "cake-flour-2-5kg",
                 "tea-bags-100s",
-                "instant-coffee-250g",
+                "instant-coffee-200g",
                 "baked-beans-410g",
                 "pasta-500g",
                 "peanut-butter-400g",
@@ -7172,9 +7134,7 @@
                 "toilet-paper-9s",
                 "washing-powder-2kg",
                 "dishwashing-liquid-750ml",
-                "bath-soap-4pack",
                 "toothpaste-100ml",
-                "nappies-size-3-30s",
                 "pilchards-400g",
                 "tinned-tomatoes-400g",
                 "cornflakes-500g"
@@ -7183,7 +7143,7 @@
               "basketTotal": null,
               "cheapestItem": null,
               "dearestItem": null,
-              "statusText": "incomplete (0 of 30)",
+              "statusText": "incomplete (0 of 28)",
               "items": [
                 {
                   "itemId": "white-bread-700g",
@@ -7222,9 +7182,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "long-life-milk-1l",
+                  "itemId": "long-life-milk-6x1l",
                   "label": "Long-life full-cream milk",
-                  "specText": "1L carton (single)",
+                  "specText": "6 × 1L pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -7318,9 +7278,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "instant-coffee-250g",
+                  "itemId": "instant-coffee-200g",
                   "label": "Instant coffee",
-                  "specText": "250g tin/jar",
+                  "specText": "200g jar/pouch",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -7332,7 +7292,7 @@
                 {
                   "itemId": "baked-beans-410g",
                   "label": "Baked beans in tomato sauce",
-                  "specText": "410g tin",
+                  "specText": "400g/410g tin",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -7474,33 +7434,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "bath-soap-4pack",
-                  "label": "Bath soap multipack",
-                  "specText": "4-pack soap bars",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
                   "itemId": "toothpaste-100ml",
                   "label": "Toothpaste",
                   "specText": "100ml tube",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
-                  "itemId": "nappies-size-3-30s",
-                  "label": "Baby nappies size 3",
-                  "specText": "Size 3, 30 pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -7553,12 +7489,12 @@
               "store": "shoprite",
               "label": "Shoprite",
               "coveredCount": 0,
-              "totalItems": 30,
+              "totalItems": 28,
               "missingItemIds": [
                 "white-bread-700g",
                 "brown-bread-700g",
                 "full-cream-milk-2l",
-                "long-life-milk-1l",
+                "long-life-milk-6x1l",
                 "eggs-18s",
                 "maize-meal-5kg",
                 "white-sugar-2-5kg",
@@ -7566,7 +7502,7 @@
                 "rice-2kg",
                 "cake-flour-2-5kg",
                 "tea-bags-100s",
-                "instant-coffee-250g",
+                "instant-coffee-200g",
                 "baked-beans-410g",
                 "pasta-500g",
                 "peanut-butter-400g",
@@ -7579,9 +7515,7 @@
                 "toilet-paper-9s",
                 "washing-powder-2kg",
                 "dishwashing-liquid-750ml",
-                "bath-soap-4pack",
                 "toothpaste-100ml",
-                "nappies-size-3-30s",
                 "pilchards-400g",
                 "tinned-tomatoes-400g",
                 "cornflakes-500g"
@@ -7590,7 +7524,7 @@
               "basketTotal": null,
               "cheapestItem": null,
               "dearestItem": null,
-              "statusText": "incomplete (0 of 30)",
+              "statusText": "incomplete (0 of 28)",
               "items": [
                 {
                   "itemId": "white-bread-700g",
@@ -7629,9 +7563,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "long-life-milk-1l",
+                  "itemId": "long-life-milk-6x1l",
                   "label": "Long-life full-cream milk",
-                  "specText": "1L carton (single)",
+                  "specText": "6 × 1L pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -7725,9 +7659,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "instant-coffee-250g",
+                  "itemId": "instant-coffee-200g",
                   "label": "Instant coffee",
-                  "specText": "250g tin/jar",
+                  "specText": "200g jar/pouch",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -7739,7 +7673,7 @@
                 {
                   "itemId": "baked-beans-410g",
                   "label": "Baked beans in tomato sauce",
-                  "specText": "410g tin",
+                  "specText": "400g/410g tin",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -7881,33 +7815,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "bath-soap-4pack",
-                  "label": "Bath soap multipack",
-                  "specText": "4-pack soap bars",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
                   "itemId": "toothpaste-100ml",
                   "label": "Toothpaste",
                   "specText": "100ml tube",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
-                  "itemId": "nappies-size-3-30s",
-                  "label": "Baby nappies size 3",
-                  "specText": "Size 3, 30 pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -7960,12 +7870,12 @@
               "store": "spar",
               "label": "SPAR",
               "coveredCount": 0,
-              "totalItems": 30,
+              "totalItems": 28,
               "missingItemIds": [
                 "white-bread-700g",
                 "brown-bread-700g",
                 "full-cream-milk-2l",
-                "long-life-milk-1l",
+                "long-life-milk-6x1l",
                 "eggs-18s",
                 "maize-meal-5kg",
                 "white-sugar-2-5kg",
@@ -7973,7 +7883,7 @@
                 "rice-2kg",
                 "cake-flour-2-5kg",
                 "tea-bags-100s",
-                "instant-coffee-250g",
+                "instant-coffee-200g",
                 "baked-beans-410g",
                 "pasta-500g",
                 "peanut-butter-400g",
@@ -7986,9 +7896,7 @@
                 "toilet-paper-9s",
                 "washing-powder-2kg",
                 "dishwashing-liquid-750ml",
-                "bath-soap-4pack",
                 "toothpaste-100ml",
-                "nappies-size-3-30s",
                 "pilchards-400g",
                 "tinned-tomatoes-400g",
                 "cornflakes-500g"
@@ -7997,7 +7905,7 @@
               "basketTotal": null,
               "cheapestItem": null,
               "dearestItem": null,
-              "statusText": "incomplete (0 of 30)",
+              "statusText": "incomplete (0 of 28)",
               "items": [
                 {
                   "itemId": "white-bread-700g",
@@ -8036,9 +7944,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "long-life-milk-1l",
+                  "itemId": "long-life-milk-6x1l",
                   "label": "Long-life full-cream milk",
-                  "specText": "1L carton (single)",
+                  "specText": "6 × 1L pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -8132,9 +8040,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "instant-coffee-250g",
+                  "itemId": "instant-coffee-200g",
                   "label": "Instant coffee",
-                  "specText": "250g tin/jar",
+                  "specText": "200g jar/pouch",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -8146,7 +8054,7 @@
                 {
                   "itemId": "baked-beans-410g",
                   "label": "Baked beans in tomato sauce",
-                  "specText": "410g tin",
+                  "specText": "400g/410g tin",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -8288,33 +8196,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "bath-soap-4pack",
-                  "label": "Bath soap multipack",
-                  "specText": "4-pack soap bars",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
                   "itemId": "toothpaste-100ml",
                   "label": "Toothpaste",
                   "specText": "100ml tube",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
-                  "itemId": "nappies-size-3-30s",
-                  "label": "Baby nappies size 3",
-                  "specText": "Size 3, 30 pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -8368,12 +8252,12 @@
               "store": "woolworths",
               "label": "Woolworths",
               "coveredCount": 0,
-              "totalItems": 30,
+              "totalItems": 28,
               "missingItemIds": [
                 "white-bread-700g",
                 "brown-bread-700g",
                 "full-cream-milk-2l",
-                "long-life-milk-1l",
+                "long-life-milk-6x1l",
                 "eggs-18s",
                 "maize-meal-5kg",
                 "white-sugar-2-5kg",
@@ -8381,7 +8265,7 @@
                 "rice-2kg",
                 "cake-flour-2-5kg",
                 "tea-bags-100s",
-                "instant-coffee-250g",
+                "instant-coffee-200g",
                 "baked-beans-410g",
                 "pasta-500g",
                 "peanut-butter-400g",
@@ -8394,9 +8278,7 @@
                 "toilet-paper-9s",
                 "washing-powder-2kg",
                 "dishwashing-liquid-750ml",
-                "bath-soap-4pack",
                 "toothpaste-100ml",
-                "nappies-size-3-30s",
                 "pilchards-400g",
                 "tinned-tomatoes-400g",
                 "cornflakes-500g"
@@ -8405,7 +8287,7 @@
               "basketTotal": null,
               "cheapestItem": null,
               "dearestItem": null,
-              "statusText": "incomplete (0 of 30)",
+              "statusText": "incomplete (0 of 28)",
               "items": [
                 {
                   "itemId": "white-bread-700g",
@@ -8444,9 +8326,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "long-life-milk-1l",
+                  "itemId": "long-life-milk-6x1l",
                   "label": "Long-life full-cream milk",
-                  "specText": "1L carton (single)",
+                  "specText": "6 × 1L pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -8540,9 +8422,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "instant-coffee-250g",
+                  "itemId": "instant-coffee-200g",
                   "label": "Instant coffee",
-                  "specText": "250g tin/jar",
+                  "specText": "200g jar/pouch",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -8554,7 +8436,7 @@
                 {
                   "itemId": "baked-beans-410g",
                   "label": "Baked beans in tomato sauce",
-                  "specText": "410g tin",
+                  "specText": "400g/410g tin",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -8696,33 +8578,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "bath-soap-4pack",
-                  "label": "Bath soap multipack",
-                  "specText": "4-pack soap bars",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
                   "itemId": "toothpaste-100ml",
                   "label": "Toothpaste",
                   "specText": "100ml tube",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
-                  "itemId": "nappies-size-3-30s",
-                  "label": "Baby nappies size 3",
-                  "specText": "Size 3, 30 pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -8775,12 +8633,12 @@
               "store": "makro",
               "label": "Makro",
               "coveredCount": 0,
-              "totalItems": 30,
+              "totalItems": 28,
               "missingItemIds": [
                 "white-bread-700g",
                 "brown-bread-700g",
                 "full-cream-milk-2l",
-                "long-life-milk-1l",
+                "long-life-milk-6x1l",
                 "eggs-18s",
                 "maize-meal-5kg",
                 "white-sugar-2-5kg",
@@ -8788,7 +8646,7 @@
                 "rice-2kg",
                 "cake-flour-2-5kg",
                 "tea-bags-100s",
-                "instant-coffee-250g",
+                "instant-coffee-200g",
                 "baked-beans-410g",
                 "pasta-500g",
                 "peanut-butter-400g",
@@ -8801,9 +8659,7 @@
                 "toilet-paper-9s",
                 "washing-powder-2kg",
                 "dishwashing-liquid-750ml",
-                "bath-soap-4pack",
                 "toothpaste-100ml",
-                "nappies-size-3-30s",
                 "pilchards-400g",
                 "tinned-tomatoes-400g",
                 "cornflakes-500g"
@@ -8812,7 +8668,7 @@
               "basketTotal": null,
               "cheapestItem": null,
               "dearestItem": null,
-              "statusText": "incomplete (0 of 30)",
+              "statusText": "incomplete (0 of 28)",
               "items": [
                 {
                   "itemId": "white-bread-700g",
@@ -8851,9 +8707,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "long-life-milk-1l",
+                  "itemId": "long-life-milk-6x1l",
                   "label": "Long-life full-cream milk",
-                  "specText": "1L carton (single)",
+                  "specText": "6 × 1L pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -8947,9 +8803,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "instant-coffee-250g",
+                  "itemId": "instant-coffee-200g",
                   "label": "Instant coffee",
-                  "specText": "250g tin/jar",
+                  "specText": "200g jar/pouch",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -8961,7 +8817,7 @@
                 {
                   "itemId": "baked-beans-410g",
                   "label": "Baked beans in tomato sauce",
-                  "specText": "410g tin",
+                  "specText": "400g/410g tin",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -9103,33 +8959,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "bath-soap-4pack",
-                  "label": "Bath soap multipack",
-                  "specText": "4-pack soap bars",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
                   "itemId": "toothpaste-100ml",
                   "label": "Toothpaste",
                   "specText": "100ml tube",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
-                  "itemId": "nappies-size-3-30s",
-                  "label": "Baby nappies size 3",
-                  "specText": "Size 3, 30 pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -9182,12 +9014,12 @@
               "store": "dischem",
               "label": "Dis-Chem",
               "coveredCount": 0,
-              "totalItems": 30,
+              "totalItems": 28,
               "missingItemIds": [
                 "white-bread-700g",
                 "brown-bread-700g",
                 "full-cream-milk-2l",
-                "long-life-milk-1l",
+                "long-life-milk-6x1l",
                 "eggs-18s",
                 "maize-meal-5kg",
                 "white-sugar-2-5kg",
@@ -9195,7 +9027,7 @@
                 "rice-2kg",
                 "cake-flour-2-5kg",
                 "tea-bags-100s",
-                "instant-coffee-250g",
+                "instant-coffee-200g",
                 "baked-beans-410g",
                 "pasta-500g",
                 "peanut-butter-400g",
@@ -9208,9 +9040,7 @@
                 "toilet-paper-9s",
                 "washing-powder-2kg",
                 "dishwashing-liquid-750ml",
-                "bath-soap-4pack",
                 "toothpaste-100ml",
-                "nappies-size-3-30s",
                 "pilchards-400g",
                 "tinned-tomatoes-400g",
                 "cornflakes-500g"
@@ -9219,7 +9049,7 @@
               "basketTotal": null,
               "cheapestItem": null,
               "dearestItem": null,
-              "statusText": "incomplete (0 of 30)",
+              "statusText": "incomplete (0 of 28)",
               "items": [
                 {
                   "itemId": "white-bread-700g",
@@ -9258,9 +9088,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "long-life-milk-1l",
+                  "itemId": "long-life-milk-6x1l",
                   "label": "Long-life full-cream milk",
-                  "specText": "1L carton (single)",
+                  "specText": "6 × 1L pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -9354,9 +9184,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "instant-coffee-250g",
+                  "itemId": "instant-coffee-200g",
                   "label": "Instant coffee",
-                  "specText": "250g tin/jar",
+                  "specText": "200g jar/pouch",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -9368,7 +9198,7 @@
                 {
                   "itemId": "baked-beans-410g",
                   "label": "Baked beans in tomato sauce",
-                  "specText": "410g tin",
+                  "specText": "400g/410g tin",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -9510,33 +9340,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "bath-soap-4pack",
-                  "label": "Bath soap multipack",
-                  "specText": "4-pack soap bars",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
                   "itemId": "toothpaste-100ml",
                   "label": "Toothpaste",
                   "specText": "100ml tube",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
-                  "itemId": "nappies-size-3-30s",
-                  "label": "Baby nappies size 3",
-                  "specText": "Size 3, 30 pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -9589,12 +9395,12 @@
               "store": "clicks",
               "label": "Clicks",
               "coveredCount": 0,
-              "totalItems": 30,
+              "totalItems": 28,
               "missingItemIds": [
                 "white-bread-700g",
                 "brown-bread-700g",
                 "full-cream-milk-2l",
-                "long-life-milk-1l",
+                "long-life-milk-6x1l",
                 "eggs-18s",
                 "maize-meal-5kg",
                 "white-sugar-2-5kg",
@@ -9602,7 +9408,7 @@
                 "rice-2kg",
                 "cake-flour-2-5kg",
                 "tea-bags-100s",
-                "instant-coffee-250g",
+                "instant-coffee-200g",
                 "baked-beans-410g",
                 "pasta-500g",
                 "peanut-butter-400g",
@@ -9615,9 +9421,7 @@
                 "toilet-paper-9s",
                 "washing-powder-2kg",
                 "dishwashing-liquid-750ml",
-                "bath-soap-4pack",
                 "toothpaste-100ml",
-                "nappies-size-3-30s",
                 "pilchards-400g",
                 "tinned-tomatoes-400g",
                 "cornflakes-500g"
@@ -9626,7 +9430,7 @@
               "basketTotal": null,
               "cheapestItem": null,
               "dearestItem": null,
-              "statusText": "incomplete (0 of 30)",
+              "statusText": "incomplete (0 of 28)",
               "items": [
                 {
                   "itemId": "white-bread-700g",
@@ -9665,9 +9469,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "long-life-milk-1l",
+                  "itemId": "long-life-milk-6x1l",
                   "label": "Long-life full-cream milk",
-                  "specText": "1L carton (single)",
+                  "specText": "6 × 1L pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -9761,9 +9565,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "instant-coffee-250g",
+                  "itemId": "instant-coffee-200g",
                   "label": "Instant coffee",
-                  "specText": "250g tin/jar",
+                  "specText": "200g jar/pouch",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -9775,7 +9579,7 @@
                 {
                   "itemId": "baked-beans-410g",
                   "label": "Baked beans in tomato sauce",
-                  "specText": "410g tin",
+                  "specText": "400g/410g tin",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -9917,33 +9721,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "bath-soap-4pack",
-                  "label": "Bath soap multipack",
-                  "specText": "4-pack soap bars",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
                   "itemId": "toothpaste-100ml",
                   "label": "Toothpaste",
                   "specText": "100ml tube",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
-                  "itemId": "nappies-size-3-30s",
-                  "label": "Baby nappies size 3",
-                  "specText": "Size 3, 30 pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -10004,12 +9784,12 @@
               "store": "checkers",
               "label": "Checkers",
               "coveredCount": 0,
-              "totalItems": 30,
+              "totalItems": 28,
               "missingItemIds": [
                 "white-bread-700g",
                 "brown-bread-700g",
                 "full-cream-milk-2l",
-                "long-life-milk-1l",
+                "long-life-milk-6x1l",
                 "eggs-18s",
                 "maize-meal-5kg",
                 "white-sugar-2-5kg",
@@ -10017,7 +9797,7 @@
                 "rice-2kg",
                 "cake-flour-2-5kg",
                 "tea-bags-100s",
-                "instant-coffee-250g",
+                "instant-coffee-200g",
                 "baked-beans-410g",
                 "pasta-500g",
                 "peanut-butter-400g",
@@ -10030,9 +9810,7 @@
                 "toilet-paper-9s",
                 "washing-powder-2kg",
                 "dishwashing-liquid-750ml",
-                "bath-soap-4pack",
                 "toothpaste-100ml",
-                "nappies-size-3-30s",
                 "pilchards-400g",
                 "tinned-tomatoes-400g",
                 "cornflakes-500g"
@@ -10041,7 +9819,7 @@
               "basketTotal": null,
               "cheapestItem": null,
               "dearestItem": null,
-              "statusText": "incomplete (0 of 30)",
+              "statusText": "incomplete (0 of 28)",
               "items": [
                 {
                   "itemId": "white-bread-700g",
@@ -10080,9 +9858,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "long-life-milk-1l",
+                  "itemId": "long-life-milk-6x1l",
                   "label": "Long-life full-cream milk",
-                  "specText": "1L carton (single)",
+                  "specText": "6 × 1L pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -10176,9 +9954,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "instant-coffee-250g",
+                  "itemId": "instant-coffee-200g",
                   "label": "Instant coffee",
-                  "specText": "250g tin/jar",
+                  "specText": "200g jar/pouch",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -10190,7 +9968,7 @@
                 {
                   "itemId": "baked-beans-410g",
                   "label": "Baked beans in tomato sauce",
-                  "specText": "410g tin",
+                  "specText": "400g/410g tin",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -10332,33 +10110,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "bath-soap-4pack",
-                  "label": "Bath soap multipack",
-                  "specText": "4-pack soap bars",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
                   "itemId": "toothpaste-100ml",
                   "label": "Toothpaste",
                   "specText": "100ml tube",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
-                  "itemId": "nappies-size-3-30s",
-                  "label": "Baby nappies size 3",
-                  "specText": "Size 3, 30 pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -10411,12 +10165,12 @@
               "store": "pnp",
               "label": "Pick n Pay",
               "coveredCount": 0,
-              "totalItems": 30,
+              "totalItems": 28,
               "missingItemIds": [
                 "white-bread-700g",
                 "brown-bread-700g",
                 "full-cream-milk-2l",
-                "long-life-milk-1l",
+                "long-life-milk-6x1l",
                 "eggs-18s",
                 "maize-meal-5kg",
                 "white-sugar-2-5kg",
@@ -10424,7 +10178,7 @@
                 "rice-2kg",
                 "cake-flour-2-5kg",
                 "tea-bags-100s",
-                "instant-coffee-250g",
+                "instant-coffee-200g",
                 "baked-beans-410g",
                 "pasta-500g",
                 "peanut-butter-400g",
@@ -10437,9 +10191,7 @@
                 "toilet-paper-9s",
                 "washing-powder-2kg",
                 "dishwashing-liquid-750ml",
-                "bath-soap-4pack",
                 "toothpaste-100ml",
-                "nappies-size-3-30s",
                 "pilchards-400g",
                 "tinned-tomatoes-400g",
                 "cornflakes-500g"
@@ -10448,7 +10200,7 @@
               "basketTotal": null,
               "cheapestItem": null,
               "dearestItem": null,
-              "statusText": "incomplete (0 of 30)",
+              "statusText": "incomplete (0 of 28)",
               "items": [
                 {
                   "itemId": "white-bread-700g",
@@ -10487,9 +10239,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "long-life-milk-1l",
+                  "itemId": "long-life-milk-6x1l",
                   "label": "Long-life full-cream milk",
-                  "specText": "1L carton (single)",
+                  "specText": "6 × 1L pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -10583,9 +10335,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "instant-coffee-250g",
+                  "itemId": "instant-coffee-200g",
                   "label": "Instant coffee",
-                  "specText": "250g tin/jar",
+                  "specText": "200g jar/pouch",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -10597,7 +10349,7 @@
                 {
                   "itemId": "baked-beans-410g",
                   "label": "Baked beans in tomato sauce",
-                  "specText": "410g tin",
+                  "specText": "400g/410g tin",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -10739,33 +10491,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "bath-soap-4pack",
-                  "label": "Bath soap multipack",
-                  "specText": "4-pack soap bars",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
                   "itemId": "toothpaste-100ml",
                   "label": "Toothpaste",
                   "specText": "100ml tube",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
-                  "itemId": "nappies-size-3-30s",
-                  "label": "Baby nappies size 3",
-                  "specText": "Size 3, 30 pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -10818,12 +10546,12 @@
               "store": "shoprite",
               "label": "Shoprite",
               "coveredCount": 0,
-              "totalItems": 30,
+              "totalItems": 28,
               "missingItemIds": [
                 "white-bread-700g",
                 "brown-bread-700g",
                 "full-cream-milk-2l",
-                "long-life-milk-1l",
+                "long-life-milk-6x1l",
                 "eggs-18s",
                 "maize-meal-5kg",
                 "white-sugar-2-5kg",
@@ -10831,7 +10559,7 @@
                 "rice-2kg",
                 "cake-flour-2-5kg",
                 "tea-bags-100s",
-                "instant-coffee-250g",
+                "instant-coffee-200g",
                 "baked-beans-410g",
                 "pasta-500g",
                 "peanut-butter-400g",
@@ -10844,9 +10572,7 @@
                 "toilet-paper-9s",
                 "washing-powder-2kg",
                 "dishwashing-liquid-750ml",
-                "bath-soap-4pack",
                 "toothpaste-100ml",
-                "nappies-size-3-30s",
                 "pilchards-400g",
                 "tinned-tomatoes-400g",
                 "cornflakes-500g"
@@ -10855,7 +10581,7 @@
               "basketTotal": null,
               "cheapestItem": null,
               "dearestItem": null,
-              "statusText": "incomplete (0 of 30)",
+              "statusText": "incomplete (0 of 28)",
               "items": [
                 {
                   "itemId": "white-bread-700g",
@@ -10894,9 +10620,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "long-life-milk-1l",
+                  "itemId": "long-life-milk-6x1l",
                   "label": "Long-life full-cream milk",
-                  "specText": "1L carton (single)",
+                  "specText": "6 × 1L pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -10990,9 +10716,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "instant-coffee-250g",
+                  "itemId": "instant-coffee-200g",
                   "label": "Instant coffee",
-                  "specText": "250g tin/jar",
+                  "specText": "200g jar/pouch",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -11004,7 +10730,7 @@
                 {
                   "itemId": "baked-beans-410g",
                   "label": "Baked beans in tomato sauce",
-                  "specText": "410g tin",
+                  "specText": "400g/410g tin",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -11146,33 +10872,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "bath-soap-4pack",
-                  "label": "Bath soap multipack",
-                  "specText": "4-pack soap bars",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
                   "itemId": "toothpaste-100ml",
                   "label": "Toothpaste",
                   "specText": "100ml tube",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
-                  "itemId": "nappies-size-3-30s",
-                  "label": "Baby nappies size 3",
-                  "specText": "Size 3, 30 pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -11225,12 +10927,12 @@
               "store": "spar",
               "label": "SPAR",
               "coveredCount": 0,
-              "totalItems": 30,
+              "totalItems": 28,
               "missingItemIds": [
                 "white-bread-700g",
                 "brown-bread-700g",
                 "full-cream-milk-2l",
-                "long-life-milk-1l",
+                "long-life-milk-6x1l",
                 "eggs-18s",
                 "maize-meal-5kg",
                 "white-sugar-2-5kg",
@@ -11238,7 +10940,7 @@
                 "rice-2kg",
                 "cake-flour-2-5kg",
                 "tea-bags-100s",
-                "instant-coffee-250g",
+                "instant-coffee-200g",
                 "baked-beans-410g",
                 "pasta-500g",
                 "peanut-butter-400g",
@@ -11251,9 +10953,7 @@
                 "toilet-paper-9s",
                 "washing-powder-2kg",
                 "dishwashing-liquid-750ml",
-                "bath-soap-4pack",
                 "toothpaste-100ml",
-                "nappies-size-3-30s",
                 "pilchards-400g",
                 "tinned-tomatoes-400g",
                 "cornflakes-500g"
@@ -11262,7 +10962,7 @@
               "basketTotal": null,
               "cheapestItem": null,
               "dearestItem": null,
-              "statusText": "incomplete (0 of 30)",
+              "statusText": "incomplete (0 of 28)",
               "items": [
                 {
                   "itemId": "white-bread-700g",
@@ -11301,9 +11001,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "long-life-milk-1l",
+                  "itemId": "long-life-milk-6x1l",
                   "label": "Long-life full-cream milk",
-                  "specText": "1L carton (single)",
+                  "specText": "6 × 1L pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -11397,9 +11097,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "instant-coffee-250g",
+                  "itemId": "instant-coffee-200g",
                   "label": "Instant coffee",
-                  "specText": "250g tin/jar",
+                  "specText": "200g jar/pouch",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -11411,7 +11111,7 @@
                 {
                   "itemId": "baked-beans-410g",
                   "label": "Baked beans in tomato sauce",
-                  "specText": "410g tin",
+                  "specText": "400g/410g tin",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -11553,33 +11253,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "bath-soap-4pack",
-                  "label": "Bath soap multipack",
-                  "specText": "4-pack soap bars",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
                   "itemId": "toothpaste-100ml",
                   "label": "Toothpaste",
                   "specText": "100ml tube",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
-                  "itemId": "nappies-size-3-30s",
-                  "label": "Baby nappies size 3",
-                  "specText": "Size 3, 30 pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -11633,12 +11309,12 @@
               "store": "woolworths",
               "label": "Woolworths",
               "coveredCount": 0,
-              "totalItems": 30,
+              "totalItems": 28,
               "missingItemIds": [
                 "white-bread-700g",
                 "brown-bread-700g",
                 "full-cream-milk-2l",
-                "long-life-milk-1l",
+                "long-life-milk-6x1l",
                 "eggs-18s",
                 "maize-meal-5kg",
                 "white-sugar-2-5kg",
@@ -11646,7 +11322,7 @@
                 "rice-2kg",
                 "cake-flour-2-5kg",
                 "tea-bags-100s",
-                "instant-coffee-250g",
+                "instant-coffee-200g",
                 "baked-beans-410g",
                 "pasta-500g",
                 "peanut-butter-400g",
@@ -11659,9 +11335,7 @@
                 "toilet-paper-9s",
                 "washing-powder-2kg",
                 "dishwashing-liquid-750ml",
-                "bath-soap-4pack",
                 "toothpaste-100ml",
-                "nappies-size-3-30s",
                 "pilchards-400g",
                 "tinned-tomatoes-400g",
                 "cornflakes-500g"
@@ -11670,7 +11344,7 @@
               "basketTotal": null,
               "cheapestItem": null,
               "dearestItem": null,
-              "statusText": "incomplete (0 of 30)",
+              "statusText": "incomplete (0 of 28)",
               "items": [
                 {
                   "itemId": "white-bread-700g",
@@ -11709,9 +11383,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "long-life-milk-1l",
+                  "itemId": "long-life-milk-6x1l",
                   "label": "Long-life full-cream milk",
-                  "specText": "1L carton (single)",
+                  "specText": "6 × 1L pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -11805,9 +11479,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "instant-coffee-250g",
+                  "itemId": "instant-coffee-200g",
                   "label": "Instant coffee",
-                  "specText": "250g tin/jar",
+                  "specText": "200g jar/pouch",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -11819,7 +11493,7 @@
                 {
                   "itemId": "baked-beans-410g",
                   "label": "Baked beans in tomato sauce",
-                  "specText": "410g tin",
+                  "specText": "400g/410g tin",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -11961,33 +11635,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "bath-soap-4pack",
-                  "label": "Bath soap multipack",
-                  "specText": "4-pack soap bars",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
                   "itemId": "toothpaste-100ml",
                   "label": "Toothpaste",
                   "specText": "100ml tube",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
-                  "itemId": "nappies-size-3-30s",
-                  "label": "Baby nappies size 3",
-                  "specText": "Size 3, 30 pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -12040,12 +11690,12 @@
               "store": "makro",
               "label": "Makro",
               "coveredCount": 0,
-              "totalItems": 30,
+              "totalItems": 28,
               "missingItemIds": [
                 "white-bread-700g",
                 "brown-bread-700g",
                 "full-cream-milk-2l",
-                "long-life-milk-1l",
+                "long-life-milk-6x1l",
                 "eggs-18s",
                 "maize-meal-5kg",
                 "white-sugar-2-5kg",
@@ -12053,7 +11703,7 @@
                 "rice-2kg",
                 "cake-flour-2-5kg",
                 "tea-bags-100s",
-                "instant-coffee-250g",
+                "instant-coffee-200g",
                 "baked-beans-410g",
                 "pasta-500g",
                 "peanut-butter-400g",
@@ -12066,9 +11716,7 @@
                 "toilet-paper-9s",
                 "washing-powder-2kg",
                 "dishwashing-liquid-750ml",
-                "bath-soap-4pack",
                 "toothpaste-100ml",
-                "nappies-size-3-30s",
                 "pilchards-400g",
                 "tinned-tomatoes-400g",
                 "cornflakes-500g"
@@ -12077,7 +11725,7 @@
               "basketTotal": null,
               "cheapestItem": null,
               "dearestItem": null,
-              "statusText": "incomplete (0 of 30)",
+              "statusText": "incomplete (0 of 28)",
               "items": [
                 {
                   "itemId": "white-bread-700g",
@@ -12116,9 +11764,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "long-life-milk-1l",
+                  "itemId": "long-life-milk-6x1l",
                   "label": "Long-life full-cream milk",
-                  "specText": "1L carton (single)",
+                  "specText": "6 × 1L pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -12212,9 +11860,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "instant-coffee-250g",
+                  "itemId": "instant-coffee-200g",
                   "label": "Instant coffee",
-                  "specText": "250g tin/jar",
+                  "specText": "200g jar/pouch",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -12226,7 +11874,7 @@
                 {
                   "itemId": "baked-beans-410g",
                   "label": "Baked beans in tomato sauce",
-                  "specText": "410g tin",
+                  "specText": "400g/410g tin",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -12368,33 +12016,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "bath-soap-4pack",
-                  "label": "Bath soap multipack",
-                  "specText": "4-pack soap bars",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
                   "itemId": "toothpaste-100ml",
                   "label": "Toothpaste",
                   "specText": "100ml tube",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
-                  "itemId": "nappies-size-3-30s",
-                  "label": "Baby nappies size 3",
-                  "specText": "Size 3, 30 pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -12447,12 +12071,12 @@
               "store": "dischem",
               "label": "Dis-Chem",
               "coveredCount": 0,
-              "totalItems": 30,
+              "totalItems": 28,
               "missingItemIds": [
                 "white-bread-700g",
                 "brown-bread-700g",
                 "full-cream-milk-2l",
-                "long-life-milk-1l",
+                "long-life-milk-6x1l",
                 "eggs-18s",
                 "maize-meal-5kg",
                 "white-sugar-2-5kg",
@@ -12460,7 +12084,7 @@
                 "rice-2kg",
                 "cake-flour-2-5kg",
                 "tea-bags-100s",
-                "instant-coffee-250g",
+                "instant-coffee-200g",
                 "baked-beans-410g",
                 "pasta-500g",
                 "peanut-butter-400g",
@@ -12473,9 +12097,7 @@
                 "toilet-paper-9s",
                 "washing-powder-2kg",
                 "dishwashing-liquid-750ml",
-                "bath-soap-4pack",
                 "toothpaste-100ml",
-                "nappies-size-3-30s",
                 "pilchards-400g",
                 "tinned-tomatoes-400g",
                 "cornflakes-500g"
@@ -12484,7 +12106,7 @@
               "basketTotal": null,
               "cheapestItem": null,
               "dearestItem": null,
-              "statusText": "incomplete (0 of 30)",
+              "statusText": "incomplete (0 of 28)",
               "items": [
                 {
                   "itemId": "white-bread-700g",
@@ -12523,9 +12145,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "long-life-milk-1l",
+                  "itemId": "long-life-milk-6x1l",
                   "label": "Long-life full-cream milk",
-                  "specText": "1L carton (single)",
+                  "specText": "6 × 1L pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -12619,9 +12241,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "instant-coffee-250g",
+                  "itemId": "instant-coffee-200g",
                   "label": "Instant coffee",
-                  "specText": "250g tin/jar",
+                  "specText": "200g jar/pouch",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -12633,7 +12255,7 @@
                 {
                   "itemId": "baked-beans-410g",
                   "label": "Baked beans in tomato sauce",
-                  "specText": "410g tin",
+                  "specText": "400g/410g tin",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -12775,33 +12397,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "bath-soap-4pack",
-                  "label": "Bath soap multipack",
-                  "specText": "4-pack soap bars",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
                   "itemId": "toothpaste-100ml",
                   "label": "Toothpaste",
                   "specText": "100ml tube",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
-                  "itemId": "nappies-size-3-30s",
-                  "label": "Baby nappies size 3",
-                  "specText": "Size 3, 30 pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -12854,12 +12452,12 @@
               "store": "clicks",
               "label": "Clicks",
               "coveredCount": 0,
-              "totalItems": 30,
+              "totalItems": 28,
               "missingItemIds": [
                 "white-bread-700g",
                 "brown-bread-700g",
                 "full-cream-milk-2l",
-                "long-life-milk-1l",
+                "long-life-milk-6x1l",
                 "eggs-18s",
                 "maize-meal-5kg",
                 "white-sugar-2-5kg",
@@ -12867,7 +12465,7 @@
                 "rice-2kg",
                 "cake-flour-2-5kg",
                 "tea-bags-100s",
-                "instant-coffee-250g",
+                "instant-coffee-200g",
                 "baked-beans-410g",
                 "pasta-500g",
                 "peanut-butter-400g",
@@ -12880,9 +12478,7 @@
                 "toilet-paper-9s",
                 "washing-powder-2kg",
                 "dishwashing-liquid-750ml",
-                "bath-soap-4pack",
                 "toothpaste-100ml",
-                "nappies-size-3-30s",
                 "pilchards-400g",
                 "tinned-tomatoes-400g",
                 "cornflakes-500g"
@@ -12891,7 +12487,7 @@
               "basketTotal": null,
               "cheapestItem": null,
               "dearestItem": null,
-              "statusText": "incomplete (0 of 30)",
+              "statusText": "incomplete (0 of 28)",
               "items": [
                 {
                   "itemId": "white-bread-700g",
@@ -12930,9 +12526,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "long-life-milk-1l",
+                  "itemId": "long-life-milk-6x1l",
                   "label": "Long-life full-cream milk",
-                  "specText": "1L carton (single)",
+                  "specText": "6 × 1L pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -13026,9 +12622,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "instant-coffee-250g",
+                  "itemId": "instant-coffee-200g",
                   "label": "Instant coffee",
-                  "specText": "250g tin/jar",
+                  "specText": "200g jar/pouch",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -13040,7 +12636,7 @@
                 {
                   "itemId": "baked-beans-410g",
                   "label": "Baked beans in tomato sauce",
-                  "specText": "410g tin",
+                  "specText": "400g/410g tin",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,
@@ -13182,33 +12778,9 @@
                   "missing": true
                 },
                 {
-                  "itemId": "bath-soap-4pack",
-                  "label": "Bath soap multipack",
-                  "specText": "4-pack soap bars",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
                   "itemId": "toothpaste-100ml",
                   "label": "Toothpaste",
                   "specText": "100ml tube",
-                  "mappingKey": null,
-                  "productName": null,
-                  "price": null,
-                  "cardPrice": null,
-                  "effectivePrice": null,
-                  "validUntil": null,
-                  "missing": true
-                },
-                {
-                  "itemId": "nappies-size-3-30s",
-                  "label": "Baby nappies size 3",
-                  "specText": "Size 3, 30 pack",
                   "mappingKey": null,
                   "productName": null,
                   "price": null,

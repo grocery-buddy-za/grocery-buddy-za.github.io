@@ -129,7 +129,7 @@ export const BASKET_INDEX_CONTACT_EMAIL = 'simphiwe@grocerybuddyza.co.za';
 export const BASKET_INDEX_SPAR_NOTICE =
   'SPAR prices come from the SPAR2U app and may differ by branch.';
 export const BASKET_INDEX_DISCLAIMER =
-  'An independent tracked basket of 30 fixed-size packaged staples — NOT an official inflation measure or statistic.';
+  'An independent tracked basket of 28 fixed-size packaged staples — NOT an official inflation measure or statistic.';
 
 export function isBasketIndexPath(pathname: string): boolean {
   const clean = String(pathname || '').trim().toLowerCase();
@@ -253,11 +253,13 @@ export function doesPackSizeMatchSpec(
     };
   }
 
-  // Allow 400g vs 410g tolerance specifically for tinned tomatoes; strict otherwise (1% float rounding)
+  // Allow 400g vs 410g tolerance for tinned tomatoes and baked beans, and 58-60pk for Size 3 nappies
   const tolerance =
-    spec.id === 'tinned-tomatoes-400g'
+    spec.id === 'tinned-tomatoes-400g' || spec.id === 'baked-beans-410g'
       ? 15
-      : Math.max(0.01, expected.base * 0.01);
+      : spec.id === 'nappies-size-3-60s'
+        ? 2
+        : Math.max(0.01, expected.base * 0.01);
 
   if (Math.abs(actual.base - expected.base) > tolerance) {
     return {
@@ -265,6 +267,17 @@ export function doesPackSizeMatchSpec(
       parsed,
       reason: `Pack size changed: "${productName}" is ${parsed.value}${parsed.unit}, expected ${spec.packSize}${spec.unit}.`,
     };
+  }
+
+  // Ensure 6x1L long-life milk does not accidentally match 6x500ml or 6x2L packs
+  if (spec.id === 'long-life-milk-6x1l') {
+    if (!/\b6\s*[x×]\s*1(?:\.0+)?\s*(?:l|lt|ltr|litre|litres)\b/i.test(productName)) {
+      return {
+        ok: false,
+        parsed,
+        reason: `Expected 6 × 1L multipack in "${productName}".`,
+      };
+    }
   }
 
   return {ok: true, parsed};
