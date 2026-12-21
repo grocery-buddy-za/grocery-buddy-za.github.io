@@ -72,3 +72,22 @@ test('stays "usual" for small movements and never claims more than the data supp
   assert.equal(describeVerdict(r), 'Around its usual price');
   assert.equal(describeVerdict(analysePriceHistory([], 5, '2026-12-19')), null);
 });
+
+test('describeVerdict localizes lowest, good, and high verdicts when a language is passed', () => {
+  const lowest = analysePriceHistory(pts(['2026-11-24', 50], ['2026-12-10', 40]), 40, '2026-12-19');
+  assert.equal(describeVerdict(lowest, 'en'), 'Lowest in 25 days');
+  assert.equal(describeVerdict(lowest, 'af'), 'Laagste in 25 dae');
+  assert.equal(describeVerdict(lowest, 'zu'), 'Elingaphansi kakhulu ezinsukwini ezi-25');
+
+  const good = analysePriceHistory(
+    pts(['2026-11-24', 100], ['2026-12-02', 70], ['2026-12-06', 100], ['2026-12-12', 85]),
+    85,
+    '2026-12-19'
+  );
+  assert.equal(describeVerdict(good, 'en'), '15% below usual');
+  assert.equal(describeVerdict(good, 'af'), '15% onder gewoonlik');
+
+  const high = analysePriceHistory(pts(['2026-11-24', 20], ['2026-12-05', 20.5]), 28, '2026-12-19');
+  assert.match(describeVerdict(high, 'en') || '', /^\d+% above usual$/);
+  assert.match(describeVerdict(high, 'af') || '', /^\d+% bo gewoonlik$/);
+});

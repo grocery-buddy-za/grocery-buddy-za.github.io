@@ -9,6 +9,9 @@
  * A series lists a point every time the price CHANGED (first point = first time we saw the item).
  */
 
+import type {LanguageCode} from '../types/grocery';
+import {tFormat} from './i18n';
+
 export interface HistoryShard {
   v: 1;
   store: string;
@@ -160,10 +163,22 @@ export function analysePriceHistory(
   };
 }
 
-export function describeVerdict(insight: PriceInsight): string | null {
+export function describeVerdict(insight: PriceInsight, lang?: LanguageCode): string | null {
   if (insight.verdict === 'none') return null;
   const days = insight.trackedDays;
   const pct = Math.round(Math.abs(insight.savingVsTypical) * 100);
+  if (lang) {
+    switch (insight.verdict) {
+      case 'lowest':
+        return tFormat(lang, 'price_lowest_in_days', {n: days});
+      case 'good':
+        return tFormat(lang, 'price_pct_below_usual', {pct});
+      case 'high':
+        return tFormat(lang, 'price_pct_above_usual', {pct});
+      default:
+        return 'Around its usual price';
+    }
+  }
   switch (insight.verdict) {
     case 'lowest':
       return `Lowest price in ${days} days we've tracked`;
