@@ -34,6 +34,20 @@ test('validateAnalyticsIngestPayload accepts allowed events and rejects unknown 
   assert.equal(normalizeAnalyticsRef('play'), 'play');
   assert.equal(normalizeAnalyticsRef('random-blog'), 'other');
   assert.equal(normalizeAnalyticsRef(''), 'direct');
+
+  for (const ev of [
+    'pwa_installed',
+    'install_card_shown',
+    'install_clicked',
+    'install_accepted',
+    'install_dismissed',
+  ]) {
+    const res = validateAnalyticsIngestPayload(
+      {event: ev, ref: 'direct', day: '2026-12-20'},
+      '2026-12-20'
+    );
+    assert.equal(res.ok, true, `Expected analytics event ${ev} to be allowed`);
+  }
 });
 
 test('applyAnalyticsEventToDay and buildMetricsSummary aggregate 30-day counts and D1/D7 return rates', () => {

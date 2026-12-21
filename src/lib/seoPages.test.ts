@@ -12,6 +12,7 @@ import {
   isSingleGenericWordTitle,
   itemMatchesStapleSpec,
   meetsMinResults,
+  parseItemCount,
   pickCheapestMatches,
   pickStapleMatches,
   renderSeoPageHtml,
@@ -19,6 +20,7 @@ import {
   toSeoSlug,
 } from '../../scripts/seo-helpers.mjs';
 import {verifySeoBuild} from '../../scripts/verify-seo-pages.mjs';
+import {computeUnitPrice, parseSize} from './matcher';
 
 test('toSeoSlug normalizes case, punctuation, units, and ampersands', () => {
   assert.equal(toSeoSlug('Coca-Cola 2L'), 'coca-cola-2l');
@@ -310,3 +312,28 @@ test('verifySeoBuild catches bad rows, size mismatches, <3 rows, un-noindexed di
     fs.rmSync(tmpDir, {recursive: true, force: true});
   }
 });
+
+test('seo-helpers unit pricing matches matcher.ts for count packs and ignores N Ply / Size N', () => {
+  const cases = [
+    {name: 'Moments 3 Ply Facial Pocket Tissues Single 10 Pack', price: 3.99, count: 10, label: 'R0.40 / item'},
+    {name: 'Always Pads 8 Pack', price: 29.99, count: 8, label: 'R3.75 / item'},
+    {name: 'Eggs Large 18s', price: 69.99, count: 18, label: 'R3.89 / item'},
+    {name: 'Joko Tea Bags 100s', price: 39.99, count: 100, label: 'R0.40 / item'},
+    {name: 'Pack of 12 Pencils', price: 24.0, count: 12, label: 'R2.00 / item'},
+  ];
+
+  for (const c of cases) {
+    assert.equal(parseItemCount(c.name), c.count, c.name);
+    const seoLabel = computeUnitPriceLabel(c.name, c.price);
+    const seoNormalized = computeUnitPriceLabel(c.name, c.price, {normalized: true});
+    const appInfo = computeUnitPrice(c.name, c.price, c.price, parseSize(c.name), null, null);
+    assert.equal(seoLabel, c.label, c.name);
+    assert.equal(seoNormalized, c.label, c.name);
+    assert.equal(seoLabel, appInfo?.display, c.name);
+  }
+
+  assert.equal(parseItemCount('Pampers Nappies Size 3 30s'), 30);
+  assert.equal(computeUnitPriceLabel('Soft Tissues 3 Ply', 12.0), '—');
+  assert.equal(computeUnitPriceLabel('Nappies Size 4', 99.0), '—');
+});
+

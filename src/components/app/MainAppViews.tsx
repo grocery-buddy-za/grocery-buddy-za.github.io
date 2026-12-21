@@ -1,5 +1,6 @@
 import {lazy, type ReactNode, type RefObject, Suspense, useEffect, useState} from 'react';
 import {trackEvent} from '../../lib/analytics';
+import {recordMeaningfulInstallAction} from '../../lib/installPromo';
 import {formatZar} from '../../lib/format';
 import type {GoogleUser} from '../../lib/google';
 import {
@@ -232,6 +233,7 @@ export function MainAppViews({
           onAddToMyList={(rawText) => {
             const res = actions.handleSearchList(rawText, true);
             trackEvent('list_created');
+            recordMeaningfulInstallAction();
             clearSharedListParam();
             onNavigate('buddy');
             onNotify(
@@ -310,6 +312,7 @@ export function MainAppViews({
                   onSelectSavedList={actions.handleSelectSavedList}
                   onCreateSavedList={(name) => {
                     trackEvent('list_created');
+                    recordMeaningfulInstallAction();
                     actions.handleCreateSavedList(name);
                   }}
                   onRenameSavedList={actions.handleRenameSavedList}
@@ -364,6 +367,7 @@ export function MainAppViews({
                   onOpenFamilySync={onOpenFamilySync}
                   onSearchList={(rawText, append) => {
                     trackEvent('compare_run');
+                    recordMeaningfulInstallAction();
                     return actions.handleSearchList(rawText, append);
                   }}
                   onQuickAddProduct={actions.handleQuickAddProduct}

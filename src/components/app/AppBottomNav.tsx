@@ -13,6 +13,7 @@ import {
 import {useState} from 'react';
 import {t} from '../../lib/i18n';
 import type {AppView, LanguageCode} from '../../types/grocery';
+import {InstallAppMenuItem} from '../InstallAppMenuItem';
 
 export interface AppBottomNavProps {
   language: LanguageCode;
@@ -166,6 +167,11 @@ export function AppBottomNav({
               <Settings className="h-5 w-5 text-[var(--gb-text-muted)] shrink-0" aria-hidden="true" />
               <span>Settings &amp; Profile</span>
             </button>
+            <InstallAppMenuItem
+              language={language}
+              variant="menu-row"
+              onAfterTrigger={() => setMoreOpen(false)}
+            />
           </div>
         </>
       )}

@@ -313,7 +313,7 @@ export function ProfileModal({
               Settings &amp; Info
             </h3>
 
-            <PWAInstallButton fullWidth onInstalled={onInstalled} />
+            <PWAInstallButton fullWidth language={language} onInstalled={onInstalled} />
 
             <div className="overflow-hidden rounded-2xl bg-zinc-100/90 dark:bg-zinc-800/70 divide-y divide-zinc-200/70 dark:divide-zinc-700/50">
               <button

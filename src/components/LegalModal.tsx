@@ -397,11 +397,15 @@ export function LegalModal({
                   Grocery Buddy ZA does not run third-party advertising
                   trackers, cross-site behavioral analytics, or profiling
                   cookies. We use cookieless, aggregate-only daily event
-                  counters (plus an optional referral tag such as whatsapp,
-                  tiktok, or play) with no IP addresses stored and no link to
-                  your Google account. A random per-install ID stays strictly in
-                  your device&rsquo;s localStorage to measure returning visits
-                  and is never sent to our server. When you tap &ldquo;Use my
+                  counters (such as app opens, list compares, shared links, and
+                  app install prompt interactions: shown, clicked, accepted,
+                  dismissed, and installed, plus an optional referral tag such
+                  as whatsapp, tiktok, or play) with no IP addresses stored and
+                  no link to your Google account. A random per-install ID and
+                  local visit/dismiss counters stay strictly in your
+                  device&rsquo;s localStorage and sessionStorage to measure
+                  returning visits and avoid repeating prompts, and are never
+                  sent to our server. When you tap &ldquo;Use my
                   location&rdquo; or enter a suburb, coordinates or the suburb
                   name are sent to Google Maps / OpenStreetMap Nominatim to find
                   nearby store branches and opening hours. Camera access for

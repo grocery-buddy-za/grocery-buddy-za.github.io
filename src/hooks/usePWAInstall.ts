@@ -1,64 +1,92 @@
 import {useCallback, useEffect, useSyncExternalStore} from 'react';
+import {PLAY_STORE_URL} from '../config';
+import {trackEvent} from '../lib/analytics';
+import {
+  canInstallOnPlatform,
+  detectInstallPlatform,
+  isInTwaReferrer,
+  readInstallPromoState,
+  recordInstallDismissal,
+  subscribeInstallPromoState,
+  type InstallPlatform,
+} from '../lib/installPromo';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{outcome: 'accepted' | 'dismissed'; platform: string}>;
 }
 
-const DISMISS_STORAGE_KEY = 'gb_za_pwa_install_dismissed_until_v1';
-const DISMISS_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
-
 interface PWAInstallSnapshot {
   isInstallable: boolean;
   isInstalled: boolean;
+  inTwa: boolean;
+  platform: InstallPlatform;
   isIOS: boolean;
   isIOSInAppBrowser: boolean;
+  isMacOSSafari: boolean;
   isMobileOrTablet: boolean;
   isDismissed: boolean;
+  dismissedUntil: number | null;
+  dismissCount: number;
+  visitCount: number;
+  meaningfulActions: number;
+  canShowInstallFlow: boolean;
 }
 
 let deferredPrompt: BeforeInstallPromptEvent | null = null;
 let installed = false;
+let inTwa = false;
+let platform: InstallPlatform = 'unsupported';
 let ios = false;
 let iosInApp = false;
+let macOSSafari = false;
 let mobileOrTablet = false;
-let dismissed = false;
 let initialized = false;
 
 const listeners = new Set<() => void>();
 let cachedSnapshot: PWAInstallSnapshot = {
   isInstallable: false,
   isInstalled: false,
+  inTwa: false,
+  platform: 'unsupported',
   isIOS: false,
   isIOSInAppBrowser: false,
+  isMacOSSafari: false,
   isMobileOrTablet: false,
   isDismissed: false,
+  dismissedUntil: null,
+  dismissCount: 0,
+  visitCount: 0,
+  meaningfulActions: 0,
+  canShowInstallFlow: false,
 };
 
-function readDismissedState(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    const raw = window.localStorage.getItem(DISMISS_STORAGE_KEY);
-    if (!raw) return false;
-    const until = Number(raw);
-    if (Number.isFinite(until) && until > Date.now()) {
-      return true;
-    }
-    window.localStorage.removeItem(DISMISS_STORAGE_KEY);
-    return false;
-  } catch {
-    return false;
-  }
-}
-
 function updateSnapshot() {
+  const promoState = readInstallPromoState();
+  const hasNativePrompt = Boolean(deferredPrompt);
+  const hasPlayStoreUrl = Boolean(PLAY_STORE_URL.trim());
+  const isDismissed =
+    promoState.dismissedUntil !== null && promoState.dismissedUntil > Date.now();
+  const canShowInstallFlow =
+    !installed &&
+    !inTwa &&
+    canInstallOnPlatform(platform, hasNativePrompt, hasPlayStoreUrl);
+
   cachedSnapshot = {
-    isInstallable: Boolean(deferredPrompt),
+    isInstallable: hasNativePrompt,
     isInstalled: installed,
+    inTwa,
+    platform,
     isIOS: ios,
     isIOSInAppBrowser: iosInApp,
+    isMacOSSafari: macOSSafari,
     isMobileOrTablet: mobileOrTablet,
-    isDismissed: dismissed,
+    isDismissed,
+    dismissedUntil: promoState.dismissedUntil,
+    dismissCount: promoState.dismissCount,
+    visitCount: promoState.visitCount,
+    meaningfulActions: promoState.meaningfulActions,
+    canShowInstallFlow,
   };
   for (const listener of listeners) {
     listener();
@@ -72,14 +100,17 @@ function initListeners() {
   const isStandalone =
     window.matchMedia('(display-mode: standalone)').matches ||
     (window.navigator as unknown as {standalone?: boolean}).standalone === true;
+  inTwa = isInTwaReferrer(document.referrer);
   installed = isStandalone;
 
   const ua = window.navigator.userAgent || '';
   const uaLower = ua.toLowerCase();
-  const isTouchMac =
-    window.navigator.platform === 'MacIntel' &&
-    window.navigator.maxTouchPoints > 1;
-  ios = /iphone|ipad|ipod/.test(uaLower) || isTouchMac;
+  const navPlatform = window.navigator.platform || '';
+  const maxTouchPoints = window.navigator.maxTouchPoints || 0;
+
+  platform = detectInstallPlatform(ua, navPlatform, maxTouchPoints);
+  ios = platform === 'ios';
+  macOSSafari = platform === 'macos-safari';
 
   const isInEmbeddedWebview =
     /whatsapp|fban|fbav|fb_iab|instagram|bytedancewebview|musical_ly|tiktok|line\/|gsa\/|linkedinapp|snapchat/i.test(
@@ -93,12 +124,11 @@ function initListeners() {
   }
   iosInApp = ios && !isStandalone && (isInEmbeddedWebview || insideIframe);
 
-  const isAndroid = /android/.test(uaLower);
+  const isAndroid = platform === 'android' || /android/.test(uaLower);
   const narrowViewport = window.matchMedia('(max-width: 767px)').matches;
   mobileOrTablet = ios || isAndroid || narrowViewport;
 
-  dismissed = readDismissedState();
-
+  subscribeInstallPromoState(updateSnapshot);
   updateSnapshot();
 
   window.addEventListener('beforeinstallprompt', (e: Event) => {
@@ -130,10 +160,18 @@ function getSnapshot(): PWAInstallSnapshot {
 const SERVER_SNAPSHOT: PWAInstallSnapshot = {
   isInstallable: false,
   isInstalled: false,
+  inTwa: false,
+  platform: 'unsupported',
   isIOS: false,
   isIOSInAppBrowser: false,
+  isMacOSSafari: false,
   isMobileOrTablet: false,
   isDismissed: false,
+  dismissedUntil: null,
+  dismissCount: 0,
+  visitCount: 0,
+  meaningfulActions: 0,
+  canShowInstallFlow: false,
 };
 
 export function usePWAInstall() {
@@ -148,17 +186,7 @@ export function usePWAInstall() {
   }, []);
 
   const dismissFor14Days = useCallback(() => {
-    dismissed = true;
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(
-          DISMISS_STORAGE_KEY,
-          String(Date.now() + DISMISS_COOLDOWN_MS)
-        );
-      } catch {
-        // ignore storage errors
-      }
-    }
+    recordInstallDismissal();
     updateSnapshot();
   }, []);
 
@@ -169,9 +197,11 @@ export function usePWAInstall() {
     if (outcome === 'accepted') {
       installed = true;
       deferredPrompt = null;
+      trackEvent('install_accepted');
       updateSnapshot();
       return true;
     }
+    trackEvent('install_dismissed');
     dismissFor14Days();
     return false;
   }, [dismissFor14Days]);

@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "grocery-buddy-za",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "split-catalogue": "tsx scripts/split-catalogue.mjs",
     "verify-catalogue": "node scripts/verify-catalogue.mjs",
+    "rebuild-master": "node scripts/rebuild-master.mjs",
     "warm-images": "node scripts/warm-product-images.mjs",
     "check:images": "node scripts/check-image-indexes.mjs",
     "clean": "rm -rf dist server.js",

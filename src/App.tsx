@@ -18,6 +18,7 @@ import {parseValidAppView, parseValidOpenParam, resolveInitialAppView, stripOpen
 import {isContentAdminPath} from './lib/contentPost';
 import {isImageFinderAdminPath} from './lib/imageFinder';
 import {isAnalyticsAdminPath, trackEvent} from './lib/analytics';
+import {recordInstallVisitOncePerSession} from './lib/installPromo';
 import {isBasketIndexPath} from './lib/basketIndex';
 import {AskBuddyLauncher} from './components/ask/AskBuddyLauncher';
 import type {PersistedAppState} from './lib/offlineDb';
@@ -175,6 +176,7 @@ export default function App() {
     }
 
     trackEvent('app_open');
+    recordInstallVisitOncePerSession();
     const onInstalled = () => trackEvent('pwa_installed');
     window.addEventListener('appinstalled', onInstalled);
     return () => window.removeEventListener('appinstalled', onInstalled);

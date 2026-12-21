@@ -5,6 +5,7 @@ import type {GoogleUser} from '../../lib/google';
 import {t} from '../../lib/i18n';
 import {swapToPlaceholderImage} from '../../lib/productImages';
 import type {AppView, LanguageCode} from '../../types/grocery';
+import {InstallAppMenuItem} from '../InstallAppMenuItem';
 
 export interface AppHeaderProps {
   language: LanguageCode;
@@ -86,6 +87,7 @@ export function AppHeader({
         </nav>
 
         <div className="flex items-center gap-1 shrink-0">
+          <InstallAppMenuItem language={language} variant="header-button" />
           <button
             type="button"
             onClick={onOpenHowItWorks}

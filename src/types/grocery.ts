@@ -382,6 +382,8 @@ export interface FamilyListRecord {
   needs: ListNeed[];
   order: Record<string, number>;
   customItems: CustomListItem[];
+  ownerUid?: string;
+  memberUids?: string[];
 }
 
 export type FeedbackCategory =

@@ -7,32 +7,78 @@ import {
   Smartphone,
   X,
 } from 'lucide-react';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
+import {t} from '../lib/i18n';
 import {swapToPlaceholderImage} from '../lib/imgUrl';
+import type {LanguageCode} from '../types/grocery';
 
 interface IOSInstallGuideModalProps {
   open: boolean;
   onClose: () => void;
   isInAppBrowser?: boolean;
+  language?: LanguageCode;
 }
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function IOSInstallGuideModal({
   open,
   onClose,
   isInAppBrowser = false,
+  language = 'en',
 }: IOSInstallGuideModalProps) {
   const [copied, setCopied] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!open) {
       setCopied(false);
       return;
     }
+
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    const focusTimer = window.requestAnimationFrame(() => {
+      closeBtnRef.current?.focus();
+    });
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
+
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(focusTimer);
+      window.removeEventListener('keydown', onKeyDown);
+      if (previousFocusRef.current && previousFocusRef.current.isConnected) {
+        previousFocusRef.current.focus();
+      }
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -64,17 +110,19 @@ export function IOSInstallGuideModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="ios-install-title"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-4"
+      data-testid="ios-install-guide-modal"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-4 motion-reduce:backdrop-blur-none"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-2xl"
+        ref={dialogRef}
+        className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-5 sm:p-6 shadow-2xl text-[var(--gb-text)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sm:hidden pb-2 flex justify-center">
           <span
             aria-hidden="true"
-            className="h-1.5 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700"
+            className="h-1.5 w-10 rounded-full bg-[var(--gb-border)]"
           />
         </div>
 
@@ -91,103 +139,105 @@ export function IOSInstallGuideModal({
             <div className="min-w-0">
               <h3
                 id="ios-install-title"
-                className="font-display text-lg font-bold leading-snug text-zinc-900 dark:text-zinc-100"
+                className="font-display text-lg font-bold leading-snug text-[var(--gb-text)]"
               >
-                Install Grocery Buddy ZA
+                {t(language, 'install_ios_title')}
               </h3>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                iPhone &amp; iPad Home Screen app
+              <p className="text-xs text-[var(--gb-text-muted)]">
+                {t(language, 'install_ios_subtitle')}
               </p>
             </div>
           </div>
           <button
+            ref={closeBtnRef}
             type="button"
             onClick={onClose}
-            aria-label="Close install instructions"
-            className="flex h-11 w-11 -mr-2 -mt-2 shrink-0 items-center justify-center rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            aria-label={t(language, 'install_close')}
+            className="flex h-11 w-11 -mr-2 -mt-2 shrink-0 items-center justify-center rounded-xl text-[var(--gb-text-muted)] hover:bg-[var(--gb-surface-alt)] hover:text-[var(--gb-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gb-brand)] transition-colors motion-reduce:transition-none"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {isInAppBrowser && (
-          <div className="mt-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 p-3.5 text-xs text-amber-950 dark:text-amber-100 space-y-2.5">
+          <div className="mt-4 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-warning-bg)] p-3.5 text-xs text-[var(--gb-warning)] space-y-2.5">
             <div className="flex items-start gap-2">
               <Compass
-                className="h-4 w-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-300"
+                className="h-4 w-4 shrink-0 mt-0.5 text-[var(--gb-warning)]"
                 aria-hidden="true"
               />
               <div>
-                <p className="font-bold">Open in Safari first</p>
-                <p className="mt-0.5 leading-relaxed text-amber-900 dark:text-amber-200">
-                  In-app browsers (like WhatsApp or Instagram) hide Apple&apos;s
-                  Add to Home Screen option. Tap the{' '}
-                  <strong>Safari / Open in browser</strong> button, or copy the
-                  link below into Safari.
+                <p className="font-bold">
+                  {t(language, 'install_ios_inapp_title')}
+                </p>
+                <p className="mt-0.5 leading-relaxed opacity-90">
+                  {t(language, 'install_ios_inapp_body')}
                 </p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => void handleCopyUrl()}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-white dark:bg-zinc-900 px-3 text-xs font-semibold text-zinc-900 dark:text-zinc-100 shadow-xs hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+              aria-label={t(language, 'install_ios_copy_link')}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--gb-border)] bg-[var(--gb-surface)] px-3 text-xs font-semibold text-[var(--gb-text)] shadow-xs hover:bg-[var(--gb-surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gb-brand)] transition-colors motion-reduce:transition-none"
             >
               {copied ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                  <span>Link copied — paste in Safari</span>
+                  <Check
+                    className="h-3.5 w-3.5 text-[var(--gb-savings)]"
+                    aria-hidden="true"
+                  />
+                  <span>{t(language, 'install_ios_copied')}</span>
                 </>
               ) : (
                 <>
                   <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Copy app link for Safari</span>
+                  <span>{t(language, 'install_ios_copy_link')}</span>
                 </>
               )}
             </button>
           </div>
         )}
 
-        <p className="mt-4 text-xs sm:text-sm text-zinc-600 dark:text-zinc-300">
-          Add Grocery Buddy ZA to your Home Screen for full-screen browsing and
-          offline access to specials, lists, and your pantry:
+        <p className="mt-4 text-xs sm:text-sm text-[var(--gb-text-secondary)]">
+          {t(language, 'install_ios_intro')}
         </p>
 
-        <ol className="mt-3.5 space-y-3 text-sm text-zinc-800 dark:text-zinc-200">
+        <ol className="mt-3.5 space-y-3 text-sm text-[var(--gb-text)]">
           <li className="flex items-start gap-3">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-100 dark:bg-orange-950/60 text-xs font-bold text-orange-800 dark:text-orange-300">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--gb-brand-soft)] text-xs font-bold text-[var(--gb-brand-on-soft)]">
               1
             </span>
-            <span className="pt-0.5 text-xs sm:text-sm leading-snug">
-              In Safari, tap the{' '}
-              <strong className="inline-flex items-center gap-1 text-zinc-900 dark:text-zinc-100">
-                Share <Share className="h-3.5 w-3.5 text-orange-700 dark:text-orange-300" aria-hidden="true" />
-              </strong>{' '}
-              button in the toolbar.
+            <span className="pt-0.5 flex items-start gap-1.5 text-xs sm:text-sm leading-snug">
+              <Share
+                className="h-4 w-4 shrink-0 mt-0.5 text-[var(--gb-brand-on-soft)]"
+                aria-hidden="true"
+              />
+              <span>{t(language, 'install_ios_step1')}</span>
             </span>
           </li>
           <li className="flex items-start gap-3">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-100 dark:bg-orange-950/60 text-xs font-bold text-orange-800 dark:text-orange-300">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--gb-brand-soft)] text-xs font-bold text-[var(--gb-brand-on-soft)]">
               2
             </span>
-            <span className="pt-0.5 text-xs sm:text-sm leading-snug">
-              Scroll down and tap{' '}
-              <strong className="inline-flex items-center gap-1 text-zinc-900 dark:text-zinc-100">
-                Add to Home Screen{' '}
-                <PlusSquare className="h-3.5 w-3.5 text-orange-700 dark:text-orange-300" aria-hidden="true" />
-              </strong>
-              .
+            <span className="pt-0.5 flex items-start gap-1.5 text-xs sm:text-sm leading-snug">
+              <PlusSquare
+                className="h-4 w-4 shrink-0 mt-0.5 text-[var(--gb-brand-on-soft)]"
+                aria-hidden="true"
+              />
+              <span>{t(language, 'install_ios_step2')}</span>
             </span>
           </li>
           <li className="flex items-start gap-3">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-100 dark:bg-orange-950/60 text-xs font-bold text-orange-800 dark:text-orange-300">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--gb-brand-soft)] text-xs font-bold text-[var(--gb-brand-on-soft)]">
               3
             </span>
-            <span className="pt-0.5 text-xs sm:text-sm leading-snug">
-              Tap{' '}
-              <strong className="inline-flex items-center gap-1 text-zinc-900 dark:text-zinc-100">
-                Add <Smartphone className="h-3.5 w-3.5 text-orange-700 dark:text-orange-300" aria-hidden="true" />
-              </strong>{' '}
-              in the top corner to install it as an app icon.
+            <span className="pt-0.5 flex items-start gap-1.5 text-xs sm:text-sm leading-snug">
+              <Smartphone
+                className="h-4 w-4 shrink-0 mt-0.5 text-[var(--gb-brand-on-soft)]"
+                aria-hidden="true"
+              />
+              <span>{t(language, 'install_ios_step3')}</span>
             </span>
           </li>
         </ol>
@@ -195,9 +245,9 @@ export function IOSInstallGuideModal({
         <button
           type="button"
           onClick={onClose}
-          className="mt-5 w-full min-h-[44px] rounded-xl bg-orange-700 py-2.5 text-sm font-semibold text-white hover:bg-orange-800 transition-colors"
+          className="mt-5 w-full min-h-[44px] rounded-xl bg-[var(--gb-brand)] py-2.5 text-sm font-semibold text-[var(--gb-on-brand)] hover:bg-[var(--gb-brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gb-brand)] focus-visible:ring-offset-2 transition-colors motion-reduce:transition-none"
         >
-          Got it
+          {t(language, 'install_ios_done')}
         </button>
       </div>
     </div>

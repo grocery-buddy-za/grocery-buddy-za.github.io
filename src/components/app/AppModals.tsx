@@ -242,6 +242,7 @@ export function AppModals({
         <Suspense fallback={null}>
           <FamilySyncModal
             open={familySyncOpen}
+            language={language}
             onClose={onCloseFamilySync}
             appState={appState}
             user={user}

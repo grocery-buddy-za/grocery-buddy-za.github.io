@@ -56,6 +56,11 @@ import {createImageFinderRouter} from './server/imageFinderRoutes';
 import {createAnalyticsRouter} from './server/analyticsRoutes';
 import {createAskBuddyRouter} from './server/askBuddy';
 import {
+  asyncHandler,
+  createErrorHandler,
+  formatShortErrorMessage,
+} from './server/errorHandling';
+import {
   getJhbTodayIso,
   verifyCatalogueFiles,
   type CatalogueVerifyReport,
@@ -2651,7 +2656,7 @@ async function startServer() {
     }
   };
 
-  app.get('/api/admin/status', rateLimit(30, 60_000), async (req, res) => {
+  app.get('/api/admin/status', rateLimit(30, 60_000), asyncHandler(async (req, res) => {
     const verified = await imageFinderRouter.verifyAdminBearerToken(
       String(req.headers.authorization || '')
     );
@@ -2660,7 +2665,7 @@ async function startServer() {
     }
     const catalogue = await getCachedCatalogueReport();
     return res.json({isAdmin: true, catalogue});
-  });
+  }));
 
   app.use(
     ['/api/meal-plan', '/api/meal-plan/refine', '/api/content-captions'],
@@ -2779,7 +2784,7 @@ async function startServer() {
     res.json({ok: true, uptimeSec: Math.round(process.uptime())});
   });
 
-  app.get('/api/store-catalogues', async (req, res) => {
+  app.get('/api/store-catalogues', asyncHandler(async (req, res) => {
     const forceRefresh =
       req.query.refresh === '1' ||
       req.query.refresh === 'true' ||
@@ -2789,17 +2794,17 @@ async function startServer() {
       ...result,
       refreshing: Boolean(inFlightLiveCatalogueFetch),
     });
-  });
+  }));
 
-  app.post('/api/store-catalogues/refresh', async (_req, res) => {
+  app.post('/api/store-catalogues/refresh', asyncHandler(async (_req, res) => {
     const result = await getLiveStoreCatalogues({forceRefresh: true});
     return res.json({
       ...result,
       refreshing: Boolean(inFlightLiveCatalogueFetch),
     });
-  });
+  }));
 
-  app.get('/api/nearby-stores', async (req, res) => {
+  app.get('/api/nearby-stores', asyncHandler(async (req, res) => {
     const rawLat = Number(req.query.lat);
     const rawLng = Number(req.query.lng);
     const hasCoords = Number.isFinite(rawLat) && Number.isFinite(rawLng);
@@ -2889,7 +2894,7 @@ async function startServer() {
       area: area || undefined,
       source: 'osm-nominatim',
     });
-  });
+  }));
 
   app.get('/api/maps-config', (_req, res) => {
     const apiKey = (
@@ -2900,7 +2905,7 @@ async function startServer() {
     res.json({apiKey});
   });
 
-  app.get('/api/product-image', async (req, res) => {
+  app.get('/api/product-image', asyncHandler(async (req, res) => {
     const rawStore = String(req.query.store || '').trim() as HotlinkStore;
     const rawName = String(req.query.name || '').trim().slice(0, 140);
     if (!['checkers', 'pnp', 'shoprite', 'spar', 'woolworths', 'makro', 'dischem', 'clicks'].includes(rawStore) || !rawName) {
@@ -2908,9 +2913,9 @@ async function startServer() {
     }
     const url = await resolveStoreProductHotlink(rawStore, rawName);
     return res.json({url});
-  });
+  }));
 
-  app.post('/api/product-images', async (req, res) => {
+  app.post('/api/product-images', asyncHandler(async (req, res) => {
     const rawItems: unknown[] = Array.isArray(req.body?.items)
       ? (req.body.items as unknown[])
       : [];
@@ -2941,9 +2946,9 @@ async function startServer() {
     }
 
     return res.json({images: results});
-  });
+  }));
 
-  app.post('/api/product-images-stream', async (req, res) => {
+  app.post('/api/product-images-stream', asyncHandler(async (req, res) => {
     const rawItems: unknown[] = Array.isArray(req.body?.items)
       ? (req.body.items as unknown[])
       : [];
@@ -2993,9 +2998,9 @@ async function startServer() {
     if (!res.writableEnded) {
       res.end();
     }
-  });
+  }));
 
-  app.get('/api/image-proxy', async (req, res) => {
+  app.get('/api/image-proxy', asyncHandler(async (req, res) => {
     const rawUrl = String(req.query.url || '').trim();
     if (!rawUrl || rawUrl.length > 600) {
       return res.status(400).send('Invalid image URL.');
@@ -3105,9 +3110,9 @@ async function startServer() {
       IMAGE_PROXY_FAIL_CACHE.add(targetUrl, Date.now(), 1000 * 60 * 5);
       return res.status(504).send('Image proxy timeout.');
     }
-  });
+  }));
 
-  app.post('/api/meal-plan', requireAiSessionToken, async (req, res) => {
+  app.post('/api/meal-plan', requireAiSessionToken, asyncHandler(async (req, res) => {
     const ai = createGeminiClient();
     if (!ai) {
       return res.status(500).json({
@@ -3206,9 +3211,9 @@ Rules:
       const {status, message} = parseGeminiError(err);
       return res.status(status).json({error: message});
     }
-  });
+  }));
 
-  app.post('/api/meal-plan/refine', requireAiSessionToken, async (req, res) => {
+  app.post('/api/meal-plan/refine', requireAiSessionToken, asyncHandler(async (req, res) => {
     const ai = createGeminiClient();
     if (!ai) {
       return res.status(500).json({
@@ -3282,9 +3287,9 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
       const {status, message} = parseGeminiError(err);
       return res.status(status).json({error: message});
     }
-  });
+  }));
 
-  app.post('/api/receipt-parse', requireAiSessionToken, async (req, res) => {
+  app.post('/api/receipt-parse', requireAiSessionToken, asyncHandler(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const ai = createGeminiClient();
     if (!ai) {
@@ -3414,9 +3419,9 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
       const {status, message} = parseGeminiError(err);
       return res.status(status).json({error: message});
     }
-  });
+  }));
 
-  app.post('/api/list-photo-parse', requireAiSessionToken, async (req, res) => {
+  app.post('/api/list-photo-parse', requireAiSessionToken, asyncHandler(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const ai = createGeminiClient();
     if (!ai) {
@@ -3527,9 +3532,9 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
       const {status, message} = parseGeminiError(err);
       return res.status(status).json({error: message});
     }
-  });
+  }));
 
-  app.get('/api/content-auth/status', async (req, res) => {
+  app.get('/api/content-auth/status', asyncHandler(async (req, res) => {
     const verifiedAdmin = await imageFinderRouter.verifyAdminBearerToken(
       String(req.headers.authorization || '')
     );
@@ -3538,9 +3543,9 @@ Return the complete updated meal plan JSON (concise 3-step recipes) and explain 
       actor: verifiedAdmin.actor || null,
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
     });
-  });
+  }));
 
-  app.post('/api/content-captions', async (req, res) => {
+  app.post('/api/content-captions', asyncHandler(async (req, res) => {
     const verifiedAdmin = await imageFinderRouter.verifyAdminBearerToken(
       String(req.headers.authorization || '')
     );
@@ -3812,11 +3817,11 @@ Strict rules:
       const {status, message} = parseGeminiError(err);
       return res.status(status).json({error: message});
     }
-  });
+  }));
 
   const feedbackFile = path.resolve(__dirname, 'data', 'feedback.json');
 
-  app.post('/api/feedback', async (req, res) => {
+  app.post('/api/feedback', asyncHandler(async (req, res) => {
     const validated = validateFeedbackPayload(req.body);
     if (!validated.ok) {
       return res.status(400).json({error: validated.error});
@@ -3853,9 +3858,9 @@ Strict rules:
     } catch {
       return res.status(200).json({ok: true, savedLocally: false, entry});
     }
-  });
+  }));
 
-  app.get('/api/catalogue/download', async (_req, res) => {
+  app.get('/api/catalogue/download', asyncHandler(async (_req, res) => {
     const prodPath = path.resolve(__dirname, 'dist', 'catalogue.json');
     const publicPath = path.resolve(__dirname, 'public', 'catalogue.json');
     try {
@@ -3869,7 +3874,7 @@ Strict rules:
         return res.status(404).json({error: 'catalogue.json not found.'});
       }
     }
-  });
+  }));
 
   app.get('/api/logos/download', (_req, res) => {
     return res.status(410).json({error: 'Logo archive retired.'});
@@ -3886,7 +3891,7 @@ Strict rules:
       type: 'application/octet-stream',
       limit: MAX_TOTAL_FRAMES_BYTES,
     }),
-    async (req, res) => {
+    asyncHandler(async (req, res) => {
       if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
         return res.status(400).json({error: 'Missing JPEG frame stream.'});
       }
@@ -4012,7 +4017,7 @@ Strict rules:
       } finally {
         await fs.unlink(tmpOut).catch(() => undefined);
       }
-    }
+    })
   );
 
   app.use('/api/admin/image-finder', imageFinderRouter);
@@ -4039,7 +4044,7 @@ Strict rules:
     return res.redirect(302, target);
   });
 
-  app.get('/.well-known/assetlinks.json', async (_req, res, next) => {
+  app.get('/.well-known/assetlinks.json', asyncHandler(async (_req, res, next) => {
     try {
       const baseDir = isProd
         ? path.resolve(__dirname, 'dist')
@@ -4073,7 +4078,7 @@ Strict rules:
     } catch {
       return next();
     }
-  });
+  }));
 
   if (!isProd) {
     const {createServer: createViteServer} = await import('vite');
@@ -4134,7 +4139,7 @@ Strict rules:
         },
       })
     );
-    app.get('*', async (req, res, next) => {
+    app.get('*', asyncHandler(async (req, res, next) => {
       if (
         req.path.startsWith('/__/') ||
         req.path.startsWith('/api/') ||
@@ -4166,10 +4171,13 @@ Strict rules:
         }
       }
       return res.sendFile(path.join(distDir, 'index.html'));
-    });
+    }));
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  // Final Express error-handling middleware (no stack traces, body, or personal data).
+  app.use(createErrorHandler());
+
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Grocery Buddy ZA running on http://0.0.0.0:${PORT}`);
 
     // Non-blocking warm-up + 6h scheduled background refresh for live weekly flyers
@@ -4181,7 +4189,20 @@ Strict rules:
       void getLiveStoreCatalogues({forceRefresh: true}).catch(() => {});
     }, FLYER_REFRESH_INTERVAL_MS).unref();
   });
+
+  server.requestTimeout = 30_000;
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
 }
+
+process.on('unhandledRejection', (reason) => {
+  console.error(`[process] unhandledRejection: ${formatShortErrorMessage(reason)}`);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error(`[process] uncaughtException: ${formatShortErrorMessage(err)}`);
+  process.exit(1);
+});
 
 startServer().catch((err) => {
   console.error('Failed to start Grocery Buddy ZA server:', err);

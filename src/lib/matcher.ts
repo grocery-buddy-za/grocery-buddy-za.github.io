@@ -868,16 +868,18 @@ export function computeUnitPrice(
     };
   }
 
+  const effectivePackCount =
+    packCount && packCount > 1 ? packCount : parsePackCount(name);
   let count = 0;
   if (multiBuy && multiBuy.qty > 1) {
-    const innerPack = packCount && packCount > 1 ? packCount : 1;
+    const innerPack = effectivePackCount && effectivePackCount > 1 ? effectivePackCount : 1;
     const isEchoedPack =
       innerPack > 1 &&
       multiBuy.qty === innerPack &&
       !hasExplicitMultiBuyPhrase(multiBuy);
     count = isEchoedPack ? innerPack : innerPack * multiBuy.qty;
-  } else if (packCount && packCount > 1) {
-    count = packCount;
+  } else if (effectivePackCount && effectivePackCount > 1) {
+    count = effectivePackCount;
   } else if (/\b(?:each|loaf|tub|tin|jar|bottle|pack)\b/i.test(name)) {
     count = 1;
   }
@@ -1292,6 +1294,26 @@ export function computeComboInfo(
   };
 }
 
+const BARE_PROMO_NAME_RE =
+  /^\s*(?:any|buy|get|save|mix\s*(?:&|and)?\s*match|combo|special|deal|promo|each|bundle|\d+\s*for\s*r?\s*\d+(?:\.\d{1,2})?)\s*(?:\d+\s*)?(?:for\s*r?\s*\d+(?:\.\d{1,2})?)?\s*$/i;
+
+function isBarePromoWithoutPhoto(entry: {
+  name?: string;
+  image?: string;
+  image_web?: string;
+  image_url?: string;
+  fallbackImage?: string | null;
+}): boolean {
+  const name = String(entry.name || '').trim();
+  if (!name || !BARE_PROMO_NAME_RE.test(name)) return false;
+  return !(
+    (typeof entry.image === 'string' && entry.image.trim()) ||
+    (typeof entry.image_web === 'string' && entry.image_web.trim()) ||
+    (typeof entry.image_url === 'string' && entry.image_url.trim()) ||
+    (typeof entry.fallbackImage === 'string' && entry.fallbackImage.trim())
+  );
+}
+
 function buildIndexedRawProduct(
   rawEntry: RawCatalogueItem | RawCatalogueTuple,
   shop: (typeof SHOPS)[number],
@@ -1302,7 +1324,7 @@ function buildIndexedRawProduct(
     shop.key
   );
   const price = Number(item.price) || 0;
-  if (!item.name || price <= 0) return null;
+  if (!item.name || price <= 0 || isBarePromoWithoutPhoto(item)) return null;
   const isNoCardOrMultiBuy = shop.key === 'dischem' || shop.key === 'clicks';
   const size = parseSize(item.name);
   const combo = computeComboInfo(item, {allowMultiBuy: !isNoCardOrMultiBuy});
@@ -1594,7 +1616,13 @@ export function indexSplitCatalogue(
   lastSyncedAt = Date.now()
 ): {products: IndexedProduct[]; meta: CatalogueMeta} {
   const products = readSplitIndexEntries(payload)
-    .filter((entry) => entry && entry.name && Number(entry.price) > 0)
+    .filter(
+      (entry) =>
+        entry &&
+        entry.name &&
+        Number(entry.price) > 0 &&
+        !isBarePromoWithoutPhoto(entry)
+    )
     .map(hydrateCompactEntry);
 
   return {
@@ -1623,7 +1651,12 @@ export async function indexSplitCatalogueAsync(
 
   for (let i = 0; i < items.length; i++) {
     const entry = items[i];
-    if (entry && entry.name && Number(entry.price) > 0) {
+    if (
+      entry &&
+      entry.name &&
+      Number(entry.price) > 0 &&
+      !isBarePromoWithoutPhoto(entry)
+    ) {
       products.push(hydrateCompactEntry(entry));
     }
     if (i > 0 && i % 250 === 0 && getHighResClock() - sliceStart >= safeBudget) {
@@ -1841,7 +1874,12 @@ const PACK_COUNT_NOUN_RE =
   /\b(eggs?|rolls?|toilet\s+(?:rolls?|paper|tissues?)|loo\s+rolls?|tea\s*bags?|teabags?|pods?|slices?|pieces?|wipes?|napp(?:y|ies)|diapers?|pads?|sachets?|capsules?|tablets?)\b/i;
 
 export function parsePackCount(name: string): number | null {
-  const multiBox = name.match(/\b(\d+)\s*[x×]\s*(\d+)\s*(?:pack|pk|s)?\b/i);
+  // Ignore "N Ply" (e.g. "3 Ply") and "Size N" (e.g. "Size 3") so they are never treated as counts.
+  const cleaned = String(name || '')
+    .replace(/\b\d+\s*-?\s*ply\b/gi, ' ')
+    .replace(/\bsize\s+\d+\b/gi, ' ');
+
+  const multiBox = cleaned.match(/\b(\d+)\s*[x×]\s*(\d+)\s*(?:pack|pk|s)?\b/i);
   if (multiBox) {
     const a = Number(multiBox[1]);
     const b = Number(multiBox[2]);
@@ -1849,7 +1887,7 @@ export function parsePackCount(name: string): number | null {
       a > 1 &&
       b > 1 &&
       !/\b(?:ml|ltrs?|lt|litres?|l|g|gr|gms?|kgs?)\b/i.test(
-        name.slice(
+        cleaned.slice(
           multiBox.index || 0,
           (multiBox.index || 0) + multiBox[0].length + 8
         )
@@ -1858,25 +1896,30 @@ export function parsePackCount(name: string): number | null {
       return a * b;
     }
   }
-  if (/\bhalf\s*(?:a\s*)?dozen\b/i.test(name)) return 6;
-  const dozenM = name.match(/\b(?:(\d+)\s*)?dozen\b/i);
+  if (/\bhalf\s*(?:a\s*)?dozen\b/i.test(cleaned)) return 6;
+  const dozenM = cleaned.match(/\b(?:(\d+)\s*)?dozen\b/i);
   if (dozenM) {
     const mult = dozenM[1] ? Number(dozenM[1]) : 1;
     if (mult >= 1 && mult <= 12) return mult * 12;
   }
+  const packOfM = cleaned.match(/\bpack\s+of\s+(\d+)\b/i);
+  if (packOfM) {
+    const n = Number(packOfM[1]);
+    if (n >= 2 && n <= 500) return n;
+  }
   const trayM =
-    name.match(/\btray\s*(?:of\s*)?(\d+)\b/i) ||
-    name.match(/\b(\d+)\s*[-\s]?tray\b/i);
+    cleaned.match(/\btray\s*(?:of\s*)?(\d+)\b/i) ||
+    cleaned.match(/\b(\d+)\s*[-\s]?tray\b/i);
   if (trayM) {
     const n = Number(trayM[1]);
-    if (n >= 2 && n <= 200) return n;
+    if (n >= 2 && n <= 500) return n;
   }
-  const direct = name.match(
-    /\b(\d+)\s*(?:-?\s*(?:pack|pk|pck|pcs|pieces|per\s+pack|rolls?|eggs?|tea\s*bags?|teabags?|pods?|sachets?|capsules?|tablets?|pads?|wipes?)|'?s\b)/i
+  const direct = cleaned.match(
+    /\b(\d+)\s*(?:-?\s*(?:pack|pk|pck|pcs|pieces|per\s+pack|rolls?|eggs?|tea\s*bags?|teabags?|pods?|sachets?|capsules?|tablets?|pads?|wipes?|napp(?:y|ies)|diapers?|bars?|cans?|bottles?|tins?)|'?s\b)/i
   );
   if (direct) {
     const n = Number(direct[1]);
-    if (n >= 2 && n <= 200) return n;
+    if (n >= 2 && n <= 500) return n;
   }
   return null;
 }

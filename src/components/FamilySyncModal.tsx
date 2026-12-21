@@ -5,26 +5,34 @@ import {
   Download,
   RefreshCw,
   Share2,
+  ShieldCheck,
   Users,
   X,
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
+import {
+  generateFamilyCode,
+  isLegacyFamilyCode,
+  sanitizeFamilyCode,
+} from '../lib/familyCode';
 import {
   auth,
   loadFamilyListFromCloud,
   saveFamilyListToCloud,
 } from '../lib/firebase';
 import type {GoogleUser} from '../lib/google';
+import {t} from '../lib/i18n';
 import {
   decodePortableSyncState,
   encodePortableSyncState,
   type PersistedAppState,
 } from '../lib/offlineDb';
-import type {FamilyListRecord} from '../types/grocery';
+import type {FamilyListRecord, LanguageCode} from '../types/grocery';
 import type {LegalTab} from './LegalModal';
 
 interface FamilySyncModalProps {
   open: boolean;
+  language?: LanguageCode;
   onClose: () => void;
   appState: PersistedAppState;
   user: GoogleUser | null;
@@ -36,6 +44,7 @@ interface FamilySyncModalProps {
 
 export function FamilySyncModal({
   open,
+  language = 'en',
   onClose,
   appState,
   user,
@@ -50,6 +59,8 @@ export function FamilySyncModal({
   const [busy, setBusy] = useState(false);
   const [syncInput, setSyncInput] = useState('');
   const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
+  const [legacyListRecord, setLegacyListRecord] = useState<FamilyListRecord | null>(null);
+  const [upgradedNotice, setUpgradedNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -62,7 +73,35 @@ export function FamilySyncModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, busy, onClose]);
 
+  useEffect(() => {
+    let active = true;
+    const currentCode = appState.familyCode;
+    if (!open || !currentCode || !isLegacyFamilyCode(currentCode) || !auth.currentUser?.uid) {
+      setLegacyListRecord(null);
+      return;
+    }
+    loadFamilyListFromCloud(currentCode)
+      .then((rec) => {
+        if (!active) return;
+        setLegacyListRecord(rec);
+        if (rec?.name) setFamilyName(rec.name);
+      })
+      .catch(() => {
+        if (active) setLegacyListRecord(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, appState.familyCode, user?.email]);
+
   if (!open) return null;
+
+  const isLegacyOwner = Boolean(
+    appState.familyCode &&
+      isLegacyFamilyCode(appState.familyCode) &&
+      auth.currentUser?.uid &&
+      legacyListRecord?.ownerUid === auth.currentUser.uid
+  );
 
   const copyText = async (text: string, label: string) => {
     try {
@@ -85,11 +124,20 @@ export function FamilySyncModal({
   };
 
   const handleCreateOrPushFamily = async () => {
-    setBusy(true);
-    const desiredCode =
-      appState.familyCode ||
-      `FAM-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    const existingCode = appState.familyCode;
+    let desiredCode: string;
+    if (existingCode) {
+      const sanitized = sanitizeFamilyCode(existingCode);
+      if (!sanitized) {
+        onNotify(t(language, 'family_invalid_code'));
+        return;
+      }
+      desiredCode = sanitized;
+    } else {
+      desiredCode = generateFamilyCode();
+    }
 
+    setBusy(true);
     const localRecord: FamilyListRecord = {
       code: desiredCode,
       name: familyName.trim() || 'Family Grocery List',
@@ -107,7 +155,7 @@ export function FamilySyncModal({
         onApplyFamilyList(localRecord);
         setJoinCode(localRecord.code);
         onNotify(
-          `Family link ready (${localRecord.code}) — sign in with Google to sync short codes to cloud`
+          `Family link ready (${localRecord.code}) — sign in with Google to sync codes to cloud`
         );
         return;
       }
@@ -115,21 +163,68 @@ export function FamilySyncModal({
       onApplyFamilyList(saved);
       setJoinCode(saved.code);
       onNotify(`Shared family list ${saved.code} synced to cloud!`);
-    } catch {
-      onApplyFamilyList(localRecord);
-      setJoinCode(localRecord.code);
-      onNotify(`Family link ready (${localRecord.code}) — share via WhatsApp or copy link`);
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : t(language, 'family_save_failed');
+      onNotify(msg);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUpgradeLegacyCode = async () => {
+    const uid = auth.currentUser?.uid;
+    const oldCode = appState.familyCode;
+    if (!uid || !oldCode || !isLegacyOwner) return;
+
+    setBusy(true);
+    const newCode = generateFamilyCode();
+    const migratedRecord: FamilyListRecord = {
+      code: newCode,
+      name: (legacyListRecord?.name || familyName || 'Family Grocery List').trim(),
+      updatedAt: Date.now(),
+      budget: appState.budget,
+      mode: appState.mode,
+      needs: appState.needs,
+      order: appState.order,
+      customItems: appState.customItems,
+    };
+
+    try {
+      const saved = await saveFamilyListToCloud(uid, migratedRecord);
+      onApplyFamilyList(saved);
+      setJoinCode(saved.code);
+      setLegacyListRecord(null);
+      setUpgradedNotice(
+        t(language, 'family_legacy_upgraded_banner').replace('{code}', saved.code)
+      );
+      onNotify(
+        t(language, 'family_legacy_upgraded_msg')
+          .replace('{code}', saved.code)
+          .replace('{oldCode}', oldCode)
+      );
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : t(language, 'family_save_failed');
+      onNotify(msg);
     } finally {
       setBusy(false);
     }
   };
 
   const handleJoinFamily = async () => {
-    const clean = joinCode.trim().toUpperCase();
-    if (!clean) return;
+    const clean = sanitizeFamilyCode(joinCode);
+    if (!clean) {
+      onNotify(t(language, 'family_invalid_code'));
+      return;
+    }
     if (!auth.currentUser?.uid) {
       onNotify(
-        'Sign in with Google to load short family codes from cloud, or paste a shared transfer link.'
+        'Sign in with Google to load family codes from cloud, or paste a shared transfer link.'
       );
       return;
     }
@@ -255,8 +350,13 @@ export function FamilySyncModal({
                   onChange={(e) => setFamilyName(e.target.value)}
                   placeholder="List name (e.g. Shabangu Weekly Shop)"
                   aria-label="Family list name"
-                  className="min-h-[44px] w-full rounded-xl bg-white dark:bg-zinc-900 px-3 text-sm text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl bg-white dark:bg-zinc-900 px-3 text-base text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
                 />
+              )}
+              {upgradedNotice && (
+                <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-200">
+                  {upgradedNotice}
+                </div>
               )}
               <button
                 type="button"
@@ -304,6 +404,23 @@ export function FamilySyncModal({
                   </div>
                 </div>
               )}
+
+              {isLegacyOwner && (
+                <div className="pt-2 space-y-2">
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                    {t(language, 'family_legacy_upgrade_hint')}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleUpgradeLegacyCode}
+                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 text-xs font-semibold text-white dark:text-zinc-900 hover:opacity-90 disabled:opacity-50"
+                  >
+                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                    <span>{t(language, 'family_legacy_upgrade_btn')}</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="rounded-xl bg-zinc-50 dark:bg-zinc-950/60 p-4 space-y-2.5">
@@ -311,7 +428,7 @@ export function FamilySyncModal({
                 htmlFor="family-join-code"
                 className="block text-xs font-semibold text-zinc-800 dark:text-zinc-200"
               >
-                Or join with a family code (e.g. FAM-4A9C)
+                Or join with a family code
               </label>
               <div className="flex flex-wrap sm:flex-nowrap gap-2">
                 <input
@@ -319,8 +436,8 @@ export function FamilySyncModal({
                   type="text"
                   value={joinCode}
                   onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                  placeholder="FAM-XXXX"
-                  className="min-h-[44px] min-w-0 flex-1 rounded-xl bg-white dark:bg-zinc-900 px-3 font-mono text-sm uppercase text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                  placeholder="FAM-XXXXXXXXXXXX"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-xl bg-white dark:bg-zinc-900 px-3 font-mono text-base uppercase text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
                 />
                 <button
                   type="button"
@@ -379,7 +496,7 @@ export function FamilySyncModal({
                 value={syncInput}
                 onChange={(e) => setSyncInput(e.target.value)}
                 placeholder="Paste sync code or #sync=... link here"
-                className="w-full rounded-xl bg-white dark:bg-zinc-900 p-2.5 font-mono text-xs text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
+                className="w-full rounded-xl bg-white dark:bg-zinc-900 p-2.5 font-mono text-base text-zinc-900 dark:text-zinc-100 shadow-[0_1px_2px_rgba(15,23,42,0.05)] focus:ring-2 focus:ring-orange-600/40 focus:outline-none"
               />
               <button
                 type="button"

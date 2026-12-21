@@ -36,6 +36,14 @@ import {
   isSameOriginAuthHandlerUsable,
   shouldProbeSameOriginAuthDomain,
 } from './authHelpers';
+import {
+  generateFamilyCode,
+  isLegacyFamilyCode,
+  isNewFamilyCode,
+  isValidFamilyCode,
+  resolveFamilyCodeForSave,
+  sanitizeFamilyCode,
+} from './familyCode';
 import type {GoogleUser} from './google';
 import type {PersistedAppState} from './offlineDb';
 import type {
@@ -310,15 +318,13 @@ function sanitizeId(id: string, fallback: string): string {
   return cleaned.length >= 1 ? cleaned : fallback;
 }
 
-function sanitizeFamilyCode(code: string | null | undefined): string | null {
-  if (!code) return null;
-  const cleaned = code
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9-]/g, '')
-    .slice(0, 16);
-  return cleaned.length >= 4 ? cleaned : null;
-}
+export {
+  generateFamilyCode,
+  isLegacyFamilyCode,
+  isNewFamilyCode,
+  isValidFamilyCode,
+  sanitizeFamilyCode,
+};
 
 const VALID_CARDS = new Set<LoyaltyCardKey>([
   'xtra',
@@ -1017,7 +1023,7 @@ export async function saveFamilyListToCloud(
   uid: string,
   record: FamilyListRecord
 ): Promise<FamilyListRecord> {
-  const code = sanitizeFamilyCode(record.code) || 'FAM-HOME';
+  const code = resolveFamilyCodeForSave(record.code, {isNew: false});
   const path = `familyLists/${code}`;
   const ref = doc(db, 'familyLists', code);
 
@@ -1038,28 +1044,55 @@ export async function saveFamilyListToCloud(
   try {
     const existing = await getDoc(ref);
     if (!existing.exists()) {
+      const validatedNewCode = resolveFamilyCodeForSave(code, {isNew: true});
       await setDoc(ref, {
-        code,
+        code: validatedNewCode,
         ownerUid: uid,
         ...mutableFields,
         memberUids: [uid],
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      return {
+        ...record,
+        code: validatedNewCode,
+        ownerUid: uid,
+        memberUids: [uid],
+        updatedAt: Date.now(),
+      };
     } else {
       const existingData = existing.data() as Record<string, unknown> | undefined;
       const existingOwner = existingData?.ownerUid;
+      const hasMemberUids = Array.isArray(existingData?.memberUids);
+      const existingMembers = hasMemberUids
+        ? (existingData.memberUids as unknown[])
+            .filter((v): v is string => typeof v === 'string' && v.length > 0)
+            .slice(0, 12)
+        : [];
       if (existingOwner === uid) {
+        const nextMembers = hasMemberUids
+          ? existingMembers.includes(uid)
+            ? existingMembers
+            : [uid, ...existingMembers].slice(0, 12)
+          : [uid];
         await updateDoc(ref, {
           ...mutableFields,
+          ...(!hasMemberUids ? {memberUids: nextMembers} : {}),
           updatedAt: serverTimestamp(),
         });
+        return {
+          ...record,
+          code,
+          ownerUid: uid,
+          memberUids: nextMembers,
+          updatedAt: Date.now(),
+        };
       } else {
-        const existingMembers = Array.isArray(existingData?.memberUids)
-          ? existingData.memberUids
-              .filter((v): v is string => typeof v === 'string' && v.length > 0)
-              .slice(0, 12)
-          : [];
+        if (!hasMemberUids) {
+          throw new Error(
+            'This legacy family list needs its owner to open it once before members can edit.'
+          );
+        }
         if (!existingMembers.includes(uid)) {
           await updateDoc(ref, {
             memberUids: [...existingMembers.slice(0, 11), uid],
@@ -1071,10 +1104,26 @@ export async function saveFamilyListToCloud(
           ...collabFields,
           updatedAt: serverTimestamp(),
         });
+        return {
+          ...record,
+          code,
+          ownerUid: typeof existingOwner === 'string' ? existingOwner : undefined,
+          memberUids: existingMembers.includes(uid)
+            ? existingMembers
+            : [...existingMembers.slice(0, 11), uid],
+          updatedAt: Date.now(),
+        };
       }
     }
-    return {...record, code, updatedAt: Date.now()};
   } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('New family lists must use') ||
+        error.message.includes('Invalid family list code') ||
+        error.message.includes('legacy family list needs its owner'))
+    ) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
@@ -1086,9 +1135,28 @@ export async function loadFamilyListFromCloud(
   if (!code) return null;
   const path = `familyLists/${code}`;
   try {
-    const snap = await getDoc(doc(db, 'familyLists', code));
+    const ref = doc(db, 'familyLists', code);
+    const snap = await getDoc(ref);
     if (!snap.exists()) return null;
     const raw = snap.data() as Record<string, unknown>;
+    const ownerUid = typeof raw.ownerUid === 'string' ? raw.ownerUid : undefined;
+    let memberUids = Array.isArray(raw.memberUids)
+      ? raw.memberUids.filter((v): v is string => typeof v === 'string' && v.length > 0)
+      : undefined;
+
+    const currentUid = auth.currentUser?.uid;
+    if (currentUid && ownerUid === currentUid && !Array.isArray(raw.memberUids)) {
+      memberUids = [currentUid];
+      try {
+        await updateDoc(ref, {
+          memberUids: [currentUid],
+          updatedAt: serverTimestamp(),
+        });
+      } catch {
+        // Non-fatal: keep returning the loaded record if offline
+      }
+    }
+
     return {
       code: String(raw.code || code),
       name: String(raw.name || 'Family Grocery List'),
@@ -1105,6 +1173,8 @@ export async function loadFamilyListFromCloud(
       customItems: Array.isArray(raw.customItems)
         ? (raw.customItems as FamilyListRecord['customItems'])
         : [],
+      ownerUid,
+      memberUids,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
