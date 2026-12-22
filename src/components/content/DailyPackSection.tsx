@@ -165,22 +165,22 @@ function DailyPackSkeletonCard({index}: {index: number}) {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-2 flex-1">
-          <div className="h-5 w-44 rounded bg-zinc-200 animate-pulse" />
-          <div className="h-4 w-32 rounded bg-zinc-100 animate-pulse" />
+          <div className="h-5 w-44 rounded bg-zinc-200" />
+          <div className="h-4 w-32 rounded bg-zinc-100" />
         </div>
-        <div className="h-11 w-28 rounded-xl bg-zinc-100 animate-pulse shrink-0" />
+        <div className="h-11 w-28 rounded-xl bg-zinc-100 shrink-0" />
       </div>
       <div
-        className={`w-full max-w-[460px] mx-auto rounded-xl bg-zinc-100 animate-pulse ${
+        className={`w-full max-w-[460px] mx-auto rounded-xl bg-zinc-100 ${
           index % 2 === 0 ? 'aspect-[9/16]' : 'aspect-[4/5]'
         }`}
       />
       <div className="space-y-2">
-        <div className="h-12 w-full rounded-xl bg-zinc-200 animate-pulse" />
+        <div className="h-12 w-full rounded-xl bg-zinc-200" />
         <div className="grid grid-cols-3 gap-2">
-          <div className="h-11 rounded-xl bg-zinc-100 animate-pulse" />
-          <div className="h-11 rounded-xl bg-zinc-100 animate-pulse" />
-          <div className="h-11 rounded-xl bg-zinc-100 animate-pulse" />
+          <div className="h-11 rounded-xl bg-zinc-100" />
+          <div className="h-11 rounded-xl bg-zinc-100" />
+          <div className="h-11 rounded-xl bg-zinc-100" />
         </div>
       </div>
     </div>
