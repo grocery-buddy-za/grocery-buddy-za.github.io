@@ -6,12 +6,15 @@ import {
   DAILY_PACK_FOOTER_URL,
   DAILY_PACK_FORMATS,
   DAILY_PACK_THEMES,
+  FAMILY_BASKET_MAX_TOTAL,
   buildDailyContentPack,
+  classifyFamilyBasketKind,
   countCaptionHashtags,
   findStrictPriceGapPairs,
   formatComparePriceLabel,
   getOfferPriceTruth,
   hasMemberCardText,
+  isDailyEssentialEligible,
   isExplicitPrevPriceOrSavingNote,
   nextLayoutVariant,
   nextThemeId,
@@ -187,7 +190,7 @@ test('builds 5 daily slots with 4 distinct platform captions, max 4 hashtags, di
     makeProduct({id: 'hero-1', name: 'Nescafe Classic 200g', store: 'shoprite', price: 69.99, wasPrice: 99.99}),
     makeProduct({id: 'fb-1', name: 'Ace Maize Meal 5kg', store: 'spar', price: 59, category: 'pantry'}),
     makeProduct({id: 'fb-2', name: 'Parmalat Milk 1L', store: 'spar', price: 19, category: 'dairy'}),
-    makeProduct({id: 'fb-3', name: 'Albany Bread 700g', store: 'spar', price: 17, category: 'bakery'}),
+    makeProduct({id: 'fb-3', name: 'Chicken Braai Pack 2kg', store: 'spar', price: 99, category: 'meat'}),
     makeProduct({id: 'fb-4', name: 'Sunlight Liquid 750ml', store: 'spar', price: 32, category: 'household'}),
     makeProduct({id: 'guess-1', name: 'All Gold Tomato Sauce 700ml', store: 'pnp', price: 39.99, validUntil: '2026-12-23'}),
     makeProduct({id: 'dead-1', name: 'Koo Baked Beans 410g', store: 'checkers', price: 15.99, validUntil: '2026-12-22'}),
@@ -278,11 +281,18 @@ function createRecordingCanvasContext() {
   return {ctx: ctx as unknown as CanvasRenderingContext2D, drawnText};
 }
 
-test('hero deal uses combo.regularPrice only with explicit saving/previous note, rejects estimates, and labels member deals as non-member price', () => {
+test('hero deal uses combo.regularPrice only with explicit previous rand price or exact rand saving, rejects % and "on selected", and labels member deals as non-member price', () => {
   assert.equal(isExplicitPrevPriceOrSavingNote('Was R99.99 | Special Offer'), true);
   assert.equal(isExplicitPrevPriceOrSavingNote('R25 (reg R32.99)'), true);
   assert.equal(isExplicitPrevPriceOrSavingNote('Save R20 = R79.99 (Xtra Savings Members)'), true);
-  assert.equal(isExplicitPrevPriceOrSavingNote('Save 15%'), true);
+  assert.equal(isExplicitPrevPriceOrSavingNote('R15 off'), true);
+  assert.equal(isExplicitPrevPriceOrSavingNote('Save 15%'), false);
+  assert.equal(isExplicitPrevPriceOrSavingNote('20% Off for members'), false);
+  assert.equal(isExplicitPrevPriceOrSavingNote('Save 20% = R79.99 (Xtra Savings Members)'), false);
+  assert.equal(isExplicitPrevPriceOrSavingNote('Save 20% on selected'), false);
+  assert.equal(isExplicitPrevPriceOrSavingNote('Save R20 on selected'), false);
+  assert.equal(isExplicitPrevPriceOrSavingNote('Was R99.99 on selected'), false);
+  assert.equal(isExplicitPrevPriceOrSavingNote('Save 10% or more at checkout'), false);
   assert.equal(isExplicitPrevPriceOrSavingNote('Est. R99.99'), false);
   assert.equal(isExplicitPrevPriceOrSavingNote('Approx. was R80'), false);
   assert.equal(isExplicitPrevPriceOrSavingNote('Now R49.99 (Xtra Savings Members)'), false);
@@ -450,7 +460,7 @@ test('labels member/card prices when price equals cardPrice in captions, picture
     basketMember,
     makeProduct({id: 'mb-2', name: 'Ace Maize Meal 5kg', store: 'shoprite', price: 55, category: 'pantry'}),
     makeProduct({id: 'mb-3', name: 'Clover Milk 2L', store: 'shoprite', price: 32, category: 'dairy'}),
-    makeProduct({id: 'mb-4', name: 'Albany Bread 700g', store: 'shoprite', price: 18, category: 'bakery'}),
+    makeProduct({id: 'mb-4', name: 'Koo Baked Beans 410g', store: 'shoprite', price: 16, category: 'pantry'}),
   ];
   const basketPack = buildDailyContentPack(basketItems, null, {todayIso: TODAY});
   const fb = basketPack.find((c) => c.slotId === 'family_basket')!;
@@ -557,4 +567,86 @@ test('price gap prioritizes food and household staples over bigger personal care
   assert.equal(fallback.length, 1);
   assert.equal(fallback[0].cheaper.id, 'pc-a');
   assert.equal(fallback[0].dearer.id, 'pc-b');
+});
+
+test('Hero Deal, Family Basket, and Guess the Price allow only food, non-alcoholic drinks, and everyday household essentials (incl. nappies)', () => {
+  assert.equal(isDailyEssentialEligible({name: 'Omo Auto Washing Powder 2kg', category: 'household'}), true);
+  assert.equal(isDailyEssentialEligible({name: 'Twinsaver 2-Ply Toilet Paper 18pk', category: 'household'}), true);
+  assert.equal(isDailyEssentialEligible({name: 'Pampers Size 4 Disposable Nappies 68pk', category: 'baby'}), true);
+  assert.equal(isDailyEssentialEligible({name: 'Stoney Ginger Beer 1.5L', category: 'drinks'}), true);
+  assert.equal(isDailyEssentialEligible({name: 'KWV Non-Alcoholic Sparkling 750ml', category: 'drinks'}), true);
+
+  assert.equal(isDailyEssentialEligible({name: 'Oral-B Electric Toothbrush', category: 'personal'}), false);
+  assert.equal(isDailyEssentialEligible({name: 'Platinum Comfort Steam Iron 2200W', category: 'household'}), false);
+  assert.equal(isDailyEssentialEligible({name: 'Samsung 65" Smart TV 4K', category: 'appliances'}), false);
+  assert.equal(isDailyEssentialEligible({name: 'Castle Lite Beer 6x330ml', category: 'liquor'}), false);
+  assert.equal(isDailyEssentialEligible({name: 'Savanna Dry Cider 6pk', category: 'drinks'}), false);
+  assert.equal(isDailyEssentialEligible({name: 'Eco Style Alcohol Free Styling Gel 236ml', category: 'drinks'}), false);
+  assert.equal(isDailyEssentialEligible({name: 'Little Me Baby Stroller', category: 'baby'}), false);
+
+  // Only disallowed items -> Hero Deal, Family Basket, and Guess the Price must stay EMPTY
+  const disallowedOnly = [
+    makeProduct({id: 'bad-1', name: 'Oral-B Power Toothbrush', store: 'dischem', category: 'personal', price: 799, wasPrice: 1299}),
+    makeProduct({id: 'bad-2', name: 'Steam Iron 2200W', store: 'checkers', category: 'household', price: 179, wasPrice: 299}),
+    makeProduct({id: 'bad-3', name: 'Savanna Dry Cider 6pk', store: 'checkers', category: 'drinks', price: 99, wasPrice: 129}),
+    makeProduct({id: 'bad-4', name: 'Samsung Smart TV 55"', store: 'makro', category: 'appliances', price: 6999, wasPrice: 8999}),
+  ];
+  const emptyPack = buildDailyContentPack(disallowedOnly, null, {todayIso: TODAY});
+  assert.equal(emptyPack.find((c) => c.slotId === 'hero_deal')?.status, 'empty');
+  assert.equal(emptyPack.find((c) => c.slotId === 'family_basket')?.status, 'empty');
+  assert.equal(emptyPack.find((c) => c.slotId === 'guess_the_price')?.status, 'empty');
+});
+
+test('Family Basket enforces 4 distinct staple kinds under R600 and never fabricates multi-buy bundle savings', () => {
+  // Multi-buy where price is the 3-for-R99 bundle must NOT invent R63.01 saving
+  const multiCard = makeProduct({
+    id: 'mb-bundle-1',
+    name: 'Weet-Bix 450g',
+    store: 'shoprite',
+    category: 'pantry',
+    price: 99,
+    cardPrice: 99,
+    card: 'xtra',
+    multiBuy: {qty: 3, bundlePrice: 99, singlePrice: 35.99, note: 'Xtra Savings: Buy 3 for R99.00'},
+  });
+  const mbTruth = getOfferPriceTruth(multiCard, null);
+  assert.equal(mbTruth.displayPrice, 35.99);
+  assert.equal(mbTruth.realSaving, 0);
+
+  // Frozen green beans & Lindt milk chocolate must not misclassify as protein / bread_dairy
+  assert.equal(classifyFamilyBasketKind({name: 'Harvestime Frozen Green Beans 250g', category: 'frozen'}), 'produce');
+  assert.equal(classifyFamilyBasketKind({name: 'Lindt LINDOR Milk Chocolate Truffles 200g', category: 'snacks'}), 'pantry_other');
+
+  // Basket over R600 stays EMPTY
+  const pricey4 = [
+    makeProduct({id: 'ex-1', name: 'Tastic Rice 10kg', store: 'spar', category: 'pantry', price: 200}),
+    makeProduct({id: 'ex-2', name: 'Beef Fillet Steak 2kg', store: 'spar', category: 'meat', price: 250}),
+    makeProduct({id: 'ex-3', name: 'Parmalat Cheese 1kg', store: 'spar', category: 'dairy', price: 150}),
+    makeProduct({id: 'ex-4', name: 'OMO Auto 5kg', store: 'spar', category: 'household', price: 180}),
+  ];
+  const overPack = buildDailyContentPack(pricey4, null, {todayIso: TODAY});
+  assert.equal(overPack.find((c) => c.slotId === 'family_basket')?.status, 'empty');
+
+  // 4 items of the SAME kind stay EMPTY
+  const sameKind4 = [
+    makeProduct({id: 'sk-1', name: 'Ace Maize Meal 5kg', store: 'spar', category: 'pantry', price: 55}),
+    makeProduct({id: 'sk-2', name: 'Tastic Rice 2kg', store: 'spar', category: 'pantry', price: 45}),
+    makeProduct({id: 'sk-3', name: 'Jungle Oats 1kg', store: 'spar', category: 'pantry', price: 40}),
+    makeProduct({id: 'sk-4', name: 'Sasko Cake Flour 2.5kg', store: 'spar', category: 'pantry', price: 38}),
+  ];
+  const sameKindPack = buildDailyContentPack(sameKind4, null, {todayIso: TODAY});
+  assert.equal(sameKindPack.find((c) => c.slotId === 'family_basket')?.status, 'empty');
+
+  // 4 distinct core staple kinds under R600 -> READY
+  const good4 = [
+    makeProduct({id: 'ok-1', name: 'Ace Maize Meal 5kg', store: 'spar', category: 'pantry', price: 59}),
+    makeProduct({id: 'ok-2', name: 'Chicken Braai Pack 2kg', store: 'spar', category: 'meat', price: 99}),
+    makeProduct({id: 'ok-3', name: 'Clover Full Cream Milk 2L', store: 'spar', category: 'dairy', price: 34}),
+    makeProduct({id: 'ok-4', name: 'Twinsaver Toilet Paper 18pk', store: 'spar', category: 'household', price: 99}),
+  ];
+  const goodPack = buildDailyContentPack(good4, null, {todayIso: TODAY});
+  const fb = goodPack.find((c) => c.slotId === 'family_basket')!;
+  assert.equal(fb.status, 'ready');
+  assert.ok((fb.basketTotal ?? 9999) < FAMILY_BASKET_MAX_TOTAL);
+  assert.equal(new Set(fb.basketItems!.map((i) => classifyFamilyBasketKind(i.product))).size, 4);
 });

@@ -56,7 +56,7 @@ function makeRichCatalogue(): IndexedProduct[] {
     // 4 family basket staples at one shop (with real verified saving)
     makeProduct({id: 'fb-1', name: 'Ace Maize Meal 5kg', store: 'spar', price: 59, wasPrice: 74, category: 'pantry'}),
     makeProduct({id: 'fb-2', name: 'Parmalat Milk 1L', store: 'spar', price: 19, category: 'dairy'}),
-    makeProduct({id: 'fb-3', name: 'Albany Bread 700g', store: 'spar', price: 17, category: 'bakery'}),
+    makeProduct({id: 'fb-3', name: 'Chicken Braai Pack 2kg', store: 'spar', price: 99, category: 'meat'}),
     makeProduct({id: 'fb-4', name: 'Sunlight Liquid 750ml', store: 'spar', price: 32, category: 'household'}),
     // Guess the price
     makeProduct({id: 'guess-1', name: 'All Gold Tomato Sauce 700ml', store: 'pnp', price: 39.99, validUntil: '2026-12-23'}),

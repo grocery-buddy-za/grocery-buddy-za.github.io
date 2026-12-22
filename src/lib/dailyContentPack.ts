@@ -185,7 +185,7 @@ const STAPLE_CATEGORIES = new Set<CategoryKey>([
   'deli',
 ]);
 
-const FOOD_AND_HOUSEHOLD_CATEGORIES = new Set<CategoryKey>([
+const FOOD_AND_DRINK_CATEGORIES = new Set<CategoryKey>([
   'pantry',
   'dairy',
   'bakery',
@@ -196,6 +196,10 @@ const FOOD_AND_HOUSEHOLD_CATEGORIES = new Set<CategoryKey>([
   'snacks',
   'drinks',
   'deli',
+]);
+
+const FOOD_AND_HOUSEHOLD_CATEGORIES = new Set<CategoryKey>([
+  ...FOOD_AND_DRINK_CATEGORIES,
   'household',
 ]);
 
@@ -209,26 +213,134 @@ const CARD_LABEL_MAP: Record<string, string> = {
   vitality: 'Vitality member',
 };
 
+const ALCOHOL_FREE_RE = /\b(?:alcohol[- ]?free|non[- ]?alcoholic|0\.0\s*%|0%\s*alcohol|ginger\s+beer|root\s+beer)\b/i;
+const ALCOHOL_RE =
+  /\b(?:wine|beer|lager|cider|whisky|whiskey|vodka|gin|rum|brandy|tequila|liqueur|liquor|champagne|prosecco|sparkling\s+wine|merlot|cabernet|shiraz|chardonnay|sauvignon|pinotage|chenin|bourbon|cognac|scotch|spirits?|shooter|seltzer|savanna|hunters|castle\s+lite|black\s+label|heineken|stella\s+artois|amstel|carling|windhoek|smirnoff|absolut|jc\s+le\s+roux|drostdy|kwv|klipdrift|richelieu|amarula|jagermeister|hennessy|glenfiddich|jack\s+daniels)\b/i;
+
+const APPLIANCE_OR_ELECTRONICS_RE =
+  /\b(?:air\s*fryer|microwave|kettle|toaster|blender|stand\s*mixer|hand\s*mixer|steam\s*iron|garment\s*steamer|ironing\s*board|vacuum|heater|desk\s*fan|pedestal\s*fan|tower\s*fan|fridge|freezer\s+chest|washing\s*machine|tumble\s*dryer|dishwasher\s*machine|stove|gas\s*stove|electric\s*oven|pressure\s*cooker|slow\s*cooker|rice\s*cooker|grill\s*maker|sandwich\s*maker|waffle\s*maker|coffee\s*machine|espresso\s*machine|television|oled|qled|led\s+tv|smart\s+tv|soundbar|speaker|headphone|earbud|earphone|airpods|laptop|notebook|tablet|ipad|smartphone|iphone|samsung\s+galaxy|charger|usb\s*cable|power\s*bank|wi[- ]?fi\s*router|printer|camera|console|playstation|xbox|nintendo|smartwatch|lamp|light\s*bulb|led\s+bulb|extension\s*cord|multi[- ]?plug|adapter|cordless\s*drill|drill|angle\s*grinder|jigsaw|battery|batteries|electric\s+toothbrush|shaver|trimmer|hair\s*dryer|straightener|curler|diffuser|humidifier|thermoscan|thermometer|bathroom\s*scale|kitchen\s*scale|sewing\s*machine|pressure\s*washer|generator|inverter|ups|monitor|keyboard|mouse|ssd|hard\s*drive|sd\s*card|bluetooth|wireless|mini\s*led|smart\s*plug)\b|\b\d{2,4}\s*w\b|\b(?:tv|4k|uhd)\b/i;
+
+const PERSONAL_CARE_RE =
+  /\b(?:shampoo|conditioner|body\s*wash|body\s*lotion|body\s*butter|body\s*oil|body\s*mist|body\s*spray|moisturis\w*|serum|cleanser|toner|facial|face\s*wash|face\s*mask|face\s*cream|night\s*cream|day\s*cream|eye\s*cream|sunscreen|spf\s*\d+|perfume|eau\s*de|parfum|cologne|edt\b|edp\b|deodorant|roll[- ]?on|antiperspirant|makeup|mascara|lipstick|lip\s*gloss|foundation|concealer|eyeliner|blusher|bronzer|primer|nail\s*polish|nail\s*care|cuticle|hair\s*(?:gel|oil|spray|dye|colour|color|mask|treatment|relaxer|care|brush|mousse)|foam\s*mousse|styling\s*gel|wax\s*stick|normal\s*hair|curly\s*hair|dry\s*hair|leave[- ]?in|scalp|dandruff|keratin|argan\s*oil|castor\s*oil|essential\s*oil|wig|braids?|weave|pomade|tooth\s*brush|toothbrush|toothpaste|mouthwash|dental|floss|razor|shav(?:e|ing)|epilator|wax\s*strip|sanitary|tampon|panty\s*liner|condom|lubricant|vitamin|supplement|sausage\s*tree|umvongothi|herbal|tincture|remedy|pcos|fibroid|fertility|womb|yoni|menopause|prostate|detox|slimming|weight\s*loss|pain\s*relief|cough|flu|allergy|ointment|eczema|skincare|beauty|cosmetic|fragrance|bath\s*salt|bubble\s*bath|hand\s*cream|foot\s*cream|lip\s*balm|cotton\s*buds?|cotton\s*pads?|cotton\s*wool|tweezers?|pumice|loofah|baby\s*lotion|baby\s*shampoo|baby\s*oil|baby\s*powder|bum\s*cream|teether|stroller|pram|leggings|bodysuit|romper|toilet\s*trainer)\b|\b\d+\s*mg\b/i;
+
+const BABY_ESSENTIAL_RE = /\b(?:napp(?:y|ies)|diapers?|baby\s*wipes?|wet\s*wipes?|swim\s*pants?|pull[- ]?ups?)\b/i;
+
+const HOUSEHOLD_ESSENTIAL_RE =
+  /\b(?:washing\s*powder|laundry|detergent|fabric\s*softener|sta[- ]?soft|comfort|omo|surf|skip|ariel|maq|dishwash\w*|sunlight|handy\s*andy|domestos|jik|bleach|toilet\s*(?:paper|tissue|roll|cleaner|block)|bath(?:room)?\s*tissue|facial\s*tissue|tissues?|paper\s*towel|kitchen\s*towel|roller\s*towel|serviette|napkin|bin\s*bag|refuse\s*bag|black\s*bag|trash\s*bag|garbage\s*bag|freezer\s*bag|zip\s*bag|ziplock|cling\s*(?:wrap|film)|foil|baking\s*paper|wax\s*paper|sponge|scourer|dish\s*cloth|cleaning\s*cloth|microfibre|floor\s*cleaner|surface\s*cleaner|multi[- ]?surface|window\s*cleaner|oven\s*cleaner|drain\s*cleaner|disinfectant|air\s*freshener|doom|insect|fly\s*spray|mosquito|matches|firelighter|charcoal|briquette|dish\s*brush|scrub\s*brush|stain\s*remover|vanish|rubber\s*gloves|cleaning\s*gloves|mop\s+refill|broom|dustpan|napp(?:y|ies)|diapers?|baby\s*wipes?|wet\s*wipes?|soap\s+powder)\b/i;
+
+const NON_FOOD_OR_DRINK_RE =
+  /\b(?:styling\s*gel|hair\s*gel|hair\s*oil|body\s*wash|shampoo|conditioner|lotion|serum|perfume|deodorant|toothpaste|toothbrush|mouthwash|detergent|bleach|dishwash\w*|toilet\s*cleaner|dog\s*food|cat\s*food|pet\s*food|litter)\b/i;
+
+export type FamilyBasketKind =
+  | 'starch'
+  | 'protein'
+  | 'bread_dairy'
+  | 'household'
+  | 'produce'
+  | 'pantry_other'
+  | 'drinks';
+
+export const FAMILY_BASKET_MAX_TOTAL = 600;
+
+export function isAlcoholProduct(product: Pick<IndexedProduct, 'name' | 'category'>): boolean {
+  if (product.category === 'liquor') return true;
+  const name = product.name || '';
+  if (ALCOHOL_FREE_RE.test(name)) return false;
+  return ALCOHOL_RE.test(name);
+}
+
+/**
+ * Strict eligibility for Hero Deal, Family Basket, and Guess the Price:
+ * ONLY food, non-alcoholic drinks, and everyday household essentials (such as washing powder,
+ * toilet paper, and nappies). Strictly excludes alcohol, personal care, appliances, and electronics.
+ */
+export function isDailyEssentialEligible(product: Pick<IndexedProduct, 'name' | 'category'>): boolean {
+  if (isAlcoholProduct(product)) return false;
+  const name = product.name || '';
+  if (APPLIANCE_OR_ELECTRONICS_RE.test(name)) return false;
+
+  if (product.category === 'baby') {
+    return BABY_ESSENTIAL_RE.test(name) && !PERSONAL_CARE_RE.test(name);
+  }
+  if (product.category === 'household') {
+    if (PERSONAL_CARE_RE.test(name)) return false;
+    return HOUSEHOLD_ESSENTIAL_RE.test(name);
+  }
+  if (FOOD_AND_DRINK_CATEGORIES.has(product.category)) {
+    if (PERSONAL_CARE_RE.test(name) || NON_FOOD_OR_DRINK_RE.test(name)) return false;
+    return true;
+  }
+  return false;
+}
+
+export function classifyFamilyBasketKind(
+  product: Pick<IndexedProduct, 'name' | 'category'>
+): FamilyBasketKind | null {
+  if (!isDailyEssentialEligible(product)) return null;
+  const name = (product.name || '').toLowerCase();
+
+  if (product.category === 'household' || product.category === 'baby') return 'household';
+  if (product.category === 'drinks') return 'drinks';
+  if (product.category === 'produce') return 'produce';
+  if (product.category === 'bakery' || product.category === 'dairy') return 'bread_dairy';
+  if (product.category === 'meat') return 'protein';
+
+  if (product.category === 'frozen') {
+    if (/\b(?:chips|fries|potato|wedges|hash\s*brown)\b/i.test(name)) return 'starch';
+    if (/\b(?:green\s*beans?|runner\s*beans?|sugar\s*snap|veg|peas|corn|broccoli|spinach|mix(?:ed)?\s*veg|cauliflower|butternut|pumpkin)\b/i.test(name)) return 'produce';
+    if (/\b(?:chicken|beef|burger|patt|fish|hake|sausage|meat|prawn|nugget|finger|strips)\b/i.test(name)) return 'protein';
+    return 'pantry_other';
+  }
+  if (/\b(?:green\s*beans?|runner\s*beans?|sugar\s*snap|mange\s*tout)\b/i.test(name)) {
+    return 'produce';
+  }
+  if (/\b(?:maize\s*meal|mielie\s*meal|mealie\s*meal|super\s*maize|rice|pasta|spaghetti|macaroni|penne|fusilli|lasagn|noodle|flour|cake\s*flour|bread\s*flour|oats|oatmeal|porridge|muesli|cereal|weet[- ]?bix|corn\s*flakes|samp|sorghum|couscous|quinoa|potato(?:es)?)\b/i.test(name)) {
+    return 'starch';
+  }
+  if (/\b(?:chicken|beef|pork|lamb|mutton|mince|steak|sausage|boerewors|vienna|polony|bacon|ham|egg|eggs|fish|pilchard|tuna|sardine|hake|mackarel|mackerel|baked\s*beans|butter\s*beans|sugar\s*beans|kidney\s*beans|lentil|chickpea|soya|tofu|peanut\s*butter)\b/i.test(name)) {
+    return 'protein';
+  }
+  if (/\b(?:bread|loaf|bun|roll|wrap|pita|bagel|milk|amasi|maas|yoghurt|yogurt|cheese|butter|margarine|spread|cream)\b/i.test(name) && !/\b(?:chocolate|truffle|candy|sweet|toffee|fudge|biscuit|cookie|wafer)\b/i.test(name)) {
+    return 'bread_dairy';
+  }
+  if (HOUSEHOLD_ESSENTIAL_RE.test(name)) {
+    return 'household';
+  }
+  if (product.category === 'deli') return 'protein';
+  if (product.category === 'hot') return 'drinks';
+  return 'pantry_other';
+}
+
 const ESTIMATE_NOTE_RE =
   /\b(?:est(?:imate|imated|imates)?|approx(?:imately)?|about|typical(?:ly)?|usually|avg|average|suggested|up\s+to)\b|~/i;
-const EXPLICIT_PREV_PRICE_NOTE_RE =
-  /\b(?:was|reg(?:ular)?|prev(?:ious)?|non[- ]?member(?:\s*price)?)\b/i;
+const ON_SELECTED_NOTE_RE = /\bon\s+selected\b/i;
+const EXPLICIT_PREV_PRICE_WITH_RAND_RE =
+  /\b(?:was|reg(?:ular)?|prev(?:ious)?|non[- ]?member(?:\s*price)?)\s*:?\s*r\s*\d/i;
 const MULTI_BUY_OR_COMBO_NOTE_RE =
   /\b(?:buy\s+(?:any\s+)?\d+|buy\s+bulk|for\s+r\s*\d+|combo)\b/i;
-const EXPLICIT_SAVING_AMOUNT_NOTE_RE =
-  /\bsav(?:e[sd]?|ing[s]?)\s*(?:r\s*\d|\d+\s*%)|\b\d+\s*%\s*off\b|\br\s*\d+(?:[.,]\d+)?\s*off\b/i;
+const EXPLICIT_RAND_SAVING_NOTE_RE =
+  /\bsav(?:e[sd]?|ing[s]?)\s*r\s*\d|\br\s*\d+(?:[.,]\d+)?\s*off\b/i;
+const PERCENTAGE_NOTE_RE = /\d+\s*%/;
 const MEMBER_CARD_TEXT_RE =
   /\b(?:members?|membership|card\s*(?:holders?|price|only)?|xtra\s*savings?|smart\s*(?:shopper|price)|wrewards|mydifference|mcard|clubcard|better\s*rewards|vitality|rewards?\s*(?:price|members?))\b/i;
 const EXPLICIT_MEMBER_DEAL_NOTE_RE =
   /\b(?:for\s+members|members?\s+only|member\s+price|card\s+price)\b/i;
 
+/**
+ * Returns true ONLY when the source catalogue note explicitly states:
+ * - a previous price in rands (e.g. "Was R99.99", "R25 (reg R32.99)"), OR
+ * - an exact rand saving (e.g. "Save R20", "Save R20 = R79.99", "R15 off").
+ * Strictly rejects percentages, "on selected" notes, estimates, and multi-buy/combo notes.
+ */
 export function isExplicitPrevPriceOrSavingNote(note?: string | null): boolean {
   const trimmed = String(note || '').trim();
   if (!trimmed) return false;
   if (ESTIMATE_NOTE_RE.test(trimmed)) return false;
-  if (EXPLICIT_PREV_PRICE_NOTE_RE.test(trimmed)) return true;
+  if (ON_SELECTED_NOTE_RE.test(trimmed)) return false;
+  if (EXPLICIT_PREV_PRICE_WITH_RAND_RE.test(trimmed)) return true;
+  if (PERCENTAGE_NOTE_RE.test(trimmed)) return false;
   if (MULTI_BUY_OR_COMBO_NOTE_RE.test(trimmed)) return false;
-  return EXPLICIT_SAVING_AMOUNT_NOTE_RE.test(trimmed);
+  return EXPLICIT_RAND_SAVING_NOTE_RE.test(trimmed);
 }
 
 export function hasMemberCardText(product: IndexedProduct): boolean {
@@ -425,15 +537,18 @@ export function getOfferPriceTruth(
   }
 
   // Show prior/non-member price ONLY when:
-  // 1) catalogue explicitly provides `wasPrice`, OR
+  // 1) catalogue explicitly provides `wasPrice` (and its note isn't a % or "on selected" note), OR
   // 2) `wasPrice` is missing and `combo.regularPrice` is a single-item price backed by
-  //    an explicit saving or previous-price catalogue note (never an estimate).
+  //    an explicit previous rand price or exact rand saving note (never a % or "on selected" note or estimate).
+  const sourceNote = String(product.combo?.detailText || '').trim();
+  const noteAllowsWasPrice = !sourceNote || isExplicitPrevPriceOrSavingNote(sourceNote);
   let wasPrice: number | null = null;
   if (
     typeof product.wasPrice === 'number' &&
     Number.isFinite(product.wasPrice) &&
     product.wasPrice > displayPrice + 0.005 &&
-    product.wasPrice <= displayPrice * 3
+    product.wasPrice <= displayPrice * 3 &&
+    noteAllowsWasPrice
   ) {
     wasPrice = round2(product.wasPrice);
   } else if (
@@ -455,7 +570,7 @@ export function getOfferPriceTruth(
   let realSaving = 0;
   if (wasPrice !== null) {
     realSaving = round2(wasPrice - displayPrice);
-  } else if (isCardPrice && shelfPrice > displayPrice + 0.005) {
+  } else if (!hasMultiBuy && isCardPrice && shelfPrice > displayPrice + 0.005) {
     realSaving = round2(shelfPrice - displayPrice);
   }
 
@@ -603,7 +718,9 @@ export function findStrictPriceGapPairs(
   const foodAndHousehold = pairs.filter(
     (p) =>
       FOOD_AND_HOUSEHOLD_CATEGORIES.has(p.cheaper.category) &&
-      FOOD_AND_HOUSEHOLD_CATEGORIES.has(p.dearer.category)
+      FOOD_AND_HOUSEHOLD_CATEGORIES.has(p.dearer.category) &&
+      isDailyEssentialEligible(p.cheaper) &&
+      isDailyEssentialEligible(p.dearer)
   );
   return foodAndHousehold.length > 0 ? foodAndHousehold : pairs;
 }
@@ -972,6 +1089,9 @@ export function buildDailyContentPack(
   const activeStaples = catalogue.filter(
     (p) => isOfferActive(p, catalogueMeta, todayIso) && isStapleEligible(p) && hasPhoto(p)
   );
+  const activeEssentials = catalogue.filter(
+    (p) => isOfferActive(p, catalogueMeta, todayIso) && isDailyEssentialEligible(p) && hasPhoto(p)
+  );
 
   const layoutFor = (slotId: DailyPackSlotId, idx: number): DailyPackLayoutVariant => {
     const override = opts.layoutOverrides?.[slotId];
@@ -1044,11 +1164,12 @@ export function buildDailyContentPack(
     }
   }
 
-  // 2) 10:00 Hero Deal — REQUIRES a real catalogue `wasPrice` (never invented)
+  // 2) 10:00 Hero Deal — ONLY food, non-alcoholic drinks & everyday household essentials;
+  //    REQUIRES a verified previous rand price or exact rand saving (never % or "on selected").
   {
     const slotId: DailyPackSlotId = 'hero_deal';
     const meta = DAILY_PACK_SLOT_META[slotId];
-    const heroCandidates = activeStaples
+    const heroCandidates = activeEssentials
       .filter((p) => isAvailable(p))
       .map((product) => ({product, truth: getOfferPriceTruth(product, catalogueMeta)}))
       .filter(({truth}) => truth.wasPrice !== null && truth.realSaving >= 2)
@@ -1061,7 +1182,8 @@ export function buildDailyContentPack(
         time: meta.time,
         title: meta.title,
         status: 'empty',
-        emptyReason: 'No active staple with a verified catalogue "was" price (or explicit regular price) and photo today.',
+        emptyReason:
+          'No active food, drink, or everyday household essential with a verified catalogue "was" price or exact rand saving today.',
         themeId: themeFor(slotId),
         layoutVariant: layoutFor(slotId, 1),
         productIds: [],
@@ -1086,17 +1208,28 @@ export function buildDailyContentPack(
     }
   }
 
-  // 3) 13:00 Family Basket — 4 distinct staples from ONE shop
+  // 3) 13:00 Family Basket — 4 different kinds of food/drink/household staple from ONE shop, total under R600
   {
     const slotId: DailyPackSlotId = 'family_basket';
     const meta = DAILY_PACK_SLOT_META[slotId];
-    const byStore = new Map<ShopKey, Array<{product: IndexedProduct; truth: OfferPriceTruth}>>();
-    for (const p of activeStaples) {
+    const byStore = new Map<
+      ShopKey,
+      Array<{product: IndexedProduct; truth: OfferPriceTruth; kind: FamilyBasketKind}>
+    >();
+    for (const p of activeEssentials) {
       if (!isAvailable(p)) continue;
+      const kind = classifyFamilyBasketKind(p);
+      if (!kind) continue;
+      const truth = getOfferPriceTruth(p, catalogueMeta);
+      // Avoid a single oversized bulk item dominating a < R600 family basket
+      if (truth.displayPrice <= 0 || truth.displayPrice >= FAMILY_BASKET_MAX_TOTAL - 10) continue;
       const list = byStore.get(p.store) || [];
-      list.push({product: p, truth: getOfferPriceTruth(p, catalogueMeta)});
+      list.push({product: p, truth, kind});
       byStore.set(p.store, list);
     }
+
+    const coreKindOrder: FamilyBasketKind[] = ['starch', 'protein', 'bread_dairy', 'household'];
+    const fallbackKindOrder: FamilyBasketKind[] = ['produce', 'pantry_other', 'drinks'];
 
     const viableStores: Array<{
       store: ShopKey;
@@ -1106,26 +1239,58 @@ export function buildDailyContentPack(
     }> = [];
 
     for (const [store, entries] of byStore.entries()) {
-      // Pick up to 4 staples from distinct categories (prefer real savings first)
-      const sorted = [...entries].sort(
-        (a, b) => b.truth.realSaving - a.truth.realSaving || a.truth.displayPrice - b.truth.displayPrice
-      );
-      const picked: Array<{product: IndexedProduct; truth: OfferPriceTruth}> = [];
-      const usedCats = new Set<string>();
-      for (const entry of sorted) {
-        if (picked.length >= 4) break;
-        if (usedCats.has(entry.product.category)) continue;
-        usedCats.add(entry.product.category);
-        picked.push(entry);
+      const byKind = new Map<
+        FamilyBasketKind,
+        Array<{product: IndexedProduct; truth: OfferPriceTruth; kind: FamilyBasketKind}>
+      >();
+      for (const e of entries) {
+        const list = byKind.get(e.kind) || [];
+        list.push(e);
+        byKind.set(e.kind, list);
       }
-      if (picked.length < 4) {
-        for (const entry of sorted) {
-          if (picked.length >= 4) break;
-          if (picked.some((p) => p.product.id === entry.product.id)) continue;
-          picked.push(entry);
+
+      const orderedKinds = [...coreKindOrder, ...fallbackKindOrder].filter((k) => byKind.has(k));
+      if (orderedKinds.length < 4) continue;
+
+      const selectedKinds = orderedKinds.slice(0, 4);
+
+      // Sort each kind by verified saving first, keeping affordable family-sized prices reachable under R600
+      for (const k of selectedKinds) {
+        byKind.get(k)!.sort(
+          (a, b) =>
+            (b.truth.realSaving > 0 ? 1 : 0) - (a.truth.realSaving > 0 ? 1 : 0) ||
+            b.truth.realSaving - a.truth.realSaving ||
+            a.truth.displayPrice - b.truth.displayPrice
+        );
+      }
+
+      // First try picking the top saving item from each of the 4 kinds if total < R600
+      const pickWithBudget = (preferCheapest: boolean) => {
+        const picked: Array<{product: IndexedProduct; truth: OfferPriceTruth}> = [];
+        let running = 0;
+        const mins = selectedKinds.map((k) =>
+          Math.min(...byKind.get(k)!.map((x) => x.truth.displayPrice))
+        );
+        for (let i = 0; i < selectedKinds.length; i++) {
+          const kind = selectedKinds[i];
+          const remainingMin = mins.slice(i + 1).reduce((s, v) => s + v, 0);
+          const maxAllowed = FAMILY_BASKET_MAX_TOTAL - 0.01 - running - remainingMin;
+          const pool = byKind.get(kind)!;
+          const candidates = preferCheapest
+            ? [...pool].sort((a, b) => a.truth.displayPrice - b.truth.displayPrice)
+            : pool.filter((x) => x.truth.displayPrice <= Math.min(maxAllowed, 220));
+          const choice = candidates.find((x) => x.truth.displayPrice <= maxAllowed);
+          if (!choice) return null;
+          picked.push({product: choice.product, truth: choice.truth});
+          running = round2(running + choice.truth.displayPrice);
         }
-      }
-      if (picked.length === 4) {
+        const total = round2(picked.reduce((sum, x) => sum + x.truth.displayPrice, 0));
+        if (picked.length !== 4 || total >= FAMILY_BASKET_MAX_TOTAL) return null;
+        return picked;
+      };
+
+      const picked = pickWithBudget(false) ?? pickWithBudget(true);
+      if (picked) {
         const total = round2(picked.reduce((sum, x) => sum + x.truth.displayPrice, 0));
         const realSaving = round2(picked.reduce((sum, x) => sum + x.truth.realSaving, 0));
         viableStores.push({store, picked, total, realSaving});
@@ -1140,7 +1305,8 @@ export function buildDailyContentPack(
         time: meta.time,
         title: meta.title,
         status: 'empty',
-        emptyReason: 'No single store has 4 active staples with verified photos available today.',
+        emptyReason:
+          'No single store has 4 different kinds of food, drink, or everyday household staples under R600 today.',
         themeId: themeFor(slotId),
         layoutVariant: layoutFor(slotId, 2),
         productIds: [],
@@ -1173,11 +1339,11 @@ export function buildDailyContentPack(
     }
   }
 
-  // 4) 16:00 Guess the Price — 1 staple with 3 options (answer only in caption)
+  // 4) 16:00 Guess the Price — 1 food/non-alcoholic drink/everyday household staple with 3 options (answer only in caption)
   {
     const slotId: DailyPackSlotId = 'guess_the_price';
     const meta = DAILY_PACK_SLOT_META[slotId];
-    const candidates = activeStaples
+    const candidates = activeEssentials
       .filter((p) => isAvailable(p) && p.price >= 15 && p.price <= 250)
       .map((product) => ({product, truth: getOfferPriceTruth(product, catalogueMeta)}))
       .sort((a, b) => b.truth.realSaving - a.truth.realSaving || a.product.name.localeCompare(b.product.name));
@@ -1188,7 +1354,8 @@ export function buildDailyContentPack(
         time: meta.time,
         title: meta.title,
         status: 'empty',
-        emptyReason: 'No active staple with a verified photo in the quiz price range today.',
+        emptyReason:
+          'No active food, drink, or everyday household staple in the quiz price range with a verified photo today.',
         themeId: themeFor(slotId),
         layoutVariant: layoutFor(slotId, 3),
         productIds: [],
