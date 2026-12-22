@@ -97,17 +97,17 @@ async function encodeCustomWithWebCodecs(
     fastStart: 'in-memory',
   });
 
-  let encodeError: unknown = null;
+  let encodeError: Error | null = null;
   const encoder = new VideoEncoder({
     output: (chunk, meta) => {
       try {
         muxer.addVideoChunk(chunk, meta);
       } catch (err) {
-        encodeError = err;
+        encodeError = err instanceof Error ? err : new Error('Failed to mux video chunk');
       }
     },
     error: (err) => {
-      encodeError = err;
+      encodeError = err instanceof Error ? err : new Error(String(err));
     },
   });
 
@@ -149,20 +149,18 @@ async function encodeCustomWithWebCodecs(
     muxer.finalize();
 
     const buffer = target.buffer;
-    if (!buffer || buffer.byteLength < 1024) {
-      return null;
-    }
+    if (!buffer || buffer.byteLength < 1024) return null;
     return new Blob([buffer], {type: 'video/mp4'});
   } catch (err) {
-    if ((err as {name?: string})?.name === 'AbortError') throw err;
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
     return null;
   } finally {
     try {
-      if (encoder.state !== 'closed') {
-        encoder.close();
-      }
+      if (encoder.state !== 'closed') encoder.close();
     } catch {
-      // Ignore encoder teardown error
+      // ignore close errors
     }
   }
 }
@@ -170,15 +168,17 @@ async function encodeCustomWithWebCodecs(
 function canvasToJpegBytes(canvas: HTMLCanvasElement, quality = 0.85): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
-      (blob) => {
+      async (blob) => {
         if (!blob) {
-          reject(new Error('Could not capture frame from canvas.'));
+          reject(new Error('Could not capture video frame from canvas.'));
           return;
         }
-        blob
-          .arrayBuffer()
-          .then((buf) => resolve(new Uint8Array(buf)))
-          .catch(reject);
+        try {
+          const arr = new Uint8Array(await blob.arrayBuffer());
+          resolve(arr);
+        } catch (err) {
+          reject(err);
+        }
       },
       'image/jpeg',
       quality
@@ -233,14 +233,15 @@ async function encodeCustomViaServerFfmpeg(
   });
 
   if (!res.ok) {
-    let message = `MP4 encoder failed (${res.status}).`;
+    const errText = await res.text().catch(() => '');
+    let msg = `MP4 encoder returned HTTP ${res.status}.`;
     try {
-      const errJson = (await res.json()) as {error?: string};
-      if (errJson?.error) message = errJson.error;
+      const parsed = JSON.parse(errText) as {error?: string};
+      if (parsed?.error) msg = parsed.error;
     } catch {
       // keep default message
     }
-    throw new Error(message);
+    throw new Error(msg);
   }
 
   onProgress?.(96, 'Saving MP4…');
@@ -248,7 +249,7 @@ async function encodeCustomViaServerFfmpeg(
   if (!blob || blob.size < 1024) {
     throw new Error('Server returned an empty MP4 file.');
   }
-  return blob.type === 'video/mp4' ? blob : new Blob([blob], {type: 'video/mp4'});
+  return blob;
 }
 
 /**
@@ -259,7 +260,6 @@ export async function exportCustomFramesMp4(options: CustomMp4ExportOptions): Pr
   if (typeof document === 'undefined') {
     throw new Error('MP4 export requires a browser canvas environment.');
   }
-
   if (document.fonts?.ready) {
     await document.fonts.ready.catch(() => undefined);
   }
@@ -269,7 +269,7 @@ export async function exportCustomFramesMp4(options: CustomMp4ExportOptions): Pr
   canvas.height = options.height;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    throw new Error('Could not initialise 2D canvas for video export.');
+    throw new Error('Could not initialize 2D canvas context.');
   }
 
   options.onProgress?.(2, 'Preparing frames…');
