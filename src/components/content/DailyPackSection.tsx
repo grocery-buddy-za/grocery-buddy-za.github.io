@@ -3,16 +3,15 @@ import {
   Copy,
   Download,
   Film,
+  Image as ImageIcon,
   Loader2,
   Play,
   Share2,
   Shuffle,
-  Sparkles,
   VolumeX,
   X,
 } from 'lucide-react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {getJhbTodayIso} from '../../lib/format';
 import {buildCanvasImageAttemptUrls} from '../../lib/contentPost';
 import {
   canvasToPngBlob,
@@ -30,13 +29,19 @@ import {
   type DailyPackSlotId,
   type DailyPackThemeId,
   buildDailyContentPack,
+  countPackMediaTypes,
+  findNextPostDueSlotId,
+  formatPackDisplayDate,
   getExplicitProductPhotoUrl,
   getThemeById,
   isDailyPackVideoSlot,
   nextLayoutVariant,
   nextThemeId,
+  readPostedPackSlots,
   readRecentPackProductIds,
   recordPackProductIds,
+  togglePostedSlot,
+  writePostedPackSlots,
 } from '../../lib/dailyContentPack';
 import {
   DAILY_VIDEO_FPS,
@@ -48,6 +53,7 @@ import {
   shareOrDownloadMp4,
   type DailyVideoImages,
 } from '../../lib/dailyPackVideo';
+import {getJhbTodayIso} from '../../lib/format';
 import {exportCustomFramesMp4} from '../../lib/mp4Exporter';
 import {getImage as getOnlineImage} from '../../lib/onlineImageIndex';
 import {findProductImageUrls, getCanvasProxyImageUrl} from '../../lib/productImages';
@@ -68,6 +74,7 @@ const GOOGLE_FONTS_HREF =
 interface DailyPackSectionProps {
   catalogue: IndexedProduct[];
   catalogueMeta: CatalogueMeta | null;
+  isLoading?: boolean;
   onCopyText: (text: string) => Promise<boolean>;
   loadImage: (src: string, crossOrigin?: 'anonymous') => Promise<HTMLImageElement | null>;
 }
@@ -146,11 +153,48 @@ function makeCardCacheKey(card: DailyPackCardData): string {
   return `${card.slotId}:${card.themeId}:${card.layoutVariant}:${card.productIds.join(',')}`;
 }
 
+function getPlatformLabel(platform: DailyPackPlatform): string {
+  return PACK_PLATFORMS.find((p) => p.key === platform)?.label ?? platform;
+}
+
+function DailyPackSkeletonCard({index}: {index: number}) {
+  return (
+    <div
+      aria-hidden="true"
+      className="flex flex-col rounded-2xl border-2 border-[var(--gb-slip-ink)]/15 bg-white p-4 sm:p-5 space-y-4"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="space-y-2 flex-1">
+          <div className="h-5 w-44 rounded bg-zinc-200 animate-pulse" />
+          <div className="h-4 w-32 rounded bg-zinc-100 animate-pulse" />
+        </div>
+        <div className="h-11 w-28 rounded-xl bg-zinc-100 animate-pulse shrink-0" />
+      </div>
+      <div
+        className={`w-full max-w-[460px] mx-auto rounded-xl bg-zinc-100 animate-pulse ${
+          index % 2 === 0 ? 'aspect-[9/16]' : 'aspect-[4/5]'
+        }`}
+      />
+      <div className="space-y-2">
+        <div className="h-12 w-full rounded-xl bg-zinc-200 animate-pulse" />
+        <div className="grid grid-cols-3 gap-2">
+          <div className="h-11 rounded-xl bg-zinc-100 animate-pulse" />
+          <div className="h-11 rounded-xl bg-zinc-100 animate-pulse" />
+          <div className="h-11 rounded-xl bg-zinc-100 animate-pulse" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function DailyPackCardView({
   card,
   format,
   todayIso,
   fontsReady,
+  isPosted,
+  isNextDue,
+  onTogglePosted,
   loadImage,
   onCopyText,
   onShuffle,
@@ -160,6 +204,9 @@ function DailyPackCardView({
   format: DailyPackFormat;
   todayIso: string;
   fontsReady: boolean;
+  isPosted: boolean;
+  isNextDue: boolean;
+  onTogglePosted: () => void;
   loadImage: (src: string, crossOrigin?: 'anonymous') => Promise<HTMLImageElement | null>;
   onCopyText: (text: string) => Promise<boolean>;
   onShuffle: () => void;
@@ -221,7 +268,7 @@ function DailyPackCardView({
         canvasRef.current.height = DAILY_VIDEO_HEIGHT;
         const ctx = canvasRef.current.getContext('2d');
         if (ctx) {
-          // Render crisp poster frame at start of hook (product already on screen)
+          // Crisp poster frame at hook start (product already on screen)
           renderDailyPackVideoFrame(ctx, card, 0.25, imgs, timeline ?? undefined);
         }
         setRendering(false);
@@ -346,115 +393,134 @@ function DailyPackCardView({
     }
   };
 
+  const cardSurfaceClass = isNextDue
+    ? 'border-2 border-[var(--gb-slip-ink)] bg-white shadow-[0_0_0_4px_var(--gb-slip-yellow),0_10px_28px_-14px_rgba(17,17,17,0.35)]'
+    : isPosted
+      ? 'border border-zinc-300 bg-zinc-50/90 opacity-85'
+      : 'border-2 border-[var(--gb-slip-ink)]/20 bg-white';
+
+  const mediaSummary = isVideo
+    ? `Video · ${timeline?.totalDurationSec.toFixed(1)}s`
+    : 'Picture';
+
   return (
     <article
       data-testid={`daily-pack-card-${card.slotId}`}
-      className="flex flex-col rounded-2xl border-2 border-[var(--gb-slip-ink)] bg-white p-3 sm:p-3.5 shadow-[4px_4px_0_0_var(--gb-slip-ink)] space-y-3 min-w-0"
+      data-next-due={isNextDue ? 'true' : 'false'}
+      data-posted={isPosted ? 'true' : 'false'}
+      className={`flex flex-col rounded-2xl p-3.5 sm:p-5 space-y-4 min-w-0 transition-opacity ${cardSurfaceClass}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <span className="rounded-md bg-[var(--gb-slip-ink)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--gb-slip-yellow)] tabular-nums">
+      {/* Card header: time, title, platform/type metadata, and Mark as posted tick */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="font-mono text-sm font-extrabold text-[var(--gb-slip-ink)] tabular-nums">
               {card.time}
             </span>
-            <h3 className="truncate text-sm font-extrabold text-[var(--gb-slip-ink)]">
+            <h3 className="text-base sm:text-lg font-extrabold tracking-tight text-[var(--gb-slip-ink)] leading-tight">
               {card.title}
             </h3>
           </div>
-          <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-zinc-500">
+          {isNextDue && (
+            <p
+              data-testid={`daily-pack-next-due-${card.slotId}`}
+              className="text-xs font-extrabold uppercase tracking-wider text-amber-800"
+            >
+              Next post due
+            </p>
+          )}
+          <p className="flex items-center gap-1.5 text-xs sm:text-sm text-zinc-600 whitespace-nowrap">
             {isVideo ? (
-              <>
-                <Film className="h-3.5 w-3.5 shrink-0 text-[var(--gb-slip-ink)]" aria-hidden="true" />
-                <span className="font-semibold text-[var(--gb-slip-ink)]">
-                  Video · {timeline?.totalDurationSec.toFixed(1)}s
-                </span>
-                <span>· {theme.label}</span>
-              </>
+              <Film className="h-3.5 w-3.5 shrink-0 text-[var(--gb-slip-ink)]" aria-hidden="true" />
             ) : (
-              <span>
-                Picture · {theme.label} · {card.layoutVariant === 'hero_center' ? 'Hero' : 'Editorial'}
-              </span>
+              <ImageIcon className="h-3.5 w-3.5 shrink-0 text-[var(--gb-slip-ink)]" aria-hidden="true" />
             )}
+            <span className="font-semibold text-[var(--gb-slip-ink)]">{mediaSummary}</span>
+            <span aria-hidden="true">·</span>
+            <span>{getPlatformLabel(platform)}</span>
           </p>
+          <p className="truncate text-xs text-zinc-500">{theme.label}</p>
         </div>
 
         <button
           type="button"
-          onClick={onShuffle}
-          data-testid={`daily-pack-shuffle-${card.slotId}`}
-          aria-label={`Shuffle ${card.title}`}
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-zinc-300 bg-[var(--gb-slip-paper)] px-2.5 text-xs font-bold text-[var(--gb-slip-ink)] hover:bg-zinc-100 cursor-pointer"
+          onClick={onTogglePosted}
+          aria-pressed={isPosted}
+          data-testid={`daily-pack-posted-${card.slotId}`}
+          className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border px-3 text-xs font-extrabold whitespace-nowrap cursor-pointer transition-colors ${
+            isPosted
+              ? 'border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800'
+              : 'border-[var(--gb-slip-ink)]/30 bg-white text-[var(--gb-slip-ink)] hover:border-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-paper)]'
+          }`}
         >
-          <Shuffle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>Shuffle</span>
+          <span
+            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border ${
+              isPosted
+                ? 'border-white/70 bg-white text-emerald-700'
+                : 'border-[var(--gb-slip-ink)]/50 bg-white'
+            }`}
+            aria-hidden="true"
+          >
+            {isPosted && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+          </span>
+          <span>{isPosted ? 'Posted' : 'Mark as posted'}</span>
         </button>
       </div>
 
-      {/* Live canvas preview */}
-      <div className="relative overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100">
-        <canvas
-          ref={canvasRef}
-          className={`block w-full h-auto ${isVideo || format === 'tiktok' ? 'aspect-[9/16]' : 'aspect-[4/5]'}`}
-        />
-        {isVideo && card.status === 'ready' && !rendering && (
+      {card.status === 'empty' ? (
+        <div
+          data-testid={`daily-pack-empty-${card.slotId}`}
+          className="flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-zinc-300 bg-[var(--gb-slip-paper)] px-5 py-10 text-center"
+        >
+          <p className="max-w-md text-sm font-medium leading-relaxed text-zinc-700">
+            {card.emptyReason || 'No verified deal matches this post right now.'}
+          </p>
           <button
             type="button"
-            onClick={() => setPreviewOpen(true)}
-            aria-label={`Play preview of ${card.title}`}
-            className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 via-black/45 to-transparent px-3 pb-3 pt-10 text-white hover:from-black/90 transition-colors cursor-pointer"
+            onClick={onShuffle}
+            data-testid={`daily-pack-shuffle-${card.slotId}`}
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-white px-5 text-sm font-extrabold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-yellow)] whitespace-nowrap cursor-pointer"
           >
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--gb-slip-yellow)] px-2.5 py-1.5 text-xs font-extrabold text-[var(--gb-slip-ink)] shadow">
-              <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-              <span>Play preview</span>
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-md bg-black/75 px-2 py-1 text-xs font-bold text-white">
-              <VolumeX className="h-3 w-3" aria-hidden="true" />
-              <span>Silent · 1080×1920</span>
-            </span>
+            <Shuffle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Shuffle</span>
           </button>
-        )}
-        {rendering && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/25">
-            <Loader2 className="h-6 w-6 animate-spin text-white" aria-hidden="true" />
-          </div>
-        )}
-      </div>
-
-      {card.status === 'empty' ? (
-        <p className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3 py-2 text-xs text-zinc-600">
-          {card.emptyReason || 'No verified catalogue data for this slot today.'}
-        </p>
+        </div>
       ) : (
         <>
-          {/* Platform caption tabs */}
-          <div className="space-y-1.5">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
-              {PACK_PLATFORMS.map((p) => {
-                const active = platform === p.key;
-                return (
-                  <button
-                    key={p.key}
-                    type="button"
-                    onClick={() => setPlatform(p.key)}
-                    aria-pressed={active}
-                    className={`min-h-[38px] rounded-lg px-1.5 text-xs font-bold transition-colors cursor-pointer truncate ${
-                      active
-                        ? 'bg-[var(--gb-slip-ink)] text-white'
-                        : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="max-h-24 overflow-y-auto whitespace-pre-line rounded-xl border border-zinc-200 bg-[var(--gb-slip-paper)] px-2.5 py-2 text-xs leading-relaxed text-zinc-800">
-              {activeCaption}
-            </p>
+          {/* Large real design preview */}
+          <div className="relative mx-auto w-full max-w-[460px] overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100">
+            <canvas
+              ref={canvasRef}
+              className={`block w-full h-auto ${isVideo || format === 'tiktok' ? 'aspect-[9/16]' : 'aspect-[4/5]'}`}
+            />
+            {isVideo && !rendering && (
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+                data-testid={`daily-pack-preview-${card.slotId}`}
+                aria-label={`Play preview of ${card.title}`}
+                className="absolute inset-x-0 bottom-0 flex min-h-[56px] items-end justify-between gap-2 bg-gradient-to-t from-black/80 via-black/45 to-transparent px-3 pb-3 pt-10 text-white hover:from-black/90 transition-colors cursor-pointer"
+              >
+                <span className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[var(--gb-slip-yellow)] px-3 text-xs font-extrabold text-[var(--gb-slip-ink)] shadow whitespace-nowrap">
+                  <Play className="h-3.5 w-3.5 fill-current shrink-0" aria-hidden="true" />
+                  <span>Play preview</span>
+                </span>
+                <span className="inline-flex items-center gap-1 pb-2 text-xs font-bold text-white/95 whitespace-nowrap">
+                  <VolumeX className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Silent · 1080×1920</span>
+                </span>
+              </button>
+            )}
+            {rendering && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/35 text-white">
+                <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
+                <span className="text-xs font-bold">Building preview…</span>
+              </div>
+            )}
           </div>
 
           {progress && (
-            <div className="space-y-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-2">
+            <div className="space-y-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5">
               <div className="flex items-center justify-between gap-2 text-xs font-semibold text-zinc-700">
                 <span className="truncate">{progress.stage}</span>
                 <span className="shrink-0 tabular-nums">{progress.pct}%</span>
@@ -470,82 +536,111 @@ function DailyPackCardView({
                   type="button"
                   onClick={() => abortRef.current?.abort()}
                   aria-label="Cancel MP4 export"
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 cursor-pointer"
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </div>
           )}
 
           {exportError && (
-            <p className="rounded-xl border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-700">
+            <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium text-red-700">
               {exportError}
             </p>
           )}
 
-          {/* Card action buttons */}
-          <div className="grid grid-cols-2 gap-1.5">
-            {isVideo && (
-              <button
-                type="button"
-                onClick={() => setPreviewOpen(true)}
-                data-testid={`daily-pack-preview-${card.slotId}`}
-                className="col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-white px-3 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:bg-zinc-50 cursor-pointer"
-              >
-                <Play className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Preview video ({timeline?.totalDurationSec.toFixed(1)}s)</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => void handleDownload()}
-              disabled={busyAction !== null}
-              data-testid={`daily-pack-download-${card.slotId}`}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-2.5 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:opacity-90 disabled:opacity-60 cursor-pointer"
-            >
-              {busyAction === 'download' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              )}
-              <span>{isVideo ? 'Download MP4' : 'Download PNG'}</span>
-            </button>
-
+          {/* One primary action (Share) + 3 smaller actions (>= 44px each) */}
+          <div className="space-y-2">
             <button
               type="button"
               onClick={() => void handleShare()}
               disabled={busyAction !== null}
               data-testid={`daily-pack-share-${card.slotId}`}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-ink)] px-2.5 text-xs font-extrabold text-white hover:opacity-90 disabled:opacity-60 cursor-pointer"
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-ink)] px-4 text-sm font-extrabold text-white hover:opacity-90 disabled:opacity-60 whitespace-nowrap cursor-pointer"
             >
               {busyAction === 'share' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
               ) : (
-                <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               )}
-              <span>Share</span>
+              <span>{busyAction === 'share' ? 'Preparing…' : 'Share'}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => void handleCopyCaption()}
-              data-testid={`daily-pack-copy-${card.slotId}`}
-              className="col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3 text-xs font-bold text-[var(--gb-slip-ink)] hover:bg-zinc-50 cursor-pointer"
-            >
-              {copied ? (
-                <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-              ) : (
-                <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              )}
-              <span>{copied ? 'Copied caption + hashtags' : 'Copy caption + hashtags'}</span>
-            </button>
+            <div className="grid grid-cols-[1fr_1.3fr_1fr] gap-2">
+              <button
+                type="button"
+                onClick={() => void handleDownload()}
+                disabled={busyAction !== null}
+                data-testid={`daily-pack-download-${card.slotId}`}
+                aria-label={isVideo ? `Download ${card.title} MP4` : `Download ${card.title} PNG`}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-2 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:opacity-90 disabled:opacity-60 whitespace-nowrap cursor-pointer"
+              >
+                {busyAction === 'download' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />
+                ) : (
+                  <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span>Download</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleCopyCaption()}
+                data-testid={`daily-pack-copy-${card.slotId}`}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-2 text-xs font-bold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-paper)] whitespace-nowrap cursor-pointer"
+              >
+                {copied ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 shrink-0 hidden min-[375px]:inline" aria-hidden="true" />
+                )}
+                <span>{copied ? 'Copied' : 'Copy caption'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onShuffle}
+                data-testid={`daily-pack-shuffle-${card.slotId}`}
+                aria-label={`Shuffle ${card.title}`}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-2 text-xs font-bold text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-paper)] whitespace-nowrap cursor-pointer"
+              >
+                <Shuffle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Shuffle</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Platform caption selector & preview */}
+          <div className="space-y-2 border-t border-zinc-200 pt-3">
+            <div className="grid grid-cols-2 min-[375px]:grid-cols-4 gap-1.5">
+              {PACK_PLATFORMS.map((p) => {
+                const active = platform === p.key;
+                return (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={() => setPlatform(p.key)}
+                    aria-pressed={active}
+                    className={`min-h-[44px] rounded-xl px-2 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                      active
+                        ? 'bg-[var(--gb-slip-ink)] text-white'
+                        : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="max-h-28 overflow-y-auto whitespace-pre-line rounded-xl border border-zinc-200 bg-[var(--gb-slip-paper)] px-3 py-2.5 text-xs leading-relaxed text-zinc-800">
+              {activeCaption}
+            </p>
           </div>
         </>
       )}
 
-      {previewOpen && isVideo && (
+      {previewOpen && isVideo && card.status === 'ready' && (
         <DailyPackVideoModal
           card={card}
           images={videoImages}
@@ -563,10 +658,12 @@ function DailyPackCardView({
 export function DailyPackSection({
   catalogue,
   catalogueMeta,
+  isLoading = false,
   onCopyText,
   loadImage,
 }: DailyPackSectionProps) {
   const todayIso = useMemo(() => getJhbTodayIso(), []);
+  const displayDate = useMemo(() => formatPackDisplayDate(todayIso), [todayIso]);
   const [format, setFormat] = useState<DailyPackFormat>('feed');
   const [fontsReady, setFontsReady] = useState(false);
   const [downloadingAll, setDownloadingAll] = useState(false);
@@ -574,7 +671,14 @@ export function DailyPackSection({
   const [slotSeeds, setSlotSeeds] = useState<Partial<Record<DailyPackSlotId, number>>>({});
   const [themeOverrides, setThemeOverrides] = useState<Partial<Record<DailyPackSlotId, DailyPackThemeId>>>({});
   const [layoutOverrides, setLayoutOverrides] = useState<Partial<Record<DailyPackSlotId, DailyPackLayoutVariant>>>({});
+  const [postedSlots, setPostedSlots] = useState<Set<DailyPackSlotId>>(() =>
+    readPostedPackSlots(todayIso)
+  );
   const exporterMapRef = useRef<Partial<Record<DailyPackSlotId, () => Promise<void>>>>({});
+
+  useEffect(() => {
+    setPostedSlots(readPostedPackSlots(todayIso));
+  }, [todayIso]);
 
   // Load Space Grotesk & Inter strictly inside Content Studio (no edits to other pages).
   useEffect(() => {
@@ -602,6 +706,7 @@ export function DailyPackSection({
   const recentExcludedIds = useMemo(() => readRecentPackProductIds(todayIso), [todayIso]);
 
   const cards = useMemo(() => {
+    if (isLoading && catalogue.length === 0) return [];
     const basePack = buildDailyContentPack(catalogue, catalogueMeta, {
       todayIso,
       excludeProductIds: recentExcludedIds,
@@ -623,7 +728,7 @@ export function DailyPackSection({
       });
       return altPack.find((c) => c.slotId === baseCard.slotId) ?? baseCard;
     });
-  }, [catalogue, catalogueMeta, todayIso, recentExcludedIds, themeOverrides, layoutOverrides, packSeed, slotSeeds]);
+  }, [catalogue, catalogueMeta, isLoading, todayIso, recentExcludedIds, themeOverrides, layoutOverrides, packSeed, slotSeeds]);
 
   useEffect(() => {
     const usedIds = cards.flatMap((c) => c.productIds);
@@ -641,6 +746,17 @@ export function DailyPackSection({
       }
     },
     []
+  );
+
+  const handleTogglePosted = useCallback(
+    (slotId: DailyPackSlotId) => {
+      setPostedSlots((prev) => {
+        const next = togglePostedSlot(prev, slotId);
+        writePostedPackSlots(todayIso, next);
+        return next;
+      });
+    },
+    [todayIso]
   );
 
   const handleShuffleSlot = useCallback((card: DailyPackCardData) => {
@@ -665,27 +781,72 @@ export function DailyPackSection({
   };
 
   const readyCount = cards.filter((c) => c.status === 'ready').length;
+  const totalCount = cards.length > 0 ? cards.length : 5;
+  const postedCount = cards.filter((c) => postedSlots.has(c.slotId)).length;
+  const mediaCounts = isLoading && cards.length === 0 ? {videos: 3, pictures: 2} : countPackMediaTypes(cards);
+  const nextDueSlotId = findNextPostDueSlotId(cards, postedSlots);
+  const progressPct = totalCount > 0 ? Math.round((postedCount / totalCount) * 100) : 0;
 
   return (
-    <section
-      data-testid="daily-pack-section"
-      className="mb-6 rounded-2xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-paper)] p-3.5 sm:p-5 space-y-4"
-    >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 shrink-0 text-[var(--gb-slip-ink)]" aria-hidden="true" />
-            <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-[var(--gb-slip-ink)]">
-              Today&apos;s Pack ({readyCount}/5 ready)
+    <section data-testid="daily-pack-section" className="mx-auto max-w-2xl space-y-5">
+      {/* Today Header */}
+      <div className="space-y-4 rounded-2xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-paper)] p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 space-y-1">
+            <h2
+              data-testid="daily-pack-date"
+              className="text-xl sm:text-2xl font-extrabold tracking-tight text-[var(--gb-slip-ink)] leading-tight"
+            >
+              {displayDate}
             </h2>
+            <p
+              data-testid="daily-pack-media-summary"
+              className="text-sm font-medium text-zinc-700"
+            >
+              {mediaCounts.videos} videos, {mediaCounts.pictures} pictures
+            </p>
           </div>
-          <p className="mt-0.5 text-xs text-zinc-600">
-            3 silent 1080×1920 MP4 videos + 2 picture posts. Checked against live catalogue prices.
-          </p>
+
+          <button
+            type="button"
+            onClick={() => void handleDownloadAll()}
+            disabled={downloadingAll || readyCount === 0 || isLoading}
+            data-testid="daily-pack-download-all"
+            className="inline-flex min-h-[44px] w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-4 text-sm font-extrabold text-[var(--gb-slip-ink)] hover:opacity-90 disabled:opacity-60 whitespace-nowrap cursor-pointer"
+          >
+            {downloadingAll ? (
+              <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+            ) : (
+              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+            )}
+            <span>Download all</span>
+          </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-zinc-300 bg-white p-0.5" title="Picture size (videos are always 1080×1920)">
+        {/* Daily posting progress */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-xs font-bold text-[var(--gb-slip-ink)]">
+            <span data-testid="daily-pack-progress" className="tabular-nums">
+              {postedCount} of {totalCount} posted
+            </span>
+            {readyCount < totalCount && !isLoading && (
+              <span className="text-zinc-600 tabular-nums">{readyCount} ready</span>
+            )}
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200">
+            <div
+              className="h-full bg-[var(--gb-slip-ink)] transition-all duration-200"
+              style={{width: `${progressPct}%`}}
+            />
+          </div>
+        </div>
+
+        {/* Secondary controls: picture size & shuffle pack */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-300/70 pt-3">
+          <div
+            className="inline-flex rounded-xl border border-zinc-300 bg-white p-0.5"
+            title="Picture size (videos are always 1080×1920)"
+          >
             {(['feed', 'tiktok'] as const).map((fmt) => {
               const active = format === fmt;
               return (
@@ -695,7 +856,7 @@ export function DailyPackSection({
                   onClick={() => setFormat(fmt)}
                   aria-pressed={active}
                   data-testid={`daily-pack-format-${fmt}`}
-                  className={`min-h-[40px] rounded-lg px-3 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[44px] rounded-lg px-3 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                     active
                       ? 'bg-[var(--gb-slip-ink)] text-white'
                       : 'text-zinc-700 hover:bg-zinc-100'
@@ -710,44 +871,45 @@ export function DailyPackSection({
           <button
             type="button"
             onClick={() => setPackSeed((s) => s + 1)}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3 text-xs font-bold text-[var(--gb-slip-ink)] hover:bg-zinc-100 cursor-pointer"
+            disabled={isLoading}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3.5 text-xs font-bold text-[var(--gb-slip-ink)] hover:bg-zinc-100 disabled:opacity-60 whitespace-nowrap cursor-pointer"
           >
             <Shuffle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Shuffle pack</span>
           </button>
-
-          <button
-            type="button"
-            onClick={() => void handleDownloadAll()}
-            disabled={downloadingAll || readyCount === 0}
-            data-testid="daily-pack-download-all"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-3.5 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:opacity-90 disabled:opacity-60 cursor-pointer whitespace-nowrap"
-          >
-            {downloadingAll ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            )}
-            <span>Download all 5</span>
-          </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {cards.map((card) => (
-          <DailyPackCardView
-            key={card.slotId}
-            card={card}
-            format={format}
-            todayIso={todayIso}
-            fontsReady={fontsReady}
-            loadImage={loadImage}
-            onCopyText={onCopyText}
-            onShuffle={() => handleShuffleSlot(card)}
-            onRegisterExporter={registerExporter}
-          />
-        ))}
-      </div>
+      {/* Loading state or full-width card stack */}
+      {isLoading && cards.length === 0 ? (
+        <div data-testid="daily-pack-loading" className="space-y-5">
+          <p className="flex items-center justify-center gap-2 text-sm font-semibold text-zinc-700">
+            <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+            <span>Loading today&apos;s specials across all 8 supermarkets…</span>
+          </p>
+          <DailyPackSkeletonCard index={0} />
+          <DailyPackSkeletonCard index={1} />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-6">
+          {cards.map((card) => (
+            <DailyPackCardView
+              key={card.slotId}
+              card={card}
+              format={format}
+              todayIso={todayIso}
+              fontsReady={fontsReady}
+              isPosted={postedSlots.has(card.slotId)}
+              isNextDue={nextDueSlotId === card.slotId}
+              onTogglePosted={() => handleTogglePosted(card.slotId)}
+              loadImage={loadImage}
+              onCopyText={onCopyText}
+              onShuffle={() => handleShuffleSlot(card)}
+              onRegisterExporter={registerExporter}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

@@ -355,6 +355,7 @@ export function ContentStudioPage({
   const [lastErrorCode, setLastErrorCode] = useState('');
   const [popupAttempts, setPopupAttempts] = useState(0);
 
+  const [studioTab, setStudioTab] = useState<'today' | 'more'>('today');
   const [manifestTick, setManifestTick] = useState(0);
   const [loadedCanvasImage, setLoadedCanvasImage] = useState<HTMLImageElement | null>(
     null
@@ -1161,19 +1162,21 @@ export function ContentStudioPage({
               GB
             </span>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
+              <div className="flex items-baseline gap-2">
                 <h1
                   style={{fontFamily: 'var(--font-flyer)'}}
                   className="truncate text-lg sm:text-xl font-extrabold tracking-tight text-[var(--gb-slip-ink)]"
                 >
                   Content Studio
                 </h1>
-                <span className="rounded border border-[var(--gb-slip-ink)] bg-[var(--gb-slip-paper)] px-1.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--gb-slip-ink)]">
-                  Admin
+                <span className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--gb-slip-ink)]/75">
+                  · Admin
                 </span>
               </div>
               <p className="font-mono text-xs font-semibold text-[var(--gb-slip-ink)]/80">
-                {allSpecials.length.toLocaleString()} items across 8 stores · Multi-store &amp; single-shop
+                {allSpecials.length > 0
+                  ? `${allSpecials.length.toLocaleString()} items across 8 stores`
+                  : 'Daily pack & post tools'}
               </p>
             </div>
           </div>
@@ -1189,7 +1192,7 @@ export function ContentStudioPage({
                   className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-ink)] px-3 py-1.5 text-xs font-bold text-[var(--gb-slip-yellow)] hover:bg-zinc-800 transition-colors cursor-pointer"
                 >
                   <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="max-w-[160px] truncate">
+                  <span className="max-w-[140px] truncate">
                     {adminActor || fbUser?.email || 'Admin unlocked'}
                   </span>
                   <LogOut className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
@@ -1207,14 +1210,14 @@ export function ContentStudioPage({
                   ) : (
                     <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  <span>{fbUser ? 'Switch Google (Admin)' : 'Sign in (Admin)'}</span>
+                  <span>{fbUser ? 'Switch Google' : 'Sign in'}</span>
                 </button>
               )
             )}
 
             <a
               href="/"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-paper)] px-3 py-1.5 text-xs font-bold text-[var(--gb-slip-ink)] hover:bg-white transition-colors"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-paper)] px-3 py-1.5 text-xs font-bold text-[var(--gb-slip-ink)] hover:bg-white transition-colors whitespace-nowrap"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Back to app</span>
@@ -1223,16 +1226,93 @@ export function ContentStudioPage({
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:py-6">
-        {catalogueStatus === 'loading' && allSpecials.length === 0 ? (
-          <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--gb-slip-ink)]/25 bg-white p-8 text-center">
+      <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6 space-y-5">
+        {/* Two-tab switcher: Today (default) and More tools */}
+        <div
+          role="tablist"
+          aria-label="Content Studio sections"
+          className="mx-auto grid max-w-2xl grid-cols-2 gap-1 rounded-2xl border-2 border-[var(--gb-slip-ink)] bg-white p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            id="content-tab-today"
+            aria-selected={studioTab === 'today'}
+            aria-controls="content-panel-today"
+            data-testid="content-tab-today"
+            onClick={() => setStudioTab('today')}
+            className={`inline-flex min-h-[44px] items-center justify-center rounded-xl px-3 text-sm font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+              studioTab === 'today'
+                ? 'bg-[var(--gb-slip-ink)] text-[var(--gb-slip-yellow)]'
+                : 'text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-paper)]'
+            }`}
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="content-tab-more"
+            aria-selected={studioTab === 'more'}
+            aria-controls="content-panel-more"
+            data-testid="content-tab-more"
+            onClick={() => setStudioTab('more')}
+            className={`inline-flex min-h-[44px] items-center justify-center rounded-xl px-3 text-sm font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+              studioTab === 'more'
+                ? 'bg-[var(--gb-slip-ink)] text-[var(--gb-slip-yellow)]'
+                : 'text-[var(--gb-slip-ink)] hover:bg-[var(--gb-slip-paper)]'
+            }`}
+          >
+            More tools
+          </button>
+        </div>
+
+        {studioTab === 'today' ? (
+          <div id="content-panel-today" role="tabpanel" aria-labelledby="content-tab-today">
+            {!(catalogueStatus === 'loading' && allSpecials.length === 0) &&
+            allSpecials.length === 0 ? (
+              <div className="mx-auto flex max-w-2xl min-h-[320px] flex-col items-center justify-center gap-4 rounded-2xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-paper)] p-8 text-center">
+                <p className="text-base font-bold text-[var(--gb-slip-ink)]">
+                  No matching specials found right now.
+                </p>
+                <button
+                  type="button"
+                  onClick={onRetryLoad}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--gb-slip-ink)] px-4 text-sm font-bold text-[var(--gb-slip-yellow)] cursor-pointer"
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  <span>Reload current specials</span>
+                </button>
+              </div>
+            ) : (
+              <DailyPackSection
+                catalogue={catalogue}
+                catalogueMeta={catalogueMeta}
+                isLoading={catalogueStatus === 'loading' && allSpecials.length < 200}
+                onCopyText={copyTextToClipboard}
+                loadImage={loadCanvasSafeImageElement}
+              />
+            )}
+          </div>
+        ) : catalogueStatus === 'loading' && allSpecials.length === 0 ? (
+          <div
+            id="content-panel-more"
+            role="tabpanel"
+            aria-labelledby="content-tab-more"
+            className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--gb-slip-ink)]/25 bg-white p-8 text-center"
+          >
             <Loader2 className="h-7 w-7 animate-spin text-[var(--gb-slip-ink)]" aria-hidden="true" />
             <p className="font-mono text-sm font-semibold text-[var(--gb-slip-ink)]">
               Loading current specials across all 8 supermarkets…
             </p>
           </div>
         ) : allSpecials.length === 0 ? (
-          <div className="flex min-h-[320px] flex-col items-center justify-center gap-4 rounded-2xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-paper)] p-8 text-center">
+          <div
+            id="content-panel-more"
+            role="tabpanel"
+            aria-labelledby="content-tab-more"
+            className="flex min-h-[320px] flex-col items-center justify-center gap-4 rounded-2xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-paper)] p-8 text-center"
+          >
             <p className="text-base font-bold text-[var(--gb-slip-ink)]">
               No matching specials found right now.
             </p>
@@ -1246,14 +1326,12 @@ export function ContentStudioPage({
             </button>
           </div>
         ) : (
-          <>
-            <DailyPackSection
-              catalogue={catalogue}
-              catalogueMeta={catalogueMeta}
-              onCopyText={copyTextToClipboard}
-              loadImage={loadCanvasSafeImageElement}
-            />
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+          <div
+            id="content-panel-more"
+            role="tabpanel"
+            aria-labelledby="content-tab-more"
+            className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start"
+          >
             {/* LEFT: CURRENT & WEEKEND SPECIAL PICKER */}
             <section
               aria-label="Pick current special"
@@ -2106,7 +2184,6 @@ export function ContentStudioPage({
               </div>
             </section>
           </div>
-          </>
         )}
       </main>
     </div>

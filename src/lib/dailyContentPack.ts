@@ -167,7 +167,99 @@ export function isDailyPackVideoSlot(slotId: DailyPackSlotId): boolean {
 export const DAILY_PACK_FOOTER_URL = 'grocerybuddyza.co.za';
 export const DAILY_PACK_DISCLAIMER = 'Check in store. Not sponsored.';
 export const PACK_HISTORY_STORAGE_KEY = 'gb_za_daily_pack_history_v1';
+export const PACK_POSTED_STORAGE_KEY = 'gb_za_daily_pack_posted_v1';
 export const PACK_NO_REPEAT_DAYS = 7;
+
+export interface DailyPackPostedState {
+  dateIso: string;
+  postedSlotIds: DailyPackSlotId[];
+}
+
+export function readPostedPackSlots(todayIso: string): Set<DailyPackSlotId> {
+  if (typeof window === 'undefined' || !window.localStorage) return new Set();
+  try {
+    const raw = window.localStorage.getItem(PACK_POSTED_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw) as Partial<DailyPackPostedState>;
+    if (!parsed || parsed.dateIso !== todayIso || !Array.isArray(parsed.postedSlotIds)) {
+      return new Set();
+    }
+    const valid = parsed.postedSlotIds.filter((id): id is DailyPackSlotId =>
+      DAILY_PACK_ORDER.includes(id as DailyPackSlotId)
+    );
+    return new Set(valid);
+  } catch {
+    return new Set();
+  }
+}
+
+export function writePostedPackSlots(todayIso: string, posted: Set<DailyPackSlotId>): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const payload: DailyPackPostedState = {
+      dateIso: todayIso,
+      postedSlotIds: DAILY_PACK_ORDER.filter((id) => posted.has(id)),
+    };
+    window.localStorage.setItem(PACK_POSTED_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function togglePostedSlot(
+  current: Set<DailyPackSlotId>,
+  slotId: DailyPackSlotId
+): Set<DailyPackSlotId> {
+  const next = new Set(current);
+  if (next.has(slotId)) {
+    next.delete(slotId);
+  } else {
+    next.add(slotId);
+  }
+  return next;
+}
+
+export function findNextPostDueSlotId(
+  cards: ReadonlyArray<Pick<DailyPackCardData, 'slotId' | 'status'>>,
+  posted: ReadonlySet<DailyPackSlotId>
+): DailyPackSlotId | null {
+  for (const card of cards) {
+    if (card.status === 'ready' && !posted.has(card.slotId)) {
+      return card.slotId;
+    }
+  }
+  return null;
+}
+
+export function formatPackDisplayDate(todayIso: string): string {
+  const ms = parseIsoUtc(todayIso);
+  if (ms === null) return todayIso;
+  try {
+    return new Intl.DateTimeFormat('en-ZA', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    }).format(new Date(ms));
+  } catch {
+    return todayIso;
+  }
+}
+
+export function countPackMediaTypes(
+  cards: ReadonlyArray<Pick<DailyPackCardData, 'slotId'>>
+): {videos: number; pictures: number} {
+  let videos = 0;
+  let pictures = 0;
+  for (const card of cards) {
+    if (isDailyPackVideoSlot(card.slotId)) {
+      videos += 1;
+    } else {
+      pictures += 1;
+    }
+  }
+  return {videos, pictures};
+}
 
 const STAPLE_CATEGORIES = new Set<CategoryKey>([
   'pantry',
@@ -218,10 +310,13 @@ const ALCOHOL_RE =
   /\b(?:wine|beer|lager|cider|whisky|whiskey|vodka|gin|rum|brandy|tequila|liqueur|liquor|champagne|prosecco|sparkling\s+wine|merlot|cabernet|shiraz|chardonnay|sauvignon|pinotage|chenin|bourbon|cognac|scotch|spirits?|shooter|seltzer|savanna|hunters|castle\s+lite|black\s+label|heineken|stella\s+artois|amstel|carling|windhoek|smirnoff|absolut|jc\s+le\s+roux|drostdy|kwv|klipdrift|richelieu|amarula|jagermeister|hennessy|glenfiddich|jack\s+daniels)\b/i;
 
 const APPLIANCE_OR_ELECTRONICS_RE =
-  /\b(?:air\s*fryer|microwave|kettle|toaster|blender|stand\s*mixer|hand\s*mixer|steam\s*iron|garment\s*steamer|ironing\s*board|vacuum|heater|desk\s*fan|pedestal\s*fan|tower\s*fan|fridge|freezer\s+chest|washing\s*machine|tumble\s*dryer|dishwasher\s*machine|stove|gas\s*stove|electric\s*oven|pressure\s*cooker|slow\s*cooker|rice\s*cooker|grill\s*maker|sandwich\s*maker|waffle\s*maker|coffee\s*machine|espresso\s*machine|television|oled|qled|led\s+tv|smart\s+tv|soundbar|speaker|headphone|earbud|earphone|airpods|laptop|notebook|tablet|ipad|smartphone|iphone|samsung\s+galaxy|charger|usb\s*cable|power\s*bank|wi[- ]?fi\s*router|printer|camera|console|playstation|xbox|nintendo|smartwatch|lamp|light\s*bulb|led\s+bulb|extension\s*cord|multi[- ]?plug|adapter|cordless\s*drill|drill|angle\s*grinder|jigsaw|battery|batteries|electric\s+toothbrush|shaver|trimmer|hair\s*dryer|straightener|curler|diffuser|humidifier|thermoscan|thermometer|bathroom\s*scale|kitchen\s*scale|sewing\s*machine|pressure\s*washer|generator|inverter|ups|monitor|keyboard|mouse|ssd|hard\s*drive|sd\s*card|bluetooth|wireless|mini\s*led|smart\s*plug)\b|\b\d{2,4}\s*w\b|\b(?:tv|4k|uhd)\b/i;
+  /\b(?:air\s*fryer|microwave|kettle|toaster|blender|stand\s*mixer|hand\s*mixer|steam\s*iron|garment\s*steamer|ironing\s*board|vacuum|heater|desk\s*fan|pedestal\s*fan|tower\s*fan|fridge|freezer\s+chest|washing\s*machine|tumble\s*dryer|dishwasher\s*machine|stove|gas\s*stove|electric\s*oven|pressure\s*cooker|slow\s*cooker|rice\s*cooker|grill\s*maker|sandwich\s*maker|waffle\s*maker|contact\s*grill|roaster\s*grill|rib\s*roaster|coffee\s*machine|espresso\s*machine|gas\s*braai|charcoal\s*braai|fire\s*pit|braai\s*grill|rotisserie|bbq|barbecue|burner\s+glass|drop[- ]?in|television|oled|qled|led\s+tv|smart\s+tv|soundbar|speaker|headphone|earbud|earphone|airpods|laptop|notebook|tablet|ipad|smartphone|iphone|samsung\s+galaxy|charger|usb\s*cable|power\s*bank|wi[- ]?fi\s*router|printer|camera|console|playstation|xbox|nintendo|smartwatch|lamp|light\s*bulb|led\s+bulb|extension\s*cord|multi[- ]?plug|adapter|cordless\s*drill|drill|angle\s*grinder|jigsaw|battery|batteries|electric\s+toothbrush|shaver|trimmer|hair\s*dryer|straightener|curler|diffuser|humidifier|thermoscan|thermometer|bathroom\s*scale|kitchen\s*scale|sewing\s*machine|pressure\s*washer|generator|inverter|ups|monitor|keyboard|mouse|ssd|hard\s*drive|sd\s*card|bluetooth|wireless|mini\s*led|smart\s*plug)\b|\b\d{2,4}\s*w\b|\b(?:tv|4k|uhd)\b/i;
+
+const SUPPLEMENT_OR_TONIC_RE =
+  /\b(?:chlorophyll|collagen|probiotic|prebiotic|electrolyte|protein\s*powder|whey|creatine|spirulina|moringa|matcha\s*powder|turmeric\s*powder|ginger\s*shot|beetroot\s*powder|elderberry|echinacea|ashwagandha|ginseng|acv\s*gumm|gumm(?:y|ies)|tonic|wellness\s*shot|immune\s*shot|detox|slimming|weight\s*loss|glow\s*tea|beauty\s*tea|skin\s*tea|healing\s*tea|ulcer|bloat\w*|global\s*elite|constipat\w*|liver\s*cleanse|blood\s*pressure|cholesterol|diabetes|arthritis|forever\s*aloe|aloe\s*(?:vera|peaches|berry|nectar|gel\s*drink)|green\s*tea\s*extract|liquid\s*iron|omega\s*3|multivitamin|vitamin\s*[a-z0-9]|b12|zinc|magnesium|calcium|iron\s*tonic|babalas|hangover|energy\s*shot|sausage\s*tree|umvongothi|herbal|tincture|remedy|pcos|fibroid|fertility|womb|yoni|menopause|prostate|supplements?|capsules?|tablets?)\b|\b\d+\s*mg\b/i;
 
 const PERSONAL_CARE_RE =
-  /\b(?:shampoo|conditioner|body\s*wash|body\s*lotion|body\s*butter|body\s*oil|body\s*mist|body\s*spray|moisturis\w*|serum|cleanser|toner|facial|face\s*wash|face\s*mask|face\s*cream|night\s*cream|day\s*cream|eye\s*cream|sunscreen|spf\s*\d+|perfume|eau\s*de|parfum|cologne|edt\b|edp\b|deodorant|roll[- ]?on|antiperspirant|makeup|mascara|lipstick|lip\s*gloss|foundation|concealer|eyeliner|blusher|bronzer|primer|nail\s*polish|nail\s*care|cuticle|hair\s*(?:gel|oil|spray|dye|colour|color|mask|treatment|relaxer|care|brush|mousse)|foam\s*mousse|styling\s*gel|wax\s*stick|normal\s*hair|curly\s*hair|dry\s*hair|leave[- ]?in|scalp|dandruff|keratin|argan\s*oil|castor\s*oil|essential\s*oil|wig|braids?|weave|pomade|tooth\s*brush|toothbrush|toothpaste|mouthwash|dental|floss|razor|shav(?:e|ing)|epilator|wax\s*strip|sanitary|tampon|panty\s*liner|condom|lubricant|vitamin|supplement|sausage\s*tree|umvongothi|herbal|tincture|remedy|pcos|fibroid|fertility|womb|yoni|menopause|prostate|detox|slimming|weight\s*loss|pain\s*relief|cough|flu|allergy|ointment|eczema|skincare|beauty|cosmetic|fragrance|bath\s*salt|bubble\s*bath|hand\s*cream|foot\s*cream|lip\s*balm|cotton\s*buds?|cotton\s*pads?|cotton\s*wool|tweezers?|pumice|loofah|baby\s*lotion|baby\s*shampoo|baby\s*oil|baby\s*powder|bum\s*cream|teether|stroller|pram|leggings|bodysuit|romper|toilet\s*trainer)\b|\b\d+\s*mg\b/i;
+  /\b(?:shampoo|conditioner|body\s*wash|body\s*lotion|body\s*butter|body\s*oil|body\s*mist|body\s*spray|moisturis\w*|serum|cleanser|toner|facial|face\s*wash|face\s*mask|face\s*cream|night\s*cream|day\s*cream|eye\s*cream|sunscreen|spf\s*\d+|perfume|eau\s*de|parfum|cologne|edt\b|edp\b|deodorant|roll[- ]?on|antiperspirant|makeup|mascara|lipstick|lip\s*gloss|foundation|concealer|eyeliner|blusher|bronzer|primer|nail\s*polish|nail\s*care|cuticle|hair\s*(?:gel|oil|spray|dye|colour|color|mask|treatment|relaxer|care|brush|mousse)|foam\s*mousse|styling\s*gel|wax\s*stick|normal\s*hair|curly\s*hair|dry\s*hair|leave[- ]?in|scalp|dandruff|keratin|argan\s*oil|castor\s*oil|essential\s*oil|wig|braids?|weave|pomade|tooth\s*brush|toothbrush|toothpaste|mouthwash|dental|floss|razor|blade\s*men|oneblade|philips\s*blade|shav(?:e|ing)|epilator|wax\s*strip|sanitary|tampon|panty\s*liner|condom|lubricant|pain\s*relief|cough|flu|allergy|ointment|eczema|skincare|beauty|cosmetic|fragrance|bath\s*salt|bubble\s*bath|hand\s*cream|foot\s*cream|lip\s*balm|cotton\s*buds?|cotton\s*pads?|cotton\s*wool|tweezers?|pumice|loofah|baby\s*lotion|baby\s*shampoo|baby\s*oil|baby\s*powder|bum\s*cream|teether|stroller|pram|leggings|bodysuit|romper|toilet\s*trainer)\b/i;
 
 const BABY_ESSENTIAL_RE = /\b(?:napp(?:y|ies)|diapers?|baby\s*wipes?|wet\s*wipes?|swim\s*pants?|pull[- ]?ups?)\b/i;
 
@@ -229,7 +324,28 @@ const HOUSEHOLD_ESSENTIAL_RE =
   /\b(?:washing\s*powder|laundry|detergent|fabric\s*softener|sta[- ]?soft|comfort|omo|surf|skip|ariel|maq|dishwash\w*|sunlight|handy\s*andy|domestos|jik|bleach|toilet\s*(?:paper|tissue|roll|cleaner|block)|bath(?:room)?\s*tissue|facial\s*tissue|tissues?|paper\s*towel|kitchen\s*towel|roller\s*towel|serviette|napkin|bin\s*bag|refuse\s*bag|black\s*bag|trash\s*bag|garbage\s*bag|freezer\s*bag|zip\s*bag|ziplock|cling\s*(?:wrap|film)|foil|baking\s*paper|wax\s*paper|sponge|scourer|dish\s*cloth|cleaning\s*cloth|microfibre|floor\s*cleaner|surface\s*cleaner|multi[- ]?surface|window\s*cleaner|oven\s*cleaner|drain\s*cleaner|disinfectant|air\s*freshener|doom|insect|fly\s*spray|mosquito|matches|firelighter|charcoal|briquette|dish\s*brush|scrub\s*brush|stain\s*remover|vanish|rubber\s*gloves|cleaning\s*gloves|mop\s+refill|broom|dustpan|napp(?:y|ies)|diapers?|baby\s*wipes?|wet\s*wipes?|soap\s+powder)\b/i;
 
 const NON_FOOD_OR_DRINK_RE =
-  /\b(?:styling\s*gel|hair\s*gel|hair\s*oil|body\s*wash|shampoo|conditioner|lotion|serum|perfume|deodorant|toothpaste|toothbrush|mouthwash|detergent|bleach|dishwash\w*|toilet\s*cleaner|dog\s*food|cat\s*food|pet\s*food|litter)\b/i;
+  /\b(?:styling\s*gel|hair\s*gel|hair\s*oil|body\s*wash|shampoo|conditioner|lotion|serum|perfume|deodorant|toothpaste|toothbrush|mouthwash|detergent|bleach|dishwash\w*|toilet\s*cleaner|dog\s*food|cat\s*food|pet\s*food|litter|kitchen\s*cloths?|terry\s*cotton|tea\s*towels?|bath\s*towels?|hand\s*towels?|dish\s*cloths?|duvet|pillow|cushion|blanket)\b/i;
+
+const EVERYDAY_STAPLE_SPOTLIGHT_RE =
+  /\b(?:maize\s*meal|mielie\s*meal|mealie\s*meal|rice|flour|sugar|oil|sunflower\s*oil|canola\s*oil|olive\s*oil|pasta|spaghetti|macaroni|penne|noodles?|oats|porridge|cereal|weet[- ]?bix|weetbix|corn\s*flakes|muesli|samp|bread|loaf|milk|amasi|maas|yoghurt|yogurt|cheese|butter|margarine|spread|eggs?|chicken|beef|pork|lamb|mince|steak|boerewors|wors|sausage|bacon|vienna|polony|ham|fish|pilchards?|tuna|hake|baked\s*beans|beans|lentils?|peanut\s*butter|jam|honey|tomato\s*sauce|mayo(?:nnaise)?|chutney|soup|stock|spice|salt|tea|rooibos|coffee|nescafe|nescafé|jacobs|douwe\s*egberts|ricoffy|frisco|juice|water|cola|soft\s*drink|potato(?:es)?|onion|tomato|carrot|apple|banana|orange|spinach|cabbage|washing\s*powder|laundry|detergent|fabric\s*softener|sta[- ]?soft|dishwash\w*|sunlight|handy\s*andy|domestos|jik|bleach|toilet\s*(?:paper|tissue|roll)|paper\s*towel|bin\s*bag|refuse\s*bag|foil|cling\s*wrap|napp(?:y|ies)|diapers?|baby\s*wipes?|sauce|ketchup|vinegar|bicarbonate|baking\s*powder|tinned|canned|peas|corn|mixed\s*veg|frozen\s*chips)\b/i;
+
+const DRINK_CATEGORY_SET = new Set<CategoryKey>(['drinks', 'hot']);
+
+export function isSupplementOrTonic(product: Pick<IndexedProduct, 'name' | 'category'>): boolean {
+  if (product.category === 'health') return true;
+  return SUPPLEMENT_OR_TONIC_RE.test(product.name || '');
+}
+
+export function isEverydayStapleForSpotlight(
+  product: Pick<IndexedProduct, 'name' | 'category'>
+): boolean {
+  if (!isDailyEssentialEligible(product)) return false;
+  if (isSupplementOrTonic(product)) return false;
+  if (product.category === 'bakery' || product.category === 'dairy' || product.category === 'meat' || product.category === 'produce') {
+    return true;
+  }
+  return EVERYDAY_STAPLE_SPOTLIGHT_RE.test(product.name || '');
+}
 
 export type FamilyBasketKind =
   | 'starch'
@@ -256,6 +372,7 @@ export function isAlcoholProduct(product: Pick<IndexedProduct, 'name' | 'categor
  */
 export function isDailyEssentialEligible(product: Pick<IndexedProduct, 'name' | 'category'>): boolean {
   if (isAlcoholProduct(product)) return false;
+  if (isSupplementOrTonic(product)) return false;
   const name = product.name || '';
   if (APPLIANCE_OR_ELECTRONICS_RE.test(name)) return false;
 
@@ -1086,9 +1203,6 @@ export function buildDailyContentPack(
   const usedInPack = new Set<string>();
   const isAvailable = (p: IndexedProduct) => !blockedIds.has(p.id) && !usedInPack.has(p.id);
 
-  const activeStaples = catalogue.filter(
-    (p) => isOfferActive(p, catalogueMeta, todayIso) && isStapleEligible(p) && hasPhoto(p)
-  );
   const activeEssentials = catalogue.filter(
     (p) => isOfferActive(p, catalogueMeta, todayIso) && isDailyEssentialEligible(p) && hasPhoto(p)
   );
@@ -1164,13 +1278,13 @@ export function buildDailyContentPack(
     }
   }
 
-  // 2) 10:00 Hero Deal — ONLY food, non-alcoholic drinks & everyday household essentials;
+  // 2) 10:00 Hero Deal — ONLY everyday staples (no supplements, no alcohol, no personal care/appliances);
   //    REQUIRES a verified previous rand price or exact rand saving (never % or "on selected").
   {
     const slotId: DailyPackSlotId = 'hero_deal';
     const meta = DAILY_PACK_SLOT_META[slotId];
     const heroCandidates = activeEssentials
-      .filter((p) => isAvailable(p))
+      .filter((p) => isAvailable(p) && isEverydayStapleForSpotlight(p))
       .map((product) => ({product, truth: getOfferPriceTruth(product, catalogueMeta)}))
       .filter(({truth}) => truth.wasPrice !== null && truth.realSaving >= 2)
       .sort((a, b) => b.truth.realSaving / (b.truth.wasPrice || 1) - a.truth.realSaving / (a.truth.wasPrice || 1));
@@ -1339,12 +1453,12 @@ export function buildDailyContentPack(
     }
   }
 
-  // 4) 16:00 Guess the Price — 1 food/non-alcoholic drink/everyday household staple with 3 options (answer only in caption)
+  // 4) 16:00 Guess the Price — 1 everyday staple (no supplements) with 3 options (answer only in caption)
   {
     const slotId: DailyPackSlotId = 'guess_the_price';
     const meta = DAILY_PACK_SLOT_META[slotId];
     const candidates = activeEssentials
-      .filter((p) => isAvailable(p) && p.price >= 15 && p.price <= 250)
+      .filter((p) => isAvailable(p) && isEverydayStapleForSpotlight(p) && p.price >= 15 && p.price <= 250)
       .map((product) => ({product, truth: getOfferPriceTruth(product, catalogueMeta)}))
       .sort((a, b) => b.truth.realSaving - a.truth.realSaving || a.product.name.localeCompare(b.product.name));
     const chosen = rotatePick(candidates.slice(0, 30), seed);
@@ -1355,7 +1469,7 @@ export function buildDailyContentPack(
         title: meta.title,
         status: 'empty',
         emptyReason:
-          'No active food, drink, or everyday household staple in the quiz price range with a verified photo today.',
+          'No everyday staple in the quiz price range with a verified photo is available right now.',
         themeId: themeFor(slotId),
         layoutVariant: layoutFor(slotId, 3),
         productIds: [],
@@ -1383,11 +1497,11 @@ export function buildDailyContentPack(
     }
   }
 
-  // 5) 19:00 Deadline — active specials ending soonest with real end date
+  // 5) 19:00 Deadline — active essentials ending soonest, max 1 drink, mixed categories
   {
     const slotId: DailyPackSlotId = 'deadline';
     const meta = DAILY_PACK_SLOT_META[slotId];
-    const dated = activeStaples
+    const dated = activeEssentials
       .filter((p) => isAvailable(p))
       .map((product) => ({product, truth: getOfferPriceTruth(product, catalogueMeta)}))
       .filter(({truth}) => Boolean(truth.validUntilIso && truth.validUntilIso >= todayIso))
@@ -1398,12 +1512,59 @@ export function buildDailyContentPack(
         return b.truth.realSaving - a.truth.realSaving;
       });
 
-    const soonestDate = dated[0]?.truth.validUntilIso ?? null;
-    const sameEndPool = soonestDate ? dated.filter((d) => d.truth.validUntilIso === soonestDate) : [];
-    const offset = sameEndPool.length > 0 ? (Math.abs(seed) * 4) % sameEndPool.length : 0;
-    const picked: Array<{product: IndexedProduct; truth: OfferPriceTruth}> = [];
-    for (let i = 0; i < sameEndPool.length && picked.length < 4; i++) {
-      picked.push(sameEndPool[(offset + i) % sameEndPool.length]);
+    const pickMixedDeadline = (pool: Array<{product: IndexedProduct; truth: OfferPriceTruth}>, startOffset: number) => {
+      const picked: Array<{product: IndexedProduct; truth: OfferPriceTruth}> = [];
+      const usedCats = new Set<string>();
+      let drinkCount = 0;
+
+      const isDrink = (entry: {product: IndexedProduct}) => DRINK_CATEGORY_SET.has(entry.product.category);
+      const tryAdd = (entry: {product: IndexedProduct; truth: OfferPriceTruth}, requireNewCat: boolean) => {
+        if (picked.length >= 4) return;
+        if (picked.some((p) => p.product.id === entry.product.id)) return;
+        if (isDrink(entry) && drinkCount >= 1) return;
+        if (requireNewCat && usedCats.has(entry.product.category)) return;
+        picked.push(entry);
+        usedCats.add(entry.product.category);
+        if (isDrink(entry)) drinkCount += 1;
+      };
+
+      // Pass 1: distinct categories (preferring non-drinks first so at most 1 drink appears cleanly)
+      const ordered = pool.map((_, i) => pool[(startOffset + i) % pool.length]);
+      for (const entry of ordered) {
+        if (!isDrink(entry)) tryAdd(entry, true);
+      }
+      for (const entry of ordered) {
+        if (isDrink(entry)) tryAdd(entry, true);
+      }
+      // Pass 2: if fewer than 4 categories exist on that date, fill remaining slots with non-drinks
+      for (const entry of ordered) {
+        if (!isDrink(entry)) tryAdd(entry, false);
+      }
+      return picked;
+    };
+
+    const uniqueDates = Array.from(
+      new Set(dated.map((d) => d.truth.validUntilIso).filter((d): d is string => Boolean(d)))
+    ).sort();
+
+    let soonestDate: string | null = uniqueDates[0] ?? null;
+    let picked: Array<{product: IndexedProduct; truth: OfferPriceTruth}> = [];
+
+    // Prefer the soonest end date that offers at least 2 distinct categories (so we don't show 1 lone sparkling drink)
+    for (const dateIso of uniqueDates) {
+      const datePool = dated.filter((d) => d.truth.validUntilIso === dateIso);
+      const offset = datePool.length > 0 ? (Math.abs(seed) * 4) % datePool.length : 0;
+      const candidate = pickMixedDeadline(datePool, offset);
+      const distinctCats = new Set(candidate.map((c) => c.product.category)).size;
+      if (distinctCats >= 2) {
+        soonestDate = dateIso;
+        picked = candidate;
+        break;
+      }
+      if (picked.length === 0 && candidate.length > 0) {
+        soonestDate = dateIso;
+        picked = candidate;
+      }
     }
 
     if (picked.length === 0 || !soonestDate) {
@@ -1412,7 +1573,7 @@ export function buildDailyContentPack(
         time: meta.time,
         title: meta.title,
         status: 'empty',
-        emptyReason: 'No active specials with a confirmed end date and photo today.',
+        emptyReason: 'No active food or household specials with a confirmed end date and photo today.',
         themeId: themeFor(slotId),
         layoutVariant: layoutFor(slotId, 4),
         productIds: [],

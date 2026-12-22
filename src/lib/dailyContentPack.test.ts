@@ -10,14 +10,20 @@ import {
   buildDailyContentPack,
   classifyFamilyBasketKind,
   countCaptionHashtags,
+  countPackMediaTypes,
+  findNextPostDueSlotId,
   findStrictPriceGapPairs,
   formatComparePriceLabel,
+  formatPackDisplayDate,
   getOfferPriceTruth,
   hasMemberCardText,
   isDailyEssentialEligible,
+  isEverydayStapleForSpotlight,
   isExplicitPrevPriceOrSavingNote,
+  isSupplementOrTonic,
   nextLayoutVariant,
   nextThemeId,
+  togglePostedSlot,
 } from './dailyContentPack';
 import {renderDailyPackCanvas} from './dailyContentCanvas';
 import {computeDailyVideoTimeline, renderDailyPackVideoFrame} from './dailyPackVideo';
@@ -650,3 +656,104 @@ test('Family Basket enforces 4 distinct staple kinds under R600 and never fabric
   assert.ok((fb.basketTotal ?? 9999) < FAMILY_BASKET_MAX_TOTAL);
   assert.equal(new Set(fb.basketItems!.map((i) => classifyFamilyBasketKind(i.product))).size, 4);
 });
+
+test('Hero Deal and Guess the Price reject supplements/tonics and pick everyday staples only', () => {
+  assert.equal(isSupplementOrTonic({name: 'True Organics Liquid Chlorophyll juice 3 x 500 ml', category: 'drinks'}), true);
+  assert.equal(isSupplementOrTonic({name: 'Vital Collagen Powder 300g', category: 'pantry'}), true);
+  assert.equal(isSupplementOrTonic({name: 'Superfood Detox Tonic 500ml', category: 'drinks'}), true);
+  assert.equal(isSupplementOrTonic({name: 'Daily Multivitamin 60 Tablets', category: 'health'}), true);
+
+  assert.equal(isEverydayStapleForSpotlight({name: 'True Organics Liquid Chlorophyll juice 3 x 500 ml', category: 'drinks'}), false);
+  assert.equal(isEverydayStapleForSpotlight({name: 'Ace Maize Meal 5kg', category: 'pantry'}), true);
+  assert.equal(isEverydayStapleForSpotlight({name: 'Clover Full Cream Milk 2L', category: 'dairy'}), true);
+  assert.equal(isEverydayStapleForSpotlight({name: 'Twinsaver 2-Ply Toilet Paper 18pk', category: 'household'}), true);
+  assert.equal(isEverydayStapleForSpotlight({name: 'Omo Auto Washing Powder 2kg', category: 'household'}), true);
+  assert.equal(isEverydayStapleForSpotlight({name: 'Pampers Active Baby Nappies 68pk', category: 'baby'}), true);
+
+  const supplementsOnly = [
+    makeProduct({
+      id: 'sup-1',
+      name: 'True Organics Liquid Chlorophyll juice 3 x 500 ml',
+      store: 'makro',
+      category: 'drinks',
+      price: 129,
+      wasPrice: 199,
+    }),
+    makeProduct({
+      id: 'sup-2',
+      name: 'Glow Collagen Peptides Powder 300g',
+      store: 'dischem',
+      category: 'pantry',
+      price: 189,
+      wasPrice: 289,
+    }),
+    makeProduct({
+      id: 'sup-3',
+      name: 'Herbal Immune Booster Tonic 500ml',
+      store: 'clicks',
+      category: 'health',
+      price: 79,
+      wasPrice: 119,
+    }),
+  ];
+  const pack = buildDailyContentPack(supplementsOnly, null, {todayIso: TODAY});
+  assert.equal(pack.find((c) => c.slotId === 'hero_deal')?.status, 'empty');
+  assert.equal(pack.find((c) => c.slotId === 'guess_the_price')?.status, 'empty');
+});
+
+test('Deadline shows at most one drink, mixes categories, and skips drink-only earlier dates when mixed date exists', () => {
+  const mixedCatalogue = [
+    // Sooner date with drinks only -> should be skipped in favour of 2026-12-23 which mixes categories
+    makeProduct({id: 'dr-early-1', name: 'Coo-ee Sparkling Drink 2L', store: 'checkers', category: 'drinks', price: 15, validUntil: '2026-12-22'}),
+    makeProduct({id: 'dr-early-2', name: 'Stoney Ginger Beer 1.5L', store: 'checkers', category: 'drinks', price: 19, validUntil: '2026-12-22'}),
+    // Mixed-category date 2026-12-23 with multiple drinks + pantry + dairy + household
+    makeProduct({id: 'dr-1', name: 'Coca-Cola Original 2L', store: 'shoprite', category: 'drinks', price: 22, wasPrice: 30, validUntil: '2026-12-23'}),
+    makeProduct({id: 'dr-2', name: 'Fanta Orange 2L', store: 'shoprite', category: 'drinks', price: 21, wasPrice: 29, validUntil: '2026-12-23'}),
+    makeProduct({id: 'dr-3', name: 'Rooibos Tea 80pk', store: 'shoprite', category: 'hot', price: 32, wasPrice: 44, validUntil: '2026-12-23'}),
+    makeProduct({id: 'food-1', name: 'Koo Baked Beans 410g', store: 'shoprite', category: 'pantry', price: 14, wasPrice: 20, validUntil: '2026-12-23'}),
+    makeProduct({id: 'dairy-1', name: 'Clover Full Cream Milk 2L', store: 'pnp', category: 'dairy', price: 31, wasPrice: 40, validUntil: '2026-12-23'}),
+    makeProduct({id: 'produce-1', name: 'Crisp Apples 1.5kg', store: 'spar', category: 'produce', price: 24, wasPrice: 32, validUntil: '2026-12-23'}),
+    makeProduct({id: 'hh-1', name: 'Sunlight Liquid 750ml', store: 'checkers', category: 'household', price: 29, wasPrice: 38, validUntil: '2026-12-23'}),
+    makeProduct({id: 'hero-sep', name: 'Ace Maize Meal 5kg', store: 'checkers', category: 'pantry', price: 49, wasPrice: 89, validUntil: '2026-12-28'}),
+  ];
+  const pack = buildDailyContentPack(mixedCatalogue, null, {todayIso: TODAY});
+  const dl = pack.find((c) => c.slotId === 'deadline')!;
+  assert.equal(dl.status, 'ready');
+  assert.equal(dl.validUntilIso, '2026-12-23');
+  const items = dl.deadlineItems ?? [];
+  assert.equal(items.length, 4);
+  const drinkCount = items.filter((i) => i.product.category === 'drinks' || i.product.category === 'hot').length;
+  assert.ok(drinkCount <= 1, `expected at most 1 drink in deadline, got ${drinkCount}`);
+  const uniqueCategories = new Set(items.map((i) => i.product.category));
+  assert.ok(uniqueCategories.size >= 3, `expected mixed categories in deadline, got ${[...uniqueCategories].join(', ')}`);
+});
+
+test('Today pack helpers count media types, format date, toggle posted slots, and advance next due', () => {
+  const samplePack = buildDailyContentPack([], null, {todayIso: TODAY});
+  const counts = countPackMediaTypes(samplePack);
+  assert.deepEqual(counts, {videos: 3, pictures: 2});
+
+  const formattedDate = formatPackDisplayDate('2026-12-22');
+  assert.match(formattedDate, /22/);
+  assert.match(formattedDate, /Dec/i);
+
+  const cards = [
+    {slotId: 'price_gap' as const, status: 'ready' as const},
+    {slotId: 'hero_deal' as const, status: 'empty' as const},
+    {slotId: 'family_basket' as const, status: 'ready' as const},
+    {slotId: 'guess_the_price' as const, status: 'ready' as const},
+    {slotId: 'deadline' as const, status: 'ready' as const},
+  ];
+  let posted = new Set<'price_gap' | 'hero_deal' | 'family_basket' | 'guess_the_price' | 'deadline'>();
+  assert.equal(findNextPostDueSlotId(cards, posted), 'price_gap');
+
+  posted = togglePostedSlot(posted, 'price_gap');
+  assert.equal(posted.has('price_gap'), true);
+  // Skips empty hero_deal and advances to family_basket
+  assert.equal(findNextPostDueSlotId(cards, posted), 'family_basket');
+
+  posted = togglePostedSlot(posted, 'price_gap');
+  assert.equal(posted.has('price_gap'), false);
+  assert.equal(findNextPostDueSlotId(cards, posted), 'price_gap');
+});
+
