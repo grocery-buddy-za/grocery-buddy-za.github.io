@@ -10,6 +10,7 @@ import {
   DAILY_PACK_FORMATS,
   type DailyPackCardData,
   type DailyPackFormat,
+  formatValidUntilText,
   getThemeById,
 } from './dailyContentPack';
 
@@ -115,7 +116,12 @@ function drawFooter(
   ctx.font = `600 26px ${BODY_FONT}`;
   ctx.fillStyle = muted;
   ctx.textAlign = 'right';
-  ctx.fillText(`Valid until ${validUntilLabel}`, x + w, dividerY + 19, w * 0.44);
+  ctx.fillText(
+    validUntilLabel === '—' ? '—' : formatValidUntilText(validUntilLabel),
+    x + w,
+    dividerY + 19,
+    w * 0.44
+  );
 
   ctx.textAlign = 'left';
   ctx.font = `700 26px ${BODY_FONT}`;
@@ -460,7 +466,12 @@ export function renderDailyPackCanvas(
     ctx.fillStyle = theme.accent;
     ctx.font = `700 ${format === 'tiktok' ? 60 : 54}px ${DISPLAY_FONT}`;
     ctx.textBaseline = 'top';
-    ctx.fillText(`ENDS ${validLabel.toUpperCase()}`, contentX, headlineY, contentW);
+    ctx.fillText(
+      card.validUntilIso ? `ENDS ${validLabel.toUpperCase()}` : 'CHECK IN STORE',
+      contentX,
+      headlineY,
+      contentW
+    );
 
     const lead = card.deadlineItems[0];
     ctx.fillStyle = theme.text;

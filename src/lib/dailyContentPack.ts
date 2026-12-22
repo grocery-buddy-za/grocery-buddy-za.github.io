@@ -326,10 +326,25 @@ const HOUSEHOLD_ESSENTIAL_RE =
 const NON_FOOD_OR_DRINK_RE =
   /\b(?:styling\s*gel|hair\s*gel|hair\s*oil|body\s*wash|shampoo|conditioner|lotion|serum|perfume|deodorant|toothpaste|toothbrush|mouthwash|detergent|bleach|dishwash\w*|toilet\s*cleaner|dog\s*food|cat\s*food|pet\s*food|litter|kitchen\s*cloths?|terry\s*cotton|tea\s*towels?|bath\s*towels?|hand\s*towels?|dish\s*cloths?|duvet|pillow|cushion|blanket)\b/i;
 
+const CROCKERY_COOKWARE_UTENSILS_RE =
+  /\b(?:bowls?|cups?|mugs?|plates?|saucers?|chopsticks?|forks?|spoons?|knives?|cutlery|crockery|cookware|bakeware|utensils?|frying\s*pans?|saucepans?|roasting\s*pans?|baking\s*pans?|grill\s*pans?|cake\s*pans?|loaf\s*pans?|muffin\s*pans?|cast\s*iron\s*pans?|non[- ]?stick\s*pans?|pan\s*sets?|pots?\s+and\s+pans?|cooking\s*pots?|stock\s*pots?|soup\s*pots?|sauce\s*pots?|ceramic\s*pots?|clay\s*pots?|enamel\s*pots?|cast\s*iron\s*pots?|pot\s*sets?|flower\s*pots?|plant\s*pots?|woks?|skillets?|teapots?|tea\s*pots?|pitchers?|carafes?|tumblers?|goblets?|wine\s*glass(?:es)?|champagne\s*flutes?|water\s*glass(?:es)?|drinking\s*glass(?:es)?|glassware|muffin\s*trays?|baking\s*trays?|cake\s*tins?|loaf\s*tins?|casserole\s*dish(?:es)?|ramekins?|platters?|serving\s*(?:dish|tray|board|spoon|bowl|set)|chopping\s*boards?|cutting\s*boards?|spatulas?|whisks?|ladles?|tongs|colanders?|strainers?|sieves?|graters?|peelers?|mashers?|rolling\s*pins?|can\s*openers?|bottle\s*openers?|corkscrews?|garlic\s*press(?:es)?|lunch\s*box(?:es)?|lunchbox(?:es)?|food\s*containers?|storage\s*containers?|flasks?|thermos|travel\s*mugs?|water\s*bottles?|sipper\s*cups?|straw\s*cups?|coasters?|placemats?|tablecloths?|oven\s*gloves?|pot\s*holders?|aprons?|milk\s*jugs?|water\s*jugs?|glass\s*jugs?|measuring\s*jugs?|maternity\s*(?:and\s*)?nursing\s*bra|toilet\s*bowl)\b/i;
+
 const EVERYDAY_STAPLE_SPOTLIGHT_RE =
   /\b(?:maize\s*meal|mielie\s*meal|mealie\s*meal|rice|flour|sugar|oil|sunflower\s*oil|canola\s*oil|olive\s*oil|pasta|spaghetti|macaroni|penne|noodles?|oats|porridge|cereal|weet[- ]?bix|weetbix|corn\s*flakes|muesli|samp|bread|loaf|milk|amasi|maas|yoghurt|yogurt|cheese|butter|margarine|spread|eggs?|chicken|beef|pork|lamb|mince|steak|boerewors|wors|sausage|bacon|vienna|polony|ham|fish|pilchards?|tuna|hake|baked\s*beans|beans|lentils?|peanut\s*butter|jam|honey|tomato\s*sauce|mayo(?:nnaise)?|chutney|soup|stock|spice|salt|tea|rooibos|coffee|nescafe|nescafé|jacobs|douwe\s*egberts|ricoffy|frisco|juice|water|cola|soft\s*drink|potato(?:es)?|onion|tomato|carrot|apple|banana|orange|spinach|cabbage|washing\s*powder|laundry|detergent|fabric\s*softener|sta[- ]?soft|dishwash\w*|sunlight|handy\s*andy|domestos|jik|bleach|toilet\s*(?:paper|tissue|roll)|paper\s*towel|bin\s*bag|refuse\s*bag|foil|cling\s*wrap|napp(?:y|ies)|diapers?|baby\s*wipes?|sauce|ketchup|vinegar|bicarbonate|baking\s*powder|tinned|canned|peas|corn|mixed\s*veg|frozen\s*chips)\b/i;
 
 const DRINK_CATEGORY_SET = new Set<CategoryKey>(['drinks', 'hot']);
+
+export function isCrockeryOrCookware(
+  product: Pick<IndexedProduct, 'name' | 'category'>
+): boolean {
+  const name = product.name || '';
+  if (CROCKERY_COOKWARE_UTENSILS_RE.test(name)) return true;
+  // Catch standalone "pot" / "pots" / "pan" / "pans" / "jug" / "jugs" while sparing "Pot O' Gold" food brand & "Bubble Jug" gum
+  if (/\bpots?\b/i.test(name) && !/\bpot\s+o['’]?\s*gold\b/i.test(name)) return true;
+  if (/\bpans?\b/i.test(name)) return true;
+  if (/\bjugs?\b/i.test(name) && !/\bbubble\s*jug\b/i.test(name)) return true;
+  return false;
+}
 
 export function isSupplementOrTonic(product: Pick<IndexedProduct, 'name' | 'category'>): boolean {
   if (product.category === 'health') return true;
@@ -373,6 +388,7 @@ export function isAlcoholProduct(product: Pick<IndexedProduct, 'name' | 'categor
 export function isDailyEssentialEligible(product: Pick<IndexedProduct, 'name' | 'category'>): boolean {
   if (isAlcoholProduct(product)) return false;
   if (isSupplementOrTonic(product)) return false;
+  if (isCrockeryOrCookware(product)) return false;
   const name = product.name || '';
   if (APPLIANCE_OR_ELECTRONICS_RE.test(name)) return false;
 
@@ -579,12 +595,29 @@ export function getOfferValidUntilIso(
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
 }
 
+/**
+ * Returns the product's OWN special end date (YYYY-MM-DD), never a store-wide catalogue fallback.
+ */
+export function getOwnOfferValidUntilIso(product: IndexedProduct): string | null {
+  const raw = String(product.validUntil || '').trim();
+  const iso = raw.slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : null;
+}
+
+export function formatValidUntilText(validUntilIsoOrLabel?: string | null): string {
+  const raw = String(validUntilIsoOrLabel || '').trim();
+  if (!raw || raw === 'Check in store' || raw === '—') return 'Check in store';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return `Valid until ${formatShortDate(raw)}`;
+  return `Valid until ${raw}`;
+}
+
 export function isOfferActive(
   product: IndexedProduct,
   catalogueMeta: CatalogueMeta | null,
   todayIso: string
 ): boolean {
   if (!product || !Number.isFinite(product.price) || product.price <= 0) return false;
+  // Store-level date is still checked strictly to skip expired catalogues.
   const validUntil = getOfferValidUntilIso(product, catalogueMeta);
   if (validUntil && validUntil < todayIso) return false;
   return true;
@@ -594,13 +627,14 @@ export function isOfferActive(
  * Strictly extracts single-unit price truth from catalogue fields only.
  * Never treats a 2-for/multi-buy bundle price as a single-unit price.
  * Never invents or estimates a `wasPrice`.
+ * Only exposes a `validUntilIso` when it comes from that product's OWN special.
  */
 export function getOfferPriceTruth(
   product: IndexedProduct,
-  catalogueMeta: CatalogueMeta | null
+  _catalogueMeta: CatalogueMeta | null
 ): OfferPriceTruth {
   const shelfPrice = round2(product.price);
-  const validUntilIso = getOfferValidUntilIso(product, catalogueMeta);
+  const validUntilIso = getOwnOfferValidUntilIso(product);
   const validUntilLabel = validUntilIso ? formatShortDate(validUntilIso) : 'Check in store';
 
   const mb = product.multiBuy;
@@ -726,6 +760,7 @@ function isStapleEligible(product: IndexedProduct): boolean {
   if (product.category === 'liquor' || product.category === 'appliances' || product.category === 'devices' || product.category === 'toys') {
     return false;
   }
+  if (isCrockeryOrCookware(product)) return false;
   return STAPLE_CATEGORIES.has(product.category);
 }
 
@@ -1029,7 +1064,7 @@ function buildCaptionsForCard(card: Omit<DailyPackCardData, 'captions'>): DailyP
     const lowStore = CONTENT_STORE_LABELS[cheaper.store];
     const highStore = CONTENT_STORE_LABELS[dearer.store];
     const matchText = matchBasis === 'barcode' ? 'Same barcode' : 'Same brand & size';
-    const facts = `${name}: ${formatZar(cheaperTruth.displayPrice)}${priceQualifiers(cheaperTruth)} at ${lowStore} vs ${formatZar(dearerTruth.displayPrice)}${priceQualifiers(dearerTruth)} at ${highStore} (${matchText}). Gap: ${formatZar(diff)}. Valid until ${cheaperTruth.validUntilLabel}.`;
+    const facts = `${name}: ${formatZar(cheaperTruth.displayPrice)}${priceQualifiers(cheaperTruth)} at ${lowStore} vs ${formatZar(dearerTruth.displayPrice)}${priceQualifiers(dearerTruth)} at ${highStore} (${matchText}). Gap: ${formatZar(diff)}. ${formatValidUntilText(cheaperTruth.validUntilIso)}.`;
 
     return {
       tiktok: finalizeCaption(
@@ -1062,7 +1097,7 @@ function buildCaptionsForCard(card: Omit<DailyPackCardData, 'captions'>): DailyP
         : tr.isCardPrice && tr.realSaving > 0
           ? ` (non-member price ${formatZar(tr.shelfPrice)}, save ${formatZar(tr.realSaving)})`
           : '';
-    const facts = `${name} is ${formatZar(tr.displayPrice)}${priceQualifiers(tr)} at ${store}${wasText}. Valid until ${tr.validUntilLabel}.`;
+    const facts = `${name} is ${formatZar(tr.displayPrice)}${priceQualifiers(tr)} at ${store}${wasText}. ${formatValidUntilText(tr.validUntilIso)}.`;
 
     return {
       tiktok: finalizeCaption(
@@ -1094,7 +1129,7 @@ function buildCaptionsForCard(card: Omit<DailyPackCardData, 'captions'>): DailyP
       (card.basketRealSaving ?? 0) > 0
         ? ` Verified catalogue savings: ${formatZar(card.basketRealSaving ?? 0)}.`
         : '';
-    const facts = `4 staples at ${store}:\n${lines}\nTotal: ${total}.${savingText} Valid until ${card.validUntilLabel || 'Check in store'}.`;
+    const facts = `4 staples at ${store}:\n${lines}\nTotal: ${total}.${savingText} ${formatValidUntilText(card.validUntilIso)}.`;
 
     return {
       tiktok: finalizeCaption(
@@ -1124,7 +1159,7 @@ function buildCaptionsForCard(card: Omit<DailyPackCardData, 'captions'>): DailyP
     const letters = ['A', 'B', 'C'];
     const opts = card.guessOptions.map((v, i) => `${letters[i]}) ${formatZar(v)}`).join(' · ');
     const answerLetter = letters[card.guessAnswerIndex ?? 0];
-    const answerBlock = `Answer: ${answerLetter}) ${formatZar(tr.displayPrice)}${priceQualifiers(tr)} at ${store} (valid until ${tr.validUntilLabel}).`;
+    const answerBlock = `Answer: ${answerLetter}) ${formatZar(tr.displayPrice)}${priceQualifiers(tr)} at ${store} (${formatValidUntilText(tr.validUntilIso)}).`;
 
     return {
       tiktok: finalizeCaption(
@@ -1428,10 +1463,10 @@ export function buildDailyContentPack(
       cards.push({...partial, captions: buildCaptionsForCard(partial)});
     } else {
       for (const item of chosen.picked) usedInPack.add(item.product.id);
-      const earliestExpiry = chosen.picked
-        .map((x) => x.truth.validUntilIso)
-        .filter((d): d is string => Boolean(d))
-        .sort()[0] ?? null;
+      const ownDates = chosen.picked.map((x) => x.truth.validUntilIso);
+      const earliestExpiry = ownDates.every((d): d is string => Boolean(d))
+        ? ownDates.sort()[0]
+        : null;
       const partial: Omit<DailyPackCardData, 'captions'> = {
         slotId,
         time: meta.time,

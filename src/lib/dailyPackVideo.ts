@@ -11,6 +11,7 @@ import {
   type DailyPackCardData,
   type OfferPriceTruth,
   type PriceGapPair,
+  formatValidUntilText,
   getThemeById,
 } from './dailyContentPack';
 import type {IndexedProduct} from '../types/grocery';
@@ -435,7 +436,7 @@ function drawSafeFooter(
   ctx.textAlign = 'right';
   ctx.font = `600 26px ${BODY_FONT}`;
   ctx.fillStyle = muted;
-  ctx.fillText(`Valid until ${validLabel}`, x + w, dividerY + 14, w * 0.44);
+  ctx.fillText(formatValidUntilText(validLabel), x + w, dividerY + 14, w * 0.44);
 
   ctx.textAlign = 'left';
   ctx.font = `700 26px ${BODY_FONT}`;
@@ -518,7 +519,7 @@ function getHookCopy(card: DailyPackCardData): {eyebrow: string; headline: strin
   const count = card.deadlineItems?.length ?? 0;
   return {
     eyebrow: `${card.time} · DEADLINE`,
-    headline: `ENDS ${(card.validUntilLabel || 'SOON').toUpperCase()}`,
+    headline: card.validUntilIso ? `ENDS ${card.validUntilLabel?.toUpperCase() || 'SOON'}` : 'CHECK IN STORE',
     sub: `${count} verified special${count === 1 ? '' : 's'} ending soonest`,
   };
 }
@@ -849,7 +850,9 @@ function drawDeadlineBeat(
 
   drawBadge(
     ctx,
-    `${state.beatIndex + 1}/${totalItems} · ENDS ${item.truth.validUntilLabel}`,
+    item.truth.validUntilIso
+      ? `${state.beatIndex + 1}/${totalItems} · ENDS ${item.truth.validUntilLabel}`
+      : `${state.beatIndex + 1}/${totalItems} · CHECK IN STORE`,
     contentX,
     contentTop + 26,
     theme.badgeBg,

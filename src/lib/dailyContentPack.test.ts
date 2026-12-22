@@ -15,8 +15,11 @@ import {
   findStrictPriceGapPairs,
   formatComparePriceLabel,
   formatPackDisplayDate,
+  formatValidUntilText,
   getOfferPriceTruth,
+  getOwnOfferValidUntilIso,
   hasMemberCardText,
+  isCrockeryOrCookware,
   isDailyEssentialEligible,
   isEverydayStapleForSpotlight,
   isExplicitPrevPriceOrSavingNote,
@@ -56,7 +59,7 @@ function makeProduct(
     unitDisplay: overrides.unitDisplay ?? '',
     url: 'https://example.com',
     image_web: overrides.image_web ?? 'https://www.grocerybuddyza.co.za/img/test.jpg',
-    validUntil: overrides.validUntil ?? '2026-12-28',
+    validUntil: 'validUntil' in overrides ? overrides.validUntil : '2026-12-28',
     ...overrides,
   } as IndexedProduct;
 }
@@ -756,4 +759,131 @@ test('Today pack helpers count media types, format date, toggle posted slots, an
   assert.equal(posted.has('price_gap'), false);
   assert.equal(findNextPostDueSlotId(cards, posted), 'price_gap');
 });
+
+test('excludes crockery, cookware, and utensils even when the name contains a food word', () => {
+  const blocked = [
+    {name: 'Ceramic Soup Bowl 16cm', category: 'pantry' as const},
+    {name: 'Porcelain Rice Bowl 4-Pack', category: 'pantry' as const},
+    {name: 'Coffee Cup & Saucer Set', category: 'hot' as const},
+    {name: 'Bamboo Chopsticks 10pk', category: 'household' as const},
+    {name: 'Non-Stick Frying Pan 28cm', category: 'household' as const},
+    {name: 'Sylko Foil Roasting Pans 2 x 3440ml', category: 'household' as const},
+    {name: 'Skip Hop Zoo Straw Cup', category: 'household' as const},
+    {name: 'Glass Milk Jug 1L', category: 'dairy' as const},
+    {name: 'Duck Lavender Stick-On Toilet Bowl Strips 3-Pack', category: 'meat' as const},
+  ];
+  for (const item of blocked) {
+    assert.equal(isCrockeryOrCookware(item), true, `expected crockery/cookware blocked: ${item.name}`);
+    assert.equal(isDailyEssentialEligible(item), false, `expected ineligible: ${item.name}`);
+  }
+
+  // Real SA food brands containing "Pot" or "Jug" remain eligible
+  assert.equal(isDailyEssentialEligible({name: "Pot O' Gold Baked Beans In Tomato Sauce 410g", category: 'pantry'}), true);
+  assert.equal(isDailyEssentialEligible({name: 'Bubble Jug Tropical Fruit Bubble Gum 55g', category: 'snacks'}), true);
+
+  // Crockery/utensils never enter Family Basket even if disguised in food categories
+  const crockeryOnly = [
+    makeProduct({id: 'ck-1', name: 'Rice Bowl Ceramic', store: 'checkers', category: 'pantry', price: 45}),
+    makeProduct({id: 'ck-2', name: 'Chicken Chopsticks Set', store: 'checkers', category: 'meat', price: 35}),
+    makeProduct({id: 'ck-3', name: 'Milk Cup Glass', store: 'checkers', category: 'dairy', price: 25}),
+    makeProduct({id: 'ck-4', name: 'Dishwashing Bowl Plastic', store: 'checkers', category: 'household', price: 55}),
+  ];
+  const pack = buildDailyContentPack(crockeryOnly, null, {todayIso: TODAY});
+  assert.equal(pack.find((c) => c.slotId === 'family_basket')?.status, 'empty');
+  assert.equal(pack.find((c) => c.slotId === 'guess_the_price')?.status, 'empty');
+});
+
+test('shows Valid until only for the product own special date, otherwise Check in store across captions, pictures, and videos', () => {
+  const storeMeta = {
+    updated: TODAY,
+    lastSyncedAt: Date.now(),
+    source: 'network',
+    shops: {
+      spar: {updated: TODAY, count: 10, validUntil: '2026-12-25'},
+      checkers: {updated: TODAY, count: 10, validUntil: '2026-12-25'},
+    } as unknown as CatalogueMeta['shops'],
+  } as CatalogueMeta;
+
+  const noOwnDateHero = makeProduct({
+    id: 'nodate-hero',
+    name: 'Ace Maize Meal 5kg',
+    store: 'spar',
+    category: 'pantry',
+    price: 49.99,
+    wasPrice: 69.99,
+    validUntil: undefined,
+  });
+  const noOwnDatePeer = makeProduct({
+    id: 'nodate-peer',
+    name: 'Ace Maize Meal 5kg',
+    store: 'checkers',
+    category: 'pantry',
+    price: 69.99,
+    eans: ['6001234560001'],
+    validUntil: undefined,
+  });
+  const noOwnDatePairA = {
+    ...noOwnDateHero,
+    id: 'nodate-pg-a',
+    eans: ['6001234560001'],
+  };
+
+  assert.equal(getOwnOfferValidUntilIso(noOwnDateHero), null);
+  assert.equal(formatValidUntilText(null), 'Check in store');
+  assert.equal(formatValidUntilText('Check in store'), 'Check in store');
+  assert.equal(formatValidUntilText('2026-12-25'), 'Valid until 25 Dec');
+
+  const truthNoDate = getOfferPriceTruth(noOwnDateHero, storeMeta);
+  assert.equal(truthNoDate.validUntilIso, null);
+  assert.equal(truthNoDate.validUntilLabel, 'Check in store');
+
+  const packNoDate = buildDailyContentPack([noOwnDateHero, noOwnDatePairA, noOwnDatePeer], storeMeta, {todayIso: TODAY});
+  const hero = packNoDate.find((c) => c.slotId === 'hero_deal')!;
+  assert.equal(hero.status, 'ready');
+  assert.equal(hero.validUntilIso, null);
+  for (const caption of Object.values(hero.captions)) {
+    assert.match(caption, /Check in store/i);
+    assert.doesNotMatch(caption, /Valid until/i);
+  }
+  const heroPic = createRecordingCanvasContext();
+  renderDailyPackCanvas({width: 0, height: 0, getContext: () => heroPic.ctx} as unknown as HTMLCanvasElement, hero, 'feed', {});
+  assert.ok(heroPic.drawnText.some((t) => /Check in store/i.test(t)));
+  assert.ok(!heroPic.drawnText.some((t) => /Valid until/i.test(t)));
+
+  const pg = packNoDate.find((c) => c.slotId === 'price_gap')!;
+  assert.equal(pg.status, 'ready');
+  for (const caption of Object.values(pg.captions)) {
+    assert.match(caption, /Check in store/i);
+    assert.doesNotMatch(caption, /Valid until/i);
+  }
+  const pgVid = createRecordingCanvasContext();
+  const pgTl = computeDailyVideoTimeline(pg);
+  renderDailyPackVideoFrame(pgVid.ctx, pg, pgTl.beats[0].startSec + 0.5, {}, pgTl);
+  assert.ok(pgVid.drawnText.some((t) => /Check in store/i.test(t)));
+  assert.ok(!pgVid.drawnText.some((t) => /Valid until/i.test(t)));
+
+  // Deadline must NOT inherit storeMeta.shops.spar.validUntil when product has no own date
+  assert.equal(packNoDate.find((c) => c.slotId === 'deadline')?.status, 'empty');
+
+  // When a product DOES carry its own validUntil, Valid until <date> is shown
+  const ownDateHero = makeProduct({
+    id: 'owndate-hero',
+    name: 'Tastic Rice 2kg',
+    store: 'shoprite',
+    category: 'pantry',
+    price: 39.99,
+    wasPrice: 59.99,
+    validUntil: '2026-12-27',
+  });
+  const packOwnDate = buildDailyContentPack([ownDateHero], storeMeta, {todayIso: TODAY});
+  const heroDated = packOwnDate.find((c) => c.slotId === 'hero_deal')!;
+  assert.equal(heroDated.validUntilIso, '2026-12-27');
+  for (const caption of Object.values(heroDated.captions)) {
+    assert.match(caption, /Valid until 27 Dec/i);
+  }
+  const datedPic = createRecordingCanvasContext();
+  renderDailyPackCanvas({width: 0, height: 0, getContext: () => datedPic.ctx} as unknown as HTMLCanvasElement, heroDated, 'feed', {});
+  assert.ok(datedPic.drawnText.some((t) => /Valid until 27 Dec/i.test(t)));
+});
+
 

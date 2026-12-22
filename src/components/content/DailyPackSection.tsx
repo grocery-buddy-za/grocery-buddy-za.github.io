@@ -70,6 +70,7 @@ const PACK_PLATFORMS: Array<{key: DailyPackPlatform; label: string}> = [
 const GOOGLE_FONTS_LINK_ID = 'gb-daily-pack-fonts';
 const GOOGLE_FONTS_HREF =
   'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap';
+const MAX_PHOTO_RETRIES_PER_SLOT = 12;
 
 interface DailyPackSectionProps {
   catalogue: IndexedProduct[];
@@ -77,6 +78,10 @@ interface DailyPackSectionProps {
   isLoading?: boolean;
   onCopyText: (text: string) => Promise<boolean>;
   loadImage: (src: string, crossOrigin?: 'anonymous') => Promise<HTMLImageElement | null>;
+}
+
+function isLoadedImage(img: HTMLImageElement | null | undefined): img is HTMLImageElement {
+  return Boolean(img && img.naturalWidth > 0 && img.naturalHeight > 0);
 }
 
 function getCandidateUrlsForProduct(product: IndexedProduct): string[] {
@@ -111,7 +116,7 @@ async function resolveCanvasImageForProduct(
   const attempts = buildCanvasImageAttemptUrls(rawUrls, getCanvasProxyImageUrl, originHost);
   for (const attempt of attempts) {
     const img = await loadImage(attempt.src, attempt.crossOrigin);
-    if (img) return img;
+    if (isLoadedImage(img)) return img;
   }
   return null;
 }
@@ -119,8 +124,10 @@ async function resolveCanvasImageForProduct(
 async function resolveDailyVideoImages(
   card: DailyPackCardData,
   loadImage: (src: string, crossOrigin?: 'anonymous') => Promise<HTMLImageElement | null>
-): Promise<DailyVideoImages> {
-  if (card.status !== 'ready') return {};
+): Promise<{images: DailyVideoImages; missingIds: string[]}> {
+  if (card.status !== 'ready') return {images: {}, missingIds: []};
+  const missingIds: string[] = [];
+
   if (card.slotId === 'price_gap') {
     const pairs = getCardPairs(card);
     const pairImgs = await Promise.all(
@@ -129,24 +136,44 @@ async function resolveDailyVideoImages(
           resolveCanvasImageForProduct(pair.cheaper, loadImage),
           resolveCanvasImageForProduct(pair.dearer, loadImage),
         ]);
+        if (!isLoadedImage(cheaper)) missingIds.push(pair.cheaper.id);
+        if (!isLoadedImage(dearer)) missingIds.push(pair.dearer.id);
         return {cheaper, dearer};
       })
     );
-    return {pairs: pairImgs, primary: pairImgs[0]?.cheaper ?? null};
+    return {
+      images: {pairs: pairImgs, primary: pairImgs[0]?.cheaper ?? null},
+      missingIds,
+    };
   }
+
   if (card.slotId === 'family_basket' && card.basketItems) {
+    const items = card.basketItems.slice(0, 4);
     const imgs = await Promise.all(
-      card.basketItems.slice(0, 4).map((item) => resolveCanvasImageForProduct(item.product, loadImage))
+      items.map((item) => resolveCanvasImageForProduct(item.product, loadImage))
     );
-    return {basket: imgs, primary: imgs[0] ?? null};
+    imgs.forEach((img, idx) => {
+      if (!isLoadedImage(img)) missingIds.push(items[idx].product.id);
+    });
+    return {images: {basket: imgs, primary: imgs[0] ?? null}, missingIds};
   }
+
   if (card.slotId === 'deadline' && card.deadlineItems) {
+    const items = card.deadlineItems.slice(0, 4);
     const imgs = await Promise.all(
-      card.deadlineItems.slice(0, 4).map((item) => resolveCanvasImageForProduct(item.product, loadImage))
+      items.map((item) => resolveCanvasImageForProduct(item.product, loadImage))
     );
-    return {deadline: imgs, primary: imgs[0] ?? null};
+    imgs.forEach((img, idx) => {
+      if (!isLoadedImage(img)) missingIds.push(items[idx].product.id);
+    });
+    return {images: {deadline: imgs, primary: imgs[0] ?? null}, missingIds};
   }
-  return {primary: await resolveCanvasImageForProduct(card.primaryProduct, loadImage)};
+
+  const primary = await resolveCanvasImageForProduct(card.primaryProduct, loadImage);
+  if (card.primaryProduct && !isLoadedImage(primary)) {
+    missingIds.push(card.primaryProduct.id);
+  }
+  return {images: {primary}, missingIds};
 }
 
 function makeCardCacheKey(card: DailyPackCardData): string {
@@ -155,6 +182,25 @@ function makeCardCacheKey(card: DailyPackCardData): string {
 
 function getPlatformLabel(platform: DailyPackPlatform): string {
   return PACK_PLATFORMS.find((p) => p.key === platform)?.label ?? platform;
+}
+
+function hasAllRequiredVideoImages(card: DailyPackCardData, imgs: DailyVideoImages): boolean {
+  if (card.slotId === 'price_gap') {
+    const pairs = getCardPairs(card);
+    if (pairs.length === 0 || !imgs.pairs || imgs.pairs.length < pairs.length) return false;
+    return pairs.every((_, idx) => isLoadedImage(imgs.pairs?.[idx]?.cheaper) && isLoadedImage(imgs.pairs?.[idx]?.dearer));
+  }
+  if (card.slotId === 'family_basket') {
+    const count = Math.min(4, card.basketItems?.length ?? 0);
+    if (count === 0 || !imgs.basket || imgs.basket.length < count) return false;
+    return imgs.basket.slice(0, count).every((img) => isLoadedImage(img));
+  }
+  if (card.slotId === 'deadline') {
+    const count = Math.min(4, card.deadlineItems?.length ?? 0);
+    if (count === 0 || !imgs.deadline || imgs.deadline.length < count) return false;
+    return imgs.deadline.slice(0, count).every((img) => isLoadedImage(img));
+  }
+  return isLoadedImage(imgs.primary);
 }
 
 function DailyPackSkeletonCard({index}: {index: number}) {
@@ -198,6 +244,9 @@ function DailyPackCardView({
   loadImage,
   onCopyText,
   onShuffle,
+  onPhotoFailed,
+  onPhotoReady,
+  onPhotoStatus,
   onRegisterExporter,
 }: {
   card: DailyPackCardData;
@@ -210,6 +259,9 @@ function DailyPackCardView({
   loadImage: (src: string, crossOrigin?: 'anonymous') => Promise<HTMLImageElement | null>;
   onCopyText: (text: string) => Promise<boolean>;
   onShuffle: () => void;
+  onPhotoFailed: (slotId: DailyPackSlotId, productIds: string[]) => void;
+  onPhotoReady: (productIds: string[]) => void;
+  onPhotoStatus: (slotId: DailyPackSlotId, status: 'loading' | 'ready' | 'missing') => void;
   onRegisterExporter: (
     slotId: DailyPackSlotId,
     exporter: (() => Promise<void>) | null
@@ -218,6 +270,7 @@ function DailyPackCardView({
   const isVideo = isDailyPackVideoSlot(card.slotId);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoImagesRef = useRef<DailyVideoImages>({});
+  const primaryImageRef = useRef<HTMLImageElement | null>(null);
   const cachedMp4Ref = useRef<{key: string; blob: Blob} | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -226,7 +279,10 @@ function DailyPackCardView({
     isVideo || format === 'tiktok' ? 'tiktok' : 'instagram'
   );
   const [copied, setCopied] = useState(false);
-  const [rendering, setRendering] = useState(false);
+  const [rendering, setRendering] = useState(card.status === 'ready');
+  const [photoStatus, setPhotoStatus] = useState<'loading' | 'ready' | 'missing'>(
+    card.status === 'ready' ? 'loading' : 'missing'
+  );
   const [busyAction, setBusyAction] = useState<'download' | 'share' | null>(null);
   const [progress, setProgress] = useState<{pct: number; stage: string} | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -255,13 +311,32 @@ function DailyPackCardView({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    if (card.status !== 'ready') {
+      setRendering(false);
+      setPhotoStatus('missing');
+      primaryImageRef.current = null;
+      videoImagesRef.current = {};
+      return;
+    }
+
     let cancelled = false;
     setRendering(true);
+    setPhotoStatus('loading');
+    onPhotoStatus(card.slotId, 'loading');
+    setExportError(null);
 
     const draw = async () => {
       if (isVideo) {
-        const imgs = await resolveDailyVideoImages(card, loadImage);
+        const {images: imgs, missingIds} = await resolveDailyVideoImages(card, loadImage);
         if (cancelled || !canvasRef.current) return;
+        if (missingIds.length > 0 || !hasAllRequiredVideoImages(card, imgs)) {
+          videoImagesRef.current = {};
+          setVideoImages({});
+          setPhotoStatus('missing');
+          setRendering(false);
+          onPhotoFailed(card.slotId, missingIds.length > 0 ? missingIds : card.productIds);
+          return;
+        }
         videoImagesRef.current = imgs;
         setVideoImages(imgs);
         canvasRef.current.width = DAILY_VIDEO_WIDTH;
@@ -271,34 +346,59 @@ function DailyPackCardView({
           // Crisp poster frame at hook start (product already on screen)
           renderDailyPackVideoFrame(ctx, card, 0.25, imgs, timeline ?? undefined);
         }
+        setPhotoStatus('ready');
         setRendering(false);
+        onPhotoReady(card.productIds);
         return;
       }
 
       const images: RenderDailyPackImages = {};
-      if (card.status === 'ready') {
-        images.primary = await resolveCanvasImageForProduct(card.primaryProduct, loadImage);
-      }
+      images.primary = await resolveCanvasImageForProduct(card.primaryProduct, loadImage);
       if (cancelled || !canvasRef.current) return;
+      if (!isLoadedImage(images.primary)) {
+        primaryImageRef.current = null;
+        setPhotoStatus('missing');
+        setRendering(false);
+        onPhotoFailed(card.slotId, card.primaryProduct ? [card.primaryProduct.id] : card.productIds);
+        return;
+      }
+      primaryImageRef.current = images.primary;
       renderDailyPackCanvas(canvasRef.current, card, format, images);
+      setPhotoStatus('ready');
       setRendering(false);
+      onPhotoReady(card.productIds);
     };
 
     void draw();
     return () => {
       cancelled = true;
     };
-  }, [card, format, fontsReady, isVideo, loadImage, timeline]);
+  }, [card, format, fontsReady, isVideo, loadImage, onPhotoFailed, onPhotoReady, onPhotoStatus, timeline]);
+
+  useEffect(() => {
+    onPhotoStatus(card.slotId, card.status !== 'ready' ? 'missing' : photoStatus);
+  }, [card.slotId, card.status, onPhotoStatus, photoStatus]);
 
   const theme = getThemeById(card.themeId);
   const activeCaption = card.captions[platform];
   const pngFilename = `gb-pack-${todayIso}-${card.slotId}-${DAILY_PACK_FORMATS[format].width}x${DAILY_PACK_FORMATS[format].height}.png`;
   const mp4Filename = `gb-reel-${todayIso}-${card.slotId}-1080x1920.mp4`;
+  const canExport = card.status === 'ready' && !rendering && photoStatus === 'ready';
 
   const ensureMp4Blob = useCallback(async (): Promise<Blob | null> => {
+    if (!canExport) {
+      setExportError('Wait until every product photo finishes loading before exporting.');
+      return null;
+    }
     const key = makeCardCacheKey(card);
     if (cachedMp4Ref.current?.key === key) {
       return cachedMp4Ref.current.blob;
+    }
+
+    const imgs = videoImagesRef.current;
+    if (!hasAllRequiredVideoImages(card, imgs)) {
+      setExportError('One or more product photos did not load. Shuffle to pick another deal.');
+      return null;
     }
 
     abortRef.current?.abort();
@@ -308,12 +408,6 @@ function DailyPackCardView({
     setProgress({pct: 2, stage: 'Preparing video…'});
 
     try {
-      const imgs =
-        Object.keys(videoImagesRef.current).length > 0
-          ? videoImagesRef.current
-          : await resolveDailyVideoImages(card, loadImage);
-      videoImagesRef.current = imgs;
-
       const tl = computeDailyVideoTimeline(card);
       const blob = await exportCustomFramesMp4({
         width: DAILY_VIDEO_WIDTH,
@@ -338,10 +432,14 @@ function DailyPackCardView({
       if (abortRef.current === controller) abortRef.current = null;
       setProgress(null);
     }
-  }, [card, loadImage]);
+  }, [canExport, card]);
 
   const handleDownload = useCallback(async () => {
-    if (card.status !== 'ready') return;
+    if (!canExport) return;
+    if (!isVideo && !isLoadedImage(primaryImageRef.current)) {
+      setExportError('Product photo is not ready yet. Shuffle to pick another deal.');
+      return;
+    }
     setBusyAction('download');
     try {
       if (isVideo) {
@@ -354,10 +452,14 @@ function DailyPackCardView({
     } finally {
       setBusyAction(null);
     }
-  }, [card.status, ensureMp4Blob, isVideo, mp4Filename, pngFilename]);
+  }, [canExport, ensureMp4Blob, isVideo, mp4Filename, pngFilename]);
 
   const handleShare = useCallback(async () => {
-    if (card.status !== 'ready') return;
+    if (!canExport) return;
+    if (!isVideo && !isLoadedImage(primaryImageRef.current)) {
+      setExportError('Product photo is not ready yet. Shuffle to pick another deal.');
+      return;
+    }
     setBusyAction('share');
     try {
       if (isVideo) {
@@ -374,16 +476,16 @@ function DailyPackCardView({
     } finally {
       setBusyAction(null);
     }
-  }, [activeCaption, card.status, card.time, card.title, ensureMp4Blob, isVideo, mp4Filename, pngFilename]);
+  }, [activeCaption, canExport, card.time, card.title, ensureMp4Blob, isVideo, mp4Filename, pngFilename]);
 
   useEffect(() => {
-    if (card.status !== 'ready') {
+    if (!canExport) {
       onRegisterExporter(card.slotId, null);
       return;
     }
     onRegisterExporter(card.slotId, handleDownload);
     return () => onRegisterExporter(card.slotId, null);
-  }, [card.slotId, card.status, handleDownload, onRegisterExporter]);
+  }, [canExport, card.slotId, handleDownload, onRegisterExporter]);
 
   const handleCopyCaption = async () => {
     const ok = await onCopyText(activeCaption);
@@ -403,11 +505,15 @@ function DailyPackCardView({
     ? `Video · ${timeline?.totalDurationSec.toFixed(1)}s`
     : 'Picture';
 
+  const showMissingNotice = card.status === 'ready' && !rendering && photoStatus === 'missing';
+  const actionsDisabled = !canExport || busyAction !== null;
+
   return (
     <article
       data-testid={`daily-pack-card-${card.slotId}`}
       data-next-due={isNextDue ? 'true' : 'false'}
       data-posted={isPosted ? 'true' : 'false'}
+      data-photo-status={photoStatus}
       className={`flex flex-col rounded-2xl p-3.5 sm:p-5 space-y-4 min-w-0 transition-opacity ${cardSurfaceClass}`}
     >
       {/* Card header: time, title, platform/type metadata, and Mark as posted tick */}
@@ -467,13 +573,15 @@ function DailyPackCardView({
         </button>
       </div>
 
-      {card.status === 'empty' ? (
+      {card.status === 'empty' || showMissingNotice ? (
         <div
           data-testid={`daily-pack-empty-${card.slotId}`}
           className="flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-zinc-300 bg-[var(--gb-slip-paper)] px-5 py-10 text-center"
         >
           <p className="max-w-md text-sm font-medium leading-relaxed text-zinc-700">
-            {card.emptyReason || 'No verified deal matches this post right now.'}
+            {showMissingNotice
+              ? 'The product photo failed to load, so export is blocked. Shuffle to try another deal.'
+              : card.emptyReason || 'No verified deal matches this post right now.'}
           </p>
           <button
             type="button"
@@ -491,9 +599,11 @@ function DailyPackCardView({
           <div className="relative mx-auto w-full max-w-[460px] overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100">
             <canvas
               ref={canvasRef}
-              className={`block w-full h-auto ${isVideo || format === 'tiktok' ? 'aspect-[9/16]' : 'aspect-[4/5]'}`}
+              className={`block w-full h-auto ${isVideo || format === 'tiktok' ? 'aspect-[9/16]' : 'aspect-[4/5]'} ${
+                canExport ? 'opacity-100' : 'opacity-0'
+              }`}
             />
-            {isVideo && !rendering && (
+            {isVideo && canExport && (
               <button
                 type="button"
                 onClick={() => setPreviewOpen(true)}
@@ -511,10 +621,10 @@ function DailyPackCardView({
                 </span>
               </button>
             )}
-            {rendering && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/35 text-white">
+            {(rendering || photoStatus === 'loading') && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-zinc-100 text-[var(--gb-slip-ink)]">
                 <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
-                <span className="text-xs font-bold">Building preview…</span>
+                <span className="text-xs font-bold">Loading product photo…</span>
               </div>
             )}
           </div>
@@ -555,26 +665,32 @@ function DailyPackCardView({
             <button
               type="button"
               onClick={() => void handleShare()}
-              disabled={busyAction !== null}
+              disabled={actionsDisabled}
               data-testid={`daily-pack-share-${card.slotId}`}
-              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-ink)] px-4 text-sm font-extrabold text-white hover:opacity-90 disabled:opacity-60 whitespace-nowrap cursor-pointer"
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-ink)] px-4 text-sm font-extrabold text-white hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
             >
-              {busyAction === 'share' ? (
+              {busyAction === 'share' || rendering || photoStatus === 'loading' ? (
                 <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
               ) : (
                 <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               )}
-              <span>{busyAction === 'share' ? 'Preparing…' : 'Share'}</span>
+              <span>
+                {busyAction === 'share'
+                  ? 'Preparing…'
+                  : rendering || photoStatus === 'loading'
+                    ? 'Loading photo…'
+                    : 'Share'}
+              </span>
             </button>
 
             <div className="grid grid-cols-[1fr_1.3fr_1fr] gap-2">
               <button
                 type="button"
                 onClick={() => void handleDownload()}
-                disabled={busyAction !== null}
+                disabled={actionsDisabled}
                 data-testid={`daily-pack-download-${card.slotId}`}
                 aria-label={isVideo ? `Download ${card.title} MP4` : `Download ${card.title} PNG`}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-2 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:opacity-90 disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-2 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
               >
                 {busyAction === 'download' ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />
@@ -640,7 +756,7 @@ function DailyPackCardView({
         </>
       )}
 
-      {previewOpen && isVideo && card.status === 'ready' && (
+      {previewOpen && isVideo && canExport && (
         <DailyPackVideoModal
           card={card}
           images={videoImages}
@@ -671,9 +787,15 @@ export function DailyPackSection({
   const [slotSeeds, setSlotSeeds] = useState<Partial<Record<DailyPackSlotId, number>>>({});
   const [themeOverrides, setThemeOverrides] = useState<Partial<Record<DailyPackSlotId, DailyPackThemeId>>>({});
   const [layoutOverrides, setLayoutOverrides] = useState<Partial<Record<DailyPackSlotId, DailyPackLayoutVariant>>>({});
+  const [failedPhotoIds, setFailedPhotoIds] = useState<Set<string>>(() => new Set());
+  const [readyExporterCount, setReadyExporterCount] = useState(0);
+  const [photoStatuses, setPhotoStatuses] = useState<
+    Partial<Record<DailyPackSlotId, 'loading' | 'ready' | 'missing'>>
+  >({});
   const [postedSlots, setPostedSlots] = useState<Set<DailyPackSlotId>>(() =>
     readPostedPackSlots(todayIso)
   );
+  const retryCountsRef = useRef<Partial<Record<DailyPackSlotId, number>>>({});
   const exporterMapRef = useRef<Partial<Record<DailyPackSlotId, () => Promise<void>>>>({});
 
   useEffect(() => {
@@ -704,12 +826,17 @@ export function DailyPackSection({
   }, []);
 
   const recentExcludedIds = useMemo(() => readRecentPackProductIds(todayIso), [todayIso]);
+  const combinedExcludedIds = useMemo(() => {
+    const merged = new Set<string>(recentExcludedIds);
+    for (const id of failedPhotoIds) merged.add(id);
+    return merged;
+  }, [recentExcludedIds, failedPhotoIds]);
 
   const cards = useMemo(() => {
-    if (isLoading && catalogue.length === 0) return [];
+    if (isLoading && catalogue.length < 200) return [];
     const basePack = buildDailyContentPack(catalogue, catalogueMeta, {
       todayIso,
-      excludeProductIds: recentExcludedIds,
+      excludeProductIds: combinedExcludedIds,
       hasPhoto: hasAnyKnownPhoto,
       themeOverrides,
       layoutOverrides,
@@ -720,7 +847,7 @@ export function DailyPackSection({
       if (!extraSeed) return baseCard;
       const altPack = buildDailyContentPack(catalogue, catalogueMeta, {
         todayIso,
-        excludeProductIds: recentExcludedIds,
+        excludeProductIds: combinedExcludedIds,
         hasPhoto: hasAnyKnownPhoto,
         themeOverrides,
         layoutOverrides,
@@ -728,14 +855,41 @@ export function DailyPackSection({
       });
       return altPack.find((c) => c.slotId === baseCard.slotId) ?? baseCard;
     });
-  }, [catalogue, catalogueMeta, isLoading, todayIso, recentExcludedIds, themeOverrides, layoutOverrides, packSeed, slotSeeds]);
+  }, [catalogue, catalogueMeta, isLoading, todayIso, combinedExcludedIds, themeOverrides, layoutOverrides, packSeed, slotSeeds]);
 
-  useEffect(() => {
-    const usedIds = cards.flatMap((c) => c.productIds);
-    if (usedIds.length > 0) {
-      recordPackProductIds(usedIds, todayIso);
-    }
-  }, [cards, todayIso]);
+  const handlePhotoFailed = useCallback((slotId: DailyPackSlotId, productIds: string[]) => {
+    if (productIds.length === 0) return;
+    const tries = retryCountsRef.current[slotId] ?? 0;
+    if (tries >= MAX_PHOTO_RETRIES_PER_SLOT) return;
+    retryCountsRef.current[slotId] = tries + 1;
+    setFailedPhotoIds((prev) => {
+      let changed = false;
+      const next = new Set(prev);
+      for (const id of productIds) {
+        if (!next.has(id)) {
+          next.add(id);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, []);
+
+  const handlePhotoReady = useCallback(
+    (productIds: string[]) => {
+      if (productIds.length > 0) {
+        recordPackProductIds(productIds, todayIso);
+      }
+    },
+    [todayIso]
+  );
+
+  const handlePhotoStatus = useCallback(
+    (slotId: DailyPackSlotId, status: 'loading' | 'ready' | 'missing') => {
+      setPhotoStatuses((prev) => (prev[slotId] === status ? prev : {...prev, [slotId]: status}));
+    },
+    []
+  );
 
   const registerExporter = useCallback(
     (slotId: DailyPackSlotId, exporter: (() => Promise<void>) | null) => {
@@ -744,6 +898,7 @@ export function DailyPackSection({
       } else {
         delete exporterMapRef.current[slotId];
       }
+      setReadyExporterCount(Object.keys(exporterMapRef.current).length);
     },
     []
   );
@@ -760,6 +915,7 @@ export function DailyPackSection({
   );
 
   const handleShuffleSlot = useCallback((card: DailyPackCardData) => {
+    retryCountsRef.current[card.slotId] = 0;
     setSlotSeeds((prev) => ({...prev, [card.slotId]: (prev[card.slotId] ?? 0) + 1}));
     setThemeOverrides((prev) => ({...prev, [card.slotId]: nextThemeId(card.themeId)}));
     setLayoutOverrides((prev) => ({...prev, [card.slotId]: nextLayoutVariant(card.layoutVariant)}));
@@ -781,6 +937,9 @@ export function DailyPackSection({
   };
 
   const readyCount = cards.filter((c) => c.status === 'ready').length;
+  const anyPhotoLoading = cards.some(
+    (c) => c.status === 'ready' && photoStatuses[c.slotId] !== 'ready' && photoStatuses[c.slotId] !== 'missing'
+  );
   const totalCount = cards.length > 0 ? cards.length : 5;
   const postedCount = cards.filter((c) => postedSlots.has(c.slotId)).length;
   const mediaCounts = isLoading && cards.length === 0 ? {videos: 3, pictures: 2} : countPackMediaTypes(cards);
@@ -810,16 +969,22 @@ export function DailyPackSection({
           <button
             type="button"
             onClick={() => void handleDownloadAll()}
-            disabled={downloadingAll || readyCount === 0 || isLoading}
+            disabled={downloadingAll || readyExporterCount === 0 || anyPhotoLoading || isLoading}
             data-testid="daily-pack-download-all"
-            className="inline-flex min-h-[44px] w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-4 text-sm font-extrabold text-[var(--gb-slip-ink)] hover:opacity-90 disabled:opacity-60 whitespace-nowrap cursor-pointer"
+            className="inline-flex min-h-[44px] w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-[var(--gb-slip-yellow)] px-4 text-sm font-extrabold text-[var(--gb-slip-ink)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
           >
-            {downloadingAll ? (
+            {downloadingAll || anyPhotoLoading ? (
               <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
             ) : (
               <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
             )}
-            <span>Download all</span>
+            <span>
+              {downloadingAll
+                ? 'Downloading…'
+                : anyPhotoLoading
+                  ? `Loading photos (${readyExporterCount}/${readyCount})`
+                  : 'Download all'}
+            </span>
           </button>
         </div>
 
@@ -870,7 +1035,10 @@ export function DailyPackSection({
 
           <button
             type="button"
-            onClick={() => setPackSeed((s) => s + 1)}
+            onClick={() => {
+              retryCountsRef.current = {};
+              setPackSeed((s) => s + 1);
+            }}
             disabled={isLoading}
             className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3.5 text-xs font-bold text-[var(--gb-slip-ink)] hover:bg-zinc-100 disabled:opacity-60 whitespace-nowrap cursor-pointer"
           >
@@ -905,6 +1073,9 @@ export function DailyPackSection({
               loadImage={loadImage}
               onCopyText={onCopyText}
               onShuffle={() => handleShuffleSlot(card)}
+              onPhotoFailed={handlePhotoFailed}
+              onPhotoReady={handlePhotoReady}
+              onPhotoStatus={handlePhotoStatus}
               onRegisterExporter={registerExporter}
             />
           ))}
