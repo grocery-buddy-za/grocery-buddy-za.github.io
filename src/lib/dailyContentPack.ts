@@ -1,0 +1,1157 @@
+import {formatShortDate, formatZar} from './format';
+import {APP_TAG, MAX_TAGS, buildHashtagPlan, buildBasketHashtagPlan} from './contentHashtags';
+import {
+  CONTENT_STORE_LABELS,
+  buildContentComparisonKey,
+  cleanContentProductName,
+  enforceMaxHashtags,
+  extractContentCanonicalSize,
+  extractHashtags,
+} from './contentPost';
+import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types/grocery';
+
+export type DailyPackSlotId =
+  | 'price_gap'
+  | 'hero_deal'
+  | 'family_basket'
+  | 'guess_the_price'
+  | 'deadline';
+
+export type DailyPackFormat = 'feed' | 'tiktok';
+export type DailyPackPlatform = 'tiktok' | 'facebook' | 'instagram' | 'whatsapp';
+export type DailyPackLayoutVariant = 'hero_center' | 'editorial_split';
+export type DailyPackThemeId =
+  | 'deep_green_lime'
+  | 'navy_yellow'
+  | 'white_red'
+  | 'black_orange';
+
+export interface DailyPackTheme {
+  id: DailyPackThemeId;
+  label: string;
+  bg: string;
+  bgAccent: string;
+  text: string;
+  muted: string;
+  accent: string;
+  accentText: string;
+  cardBg: string;
+  cardBorder: string;
+  badgeBg: string;
+  badgeText: string;
+}
+
+export const DAILY_PACK_THEMES: readonly DailyPackTheme[] = [
+  {
+    id: 'deep_green_lime',
+    label: 'Deep Green / Lime',
+    bg: '#083D2B',
+    bgAccent: '#0D563D',
+    text: '#FFFFFF',
+    muted: '#CBE5D9',
+    accent: '#C4F135',
+    accentText: '#08291C',
+    cardBg: '#FFFFFF',
+    cardBorder: 'rgba(196, 241, 53, 0.45)',
+    badgeBg: '#C4F135',
+    badgeText: '#08291C',
+  },
+  {
+    id: 'navy_yellow',
+    label: 'Navy / Yellow',
+    bg: '#0B1F3A',
+    bgAccent: '#133059',
+    text: '#FFFFFF',
+    muted: '#C8D6EA',
+    accent: '#FFD426',
+    accentText: '#0B1F3A',
+    cardBg: '#FFFFFF',
+    cardBorder: 'rgba(255, 212, 38, 0.45)',
+    badgeBg: '#FFD426',
+    badgeText: '#0B1F3A',
+  },
+  {
+    id: 'white_red',
+    label: 'White / Red',
+    bg: '#FBFBF9',
+    bgAccent: '#F2F0EA',
+    text: '#141414',
+    muted: '#52525B',
+    accent: '#C81E2B',
+    accentText: '#FFFFFF',
+    cardBg: '#FFFFFF',
+    cardBorder: 'rgba(20, 20, 20, 0.14)',
+    badgeBg: '#C81E2B',
+    badgeText: '#FFFFFF',
+  },
+  {
+    id: 'black_orange',
+    label: 'Black / Orange',
+    bg: '#101012',
+    bgAccent: '#1C1C21',
+    text: '#FFFFFF',
+    muted: '#C9C9D1',
+    accent: '#FF6B1A',
+    accentText: '#101012',
+    cardBg: '#FFFFFF',
+    cardBorder: 'rgba(255, 107, 26, 0.45)',
+    badgeBg: '#FF6B1A',
+    badgeText: '#101012',
+  },
+];
+
+export const DAILY_PACK_FORMATS: Record<
+  DailyPackFormat,
+  {
+    width: number;
+    height: number;
+    label: string;
+    shortLabel: string;
+    safeTop: number;
+    safeBottom: number;
+    safeLeft: number;
+    safeRight: number;
+  }
+> = {
+  feed: {
+    width: 1080,
+    height: 1350,
+    label: '1080×1350 (FB / IG / WA)',
+    shortLabel: '1080×1350',
+    safeTop: 64,
+    safeBottom: 64,
+    safeLeft: 64,
+    safeRight: 64,
+  },
+  tiktok: {
+    width: 1080,
+    height: 1920,
+    label: '1080×1920 (TikTok)',
+    shortLabel: '1080×1920',
+    safeTop: 168,
+    safeBottom: 340,
+    safeLeft: 68,
+    safeRight: 168,
+  },
+};
+
+export const DAILY_PACK_SLOT_META: Record<
+  DailyPackSlotId,
+  {time: string; title: string; defaultThemeId: DailyPackThemeId}
+> = {
+  price_gap: {time: '07:00', title: 'Price Gap', defaultThemeId: 'deep_green_lime'},
+  hero_deal: {time: '10:00', title: 'Hero Deal', defaultThemeId: 'white_red'},
+  family_basket: {time: '13:00', title: 'Family Basket', defaultThemeId: 'navy_yellow'},
+  guess_the_price: {time: '16:00', title: 'Guess the Price', defaultThemeId: 'black_orange'},
+  deadline: {time: '19:00', title: 'Deadline', defaultThemeId: 'white_red'},
+};
+
+export const DAILY_PACK_ORDER: readonly DailyPackSlotId[] = [
+  'price_gap',
+  'hero_deal',
+  'family_basket',
+  'guess_the_price',
+  'deadline',
+];
+
+export const DAILY_PACK_FOOTER_URL = 'grocerybuddyza.co.za';
+export const DAILY_PACK_DISCLAIMER = 'Check in store. Not sponsored.';
+export const PACK_HISTORY_STORAGE_KEY = 'gb_za_daily_pack_history_v1';
+export const PACK_NO_REPEAT_DAYS = 7;
+
+const STAPLE_CATEGORIES = new Set<CategoryKey>([
+  'pantry',
+  'dairy',
+  'bakery',
+  'meat',
+  'produce',
+  'frozen',
+  'hot',
+  'snacks',
+  'drinks',
+  'household',
+  'personal',
+  'baby',
+  'deli',
+]);
+
+const CARD_LABEL_MAP: Record<string, string> = {
+  xtra: 'Xtra Savings card',
+  smart_shopper: 'Smart Shopper card',
+  wrewards: 'WRewards member',
+  mcard: 'mCard member',
+  better_rewards: 'Better Rewards member',
+  clubcard: 'ClubCard member',
+  vitality: 'Vitality member',
+};
+
+export interface OfferPriceTruth {
+  /** Single-unit standard shelf price shown when not requiring card/multi-buy. */
+  shelfPrice: number;
+  /** Effective displayed price for a single unit (always clearly labeled if card/member/multi-buy). */
+  displayPrice: number;
+  /** Explicit prior price ONLY when stated by the catalogue note (`wasPrice`). Never invented. */
+  wasPrice: number | null;
+  /** True when the displayed price requires a loyalty card or membership. */
+  isCardPrice: boolean;
+  /** Human label such as "Xtra Savings card" or "Multi-buy (2 for R50)". */
+  priceLabel: string | null;
+  /** True when the source offer is a multi-buy bundle (never present bundlePrice as single price). */
+  isMultiBuy: boolean;
+  multiBuyNote: string | null;
+  /** Real saving (only from explicit wasPrice or card saving vs shelfPrice). */
+  realSaving: number;
+  /** Valid-until ISO date (YYYY-MM-DD) from item or store metadata. */
+  validUntilIso: string | null;
+  validUntilLabel: string;
+}
+
+export interface PriceGapPair {
+  matchBasis: 'barcode' | 'name_size';
+  matchValue: string;
+  cheaper: IndexedProduct;
+  dearer: IndexedProduct;
+  cheaperTruth: OfferPriceTruth;
+  dearerTruth: OfferPriceTruth;
+  diff: number;
+}
+
+export interface DailyPackPlatformCaptions {
+  tiktok: string;
+  facebook: string;
+  instagram: string;
+  whatsapp: string;
+}
+
+export interface DailyPackCardData {
+  slotId: DailyPackSlotId;
+  time: string;
+  title: string;
+  status: 'ready' | 'empty';
+  emptyReason?: string;
+  themeId: DailyPackThemeId;
+  layoutVariant: DailyPackLayoutVariant;
+  /** Main product ids used (for 7-day repeat prevention). */
+  productIds: string[];
+  primaryProduct?: IndexedProduct;
+  primaryTruth?: OfferPriceTruth;
+  /** Populated for price_gap slot */
+  pair?: PriceGapPair;
+  /** Populated for family_basket slot */
+  basketStore?: ShopKey;
+  basketItems?: Array<{product: IndexedProduct; truth: OfferPriceTruth}>;
+  basketTotal?: number;
+  basketRealSaving?: number;
+  /** Populated for guess_the_price slot */
+  guessOptions?: number[];
+  guessAnswerIndex?: number;
+  /** Populated for deadline slot */
+  deadlineItems?: Array<{product: IndexedProduct; truth: OfferPriceTruth}>;
+  validUntilIso?: string | null;
+  validUntilLabel?: string;
+  captions: DailyPackPlatformCaptions;
+}
+
+export interface DailyPackHistoryEntry {
+  productId: string;
+  dateIso: string;
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+function parseIsoUtc(iso: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!m) return null;
+  const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return Number.isFinite(ms) ? ms : null;
+}
+
+export function getOfferValidUntilIso(
+  product: IndexedProduct,
+  catalogueMeta: CatalogueMeta | null
+): string | null {
+  const raw = product.validUntil || catalogueMeta?.shops?.[product.store]?.validUntil || '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
+}
+
+export function isOfferActive(
+  product: IndexedProduct,
+  catalogueMeta: CatalogueMeta | null,
+  todayIso: string
+): boolean {
+  if (!product || !Number.isFinite(product.price) || product.price <= 0) return false;
+  const validUntil = getOfferValidUntilIso(product, catalogueMeta);
+  if (validUntil && validUntil < todayIso) return false;
+  return true;
+}
+
+/**
+ * Strictly extracts single-unit price truth from catalogue fields only.
+ * Never treats a 2-for/multi-buy bundle price as a single-unit price.
+ * Never invents a `wasPrice`.
+ */
+export function getOfferPriceTruth(
+  product: IndexedProduct,
+  catalogueMeta: CatalogueMeta | null
+): OfferPriceTruth {
+  const shelfPrice = round2(product.price);
+  const validUntilIso = getOfferValidUntilIso(product, catalogueMeta);
+  const validUntilLabel = validUntilIso ? formatShortDate(validUntilIso) : 'Check in store';
+
+  const mb = product.multiBuy;
+  const hasMultiBuy = Boolean(mb && mb.qty > 1 && Number.isFinite(mb.bundlePrice) && mb.bundlePrice > 0);
+
+  const hasCardPromo = Boolean(
+    product.card &&
+      Number.isFinite(product.cardPrice) &&
+      product.cardPrice > 0 &&
+      product.cardPrice < shelfPrice - 0.005
+  );
+
+  // Never show a multi-buy bundle price as a single price.
+  // If singlePrice is provided, show singlePrice; otherwise keep shelfPrice and show multi-buy note separately.
+  let displayPrice = shelfPrice;
+  let isCardPrice = false;
+  let priceLabel: string | null = null;
+  let multiBuyNote: string | null = null;
+
+  if (hasMultiBuy && mb) {
+    const bundleNote = `${mb.qty} for ${formatZar(mb.bundlePrice)} (${formatZar(
+      round2(mb.bundlePrice / mb.qty)
+    )} ea)`;
+    multiBuyNote = product.card ? `${CARD_LABEL_MAP[product.card] || 'Card'} · ${bundleNote}` : bundleNote;
+    if (mb.singlePrice && mb.singlePrice > 0) {
+      displayPrice = round2(mb.singlePrice);
+      priceLabel = `Multi-buy: ${mb.qty} for ${formatZar(mb.bundlePrice)}`;
+    } else {
+      displayPrice = shelfPrice;
+      priceLabel = `Multi-buy available: ${mb.qty} for ${formatZar(mb.bundlePrice)}`;
+    }
+  } else if (hasCardPromo && product.card) {
+    displayPrice = round2(product.cardPrice);
+    isCardPrice = true;
+    priceLabel = CARD_LABEL_MAP[product.card] || 'Card/member price';
+  }
+
+  // Show "was" ONLY when catalogue explicitly states a real previous price (`wasPrice`),
+  // strictly greater than displayPrice and plausible (not an obvious pack/typo jump).
+  let wasPrice: number | null = null;
+  if (
+    typeof product.wasPrice === 'number' &&
+    Number.isFinite(product.wasPrice) &&
+    product.wasPrice > displayPrice + 0.005 &&
+    product.wasPrice <= displayPrice * 3
+  ) {
+    wasPrice = round2(product.wasPrice);
+  }
+
+  let realSaving = 0;
+  if (wasPrice !== null) {
+    realSaving = round2(wasPrice - displayPrice);
+  } else if (isCardPrice) {
+    realSaving = round2(shelfPrice - displayPrice);
+  }
+
+  return {
+    shelfPrice,
+    displayPrice,
+    wasPrice,
+    isCardPrice,
+    priceLabel,
+    isMultiBuy: hasMultiBuy,
+    multiBuyNote,
+    realSaving,
+    validUntilIso,
+    validUntilLabel,
+  };
+}
+
+export function getExplicitProductPhotoUrl(product: IndexedProduct): string | null {
+  const candidate = (product.image_web || product.image_url || product.image || '').trim();
+  if (!candidate) return null;
+  if (candidate.startsWith('/') || /^https?:\/\//i.test(candidate)) return candidate;
+  return null;
+}
+
+export function defaultHasVerifiedPhoto(product: IndexedProduct): boolean {
+  return Boolean(getExplicitProductPhotoUrl(product));
+}
+
+function normalizeEan(raw: string): string | null {
+  const digits = String(raw || '').replace(/\D+/g, '');
+  return digits.length >= 8 && digits.length <= 14 ? digits : null;
+}
+
+function isStapleEligible(product: IndexedProduct): boolean {
+  if (product.category === 'liquor' || product.category === 'appliances' || product.category === 'devices' || product.category === 'toys') {
+    return false;
+  }
+  return STAPLE_CATEGORIES.has(product.category);
+}
+
+/**
+ * Finds valid same-product pairs across two different stores using ONLY:
+ * 1) matching EAN barcode (>= 8 digits), OR
+ * 2) exact canonical brand + product + size key (never loose/fuzzy matching).
+ */
+export function findStrictPriceGapPairs(
+  products: IndexedProduct[],
+  catalogueMeta: CatalogueMeta | null,
+  todayIso: string,
+  hasPhoto: (p: IndexedProduct) => boolean
+): PriceGapPair[] {
+  const eligible = products.filter(
+    (p) =>
+      isOfferActive(p, catalogueMeta, todayIso) &&
+      isStapleEligible(p) &&
+      hasPhoto(p) &&
+      // Never compare a multi-buy bundle total against a single-unit shelf price
+      !(p.multiBuy && p.multiBuy.qty > 1 && (!p.multiBuy.singlePrice || p.multiBuy.singlePrice <= 0))
+  );
+
+  const byEan = new Map<string, IndexedProduct[]>();
+  const byNameSize = new Map<string, IndexedProduct[]>();
+
+  for (const p of eligible) {
+    let addedByEan = false;
+    if (Array.isArray(p.eans)) {
+      for (const rawEan of p.eans) {
+        const ean = normalizeEan(rawEan);
+        if (!ean) continue;
+        const list = byEan.get(ean) || [];
+        list.push(p);
+        byEan.set(ean, list);
+        addedByEan = true;
+      }
+    }
+    if (!addedByEan) {
+      const size = extractContentCanonicalSize(p.name, p.size ?? undefined, false);
+      if (!size || size.key === 'unit:each') continue;
+      const key = buildContentComparisonKey(p.name, size);
+      if (!key || key.length < 6) continue;
+      const list = byNameSize.get(key) || [];
+      list.push(p);
+      byNameSize.set(key, list);
+    }
+  }
+
+  const pairs: PriceGapPair[] = [];
+  const seenPairKey = new Set<string>();
+
+  const collectFromGroups = (
+    groups: Map<string, IndexedProduct[]>,
+    matchBasis: 'barcode' | 'name_size'
+  ) => {
+    for (const [matchValue, list] of groups.entries()) {
+      // Keep the lowest active price per store
+      const bestByStore = new Map<ShopKey, {product: IndexedProduct; truth: OfferPriceTruth}>();
+      for (const p of list) {
+        const truth = getOfferPriceTruth(p, catalogueMeta);
+        const prev = bestByStore.get(p.store);
+        if (!prev || truth.displayPrice < prev.truth.displayPrice) {
+          bestByStore.set(p.store, {product: p, truth});
+        }
+      }
+      if (bestByStore.size < 2) continue;
+      const entries = Array.from(bestByStore.values()).sort(
+        (a, b) => a.truth.displayPrice - b.truth.displayPrice
+      );
+      const low = entries[0];
+      const high = entries[entries.length - 1];
+      const diff = round2(high.truth.displayPrice - low.truth.displayPrice);
+      // Require meaningful real gap and guard against obvious pack-size mismatch (> 2.2x)
+      if (diff < 2) continue;
+      if (high.truth.displayPrice / low.truth.displayPrice > 2.2) continue;
+
+      const pairKey = [low.product.id, high.product.id].sort().join('::');
+      if (seenPairKey.has(pairKey)) continue;
+      seenPairKey.add(pairKey);
+
+      pairs.push({
+        matchBasis,
+        matchValue,
+        cheaper: low.product,
+        dearer: high.product,
+        cheaperTruth: low.truth,
+        dearerTruth: high.truth,
+        diff,
+      });
+    }
+  };
+
+  collectFromGroups(byEan, 'barcode');
+  collectFromGroups(byNameSize, 'name_size');
+
+  pairs.sort((a, b) => {
+    // Prefer exact barcode matches when gaps are close
+    const basisScoreA = a.matchBasis === 'barcode' ? 1 : 0;
+    const basisScoreB = b.matchBasis === 'barcode' ? 1 : 0;
+    if (Math.abs(b.diff - a.diff) < 3 && basisScoreB !== basisScoreA) {
+      return basisScoreB - basisScoreA;
+    }
+    return b.diff - a.diff;
+  });
+
+  return pairs;
+}
+
+export function readRecentPackProductIds(
+  todayIso: string,
+  days: number = PACK_NO_REPEAT_DAYS
+): Set<string> {
+  if (typeof window === 'undefined' || !window.localStorage) return new Set();
+  const todayMs = parseIsoUtc(todayIso);
+  if (todayMs === null) return new Set();
+  try {
+    const raw = window.localStorage.getItem(PACK_HISTORY_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw) as DailyPackHistoryEntry[];
+    if (!Array.isArray(parsed)) return new Set();
+    const cutoff = days * 86_400_000;
+    const ids = new Set<string>();
+    for (const entry of parsed) {
+      if (!entry || typeof entry.productId !== 'string' || typeof entry.dateIso !== 'string') continue;
+      const entryMs = parseIsoUtc(entry.dateIso);
+      if (entryMs !== null && todayMs - entryMs > 0 && todayMs - entryMs < cutoff) {
+        ids.add(entry.productId);
+      }
+    }
+    return ids;
+  } catch {
+    return new Set();
+  }
+}
+
+export function recordPackProductIds(
+  productIds: string[],
+  todayIso: string,
+  days: number = PACK_NO_REPEAT_DAYS
+): void {
+  if (typeof window === 'undefined' || !window.localStorage || productIds.length === 0) return;
+  const todayMs = parseIsoUtc(todayIso);
+  if (todayMs === null) return;
+  try {
+    const raw = window.localStorage.getItem(PACK_HISTORY_STORAGE_KEY);
+    const existing = raw ? (JSON.parse(raw) as DailyPackHistoryEntry[]) : [];
+    const cutoff = days * 86_400_000;
+    const kept = (Array.isArray(existing) ? existing : []).filter((entry) => {
+      if (!entry || typeof entry.productId !== 'string' || typeof entry.dateIso !== 'string') return false;
+      const ms = parseIsoUtc(entry.dateIso);
+      return ms !== null && todayMs - ms >= 0 && todayMs - ms < cutoff;
+    });
+    const existingMap = new Map<string, string>();
+    for (const e of kept) existingMap.set(e.productId, e.dateIso);
+    for (const id of productIds) {
+      if (id) existingMap.set(id, todayIso);
+    }
+    const next: DailyPackHistoryEntry[] = Array.from(existingMap.entries()).map(
+      ([productId, dateIso]) => ({productId, dateIso})
+    );
+    window.localStorage.setItem(PACK_HISTORY_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function buildGuessOptions(realPrice: number, seed: number): {options: number[]; answerIndex: number} {
+  // Deterministic realistic SA retail distractors (±18% and ±34% rounded to .99)
+  const downRaw = Math.max(5.99, realPrice * 0.78);
+  const upRaw = realPrice * 1.28;
+  const toRetail = (v: number) => Math.max(1.99, Math.floor(v) + 0.99);
+  let low = toRetail(downRaw);
+  let high = toRetail(upRaw);
+  if (Math.abs(low - realPrice) < 2) low = round2(Math.max(1.99, realPrice - 5));
+  if (Math.abs(high - realPrice) < 2) high = round2(realPrice + 6);
+  const raw = [low, round2(realPrice), high];
+  // Deduplicate cleanly
+  const unique: number[] = [];
+  for (const v of raw) {
+    if (!unique.some((u) => Math.abs(u - v) < 0.5)) unique.push(v);
+  }
+  while (unique.length < 3) {
+    unique.push(round2(realPrice + unique.length * 7));
+  }
+  // Rotate based on seed so the answer isn't always in the middle
+  const rot = Math.abs(seed) % 3;
+  const sorted = unique.slice(0, 3).sort((a, b) => a - b);
+  const rotated = [sorted[rot % 3], sorted[(rot + 1) % 3], sorted[(rot + 2) % 3]];
+  const answerIndex = rotated.findIndex((v) => Math.abs(v - realPrice) < 0.01);
+  return {options: rotated, answerIndex: answerIndex >= 0 ? answerIndex : 0};
+}
+
+function pickCleanTags(
+  platform: 'facebook' | 'instagram' | 'tiktok' | 'whatsapp',
+  product?: IndexedProduct,
+  basket?: IndexedProduct[]
+): string[] {
+  let raw: string[] = [];
+  if (basket && basket.length > 0) {
+    const stubItems = basket.map((p) => ({
+      id: p.id,
+      productName: cleanContentProductName(p.name),
+      sizeLabel: p.unitDisplay || '',
+      category: p.category,
+      stores: [
+        {
+          store: p.store,
+          storeLabel: CONTENT_STORE_LABELS[p.store],
+          price: p.price,
+          formattedPrice: formatZar(p.price),
+          isCheapest: true,
+          isTie: false,
+        },
+      ],
+      cheapestStores: [],
+      lowestPrice: p.price,
+      highestPrice: p.price,
+      priceDiff: 0,
+      hasSingleWinner: true,
+      isStaple: true,
+      isBraai: false,
+      isAlcohol: false,
+      isWeekendSpecial: false,
+      validUntilLabel: '',
+      imageCandidates: [],
+    }));
+    const plan = buildBasketHashtagPlan(stubItems);
+    raw = platform === 'whatsapp' ? plan.platforms.facebook : plan.platforms[platform];
+  } else if (product) {
+    const stub = {
+      id: product.id,
+      productName: cleanContentProductName(product.name),
+      sizeLabel: product.unitDisplay || '',
+      category: product.category,
+      stores: [
+        {
+          store: product.store,
+          storeLabel: CONTENT_STORE_LABELS[product.store],
+          price: product.price,
+          formattedPrice: formatZar(product.price),
+          isCheapest: true,
+          isTie: false,
+        },
+      ],
+      cheapestStores: [],
+      lowestPrice: product.price,
+      highestPrice: product.price,
+      priceDiff: 0,
+      hasSingleWinner: true,
+      isStaple: true,
+      isBraai: false,
+      isAlcohol: false,
+      isWeekendSpecial: false,
+      validUntilLabel: '',
+      imageCandidates: [],
+    };
+    const plan = buildHashtagPlan(stub);
+    raw = platform === 'whatsapp' ? plan.platforms.facebook : plan.platforms[platform];
+  } else {
+    raw = [APP_TAG, '#SouthAfrica', '#GroceryDeals', '#SaveMoneySA'];
+  }
+  const unique = Array.from(new Set(raw.filter((t) => t.startsWith('#'))));
+  if (!unique.includes(APP_TAG)) unique.unshift(APP_TAG);
+  return unique.slice(0, MAX_TAGS);
+}
+
+function finalizeCaption(body: string, tags: string[]): string {
+  const cleanTags = tags.slice(0, MAX_TAGS).join(' ');
+  const combined = `${body.trim()}\n\n${cleanTags}`;
+  return enforceMaxHashtags(combined, MAX_TAGS);
+}
+
+function priceQualifiers(truth: OfferPriceTruth): string {
+  const parts: string[] = [];
+  if (truth.priceLabel) parts.push(truth.priceLabel);
+  if (truth.multiBuyNote && !truth.priceLabel?.includes('Multi-buy')) {
+    parts.push(`Multi-buy: ${truth.multiBuyNote}`);
+  }
+  return parts.length > 0 ? ` (${parts.join(' · ')})` : '';
+}
+
+function buildCaptionsForCard(card: Omit<DailyPackCardData, 'captions'>): DailyPackPlatformCaptions {
+  if (card.status === 'empty') {
+    const emptyMsg = card.emptyReason || 'No verified catalogue data for this slot today.';
+    return {tiktok: emptyMsg, facebook: emptyMsg, instagram: emptyMsg, whatsapp: emptyMsg};
+  }
+
+  const disclaimerLine = `${DAILY_PACK_FOOTER_URL} · ${DAILY_PACK_DISCLAIMER}`;
+
+  if (card.slotId === 'price_gap' && card.pair) {
+    const {cheaper, dearer, cheaperTruth, dearerTruth, diff, matchBasis} = card.pair;
+    const name = cleanContentProductName(cheaper.name);
+    const lowStore = CONTENT_STORE_LABELS[cheaper.store];
+    const highStore = CONTENT_STORE_LABELS[dearer.store];
+    const matchText = matchBasis === 'barcode' ? 'Same barcode' : 'Same brand & size';
+    const facts = `${name}: ${formatZar(cheaperTruth.displayPrice)}${priceQualifiers(cheaperTruth)} at ${lowStore} vs ${formatZar(dearerTruth.displayPrice)}${priceQualifiers(dearerTruth)} at ${highStore} (${matchText}). Gap: ${formatZar(diff)}. Valid until ${cheaperTruth.validUntilLabel}.`;
+
+    return {
+      tiktok: finalizeCaption(
+        `Same item, ${formatZar(diff)} apart! 👀\n${facts}\nWhich shop is closer to you?\n${disclaimerLine}`,
+        pickCleanTags('tiktok', cheaper)
+      ),
+      facebook: finalizeCaption(
+        `Before you drive out today — check this ${formatZar(diff)} price gap.\n${facts}\nDrop your local store below if you spotted a lower shelf price.\n${disclaimerLine}`,
+        pickCleanTags('facebook', cheaper)
+      ),
+      instagram: finalizeCaption(
+        `Save ${formatZar(diff)} on one item today.\n${facts}\nSave this post before your next grocery run.\n${disclaimerLine}`,
+        pickCleanTags('instagram', cheaper)
+      ),
+      whatsapp: finalizeCaption(
+        `Quick heads-up — ${formatZar(diff)} difference on ${name}!\n${facts}\nForward this to whoever does the shopping.\n${disclaimerLine}`,
+        pickCleanTags('whatsapp', cheaper)
+      ),
+    };
+  }
+
+  if (card.slotId === 'hero_deal' && card.primaryProduct && card.primaryTruth) {
+    const p = card.primaryProduct;
+    const tr = card.primaryTruth;
+    const name = cleanContentProductName(p.name);
+    const store = CONTENT_STORE_LABELS[p.store];
+    const wasText = tr.wasPrice ? ` (was ${formatZar(tr.wasPrice)}, save ${formatZar(tr.realSaving)})` : tr.isCardPrice ? ` (shelf ${formatZar(tr.shelfPrice)}, save ${formatZar(tr.realSaving)})` : '';
+    const facts = `${name} is ${formatZar(tr.displayPrice)}${priceQualifiers(tr)} at ${store}${wasText}. Valid until ${tr.validUntilLabel}.`;
+
+    return {
+      tiktok: finalizeCaption(
+        `Today's standout price at ${store} 🔥\n${facts}\nWorth grabbing or skipping?\n${disclaimerLine}`,
+        pickCleanTags('tiktok', p)
+      ),
+      facebook: finalizeCaption(
+        `Mid-morning price check: ${name} at ${store}.\n${facts}\nLet us know if you see stock on the shelf.\n${disclaimerLine}`,
+        pickCleanTags('facebook', p)
+      ),
+      instagram: finalizeCaption(
+        `${formatZar(tr.displayPrice)} at ${store} right now.\n${facts}\nBookmark this for your shopping list.\n${disclaimerLine}`,
+        pickCleanTags('instagram', p)
+      ),
+      whatsapp: finalizeCaption(
+        `Spotted this deal at ${store}:\n${facts}\nTap the link to compare nearby shops.\n${disclaimerLine}`,
+        pickCleanTags('whatsapp', p)
+      ),
+    };
+  }
+
+  if (card.slotId === 'family_basket' && card.basketStore && card.basketItems) {
+    const store = CONTENT_STORE_LABELS[card.basketStore];
+    const lines = card.basketItems
+      .map((item) => `• ${cleanContentProductName(item.product.name)}: ${formatZar(item.truth.displayPrice)}${priceQualifiers(item.truth)}`)
+      .join('\n');
+    const total = formatZar(card.basketTotal ?? 0);
+    const savingText =
+      (card.basketRealSaving ?? 0) > 0
+        ? ` Verified catalogue savings: ${formatZar(card.basketRealSaving ?? 0)}.`
+        : '';
+    const facts = `4 staples at ${store}:\n${lines}\nTotal: ${total}.${savingText} Valid until ${card.validUntilLabel || 'Check in store'}.`;
+
+    return {
+      tiktok: finalizeCaption(
+        `4 staples, one ${store} stop: ${total} 🛒\n${facts}\nWould you add anything else?\n${disclaimerLine}`,
+        pickCleanTags('tiktok', undefined, card.basketItems.map((b) => b.product))
+      ),
+      facebook: finalizeCaption(
+        `Lunchtime basket check — 4 everyday staples from ${store}.\n${facts}\nHow does this compare to what you paid this week?\n${disclaimerLine}`,
+        pickCleanTags('facebook', undefined, card.basketItems.map((b) => b.product))
+      ),
+      instagram: finalizeCaption(
+        `One-stop ${store} basket: ${total}.\n${facts}\nSave this 4-item check for the week.\n${disclaimerLine}`,
+        pickCleanTags('instagram', undefined, card.basketItems.map((b) => b.product))
+      ),
+      whatsapp: finalizeCaption(
+        `Quick ${store} basket total for 4 staples (${total}):\n${facts}\nSend to your family group before shopping.\n${disclaimerLine}`,
+        pickCleanTags('whatsapp', undefined, card.basketItems.map((b) => b.product))
+      ),
+    };
+  }
+
+  if (card.slotId === 'guess_the_price' && card.primaryProduct && card.primaryTruth && card.guessOptions) {
+    const p = card.primaryProduct;
+    const tr = card.primaryTruth;
+    const name = cleanContentProductName(p.name);
+    const store = CONTENT_STORE_LABELS[p.store];
+    const letters = ['A', 'B', 'C'];
+    const opts = card.guessOptions.map((v, i) => `${letters[i]}) ${formatZar(v)}`).join(' · ');
+    const answerLetter = letters[card.guessAnswerIndex ?? 0];
+    const answerBlock = `Answer: ${answerLetter}) ${formatZar(tr.displayPrice)}${priceQualifiers(tr)} at ${store} (valid until ${tr.validUntilLabel}).`;
+
+    return {
+      tiktok: finalizeCaption(
+        `Guess the ${store} price for ${name}! 🤔\n${opts}\nComment A, B or C before reading below!\n...\n${answerBlock}\n${disclaimerLine}`,
+        pickCleanTags('tiktok', p)
+      ),
+      facebook: finalizeCaption(
+        `Quick SA price quiz: What does ${name} cost at ${store} today?\n${opts}\nVote in the comments first, then peek below:\n\n${answerBlock}\n${disclaimerLine}`,
+        pickCleanTags('facebook', p)
+      ),
+      instagram: finalizeCaption(
+        `Can you guess the real shelf price? ${name} at ${store}.\n${opts}\nReply A, B or C — answer revealed below:\n.\n.\n${answerBlock}\n${disclaimerLine}`,
+        pickCleanTags('instagram', p)
+      ),
+      whatsapp: finalizeCaption(
+        `Test your family group: ${name} at ${store} — ${opts}?\n(Scroll down for the real price!)\n\n${answerBlock}\n${disclaimerLine}`,
+        pickCleanTags('whatsapp', p)
+      ),
+    };
+  }
+
+  // Deadline slot
+  const items = card.deadlineItems || [];
+  const lead = items[0];
+  const store = lead ? CONTENT_STORE_LABELS[lead.product.store] : 'SA stores';
+  const listLines = items
+    .map((item) => `• ${cleanContentProductName(item.product.name)} — ${formatZar(item.truth.displayPrice)}${priceQualifiers(item.truth)} (${CONTENT_STORE_LABELS[item.product.store]})`)
+    .join('\n');
+  const endDate = card.validUntilLabel || 'Check in store';
+  const facts = `Ending ${endDate}:\n${listLines}`;
+
+  return {
+    tiktok: finalizeCaption(
+      `Last chance — these end ${endDate}! ⏳\n${facts}\nHeading to ${store} tomorrow?\n${disclaimerLine}`,
+      pickCleanTags('tiktok', lead?.product, items.map((i) => i.product))
+    ),
+    facebook: finalizeCaption(
+      `Evening reminder: active specials ending ${endDate}.\n${facts}\nDouble-check shelf tags in store before paying.\n${disclaimerLine}`,
+      pickCleanTags('facebook', lead?.product, items.map((i) => i.product))
+    ),
+    instagram: finalizeCaption(
+      `Ending soon (${endDate}). Don't miss these prices.\n${facts}\nShare with someone shopping before ${endDate}.\n${disclaimerLine}`,
+      pickCleanTags('instagram', lead?.product, items.map((i) => i.product))
+    ),
+    whatsapp: finalizeCaption(
+      `Heads-up — these specials end ${endDate}:\n${facts}\nCheck stock before you go.\n${disclaimerLine}`,
+      pickCleanTags('whatsapp', lead?.product, items.map((i) => i.product))
+    ),
+  };
+}
+
+export interface BuildDailyPackOptions {
+  todayIso: string;
+  excludeProductIds?: Set<string>;
+  hasPhoto?: (product: IndexedProduct) => boolean;
+  themeOverrides?: Partial<Record<DailyPackSlotId, DailyPackThemeId>>;
+  layoutOverrides?: Partial<Record<DailyPackSlotId, DailyPackLayoutVariant>>;
+  seed?: number;
+}
+
+function rotatePick<T>(list: T[], offset: number): T | null {
+  if (list.length === 0) return null;
+  return list[Math.abs(offset) % list.length];
+}
+
+export function buildDailyContentPack(
+  catalogue: IndexedProduct[],
+  catalogueMeta: CatalogueMeta | null,
+  opts: BuildDailyPackOptions
+): DailyPackCardData[] {
+  const {todayIso} = opts;
+  const hasPhoto = opts.hasPhoto ?? defaultHasVerifiedPhoto;
+  const seed = opts.seed ?? 0;
+  const blockedIds = new Set<string>(opts.excludeProductIds ?? []);
+
+  const usedInPack = new Set<string>();
+  const isAvailable = (p: IndexedProduct) => !blockedIds.has(p.id) && !usedInPack.has(p.id);
+
+  const activeStaples = catalogue.filter(
+    (p) => isOfferActive(p, catalogueMeta, todayIso) && isStapleEligible(p) && hasPhoto(p)
+  );
+
+  const layoutFor = (slotId: DailyPackSlotId, idx: number): DailyPackLayoutVariant => {
+    const override = opts.layoutOverrides?.[slotId];
+    if (override) return override;
+    return idx % 2 === 0 ? 'hero_center' : 'editorial_split';
+  };
+
+  const themeFor = (slotId: DailyPackSlotId): DailyPackThemeId => {
+    return opts.themeOverrides?.[slotId] ?? DAILY_PACK_SLOT_META[slotId].defaultThemeId;
+  };
+
+  const cards: DailyPackCardData[] = [];
+
+  // 1) 07:00 Price Gap (strict barcode or exact brand+product+size match across 2 stores)
+  {
+    const slotId: DailyPackSlotId = 'price_gap';
+    const meta = DAILY_PACK_SLOT_META[slotId];
+    const allPairs = findStrictPriceGapPairs(catalogue, catalogueMeta, todayIso, hasPhoto);
+    const freshPairs = allPairs.filter((pair) => isAvailable(pair.cheaper) && isAvailable(pair.dearer));
+    const chosen = rotatePick(freshPairs, seed);
+    if (!chosen) {
+      const partial: Omit<DailyPackCardData, 'captions'> = {
+        slotId,
+        time: meta.time,
+        title: meta.title,
+        status: 'empty',
+        emptyReason: 'No verified same-barcode or exact brand/size price gap with photos available today.',
+        themeId: themeFor(slotId),
+        layoutVariant: layoutFor(slotId, 0),
+        productIds: [],
+      };
+      cards.push({...partial, captions: buildCaptionsForCard(partial)});
+    } else {
+      usedInPack.add(chosen.cheaper.id);
+      usedInPack.add(chosen.dearer.id);
+      const partial: Omit<DailyPackCardData, 'captions'> = {
+        slotId,
+        time: meta.time,
+        title: meta.title,
+        status: 'ready',
+        themeId: themeFor(slotId),
+        layoutVariant: layoutFor(slotId, 0),
+        productIds: [chosen.cheaper.id, chosen.dearer.id],
+        primaryProduct: chosen.cheaper,
+        primaryTruth: chosen.cheaperTruth,
+        pair: chosen,
+        validUntilIso: chosen.cheaperTruth.validUntilIso,
+        validUntilLabel: chosen.cheaperTruth.validUntilLabel,
+      };
+      cards.push({...partial, captions: buildCaptionsForCard(partial)});
+    }
+  }
+
+  // 2) 10:00 Hero Deal — REQUIRES a real catalogue `wasPrice` (never invented)
+  {
+    const slotId: DailyPackSlotId = 'hero_deal';
+    const meta = DAILY_PACK_SLOT_META[slotId];
+    const heroCandidates = activeStaples
+      .filter((p) => isAvailable(p))
+      .map((product) => ({product, truth: getOfferPriceTruth(product, catalogueMeta)}))
+      .filter(({truth}) => truth.wasPrice !== null && truth.realSaving >= 2)
+      .sort((a, b) => b.truth.realSaving / (b.truth.wasPrice || 1) - a.truth.realSaving / (a.truth.wasPrice || 1));
+
+    const chosen = rotatePick(heroCandidates.slice(0, 20), seed);
+    if (!chosen) {
+      const partial: Omit<DailyPackCardData, 'captions'> = {
+        slotId,
+        time: meta.time,
+        title: meta.title,
+        status: 'empty',
+        emptyReason: 'No active staple with a verified catalogue "was" price and photo today.',
+        themeId: themeFor(slotId),
+        layoutVariant: layoutFor(slotId, 1),
+        productIds: [],
+      };
+      cards.push({...partial, captions: buildCaptionsForCard(partial)});
+    } else {
+      usedInPack.add(chosen.product.id);
+      const partial: Omit<DailyPackCardData, 'captions'> = {
+        slotId,
+        time: meta.time,
+        title: meta.title,
+        status: 'ready',
+        themeId: themeFor(slotId),
+        layoutVariant: layoutFor(slotId, 1),
+        productIds: [chosen.product.id],
+        primaryProduct: chosen.product,
+        primaryTruth: chosen.truth,
+        validUntilIso: chosen.truth.validUntilIso,
+        validUntilLabel: chosen.truth.validUntilLabel,
+      };
+      cards.push({...partial, captions: buildCaptionsForCard(partial)});
+    }
+  }
+
+  // 3) 13:00 Family Basket — 4 distinct staples from ONE shop
+  {
+    const slotId: DailyPackSlotId = 'family_basket';
+    const meta = DAILY_PACK_SLOT_META[slotId];
+    const byStore = new Map<ShopKey, Array<{product: IndexedProduct; truth: OfferPriceTruth}>>();
+    for (const p of activeStaples) {
+      if (!isAvailable(p)) continue;
+      const list = byStore.get(p.store) || [];
+      list.push({product: p, truth: getOfferPriceTruth(p, catalogueMeta)});
+      byStore.set(p.store, list);
+    }
+
+    const viableStores: Array<{
+      store: ShopKey;
+      picked: Array<{product: IndexedProduct; truth: OfferPriceTruth}>;
+      total: number;
+      realSaving: number;
+    }> = [];
+
+    for (const [store, entries] of byStore.entries()) {
+      // Pick up to 4 staples from distinct categories (prefer real savings first)
+      const sorted = [...entries].sort(
+        (a, b) => b.truth.realSaving - a.truth.realSaving || a.truth.displayPrice - b.truth.displayPrice
+      );
+      const picked: Array<{product: IndexedProduct; truth: OfferPriceTruth}> = [];
+      const usedCats = new Set<string>();
+      for (const entry of sorted) {
+        if (picked.length >= 4) break;
+        if (usedCats.has(entry.product.category)) continue;
+        usedCats.add(entry.product.category);
+        picked.push(entry);
+      }
+      if (picked.length < 4) {
+        for (const entry of sorted) {
+          if (picked.length >= 4) break;
+          if (picked.some((p) => p.product.id === entry.product.id)) continue;
+          picked.push(entry);
+        }
+      }
+      if (picked.length === 4) {
+        const total = round2(picked.reduce((sum, x) => sum + x.truth.displayPrice, 0));
+        const realSaving = round2(picked.reduce((sum, x) => sum + x.truth.realSaving, 0));
+        viableStores.push({store, picked, total, realSaving});
+      }
+    }
+
+    viableStores.sort((a, b) => b.realSaving - a.realSaving || a.total - b.total);
+    const chosen = rotatePick(viableStores, seed);
+    if (!chosen) {
+      const partial: Omit<DailyPackCardData, 'captions'> = {
+        slotId,
+        time: meta.time,
+        title: meta.title,
+        status: 'empty',
+        emptyReason: 'No single store has 4 active staples with verified photos available today.',
+        themeId: themeFor(slotId),
+        layoutVariant: layoutFor(slotId, 2),
+        productIds: [],
+      };
+      cards.push({...partial, captions: buildCaptionsForCard(partial)});
+    } else {
+      for (const item of chosen.picked) usedInPack.add(item.product.id);
+      const earliestExpiry = chosen.picked
+        .map((x) => x.truth.validUntilIso)
+        .filter((d): d is string => Boolean(d))
+        .sort()[0] ?? null;
+      const partial: Omit<DailyPackCardData, 'captions'> = {
+        slotId,
+        time: meta.time,
+        title: meta.title,
+        status: 'ready',
+        themeId: themeFor(slotId),
+        layoutVariant: layoutFor(slotId, 2),
+        productIds: chosen.picked.map((x) => x.product.id),
+        primaryProduct: chosen.picked[0].product,
+        primaryTruth: chosen.picked[0].truth,
+        basketStore: chosen.store,
+        basketItems: chosen.picked,
+        basketTotal: chosen.total,
+        basketRealSaving: chosen.realSaving,
+        validUntilIso: earliestExpiry,
+        validUntilLabel: earliestExpiry ? formatShortDate(earliestExpiry) : 'Check in store',
+      };
+      cards.push({...partial, captions: buildCaptionsForCard(partial)});
+    }
+  }
+
+  // 4) 16:00 Guess the Price — 1 staple with 3 options (answer only in caption)
+  {
+    const slotId: DailyPackSlotId = 'guess_the_price';
+    const meta = DAILY_PACK_SLOT_META[slotId];
+    const candidates = activeStaples
+      .filter((p) => isAvailable(p) && p.price >= 15 && p.price <= 250)
+      .map((product) => ({product, truth: getOfferPriceTruth(product, catalogueMeta)}))
+      .sort((a, b) => b.truth.realSaving - a.truth.realSaving || a.product.name.localeCompare(b.product.name));
+    const chosen = rotatePick(candidates.slice(0, 30), seed);
+    if (!chosen) {
+      const partial: Omit<DailyPackCardData, 'captions'> = {
+        slotId,
+        time: meta.time,
+        title: meta.title,
+        status: 'empty',
+        emptyReason: 'No active staple with a verified photo in the quiz price range today.',
+        themeId: themeFor(slotId),
+        layoutVariant: layoutFor(slotId, 3),
+        productIds: [],
+      };
+      cards.push({...partial, captions: buildCaptionsForCard(partial)});
+    } else {
+      usedInPack.add(chosen.product.id);
+      const {options, answerIndex} = buildGuessOptions(chosen.truth.displayPrice, seed + chosen.product.name.length);
+      const partial: Omit<DailyPackCardData, 'captions'> = {
+        slotId,
+        time: meta.time,
+        title: meta.title,
+        status: 'ready',
+        themeId: themeFor(slotId),
+        layoutVariant: layoutFor(slotId, 3),
+        productIds: [chosen.product.id],
+        primaryProduct: chosen.product,
+        primaryTruth: chosen.truth,
+        guessOptions: options,
+        guessAnswerIndex: answerIndex,
+        validUntilIso: chosen.truth.validUntilIso,
+        validUntilLabel: chosen.truth.validUntilLabel,
+      };
+      cards.push({...partial, captions: buildCaptionsForCard(partial)});
+    }
+  }
+
+  // 5) 19:00 Deadline — active specials ending soonest with real end date
+  {
+    const slotId: DailyPackSlotId = 'deadline';
+    const meta = DAILY_PACK_SLOT_META[slotId];
+    const dated = activeStaples
+      .filter((p) => isAvailable(p))
+      .map((product) => ({product, truth: getOfferPriceTruth(product, catalogueMeta)}))
+      .filter(({truth}) => Boolean(truth.validUntilIso && truth.validUntilIso >= todayIso))
+      .sort((a, b) => {
+        if (a.truth.validUntilIso !== b.truth.validUntilIso) {
+          return (a.truth.validUntilIso || '').localeCompare(b.truth.validUntilIso || '');
+        }
+        return b.truth.realSaving - a.truth.realSaving;
+      });
+
+    const soonestDate = dated[0]?.truth.validUntilIso ?? null;
+    const sameEndPool = soonestDate ? dated.filter((d) => d.truth.validUntilIso === soonestDate) : [];
+    const offset = sameEndPool.length > 0 ? (Math.abs(seed) * 3) % sameEndPool.length : 0;
+    const picked: Array<{product: IndexedProduct; truth: OfferPriceTruth}> = [];
+    for (let i = 0; i < sameEndPool.length && picked.length < 3; i++) {
+      picked.push(sameEndPool[(offset + i) % sameEndPool.length]);
+    }
+
+    if (picked.length === 0 || !soonestDate) {
+      const partial: Omit<DailyPackCardData, 'captions'> = {
+        slotId,
+        time: meta.time,
+        title: meta.title,
+        status: 'empty',
+        emptyReason: 'No active specials with a confirmed end date and photo today.',
+        themeId: themeFor(slotId),
+        layoutVariant: layoutFor(slotId, 4),
+        productIds: [],
+      };
+      cards.push({...partial, captions: buildCaptionsForCard(partial)});
+    } else {
+      for (const x of picked) usedInPack.add(x.product.id);
+      const partial: Omit<DailyPackCardData, 'captions'> = {
+        slotId,
+        time: meta.time,
+        title: meta.title,
+        status: 'ready',
+        themeId: themeFor(slotId),
+        layoutVariant: layoutFor(slotId, 4),
+        productIds: picked.map((x) => x.product.id),
+        primaryProduct: picked[0].product,
+        primaryTruth: picked[0].truth,
+        deadlineItems: picked,
+        validUntilIso: soonestDate,
+        validUntilLabel: formatShortDate(soonestDate),
+      };
+      cards.push({...partial, captions: buildCaptionsForCard(partial)});
+    }
+  }
+
+  return cards;
+}
+
+export function getThemeById(id: DailyPackThemeId): DailyPackTheme {
+  return DAILY_PACK_THEMES.find((t) => t.id === id) ?? DAILY_PACK_THEMES[0];
+}
+
+export function nextThemeId(current: DailyPackThemeId): DailyPackThemeId {
+  const idx = DAILY_PACK_THEMES.findIndex((t) => t.id === current);
+  return DAILY_PACK_THEMES[(idx + 1) % DAILY_PACK_THEMES.length].id;
+}
+
+export function nextLayoutVariant(current: DailyPackLayoutVariant): DailyPackLayoutVariant {
+  return current === 'hero_center' ? 'editorial_split' : 'hero_center';
+}
+
+export function countCaptionHashtags(caption: string): number {
+  return extractHashtags(caption).length;
+}
