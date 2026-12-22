@@ -31,6 +31,7 @@ import {HomeTapsBelowScan} from './TapsBelowScanPreview';
 import {CompareRowSkeleton} from './ViewSkeleton';
 import {HomeQuickCompareCard} from './home/HomeQuickCompareCard';
 import {TodayHeroAndShelves} from './home/TodayHeroAndShelves';
+import {PaydayStaplesCard} from './home/PaydayStaplesCard';
 import {VerifiedDealsShelf} from './home/VerifiedDealsShelf';
 import {InstallAppCard} from './InstallAppCard';
 
@@ -440,6 +441,15 @@ export function HomeScreen({
         onOpenProduct={onOpenProduct}
         onCompareOnList={onCompareOnList}
         onSeeAll={() => onNavigate('specials')}
+      />
+
+      <PaydayStaplesCard
+        language={language}
+        catalogue={catalogue}
+        ownedCards={ownedCards}
+        budgetConfig={budgetConfig}
+        onOpenProduct={onOpenProduct}
+        onQuickAddProduct={onQuickAddProduct}
       />
 
       <VerifiedDealsShelf
