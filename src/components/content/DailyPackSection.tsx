@@ -2,10 +2,14 @@ import {
   Check,
   Copy,
   Download,
+  Film,
   Loader2,
+  Play,
   Share2,
   Shuffle,
   Sparkles,
+  VolumeX,
+  X,
 } from 'lucide-react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {getJhbTodayIso} from '../../lib/format';
@@ -28,14 +32,27 @@ import {
   buildDailyContentPack,
   getExplicitProductPhotoUrl,
   getThemeById,
+  isDailyPackVideoSlot,
   nextLayoutVariant,
   nextThemeId,
   readRecentPackProductIds,
   recordPackProductIds,
 } from '../../lib/dailyContentPack';
+import {
+  DAILY_VIDEO_FPS,
+  DAILY_VIDEO_HEIGHT,
+  DAILY_VIDEO_WIDTH,
+  computeDailyVideoTimeline,
+  getCardPairs,
+  renderDailyPackVideoFrame,
+  shareOrDownloadMp4,
+  type DailyVideoImages,
+} from '../../lib/dailyPackVideo';
+import {exportCustomFramesMp4} from '../../lib/mp4Exporter';
 import {getImage as getOnlineImage} from '../../lib/onlineImageIndex';
 import {findProductImageUrls, getCanvasProxyImageUrl} from '../../lib/productImages';
 import type {CatalogueMeta, IndexedProduct} from '../../types/grocery';
+import {DailyPackVideoModal} from './DailyPackVideoModal';
 
 const PACK_PLATFORMS: Array<{key: DailyPackPlatform; label: string}> = [
   {key: 'tiktok', label: 'TikTok'},
@@ -92,6 +109,43 @@ async function resolveCanvasImageForProduct(
   return null;
 }
 
+async function resolveDailyVideoImages(
+  card: DailyPackCardData,
+  loadImage: (src: string, crossOrigin?: 'anonymous') => Promise<HTMLImageElement | null>
+): Promise<DailyVideoImages> {
+  if (card.status !== 'ready') return {};
+  if (card.slotId === 'price_gap') {
+    const pairs = getCardPairs(card);
+    const pairImgs = await Promise.all(
+      pairs.map(async (pair) => {
+        const [cheaper, dearer] = await Promise.all([
+          resolveCanvasImageForProduct(pair.cheaper, loadImage),
+          resolveCanvasImageForProduct(pair.dearer, loadImage),
+        ]);
+        return {cheaper, dearer};
+      })
+    );
+    return {pairs: pairImgs, primary: pairImgs[0]?.cheaper ?? null};
+  }
+  if (card.slotId === 'family_basket' && card.basketItems) {
+    const imgs = await Promise.all(
+      card.basketItems.slice(0, 4).map((item) => resolveCanvasImageForProduct(item.product, loadImage))
+    );
+    return {basket: imgs, primary: imgs[0] ?? null};
+  }
+  if (card.slotId === 'deadline' && card.deadlineItems) {
+    const imgs = await Promise.all(
+      card.deadlineItems.slice(0, 4).map((item) => resolveCanvasImageForProduct(item.product, loadImage))
+    );
+    return {deadline: imgs, primary: imgs[0] ?? null};
+  }
+  return {primary: await resolveCanvasImageForProduct(card.primaryProduct, loadImage)};
+}
+
+function makeCardCacheKey(card: DailyPackCardData): string {
+  return `${card.slotId}:${card.themeId}:${card.layoutVariant}:${card.productIds.join(',')}`;
+}
+
 function DailyPackCardView({
   card,
   format,
@@ -100,7 +154,7 @@ function DailyPackCardView({
   loadImage,
   onCopyText,
   onShuffle,
-  onRegisterCanvas,
+  onRegisterExporter,
 }: {
   card: DailyPackCardData;
   format: DailyPackFormat;
@@ -109,22 +163,47 @@ function DailyPackCardView({
   loadImage: (src: string, crossOrigin?: 'anonymous') => Promise<HTMLImageElement | null>;
   onCopyText: (text: string) => Promise<boolean>;
   onShuffle: () => void;
-  onRegisterCanvas: (slotId: DailyPackSlotId, el: HTMLCanvasElement | null) => void;
+  onRegisterExporter: (
+    slotId: DailyPackSlotId,
+    exporter: (() => Promise<void>) | null
+  ) => void;
 }) {
+  const isVideo = isDailyPackVideoSlot(card.slotId);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [platform, setPlatform] = useState<DailyPackPlatform>(format === 'tiktok' ? 'tiktok' : 'instagram');
+  const videoImagesRef = useRef<DailyVideoImages>({});
+  const cachedMp4Ref = useRef<{key: string; blob: Blob} | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const [videoImages, setVideoImages] = useState<DailyVideoImages>({});
+  const [platform, setPlatform] = useState<DailyPackPlatform>(
+    isVideo || format === 'tiktok' ? 'tiktok' : 'instagram'
+  );
   const [copied, setCopied] = useState(false);
   const [rendering, setRendering] = useState(false);
   const [busyAction, setBusyAction] = useState<'download' | 'share' | null>(null);
+  const [progress, setProgress] = useState<{pct: number; stage: string} | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  const timeline = useMemo(
+    () => (isVideo ? computeDailyVideoTimeline(card) : null),
+    [card, isVideo]
+  );
 
   useEffect(() => {
-    setPlatform(format === 'tiktok' ? 'tiktok' : 'instagram');
-  }, [format]);
+    if (isVideo) {
+      setPlatform('tiktok');
+    } else {
+      setPlatform(format === 'tiktok' ? 'tiktok' : 'instagram');
+    }
+  }, [format, isVideo]);
 
   useEffect(() => {
-    onRegisterCanvas(card.slotId, canvasRef.current);
-    return () => onRegisterCanvas(card.slotId, null);
-  }, [card.slotId, onRegisterCanvas]);
+    setExportError(null);
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, [card.slotId, card.themeId, card.layoutVariant, card.productIds]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -133,17 +212,25 @@ function DailyPackCardView({
     setRendering(true);
 
     const draw = async () => {
+      if (isVideo) {
+        const imgs = await resolveDailyVideoImages(card, loadImage);
+        if (cancelled || !canvasRef.current) return;
+        videoImagesRef.current = imgs;
+        setVideoImages(imgs);
+        canvasRef.current.width = DAILY_VIDEO_WIDTH;
+        canvasRef.current.height = DAILY_VIDEO_HEIGHT;
+        const ctx = canvasRef.current.getContext('2d');
+        if (ctx) {
+          // Render crisp poster frame at start of hook (product already on screen)
+          renderDailyPackVideoFrame(ctx, card, 0.25, imgs, timeline ?? undefined);
+        }
+        setRendering(false);
+        return;
+      }
+
       const images: RenderDailyPackImages = {};
       if (card.status === 'ready') {
-        if (card.slotId === 'family_basket' && card.basketItems) {
-          const basketImgs = await Promise.all(
-            card.basketItems.slice(0, 4).map((item) => resolveCanvasImageForProduct(item.product, loadImage))
-          );
-          images.basket = basketImgs;
-          images.primary = basketImgs[0] ?? null;
-        } else {
-          images.primary = await resolveCanvasImageForProduct(card.primaryProduct, loadImage);
-        }
+        images.primary = await resolveCanvasImageForProduct(card.primaryProduct, loadImage);
       }
       if (cancelled || !canvasRef.current) return;
       renderDailyPackCanvas(canvasRef.current, card, format, images);
@@ -154,35 +241,102 @@ function DailyPackCardView({
     return () => {
       cancelled = true;
     };
-  }, [card, format, fontsReady, loadImage]);
+  }, [card, format, fontsReady, isVideo, loadImage, timeline]);
 
   const theme = getThemeById(card.themeId);
   const activeCaption = card.captions[platform];
-  const filename = `gb-pack-${todayIso}-${card.slotId}-${DAILY_PACK_FORMATS[format].width}x${DAILY_PACK_FORMATS[format].height}.png`;
+  const pngFilename = `gb-pack-${todayIso}-${card.slotId}-${DAILY_PACK_FORMATS[format].width}x${DAILY_PACK_FORMATS[format].height}.png`;
+  const mp4Filename = `gb-reel-${todayIso}-${card.slotId}-1080x1920.mp4`;
 
-  const handleDownload = async () => {
-    if (!canvasRef.current || card.status !== 'ready') return;
+  const ensureMp4Blob = useCallback(async (): Promise<Blob | null> => {
+    const key = makeCardCacheKey(card);
+    if (cachedMp4Ref.current?.key === key) {
+      return cachedMp4Ref.current.blob;
+    }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setExportError(null);
+    setProgress({pct: 2, stage: 'Preparing video…'});
+
+    try {
+      const imgs =
+        Object.keys(videoImagesRef.current).length > 0
+          ? videoImagesRef.current
+          : await resolveDailyVideoImages(card, loadImage);
+      videoImagesRef.current = imgs;
+
+      const tl = computeDailyVideoTimeline(card);
+      const blob = await exportCustomFramesMp4({
+        width: DAILY_VIDEO_WIDTH,
+        height: DAILY_VIDEO_HEIGHT,
+        fps: DAILY_VIDEO_FPS,
+        durationSec: tl.totalDurationSec,
+        signal: controller.signal,
+        onProgress: (pct, stage) => setProgress({pct, stage}),
+        renderFrame: (ctx, tSec) => {
+          renderDailyPackVideoFrame(ctx, card, tSec, imgs, tl);
+        },
+      });
+      cachedMp4Ref.current = {key, blob};
+      return blob;
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return null;
+      }
+      setExportError(err instanceof Error ? err.message : 'Could not export MP4 right now.');
+      return null;
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+      setProgress(null);
+    }
+  }, [card, loadImage]);
+
+  const handleDownload = useCallback(async () => {
+    if (card.status !== 'ready') return;
     setBusyAction('download');
     try {
-      const blob = await canvasToPngBlob(canvasRef.current);
-      if (blob) triggerBlobDownload(blob, filename);
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
-  const handleShare = async () => {
-    if (!canvasRef.current || card.status !== 'ready') return;
-    setBusyAction('share');
-    try {
-      const blob = await canvasToPngBlob(canvasRef.current);
-      if (blob) {
-        await shareOrDownloadPng(blob, filename, `${card.time} ${card.title}`, activeCaption);
+      if (isVideo) {
+        const blob = await ensureMp4Blob();
+        if (blob) triggerBlobDownload(blob, mp4Filename);
+      } else if (canvasRef.current) {
+        const blob = await canvasToPngBlob(canvasRef.current);
+        if (blob) triggerBlobDownload(blob, pngFilename);
       }
     } finally {
       setBusyAction(null);
     }
-  };
+  }, [card.status, ensureMp4Blob, isVideo, mp4Filename, pngFilename]);
+
+  const handleShare = useCallback(async () => {
+    if (card.status !== 'ready') return;
+    setBusyAction('share');
+    try {
+      if (isVideo) {
+        const blob = await ensureMp4Blob();
+        if (blob) {
+          await shareOrDownloadMp4(blob, mp4Filename, `${card.time} ${card.title}`, activeCaption);
+        }
+      } else if (canvasRef.current) {
+        const blob = await canvasToPngBlob(canvasRef.current);
+        if (blob) {
+          await shareOrDownloadPng(blob, pngFilename, `${card.time} ${card.title}`, activeCaption);
+        }
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  }, [activeCaption, card.status, card.time, card.title, ensureMp4Blob, isVideo, mp4Filename, pngFilename]);
+
+  useEffect(() => {
+    if (card.status !== 'ready') {
+      onRegisterExporter(card.slotId, null);
+      return;
+    }
+    onRegisterExporter(card.slotId, handleDownload);
+    return () => onRegisterExporter(card.slotId, null);
+  }, [card.slotId, card.status, handleDownload, onRegisterExporter]);
 
   const handleCopyCaption = async () => {
     const ok = await onCopyText(activeCaption);
@@ -207,8 +361,20 @@ function DailyPackCardView({
               {card.title}
             </h3>
           </div>
-          <p className="mt-0.5 truncate text-xs text-zinc-500">
-            {theme.label} · {card.layoutVariant === 'hero_center' ? 'Hero' : 'Editorial'}
+          <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-zinc-500">
+            {isVideo ? (
+              <>
+                <Film className="h-3.5 w-3.5 shrink-0 text-[var(--gb-slip-ink)]" aria-hidden="true" />
+                <span className="font-semibold text-[var(--gb-slip-ink)]">
+                  Video · {timeline?.totalDurationSec.toFixed(1)}s
+                </span>
+                <span>· {theme.label}</span>
+              </>
+            ) : (
+              <span>
+                Picture · {theme.label} · {card.layoutVariant === 'hero_center' ? 'Hero' : 'Editorial'}
+              </span>
+            )}
           </p>
         </div>
 
@@ -228,8 +394,25 @@ function DailyPackCardView({
       <div className="relative overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100">
         <canvas
           ref={canvasRef}
-          className={`block w-full h-auto ${format === 'tiktok' ? 'aspect-[9/16]' : 'aspect-[4/5]'}`}
+          className={`block w-full h-auto ${isVideo || format === 'tiktok' ? 'aspect-[9/16]' : 'aspect-[4/5]'}`}
         />
+        {isVideo && card.status === 'ready' && !rendering && (
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            aria-label={`Play preview of ${card.title}`}
+            className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 via-black/45 to-transparent px-3 pb-3 pt-10 text-white hover:from-black/90 transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--gb-slip-yellow)] px-2.5 py-1.5 text-xs font-extrabold text-[var(--gb-slip-ink)] shadow">
+              <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+              <span>Play preview</span>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md bg-black/75 px-2 py-1 text-xs font-bold text-white">
+              <VolumeX className="h-3 w-3" aria-hidden="true" />
+              <span>Silent · 1080×1920</span>
+            </span>
+          </button>
+        )}
         {rendering && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/25">
             <Loader2 className="h-6 w-6 animate-spin text-white" aria-hidden="true" />
@@ -270,8 +453,51 @@ function DailyPackCardView({
             </p>
           </div>
 
+          {progress && (
+            <div className="space-y-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-2">
+              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-zinc-700">
+                <span className="truncate">{progress.stage}</span>
+                <span className="shrink-0 tabular-nums">{progress.pct}%</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-200">
+                  <div
+                    className="h-full bg-[var(--gb-slip-ink)] transition-all duration-150"
+                    style={{width: `${Math.min(100, Math.max(2, progress.pct))}%`}}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => abortRef.current?.abort()}
+                  aria-label="Cancel MP4 export"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {exportError && (
+            <p className="rounded-xl border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-700">
+              {exportError}
+            </p>
+          )}
+
           {/* Card action buttons */}
           <div className="grid grid-cols-2 gap-1.5">
+            {isVideo && (
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+                data-testid={`daily-pack-preview-${card.slotId}`}
+                className="col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border-2 border-[var(--gb-slip-ink)] bg-white px-3 text-xs font-extrabold text-[var(--gb-slip-ink)] hover:bg-zinc-50 cursor-pointer"
+              >
+                <Play className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Preview video ({timeline?.totalDurationSec.toFixed(1)}s)</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => void handleDownload()}
@@ -284,7 +510,7 @@ function DailyPackCardView({
               ) : (
                 <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               )}
-              <span>Download PNG</span>
+              <span>{isVideo ? 'Download MP4' : 'Download PNG'}</span>
             </button>
 
             <button
@@ -318,6 +544,18 @@ function DailyPackCardView({
           </div>
         </>
       )}
+
+      {previewOpen && isVideo && (
+        <DailyPackVideoModal
+          card={card}
+          images={videoImages}
+          encodingProgress={progress}
+          busyAction={busyAction}
+          onClose={() => setPreviewOpen(false)}
+          onDownloadMp4={() => void handleDownload()}
+          onShareMp4={() => void handleShare()}
+        />
+      )}
     </article>
   );
 }
@@ -336,7 +574,7 @@ export function DailyPackSection({
   const [slotSeeds, setSlotSeeds] = useState<Partial<Record<DailyPackSlotId, number>>>({});
   const [themeOverrides, setThemeOverrides] = useState<Partial<Record<DailyPackSlotId, DailyPackThemeId>>>({});
   const [layoutOverrides, setLayoutOverrides] = useState<Partial<Record<DailyPackSlotId, DailyPackLayoutVariant>>>({});
-  const canvasMapRef = useRef<Partial<Record<DailyPackSlotId, HTMLCanvasElement | null>>>({});
+  const exporterMapRef = useRef<Partial<Record<DailyPackSlotId, () => Promise<void>>>>({});
 
   // Load Space Grotesk & Inter strictly inside Content Studio (no edits to other pages).
   useEffect(() => {
@@ -372,7 +610,6 @@ export function DailyPackSection({
       layoutOverrides,
       seed: packSeed,
     });
-    // Per-card shuffle: re-roll only the slots that were individually shuffled.
     return basePack.map((baseCard) => {
       const extraSeed = slotSeeds[baseCard.slotId];
       if (!extraSeed) return baseCard;
@@ -395,9 +632,16 @@ export function DailyPackSection({
     }
   }, [cards, todayIso]);
 
-  const registerCanvas = useCallback((slotId: DailyPackSlotId, el: HTMLCanvasElement | null) => {
-    canvasMapRef.current[slotId] = el;
-  }, []);
+  const registerExporter = useCallback(
+    (slotId: DailyPackSlotId, exporter: (() => Promise<void>) | null) => {
+      if (exporter) {
+        exporterMapRef.current[slotId] = exporter;
+      } else {
+        delete exporterMapRef.current[slotId];
+      }
+    },
+    []
+  );
 
   const handleShuffleSlot = useCallback((card: DailyPackCardData) => {
     setSlotSeeds((prev) => ({...prev, [card.slotId]: (prev[card.slotId] ?? 0) + 1}));
@@ -408,16 +652,12 @@ export function DailyPackSection({
   const handleDownloadAll = async () => {
     setDownloadingAll(true);
     try {
-      const dim = DAILY_PACK_FORMATS[format];
       for (const card of cards) {
         if (card.status !== 'ready') continue;
-        const canvas = canvasMapRef.current[card.slotId];
-        if (!canvas) continue;
-        const blob = await canvasToPngBlob(canvas);
-        if (blob) {
-          triggerBlobDownload(blob, `gb-pack-${todayIso}-${card.slotId}-${dim.width}x${dim.height}.png`);
-          await new Promise((r) => window.setTimeout(r, 250));
-        }
+        const fn = exporterMapRef.current[card.slotId];
+        if (!fn) continue;
+        await fn();
+        await new Promise((r) => window.setTimeout(r, 250));
       }
     } finally {
       setDownloadingAll(false);
@@ -440,12 +680,12 @@ export function DailyPackSection({
             </h2>
           </div>
           <p className="mt-0.5 text-xs text-zinc-600">
-            5 finished posts checked against live catalogue prices. No repeats within 7 days.
+            3 silent 1080×1920 MP4 videos + 2 picture posts. Checked against live catalogue prices.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-zinc-300 bg-white p-0.5">
+          <div className="inline-flex rounded-xl border border-zinc-300 bg-white p-0.5" title="Picture size (videos are always 1080×1920)">
             {(['feed', 'tiktok'] as const).map((fmt) => {
               const active = format === fmt;
               return (
@@ -504,7 +744,7 @@ export function DailyPackSection({
             loadImage={loadImage}
             onCopyText={onCopyText}
             onShuffle={() => handleShuffleSlot(card)}
-            onRegisterCanvas={registerCanvas}
+            onRegisterExporter={registerExporter}
           />
         ))}
       </div>

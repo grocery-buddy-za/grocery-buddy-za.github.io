@@ -154,6 +154,16 @@ export const DAILY_PACK_ORDER: readonly DailyPackSlotId[] = [
   'deadline',
 ];
 
+export const DAILY_PACK_VIDEO_SLOTS: ReadonlySet<DailyPackSlotId> = new Set<DailyPackSlotId>([
+  'price_gap',
+  'family_basket',
+  'deadline',
+]);
+
+export function isDailyPackVideoSlot(slotId: DailyPackSlotId): boolean {
+  return DAILY_PACK_VIDEO_SLOTS.has(slotId);
+}
+
 export const DAILY_PACK_FOOTER_URL = 'grocerybuddyza.co.za';
 export const DAILY_PACK_DISCLAIMER = 'Check in store. Not sponsored.';
 export const PACK_HISTORY_STORAGE_KEY = 'gb_za_daily_pack_history_v1';
@@ -235,8 +245,9 @@ export interface DailyPackCardData {
   productIds: string[];
   primaryProduct?: IndexedProduct;
   primaryTruth?: OfferPriceTruth;
-  /** Populated for price_gap slot */
+  /** Populated for price_gap slot (first pair for compatibility + up to 3 pairs for video) */
   pair?: PriceGapPair;
+  pairs?: PriceGapPair[];
   /** Populated for family_basket slot */
   basketStore?: ShopKey;
   basketItems?: Array<{product: IndexedProduct; truth: OfferPriceTruth}>;
@@ -869,13 +880,27 @@ export function buildDailyContentPack(
 
   const cards: DailyPackCardData[] = [];
 
-  // 1) 07:00 Price Gap (strict barcode or exact brand+product+size match across 2 stores)
+  // 1) 07:00 Price Gap (strict barcode or exact brand+product+size match across 2 stores; up to 3 pairs for video)
   {
     const slotId: DailyPackSlotId = 'price_gap';
     const meta = DAILY_PACK_SLOT_META[slotId];
     const allPairs = findStrictPriceGapPairs(catalogue, catalogueMeta, todayIso, hasPhoto);
     const freshPairs = allPairs.filter((pair) => isAvailable(pair.cheaper) && isAvailable(pair.dearer));
-    const chosen = rotatePick(freshPairs, seed);
+    const pickedPairs: PriceGapPair[] = [];
+    if (freshPairs.length > 0) {
+      const start = Math.abs(seed) % freshPairs.length;
+      const seenInSlot = new Set<string>();
+      for (let i = 0; i < freshPairs.length && pickedPairs.length < 3; i++) {
+        const candidate = freshPairs[(start + i) % freshPairs.length];
+        if (seenInSlot.has(candidate.cheaper.id) || seenInSlot.has(candidate.dearer.id)) {
+          continue;
+        }
+        seenInSlot.add(candidate.cheaper.id);
+        seenInSlot.add(candidate.dearer.id);
+        pickedPairs.push(candidate);
+      }
+    }
+    const chosen = pickedPairs[0] ?? null;
     if (!chosen) {
       const partial: Omit<DailyPackCardData, 'captions'> = {
         slotId,
@@ -889,8 +914,12 @@ export function buildDailyContentPack(
       };
       cards.push({...partial, captions: buildCaptionsForCard(partial)});
     } else {
-      usedInPack.add(chosen.cheaper.id);
-      usedInPack.add(chosen.dearer.id);
+      const productIds: string[] = [];
+      for (const p of pickedPairs) {
+        usedInPack.add(p.cheaper.id);
+        usedInPack.add(p.dearer.id);
+        productIds.push(p.cheaper.id, p.dearer.id);
+      }
       const partial: Omit<DailyPackCardData, 'captions'> = {
         slotId,
         time: meta.time,
@@ -898,10 +927,11 @@ export function buildDailyContentPack(
         status: 'ready',
         themeId: themeFor(slotId),
         layoutVariant: layoutFor(slotId, 0),
-        productIds: [chosen.cheaper.id, chosen.dearer.id],
+        productIds,
         primaryProduct: chosen.cheaper,
         primaryTruth: chosen.cheaperTruth,
         pair: chosen,
+        pairs: pickedPairs,
         validUntilIso: chosen.cheaperTruth.validUntilIso,
         validUntilLabel: chosen.cheaperTruth.validUntilLabel,
       };
@@ -1098,9 +1128,9 @@ export function buildDailyContentPack(
 
     const soonestDate = dated[0]?.truth.validUntilIso ?? null;
     const sameEndPool = soonestDate ? dated.filter((d) => d.truth.validUntilIso === soonestDate) : [];
-    const offset = sameEndPool.length > 0 ? (Math.abs(seed) * 3) % sameEndPool.length : 0;
+    const offset = sameEndPool.length > 0 ? (Math.abs(seed) * 4) % sameEndPool.length : 0;
     const picked: Array<{product: IndexedProduct; truth: OfferPriceTruth}> = [];
-    for (let i = 0; i < sameEndPool.length && picked.length < 3; i++) {
+    for (let i = 0; i < sameEndPool.length && picked.length < 4; i++) {
       picked.push(sameEndPool[(offset + i) % sameEndPool.length]);
     }
 

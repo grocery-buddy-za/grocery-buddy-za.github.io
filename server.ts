@@ -3939,10 +3939,14 @@ Strict rules:
         'pipe:0',
         '-c:v',
         'libx264',
+        '-profile:v',
+        'main',
+        '-level',
+        '4.0',
         '-preset',
         'veryfast',
         '-crf',
-        '18',
+        '20',
         '-pix_fmt',
         'yuv420p',
         '-movflags',
@@ -3974,7 +3978,7 @@ Strict rules:
             }
           }
         };
-        req.on('close', onClientClose);
+        res.on('close', onClientClose);
 
         const exitPromise = new Promise<number>((resolve, reject) => {
           ff.once('error', reject);
@@ -3996,7 +4000,7 @@ Strict rules:
         ff.stdin.end();
 
         const exitCode = await exitPromise;
-        req.off('close', onClientClose);
+        res.off('close', onClientClose);
 
         if (aborted) {
           return;
