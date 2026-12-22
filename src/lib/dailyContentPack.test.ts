@@ -9,10 +9,15 @@ import {
   buildDailyContentPack,
   countCaptionHashtags,
   findStrictPriceGapPairs,
+  formatComparePriceLabel,
   getOfferPriceTruth,
+  hasMemberCardText,
+  isExplicitPrevPriceOrSavingNote,
   nextLayoutVariant,
   nextThemeId,
 } from './dailyContentPack';
+import {renderDailyPackCanvas} from './dailyContentCanvas';
+import {computeDailyVideoTimeline, renderDailyPackVideoFrame} from './dailyPackVideo';
 
 const TODAY = '2026-12-21';
 
@@ -28,7 +33,15 @@ function makeProduct(
     aisleKey: 'pantry',
     aisle: 'Pantry',
     size: null,
-    combo: {isCombo: false, count: 1},
+    combo: overrides.combo ?? {
+      isCombo: false,
+      packQty: 1,
+      unitPrice: overrides.price,
+      saving: 0,
+      bestChoice: 'single',
+      badgeText: '',
+      detailText: '',
+    },
     multiBuy: overrides.multiBuy ?? null,
     unitPrice: null,
     unitDisplay: overrides.unitDisplay ?? '',
@@ -227,4 +240,321 @@ test('approved themes, formats, TikTok safe zones, and shuffle helpers stay insi
   assert.notEqual(nextT, 'deep_green_lime');
   assert.equal(nextLayoutVariant('hero_center'), 'editorial_split');
   assert.equal(nextLayoutVariant('editorial_split'), 'hero_center');
+});
+
+function createRecordingCanvasContext() {
+  const drawnText: string[] = [];
+  const ctx = {
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    font: '',
+    textBaseline: 'top',
+    textAlign: 'left',
+    globalAlpha: 1,
+    imageSmoothingEnabled: true,
+    imageSmoothingQuality: 'high',
+    save() {},
+    restore() {},
+    beginPath() {},
+    closePath() {},
+    moveTo() {},
+    lineTo() {},
+    arcTo() {},
+    fill() {},
+    stroke() {},
+    clip() {},
+    fillRect() {},
+    translate() {},
+    scale() {},
+    drawImage() {},
+    measureText(text: string) {
+      return {width: text.length * 14};
+    },
+    fillText(text: string) {
+      drawnText.push(String(text));
+    },
+  };
+  return {ctx: ctx as unknown as CanvasRenderingContext2D, drawnText};
+}
+
+test('hero deal uses combo.regularPrice only with explicit saving/previous note, rejects estimates, and labels member deals as non-member price', () => {
+  assert.equal(isExplicitPrevPriceOrSavingNote('Was R99.99 | Special Offer'), true);
+  assert.equal(isExplicitPrevPriceOrSavingNote('R25 (reg R32.99)'), true);
+  assert.equal(isExplicitPrevPriceOrSavingNote('Save R20 = R79.99 (Xtra Savings Members)'), true);
+  assert.equal(isExplicitPrevPriceOrSavingNote('Save 15%'), true);
+  assert.equal(isExplicitPrevPriceOrSavingNote('Est. R99.99'), false);
+  assert.equal(isExplicitPrevPriceOrSavingNote('Approx. was R80'), false);
+  assert.equal(isExplicitPrevPriceOrSavingNote('Now R49.99 (Xtra Savings Members)'), false);
+  assert.equal(isExplicitPrevPriceOrSavingNote('2 For R50'), false);
+  assert.equal(isExplicitPrevPriceOrSavingNote('Buy any 2 Save 20%'), false);
+  assert.equal(isExplicitPrevPriceOrSavingNote('Save up to R30'), false);
+  assert.equal(isExplicitPrevPriceOrSavingNote(''), false);
+
+  const validMemberHero = makeProduct({
+    id: 'hero-reg-member',
+    name: 'Nescafe Gold 200g',
+    store: 'checkers',
+    price: 79.99,
+    cardPrice: 79.99,
+    card: 'xtra',
+    combo: {
+      isCombo: false,
+      packQty: 1,
+      unitPrice: 79.99,
+      saving: 20,
+      regularPrice: 99.99,
+      bestChoice: 'single',
+      badgeText: 'Save R20',
+      detailText: 'Save R20 = R79.99 (Xtra Savings Members)',
+    },
+  });
+
+  const estimatedHero = makeProduct({
+    id: 'hero-est',
+    name: 'Tastic Rice 2kg',
+    store: 'pnp',
+    price: 39.99,
+    combo: {
+      isCombo: false,
+      packQty: 1,
+      unitPrice: 39.99,
+      saving: 10,
+      regularPrice: 49.99,
+      bestChoice: 'single',
+      badgeText: '',
+      detailText: 'Est. R49.99 regular',
+    },
+  });
+
+  const nowOnlyHero = makeProduct({
+    id: 'hero-now-only',
+    name: 'Clover Milk 2L',
+    store: 'checkers',
+    price: 34.99,
+    combo: {
+      isCombo: false,
+      packQty: 1,
+      unitPrice: 34.99,
+      saving: 5,
+      regularPrice: 39.99,
+      bestChoice: 'single',
+      badgeText: '',
+      detailText: 'Now R34.99',
+    },
+  });
+
+  assert.equal(getOfferPriceTruth(estimatedHero, null).wasPrice, null);
+  assert.equal(getOfferPriceTruth(nowOnlyHero, null).wasPrice, null);
+
+  const memberTruth = getOfferPriceTruth(validMemberHero, null);
+  assert.equal(memberTruth.wasPrice, 99.99);
+  assert.equal(memberTruth.isCardPrice, true);
+  assert.equal(memberTruth.comparePriceLabel, 'non-member price');
+  assert.equal(formatComparePriceLabel(memberTruth), 'non-member price');
+  assert.equal(memberTruth.realSaving, 20);
+
+  const pack = buildDailyContentPack([validMemberHero, estimatedHero, nowOnlyHero], null, {todayIso: TODAY});
+  const hero = pack.find((c) => c.slotId === 'hero_deal')!;
+  assert.equal(hero.status, 'ready');
+  assert.equal(hero.primaryProduct?.id, 'hero-reg-member');
+  for (const caption of Object.values(hero.captions)) {
+    assert.match(caption, /non-member price R99\.99/i);
+    assert.doesNotMatch(caption, /\bwas R99\.99/i);
+    assert.match(caption, /Xtra Savings card/i);
+  }
+
+  const {ctx, drawnText} = createRecordingCanvasContext();
+  const fakeCanvas = {width: 0, height: 0, getContext: () => ctx} as unknown as HTMLCanvasElement;
+  renderDailyPackCanvas(fakeCanvas, hero, 'feed', {});
+  assert.ok(drawnText.some((t) => /NON-MEMBER PRICE R99\.99/i.test(t)));
+  assert.ok(!drawnText.some((t) => /\bWAS R99\.99/i.test(t)));
+  assert.ok(drawnText.some((t) => /Xtra Savings card/i.test(t)));
+});
+
+test('labels member/card prices when price equals cardPrice in captions, pictures, and videos', () => {
+  const memberEqual = makeProduct({
+    id: 'member-eq-1',
+    name: 'Sunlight Auto Liquid 1.5L',
+    store: 'shoprite',
+    category: 'household',
+    price: 59.99,
+    cardPrice: 59.99,
+    card: 'xtra',
+    eans: ['6001087009999'],
+    combo: {
+      isCombo: false,
+      packQty: 1,
+      unitPrice: 59.99,
+      saving: 15,
+      regularPrice: 74.99,
+      bestChoice: 'single',
+      badgeText: 'Xtra Savings',
+      detailText: 'Xtra Savings: R59.99 (reg R74.99)',
+    },
+  });
+  const nonMemberPeer = makeProduct({
+    id: 'member-eq-2',
+    name: 'Sunlight Auto Liquid 1.5L',
+    store: 'pnp',
+    category: 'household',
+    price: 74.99,
+    eans: ['6001087009999'],
+  });
+
+  assert.equal(hasMemberCardText(memberEqual), true);
+  const truth = getOfferPriceTruth(memberEqual, null);
+  assert.equal(truth.isCardPrice, true);
+  assert.equal(truth.displayPrice, 59.99);
+  assert.match(truth.priceLabel || '', /Xtra Savings card/i);
+
+  const pack = buildDailyContentPack([memberEqual, nonMemberPeer], null, {todayIso: TODAY});
+  const pg = pack.find((c) => c.slotId === 'price_gap')!;
+  assert.equal(pg.status, 'ready');
+  for (const caption of Object.values(pg.captions)) {
+    assert.match(caption, /Xtra Savings card/i);
+  }
+
+  // Check picture rendering includes member label
+  const pic = createRecordingCanvasContext();
+  const fakeCanvas = {width: 0, height: 0, getContext: () => pic.ctx} as unknown as HTMLCanvasElement;
+  renderDailyPackCanvas(fakeCanvas, pg, 'feed', {});
+  assert.ok(pic.drawnText.some((t) => /Xtra Savings card/i.test(t)));
+
+  // Check video frame rendering (during product beat) includes member label
+  const vid = createRecordingCanvasContext();
+  const timeline = computeDailyVideoTimeline(pg);
+  renderDailyPackVideoFrame(vid.ctx, pg, timeline.beats[0].startSec + 1.0, {}, timeline);
+  assert.ok(vid.drawnText.some((t) => /Xtra Savings card/i.test(t)));
+
+  // Also check family_basket & deadline captions, pictures, and videos include member label when price === cardPrice
+  const basketMember = makeProduct({
+    id: 'member-eq-basket',
+    name: 'Omo Auto Powder 2kg',
+    store: 'shoprite',
+    category: 'household',
+    price: 89.99,
+    cardPrice: 89.99,
+    card: 'xtra',
+    combo: {
+      isCombo: false,
+      packQty: 1,
+      unitPrice: 89.99,
+      saving: 0,
+      bestChoice: 'single',
+      badgeText: '',
+      detailText: 'Now R89.99 (Xtra Savings Members)',
+    },
+  });
+  const basketItems = [
+    basketMember,
+    makeProduct({id: 'mb-2', name: 'Ace Maize Meal 5kg', store: 'shoprite', price: 55, category: 'pantry'}),
+    makeProduct({id: 'mb-3', name: 'Clover Milk 2L', store: 'shoprite', price: 32, category: 'dairy'}),
+    makeProduct({id: 'mb-4', name: 'Albany Bread 700g', store: 'shoprite', price: 18, category: 'bakery'}),
+  ];
+  const basketPack = buildDailyContentPack(basketItems, null, {todayIso: TODAY});
+  const fb = basketPack.find((c) => c.slotId === 'family_basket')!;
+  assert.equal(fb.status, 'ready');
+  for (const caption of Object.values(fb.captions)) {
+    assert.match(caption, /Xtra Savings card/i);
+  }
+  const fbPic = createRecordingCanvasContext();
+  renderDailyPackCanvas({width: 0, height: 0, getContext: () => fbPic.ctx} as unknown as HTMLCanvasElement, fb, 'feed', {});
+  assert.ok(fbPic.drawnText.some((t) => /Xtra Savings card/i.test(t)));
+  const fbVid = createRecordingCanvasContext();
+  const fbTimeline = computeDailyVideoTimeline(fb);
+  const memberBeatIdx = fb.basketItems!.findIndex((item) => item.product.id === basketMember.id);
+  assert.ok(memberBeatIdx >= 0);
+  renderDailyPackVideoFrame(fbVid.ctx, fb, fbTimeline.beats[memberBeatIdx].startSec + 1.0, {}, fbTimeline);
+  assert.ok(fbVid.drawnText.some((t) => /Xtra Savings card/i.test(t)));
+
+  // Also check deadline picture & video include member label when price === cardPrice
+  const deadlineMember = makeProduct({
+    id: 'member-eq-deadline',
+    name: 'Koo Baked Beans 410g',
+    store: 'shoprite',
+    category: 'pantry',
+    price: 12.99,
+    cardPrice: 12.99,
+    card: 'xtra',
+    combo: {
+      isCombo: false,
+      packQty: 1,
+      unitPrice: 12.99,
+      saving: 0,
+      bestChoice: 'single',
+      badgeText: '',
+      detailText: 'Now R12.99 (Xtra Savings Members)',
+    },
+  });
+  const deadlinePack = buildDailyContentPack([deadlineMember], null, {todayIso: TODAY});
+  const dl = deadlinePack.find((c) => c.slotId === 'deadline')!;
+  assert.equal(dl.status, 'ready');
+  for (const caption of Object.values(dl.captions)) {
+    assert.match(caption, /Xtra Savings card/i);
+  }
+  const dlPic = createRecordingCanvasContext();
+  renderDailyPackCanvas({width: 0, height: 0, getContext: () => dlPic.ctx} as unknown as HTMLCanvasElement, dl, 'feed', {});
+  assert.ok(dlPic.drawnText.some((t) => /Xtra Savings card/i.test(t)));
+  const dlVid = createRecordingCanvasContext();
+  const dlTimeline = computeDailyVideoTimeline(dl);
+  renderDailyPackVideoFrame(dlVid.ctx, dl, dlTimeline.beats[0].startSec + 1.0, {}, dlTimeline);
+  assert.ok(dlVid.drawnText.some((t) => /Xtra Savings card/i.test(t)));
+});
+
+test('price gap prioritizes food and household staples over bigger personal care gaps, falling back to personal care only when no food/household match exists', () => {
+  const bigPersonalLow = makeProduct({
+    id: 'pc-a',
+    name: 'Yardley Perfume 50ml',
+    store: 'dischem',
+    category: 'personal',
+    price: 199.99,
+    eans: ['6009991110001'],
+  });
+  const bigPersonalHigh = makeProduct({
+    id: 'pc-b',
+    name: 'Yardley Perfume 50ml',
+    store: 'clicks',
+    category: 'personal',
+    price: 299.99,
+    eans: ['6009991110001'],
+  });
+  const smallFoodLow = makeProduct({
+    id: 'food-a',
+    name: 'Sunfoil Sunflower Oil 2L',
+    store: 'checkers',
+    category: 'pantry',
+    price: 62.99,
+    eans: ['6001234567890'],
+  });
+  const smallFoodHigh = makeProduct({
+    id: 'food-b',
+    name: 'Sunfoil Sunflower Oil 2L',
+    store: 'pnp',
+    category: 'pantry',
+    price: 72.99,
+    eans: ['6001234567890'],
+  });
+
+  // Food/household match exists -> must choose oil (R10 gap), NOT perfume (R100 gap)
+  const prioritized = findStrictPriceGapPairs(
+    [bigPersonalLow, bigPersonalHigh, smallFoodLow, smallFoodHigh],
+    null,
+    TODAY,
+    () => true
+  );
+  assert.equal(prioritized.length, 1);
+  assert.equal(prioritized[0].cheaper.id, 'food-a');
+  assert.equal(prioritized[0].dearer.id, 'food-b');
+
+  // No food/household match -> falls back to personal care
+  const fallback = findStrictPriceGapPairs(
+    [bigPersonalLow, bigPersonalHigh],
+    null,
+    TODAY,
+    () => true
+  );
+  assert.equal(fallback.length, 1);
+  assert.equal(fallback[0].cheaper.id, 'pc-a');
+  assert.equal(fallback[0].dearer.id, 'pc-b');
 });

@@ -185,6 +185,20 @@ const STAPLE_CATEGORIES = new Set<CategoryKey>([
   'deli',
 ]);
 
+const FOOD_AND_HOUSEHOLD_CATEGORIES = new Set<CategoryKey>([
+  'pantry',
+  'dairy',
+  'bakery',
+  'meat',
+  'produce',
+  'frozen',
+  'hot',
+  'snacks',
+  'drinks',
+  'deli',
+  'household',
+]);
+
 const CARD_LABEL_MAP: Record<string, string> = {
   xtra: 'Xtra Savings card',
   smart_shopper: 'Smart Shopper card',
@@ -195,13 +209,62 @@ const CARD_LABEL_MAP: Record<string, string> = {
   vitality: 'Vitality member',
 };
 
+const ESTIMATE_NOTE_RE =
+  /\b(?:est(?:imate|imated|imates)?|approx(?:imately)?|about|typical(?:ly)?|usually|avg|average|suggested|up\s+to)\b|~/i;
+const EXPLICIT_PREV_PRICE_NOTE_RE =
+  /\b(?:was|reg(?:ular)?|prev(?:ious)?|non[- ]?member(?:\s*price)?)\b/i;
+const MULTI_BUY_OR_COMBO_NOTE_RE =
+  /\b(?:buy\s+(?:any\s+)?\d+|buy\s+bulk|for\s+r\s*\d+|combo)\b/i;
+const EXPLICIT_SAVING_AMOUNT_NOTE_RE =
+  /\bsav(?:e[sd]?|ing[s]?)\s*(?:r\s*\d|\d+\s*%)|\b\d+\s*%\s*off\b|\br\s*\d+(?:[.,]\d+)?\s*off\b/i;
+const MEMBER_CARD_TEXT_RE =
+  /\b(?:members?|membership|card\s*(?:holders?|price|only)?|xtra\s*savings?|smart\s*(?:shopper|price)|wrewards|mydifference|mcard|clubcard|better\s*rewards|vitality|rewards?\s*(?:price|members?))\b/i;
+const EXPLICIT_MEMBER_DEAL_NOTE_RE =
+  /\b(?:for\s+members|members?\s+only|member\s+price|card\s+price)\b/i;
+
+export function isExplicitPrevPriceOrSavingNote(note?: string | null): boolean {
+  const trimmed = String(note || '').trim();
+  if (!trimmed) return false;
+  if (ESTIMATE_NOTE_RE.test(trimmed)) return false;
+  if (EXPLICIT_PREV_PRICE_NOTE_RE.test(trimmed)) return true;
+  if (MULTI_BUY_OR_COMBO_NOTE_RE.test(trimmed)) return false;
+  return EXPLICIT_SAVING_AMOUNT_NOTE_RE.test(trimmed);
+}
+
+export function hasMemberCardText(product: IndexedProduct): boolean {
+  const text = [
+    product.name,
+    product.combo?.detailText,
+    product.combo?.badgeText,
+    product.multiBuy?.note,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return MEMBER_CARD_TEXT_RE.test(text);
+}
+
+function hasExplicitMemberDealNote(product: IndexedProduct): boolean {
+  const text = [product.combo?.detailText, product.combo?.badgeText, product.multiBuy?.note]
+    .filter(Boolean)
+    .join(' ');
+  return EXPLICIT_MEMBER_DEAL_NOTE_RE.test(text);
+}
+
+export function formatComparePriceLabel(truth: Pick<OfferPriceTruth, 'comparePriceLabel' | 'isCardPrice'>): string {
+  if (truth.comparePriceLabel === 'non-member price') return 'non-member price';
+  if (truth.comparePriceLabel === 'was') return 'was';
+  return truth.isCardPrice ? 'non-member price' : 'was';
+}
+
 export interface OfferPriceTruth {
   /** Single-unit standard shelf price shown when not requiring card/multi-buy. */
   shelfPrice: number;
   /** Effective displayed price for a single unit (always clearly labeled if card/member/multi-buy). */
   displayPrice: number;
-  /** Explicit prior price ONLY when stated by the catalogue note (`wasPrice`). Never invented. */
+  /** Explicit prior price ONLY from `wasPrice` or verified `combo.regularPrice` with an explicit saving/previous note. Never an estimate. */
   wasPrice: number | null;
+  /** Label for `wasPrice`: "non-member price" for member deals, "was" otherwise. */
+  comparePriceLabel: 'non-member price' | 'was' | null;
   /** True when the displayed price requires a loyalty card or membership. */
   isCardPrice: boolean;
   /** Human label such as "Xtra Savings card" or "Multi-buy (2 for R50)". */
@@ -209,7 +272,7 @@ export interface OfferPriceTruth {
   /** True when the source offer is a multi-buy bundle (never present bundlePrice as single price). */
   isMultiBuy: boolean;
   multiBuyNote: string | null;
-  /** Real saving (only from explicit wasPrice or card saving vs shelfPrice). */
+  /** Real saving (only from explicit wasPrice/regularPrice or card saving vs shelfPrice). */
   realSaving: number;
   /** Valid-until ISO date (YYYY-MM-DD) from item or store metadata. */
   validUntilIso: string | null;
@@ -301,7 +364,7 @@ export function isOfferActive(
 /**
  * Strictly extracts single-unit price truth from catalogue fields only.
  * Never treats a 2-for/multi-buy bundle price as a single-unit price.
- * Never invents a `wasPrice`.
+ * Never invents or estimates a `wasPrice`.
  */
 export function getOfferPriceTruth(
   product: IndexedProduct,
@@ -314,12 +377,20 @@ export function getOfferPriceTruth(
   const mb = product.multiBuy;
   const hasMultiBuy = Boolean(mb && mb.qty > 1 && Number.isFinite(mb.bundlePrice) && mb.bundlePrice > 0);
 
-  const hasCardPromo = Boolean(
+  const hasLowerCardPrice = Boolean(
     product.card &&
       Number.isFinite(product.cardPrice) &&
       product.cardPrice > 0 &&
       product.cardPrice < shelfPrice - 0.005
   );
+  const hasCardText = Boolean(
+    (product.card && hasMemberCardText(product)) || hasExplicitMemberDealNote(product)
+  );
+  const cardLabel = product.card
+    ? CARD_LABEL_MAP[product.card] || 'Member / card price'
+    : hasCardText
+      ? 'Member price'
+      : null;
 
   // Never show a multi-buy bundle price as a single price.
   // If singlePrice is provided, show singlePrice; otherwise keep shelfPrice and show multi-buy note separately.
@@ -329,25 +400,34 @@ export function getOfferPriceTruth(
   let multiBuyNote: string | null = null;
 
   if (hasMultiBuy && mb) {
+    isCardPrice = hasLowerCardPrice || hasCardText;
     const bundleNote = `${mb.qty} for ${formatZar(mb.bundlePrice)} (${formatZar(
       round2(mb.bundlePrice / mb.qty)
     )} ea)`;
-    multiBuyNote = product.card ? `${CARD_LABEL_MAP[product.card] || 'Card'} · ${bundleNote}` : bundleNote;
+    multiBuyNote = cardLabel ? `${cardLabel} · ${bundleNote}` : bundleNote;
     if (mb.singlePrice && mb.singlePrice > 0) {
       displayPrice = round2(mb.singlePrice);
-      priceLabel = `Multi-buy: ${mb.qty} for ${formatZar(mb.bundlePrice)}`;
+      priceLabel =
+        isCardPrice && cardLabel
+          ? `${cardLabel} · Multi-buy: ${mb.qty} for ${formatZar(mb.bundlePrice)}`
+          : `Multi-buy: ${mb.qty} for ${formatZar(mb.bundlePrice)}`;
     } else {
       displayPrice = shelfPrice;
-      priceLabel = `Multi-buy available: ${mb.qty} for ${formatZar(mb.bundlePrice)}`;
+      priceLabel =
+        isCardPrice && cardLabel
+          ? `${cardLabel} · Multi-buy available: ${mb.qty} for ${formatZar(mb.bundlePrice)}`
+          : `Multi-buy available: ${mb.qty} for ${formatZar(mb.bundlePrice)}`;
     }
-  } else if (hasCardPromo && product.card) {
-    displayPrice = round2(product.cardPrice);
+  } else if ((hasLowerCardPrice || hasCardText) && cardLabel) {
+    displayPrice = hasLowerCardPrice ? round2(product.cardPrice) : shelfPrice;
     isCardPrice = true;
-    priceLabel = CARD_LABEL_MAP[product.card] || 'Card/member price';
+    priceLabel = cardLabel;
   }
 
-  // Show "was" ONLY when catalogue explicitly states a real previous price (`wasPrice`),
-  // strictly greater than displayPrice and plausible (not an obvious pack/typo jump).
+  // Show prior/non-member price ONLY when:
+  // 1) catalogue explicitly provides `wasPrice`, OR
+  // 2) `wasPrice` is missing and `combo.regularPrice` is a single-item price backed by
+  //    an explicit saving or previous-price catalogue note (never an estimate).
   let wasPrice: number | null = null;
   if (
     typeof product.wasPrice === 'number' &&
@@ -356,12 +436,26 @@ export function getOfferPriceTruth(
     product.wasPrice <= displayPrice * 3
   ) {
     wasPrice = round2(product.wasPrice);
+  } else if (
+    product.combo &&
+    !product.combo.isCombo &&
+    (product.combo.packQty ?? 1) <= 1 &&
+    typeof product.combo.regularPrice === 'number' &&
+    Number.isFinite(product.combo.regularPrice) &&
+    product.combo.regularPrice > displayPrice + 0.005 &&
+    product.combo.regularPrice <= displayPrice * 3 &&
+    isExplicitPrevPriceOrSavingNote(product.combo.detailText)
+  ) {
+    wasPrice = round2(product.combo.regularPrice);
   }
+
+  const comparePriceLabel: 'non-member price' | 'was' | null =
+    wasPrice !== null ? (isCardPrice ? 'non-member price' : 'was') : null;
 
   let realSaving = 0;
   if (wasPrice !== null) {
     realSaving = round2(wasPrice - displayPrice);
-  } else if (isCardPrice) {
+  } else if (isCardPrice && shelfPrice > displayPrice + 0.005) {
     realSaving = round2(shelfPrice - displayPrice);
   }
 
@@ -369,6 +463,7 @@ export function getOfferPriceTruth(
     shelfPrice,
     displayPrice,
     wasPrice,
+    comparePriceLabel,
     isCardPrice,
     priceLabel,
     isMultiBuy: hasMultiBuy,
@@ -505,7 +600,12 @@ export function findStrictPriceGapPairs(
     return b.diff - a.diff;
   });
 
-  return pairs;
+  const foodAndHousehold = pairs.filter(
+    (p) =>
+      FOOD_AND_HOUSEHOLD_CATEGORIES.has(p.cheaper.category) &&
+      FOOD_AND_HOUSEHOLD_CATEGORIES.has(p.dearer.category)
+  );
+  return foodAndHousehold.length > 0 ? foodAndHousehold : pairs;
 }
 
 export function readRecentPackProductIds(
@@ -722,7 +822,12 @@ function buildCaptionsForCard(card: Omit<DailyPackCardData, 'captions'>): DailyP
     const tr = card.primaryTruth;
     const name = cleanContentProductName(p.name);
     const store = CONTENT_STORE_LABELS[p.store];
-    const wasText = tr.wasPrice ? ` (was ${formatZar(tr.wasPrice)}, save ${formatZar(tr.realSaving)})` : tr.isCardPrice ? ` (shelf ${formatZar(tr.shelfPrice)}, save ${formatZar(tr.realSaving)})` : '';
+    const wasText =
+      tr.wasPrice !== null
+        ? ` (${formatComparePriceLabel(tr)} ${formatZar(tr.wasPrice)}, save ${formatZar(tr.realSaving)})`
+        : tr.isCardPrice && tr.realSaving > 0
+          ? ` (non-member price ${formatZar(tr.shelfPrice)}, save ${formatZar(tr.realSaving)})`
+          : '';
     const facts = `${name} is ${formatZar(tr.displayPrice)}${priceQualifiers(tr)} at ${store}${wasText}. Valid until ${tr.validUntilLabel}.`;
 
     return {
@@ -956,7 +1061,7 @@ export function buildDailyContentPack(
         time: meta.time,
         title: meta.title,
         status: 'empty',
-        emptyReason: 'No active staple with a verified catalogue "was" price and photo today.',
+        emptyReason: 'No active staple with a verified catalogue "was" price (or explicit regular price) and photo today.',
         themeId: themeFor(slotId),
         layoutVariant: layoutFor(slotId, 1),
         productIds: [],

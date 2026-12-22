@@ -809,8 +809,15 @@ function drawFamilyBasketSummary(
   ctx.font = `700 112px ${DISPLAY_FONT}`;
   ctx.fillText(formatZar(card.basketTotal ?? 0), contentX + contentW / 2, centerY - 160, contentW);
 
+  const hasMemberPrice = Boolean(card.basketItems?.some((i) => i.truth.isCardPrice));
+  if (hasMemberPrice) {
+    ctx.fillStyle = theme.muted;
+    ctx.font = `600 26px ${BODY_FONT}`;
+    ctx.fillText('Includes member / card prices', contentX + contentW / 2, centerY - 34, contentW);
+  }
+
   if ((card.basketRealSaving ?? 0) > 0.005) {
-    const sy = centerY + 12 + state.savingOffsetY;
+    const sy = centerY + (hasMemberPrice ? 20 : 12) + state.savingOffsetY;
     ctx.globalAlpha = state.savingAlpha;
     ctx.fillStyle = theme.accent;
     roundRectPath(ctx, contentX + 24, sy, contentW - 48, 162, 30);

@@ -271,19 +271,31 @@ export function renderDailyPackCanvas(
     const priceBlockH = format === 'tiktok' ? 230 : 196;
     const photoH = Math.max(300, usableBottom - afterNameY - priceBlockH - 28);
 
+    const comparePrice =
+      tr.wasPrice !== null
+        ? tr.wasPrice
+        : tr.isCardPrice && tr.shelfPrice > tr.displayPrice + 0.005
+          ? tr.shelfPrice
+          : null;
+    const compareText =
+      comparePrice !== null
+        ? `${tr.comparePriceLabel === 'non-member price' || tr.isCardPrice ? 'NON-MEMBER PRICE' : 'WAS'} ${formatZar(comparePrice)}`
+        : null;
+    const compareFontSize = tr.comparePriceLabel === 'non-member price' || tr.isCardPrice ? 30 : 44;
+
     if (isEditorial) {
       // Price sits right above photo
-      if (tr.wasPrice !== null) {
-        const wasText = `WAS ${formatZar(tr.wasPrice)}`;
-        ctx.font = `600 44px ${DISPLAY_FONT}`;
+      if (compareText) {
+        ctx.font = `600 ${compareFontSize}px ${DISPLAY_FONT}`;
         ctx.fillStyle = theme.muted;
-        const w = ctx.measureText(wasText).width;
-        ctx.fillText(wasText, contentX, afterNameY);
+        const w = Math.min(contentW, ctx.measureText(compareText).width);
+        ctx.fillText(compareText, contentX, afterNameY + (compareFontSize < 40 ? 8 : 0), contentW);
         ctx.strokeStyle = theme.accent;
-        ctx.lineWidth = 5;
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.moveTo(contentX, afterNameY + 26);
-        ctx.lineTo(contentX + w, afterNameY + 26);
+        const strikeY = afterNameY + (compareFontSize < 40 ? 25 : 26);
+        ctx.moveTo(contentX, strikeY);
+        ctx.lineTo(contentX + w, strikeY);
         ctx.stroke();
       }
       ctx.fillStyle = theme.accent;
@@ -307,17 +319,17 @@ export function renderDailyPackCanvas(
     } else {
       drawCleanProductPhoto(ctx, images.primary ?? null, contentX, afterNameY, contentW, photoH, theme.cardBorder, 36);
       const py = afterNameY + photoH + 26;
-      if (tr.wasPrice !== null) {
-        const wasText = `WAS ${formatZar(tr.wasPrice)}`;
-        ctx.font = `600 44px ${DISPLAY_FONT}`;
+      if (compareText) {
+        ctx.font = `600 ${compareFontSize}px ${DISPLAY_FONT}`;
         ctx.fillStyle = theme.muted;
-        const w = ctx.measureText(wasText).width;
-        ctx.fillText(wasText, contentX, py);
+        const w = Math.min(contentW, ctx.measureText(compareText).width);
+        ctx.fillText(compareText, contentX, py + (compareFontSize < 40 ? 8 : 0), contentW);
         ctx.strokeStyle = theme.accent;
-        ctx.lineWidth = 5;
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.moveTo(contentX, py + 26);
-        ctx.lineTo(contentX + w, py + 26);
+        const strikeY = py + (compareFontSize < 40 ? 25 : 26);
+        ctx.moveTo(contentX, strikeY);
+        ctx.lineTo(contentX + w, strikeY);
         ctx.stroke();
       }
       ctx.fillStyle = theme.accent;
@@ -348,7 +360,7 @@ export function renderDailyPackCanvas(
       const row = Math.floor(idx / 2);
       const cx = contentX + col * (cellW + gap);
       const cy = gridTop + row * (cellH + gap);
-      const photoH = Math.max(120, cellH - 110);
+      const photoH = Math.max(116, cellH - 134);
       drawCleanProductPhoto(ctx, images.basket?.[idx] ?? null, cx, cy, cellW, photoH, theme.cardBorder, 24);
 
       ctx.fillStyle = theme.text;
@@ -359,7 +371,13 @@ export function renderDailyPackCanvas(
 
       ctx.fillStyle = theme.accent;
       ctx.font = `700 34px ${DISPLAY_FONT}`;
-      ctx.fillText(formatZar(item.truth.displayPrice), cx, cy + photoH + 68, cellW);
+      ctx.fillText(formatZar(item.truth.displayPrice), cx, cy + photoH + 66, cellW);
+
+      if (item.truth.priceLabel) {
+        ctx.fillStyle = theme.muted;
+        ctx.font = `600 19px ${BODY_FONT}`;
+        ctx.fillText(item.truth.priceLabel, cx, cy + photoH + 104, cellW);
+      }
     });
 
     const ty = gridTop + gridH + 26;
@@ -389,9 +407,21 @@ export function renderDailyPackCanvas(
     const nameLines = wrapCanvasTextLines((t) => ctx.measureText(t).width, card.primaryProduct.name, contentW, 2);
     nameLines.forEach((line, i) => ctx.fillText(line, contentX, headlineY + 74 + i * 38));
 
-    const photoY = headlineY + 74 + nameLines.length * 38 + 26;
+    const memberNote = card.primaryTruth?.priceLabel ? 36 : 0;
+    if (card.primaryTruth?.priceLabel) {
+      ctx.fillStyle = theme.accent;
+      ctx.font = `600 24px ${BODY_FONT}`;
+      ctx.fillText(
+        card.primaryTruth.priceLabel,
+        contentX,
+        headlineY + 74 + nameLines.length * 38 + 4,
+        contentW
+      );
+    }
+
+    const photoY = headlineY + 74 + nameLines.length * 38 + memberNote + 26;
     const optsBlockH = 210;
-    const photoH = Math.max(280, usableBottom - photoY - optsBlockH - 28);
+    const photoH = Math.max(260, usableBottom - photoY - optsBlockH - 28);
     drawCleanProductPhoto(ctx, images.primary ?? null, contentX, photoY, contentW, photoH, theme.cardBorder, 36);
 
     // 3 options A / B / C — NEVER highlight or reveal the answer on the image!
@@ -438,12 +468,16 @@ export function renderDailyPackCanvas(
     ctx.fillText(`${card.deadlineItems.length} verified specials ending soonest`, contentX, headlineY + 72, contentW);
 
     const photoY = headlineY + 128;
-    const listH = Math.max(220, card.deadlineItems.length * 76 + 18);
-    const photoH = Math.max(260, usableBottom - photoY - listH - 24);
+    const shownItems = card.deadlineItems.slice(0, 3);
+    const listH = Math.max(
+      230,
+      shownItems.reduce((sum, item, idx) => sum + (idx === 0 ? 72 : 58) + (item.truth.priceLabel ? 22 : 0), 20)
+    );
+    const photoH = Math.max(240, usableBottom - photoY - listH - 24);
     drawCleanProductPhoto(ctx, images.primary ?? null, contentX, photoY, contentW, photoH, theme.cardBorder, 36);
 
-    let ry = photoY + photoH + 28;
-    card.deadlineItems.slice(0, 3).forEach((item, idx) => {
+    let ry = photoY + photoH + 26;
+    shownItems.forEach((item, idx) => {
       ctx.fillStyle = idx === 0 ? theme.accent : theme.text;
       ctx.font = `700 ${idx === 0 ? 48 : 34}px ${DISPLAY_FONT}`;
       ctx.textBaseline = 'top';
@@ -454,7 +488,12 @@ export function renderDailyPackCanvas(
       ctx.fillStyle = theme.text;
       ctx.font = `600 ${idx === 0 ? 30 : 26}px ${BODY_FONT}`;
       ctx.fillText(item.product.name, contentX, ry + 6, contentW * 0.63);
-      ry += idx === 0 ? 68 : 54;
+      if (item.truth.priceLabel) {
+        ctx.fillStyle = theme.muted;
+        ctx.font = `600 20px ${BODY_FONT}`;
+        ctx.fillText(item.truth.priceLabel, contentX, ry + (idx === 0 ? 42 : 36), contentW * 0.63);
+      }
+      ry += (idx === 0 ? 68 : 54) + (item.truth.priceLabel ? 22 : 0);
     });
     void lead;
   }
