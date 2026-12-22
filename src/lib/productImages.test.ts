@@ -54,6 +54,17 @@ describe('productImages split manifest loading', () => {
           {status: 200, headers: {'Content-Type': 'application/json'}}
         );
       }
+      if (url === '/product-images-spar.json') {
+        return new Response(
+          JSON.stringify({
+            exact: {
+              'spar:jungle oats (1kg)': 'https://catalog.sixty60.co.za/jungle-500.webp',
+              'spar:spar full cream milk (2l)': 'https://catalog.sixty60.co.za/wrong-override.webp',
+            },
+          }),
+          {status: 200, headers: {'Content-Type': 'application/json'}}
+        );
+      }
       return new Response('{}', {status: 404});
     }) as typeof fetch;
   });
@@ -109,6 +120,50 @@ describe('productImages split manifest loading', () => {
       {store: 'makro', name: 'Selati Brown Sugar 2kg'},
     ]);
     assert.deepEqual(urls, ['https://media.takealot.com/selati.jpg']);
+  });
+
+  it('replaces older cached non-own-brand SPAR pictures with manifest links while keeping SPAR own-brand pictures', async () => {
+    const storeMap = new Map<string, string>();
+    const expiresAt = Date.now() + 60_000;
+    storeMap.set('gbza_hotlink_cache_v5', '{"old":true}');
+    storeMap.set(
+      'gbza_hotlink_cache_v6',
+      JSON.stringify({
+        'spar:jungle oats (1kg)': {
+          url: 'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev/old-180.webp',
+          expiresAt,
+        },
+        'spar:spar full cream milk (2l)': {
+          url: 'https://www.spar.co.za/own-milk.jpg',
+          expiresAt,
+        },
+      })
+    );
+    (globalThis as {window?: unknown}).window = {
+      localStorage: {
+        getItem: (k: string) => storeMap.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          storeMap.set(k, v);
+        },
+        removeItem: (k: string) => {
+          storeMap.delete(k);
+        },
+      },
+    };
+
+    await preloadStoreProductImagesManifest('spar');
+
+    assert.equal(storeMap.has('gbza_hotlink_cache_v5'), false);
+    assert.deepEqual(
+      findProductImageUrls([{store: 'spar', name: 'Jungle Oats (1kg)'}]),
+      ['https://catalog.sixty60.co.za/jungle-500.webp']
+    );
+    assert.deepEqual(
+      findProductImageUrls([
+        {store: 'spar', name: 'SPAR Full Cream Milk (2L)'},
+      ]),
+      ['https://www.spar.co.za/own-milk.jpg']
+    );
   });
 
   it('split manifests exist on disk under public/ for all 8 stores plus brand', () => {

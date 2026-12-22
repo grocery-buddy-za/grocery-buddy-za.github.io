@@ -5,6 +5,7 @@ import {
   hasCompetingStoreUrlHost,
   isGenericUnbrandedItemName,
   isPrivateStoreBrandName,
+  isSparOwnBrandName,
   makeBrandCacheKey,
   tokenizeHotlinkName,
 } from './imageMatching';
@@ -32,7 +33,8 @@ export {
   swapToPlaceholderImage,
 };
 
-const STORAGE_KEY = 'gbza_hotlink_cache_v5';
+const STORAGE_KEY = 'gbza_hotlink_cache_v6';
+const STALE_STORAGE_KEYS = ['gbza_hotlink_cache_v3', 'gbza_hotlink_cache_v5'];
 const DATA_SAVER_STORAGE_KEY = 'gb_za_data_saver_images_v1';
 const HIT_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 const MAX_MEMORY_CACHE_ENTRIES = 35000;
@@ -264,6 +266,9 @@ function hydrateCache() {
   cacheHydrated = true;
   const now = Date.now();
   try {
+    for (const staleKey of STALE_STORAGE_KEYS) {
+      window.localStorage.removeItem(staleKey);
+    }
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
     const parsed = JSON.parse(raw) as Record<string, CacheRecord>;
@@ -395,7 +400,24 @@ function ingestExactManifestEntries(exact?: Record<string, string>) {
       isUrlSafeForProduct(normalized, itemName, storeKey)
     ) {
       const existing = memoryCache.get(k);
-      if (!existing || !existing.url || existing.expiresAt <= now) {
+      const isSparLinkedOverride =
+        storeKey === 'spar' && !isSparOwnBrandName(itemName);
+      if (
+        !existing ||
+        !existing.url ||
+        existing.expiresAt <= now ||
+        isSparLinkedOverride
+      ) {
+        if (
+          isSparLinkedOverride &&
+          existing?.url &&
+          existing.url !== normalized
+        ) {
+          const bk = makeBrandCacheKey(itemName);
+          if (bk && brandCache.get(bk) === existing.url) {
+            brandCache.delete(bk);
+          }
+        }
         memoryCache.set(k, {
           url: normalized,
           expiresAt,

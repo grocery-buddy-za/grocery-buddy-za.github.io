@@ -1,7 +1,10 @@
 import type {ShopKey} from '../types/grocery';
 
+export const SPAR_OWN_BRAND_RE =
+  /\b(my\s*spar|spar2u|spar|supa\s*spar|superspar|kwik\s*spar|kwikspar|savemor|save\s*mor)\b/i;
+
 export const PRIVATE_BRAND_RE =
-  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|spar|woolworths|w\.?lab|wbeauty|wcollection|medirite|makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo|dis-?chem|biogen|lifestyle\s*food|clicks|sorbet)\b/i;
+  /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection|ritebrand|rite\s*brand|pot\s*o['’]?\s*gold|simple\s*truth|forage|housebrand|dorsland|farmstead|championship|rooikrantz|kalahari|kitchen\s*pride|ubuntu|checkers|shoprite|my\s*spar|spar2u|spar|supa\s*spar|superspar|kwik\s*spar|kwikspar|savemor|save\s*mor|woolworths|w\.?lab|wbeauty|wcollection|medirite|makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo|dis-?chem|biogen|lifestyle\s*food|clicks|sorbet)\b/i;
 
 const PNP_BRANDED_RE =
   /\b(pnp|pick\s*n\s*pay|no\s*name|live\s*well|crafted\s*collection)\b/i;
@@ -14,7 +17,11 @@ const MAKRO_BRANDED_RE =
   /\b(makro|taste\s*&\s*more|best\s*cook|golden\s*ray|dew\s*drop|yum\s*fun|home\s*square|shibobo)\b/i;
 const DISCHEM_BRANDED_RE = /\b(dis-?chem)\b/i;
 const CLICKS_BRANDED_RE = /\b(clicks)\b/i;
-const SPAR_BRANDED_RE = /\b(my\s*spar|spar|superspar|kwikspar)\b/i;
+const SPAR_BRANDED_RE = SPAR_OWN_BRAND_RE;
+
+export function isSparOwnBrandName(raw: string): boolean {
+  return SPAR_OWN_BRAND_RE.test(String(raw || ''));
+}
 
 const HOTLINK_STOP_WORDS = new Set([
   'and',

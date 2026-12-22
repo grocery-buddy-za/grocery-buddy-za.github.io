@@ -860,6 +860,8 @@ export async function clearDeviceAccountData(
       }
       window.localStorage.removeItem('gb_za_feedback_history_v1');
       window.localStorage.removeItem('gbza_hotlink_cache_v3');
+      window.localStorage.removeItem('gbza_hotlink_cache_v5');
+      window.localStorage.removeItem('gbza_hotlink_cache_v6');
       window.localStorage.removeItem('gb_za_large_text_v1');
       window.localStorage.removeItem('gb_za_barcode_notes_v1');
       window.sessionStorage.removeItem('gb_za_buddy_draft_v2');
