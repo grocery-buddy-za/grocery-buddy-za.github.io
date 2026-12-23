@@ -169,23 +169,29 @@ function loadCanvasSafeImageElement(
     }
     img.decoding = 'async';
     let settled = false;
-    const finish = (result: HTMLImageElement | null) => {
+    const finish = (result: HTMLImageElement | null, reason?: 'timeout' | 'error' | 'empty') => {
       if (settled) return;
       settled = true;
       window.clearTimeout(timer);
       img.onload = null;
       img.onerror = null;
+      if (!result) {
+        if (reason === 'timeout') {
+          img.src = '';
+        }
+        console.warn(`[content-image] Failed to load (${reason ?? 'error'}): ${src}`);
+      }
       resolve(result);
     };
-    const timer = window.setTimeout(() => finish(null), 5000);
+    const timer = window.setTimeout(() => finish(null, 'timeout'), 12000);
     img.onload = () => {
       if (img.naturalWidth > 0 && img.naturalHeight > 0) {
         finish(img);
       } else {
-        finish(null);
+        finish(null, 'empty');
       }
     };
-    img.onerror = () => finish(null);
+    img.onerror = () => finish(null, 'error');
     img.src = src;
   });
 }
@@ -682,6 +688,7 @@ export function ContentStudioPage({
 
   // Resolve and preload CORS-safe product image whenever selectedItem or manifest changes
   useEffect(() => {
+    if (studioTab !== 'more') return;
     if (!selectedItem) {
       setLoadedCanvasImage(null);
       setCanvasImageStatus('idle');
@@ -710,11 +717,12 @@ export function ContentStudioPage({
     return () => {
       active = false;
     };
-  }, [selectedItem, manifestTick, loadItemCanvasImage]);
+  }, [studioTab, selectedItem, manifestTick, loadItemCanvasImage]);
 
   // Race attempt URLs in parallel per Basket Story item, update progressively,
   // warm cutout + dominant colour caches, and idle-prefetch the next 2 shuffle batches.
   useEffect(() => {
+    if (studioTab !== 'more') return;
     if (basketItems.length === 0) {
       basketImagesReadyRef.current = Promise.resolve(new Map());
       setBasketImages(new Map());
@@ -769,6 +777,7 @@ export function ContentStudioPage({
       cancelPrefetch?.();
     };
   }, [
+    studioTab,
     basketItems,
     basketShuffle,
     filteredItems,

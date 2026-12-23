@@ -18,7 +18,6 @@ import {
   renderDailyPackCanvas,
   shareOrDownloadPng,
   triggerBlobDownload,
-  type RenderDailyPackImages,
 } from '../../lib/dailyContentCanvas';
 import {
   DAILY_PACK_FORMATS,
@@ -55,10 +54,29 @@ import {
 } from '../../lib/dailyPackVideo';
 import {getJhbTodayIso} from '../../lib/format';
 import {exportCustomFramesMp4} from '../../lib/mp4Exporter';
-import {getImage as getOnlineImage} from '../../lib/onlineImageIndex';
+import {
+  getImage as getOnlineImage,
+  loadShopImageIndex,
+  subscribeOnlineImageIndexes,
+  toUrl as toOnlineImageUrl,
+} from '../../lib/onlineImageIndex';
 import {findProductImageUrls, getCanvasProxyImageUrl} from '../../lib/productImages';
-import type {CatalogueMeta, IndexedProduct} from '../../types/grocery';
+import type {CatalogueMeta, IndexedProduct, ShopKey} from '../../types/grocery';
 import {DailyPackVideoModal} from './DailyPackVideoModal';
+
+const DAILY_PACK_ALL_SHOPS: readonly ShopKey[] = [
+  'checkers',
+  'pnp',
+  'shoprite',
+  'spar',
+  'woolworths',
+  'makro',
+  'dischem',
+  'clicks',
+];
+
+const loadedCanvasImageCache = new Map<string, HTMLImageElement>();
+const inflightCanvasImageCache = new Map<string, Promise<HTMLImageElement | null>>();
 
 const PACK_PLATFORMS: Array<{key: DailyPackPlatform; label: string}> = [
   {key: 'tiktok', label: 'TikTok'},
@@ -88,7 +106,8 @@ function getCandidateUrlsForProduct(product: IndexedProduct): string[] {
   const urls: string[] = [];
   const explicit = getExplicitProductPhotoUrl(product);
   if (explicit) urls.push(explicit);
-  const online = getOnlineImage(product);
+  const onlineRaw = getOnlineImage(product);
+  const online = onlineRaw ? toOnlineImageUrl(onlineRaw) : null;
   if (online && !urls.includes(online)) urls.push(online);
   const manifestUrls = findProductImageUrls([
     {name: product.name, store: product.store, explicitImages: explicit ? [explicit] : []},
@@ -101,8 +120,34 @@ function getCandidateUrlsForProduct(product: IndexedProduct): string[] {
 
 function hasAnyKnownPhoto(product: IndexedProduct): boolean {
   if (getExplicitProductPhotoUrl(product)) return true;
-  if (getOnlineImage(product)) return true;
+  const onlineRaw = getOnlineImage(product);
+  if (onlineRaw && toOnlineImageUrl(onlineRaw)) return true;
   return findProductImageUrls([{name: product.name, store: product.store, explicitImages: []}]).length > 0;
+}
+
+async function loadImageOnceCached(
+  src: string,
+  crossOrigin: 'anonymous' | undefined,
+  loadImage: (src: string, crossOrigin?: 'anonymous') => Promise<HTMLImageElement | null>
+): Promise<HTMLImageElement | null> {
+  const key = `${crossOrigin ?? ''}:${src}`;
+  const cached = loadedCanvasImageCache.get(key);
+  if (isLoadedImage(cached)) return cached;
+  const inflight = inflightCanvasImageCache.get(key);
+  if (inflight) return inflight;
+  const promise = loadImage(src, crossOrigin)
+    .then((img) => {
+      if (isLoadedImage(img)) {
+        loadedCanvasImageCache.set(key, img);
+        return img;
+      }
+      return null;
+    })
+    .finally(() => {
+      inflightCanvasImageCache.delete(key);
+    });
+  inflightCanvasImageCache.set(key, promise);
+  return promise;
 }
 
 async function resolveCanvasImageForProduct(
@@ -114,9 +159,14 @@ async function resolveCanvasImageForProduct(
   if (rawUrls.length === 0) return null;
   const originHost = typeof window !== 'undefined' ? window.location.hostname : undefined;
   const attempts = buildCanvasImageAttemptUrls(rawUrls, getCanvasProxyImageUrl, originHost);
-  for (const attempt of attempts) {
-    const img = await loadImage(attempt.src, attempt.crossOrigin);
-    if (isLoadedImage(img)) return img;
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (const attempt of attempts) {
+      const img = await loadImageOnceCached(attempt.src, attempt.crossOrigin, loadImage);
+      if (isLoadedImage(img)) return img;
+    }
+    if (pass === 0 && attempts.length > 0) {
+      await new Promise((resolve) => window.setTimeout(resolve, 350));
+    }
   }
   return null;
 }
@@ -308,14 +358,15 @@ function DailyPackCardView({
     };
   }, [card.slotId, card.themeId, card.layoutVariant, card.productIds]);
 
+  // Load required product photos only when the card's products change — never
+  // re-fetch just because fonts finished loading or picture format toggled.
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
     if (card.status !== 'ready') {
       setRendering(false);
       setPhotoStatus('missing');
       primaryImageRef.current = null;
       videoImagesRef.current = {};
+      setVideoImages({});
       return;
     }
 
@@ -325,10 +376,10 @@ function DailyPackCardView({
     onPhotoStatus(card.slotId, 'loading');
     setExportError(null);
 
-    const draw = async () => {
+    const load = async () => {
       if (isVideo) {
         const {images: imgs, missingIds} = await resolveDailyVideoImages(card, loadImage);
-        if (cancelled || !canvasRef.current) return;
+        if (cancelled) return;
         if (missingIds.length > 0 || !hasAllRequiredVideoImages(card, imgs)) {
           videoImagesRef.current = {};
           setVideoImages({});
@@ -339,41 +390,52 @@ function DailyPackCardView({
         }
         videoImagesRef.current = imgs;
         setVideoImages(imgs);
-        canvasRef.current.width = DAILY_VIDEO_WIDTH;
-        canvasRef.current.height = DAILY_VIDEO_HEIGHT;
-        const ctx = canvasRef.current.getContext('2d');
-        if (ctx) {
-          // Crisp poster frame at hook start (product already on screen)
-          renderDailyPackVideoFrame(ctx, card, 0.25, imgs, timeline ?? undefined);
-        }
         setPhotoStatus('ready');
         setRendering(false);
         onPhotoReady(card.productIds);
         return;
       }
 
-      const images: RenderDailyPackImages = {};
-      images.primary = await resolveCanvasImageForProduct(card.primaryProduct, loadImage);
-      if (cancelled || !canvasRef.current) return;
-      if (!isLoadedImage(images.primary)) {
+      const primary = await resolveCanvasImageForProduct(card.primaryProduct, loadImage);
+      if (cancelled) return;
+      if (!isLoadedImage(primary)) {
         primaryImageRef.current = null;
         setPhotoStatus('missing');
         setRendering(false);
         onPhotoFailed(card.slotId, card.primaryProduct ? [card.primaryProduct.id] : card.productIds);
         return;
       }
-      primaryImageRef.current = images.primary;
-      renderDailyPackCanvas(canvasRef.current, card, format, images);
+      primaryImageRef.current = primary;
       setPhotoStatus('ready');
       setRendering(false);
       onPhotoReady(card.productIds);
     };
 
-    void draw();
+    void load();
     return () => {
       cancelled = true;
     };
-  }, [card, format, fontsReady, isVideo, loadImage, onPhotoFailed, onPhotoReady, onPhotoStatus, timeline]);
+  }, [card, isVideo, loadImage, onPhotoFailed, onPhotoReady, onPhotoStatus]);
+
+  // Redraw preview canvas whenever loaded photos, fonts, or picture format update.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || card.status !== 'ready' || photoStatus !== 'ready') return;
+    if (isVideo) {
+      const imgs = videoImagesRef.current;
+      if (!hasAllRequiredVideoImages(card, imgs)) return;
+      canvas.width = DAILY_VIDEO_WIDTH;
+      canvas.height = DAILY_VIDEO_HEIGHT;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        renderDailyPackVideoFrame(ctx, card, 0.25, imgs, timeline ?? undefined);
+      }
+      return;
+    }
+    const primary = primaryImageRef.current;
+    if (!isLoadedImage(primary)) return;
+    renderDailyPackCanvas(canvas, card, format, {primary});
+  }, [card, format, fontsReady, isVideo, photoStatus, timeline]);
 
   useEffect(() => {
     onPhotoStatus(card.slotId, card.status !== 'ready' ? 'missing' : photoStatus);
@@ -795,12 +857,34 @@ export function DailyPackSection({
   const [postedSlots, setPostedSlots] = useState<Set<DailyPackSlotId>>(() =>
     readPostedPackSlots(todayIso)
   );
+  const [onlineIndexTick, setOnlineIndexTick] = useState(0);
+  const [onlineIndexesSettled, setOnlineIndexesSettled] = useState(false);
   const retryCountsRef = useRef<Partial<Record<DailyPackSlotId, number>>>({});
   const exporterMapRef = useRef<Partial<Record<DailyPackSlotId, () => Promise<void>>>>({});
+  const stableCardsRef = useRef<Partial<Record<DailyPackSlotId, {sig: string; card: DailyPackCardData}>>>({});
 
   useEffect(() => {
     setPostedSlots(readPostedPackSlots(todayIso));
   }, [todayIso]);
+
+  // Ensure all 8 store image indexes are loaded and Today cards recompute when they arrive.
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = subscribeOnlineImageIndexes(() => {
+      if (active) setOnlineIndexTick((t) => t + 1);
+    });
+    void Promise.allSettled(DAILY_PACK_ALL_SHOPS.map((shop) => loadShopImageIndex(shop))).then(
+      () => {
+        if (!active) return;
+        setOnlineIndexesSettled(true);
+        setOnlineIndexTick((t) => t + 1);
+      }
+    );
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
 
   // Load Space Grotesk & Inter strictly inside Content Studio (no edits to other pages).
   useEffect(() => {
@@ -833,6 +917,7 @@ export function DailyPackSection({
   }, [recentExcludedIds, failedPhotoIds]);
 
   const cards = useMemo(() => {
+    void onlineIndexTick;
     if (isLoading && catalogue.length < 200) return [];
     const basePack = buildDailyContentPack(catalogue, catalogueMeta, {
       todayIso,
@@ -844,18 +929,27 @@ export function DailyPackSection({
     });
     return basePack.map((baseCard) => {
       const extraSeed = slotSeeds[baseCard.slotId];
-      if (!extraSeed) return baseCard;
-      const altPack = buildDailyContentPack(catalogue, catalogueMeta, {
-        todayIso,
-        excludeProductIds: combinedExcludedIds,
-        hasPhoto: hasAnyKnownPhoto,
-        themeOverrides,
-        layoutOverrides,
-        seed: packSeed + extraSeed,
-      });
-      return altPack.find((c) => c.slotId === baseCard.slotId) ?? baseCard;
+      const nextCard = !extraSeed
+        ? baseCard
+        : (buildDailyContentPack(catalogue, catalogueMeta, {
+            todayIso,
+            excludeProductIds: combinedExcludedIds,
+            hasPhoto: hasAnyKnownPhoto,
+            themeOverrides,
+            layoutOverrides,
+            seed: packSeed + extraSeed,
+          }).find((c) => c.slotId === baseCard.slotId) ?? baseCard);
+      // Preserve reference identity when a card's content did not change so
+      // retrying one failed slot does not cancel healthy sibling photo loads.
+      const sig = `${nextCard.status}:${makeCardCacheKey(nextCard)}`;
+      const prev = stableCardsRef.current[nextCard.slotId];
+      if (prev && prev.sig === sig) {
+        return prev.card;
+      }
+      stableCardsRef.current[nextCard.slotId] = {sig, card: nextCard};
+      return nextCard;
     });
-  }, [catalogue, catalogueMeta, isLoading, todayIso, combinedExcludedIds, themeOverrides, layoutOverrides, packSeed, slotSeeds]);
+  }, [catalogue, catalogueMeta, isLoading, onlineIndexTick, todayIso, combinedExcludedIds, themeOverrides, layoutOverrides, packSeed, slotSeeds]);
 
   const handlePhotoFailed = useCallback((slotId: DailyPackSlotId, productIds: string[]) => {
     if (productIds.length === 0) return;
@@ -936,13 +1030,19 @@ export function DailyPackSection({
     }
   };
 
+  const waitingForIndexes = !onlineIndexesSettled && cards.every((c) => c.status !== 'ready');
   const readyCount = cards.filter((c) => c.status === 'ready').length;
-  const anyPhotoLoading = cards.some(
-    (c) => c.status === 'ready' && photoStatuses[c.slotId] !== 'ready' && photoStatuses[c.slotId] !== 'missing'
-  );
+  const anyPhotoLoading =
+    waitingForIndexes ||
+    cards.some(
+      (c) => c.status === 'ready' && photoStatuses[c.slotId] !== 'ready' && photoStatuses[c.slotId] !== 'missing'
+    );
   const totalCount = cards.length > 0 ? cards.length : 5;
   const postedCount = cards.filter((c) => postedSlots.has(c.slotId)).length;
-  const mediaCounts = isLoading && cards.length === 0 ? {videos: 3, pictures: 2} : countPackMediaTypes(cards);
+  const mediaCounts =
+    (isLoading && cards.length === 0) || waitingForIndexes
+      ? {videos: 3, pictures: 2}
+      : countPackMediaTypes(cards);
   const nextDueSlotId = findNextPostDueSlotId(cards, postedSlots);
   const progressPct = totalCount > 0 ? Math.round((postedCount / totalCount) * 100) : 0;
 
@@ -1049,7 +1149,7 @@ export function DailyPackSection({
       </div>
 
       {/* Loading state or full-width card stack */}
-      {isLoading && cards.length === 0 ? (
+      {(isLoading && cards.length === 0) || waitingForIndexes ? (
         <div data-testid="daily-pack-loading" className="space-y-5">
           <p className="flex items-center justify-center gap-2 text-sm font-semibold text-zinc-700">
             <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />

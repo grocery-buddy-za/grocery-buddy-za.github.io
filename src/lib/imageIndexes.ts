@@ -222,6 +222,34 @@ export function matchWooliesItemInIndex(
   return null;
 }
 
+const IMAGE_PROXY_CORS_SAFE_REDIRECT_HOSTS = new Set([
+  'shampollionn.github.io',
+  'grocery-buddy-za.github.io',
+  'images.openfoodfacts.org',
+  'images.openbeautyfacts.org',
+]);
+
+/**
+ * Only allow `/api/image-proxy` to 302-redirect when the destination host is
+ * known to serve `Access-Control-Allow-Origin` headers for `<canvas>` exports.
+ * Hosts like R2 omit ACAO, so the proxy must stream their bytes itself.
+ */
+export function shouldRedirectImageProxyToAsset(url: string | null | undefined): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      parsed.protocol === 'https:' &&
+      IMAGE_PROXY_CORS_SAFE_REDIRECT_HOSTS.has(parsed.hostname.toLowerCase())
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function buildLocalIndexLookup(
   wooliesIndex: Record<string, string>,
   checkersIndex: Record<string, string>,

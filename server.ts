@@ -15,6 +15,7 @@ import {
 import {
   buildLocalIndexLookup,
   mapUrlToLocalIndexAsset,
+  shouldRedirectImageProxyToAsset,
   type LocalIndexLookup,
 } from './src/lib/imageIndexes';
 import {imgUrl, resolveProductImageSrc} from './src/lib/imgUrl';
@@ -3009,7 +3010,7 @@ async function startServer() {
 
   app.get('/api/image-proxy', asyncHandler(async (req, res) => {
     const rawUrl = String(req.query.url || '').trim();
-    if (!rawUrl || rawUrl.length > 600) {
+    if (!rawUrl || rawUrl.length > 1024) {
       return res.status(400).send('Invalid image URL.');
     }
     let parsed: URL;
@@ -3021,13 +3022,27 @@ async function startServer() {
     if (parsed.protocol !== 'https:' || !ALLOWED_IMAGE_PROXY_HOSTS.has(parsed.hostname)) {
       return res.status(403).send('Image host not allowlisted.');
     }
-    const targetUrl = parsed.toString();
+    let targetUrl = parsed.toString();
     await ensureHotlinkCacheLoaded();
     const hosted = mapUrlToLocalIndexAsset(targetUrl, localIndexLookup);
     if (hosted) {
-      res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
-      res.setHeader('Access-Control-Allow-Origin', '*');
-      return res.redirect(302, hosted);
+      if (shouldRedirectImageProxyToAsset(hosted)) {
+        res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        return res.redirect(302, hosted);
+      }
+      try {
+        const hostedUrl = new URL(hosted);
+        if (
+          hostedUrl.protocol === 'https:' &&
+          ALLOWED_IMAGE_PROXY_HOSTS.has(hostedUrl.hostname)
+        ) {
+          parsed = hostedUrl;
+          targetUrl = hostedUrl.toString();
+        }
+      } catch {
+        // Keep original parsed URL if mapped asset URL is invalid
+      }
     }
     if (IMAGE_PROXY_FAIL_CACHE.has(targetUrl)) {
       res.setHeader('Cache-Control', 'public, max-age=1800');
@@ -3114,7 +3129,7 @@ async function startServer() {
       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       return res.send(buf);
     } catch {
-      IMAGE_PROXY_FAIL_CACHE.add(targetUrl, Date.now(), 1000 * 60 * 5);
+      IMAGE_PROXY_FAIL_CACHE.add(targetUrl, Date.now(), 1000 * 15);
       return res.status(504).send('Image proxy timeout.');
     }
   }));

@@ -8,6 +8,7 @@ import {
   mapUrlToLocalIndexAsset,
   matchWooliesItemInIndex,
   parseWooliesSlugFromUrl,
+  shouldRedirectImageProxyToAsset,
   toLocalImgPath,
 } from './imageIndexes';
 import {PRODUCT_IMAGES_BASE_URL} from './imgUrl';
@@ -145,4 +146,31 @@ test('cross-store national brand matcher shares PnP/Woolworths photos without le
     ),
     null
   );
+});
+
+test('image proxy only 302-redirects to CORS-safe hosts and never redirects to R2', () => {
+  assert.equal(
+    shouldRedirectImageProxyToAsset(
+      'https://shampollionn.github.io/grocery-buddy-za-product-images/public/img/pnp/item.webp'
+    ),
+    true
+  );
+  assert.equal(
+    shouldRedirectImageProxyToAsset(
+      'https://images.openfoodfacts.org/images/products/123.jpg'
+    ),
+    true
+  );
+  assert.equal(shouldRedirectImageProxyToAsset('/img/pnp/item.webp'), true);
+  assert.equal(
+    shouldRedirectImageProxyToAsset(
+      'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev/checkers/caae137e5c56d640.webp'
+    ),
+    false
+  );
+  assert.equal(
+    shouldRedirectImageProxyToAsset('https://cdn-prd-02.pnp.co.za/item.jpg'),
+    false
+  );
+  assert.equal(shouldRedirectImageProxyToAsset(null), false);
 });
