@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {trackEvent} from '../../lib/analytics';
 import {buildCanvasImageAttemptUrls} from '../../lib/contentPost';
 import {
   canvasToPngBlob,
@@ -528,11 +529,13 @@ function DailyPackCardView({
         const blob = await ensureMp4Blob();
         if (blob) {
           await shareOrDownloadMp4(blob, mp4Filename, `${card.time} ${card.title}`, activeCaption);
+          trackEvent('item_shared');
         }
       } else if (canvasRef.current) {
         const blob = await canvasToPngBlob(canvasRef.current);
         if (blob) {
           await shareOrDownloadPng(blob, pngFilename, `${card.time} ${card.title}`, activeCaption);
+          trackEvent('item_shared');
         }
       }
     } finally {

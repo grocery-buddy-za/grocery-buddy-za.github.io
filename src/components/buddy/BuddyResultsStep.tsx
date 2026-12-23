@@ -336,11 +336,14 @@ export function BuddyResultsStep({
                     <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>Cheapest among current specials</span>
                   </span>
-                  {primaryOneStop && (
-                    <span className="text-xs font-medium text-[var(--gb-savings-on-soft)]">
-                      {getShopFreshness(catalogueMeta?.shops[primaryOneStop.store]).label}
-                    </span>
-                  )}
+                  {primaryOneStop && (() => {
+                    const fresh = getShopFreshness(catalogueMeta?.shops[primaryOneStop.store]);
+                    return (
+                      <span className="text-xs font-medium text-[var(--gb-savings-on-soft)]">
+                        {fresh.ended ? 'New specials coming' : fresh.label}
+                      </span>
+                    );
+                  })()}
                 </div>
                 {primaryOneStop ? (
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-1">

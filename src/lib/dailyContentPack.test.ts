@@ -8,6 +8,7 @@ import {
   DAILY_PACK_THEMES,
   FAMILY_BASKET_MAX_TOTAL,
   buildDailyContentPack,
+  buildDailyPostTrackingUrl,
   classifyFamilyBasketKind,
   countCaptionHashtags,
   countPackMediaTypes,
@@ -884,6 +885,80 @@ test('shows Valid until only for the product own special date, otherwise Check i
   const datedPic = createRecordingCanvasContext();
   renderDailyPackCanvas({width: 0, height: 0, getContext: () => datedPic.ctx} as unknown as HTMLCanvasElement, heroDated, 'feed', {});
   assert.ok(datedPic.drawnText.some((t) => /Valid until 27 Dec/i.test(t)));
+});
+
+test('every daily post caption includes its own tracked link per platform and post type', () => {
+  const cat: IndexedProduct[] = [
+    makeProduct({id: 'pg-a', name: 'Tastic Rice 2kg', store: 'shoprite', price: 39.99, eans: ['6001234567890'], validUntil: '2026-12-28'}),
+    makeProduct({id: 'pg-b', name: 'Tastic Rice 2kg', store: 'pnp', price: 54.99, eans: ['6001234567890'], validUntil: '2026-12-28'}),
+    makeProduct({id: 'h-1', name: 'Spekko Rice 2kg', store: 'pnp', price: 36.99, wasPrice: 52.99, validUntil: '2026-12-28'}),
+    makeProduct({id: 'b-1', name: 'White Star Maize Meal 2.5kg', store: 'clicks', price: 39.99, category: 'pantry', validUntil: '2026-12-28'}),
+    makeProduct({id: 'b-2', name: 'Koo Pilchards 400g', store: 'clicks', price: 24.99, category: 'pantry', validUntil: '2026-12-28'}),
+    makeProduct({id: 'b-3', name: 'Clover Full Cream Milk 2L', store: 'clicks', price: 32.99, category: 'dairy', validUntil: '2026-12-28'}),
+    makeProduct({id: 'b-4', name: 'Omo Washing Powder 2kg', store: 'clicks', price: 69.99, category: 'household', validUntil: '2026-12-28'}),
+    makeProduct({id: 'g-1', name: 'Ricoffy 750g', store: 'shoprite', price: 129.99, category: 'hot', validUntil: '2026-12-28'}),
+    makeProduct({id: 'd-1', name: 'Koo Baked Beans 410g', store: 'shoprite', price: 14.99, category: 'pantry', validUntil: '2026-12-22'}),
+  ];
+  const pack = buildDailyContentPack(cat, null, {todayIso: TODAY});
+  const seenUrls = new Set<string>();
+  const platforms = ['tiktok', 'facebook', 'instagram', 'whatsapp'] as const;
+
+  for (const card of pack) {
+    assert.equal(card.status, 'ready', `Expected ${card.slotId} to be ready`);
+    for (const platform of platforms) {
+      const expectedUrl = buildDailyPostTrackingUrl(platform, card.slotId);
+      assert.ok(!seenUrls.has(expectedUrl), `Expected unique URL for ${platform}:${card.slotId}`);
+      seenUrls.add(expectedUrl);
+      assert.ok(
+        card.captions[platform].includes(expectedUrl),
+        `Missing tracked link in ${card.slotId} (${platform}): expected ${expectedUrl}`
+      );
+      const parsed = new URL(expectedUrl);
+      assert.equal(parsed.searchParams.get('utm_source'), platform);
+      assert.equal(parsed.searchParams.get('utm_campaign'), `daily_${card.slotId}`);
+      assert.equal(parsed.searchParams.get('ref'), platform);
+    }
+  }
+  assert.equal(seenUrls.size, 20);
+});
+
+test('daily pack skips expired shops and keeps working with remaining active shops', () => {
+  const today = '2026-12-26';
+  const meta: CatalogueMeta = {
+    updated: '2026-12-23',
+    lastSyncedAt: Date.now(),
+    source: 'network',
+    shops: {
+      checkers: {validFrom: '2026-12-10', validUntil: '2026-12-25', itemCount: 100},
+      spar: {validFrom: '2026-12-10', validUntil: '2026-12-25', itemCount: 100},
+      woolworths: {validFrom: '2026-12-10', validUntil: '2026-12-25', itemCount: 100},
+      makro: {validFrom: '2026-12-10', validUntil: '2026-12-25', itemCount: 100},
+      dischem: {validFrom: '2026-12-10', validUntil: '2026-12-25', itemCount: 100},
+      shoprite: {validFrom: '2026-12-20', validUntil: '2026-12-27', itemCount: 100},
+      clicks: {validFrom: '2026-12-20', validUntil: '2026-12-28', itemCount: 100},
+      pnp: {validFrom: '2026-12-20', validUntil: '2027-03-01', itemCount: 100},
+    },
+  };
+  const cat: IndexedProduct[] = [
+    // Expired shop items with tempting prices — must NEVER be picked
+    makeProduct({id: 'exp-chk', name: 'Tastic Rice 2kg', store: 'checkers', price: 19.99, wasPrice: 59.99, validUntil: undefined}),
+    makeProduct({id: 'exp-spar', name: 'Clover Milk 2L', store: 'spar', price: 15.99, wasPrice: 39.99, validUntil: undefined}),
+    // Active shop items
+    makeProduct({id: 'act-hero', name: 'Spekko Rice 2kg', store: 'shoprite', price: 37.99, wasPrice: 52.99, validUntil: '2026-12-27'}),
+    makeProduct({id: 'act-dead', name: 'Koo Baked Beans 410g', store: 'shoprite', price: 14.99, validUntil: '2026-12-27'}),
+    makeProduct({id: 'act-pg-1', name: 'Albany Bread 700g', store: 'pnp', price: 15.99, eans: ['6009999999999'], validUntil: '2027-03-01'}),
+    makeProduct({id: 'act-pg-2', name: 'Albany Bread 700g', store: 'shoprite', price: 21.99, eans: ['6009999999999'], validUntil: '2026-12-27'}),
+    makeProduct({id: 'act-guess', name: 'Nescafe Classic 200g', store: 'pnp', price: 99.99, category: 'hot', validUntil: '2027-03-01'}),
+  ];
+  const pack = buildDailyContentPack(cat, meta, {todayIso: today});
+  for (const card of pack) {
+    assert.ok(!card.productIds.includes('exp-chk'), `expired checkers item leaked into ${card.slotId}`);
+    assert.ok(!card.productIds.includes('exp-spar'), `expired spar item leaked into ${card.slotId}`);
+  }
+  assert.equal(pack.find((c) => c.slotId === 'hero_deal')?.status, 'ready');
+  assert.equal(pack.find((c) => c.slotId === 'price_gap')?.status, 'ready');
+  assert.equal(pack.find((c) => c.slotId === 'guess_the_price')?.status, 'ready');
+  assert.equal(pack.find((c) => c.slotId === 'deadline')?.status, 'ready');
 });
 
 

@@ -285,6 +285,10 @@ export function filterCompactSearchIndex(
       if (filters.onSpecialOnly && !item.onSpecial) continue;
       if (filters.vatZeroOnly && !item.vatZero) continue;
       if (filters.combosOnly && !item.isCombo) continue;
+      if (filters.todayIso) {
+        const shopUntil = filters.shopValidUntil[item.store] || '';
+        if (shopUntil && shopUntil < filters.todayIso) continue;
+      }
       if (filters.hideEnded && filters.todayIso) {
         const until = item.validUntil || filters.shopValidUntil[item.store] || '';
         if (until && until < filters.todayIso) continue;

@@ -165,7 +165,27 @@ export function isDailyPackVideoSlot(slotId: DailyPackSlotId): boolean {
 }
 
 export const DAILY_PACK_FOOTER_URL = 'grocerybuddyza.co.za';
+export const DAILY_PACK_TRACKING_BASE_URL = 'https://www.grocerybuddyza.co.za/';
 export const DAILY_PACK_DISCLAIMER = 'Check in store. Not sponsored.';
+
+/**
+ * Builds a cookie-free tracked link unique to each social platform and daily post type.
+ * Contains no personal information — only allowlisted source/campaign tags.
+ */
+export function buildDailyPostTrackingUrl(
+  platform: DailyPackPlatform,
+  slotId: DailyPackSlotId,
+  baseUrl = DAILY_PACK_TRACKING_BASE_URL
+): string {
+  const cleanBase = (baseUrl || DAILY_PACK_TRACKING_BASE_URL).replace(/\?.*$/, '');
+  const params = new URLSearchParams({
+    utm_source: platform,
+    utm_medium: 'social',
+    utm_campaign: `daily_${slotId}`,
+    ref: platform,
+  });
+  return `${cleanBase}?${params.toString()}`;
+}
 export const PACK_HISTORY_STORAGE_KEY = 'gb_za_daily_pack_history_v1';
 export const PACK_POSTED_STORAGE_KEY = 'gb_za_daily_pack_posted_v1';
 export const PACK_NO_REPEAT_DAYS = 7;
@@ -1056,7 +1076,8 @@ function buildCaptionsForCard(card: Omit<DailyPackCardData, 'captions'>): DailyP
     return {tiktok: emptyMsg, facebook: emptyMsg, instagram: emptyMsg, whatsapp: emptyMsg};
   }
 
-  const disclaimerLine = `${DAILY_PACK_FOOTER_URL} · ${DAILY_PACK_DISCLAIMER}`;
+  const footerFor = (platform: DailyPackPlatform) =>
+    `${buildDailyPostTrackingUrl(platform, card.slotId)}\n${DAILY_PACK_FOOTER_URL} · ${DAILY_PACK_DISCLAIMER}`;
 
   if (card.slotId === 'price_gap' && card.pair) {
     const {cheaper, dearer, cheaperTruth, dearerTruth, diff, matchBasis} = card.pair;
@@ -1068,19 +1089,19 @@ function buildCaptionsForCard(card: Omit<DailyPackCardData, 'captions'>): DailyP
 
     return {
       tiktok: finalizeCaption(
-        `Same item, ${formatZar(diff)} apart! 👀\n${facts}\nWhich shop is closer to you?\n${disclaimerLine}`,
+        `Same item, ${formatZar(diff)} apart! 👀\n${facts}\nWhich shop is closer to you?\n${footerFor('tiktok')}`,
         pickCleanTags('tiktok', cheaper)
       ),
       facebook: finalizeCaption(
-        `Before you drive out today — check this ${formatZar(diff)} price gap.\n${facts}\nDrop your local store below if you spotted a lower shelf price.\n${disclaimerLine}`,
+        `Before you drive out today — check this ${formatZar(diff)} price gap.\n${facts}\nDrop your local store below if you spotted a lower shelf price.\n${footerFor('facebook')}`,
         pickCleanTags('facebook', cheaper)
       ),
       instagram: finalizeCaption(
-        `Save ${formatZar(diff)} on one item today.\n${facts}\nSave this post before your next grocery run.\n${disclaimerLine}`,
+        `Save ${formatZar(diff)} on one item today.\n${facts}\nSave this post before your next grocery run.\n${footerFor('instagram')}`,
         pickCleanTags('instagram', cheaper)
       ),
       whatsapp: finalizeCaption(
-        `Quick heads-up — ${formatZar(diff)} difference on ${name}!\n${facts}\nForward this to whoever does the shopping.\n${disclaimerLine}`,
+        `Quick heads-up — ${formatZar(diff)} difference on ${name}!\n${facts}\nForward this to whoever does the shopping.\n${footerFor('whatsapp')}`,
         pickCleanTags('whatsapp', cheaper)
       ),
     };
@@ -1101,19 +1122,19 @@ function buildCaptionsForCard(card: Omit<DailyPackCardData, 'captions'>): DailyP
 
     return {
       tiktok: finalizeCaption(
-        `Today's standout price at ${store} 🔥\n${facts}\nWorth grabbing or skipping?\n${disclaimerLine}`,
+        `Today's standout price at ${store} 🔥\n${facts}\nWorth grabbing or skipping?\n${footerFor('tiktok')}`,
         pickCleanTags('tiktok', p)
       ),
       facebook: finalizeCaption(
-        `Mid-morning price check: ${name} at ${store}.\n${facts}\nLet us know if you see stock on the shelf.\n${disclaimerLine}`,
+        `Mid-morning price check: ${name} at ${store}.\n${facts}\nLet us know if you see stock on the shelf.\n${footerFor('facebook')}`,
         pickCleanTags('facebook', p)
       ),
       instagram: finalizeCaption(
-        `${formatZar(tr.displayPrice)} at ${store} right now.\n${facts}\nBookmark this for your shopping list.\n${disclaimerLine}`,
+        `${formatZar(tr.displayPrice)} at ${store} right now.\n${facts}\nBookmark this for your shopping list.\n${footerFor('instagram')}`,
         pickCleanTags('instagram', p)
       ),
       whatsapp: finalizeCaption(
-        `Spotted this deal at ${store}:\n${facts}\nTap the link to compare nearby shops.\n${disclaimerLine}`,
+        `Spotted this deal at ${store}:\n${facts}\nTap the link to compare nearby shops.\n${footerFor('whatsapp')}`,
         pickCleanTags('whatsapp', p)
       ),
     };
@@ -1133,19 +1154,19 @@ function buildCaptionsForCard(card: Omit<DailyPackCardData, 'captions'>): DailyP
 
     return {
       tiktok: finalizeCaption(
-        `4 staples, one ${store} stop: ${total} 🛒\n${facts}\nWould you add anything else?\n${disclaimerLine}`,
+        `4 staples, one ${store} stop: ${total} 🛒\n${facts}\nWould you add anything else?\n${footerFor('tiktok')}`,
         pickCleanTags('tiktok', undefined, card.basketItems.map((b) => b.product))
       ),
       facebook: finalizeCaption(
-        `Lunchtime basket check — 4 everyday staples from ${store}.\n${facts}\nHow does this compare to what you paid this week?\n${disclaimerLine}`,
+        `Lunchtime basket check — 4 everyday staples from ${store}.\n${facts}\nHow does this compare to what you paid this week?\n${footerFor('facebook')}`,
         pickCleanTags('facebook', undefined, card.basketItems.map((b) => b.product))
       ),
       instagram: finalizeCaption(
-        `One-stop ${store} basket: ${total}.\n${facts}\nSave this 4-item check for the week.\n${disclaimerLine}`,
+        `One-stop ${store} basket: ${total}.\n${facts}\nSave this 4-item check for the week.\n${footerFor('instagram')}`,
         pickCleanTags('instagram', undefined, card.basketItems.map((b) => b.product))
       ),
       whatsapp: finalizeCaption(
-        `Quick ${store} basket total for 4 staples (${total}):\n${facts}\nSend to your family group before shopping.\n${disclaimerLine}`,
+        `Quick ${store} basket total for 4 staples (${total}):\n${facts}\nSend to your family group before shopping.\n${footerFor('whatsapp')}`,
         pickCleanTags('whatsapp', undefined, card.basketItems.map((b) => b.product))
       ),
     };
@@ -1163,19 +1184,19 @@ function buildCaptionsForCard(card: Omit<DailyPackCardData, 'captions'>): DailyP
 
     return {
       tiktok: finalizeCaption(
-        `Guess the ${store} price for ${name}! 🤔\n${opts}\nComment A, B or C before reading below!\n...\n${answerBlock}\n${disclaimerLine}`,
+        `Guess the ${store} price for ${name}! 🤔\n${opts}\nComment A, B or C before reading below!\n...\n${answerBlock}\n${footerFor('tiktok')}`,
         pickCleanTags('tiktok', p)
       ),
       facebook: finalizeCaption(
-        `Quick SA price quiz: What does ${name} cost at ${store} today?\n${opts}\nVote in the comments first, then peek below:\n\n${answerBlock}\n${disclaimerLine}`,
+        `Quick SA price quiz: What does ${name} cost at ${store} today?\n${opts}\nVote in the comments first, then peek below:\n\n${answerBlock}\n${footerFor('facebook')}`,
         pickCleanTags('facebook', p)
       ),
       instagram: finalizeCaption(
-        `Can you guess the real shelf price? ${name} at ${store}.\n${opts}\nReply A, B or C — answer revealed below:\n.\n.\n${answerBlock}\n${disclaimerLine}`,
+        `Can you guess the real shelf price? ${name} at ${store}.\n${opts}\nReply A, B or C — answer revealed below:\n.\n.\n${answerBlock}\n${footerFor('instagram')}`,
         pickCleanTags('instagram', p)
       ),
       whatsapp: finalizeCaption(
-        `Test your family group: ${name} at ${store} — ${opts}?\n(Scroll down for the real price!)\n\n${answerBlock}\n${disclaimerLine}`,
+        `Test your family group: ${name} at ${store} — ${opts}?\n(Scroll down for the real price!)\n\n${answerBlock}\n${footerFor('whatsapp')}`,
         pickCleanTags('whatsapp', p)
       ),
     };
@@ -1193,19 +1214,19 @@ function buildCaptionsForCard(card: Omit<DailyPackCardData, 'captions'>): DailyP
 
   return {
     tiktok: finalizeCaption(
-      `Last chance — these end ${endDate}! ⏳\n${facts}\nHeading to ${store} tomorrow?\n${disclaimerLine}`,
+      `Last chance — these end ${endDate}! ⏳\n${facts}\nHeading to ${store} tomorrow?\n${footerFor('tiktok')}`,
       pickCleanTags('tiktok', lead?.product, items.map((i) => i.product))
     ),
     facebook: finalizeCaption(
-      `Evening reminder: active specials ending ${endDate}.\n${facts}\nDouble-check shelf tags in store before paying.\n${disclaimerLine}`,
+      `Evening reminder: active specials ending ${endDate}.\n${facts}\nDouble-check shelf tags in store before paying.\n${footerFor('facebook')}`,
       pickCleanTags('facebook', lead?.product, items.map((i) => i.product))
     ),
     instagram: finalizeCaption(
-      `Ending soon (${endDate}). Don't miss these prices.\n${facts}\nShare with someone shopping before ${endDate}.\n${disclaimerLine}`,
+      `Ending soon (${endDate}). Don't miss these prices.\n${facts}\nShare with someone shopping before ${endDate}.\n${footerFor('instagram')}`,
       pickCleanTags('instagram', lead?.product, items.map((i) => i.product))
     ),
     whatsapp: finalizeCaption(
-      `Heads-up — these specials end ${endDate}:\n${facts}\nCheck stock before you go.\n${disclaimerLine}`,
+      `Heads-up — these specials end ${endDate}:\n${facts}\nCheck stock before you go.\n${footerFor('whatsapp')}`,
       pickCleanTags('whatsapp', lead?.product, items.map((i) => i.product))
     ),
   };

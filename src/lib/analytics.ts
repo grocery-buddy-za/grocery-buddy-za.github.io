@@ -1,15 +1,21 @@
 import {apiUrl} from './api';
 import {
+  buildGoatCounterPayload,
   diffDaysBetweenIso,
   getJhbDayKey,
   normalizeAnalyticsRef,
+  normalizeDailyCampaignSlot,
+  parseCampaignFromSearch,
   type AnalyticsEventName,
   type AnalyticsIngestPayload,
   type AnalyticsRefTag,
+  type DailyCampaignSlot,
 } from './analyticsCore';
 
 const INSTALL_STATE_KEY = 'gb_install_state_v1';
 const REF_SESSION_KEY = 'gb_ref_tag_v1';
+const CAMPAIGN_SLOT_SESSION_KEY = 'gb_campaign_slot_v1';
+const DAILY_VISIT_LOGGED_KEY = 'gb_daily_visit_logged_v1';
 
 interface LocalInstallState {
   id: string;
@@ -17,6 +23,47 @@ interface LocalInstallState {
   lastSeenDay: string;
   d1Recorded?: boolean;
   d7Recorded?: boolean;
+}
+
+function getGoatCounterEndpoint(): string {
+  try {
+    const raw = (import.meta.env.VITE_GOATCOUNTER_ENDPOINT || '').trim();
+    if (!raw || !/^https:\/\/[a-z0-9.-]+\/count\/?$/i.test(raw)) return '';
+    return raw;
+  } catch {
+    return '';
+  }
+}
+
+function sendGoatCounterEvent(
+  event: AnalyticsEventName,
+  ref: AnalyticsRefTag,
+  postType: DailyCampaignSlot | null
+): void {
+  const endpoint = getGoatCounterEndpoint();
+  if (!endpoint) return;
+  const gcPayload = buildGoatCounterPayload(event, {ref, postType});
+  try {
+    const params = new URLSearchParams({
+      p: gcPayload.p,
+      t: gcPayload.t,
+      e: 'true',
+      rnd: Math.random().toString(36).slice(2, 8),
+    });
+    const url = `${endpoint}?${params.toString()}`;
+    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      const ok = navigator.sendBeacon(url);
+      if (ok) return;
+    }
+    void fetch(url, {
+      method: 'GET',
+      mode: 'no-cors',
+      credentials: 'omit',
+      keepalive: true,
+    }).catch(() => undefined);
+  } catch {
+    // Analytics must never interrupt the user
+  }
 }
 
 function generateLocalInstallId(): string {
@@ -56,22 +103,35 @@ function writeLocalInstallState(state: LocalInstallState): void {
   }
 }
 
-export function captureRefTagFromLocation(): AnalyticsRefTag {
-  if (typeof window === 'undefined') return 'direct';
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const rawRef = params.get('ref');
-    if (rawRef) {
-      const normalized = normalizeAnalyticsRef(rawRef);
-      window.sessionStorage.setItem(REF_SESSION_KEY, normalized);
-      return normalized;
-    }
-    const saved = window.sessionStorage.getItem(REF_SESSION_KEY);
-    if (saved) return normalizeAnalyticsRef(saved);
-  } catch {
-    // ignore storage errors
+export function captureCampaignFromLocation(): {
+  ref: AnalyticsRefTag;
+  postType: DailyCampaignSlot | null;
+  hasTrackedCampaign: boolean;
+} {
+  if (typeof window === 'undefined') {
+    return {ref: 'direct', postType: null, hasTrackedCampaign: false};
   }
-  return 'direct';
+  try {
+    const parsed = parseCampaignFromSearch(window.location.search);
+    if (parsed.hasTrackedCampaign) {
+      window.sessionStorage.setItem(REF_SESSION_KEY, parsed.ref);
+      if (parsed.postType) {
+        window.sessionStorage.setItem(CAMPAIGN_SLOT_SESSION_KEY, parsed.postType);
+      }
+      return parsed;
+    }
+    const savedRef = window.sessionStorage.getItem(REF_SESSION_KEY);
+    const savedSlot = window.sessionStorage.getItem(CAMPAIGN_SLOT_SESSION_KEY);
+    const ref = savedRef ? normalizeAnalyticsRef(savedRef) : 'direct';
+    const postType = savedSlot ? normalizeDailyCampaignSlot(savedSlot) : null;
+    return {ref, postType, hasTrackedCampaign: Boolean(postType)};
+  } catch {
+    return {ref: 'direct', postType: null, hasTrackedCampaign: false};
+  }
+}
+
+export function captureRefTagFromLocation(): AnalyticsRefTag {
+  return captureCampaignFromLocation().ref;
 }
 
 function computeLocalInstallFlags(today: string): {
@@ -146,26 +206,33 @@ function computeLocalInstallFlags(today: string): {
 }
 
 /**
- * Sends a cookieless, aggregate-only event to POST /api/e.
- * Never transmits cookies, IP metadata, Google account IDs, or the local install ID.
+ * Sends a cookieless, aggregate-only event to POST /api/e and optionally to
+ * GoatCounter (when VITE_GOATCOUNTER_ENDPOINT is set).
+ * Never transmits cookies, IP metadata, Google account IDs, search terms,
+ * product names, or the local install ID.
  */
 export function trackEvent(
   event: AnalyticsEventName,
-  explicitRef?: string
+  explicitRef?: string,
+  explicitPostType?: DailyCampaignSlot | null
 ): void {
   if (typeof window === 'undefined') return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
   const day = getJhbDayKey();
-  const ref = explicitRef
-    ? normalizeAnalyticsRef(explicitRef)
-    : captureRefTagFromLocation();
+  const captured = captureCampaignFromLocation();
+  const ref = explicitRef ? normalizeAnalyticsRef(explicitRef) : captured.ref;
+  const postType =
+    explicitPostType !== undefined
+      ? normalizeDailyCampaignSlot(explicitPostType)
+      : captured.postType;
   const flags = computeLocalInstallFlags(day);
 
   const payload: AnalyticsIngestPayload = {
     event,
     ref,
     day,
+    ...(postType ? {postType} : {}),
     ...(flags.isNewToday ? {isNewToday: true} : {}),
     ...(flags.isReturning ? {isReturning: true} : {}),
     ...(flags.isD1 ? {isD1: true} : {}),
@@ -173,6 +240,8 @@ export function trackEvent(
     ...(flags.d1Eligible ? {d1Eligible: true} : {}),
     ...(flags.d7Eligible ? {d7Eligible: true} : {}),
   };
+
+  sendGoatCounterEvent(event, ref, postType);
 
   try {
     const body = JSON.stringify(payload);
@@ -190,6 +259,23 @@ export function trackEvent(
     }).catch(() => undefined);
   } catch {
     // Analytics must never interrupt the user
+  }
+}
+
+/**
+ * Counts a visit arriving via a tracked daily post link once per browser session.
+ */
+export function trackDailyLinkVisitOncePerSession(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const parsed = parseCampaignFromSearch(window.location.search);
+    if (!parsed.hasTrackedCampaign) return;
+    const key = `${parsed.ref}:${parsed.postType || 'none'}`;
+    if (window.sessionStorage.getItem(DAILY_VISIT_LOGGED_KEY) === key) return;
+    window.sessionStorage.setItem(DAILY_VISIT_LOGGED_KEY, key);
+    trackEvent('daily_link_visit', parsed.ref, parsed.postType);
+  } catch {
+    // ignore storage errors
   }
 }
 

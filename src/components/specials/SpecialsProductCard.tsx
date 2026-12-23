@@ -1,5 +1,6 @@
 import {memo} from 'react';
 import {Check, Plus, Share2} from 'lucide-react';
+import {trackEvent} from '../../lib/analytics';
 import {formatShortDate, formatZar, getShopInfo, getStoreLoyaltyProgram} from '../../lib/format';
 import {t, tFormat} from '../../lib/i18n';
 import {getSingleUnitPrice, parseSize} from '../../lib/matcher';
@@ -148,6 +149,7 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
     : '';
 
   const handleShare = () => {
+    trackEvent('item_shared');
     if (onShare) {
       onShare(item);
       return;

@@ -134,6 +134,24 @@ export function getShopFreshness(
   };
 }
 
+export const EXPIRED_SHOP_NOTICE = 'New specials coming';
+
+export function isShopCatalogueExpired(
+  meta?: ShopMeta,
+  todayOverride?: string
+): boolean {
+  const validUntil =
+    typeof meta?.validUntil === 'string' && ISO_DATE_RE.test(meta.validUntil.trim())
+      ? meta.validUntil.trim()
+      : '';
+  if (!validUntil) return false;
+  const today =
+    todayOverride && ISO_DATE_RE.test(todayOverride)
+      ? todayOverride
+      : getJhbTodayIso();
+  return validUntil < today;
+}
+
 export function isItemPromoUnavailable(
   meta?: ShopMeta,
   item?: {validFrom?: string; validUntil?: string} | null,

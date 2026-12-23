@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   applyAnalyticsEventToDay,
+  buildGoatCounterPayload,
   buildMetricsSummary,
   normalizeAnalyticsRef,
+  parseCampaignFromSearch,
   validateAnalyticsIngestPayload,
 } from './analyticsCore';
 
@@ -31,11 +33,18 @@ test('validateAnalyticsIngestPayload accepts allowed events and rejects unknown 
   assert.equal(validateAnalyticsIngestPayload(null).ok, false);
   assert.equal(normalizeAnalyticsRef('wa'), 'whatsapp');
   assert.equal(normalizeAnalyticsRef('TikTok'), 'tiktok');
+  assert.equal(normalizeAnalyticsRef('fb'), 'facebook');
+  assert.equal(normalizeAnalyticsRef('instagram'), 'instagram');
+  assert.equal(normalizeAnalyticsRef('ig'), 'instagram');
   assert.equal(normalizeAnalyticsRef('play'), 'play');
   assert.equal(normalizeAnalyticsRef('random-blog'), 'other');
   assert.equal(normalizeAnalyticsRef(''), 'direct');
 
   for (const ev of [
+    'daily_link_visit',
+    'search_run',
+    'basket_item_added',
+    'item_shared',
     'pwa_installed',
     'install_card_shown',
     'install_clicked',
@@ -50,7 +59,7 @@ test('validateAnalyticsIngestPayload accepts allowed events and rejects unknown 
   }
 });
 
-test('applyAnalyticsEventToDay and buildMetricsSummary aggregate 30-day counts and D1/D7 return rates', () => {
+test('applyAnalyticsEventToDay and buildMetricsSummary aggregate 30-day counts, tracked link visits, and D1/D7 return rates', () => {
   let day1 = applyAnalyticsEventToDay(undefined, {
     event: 'app_open',
     ref: 'whatsapp',
@@ -60,6 +69,27 @@ test('applyAnalyticsEventToDay and buildMetricsSummary aggregate 30-day counts a
   day1 = applyAnalyticsEventToDay(day1, {
     event: 'list_created',
     ref: 'whatsapp',
+    day: '2026-12-18',
+  });
+  day1 = applyAnalyticsEventToDay(day1, {
+    event: 'daily_link_visit',
+    ref: 'facebook',
+    postType: 'hero_deal',
+    day: '2026-12-18',
+  });
+  day1 = applyAnalyticsEventToDay(day1, {
+    event: 'search_run',
+    ref: 'facebook',
+    day: '2026-12-18',
+  });
+  day1 = applyAnalyticsEventToDay(day1, {
+    event: 'basket_item_added',
+    ref: 'facebook',
+    day: '2026-12-18',
+  });
+  day1 = applyAnalyticsEventToDay(day1, {
+    event: 'item_shared',
+    ref: 'instagram',
     day: '2026-12-18',
   });
   const day2 = applyAnalyticsEventToDay(undefined, {
@@ -81,13 +111,56 @@ test('applyAnalyticsEventToDay and buildMetricsSummary aggregate 30-day counts a
   );
 
   assert.equal(summary.days.length, 30);
-  assert.equal(summary.totalEvents, 3);
+  assert.equal(summary.totalEvents, 7);
   assert.equal(summary.totalUniqueUserDays, 2);
   assert.equal(summary.totalReturningUserDays, 1);
   assert.equal(summary.eventTotals.app_open, 2);
   assert.equal(summary.eventTotals.list_created, 1);
+  assert.equal(summary.eventTotals.daily_link_visit, 1);
+  assert.equal(summary.eventTotals.search_run, 1);
+  assert.equal(summary.eventTotals.basket_item_added, 1);
+  assert.equal(summary.eventTotals.item_shared, 1);
   assert.equal(summary.refTotals.whatsapp, 2);
+  assert.equal(summary.refTotals.facebook, 3);
+  assert.equal(summary.refTotals.instagram, 1);
   assert.equal(summary.refTotals.tiktok, 1);
+  assert.equal(summary.campaignVisitTotals?.['facebook:hero_deal'], 1);
   assert.equal(summary.d1ReturnRatePct, 100);
   assert.equal(summary.d7ReturnRatePct, 0);
+});
+
+test('parseCampaignFromSearch and buildGoatCounterPayload keep only allowlisted non-PII tags', () => {
+  const parsed = parseCampaignFromSearch(
+    '?utm_source=tiktok&utm_medium=social&utm_campaign=daily_price_gap&ref=tiktok&email=secret@example.com'
+  );
+  assert.deepEqual(parsed, {
+    ref: 'tiktok',
+    postType: 'price_gap',
+    hasTrackedCampaign: true,
+  });
+
+  const badCampaign = parseCampaignFromSearch('?utm_source=ig&utm_campaign=user_typed_text');
+  assert.deepEqual(badCampaign, {
+    ref: 'instagram',
+    postType: null,
+    hasTrackedCampaign: true,
+  });
+
+  const visitPayload = buildGoatCounterPayload('daily_link_visit', {
+    ref: 'whatsapp',
+    postType: 'family_basket',
+  });
+  assert.deepEqual(visitPayload, {
+    p: '/e/daily_link_visit/whatsapp/family_basket',
+    t: 'Daily link visit (whatsapp · family_basket)',
+    e: true,
+  });
+
+  const searchPayload = buildGoatCounterPayload('search_run', {
+    ref: 'direct',
+    postType: null,
+  });
+  assert.equal(searchPayload.p, '/e/search_run');
+  assert.equal(searchPayload.e, true);
+  assert.ok(!searchPayload.p.includes('secret'));
 });

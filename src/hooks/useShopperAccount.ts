@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {trackEvent} from '../lib/analytics';
 import {shouldBootstrapFirebaseOnBoot} from '../lib/authHelpers';
-import {formatZar} from '../lib/format';
+import {formatZar, isShopCatalogueExpired} from '../lib/format';
 import {type GoogleUser, readStoredUser, storeUser} from '../lib/google';
 import {
   ALL_LOYALTY_CARDS,
@@ -33,6 +33,7 @@ import type {
   AppView,
   BudgetItemTier,
   BudgetModeConfig,
+  CatalogueMeta,
   IndexedProduct,
   LoyaltyCardKey,
   PantryItem,
@@ -474,6 +475,7 @@ export function useShopperActions({
   appState,
   updateState,
   catalogue,
+  catalogueMeta,
   byId,
   user,
   fbAuthUid,
@@ -482,6 +484,7 @@ export function useShopperActions({
   appState: PersistedAppState;
   updateState: (updater: (prev: PersistedAppState) => PersistedAppState) => void;
   catalogue: IndexedProduct[];
+  catalogueMeta?: CatalogueMeta | null;
   byId: Map<string, IndexedProduct>;
   user: GoogleUser | null;
   fbAuthUid: string | null;
@@ -490,9 +493,14 @@ export function useShopperActions({
   const ownedCards = appState.ownedCards ?? ALL_LOYALTY_CARDS;
   const costPerExtraStore = appState.costPerExtraStore ?? 40;
 
+  const activeCatalogue = useMemo(() => {
+    if (!catalogueMeta?.shops) return catalogue;
+    return catalogue.filter((item) => !isShopCatalogueExpired(catalogueMeta.shops[item.store]));
+  }, [catalogue, catalogueMeta]);
+
   const comparison = useMemo(
-    () => compareShopsForNeeds(appState.needs, byId, catalogue, ownedCards),
-    [appState.needs, byId, catalogue, ownedCards]
+    () => compareShopsForNeeds(appState.needs, byId, activeCatalogue, ownedCards),
+    [appState.needs, byId, activeCatalogue, ownedCards]
   );
 
   const spent = useMemo(() => {
@@ -512,8 +520,15 @@ export function useShopperActions({
     [appState.order, appState.customItems]
   );
 
+  const orderRef = useRef(appState.order);
+  orderRef.current = appState.order;
+
   const handleToggleOrder = useCallback(
     (id: string) => {
+      const wasInOrder = (orderRef.current[id] || 0) > 0;
+      if (!wasInOrder) {
+        trackEvent('basket_item_added');
+      }
       updateState((prev) => {
         const nextOrder = {...prev.order};
         if ((nextOrder[id] || 0) > 0) delete nextOrder[id];

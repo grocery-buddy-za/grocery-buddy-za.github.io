@@ -1,7 +1,9 @@
 import {Clock} from 'lucide-react';
 import {
+  EXPIRED_SHOP_NOTICE,
   formatShortDate,
   getJhbTodayIso,
+  isShopCatalogueExpired,
   STALE_PRICE_DAYS,
 } from '../lib/format';
 import {tFormat} from '../lib/i18n';
@@ -88,7 +90,12 @@ export function TrustLine({
   if (updatedInfo?.label) {
     parts.push(tFormat(language, 'trust_prices_updated', {date: updatedInfo.label}));
   }
-  if (validUntilDate) {
+  const activeShops = shopMetas || catalogueMeta?.shops;
+  const selectedExpired =
+    selectedShop !== 'all' && isShopCatalogueExpired(activeShops?.[selectedShop], todayIso);
+  if (selectedExpired) {
+    parts.push(EXPIRED_SHOP_NOTICE);
+  } else if (validUntilDate) {
     parts.push(
       tFormat(language, 'trust_valid_until', {
         date: formatShortDate(validUntilDate),

@@ -17,7 +17,11 @@ import {readSignInDismissed, useShopperAccount, useShopperActions} from './hooks
 import {parseValidAppView, parseValidOpenParam, resolveInitialAppView, stripOpenParamFromUrl} from './lib/authHelpers';
 import {isContentAdminPath} from './lib/contentPost';
 import {isImageFinderAdminPath} from './lib/imageFinder';
-import {isAnalyticsAdminPath, trackEvent} from './lib/analytics';
+import {
+  isAnalyticsAdminPath,
+  trackDailyLinkVisitOncePerSession,
+  trackEvent,
+} from './lib/analytics';
 import {recordInstallVisitOncePerSession} from './lib/installPromo';
 import {isBasketIndexPath} from './lib/basketIndex';
 import {AskBuddyLauncher} from './components/ask/AskBuddyLauncher';
@@ -176,6 +180,7 @@ export default function App() {
     }
 
     trackEvent('app_open');
+    trackDailyLinkVisitOncePerSession();
     recordInstallVisitOncePerSession();
     const onInstalled = () => trackEvent('pwa_installed');
     window.addEventListener('appinstalled', onInstalled);
@@ -187,6 +192,7 @@ export default function App() {
     appState,
     updateState,
     catalogue,
+    catalogueMeta,
     byId,
     user,
     fbAuthUid,

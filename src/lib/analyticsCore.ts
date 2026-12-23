@@ -1,5 +1,9 @@
 export const ANALYTICS_EVENTS = [
   'app_open',
+  'daily_link_visit',
+  'search_run',
+  'basket_item_added',
+  'item_shared',
   'list_created',
   'compare_run',
   'list_shared',
@@ -19,11 +23,31 @@ export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];
 
 export const ANALYTICS_EVENT_SET: ReadonlySet<string> = new Set(ANALYTICS_EVENTS);
 
-export const ANALYTICS_REFS = ['whatsapp', 'tiktok', 'play', 'direct', 'other'] as const;
+export const ANALYTICS_REFS = [
+  'whatsapp',
+  'tiktok',
+  'facebook',
+  'instagram',
+  'play',
+  'direct',
+  'other',
+] as const;
 
 export type AnalyticsRefTag = (typeof ANALYTICS_REFS)[number];
 
 export const ANALYTICS_REF_SET: ReadonlySet<string> = new Set(ANALYTICS_REFS);
+
+export const DAILY_CAMPAIGN_SLOTS = [
+  'price_gap',
+  'hero_deal',
+  'family_basket',
+  'guess_the_price',
+  'deadline',
+] as const;
+
+export type DailyCampaignSlot = (typeof DAILY_CAMPAIGN_SLOTS)[number];
+
+export const DAILY_CAMPAIGN_SLOT_SET: ReadonlySet<string> = new Set(DAILY_CAMPAIGN_SLOTS);
 
 export interface AnalyticsDayRecord {
   day: string;
@@ -36,6 +60,7 @@ export interface AnalyticsDayRecord {
   d7Returned: number;
   events: Partial<Record<AnalyticsEventName, number>>;
   refs: Partial<Record<AnalyticsRefTag, number>>;
+  campaignVisits?: Record<string, number>;
   updatedAt: number;
 }
 
@@ -43,12 +68,25 @@ export interface AnalyticsIngestPayload {
   event: AnalyticsEventName;
   ref: AnalyticsRefTag;
   day: string;
+  postType?: DailyCampaignSlot;
   isNewToday?: boolean;
   isReturning?: boolean;
   isD1?: boolean;
   isD7?: boolean;
   d1Eligible?: boolean;
   d7Eligible?: boolean;
+}
+
+export interface ParsedCampaignTag {
+  ref: AnalyticsRefTag;
+  postType: DailyCampaignSlot | null;
+  hasTrackedCampaign: boolean;
+}
+
+export interface GoatCounterPayload {
+  p: string;
+  t: string;
+  e: true;
 }
 
 export function isValidAnalyticsEvent(value: unknown): value is AnalyticsEventName {
@@ -61,8 +99,71 @@ export function normalizeAnalyticsRef(value: unknown): AnalyticsRefTag {
   if (!clean || clean === 'direct' || clean === 'none') return 'direct';
   if (clean === 'whatsapp' || clean === 'wa') return 'whatsapp';
   if (clean === 'tiktok' || clean === 'tt') return 'tiktok';
+  if (clean === 'facebook' || clean === 'fb' || clean === 'meta') return 'facebook';
+  if (clean === 'instagram' || clean === 'ig' || clean === 'insta') return 'instagram';
   if (clean === 'play' || clean === 'googleplay' || clean === 'google-play') return 'play';
   return 'other';
+}
+
+export function normalizeDailyCampaignSlot(value: unknown): DailyCampaignSlot | null {
+  if (typeof value !== 'string') return null;
+  const clean = value
+    .trim()
+    .toLowerCase()
+    .replace(/^daily_/, '');
+  return DAILY_CAMPAIGN_SLOT_SET.has(clean) ? (clean as DailyCampaignSlot) : null;
+}
+
+/**
+ * Extracts only allowlisted platform (`ref` / `utm_source`) and daily post type
+ * (`utm_campaign=daily_<slot>`) from a query string. Never retains arbitrary text.
+ */
+export function parseCampaignFromSearch(search: string): ParsedCampaignTag {
+  try {
+    const params = new URLSearchParams(search || '');
+    const rawRef = params.get('ref') || params.get('utm_source') || '';
+    const ref = normalizeAnalyticsRef(rawRef);
+    const rawCampaign = params.get('utm_campaign') || params.get('post') || '';
+    const postType = normalizeDailyCampaignSlot(rawCampaign);
+    const hasTrackedCampaign = Boolean(
+      postType || (rawRef && ref !== 'direct' && ref !== 'other')
+    );
+    return {ref, postType, hasTrackedCampaign};
+  } catch {
+    return {ref: 'direct', postType: null, hasTrackedCampaign: false};
+  }
+}
+
+/**
+ * Builds a strictly cookie-free, PII-free GoatCounter custom-event payload.
+ * Never includes search query strings, product names, user IDs, or URLs.
+ */
+export function buildGoatCounterPayload(
+  event: AnalyticsEventName,
+  opts: {ref?: AnalyticsRefTag; postType?: DailyCampaignSlot | null} = {}
+): GoatCounterPayload {
+  const safeRef = normalizeAnalyticsRef(opts.ref);
+  const safePostType = normalizeDailyCampaignSlot(opts.postType);
+
+  if (event === 'daily_link_visit' && safePostType) {
+    return {
+      p: `/e/daily_link_visit/${safeRef}/${safePostType}`,
+      t: `Daily link visit (${safeRef} · ${safePostType})`,
+      e: true,
+    };
+  }
+  if (event === 'daily_link_visit') {
+    return {
+      p: `/e/daily_link_visit/${safeRef}`,
+      t: `Daily link visit (${safeRef})`,
+      e: true,
+    };
+  }
+  return {
+    p: `/e/${event}`,
+    t: event.replace(/_/g, ' '),
+    e: true,
+  };
 }
 
 export function isValidDayKey(value: unknown): value is string {
@@ -109,6 +210,7 @@ export function validateAnalyticsIngestPayload(
   // Clamp unreasonable future/stale dates to server day
   const drift = Math.abs(diffDaysBetweenIso(day, fallbackDay));
   const safeDay = drift <= 2 ? day : fallbackDay;
+  const postType = normalizeDailyCampaignSlot(body.postType);
 
   return {
     ok: true,
@@ -116,6 +218,7 @@ export function validateAnalyticsIngestPayload(
       event: body.event,
       ref: normalizeAnalyticsRef(body.ref),
       day: safeDay,
+      ...(postType ? {postType} : {}),
       isNewToday: body.isNewToday === true,
       isReturning: body.isReturning === true,
       isD1: body.isD1 === true,
@@ -138,6 +241,7 @@ export function createEmptyAnalyticsDay(day: string): AnalyticsDayRecord {
     d7Returned: 0,
     events: {},
     refs: {},
+    campaignVisits: {},
     updatedAt: Date.now(),
   };
 }
@@ -152,12 +256,19 @@ export function applyAnalyticsEventToDay(
         ...existing,
         events: {...existing.events},
         refs: {...existing.refs},
+        campaignVisits: {...(existing.campaignVisits || {})},
       }
     : createEmptyAnalyticsDay(payload.day);
 
   rec.totalEvents += 1;
   rec.events[payload.event] = (rec.events[payload.event] || 0) + 1;
   rec.refs[payload.ref] = (rec.refs[payload.ref] || 0) + 1;
+
+  if (payload.event === 'daily_link_visit' && payload.postType) {
+    const campaignKey = `${payload.ref}:${payload.postType}`;
+    rec.campaignVisits = rec.campaignVisits || {};
+    rec.campaignVisits[campaignKey] = (rec.campaignVisits[campaignKey] || 0) + 1;
+  }
 
   if (payload.isNewToday) rec.uniqueUsers += 1;
   if (payload.isReturning) rec.returningUsers += 1;
@@ -185,6 +296,7 @@ export interface AnalyticsMetricsSummary {
   d7Eligible: number;
   eventTotals: Record<AnalyticsEventName, number>;
   refTotals: Record<AnalyticsRefTag, number>;
+  campaignVisitTotals?: Record<string, number>;
   days: AnalyticsDayRecord[];
 }
 
@@ -203,6 +315,7 @@ export function buildMetricsSummary(
   const refTotals = Object.fromEntries(
     ANALYTICS_REFS.map((r) => [r, 0])
   ) as Record<AnalyticsRefTag, number>;
+  const campaignVisitTotals: Record<string, number> = {};
 
   let totalEvents = 0;
   let totalUniqueUserDays = 0;
@@ -230,6 +343,11 @@ export function buildMetricsSummary(
     for (const rf of ANALYTICS_REFS) {
       refTotals[rf] += rec.refs?.[rf] || 0;
     }
+    if (rec.campaignVisits) {
+      for (const [k, v] of Object.entries(rec.campaignVisits)) {
+        campaignVisitTotals[k] = (campaignVisitTotals[k] || 0) + (v || 0);
+      }
+    }
   }
 
   return {
@@ -249,6 +367,7 @@ export function buildMetricsSummary(
     d7Eligible,
     eventTotals,
     refTotals,
+    campaignVisitTotals,
     days,
   };
 }

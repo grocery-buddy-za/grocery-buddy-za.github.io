@@ -396,17 +396,23 @@ export function LegalModal({
                 <p>
                   Grocery Buddy ZA does not run third-party advertising
                   trackers, cross-site behavioral analytics, or profiling
-                  cookies. We use cookieless, aggregate-only daily event
-                  counters (such as app opens, list compares, shared links, and
-                  app install prompt interactions: shown, clicked, accepted,
-                  dismissed, and installed, plus an optional referral tag such
-                  as whatsapp, tiktok, or play) with no IP addresses stored and
-                  no link to your Google account. A random per-install ID and
+                  cookies. We use cookieless, aggregate-only counters (via our
+                  own server counter and, when enabled, GoatCounter — a
+                  cookie-free, privacy-friendly analytics service) to count
+                  visits from tracked daily post links (platform tag such as
+                  tiktok, facebook, instagram, whatsapp, or play plus post type
+                  only), how many searches are run (never what you searched),
+                  how many items are added to a basket (never product names),
+                  shares (deals, posts, and lists), app opens, list compares,
+                  and app install prompt interactions (shown, clicked, accepted,
+                  dismissed, and installed). No cookies are set, no IP addresses
+                  are stored, no personal details are collected, and nothing is
+                  linked to your Google account. A random per-install ID and
                   local visit/dismiss counters stay strictly in your
                   device&rsquo;s localStorage and sessionStorage to measure
                   returning visits and avoid repeating prompts, and are never
-                  sent to our server. When you tap &ldquo;Use my
-                  location&rdquo; or enter a suburb, coordinates or the suburb
+                  sent to our server or to GoatCounter. When you tap &ldquo;Use
+                  my location&rdquo; or enter a suburb, coordinates or the suburb
                   name are sent to Google Maps / OpenStreetMap Nominatim to find
                   nearby store branches and opening hours. Camera access for
                   barcode scanning stays on-device except when looking up

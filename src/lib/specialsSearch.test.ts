@@ -177,3 +177,51 @@ test('filterCompactSearchIndex finds products in any aisle when searching inside
     ['prod-1']
   );
 });
+
+test('filterCompactSearchIndex always excludes expired shop catalogues even when hideEnded is false', () => {
+  const rows: CompactSearchRow[] = [
+    {
+      id: 'exp-shop-item',
+      name: 'Clover Milk 2L',
+      lowerName: 'clover milk 2l',
+      store: 'checkers',
+      category: 'dairy',
+      aisleKey: 'dairy-milk',
+      onSpecial: true,
+      vatZero: true,
+      isCombo: false,
+      validUntil: '',
+    },
+    {
+      id: 'active-shop-item',
+      name: 'Clover Milk 2L',
+      lowerName: 'clover milk 2l',
+      store: 'pnp',
+      category: 'dairy',
+      aisleKey: 'dairy-milk',
+      onSpecial: true,
+      vatZero: true,
+      isCombo: false,
+      validUntil: '',
+    },
+  ];
+  const filters: WorkerSearchFilters = {
+    selectedShop: 'all',
+    selectedCategory: 'all',
+    selectedAisle: 'all',
+    onSpecialOnly: false,
+    vatZeroOnly: false,
+    combosOnly: false,
+    hideEnded: false,
+    todayIso: '2026-12-26',
+    shopValidUntil: {
+      checkers: '2026-12-25',
+      pnp: '2027-03-01',
+    },
+  };
+  assert.deepEqual(filterCompactSearchIndex('milk', rows, filters), ['active-shop-item']);
+  assert.deepEqual(
+    filterCompactSearchIndex('', rows, {...filters, selectedShop: 'checkers'}),
+    []
+  );
+});

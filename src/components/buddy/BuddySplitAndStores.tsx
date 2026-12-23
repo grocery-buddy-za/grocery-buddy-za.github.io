@@ -546,13 +546,13 @@ export function BuddySplitAndStores({
                     <span
                       className={
                         fresh.ended
-                          ? 'font-semibold text-[var(--gb-danger)]'
+                          ? 'font-semibold text-[var(--gb-warning)]'
                           : fresh.expiringSoon
                             ? 'font-semibold text-[var(--gb-warning)]'
                             : 'text-[var(--gb-text-muted)]'
                       }
                     >
-                      {fresh.label}
+                      {fresh.ended ? 'New specials coming' : fresh.label}
                     </span>
                     {(row.sizeMismatchCount ?? 0) > 0 && (
                       <>

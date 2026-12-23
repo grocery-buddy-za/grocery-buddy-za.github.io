@@ -146,15 +146,22 @@
           data&rdquo;.
         </li>
         <li>
-          <strong>Cookieless Aggregate-Only Analytics:</strong> To understand which features are
-          useful (such as app opens, list compares, shared links, and app install prompt
-          interactions: shown, clicked, accepted, dismissed, and installed), we send anonymous daily
-          counter events (plus an optional referral source tag such as <code>whatsapp</code>,
-          <code>tiktok</code>, or <code>play</code>). We do <strong>not</strong> use cookies, do
-          <strong>not</strong> store IP addresses, and never link usage events to your Google
-          account. A random per-install ID and local visit/dismiss counters stay strictly inside
-          your device&rsquo;s <code>localStorage</code> and <code>sessionStorage</code> solely to
-          detect returning visits and avoid repeating prompts, and are never sent to our server.
+          <strong>Cookieless, Privacy-Friendly Analytics (No Personal Details):</strong> To
+          understand which features and daily posts help shoppers, we count anonymous aggregate
+          totals only using our own server counter and, when enabled, <strong>GoatCounter</strong>
+          (an open-source, cookie-free analytics service). We count:
+          <strong>visits from tracked daily post links</strong> (platform tag such as{' '}
+          <code>tiktok</code>, <code>facebook</code>, <code>instagram</code>, or{' '}
+          <code>whatsapp</code> plus post type only), <strong>how many searches are run</strong>{' '}
+          (never the words you searched), <strong>how many items are added to a basket</strong>{' '}
+          (never product names), <strong>shares</strong> (deals, posts, and lists), app opens,
+          comparisons, and install prompt actions (shown, clicked, accepted, dismissed, installed).
+          We do <strong>not</strong> use cookies, do <strong>not</strong> store IP addresses, do{' '}
+          <strong>not</strong> collect names, emails, search terms, or product names, and never link
+          usage counts to your Google account. A random per-install ID and local visit/dismiss
+          counters stay strictly inside your device&rsquo;s <code>localStorage</code> and{' '}
+          <code>sessionStorage</code> to notice returning visits and avoid repeating prompts, and
+          are never sent to our server or to GoatCounter.
         </li>
         <li>
           <strong>Ask Buddy AI Assistant (Optional &amp; Consent-Gated):</strong> When you ask a

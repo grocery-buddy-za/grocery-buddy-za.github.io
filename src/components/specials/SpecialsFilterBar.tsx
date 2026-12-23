@@ -421,7 +421,7 @@ export function SpecialsFilterBar({
               <button
                 key={shop.key}
                 type="button"
-                title={fresh.label}
+                title={fresh.ended ? 'New specials coming' : fresh.label}
                 onClick={() => {
                   onSelectShop(shop.key);
                   onComingSoonNoticeChange(null);
@@ -433,20 +433,20 @@ export function SpecialsFilterBar({
                 }`}
               >
               <span>{shop.label}</span>
-              {typeof count === 'number' && count > 0 && (
+              {!fresh.ended && typeof count === 'number' && count > 0 && (
                 <span className="text-xs opacity-80 tabular-nums">
                   ({count.toLocaleString('en-ZA')})
                 </span>
               )}
               {fresh.ended && (
                 <span
-                  className={`rounded px-1.5 py-0.5 text-xs font-bold uppercase ${
+                  className={`rounded px-1.5 py-0.5 text-xs font-semibold ${
                     isSelected
                       ? 'bg-white/20 text-white'
-                      : 'bg-[var(--gb-danger-bg)] text-[var(--gb-danger)]'
+                      : 'bg-[var(--gb-warning-bg)] text-[var(--gb-warning)]'
                   }`}
                 >
-                  Ended
+                  New specials coming
                 </span>
               )}
             </button>

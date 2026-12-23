@@ -24,6 +24,7 @@ import {
   useState,
 } from 'react';
 import {SHOPS} from '../data/categories';
+import {trackEvent} from '../lib/analytics';
 import {
   formatZar,
   getJhbTodayIso,
@@ -454,8 +455,10 @@ export function OrderView({
     try {
       if (navigator.share) {
         await navigator.share({title: 'Grocery Buddy ZA List', text});
+        trackEvent('list_shared');
       } else {
         await navigator.clipboard.writeText(text);
+        trackEvent('list_shared');
         onNotify('Shopping list copied to clipboard!');
       }
     } catch {
