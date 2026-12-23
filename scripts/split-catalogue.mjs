@@ -279,7 +279,7 @@ async function main() {
   });
 
   const indexPayload = {
-    v: 11,
+    v: 12,
     updated: payload.updated || '',
     totalItems: compactRows.length,
     shops: shopMetas,
@@ -296,7 +296,7 @@ async function main() {
 
   for (const cat of ALL_CATEGORIES) {
     const chunkPayload = {
-      v: 10,
+      v: 11,
       updated: payload.updated || '',
       category: cat,
       items: categoryBuckets[cat],
