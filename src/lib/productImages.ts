@@ -92,6 +92,7 @@ let backendDisabled = false;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 const storeManifestPromises = new Map<ShopKey, Promise<void>>();
 const storeManifestLoaded = new Set<ShopKey>();
+const brandManifestPromises = new Map<string, Promise<void>>();
 let brandManifestPromise: Promise<void> | null = null;
 let dataSaverState: boolean | null = null;
 
@@ -477,8 +478,41 @@ export function isStoreManifestLoaded(store?: ShopKey): boolean {
   return storeManifestLoaded.has(store);
 }
 
-export function preloadBrandProductImagesManifest(): Promise<void> {
+export function getBrandManifestBucket(nameOrKey: string): string {
+  const bk = makeBrandCacheKey(nameOrKey) || String(nameOrKey || '').toLowerCase().trim();
+  const match = bk.match(/[a-z0-9]/);
+  if (!match) return '0';
+  return /[a-z]/.test(match[0]) ? match[0] : '0';
+}
+
+export function preloadBrandProductImagesManifest(bucket?: string): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
+  const normalizedBucket = bucket
+    ? getBrandManifestBucket(bucket)
+    : undefined;
+
+  if (normalizedBucket) {
+    const existing = brandManifestPromises.get(normalizedBucket);
+    if (existing) return existing;
+    const promise = (async () => {
+      try {
+        const res = await fetch(`/product-images-brand-${normalizedBucket}.json`, {
+          cache: 'default',
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          brand?: Record<string, string>;
+        };
+        ingestBrandManifestEntries(data.brand);
+        notifyManifestListeners();
+      } catch {
+        // Optional sharded brand manifest may not exist in offline/edge cases
+      }
+    })();
+    brandManifestPromises.set(normalizedBucket, promise);
+    return promise;
+  }
+
   if (brandManifestPromise) return brandManifestPromise;
 
   brandManifestPromise = (async () => {
@@ -510,6 +544,7 @@ export function preloadProductImagesManifest(store?: ShopKey): Promise<void> {
 export function resetProductImageManifestStateForTest(): void {
   storeManifestPromises.clear();
   storeManifestLoaded.clear();
+  brandManifestPromises.clear();
   brandManifestPromise = null;
   memoryCache.clear();
   brandCache.clear();
@@ -624,11 +659,11 @@ export function useProductImage(
       void preloadStoreProductImagesManifest(store).then(() => {
         if (!active) return;
         if (!lookupCachedUrl(store, name) && canUseSharedBrandCache(name)) {
-          void preloadBrandProductImagesManifest();
+          void preloadBrandProductImagesManifest(getBrandManifestBucket(name));
         }
       });
-    } else {
-      void preloadBrandProductImagesManifest();
+    } else if (canUseSharedBrandCache(name)) {
+      void preloadBrandProductImagesManifest(getBrandManifestBucket(name));
     }
 
     return () => {

@@ -4,6 +4,7 @@ import path from 'node:path';
 import {afterEach, beforeEach, describe, it} from 'node:test';
 import {
   findProductImageUrls,
+  getBrandManifestBucket,
   prefetchProductImages,
   preloadBrandProductImagesManifest,
   preloadProductImagesManifest,
@@ -44,7 +45,7 @@ describe('productImages split manifest loading', () => {
           {status: 200, headers: {'Content-Type': 'application/json'}}
         );
       }
-      if (url === '/product-images-brand.json') {
+      if (url === '/product-images-brand.json' || url === '/product-images-brand-s.json') {
         return new Response(
           JSON.stringify({
             brand: {
@@ -166,7 +167,26 @@ describe('productImages split manifest loading', () => {
     );
   });
 
-  it('split manifests exist on disk under public/ for all 8 stores plus brand', () => {
+  it('getBrandManifestBucket maps names to alphabetical shard buckets or 0', () => {
+    assert.equal(getBrandManifestBucket('Selati Brown Sugar 2kg'), 's');
+    assert.equal(getBrandManifestBucket('Clover Milk 2L'), 'c');
+    assert.equal(getBrandManifestBucket('5 Roses Tea 102s'), '0');
+    assert.equal(getBrandManifestBucket('   '), '0');
+  });
+
+  it('preloadBrandProductImagesManifest(bucket) loads only the tiny shard and never monolithic brand JSON', async () => {
+    await preloadBrandProductImagesManifest('Selati Brown Sugar 2kg');
+    await preloadBrandProductImagesManifest('s');
+    assert.deepEqual(fetchedUrls, ['/product-images-brand-s.json']);
+    assert.equal(fetchedUrls.includes('/product-images-brand.json'), false);
+
+    const urls = findProductImageUrls([
+      {store: 'makro', name: 'Selati Brown Sugar 2kg'},
+    ]);
+    assert.deepEqual(urls, ['https://media.takealot.com/selati.jpg']);
+  });
+
+  it('split manifests and brand shards exist on disk under public/ for all 8 stores', () => {
     const publicDir = path.resolve(process.cwd(), 'public');
     for (const suffix of [
       'pnp',
@@ -182,5 +202,14 @@ describe('productImages split manifest loading', () => {
       const filePath = path.join(publicDir, `product-images-${suffix}.json`);
       assert.equal(fs.existsSync(filePath), true, `Missing ${filePath}`);
     }
+    const shards = fs
+      .readdirSync(publicDir)
+      .filter((f) => /^product-images-brand-[a-z0-9]+\.json$/.test(f));
+    assert.ok(shards.length >= 20, `Expected sharded brand manifests, got ${shards.length}`);
+    assert.equal(
+      fs.existsSync(path.join(publicDir, 'catalogue-top.json')),
+      true,
+      'Missing public/catalogue-top.json'
+    );
   });
 });

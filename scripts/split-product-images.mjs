@@ -17,6 +17,13 @@ export const MANIFEST_STORES = [
   'clicks',
 ];
 
+export function getBrandBucketForKey(key) {
+  const normalized = String(key || '').toLowerCase().trim();
+  const match = normalized.match(/[a-z0-9]/);
+  if (!match) return '0';
+  return /[a-z]/.test(match[0]) ? match[0] : '0';
+}
+
 export async function writeSplitProductImageManifests(payload, publicDir) {
   const updated = payload.updated || new Date().toISOString().slice(0, 10);
   const exactByStore = Object.fromEntries(MANIFEST_STORES.map((s) => [s, {}]));
@@ -44,6 +51,36 @@ export async function writeSplitProductImageManifests(payload, publicDir) {
     JSON.stringify(brandPayload)
   );
 
+  const brandBuckets = {};
+  for (const [key, url] of Object.entries(brand)) {
+    const bucket = getBrandBucketForKey(key);
+    if (!brandBuckets[bucket]) {
+      brandBuckets[bucket] = {};
+    }
+    brandBuckets[bucket][key] = url;
+  }
+
+  const brandBucketSizes = {};
+  for (const bucket of Object.keys(brandBuckets).sort()) {
+    const bucketEntries = brandBuckets[bucket];
+    const bucketPayload = {
+      v: payload.v || 1,
+      updated,
+      bucket,
+      brandCount: Object.keys(bucketEntries).length,
+      brand: bucketEntries,
+    };
+    const json = JSON.stringify(bucketPayload);
+    await fs.writeFile(
+      path.join(publicDir, `product-images-brand-${bucket}.json`),
+      json
+    );
+    brandBucketSizes[bucket] = {
+      brandCount: bucketPayload.brandCount,
+      kb: Math.round(Buffer.byteLength(json) / 1024),
+    };
+  }
+
   const sizes = {};
   for (const store of Object.keys(exactByStore)) {
     const storeExact = exactByStore[store];
@@ -66,6 +103,7 @@ export async function writeSplitProductImageManifests(payload, publicDir) {
   return {
     brandCount: brandPayload.brandCount,
     brandKb: Math.round(Buffer.byteLength(JSON.stringify(brandPayload)) / 1024),
+    brandBucketCount: Object.keys(brandBucketSizes).length,
     stores: sizes,
   };
 }

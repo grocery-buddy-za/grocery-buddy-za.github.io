@@ -11,7 +11,9 @@ import {
   signInWithGoogleRedirect,
   signOutFirebase,
 } from '../lib/firebase';
-import type {GoogleUser} from '../lib/google';
+import {getUserInitial, type GoogleUser} from '../lib/google';
+
+export {getUserInitial};
 
 interface Props {
   user: GoogleUser | null;
@@ -20,12 +22,6 @@ interface Props {
   onRequestSignOut?: () => void;
   onError: (message?: string) => void;
   variant?: 'compact' | 'card';
-}
-
-export function getUserInitial(user: GoogleUser): string {
-  const src = (user.name || user.email || '').trim();
-  const ch = Array.from(src.replace(/^[^\p{L}\p{N}]+/u, ''))[0];
-  return ch ? ch.toUpperCase() : 'U';
 }
 
 export function GoogleSignIn({

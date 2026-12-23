@@ -16,7 +16,6 @@ import {formatSaNumber} from '../lib/honestComparison';
 import {t, tFormat} from '../lib/i18n';
 import type {SingleItemSearchResult, SingleItemSortMode} from '../lib/matcher';
 import {swapToPlaceholderImage} from '../lib/productImages';
-import type {GoogleUser} from '../lib/google';
 import type {
   AppView,
   BudgetModeConfig,
@@ -26,7 +25,7 @@ import type {
   LoyaltyCardKey,
   SpendLogEntry,
 } from '../types/grocery';
-import {getUserInitial} from './GoogleSignIn';
+import {getUserInitial, type GoogleUser} from '../lib/google';
 import {HomeTapsBelowScan} from './TapsBelowScanPreview';
 import {CompareRowSkeleton} from './ViewSkeleton';
 import {HomeQuickCompareCard} from './home/HomeQuickCompareCard';
@@ -131,7 +130,15 @@ export function HomeScreen({
     {key: 'order', label: `${t(language, 'nav_order')} (${orderCount})`},
   ];
 
-  const itemCountFormatted = formatSaNumber(catalogue.length);
+  const totalShopItemCount = catalogueMeta?.shops
+    ? Object.values(catalogueMeta.shops).reduce(
+        (sum, s) => sum + (s?.itemCount || 0),
+        0
+      )
+    : 0;
+  const itemCountFormatted = formatSaNumber(
+    Math.max(catalogue.length, totalShopItemCount)
+  );
   const todayLabelDate = new Date().toLocaleDateString('en-ZA', {
     weekday: 'long',
     day: 'numeric',

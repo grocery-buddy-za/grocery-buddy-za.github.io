@@ -62,4 +62,36 @@ describe('service worker image caching rules', () => {
       }
     }
   });
+
+  it('excludes heavy lazy chunks from first-visit precache and caches them on demand', () => {
+    for (const pattern of [
+      'firebase-*.js',
+      'barcode-*.js',
+      'orderPdf-*.js',
+      'mealPlanPdf-*.js',
+      'ContentStudioPage-*.js',
+      'BuddyView-*.js',
+    ]) {
+      assert.ok(
+        viteConfig.includes(pattern),
+        `globIgnores must exclude ${pattern} from first-visit precache`
+      );
+    }
+    assert.ok(
+      viteConfig.includes("cacheName: 'lazy-js-chunks-cache'"),
+      'runtimeCaching must cache lazy JS chunks on demand for offline use'
+    );
+    assert.ok(
+      viteConfig.includes('-top|-index|-cat-'),
+      'catalogue runtimeCaching must include catalogue-top.json'
+    );
+    assert.ok(
+      viteConfig.includes('includeManifestIcons: false'),
+      'includeManifestIcons must be false to exclude large 512px icons from first-visit precache'
+    );
+    assert.ok(
+      viteConfig.includes('brand-[a-z0-9]+'),
+      'product image manifest runtimeCaching must include sharded brand files'
+    );
+  });
 });

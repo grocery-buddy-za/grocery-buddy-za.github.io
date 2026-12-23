@@ -1,7 +1,6 @@
 import {useEffect, useState} from 'react';
 import {CircleUserRound, HelpCircle} from 'lucide-react';
-import {getUserInitial} from '../GoogleSignIn';
-import type {GoogleUser} from '../../lib/google';
+import {getUserInitial, type GoogleUser} from '../../lib/google';
 import {t} from '../../lib/i18n';
 import {swapToPlaceholderImage} from '../../lib/productImages';
 import type {AppView, LanguageCode} from '../../types/grocery';

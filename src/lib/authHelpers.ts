@@ -253,11 +253,36 @@ export function shouldBootstrapFirebaseOnBoot(
   return false;
 }
 
-export function shouldPrefetchSecondaryViews(params: {
+export interface NetworkConnectionHint {
   online: boolean;
   saveData: boolean;
-}): boolean {
-  return params.online && !params.saveData;
+  effectiveType?: string;
+  downlink?: number;
+}
+
+const SLOW_EFFECTIVE_TYPES = new Set(['slow-2g', '2g', '3g']);
+
+export function shouldBackgroundLoadHeavyAssets(
+  params: NetworkConnectionHint
+): boolean {
+  if (!params.online || params.saveData) return false;
+  const eff = String(params.effectiveType || '').trim().toLowerCase();
+  if (eff && SLOW_EFFECTIVE_TYPES.has(eff)) return false;
+  if (
+    typeof params.downlink === 'number' &&
+    Number.isFinite(params.downlink) &&
+    params.downlink > 0 &&
+    params.downlink < 1.5
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function shouldPrefetchSecondaryViews(
+  params: NetworkConnectionHint
+): boolean {
+  return shouldBackgroundLoadHeavyAssets(params);
 }
 
 export interface InAppBrowserDetection {

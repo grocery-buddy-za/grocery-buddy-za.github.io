@@ -249,11 +249,18 @@ test('shouldBootstrapFirebaseOnBoot defers heavy Firebase SDK for plain guest vi
   );
 });
 
-test('shouldPrefetchSecondaryViews respects offline and Save-Data constraints', async () => {
-  const {shouldPrefetchSecondaryViews} = await import('./authHelpers');
+test('shouldPrefetchSecondaryViews and shouldBackgroundLoadHeavyAssets respect offline, Save-Data, and slow connections', async () => {
+  const {shouldBackgroundLoadHeavyAssets, shouldPrefetchSecondaryViews} =
+    await import('./authHelpers');
   assert.equal(shouldPrefetchSecondaryViews({online: true, saveData: false}), true);
+  assert.equal(shouldPrefetchSecondaryViews({online: true, saveData: false, effectiveType: '4g', downlink: 10}), true);
   assert.equal(shouldPrefetchSecondaryViews({online: false, saveData: false}), false);
   assert.equal(shouldPrefetchSecondaryViews({online: true, saveData: true}), false);
+  assert.equal(shouldBackgroundLoadHeavyAssets({online: true, saveData: false, effectiveType: 'slow-2g'}), false);
+  assert.equal(shouldBackgroundLoadHeavyAssets({online: true, saveData: false, effectiveType: '2g'}), false);
+  assert.equal(shouldBackgroundLoadHeavyAssets({online: true, saveData: false, effectiveType: '3g'}), false);
+  assert.equal(shouldBackgroundLoadHeavyAssets({online: true, saveData: false, effectiveType: '4g', downlink: 0.8}), false);
+  assert.equal(shouldBackgroundLoadHeavyAssets({online: true, saveData: false, effectiveType: '4g', downlink: 5}), true);
 });
 
 test('detectInAppBrowser identifies Facebook, Instagram, TikTok, WhatsApp, and Android WebView', async () => {

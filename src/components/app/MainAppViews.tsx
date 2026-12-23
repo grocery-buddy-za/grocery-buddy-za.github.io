@@ -94,6 +94,7 @@ interface MainAppViewsProps {
   onNotify: (msg: string) => void;
   onOpenBudgetSetup: () => void;
   onOpenReceiptScanner: () => void;
+  onEnsureFullCatalogue?: () => Promise<boolean>;
   actions: {
     handleToggleCard: (card: LoyaltyCardKey) => void;
     handleSelectSavedList: (id: string) => void;
@@ -169,6 +170,7 @@ export function MainAppViews({
   onNotify,
   onOpenBudgetSetup,
   onOpenReceiptScanner,
+  onEnsureFullCatalogue,
   actions,
   scrollAreaRef,
   footer,
@@ -192,7 +194,16 @@ export function MainAppViews({
 
   useEffect(() => {
     if (view === 'specials') trackEvent('specials_viewed');
-  }, [view]);
+    if (
+      view === 'specials' ||
+      view === 'order' ||
+      view === 'pantry' ||
+      view === 'stokvel' ||
+      view === 'tech'
+    ) {
+      void onEnsureFullCatalogue?.();
+    }
+  }, [onEnsureFullCatalogue, view]);
 
   const clearSharedListParam = () => {
     setSharedListItems([]);
@@ -366,6 +377,7 @@ export function MainAppViews({
                   }
                   onOpenFamilySync={onOpenFamilySync}
                   onSearchList={(rawText, append) => {
+                    void onEnsureFullCatalogue?.();
                     trackEvent('compare_run');
                     recordMeaningfulInstallAction();
                     return actions.handleSearchList(rawText, append);
@@ -475,7 +487,10 @@ export function MainAppViews({
                   watchedItems={appState.watchedItems}
                   showUnitPrices={showUnitPrices}
                   onToggleUnitPrices={onToggleUnitPrices}
-                  onSelectCategoryChunk={(cat) => void onLoadCategoryChunk(cat)}
+                  onSelectCategoryChunk={(cat) => {
+                    void onEnsureFullCatalogue?.();
+                    void onLoadCategoryChunk(cat);
+                  }}
                   onToggleOrder={actions.handleToggleOrder}
                   onToggleWatch={actions.handleToggleWatchProduct}
                   onOpenProduct={onOpenProduct}

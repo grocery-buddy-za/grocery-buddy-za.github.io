@@ -41,7 +41,7 @@ import {
   getMultiBuyNudge,
   getSingleUnitPrice,
 } from '../lib/matcher';
-import {buildOrderShareText} from '../lib/orderPdf';
+import {buildOrderShareText} from '../lib/orderShareText';
 import {
   clampOrderSwipeOffset,
   ORDER_SWIPE_THRESHOLD_PX,

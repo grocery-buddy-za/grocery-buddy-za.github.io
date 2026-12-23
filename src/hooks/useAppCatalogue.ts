@@ -1,5 +1,8 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {shouldPrefetchSecondaryViews} from '../lib/authHelpers';
+import {
+  shouldBackgroundLoadHeavyAssets,
+  shouldPrefetchSecondaryViews,
+} from '../lib/authHelpers';
 import {recordCatalogueSnapshot} from '../lib/insights';
 import {
   indexCatalogue,
@@ -28,6 +31,42 @@ import type {
 } from '../types/grocery';
 import type {CatalogueLoadStatus} from '../components/SignInScreen';
 
+function getNetworkConnectionHint() {
+  const nav =
+    typeof navigator !== 'undefined'
+      ? (navigator as Navigator & {
+          connection?: {
+            saveData?: boolean;
+            effectiveType?: string;
+            downlink?: number;
+          };
+        })
+      : null;
+  return {
+    online: nav ? nav.onLine !== false : true,
+    saveData: Boolean(nav?.connection?.saveData),
+    effectiveType: nav?.connection?.effectiveType,
+    downlink: nav?.connection?.downlink,
+  };
+}
+
+function getSplitCount(p: CatalogueSplitIndexPayload | undefined): number {
+  return p ? (p.rows?.length ?? p.items?.length ?? p.totalItems ?? 0) : 0;
+}
+
+function splitSignature(p: CatalogueSplitIndexPayload | undefined): string {
+  return p
+    ? `${p.v}|${p.updated}|${getSplitCount(p)}|${JSON.stringify(p.shops || {})}`
+    : '';
+}
+
+function isPartialSplitPayload(
+  p: CatalogueSplitIndexPayload | undefined
+): boolean {
+  if (!p) return false;
+  return Boolean((p as {isPartial?: boolean}).isPartial);
+}
+
 export function useAppCatalogue(
   isSigninView: boolean,
   onRecordPriceSnapshot: (
@@ -47,8 +86,22 @@ export function useAppCatalogue(
   const [catalogueStatus, setCatalogueStatus] =
     useState<CatalogueLoadStatus>('loading');
   const [catalogueWarning, setCatalogueWarning] = useState<string | null>(null);
+  const [fullCatalogueLoaded, setFullCatalogueLoaded] = useState(false);
+  const [isLoadingFullCatalogue, setIsLoadingFullCatalogue] = useState(false);
+
   const loadedChunksRef = useRef<Set<CategoryKey>>(new Set());
   const catalogueBootStartedRef = useRef(false);
+  const fullCatalogueLoadedRef = useRef(false);
+  const fullLoadPromiseRef = useRef<Promise<boolean> | null>(null);
+  const cachedSplitSigRef = useRef('');
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const isSeedBoot =
     catalogueStatus === 'loading' && catalogueMeta?.source === 'seed';
@@ -107,31 +160,135 @@ export function useAppCatalogue(
     }
   }, []);
 
+  const fetchAndApplyFullCatalogue = useCallback(
+    async (isActive: () => boolean, force = false): Promise<boolean> => {
+      if (!force && fullCatalogueLoadedRef.current) return true;
+      if (fullLoadPromiseRef.current && !force) return fullLoadPromiseRef.current;
+
+      const task = (async () => {
+        if (isActive()) {
+          setIsLoadingFullCatalogue(true);
+        }
+        try {
+          const res = await fetch('/catalogue-index.json', {
+            cache: 'no-cache',
+            signal: AbortSignal.timeout(15_000),
+          }).catch(() => null);
+
+          if (res && res.ok) {
+            const splitPayload =
+              (await res.json()) as CatalogueSplitIndexPayload;
+            if (isActive() && getSplitCount(splitPayload) > 0) {
+              const nextSig = splitSignature(splitPayload);
+              if (
+                !force &&
+                cachedSplitSigRef.current &&
+                nextSig === cachedSplitSigRef.current
+              ) {
+                setCatalogueMeta((prev) =>
+                  prev
+                    ? {...prev, source: 'network', lastSyncedAt: Date.now()}
+                    : prev
+                );
+                fullCatalogueLoadedRef.current = true;
+                setFullCatalogueLoaded(true);
+                setCatalogueStatus('ready');
+                setCatalogueWarning(null);
+                return true;
+              }
+              const indexed = await indexSplitCatalogueAsync(
+                splitPayload,
+                'network',
+                Date.now(),
+                isActive
+              );
+              if (!indexed || !isActive()) return false;
+              setCatalogue(indexed.products);
+              setCatalogueMeta(indexed.meta);
+              setCatalogueStatus('ready');
+              setCatalogueWarning(null);
+              fullCatalogueLoadedRef.current = true;
+              setFullCatalogueLoaded(true);
+              cachedSplitSigRef.current = nextSig;
+              loadedChunksRef.current.clear();
+              await writeCachedSplitIndex(splitPayload);
+              return true;
+            }
+          }
+        } catch {
+          // Fallback to monolithic /catalogue.json below
+        }
+
+        try {
+          const res = await fetch('/catalogue.json', {cache: 'no-cache'});
+          if (res.ok) {
+            const payload = (await res.json()) as RawCataloguePayload;
+            if (
+              isActive() &&
+              payload?.shops &&
+              Object.values(payload.shops).some(
+                (s) => Array.isArray(s.items) && s.items.length > 0
+              )
+            ) {
+              const indexed = await indexCatalogueAsync(
+                payload,
+                'network',
+                Date.now(),
+                isActive
+              );
+              if (!indexed || !isActive()) return false;
+              setCatalogue(indexed.products);
+              setCatalogueMeta(indexed.meta);
+              setCatalogueStatus('ready');
+              setCatalogueWarning(null);
+              fullCatalogueLoadedRef.current = true;
+              setFullCatalogueLoaded(true);
+              await writeCachedCatalogue(payload);
+              onRecordPriceSnapshot((prev) => ({
+                ...prev,
+                priceSnapshots: recordCatalogueSnapshot(
+                  payload,
+                  prev.priceSnapshots
+                ),
+              }));
+              return true;
+            }
+          }
+        } catch {
+          // Offline fallback keeps cached or top-specials data usable
+        } finally {
+          if (isActive()) {
+            setIsLoadingFullCatalogue(false);
+          }
+          fullLoadPromiseRef.current = null;
+        }
+        return false;
+      })();
+
+      fullLoadPromiseRef.current = task;
+      return task;
+    },
+    [onRecordPriceSnapshot]
+  );
+
+  const ensureFullCatalogue = useCallback(() => {
+    if (fullCatalogueLoadedRef.current) return Promise.resolve(true);
+    return fetchAndApplyFullCatalogue(() => mountedRef.current, false);
+  }, [fetchAndApplyFullCatalogue]);
+
   const loadCatalogueData = useCallback(
     async (isActive: () => boolean) => {
       setCatalogueStatus('loading');
       setCatalogueWarning(null);
       let hasCachedData = false;
-
-      const indexFetchPromise = fetch('/catalogue-index.json', {
-        cache: 'no-cache',
-        signal: AbortSignal.timeout(12_000),
-      }).catch(() => null);
-
-      const getSplitCount = (p: CatalogueSplitIndexPayload | undefined) =>
-        p ? (p.rows?.length ?? p.items?.length ?? p.totalItems ?? 0) : 0;
-
-      const splitSignature = (p: CatalogueSplitIndexPayload | undefined) =>
-        p
-          ? `${p.v}|${p.updated}|${getSplitCount(p)}|${JSON.stringify(p.shops || {})}`
-          : '';
+      let hasFullCachedData = false;
 
       const cachedSplit = await readCachedSplitIndex();
       if (!isActive()) return;
-      let cachedSplitSig = '';
       if (getSplitCount(cachedSplit?.payload) > 0 && cachedSplit?.payload) {
         hasCachedData = true;
-        cachedSplitSig = splitSignature(cachedSplit.payload);
+        hasFullCachedData = !isPartialSplitPayload(cachedSplit.payload);
+        cachedSplitSigRef.current = splitSignature(cachedSplit.payload);
         const indexed = await indexSplitCatalogueAsync(
           cachedSplit.payload,
           'cache',
@@ -141,11 +298,17 @@ export function useAppCatalogue(
         if (indexed && isActive()) {
           setCatalogue(indexed.products);
           setCatalogueMeta(indexed.meta);
+          if (hasFullCachedData) {
+            fullCatalogueLoadedRef.current = true;
+            setFullCatalogueLoaded(true);
+            setCatalogueStatus('ready');
+          }
         }
       } else {
         const cachedCat = await readCachedCatalogue();
         if (isActive() && cachedCat?.payload) {
           hasCachedData = true;
+          hasFullCachedData = true;
           const indexed = await indexCatalogueAsync(
             cachedCat.payload,
             'cache',
@@ -155,76 +318,56 @@ export function useAppCatalogue(
           if (indexed && isActive()) {
             setCatalogue(indexed.products);
             setCatalogueMeta(indexed.meta);
+            fullCatalogueLoadedRef.current = true;
+            setFullCatalogueLoaded(true);
+            setCatalogueStatus('ready');
           }
         }
       }
 
+      if (hasFullCachedData) {
+        const loaded = await fetchAndApplyFullCatalogue(isActive, true);
+        if (!loaded && isActive()) {
+          setCatalogueStatus('ready');
+          setCatalogueWarning(
+            typeof navigator !== 'undefined' && navigator.onLine === false
+              ? 'Showing saved offline prices because your device is offline.'
+              : 'Couldn’t reach the server for the latest catalogue — showing previously saved prices.'
+          );
+        }
+        return;
+      }
+
+      // First visit: load the tiny top-specials payload (~7 KB gz) so home is usable immediately
       try {
-        const res = await indexFetchPromise;
-        if (res && res.ok) {
-          const splitPayload = (await res.json()) as CatalogueSplitIndexPayload;
-          if (isActive() && getSplitCount(splitPayload) > 0) {
-            const nextSig = splitSignature(splitPayload);
-            if (cachedSplitSig && nextSig === cachedSplitSig) {
-              setCatalogueMeta((prev) =>
-                prev ? {...prev, source: 'network', lastSyncedAt: Date.now()} : prev
-              );
+        const topRes = await fetch('/catalogue-top.json', {
+          cache: 'no-cache',
+          signal: AbortSignal.timeout(8_000),
+        });
+        if (topRes.ok) {
+          const topPayload =
+            (await topRes.json()) as CatalogueSplitIndexPayload;
+          if (isActive() && getSplitCount(topPayload) > 0) {
+            const indexed = await indexSplitCatalogueAsync(
+              topPayload,
+              'network',
+              Date.now(),
+              isActive
+            );
+            if (indexed && isActive()) {
+              setCatalogue(indexed.products);
+              setCatalogueMeta(indexed.meta);
               setCatalogueStatus('ready');
               return;
             }
-            const indexed = await indexSplitCatalogueAsync(
-              splitPayload,
-              'network',
-              Date.now(),
-              isActive
-            );
-            if (!indexed || !isActive()) return;
-            setCatalogue(indexed.products);
-            setCatalogueMeta(indexed.meta);
-            setCatalogueStatus('ready');
-            loadedChunksRef.current.clear();
-            await writeCachedSplitIndex(splitPayload);
-            return;
           }
         }
       } catch {
-        // Fallback to monolithic /catalogue.json below
+        // Fall through to full catalogue attempt if top specials unavailable
       }
 
-      try {
-        const res = await fetch('/catalogue.json', {cache: 'no-cache'});
-        if (res.ok) {
-          const payload = (await res.json()) as RawCataloguePayload;
-          if (
-            isActive() &&
-            payload?.shops &&
-            Object.values(payload.shops).some(
-              (s) => Array.isArray(s.items) && s.items.length > 0
-            )
-          ) {
-            const indexed = await indexCatalogueAsync(
-              payload,
-              'network',
-              Date.now(),
-              isActive
-            );
-            if (!indexed || !isActive()) return;
-            setCatalogue(indexed.products);
-            setCatalogueMeta(indexed.meta);
-            setCatalogueStatus('ready');
-            await writeCachedCatalogue(payload);
-            onRecordPriceSnapshot((prev) => ({
-              ...prev,
-              priceSnapshots: recordCatalogueSnapshot(payload, prev.priceSnapshots),
-            }));
-            return;
-          }
-        }
-      } catch {
-        // Offline fallback uses IndexedDB cache or enters honest error state
-      }
-
-      if (isActive()) {
+      const loaded = await fetchAndApplyFullCatalogue(isActive, true);
+      if (!loaded && isActive()) {
         if (hasCachedData) {
           setCatalogueStatus('ready');
           setCatalogueWarning(
@@ -237,7 +380,7 @@ export function useAppCatalogue(
         }
       }
     },
-    [onRecordPriceSnapshot]
+    [fetchAndApplyFullCatalogue]
   );
 
   useEffect(() => {
@@ -251,16 +394,13 @@ export function useAppCatalogue(
       catalogueBootStartedRef.current = true;
       void loadCatalogueData(() => active).finally(() => {
         if (!active) return;
-        const nav =
-          typeof navigator !== 'undefined'
-            ? (navigator as Navigator & {connection?: {saveData?: boolean}})
-            : null;
-        const online = nav ? nav.onLine !== false : true;
-        const saveData = Boolean(nav?.connection?.saveData);
         const runIdleWarmup = () => {
           if (!active) return;
-          if (shouldPrefetchSecondaryViews({online, saveData})) {
-            void import('../components/BuddyView');
+          const hint = getNetworkConnectionHint();
+          if (shouldBackgroundLoadHeavyAssets(hint) && !fullCatalogueLoadedRef.current) {
+            void fetchAndApplyFullCatalogue(() => active, false);
+          }
+          if (shouldPrefetchSecondaryViews(hint)) {
             void import('../components/SpecialsView');
             void import('../components/OrderView');
             void import('../components/PantryMealBuddyView');
@@ -271,11 +411,11 @@ export function useAppCatalogue(
           cancelIdleCallback?: (id: number) => void;
         };
         if (typeof idleWin.requestIdleCallback === 'function') {
-          const idleId = idleWin.requestIdleCallback(runIdleWarmup, {timeout: 1500});
+          const idleId = idleWin.requestIdleCallback(runIdleWarmup, {timeout: 2500});
           cancelIdle = () => idleWin.cancelIdleCallback?.(idleId);
           return;
         }
-        const timer = window.setTimeout(runIdleWarmup, 900);
+        const timer = window.setTimeout(runIdleWarmup, 1800);
         cancelIdle = () => window.clearTimeout(timer);
       });
     };
@@ -291,13 +431,16 @@ export function useAppCatalogue(
       if (startTimer !== undefined) window.clearTimeout(startTimer);
       cancelIdle?.();
     };
-  }, [isSigninView, loadCatalogueData]);
+  }, [fetchAndApplyFullCatalogue, isSigninView, loadCatalogueData]);
 
   return {
     catalogue,
     catalogueMeta,
     catalogueStatus,
     catalogueWarning,
+    fullCatalogueLoaded,
+    isLoadingFullCatalogue,
+    ensureFullCatalogue,
     byId,
     catalogueBootStartedRef,
     loadCategoryChunk,

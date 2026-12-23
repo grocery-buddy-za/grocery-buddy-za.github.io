@@ -27,7 +27,6 @@ import {
   refineLocalMealPlan,
 } from '../lib/localMealPlanner';
 import {matchShoppingList} from '../lib/matcher';
-import {downloadMealPlanPdf} from '../lib/mealPlanPdf';
 import type {
   AppView,
   IndexedProduct,
@@ -687,8 +686,9 @@ export function PantryMealBuddyView({
                 <button
                   type="button"
                   data-testid="meal-plan-export-pdf"
-                  onClick={() => {
+                  onClick={async () => {
                     try {
+                      const {downloadMealPlanPdf} = await import('../lib/mealPlanPdf');
                       const fileName = downloadMealPlanPdf(mealPlan);
                       onNotify(`Downloaded ${fileName}`);
                     } catch {

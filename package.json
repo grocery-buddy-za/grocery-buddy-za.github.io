@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.js",
-    "build": "node scripts/verify-catalogue.mjs --warn-only && node scripts/link-spar-images.mjs && tsx scripts/build-basket-index.mjs && vite build && tsx scripts/generate-seo-pages.mjs && tsx scripts/verify-seo-pages.mjs && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js",
+    "build": "node scripts/verify-catalogue.mjs --warn-only && node scripts/link-spar-images.mjs && node scripts/build-top-specials.mjs && tsx scripts/build-basket-index.mjs && vite build && tsx scripts/generate-seo-pages.mjs && tsx scripts/verify-seo-pages.mjs && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js",
     "generate-seo": "tsx scripts/generate-seo-pages.mjs",
     "verify-seo": "tsx scripts/verify-seo-pages.mjs",
     "build-basket-index": "tsx scripts/build-basket-index.mjs",

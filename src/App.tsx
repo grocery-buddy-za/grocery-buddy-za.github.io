@@ -106,7 +106,7 @@ export default function App() {
   const catHook = useAppCatalogue(view === 'signin', recordSnapshotUpdater);
   const {
     catalogue, catalogueMeta, catalogueStatus, catalogueWarning,
-    byId, catalogueBootStartedRef, loadCategoryChunk, loadCatalogueData,
+    ensureFullCatalogue, byId, catalogueBootStartedRef, loadCategoryChunk, loadCatalogueData,
   } = catHook;
 
   const nav = useAppNavigation({
@@ -140,15 +140,9 @@ export default function App() {
 
   const openProduct = nav.openProductId ? byId.get(nav.openProductId) || null : null;
   const anyModalOpen =
-    openProduct !== null ||
-    nav.familySyncOpen ||
-    nav.legalTab !== null ||
-    welcomeOpen ||
-    profileOpen ||
-    feedbackExpanded ||
-    priceCheckScannerOpen ||
-    budgetSetupOpen ||
-    receiptScannerOpen;
+    openProduct !== null || nav.familySyncOpen || nav.legalTab !== null ||
+    welcomeOpen || profileOpen || feedbackExpanded ||
+    priceCheckScannerOpen || budgetSetupOpen || receiptScannerOpen;
 
   const chrome = useAppChrome({view, notFoundRoute, appState, anyModalOpen});
 
@@ -179,6 +173,7 @@ export default function App() {
       window.history.replaceState(window.history.state, '', stripOpenParamFromUrl(window.location));
     }
 
+    if (isContentRoute) void ensureFullCatalogue();
     trackEvent('app_open');
     trackDailyLinkVisitOncePerSession();
     recordInstallVisitOncePerSession();
@@ -187,6 +182,16 @@ export default function App() {
     return () => window.removeEventListener('appinstalled', onInstalled);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handleSetQuickItemQuery = useCallback(
+    (q: string) => {
+      if (q.trim()) void ensureFullCatalogue();
+      chrome.setQuickItemQuery(q);
+    },
+    [chrome, ensureFullCatalogue]
+  );
+  const openBarcodeScanner = () => { void ensureFullCatalogue(); setPriceCheckScannerOpen(true); };
+  const openReceiptScanner = () => { void ensureFullCatalogue(); setReceiptScannerOpen(true); };
 
   const actions = useShopperActions({
     appState,
@@ -250,12 +255,13 @@ export default function App() {
 
   const handleQuickItemShortcut = useCallback(
     (query: string) => {
+      if (query.trim()) void ensureFullCatalogue();
       chrome.setQuickItemQuery(query);
       setQuickSearchNonce((n) => n + 1);
       if (view !== 'buddy') nav.pushViewHistory('buddy');
       setView('buddy');
     },
-    [chrome, nav, view]
+    [chrome, ensureFullCatalogue, nav, view]
   );
 
   const openWrongPriceFeedback = useCallback(
@@ -433,7 +439,7 @@ export default function App() {
         quickItemQuery={chrome.quickItemQuery}
         quickSearchNonce={quickSearchNonce}
         homeResetNonce={homeResetNonce}
-        onSetQuickItemQuery={chrome.setQuickItemQuery}
+        onSetQuickItemQuery={handleSetQuickItemQuery}
         onToggleUnitPrices={chrome.toggleUnitPrices}
         onLoadCategoryChunk={loadCategoryChunk}
         onRetryCatalogue={() => void loadCatalogueData(() => true)}
@@ -441,7 +447,7 @@ export default function App() {
         onNavigate={handleNavigate}
         onOpenProduct={nav.handleOpenProduct}
         onOpenFamilySync={nav.handleOpenFamilySync}
-        onOpenBarcodeScanner={() => setPriceCheckScannerOpen(true)}
+        onOpenBarcodeScanner={openBarcodeScanner}
         onOpenHowItWorks={() => setWelcomeOpen(true)}
         onOpenProfile={() => setProfileOpen(true)}
         onReportWrongPrice={openWrongPriceFeedback}
@@ -459,7 +465,8 @@ export default function App() {
         onStepChange={setBuddyStep}
         onNotify={chrome.notify}
         onOpenBudgetSetup={() => setBudgetSetupOpen(true)}
-        onOpenReceiptScanner={() => setReceiptScannerOpen(true)}
+        onOpenReceiptScanner={openReceiptScanner}
+        onEnsureFullCatalogue={ensureFullCatalogue}
         actions={actions}
       />
 
@@ -469,7 +476,7 @@ export default function App() {
         orderCount={orderCount}
         profileOpen={profileOpen}
         onNavigate={handleNavigate}
-        onOpenScanner={() => setPriceCheckScannerOpen(true)}
+        onOpenScanner={openBarcodeScanner}
         onOpenProfile={() => setProfileOpen(true)}
       />
 
