@@ -5,7 +5,7 @@ Generated: 2026-12-23
 > **Review only — nothing in this file is applied automatically.**
 > These unmatched non-own-brand SPAR products share the same brand, exact size, and non-conflicting variant wording with existing images from other shops.
 
-Total unmatched SPAR products with likely matches: **1116**
+Total unmatched SPAR products with likely matches: **1115**
 
 | SPAR Product | Size | Best Match Shop | Candidate Name | Match | Pixels | Image URL |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -136,8 +136,6 @@ Total unmatched SPAR products with likely matches: **1116**
 | ALL GOLD Tomato Sauce (500ml) | 500ml | woolworths | All Gold Original Tomato Sauce 500 ml | 80% | unchecked | https://cdn-prd-02.pnp.co.za/sys-master/images/h00/h9a/14262298181662/silo-product-image-v2-07Aug2025-180041-6009522308407-Straight_on-340444-288_400Wx400H |
 | ALL GOLD Tomato Sauce (500ml) | 500ml | checkers | ALL GOLD Hot & Spicy Tomato Sauce 500ml | 67% | unchecked | https://cdn-prd-02.pnp.co.za/sys-master/images/h4e/h2d/11450714357790/silo-product-image-v2-18Jul2024-180058-6009522309626-Straight_on-234412-2818_400Wx400H |
 | Kikkoman Soy Sauce (150ml) | 150ml | woolworths | Kikkoman Traditionally Brewed Soy Sauce 150 ml | 60% | unchecked | https://cdn-prd-02.pnp.co.za/sys-master/images/ha6/h5f/11614209245214/silo-product-image-v2-21Mar2025-180106-8715035110106-Straight_on-300737-1082_400Wx400H |
-| Nando's Medium Peri-Peri Sauce, Wild Herb (250g) | 250g | checkers | Nando's Medium Peri-Peri Sauce 250g | 71% | 1161×1161 | https://promofomo.co.za/product_images/woolworths/A-6003770000168.webp |
-| Nando's Medium Peri-Peri Sauce, Wild Herb (250g) | 250g | woolworths | Nando's Medium Peri-Peri Sauce 250 g | 71% | 1161×1161 | https://promofomo.co.za/product_images/woolworths/A-6003770000168.webp |
 | Melrose Full Cream Cheese Spread, Bacon Flavoured (400g) | 400g | woolworths | Melrose Cheddar Flavoured Full Cream Cheese Spread 400 g | 71% | 500×500 | https://catalog.sixty60.co.za/files/6a5971b7f3d18ccfc18443de |
 | Melrose Full Cream Cheese Spread, Bacon Flavoured (400g) | 400g | woolworths | Melrose Sweetmilk Flavoured Full Cream Cheese Spread 400 g | 71% | 500×500 | https://catalog.sixty60.co.za/files/6a5972dc50dd11c9a9ff8449 |
 | Robertsons Rajah Rajah Curry Powder, Mild and Spicy (200g) | 200g | pnp | Robertsons Rajah Mild & Spicy Curry Powder 200g | 100% | unchecked | https://shampollionn.github.io/grocery-buddy-za-product-images/public/img/pnp/images/85b83c0499c95fc5.jpg |

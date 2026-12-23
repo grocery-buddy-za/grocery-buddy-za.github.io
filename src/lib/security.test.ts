@@ -128,6 +128,7 @@ test('buildCspHeader removes unsafe-inline scripts, adds frame-ancestors in prod
   assert.ok(prod.includes("frame-ancestors 'self'"));
   assert.ok(prod.includes('https://world.openbeautyfacts.org'));
   assert.ok(prod.includes('https://www.grocerybuddyza.co.za'));
+  assert.ok(prod.includes('https://*.goatcounter.com'));
   assert.ok(!prod.includes("'unsafe-eval'"));
   assert.ok(
     prod.includes("script-src 'self' https://maps.googleapis.com https://apis.google.com;")
@@ -136,6 +137,7 @@ test('buildCspHeader removes unsafe-inline scripts, adds frame-ancestors in prod
   const dev = buildCspHeader({isProd: false});
   assert.ok(dev.includes("'unsafe-inline'"));
   assert.ok(dev.includes('https://world.openbeautyfacts.org'));
+  assert.ok(dev.includes('https://*.goatcounter.com'));
   assert.ok(!dev.includes('frame-ancestors'));
 });
 

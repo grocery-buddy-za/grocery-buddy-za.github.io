@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  DEFAULT_GOATCOUNTER_ENDPOINT,
   applyAnalyticsEventToDay,
   buildGoatCounterPayload,
   buildMetricsSummary,
   normalizeAnalyticsRef,
+  normalizeGoatCounterEndpoint,
   parseCampaignFromSearch,
+  resolveGoatCounterEndpoint,
   validateAnalyticsIngestPayload,
 } from './analyticsCore';
 
@@ -163,4 +166,36 @@ test('parseCampaignFromSearch and buildGoatCounterPayload keep only allowlisted 
   assert.equal(searchPayload.p, '/e/search_run');
   assert.equal(searchPayload.e, true);
   assert.ok(!searchPayload.p.includes('secret'));
+});
+
+test('normalizeGoatCounterEndpoint and resolveGoatCounterEndpoint wire the live endpoint cleanly on prod hosts only', () => {
+  assert.equal(
+    normalizeGoatCounterEndpoint('https://grocerybuddyza.goatcounter.com/count?p=manual-test&e=true'),
+    DEFAULT_GOATCOUNTER_ENDPOINT
+  );
+  assert.equal(
+    normalizeGoatCounterEndpoint('  https://grocerybuddyza.goatcounter.com/count/  '),
+    DEFAULT_GOATCOUNTER_ENDPOINT
+  );
+  assert.equal(normalizeGoatCounterEndpoint('http://grocerybuddyza.goatcounter.com/count'), '');
+  assert.equal(normalizeGoatCounterEndpoint('https://grocerybuddyza.goatcounter.com/other'), '');
+  assert.equal(normalizeGoatCounterEndpoint('not-a-url'), '');
+
+  assert.equal(
+    resolveGoatCounterEndpoint('', 'www.grocerybuddyza.co.za'),
+    DEFAULT_GOATCOUNTER_ENDPOINT
+  );
+  assert.equal(
+    resolveGoatCounterEndpoint('', 'grocery-buddy-za.github.io'),
+    DEFAULT_GOATCOUNTER_ENDPOINT
+  );
+  assert.equal(resolveGoatCounterEndpoint('', 'localhost'), '');
+  assert.equal(
+    resolveGoatCounterEndpoint('', 'ais-dev-example.run.app'),
+    ''
+  );
+  assert.equal(
+    resolveGoatCounterEndpoint('https://custom.goatcounter.com/count', 'localhost'),
+    'https://custom.goatcounter.com/count'
+  );
 });

@@ -166,6 +166,51 @@ export function buildGoatCounterPayload(
   };
 }
 
+export const DEFAULT_GOATCOUNTER_ENDPOINT = 'https://grocerybuddyza.goatcounter.com/count';
+
+const PRODUCTION_ANALYTICS_HOSTS: ReadonlySet<string> = new Set([
+  'grocerybuddyza.co.za',
+  'www.grocerybuddyza.co.za',
+  'grocery-buddy-za.github.io',
+]);
+
+/**
+ * Validates and normalizes a GoatCounter /count endpoint URL.
+ * Strips accidental trailing slashes, query strings (e.g. ?p=manual-test&e=true), and hashes.
+ */
+export function normalizeGoatCounterEndpoint(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== 'https:') return '';
+    const cleanPath = u.pathname.replace(/\/+$/, '');
+    if (cleanPath !== '/count') return '';
+    return `${u.origin}${cleanPath}`;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Uses VITE_GOATCOUNTER_ENDPOINT when explicitly set; otherwise defaults to the
+ * live Grocery Buddy ZA GoatCounter endpoint on production hosts only (skipping
+ * localhost/preview so dev traffic never pollutes live stats).
+ */
+export function resolveGoatCounterEndpoint(
+  envEndpoint: unknown,
+  hostname: string
+): string {
+  const explicit = normalizeGoatCounterEndpoint(envEndpoint);
+  if (explicit) return explicit;
+  const host = (hostname || '').trim().toLowerCase();
+  if (PRODUCTION_ANALYTICS_HOSTS.has(host)) {
+    return DEFAULT_GOATCOUNTER_ENDPOINT;
+  }
+  return '';
+}
+
 export function isValidDayKey(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }

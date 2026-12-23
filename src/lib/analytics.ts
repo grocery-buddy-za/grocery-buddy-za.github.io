@@ -6,6 +6,7 @@ import {
   normalizeAnalyticsRef,
   normalizeDailyCampaignSlot,
   parseCampaignFromSearch,
+  resolveGoatCounterEndpoint,
   type AnalyticsEventName,
   type AnalyticsIngestPayload,
   type AnalyticsRefTag,
@@ -26,10 +27,12 @@ interface LocalInstallState {
 }
 
 function getGoatCounterEndpoint(): string {
+  if (typeof window === 'undefined') return '';
   try {
-    const raw = (import.meta.env.VITE_GOATCOUNTER_ENDPOINT || '').trim();
-    if (!raw || !/^https:\/\/[a-z0-9.-]+\/count\/?$/i.test(raw)) return '';
-    return raw;
+    return resolveGoatCounterEndpoint(
+      import.meta.env.VITE_GOATCOUNTER_ENDPOINT,
+      window.location.hostname
+    );
   } catch {
     return '';
   }
@@ -51,10 +54,6 @@ function sendGoatCounterEvent(
       rnd: Math.random().toString(36).slice(2, 8),
     });
     const url = `${endpoint}?${params.toString()}`;
-    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
-      const ok = navigator.sendBeacon(url);
-      if (ok) return;
-    }
     void fetch(url, {
       method: 'GET',
       mode: 'no-cors',
