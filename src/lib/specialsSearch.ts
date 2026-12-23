@@ -267,34 +267,43 @@ export function filterCompactSearchIndex(
   const q = rawQuery.trim().toLowerCase();
   const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
   const isBarcodeQuery = /^\d{6,14}$/.test(q);
-  const ids: string[] = [];
 
-  for (const item of rows) {
-    if (filters.selectedShop !== 'all' && item.store !== filters.selectedShop) continue;
-    if (filters.selectedCategory !== 'all' && item.category !== filters.selectedCategory) continue;
-    if (
-      filters.selectedCategory !== 'all' &&
-      filters.selectedAisle !== 'all' &&
-      item.aisleKey !== filters.selectedAisle
-    ) {
-      continue;
+  const runPass = (ignoreAisle: boolean): string[] => {
+    const ids: string[] = [];
+    for (const item of rows) {
+      if (filters.selectedShop !== 'all' && item.store !== filters.selectedShop) continue;
+      if (!ignoreAisle) {
+        if (filters.selectedCategory !== 'all' && item.category !== filters.selectedCategory) continue;
+        if (
+          filters.selectedCategory !== 'all' &&
+          filters.selectedAisle !== 'all' &&
+          item.aisleKey !== filters.selectedAisle
+        ) {
+          continue;
+        }
+      }
+      if (filters.onSpecialOnly && !item.onSpecial) continue;
+      if (filters.vatZeroOnly && !item.vatZero) continue;
+      if (filters.combosOnly && !item.isCombo) continue;
+      if (filters.hideEnded && filters.todayIso) {
+        const until = item.validUntil || filters.shopValidUntil[item.store] || '';
+        if (until && until < filters.todayIso) continue;
+      }
+      if (tokens.length > 0) {
+        const matchesEan =
+          isBarcodeQuery && Boolean(item.eans?.some((ean) => ean === q || ean.includes(q)));
+        if (!matchesEan && !tokens.every((tk) => item.lowerName.includes(tk))) continue;
+      }
+      ids.push(item.id);
     }
-    if (filters.onSpecialOnly && !item.onSpecial) continue;
-    if (filters.vatZeroOnly && !item.vatZero) continue;
-    if (filters.combosOnly && !item.isCombo) continue;
-    if (filters.hideEnded && filters.todayIso) {
-      const until = item.validUntil || filters.shopValidUntil[item.store] || '';
-      if (until && until < filters.todayIso) continue;
-    }
-    if (tokens.length > 0) {
-      const matchesEan =
-        isBarcodeQuery && Boolean(item.eans?.some((ean) => ean === q || ean.includes(q)));
-      if (!matchesEan && !tokens.every((tk) => item.lowerName.includes(tk))) continue;
-    }
-    ids.push(item.id);
+    return ids;
+  };
+
+  const scopedIds = runPass(false);
+  if (scopedIds.length === 0 && tokens.length > 0 && filters.selectedCategory !== 'all') {
+    return runPass(true);
   }
-
-  return ids;
+  return scopedIds;
 }
 
 export function buildCompactSearchIndex(

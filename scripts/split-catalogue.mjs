@@ -3,8 +3,12 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {
   CLASSIFICATION_ORDER,
-  classifyCategory,
+  classifyProductDetailed,
 } from '../src/lib/categoriser.ts';
+import {
+  extractSourceCategory,
+  findShopsWithoutSourceCategory,
+} from '../src/lib/sourceCategory.ts';
 import {normalizeCataloguePromoItem} from '../src/lib/promoNormalizer.ts';
 import {formatCatalogueReport, verifyCatalogueData} from './verify-catalogue.mjs';
 
@@ -142,6 +146,14 @@ async function main() {
   );
   const indexItems = [];
 
+  const missingSourceShops = findShopsWithoutSourceCategory(payload.shops || {});
+  if (missingSourceShops.length > 0) {
+    console.log(
+      `Shops with NO sourceCategory in master catalogue (${missingSourceShops.length}/${SHOPS.length}): ${missingSourceShops.join(', ')}`
+    );
+  }
+  const produceReview = [];
+
   for (const shop of SHOPS) {
     const rawShop = payload.shops?.[shop.key];
     const items = Array.isArray(rawShop?.items) ? rawShop.items : [];
@@ -152,12 +164,23 @@ async function main() {
     };
 
     items.forEach((rawEntry, idx) => {
+      const sourceCategory = extractSourceCategory(rawEntry);
       const item = normalizeCataloguePromoItem(normalizeEntry(rawEntry), shop.key);
       const price = Number(item.price) || 0;
       if (!item.name || price <= 0) return;
 
       const isNoCardOrMultiBuy = shop.key === 'dischem' || shop.key === 'clicks';
-      const category = classifyCategory(item.name);
+      const detailed = classifyProductDetailed(item.name, {sourceCategory});
+      const category = detailed.category;
+      if (detailed.reason.startsWith('unapproved-produce-candidate:')) {
+        produceReview.push({
+          shop: shop.key,
+          name: item.name,
+          headTerm: detailed.headTerm,
+          reason: detailed.reason,
+          ...(sourceCategory ? {sourceCategory} : {}),
+        });
+      }
       const multiBuy = isNoCardOrMultiBuy ? null : deriveMultiBuy(item);
       const rawCardPrice = isNoCardOrMultiBuy
         ? undefined
@@ -210,6 +233,7 @@ async function main() {
         ...(card ? {card} : {}),
         store: shop.key,
         category,
+        ...(sourceCategory ? {sourceCategory} : {}),
         ...(typeof item.barcode === 'string' && item.barcode.trim()
           ? {barcode: item.barcode.trim()}
           : {}),
@@ -273,13 +297,14 @@ async function main() {
     if (entry.image_web !== undefined) meta.iw = entry.image_web;
     if (entry.image_url !== undefined) meta.iu = entry.image_url;
     if (entry.fallbackImage !== undefined) meta.fi = entry.fallbackImage;
+    if (entry.sourceCategory !== undefined) meta.sc = entry.sourceCategory;
     return Object.keys(meta).length > 0
       ? [storeIdx, localIdx, catIdx, entry.name, entry.price, meta]
       : [storeIdx, localIdx, catIdx, entry.name, entry.price];
   });
 
   const indexPayload = {
-    v: 12,
+    v: 13,
     updated: payload.updated || '',
     totalItems: compactRows.length,
     shops: shopMetas,
@@ -296,7 +321,7 @@ async function main() {
 
   for (const cat of ALL_CATEGORIES) {
     const chunkPayload = {
-      v: 11,
+      v: 12,
       updated: payload.updated || '',
       category: cat,
       items: categoryBuckets[cat],
@@ -307,8 +332,21 @@ async function main() {
     );
   }
 
+  await fs.writeFile(
+    path.join(ROOT, 'produce-review.json'),
+    JSON.stringify(
+      {
+        updated: payload.updated || '',
+        totalPending: produceReview.length,
+        items: produceReview,
+      },
+      null,
+      2
+    ) + '\n'
+  );
+
   console.log(
-    `Split ${indexItems.length} items into catalogue-index.json + ${ALL_CATEGORIES.length} category chunks.`
+    `Split ${indexItems.length} items into catalogue-index.json + ${ALL_CATEGORIES.length} category chunks (${produceReview.length} pending produce review).`
   );
   console.log('Category counts:', categoryCounts);
 }

@@ -111,3 +111,69 @@ test('filterCompactSearchIndex filters by store, flags, expiry date, and barcode
     ['p1']
   );
 });
+
+test('filterCompactSearchIndex finds products in any aisle when searching inside another aisle', () => {
+  const rows: CompactSearchRow[] = [
+    {
+      id: 'prod-1',
+      name: 'Tru-Cape Apples (1kg)',
+      lowerName: 'tru-cape apples (1kg)',
+      store: 'spar',
+      category: 'produce',
+      aisleKey: 'produce-fruit',
+      onSpecial: true,
+      vatZero: true,
+      isCombo: false,
+      validUntil: '2026-12-31',
+    },
+    {
+      id: 'dev-1',
+      name: 'Marlin Orange Quotation folder',
+      lowerName: 'marlin orange quotation folder',
+      store: 'pnp',
+      category: 'devices',
+      aisleKey: 'devices-stationery',
+      onSpecial: false,
+      vatZero: false,
+      isCombo: false,
+      validUntil: '2026-12-31',
+    },
+    {
+      id: 'dev-2',
+      name: 'Elf Bar Mango Power Up In A Snap EW9000 Disposable Pod',
+      lowerName: 'elf bar mango power up in a snap ew9000 disposable pod',
+      store: 'pnp',
+      category: 'devices',
+      aisleKey: 'devices-tech',
+      onSpecial: false,
+      vatZero: false,
+      isCombo: false,
+      validUntil: '2026-12-31',
+    },
+  ];
+  const produceFilters: WorkerSearchFilters = {
+    selectedShop: 'all',
+    selectedCategory: 'produce',
+    selectedAisle: 'produce-fruit',
+    onSpecialOnly: false,
+    vatZeroOnly: false,
+    combosOnly: false,
+    hideEnded: true,
+    todayIso: '2026-12-21',
+    shopValidUntil: {},
+  };
+
+  assert.deepEqual(
+    filterCompactSearchIndex('marlin orange quotation folder', rows, produceFilters),
+    ['dev-1']
+  );
+  assert.deepEqual(
+    filterCompactSearchIndex('elf bar', rows, produceFilters),
+    ['dev-2']
+  );
+  // Still stays scoped to Fruit & Veg when Fruit & Veg has matches
+  assert.deepEqual(
+    filterCompactSearchIndex('apples', rows, produceFilters),
+    ['prod-1']
+  );
+});

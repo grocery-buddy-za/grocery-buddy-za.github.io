@@ -738,13 +738,15 @@ export function useSpecialsData({
       return {productsBeforeBrand: workerMatches, fuzzyUsedQuery: null};
     }
 
-    const getFallbackPool = () => {
+    const getFallbackPool = (ignoreCategory = false) => {
       const todayIso = hideEnded ? getJhbTodayIso() : '';
       const shopMetas = catalogueMeta?.shops;
       return catalogue.filter((item) => {
         if (selectedShop !== 'all' && item.store !== selectedShop) return false;
-        if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
-        if (selectedCategory !== 'all' && selectedAisle !== 'all' && item.aisleKey !== selectedAisle) return false;
+        if (!ignoreCategory) {
+          if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
+          if (selectedCategory !== 'all' && selectedAisle !== 'all' && item.aisleKey !== selectedAisle) return false;
+        }
         if (onSpecialOnly && !isItemOnSpecial(item)) return false;
         if (vatZeroOnly && !isVatZeroRatedItem(item)) return false;
         if (combosOnly && !item.combo.isCombo) return false;
@@ -766,30 +768,43 @@ export function useSpecialsData({
     let corrected: string | null = null;
 
     if (candidatePool.length === 0 && eanMatches.length === 0) {
-      const basePool = getFallbackPool();
-      const matchAllTokens = (activeTokens: string[]) =>
-        activeTokens.length === 0
-          ? []
-          : basePool.filter((item) => activeTokens.every((tk) => item.lowerName.includes(tk)));
+      const tryPool = (ignoreCategory: boolean) => {
+        const basePool = getFallbackPool(ignoreCategory);
+        const matchAllTokens = (activeTokens: string[]) =>
+          activeTokens.length === 0
+            ? []
+            : basePool.filter((item) => activeTokens.every((tk) => item.lowerName.includes(tk)));
 
-      // Allow size-parsed queries like "2l milk" to match items written "Milk 2 L"
-      if (parsedQuery.tokens.length > 0) {
-        candidatePool = matchAllTokens(parsedQuery.tokens);
-      }
+        // Allow size-parsed queries like "2l milk" to match items written "Milk 2 L"
+        let hits = parsedQuery.tokens.length > 0 ? matchAllTokens(parsedQuery.tokens) : [];
+        let nextCorrected: string | null = null;
+        let nextEffectiveQuery = effectiveQuery;
+        let nextParsed = parsedQuery;
 
-      // Keep fuzzy fallback when neither exact/EAN nor token matching finds anything
-      if (candidatePool.length === 0 && tokens.length > 0) {
-        const fuzzy = suggestFuzzyTokenCorrections(tokens, catalogue);
-        if (fuzzy.changed) {
-          const fuzzyHits = matchAllTokens(fuzzy.correctedTokens);
-          if (fuzzyHits.length > 0) {
-            candidatePool = fuzzyHits;
-            corrected = fuzzy.correctedTokens.join(' ');
-            effectiveQuery = corrected;
-            parsedQuery = parseSingleQuery(effectiveQuery);
+        // Keep fuzzy fallback when neither exact/EAN nor token matching finds anything
+        if (hits.length === 0 && tokens.length > 0) {
+          const fuzzy = suggestFuzzyTokenCorrections(tokens, catalogue);
+          if (fuzzy.changed) {
+            const fuzzyHits = matchAllTokens(fuzzy.correctedTokens);
+            if (fuzzyHits.length > 0) {
+              hits = fuzzyHits;
+              nextCorrected = fuzzy.correctedTokens.join(' ');
+              nextEffectiveQuery = nextCorrected;
+              nextParsed = parseSingleQuery(nextEffectiveQuery);
+            }
           }
         }
+        return {hits, nextCorrected, nextEffectiveQuery, nextParsed};
+      };
+
+      let attempt = tryPool(false);
+      if (attempt.hits.length === 0 && selectedCategory !== 'all') {
+        attempt = tryPool(true);
       }
+      candidatePool = attempt.hits;
+      corrected = attempt.nextCorrected;
+      effectiveQuery = attempt.nextEffectiveQuery;
+      parsedQuery = attempt.nextParsed;
     }
 
     const scoredProducts =

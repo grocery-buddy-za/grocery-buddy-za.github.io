@@ -100,6 +100,7 @@ export interface RawCatalogueItem {
   fallbackImage?: string | null;
   url?: string;
   validUntil?: string;
+  sourceCategory?: string;
 }
 
 export type RawCatalogueTuple = [
@@ -143,6 +144,7 @@ export interface CompactIndexEntry {
   fallbackImage?: string | null;
   url?: string;
   validUntil?: string;
+  sourceCategory?: string;
 }
 
 export interface CompactIndexRowMeta {
@@ -157,6 +159,7 @@ export interface CompactIndexRowMeta {
   iw?: string;
   iu?: string;
   fi?: string;
+  sc?: string;
 }
 
 /** Compact tuple row: [storeIdx, localIdx, categoryIdx, name, price, meta?] */
@@ -219,6 +222,7 @@ export interface IndexedProduct {
   category: CategoryKey;
   aisleKey: string;
   aisle: string;
+  sourceCategory?: string;
   size: ParsedSize | null;
   combo: ComboInfo;
   multiBuy: MultiBuyRule | null;

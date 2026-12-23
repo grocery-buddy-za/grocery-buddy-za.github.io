@@ -627,16 +627,19 @@ export function getGranularAislesForCategory(
   return config.subAisles.map((s) => ({key: s.key, label: s.label}));
 }
 
-export function classifyProduct(name: string): CategoryKey;
 export function classifyProduct(
   name: string,
-  options: {includeAisle: true}
+  options?: {includeAisle?: false; sourceCategory?: string}
+): CategoryKey;
+export function classifyProduct(
+  name: string,
+  options: {includeAisle: true; sourceCategory?: string}
 ): ProductClassification;
 export function classifyProduct(
   name: string,
-  options?: {includeAisle?: boolean}
+  options?: {includeAisle?: boolean; sourceCategory?: string}
 ): CategoryKey | ProductClassification {
-  const detected = classifyCategory(name);
+  const detected = classifyCategory(name, undefined, options?.sourceCategory);
 
   if (options?.includeAisle) {
     const {aisleKey, aisle} = getAisleForCategory(name, detected);
@@ -1348,7 +1351,10 @@ function buildIndexedRawProduct(
     packCount
   );
   const unitDisplay = unitPrice?.display || '';
-  const classified = classifyProduct(item.name, {includeAisle: true});
+  const classified = classifyProduct(item.name, {
+    includeAisle: true,
+    sourceCategory: item.sourceCategory,
+  });
   const searchTokenSet = buildProductTokenSet(item.name);
   return {
     id: `${shop.key}-${idx}`,
@@ -1362,6 +1368,7 @@ function buildIndexedRawProduct(
     category: classified.category,
     aisleKey: classified.aisleKey,
     aisle: classified.aisle,
+    ...(item.sourceCategory ? {sourceCategory: item.sourceCategory} : {}),
     size,
     packCount,
     searchTokenSet,
@@ -1521,13 +1528,12 @@ function hydrateCompactEntry(entry: CompactIndexEntry): IndexedProduct {
     multiBuy,
     packCount
   );
-  const classified = classifyProduct(entry.name, {includeAisle: true});
-  const resolvedCategory =
-    classified.category !== 'other' ? classified.category : entry.category;
-  const resolvedAisle =
-    classified.category === resolvedCategory
-      ? {aisleKey: classified.aisleKey, aisle: classified.aisle}
-      : getAisleForCategory(entry.name, resolvedCategory);
+  const classified = classifyProduct(entry.name, {
+    includeAisle: true,
+    sourceCategory: entry.sourceCategory,
+  });
+  const resolvedCategory = classified.category;
+  const resolvedAisle = {aisleKey: classified.aisleKey, aisle: classified.aisle};
 
   return {
     id: entry.id,
@@ -1539,8 +1545,9 @@ function hydrateCompactEntry(entry: CompactIndexEntry): IndexedProduct {
     card,
     store: entry.store,
     category: resolvedCategory,
-    aisleKey: entry.aisleKey || resolvedAisle.aisleKey,
-    aisle: entry.aisle || resolvedAisle.aisle,
+    aisleKey: resolvedAisle.aisleKey,
+    aisle: resolvedAisle.aisle,
+    ...(entry.sourceCategory ? {sourceCategory: entry.sourceCategory} : {}),
     size,
     packCount,
     searchTokenSet: buildProductTokenSet(entry.name),
@@ -1605,6 +1612,7 @@ function readSplitIndexEntries(
       ...(meta?.iw !== undefined ? {image_web: meta.iw} : {}),
       ...(meta?.iu !== undefined ? {image_url: meta.iu} : {}),
       ...(meta?.fi !== undefined ? {fallbackImage: meta.fi} : {}),
+      ...(meta?.sc !== undefined ? {sourceCategory: meta.sc} : {}),
     };
   }
   return entries;
