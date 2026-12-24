@@ -161,7 +161,7 @@ export function GoogleSignIn({
             Guest mode
           </p>
           <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
-            Sign in with Google to back up your shopping lists, pantry, and price alerts across phones.
+            Sign in with Google to back up your shopping lists, pantry, and watchlist across phones.
           </p>
         </div>
         <button

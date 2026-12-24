@@ -29,6 +29,7 @@ import {
   writeAppState,
 } from '../lib/offlineDb';
 import {
+  PRICE_DROP_PUSH_ALERTS_ENABLED,
   isPushPromptDismissed,
   isPushSupported,
   syncWatchedItemsToPush,
@@ -649,7 +650,13 @@ export function useShopperActions({
             ...prev.watchedItems,
           ],
         }));
-        if (wasEmpty && isPushSupported() && Notification.permission === 'default' && !isPushPromptDismissed()) {
+        if (
+          PRICE_DROP_PUSH_ALERTS_ENABLED &&
+          wasEmpty &&
+          isPushSupported() &&
+          Notification.permission === 'default' &&
+          !isPushPromptDismissed()
+        ) {
           notify(`Watching "${targetQuery}" — enable price-drop alerts in your Watchlist!`);
         } else {
           notify(`Watching "${targetQuery}" for specials!`);

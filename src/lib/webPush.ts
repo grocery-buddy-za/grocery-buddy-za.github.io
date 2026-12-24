@@ -3,6 +3,16 @@ import type {WatchedItem} from '../types/grocery';
 
 const PUSH_PROMPT_DISMISSED_KEY = 'gb_za_push_prompt_dismissed_v1';
 
+/**
+ * Disabled until end-to-end delivery blockers are resolved:
+ * 1. GitHub Pages is static (needs external HTTPS backend via VITE_API_BASE + ALLOWED_ORIGINS).
+ * 2. server/priceAlerts.ts loadLowestTrackedPrices() points to missing latest.json/state.json.
+ * 3. server/priceAlerts.ts and src/lib/priceAlertCore.ts do not filter expired specials.
+ * 4. data/push-subscriptions.json is ephemeral local disk storage.
+ * 5. No external scheduler calls POST /api/push/run-check with PUSH_CRON_SECRET.
+ */
+export const PRICE_DROP_PUSH_ALERTS_ENABLED = false;
+
 export type PushSupportState =
   | 'unsupported'
   | 'unconfigured'
@@ -50,6 +60,7 @@ export function dismissPushPrompt(): void {
 }
 
 export async function getPushPublicKey(): Promise<string | null> {
+  if (!PRICE_DROP_PUSH_ALERTS_ENABLED) return null;
   try {
     const res = await getApiJson<{enabled: boolean; publicKey: string | null}>(
       '/api/push/public-key'
@@ -70,6 +81,7 @@ export async function getPushStatus(): Promise<PushSupportState> {
   } catch {
     // fall through
   }
+  if (!PRICE_DROP_PUSH_ALERTS_ENABLED) return 'unconfigured';
   const key = await getPushPublicKey();
   if (!key) return 'unconfigured';
   return 'prompt';
@@ -93,6 +105,13 @@ export async function subscribeToPriceAlerts(
       ok: false,
       state: 'unsupported',
       message: 'Price-drop alerts are not supported in this browser.',
+    };
+  }
+  if (!PRICE_DROP_PUSH_ALERTS_ENABLED) {
+    return {
+      ok: false,
+      state: 'unconfigured',
+      message: 'Price-drop push alerts are not available yet.',
     };
   }
   const publicKey = await getPushPublicKey();
@@ -139,6 +158,7 @@ export async function subscribeToPriceAlerts(
 }
 
 export async function syncWatchedItemsToPush(watchedItems: WatchedItem[]): Promise<void> {
+  if (!PRICE_DROP_PUSH_ALERTS_ENABLED) return;
   if (!isPushSupported() || Notification.permission !== 'granted') return;
   try {
     const reg = await navigator.serviceWorker.ready;
