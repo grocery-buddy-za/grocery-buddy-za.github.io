@@ -65,6 +65,10 @@ import type {
   StoredReceiptSlip,
 } from '../types/grocery';
 import {ItemTile} from './ItemTile';
+import {
+  CheapestStoreSheet,
+  type CheapestStoreReplacement,
+} from './CheapestStoreSheet';
 import {PersonalInflationPanel} from './PersonalInflationPanel';
 import {ShopLogo} from './ShopLogo';
 
@@ -105,6 +109,14 @@ interface OrderViewProps {
   onOpenReceiptScanner?: () => void;
   onDeleteAllReceiptSlips?: () => Promise<void> | void;
   onToggleCard?: (card: LoyaltyCardKey) => void;
+  catalogue?: IndexedProduct[];
+  fullCatalogueLoaded?: boolean;
+  isLoadingFullCatalogue?: boolean;
+  onEnsureFullCatalogue?: () => Promise<boolean>;
+  onApplyStoreMatches?: (
+    replacements: CheapestStoreReplacement[],
+    summaryLabel: string
+  ) => void;
 }
 
 type RemovedOrderUndo =
@@ -318,6 +330,11 @@ export function OrderView({
   onOpenReceiptScanner,
   onDeleteAllReceiptSlips,
   onToggleCard,
+  catalogue,
+  fullCatalogueLoaded = true,
+  isLoadingFullCatalogue = false,
+  onEnsureFullCatalogue,
+  onApplyStoreMatches,
 }: OrderViewProps) {
   const todayIso = useJhbTodayIso();
   const [localShowUnitPrices, setLocalShowUnitPrices] = useState(true);
@@ -330,6 +347,7 @@ export function OrderView({
   const [customPrice, setCustomPrice] = useState('');
   const [sortByAisle, setSortByAisle] = useState(true);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
+  const [cheapestSheetOpen, setCheapestSheetOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [insightsOpen, setInsightsOpen] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
@@ -607,7 +625,12 @@ export function OrderView({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => onNavigate('buddy')}
+                onClick={() => {
+                  setCheapestSheetOpen(true);
+                  if (!fullCatalogueLoaded) {
+                    void onEnsureFullCatalogue?.();
+                  }
+                }}
                 data-testid="order-cheapest-store-btn"
                 className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/45 px-3 text-xs font-semibold text-orange-800 dark:text-orange-200 hover:bg-orange-100 dark:hover:bg-orange-950/70 whitespace-nowrap transition-colors"
               >
@@ -1307,6 +1330,27 @@ export function OrderView({
           />
         </Suspense>
       )}
+
+      <CheapestStoreSheet
+        open={cheapestSheetOpen}
+        onClose={() => setCheapestSheetOpen(false)}
+        order={order}
+        byId={byId}
+        catalogue={catalogue ?? Array.from(byId.values())}
+        ownedCards={ownedCards}
+        catalogueMeta={catalogueMeta}
+        todayIso={todayIso}
+        customItemsCount={customItems.length}
+        fullCatalogueLoaded={fullCatalogueLoaded}
+        isLoadingFullCatalogue={isLoadingFullCatalogue}
+        onApplyMatches={(replacements, summaryLabel) => {
+          if (onApplyStoreMatches) {
+            onApplyStoreMatches(replacements, summaryLabel);
+          } else {
+            onNotify(summaryLabel);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -768,6 +768,34 @@ export function MainAppViews({
                   receiptSlips={appState.receiptSlips}
                   onOpenReceiptScanner={onOpenReceiptScanner}
                   onDeleteAllReceiptSlips={actions.handleDeleteAllReceiptSlips}
+                  catalogue={catalogue}
+                  fullCatalogueLoaded={fullCatalogueLoaded}
+                  isLoadingFullCatalogue={isLoadingFullCatalogue}
+                  onEnsureFullCatalogue={onEnsureFullCatalogue}
+                  onApplyStoreMatches={(replacements, summaryLabel) => {
+                    if (replacements.length > 0) {
+                      updateState((prev) => {
+                        const nextOrder = {...prev.order};
+                        const nextChecked = new Set(prev.checkedIds);
+                        for (const {sourceId, targetId} of replacements) {
+                          const qty = nextOrder[sourceId] || 0;
+                          if (qty <= 0 || sourceId === targetId) continue;
+                          delete nextOrder[sourceId];
+                          nextOrder[targetId] = (nextOrder[targetId] || 0) + qty;
+                          if (nextChecked.has(sourceId)) {
+                            nextChecked.delete(sourceId);
+                            nextChecked.add(targetId);
+                          }
+                        }
+                        return {
+                          ...prev,
+                          order: nextOrder,
+                          checkedIds: Array.from(nextChecked),
+                        };
+                      });
+                    }
+                    onNotify(summaryLabel);
+                  }}
                 />
               )}
 

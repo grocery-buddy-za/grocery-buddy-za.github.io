@@ -22,6 +22,7 @@
     "test": "tsx --test src/lib/*.test.ts",
     "test:browser:search": "node scripts/test-home-search-browser.mjs",
     "test:browser:list": "node scripts/test-my-list-browser.mjs",
+    "test:browser:cheapest": "node scripts/test-cheapest-store-browser.mjs",
     "price-history": "tsx scripts/update-price-history.mjs"
   },
   "overrides": {

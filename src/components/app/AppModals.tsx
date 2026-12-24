@@ -491,7 +491,7 @@ export function AppModals({
           role="dialog"
           aria-live="polite"
           data-testid="member-card-prompt"
-          className="fixed inset-x-3 bottom-24 z-50 mx-auto max-w-md rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-3.5 shadow-lg sm:bottom-6"
+          className="fixed inset-x-3 bottom-24 z-40 mx-auto max-w-md rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-3.5 shadow-lg sm:bottom-6"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-start gap-2.5">
