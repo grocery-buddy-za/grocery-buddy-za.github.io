@@ -190,6 +190,12 @@ async function main() {
       const dialog = sheet?.closest('[role="dialog"]');
       return {
         stillOnMyList: Boolean(document.querySelector('[data-testid="order-running-total"]')),
+        hasSingleShopHeadline: /cheapest single shop/i.test(dialog?.innerText || ''),
+        currentListText: document.querySelector('[data-testid="cheapest-current-list-line"]')?.textContent?.trim() || '',
+        hasCurrentListLine: /your list:\\s*R\\d+\\.\\d{2}\\s+at\\s+\\d+\\s+shop/i.test(
+          document.querySelector('[data-testid="cheapest-current-list-line"]')?.textContent || ''
+        ),
+        hasSwapLabel: /includes \\d+ swaps?/i.test(sheet?.innerText || ''),
         hasBasisText: /based on current specials/i.test(dialog?.innerText || ''),
         rowCount: rows.length,
         rowsWithTotalsCount: rowsWithTotals.length,
@@ -200,6 +206,8 @@ async function main() {
     console.log('[cheapest-store] Sheet metrics:', JSON.stringify(sheetCheck));
 
     assert.equal(sheetCheck.stillOnMyList, true, 'Must stay on My list (not navigate to Today)');
+    assert.equal(sheetCheck.hasSingleShopHeadline, true, 'Headline must be "Cheapest single shop"');
+    assert.equal(sheetCheck.hasCurrentListLine, true, 'Must show current list total and shop count');
     assert.equal(sheetCheck.hasBasisText, true, 'Must say "Based on current specials"');
     assert.ok(sheetCheck.rowCount >= 2, 'Expected multiple shop rows');
     assert.ok(sheetCheck.rowsWithTotalsCount >= 1, 'Expected at least one shop total in ZAR');

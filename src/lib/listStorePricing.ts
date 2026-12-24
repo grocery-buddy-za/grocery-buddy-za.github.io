@@ -80,10 +80,20 @@ export interface TwoStoreListSplit {
   subtotalsByStore: Record<ShopKey, number>;
 }
 
+export interface CurrentListSummary {
+  total: number;
+  shopCount: number;
+  pricedItemCount: number;
+  expiredItemCount: number;
+  /** Signed difference: current list total minus cheapest complete shop total. */
+  diffVsCheapestComplete: number | null;
+}
+
 export interface ListStoreComparisonResult {
   totalItems: number;
   customItemsExcluded: number;
   cheapestCompleteStore: ShopKey | null;
+  currentList: CurrentListSummary;
   rows: ListStoreComparisonRow[];
   bestTwoStoreSplit: TwoStoreListSplit | null;
   basisLabel: string;
@@ -565,6 +575,13 @@ export function compareListAcrossStores(input: {
       totalItems: 0,
       customItemsExcluded: customItemsCount,
       cheapestCompleteStore: null,
+      currentList: {
+        total: 0,
+        shopCount: 0,
+        pricedItemCount: 0,
+        expiredItemCount: 0,
+        diffVsCheapestComplete: null,
+      },
       rows: [],
       bestTwoStoreSplit: null,
       basisLabel: 'Based on current specials',
@@ -733,14 +750,87 @@ export function compareListAcrossStores(input: {
         )
       : null;
 
+  // Compute shopper's current list total and shop count (ignoring expired specials).
+  let currentTotal = 0;
+  let currentPricedCount = 0;
+  let currentExpiredCount = 0;
+  const currentStores = new Set<ShopKey>();
+  for (const item of items) {
+    if (!isSpecialCurrent(item.product, catalogueMeta?.shops?.[item.product.store], todayIso)) {
+      currentExpiredCount += 1;
+      continue;
+    }
+    const calc = computeProductCostForQty(item.product, item.qty, ownedCards);
+    currentTotal += calc.cost;
+    currentPricedCount += 1;
+    currentStores.add(item.product.store);
+  }
+  currentTotal = round2(currentTotal);
+
+  const winningComplete =
+    cheapestCompleteStore !== null
+      ? rows.find((r) => r.store === cheapestCompleteStore) ?? null
+      : null;
+  const diffVsCheapestComplete =
+    winningComplete && currentExpiredCount === 0 && currentPricedCount === items.length
+      ? round2(currentTotal - winningComplete.total)
+      : null;
+
   return {
     totalItems: items.length,
     customItemsExcluded: customItemsCount,
     cheapestCompleteStore,
+    currentList: {
+      total: currentTotal,
+      shopCount: currentStores.size,
+      pricedItemCount: currentPricedCount,
+      expiredItemCount: currentExpiredCount,
+      diffVsCheapestComplete,
+    },
     rows,
     bestTwoStoreSplit,
     basisLabel: 'Based on current specials',
   };
+}
+
+export function formatSwapCountLabel(count: number): string | null {
+  if (count <= 0) return null;
+  return `includes ${count} ${count === 1 ? 'swap' : 'swaps'}`;
+}
+
+export function formatCurrentListComparisonLine(
+  result: ListStoreComparisonResult
+): string | null {
+  const {total, shopCount, pricedItemCount, expiredItemCount, diffVsCheapestComplete} =
+    result.currentList;
+  if (result.totalItems === 0 || pricedItemCount === 0) return null;
+
+  const shopPhrase = shopCount === 1 ? '1 shop' : `${shopCount} shops`;
+  const base = `Your list: ${formatZar(total)} at ${shopPhrase}`;
+
+  if (diffVsCheapestComplete === null) {
+    if (expiredItemCount > 0) {
+      return `${base} (${expiredItemCount} ended ${expiredItemCount === 1 ? 'item' : 'items'} left out).`;
+    }
+    return `${base}.`;
+  }
+
+  const tripPhrase = shopCount === 2 ? 'two trips' : `${shopCount} trips`;
+
+  if (diffVsCheapestComplete < -0.005) {
+    const less = formatZar(Math.abs(diffVsCheapestComplete));
+    return shopCount >= 2
+      ? `${base}, ${less} less, but ${tripPhrase}.`
+      : `${base}, ${less} less.`;
+  }
+
+  if (diffVsCheapestComplete > 0.005) {
+    return `${base} — switching saves ${formatZar(diffVsCheapestComplete)}.`;
+  }
+
+  return shopCount >= 2
+    ? `${base}, same total, but ${tripPhrase}.`
+    : `${base}, same total.`;
 }
 
 export function formatListStoreHeadline(result: ListStoreComparisonResult): string {
@@ -748,16 +838,20 @@ export function formatListStoreHeadline(result: ListStoreComparisonResult): stri
   if (result.cheapestCompleteStore) {
     const winner = result.rows.find((r) => r.store === result.cheapestCompleteStore);
     if (winner) {
+      const swapNote = formatSwapCountLabel(winner.substituteCount);
+      const swapSuffix = swapNote ? ` (${swapNote})` : '';
       return winner.isTiedCheapest
-        ? `Tied cheapest with all ${winner.totalItems} items at ${formatZar(winner.total)}`
-        : `${winner.label} has all ${winner.totalItems} items for ${formatZar(winner.total)}`;
+        ? `Tied cheapest with all ${winner.totalItems} items at ${formatZar(winner.total)}${swapSuffix}`
+        : `${winner.label} has all ${winner.totalItems} items for ${formatZar(winner.total)}${swapSuffix}`;
     }
   }
   if (result.bestTwoStoreSplit) {
     const s = result.bestTwoStoreSplit;
+    const swapNote = formatSwapCountLabel(s.substituteCount);
+    const swapSuffix = swapNote ? ` (${swapNote})` : '';
     return s.isComplete
-      ? `No single shop has all items. Split between ${s.labels[0]} + ${s.labels[1]} for ${formatZar(s.total)}.`
-      : `No single shop has all items. Best 2-shop split finds ${s.coveredCount} of ${s.totalItems} for ${formatZar(s.total)}.`;
+      ? `No single shop has all items. Split between ${s.labels[0]} + ${s.labels[1]} for ${formatZar(s.total)}${swapSuffix}.`
+      : `No single shop has all items. Best 2-shop split finds ${s.coveredCount} of ${s.totalItems} for ${formatZar(s.total)}${swapSuffix}.`;
   }
   return 'No single shop has all items on current specials.';
 }

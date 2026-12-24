@@ -4,7 +4,9 @@ import {formatZar} from '../lib/format';
 import {
   buildRejectedSubstituteKey,
   compareListAcrossStores,
+  formatCurrentListComparisonLine,
   formatListStoreHeadline,
+  formatSwapCountLabel,
   type ListStoreComparisonRow,
   type ListStoreItemMatch,
   type TwoStoreListSplit,
@@ -156,17 +158,20 @@ function TwoStoreSplitCard({
           </p>
           <p className="text-xs text-zinc-600 dark:text-zinc-400">
             {split.coveredCount} of {split.totalItems} items found
-            {split.substituteCount > 0
-              ? ` · ${split.substituteCount} ${
-                  split.substituteCount === 1 ? 'substitute' : 'substitutes'
-                }`
-              : ''}
           </p>
         </div>
-        <div className="text-right shrink-0 tabular-nums">
-          <p className="font-mono text-lg font-bold text-zinc-900 dark:text-zinc-100">
+        <div className="flex flex-col items-end text-right shrink-0 tabular-nums">
+          <p className="font-mono text-lg font-bold leading-tight text-zinc-900 dark:text-zinc-100">
             {formatZar(split.total)}
           </p>
+          {formatSwapCountLabel(split.substituteCount) && (
+            <span
+              data-testid="cheapest-split-swaps"
+              className="text-xs font-medium text-amber-800 dark:text-amber-300 whitespace-nowrap"
+            >
+              {formatSwapCountLabel(split.substituteCount)}
+            </span>
+          )}
           <p className="text-xs text-zinc-600 dark:text-zinc-400">
             {split.isComplete ? 'All items' : `${split.missingItems.length} missing`}
           </p>
@@ -296,11 +301,6 @@ function ShopRowCard({
             </div>
             <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">
               {row.foundCount} of {row.totalItems} items found
-              {row.substituteCount > 0
-                ? ` · ${row.substituteCount} ${
-                    row.substituteCount === 1 ? 'substitute' : 'substitutes'
-                  }`
-                : ''}
             </p>
             {row.savingVsNextComplete !== null && row.savingVsNextComplete > 0 && (
               <p className="mt-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
@@ -312,16 +312,26 @@ function ShopRowCard({
 
         <div className="text-right shrink-0 tabular-nums">
           {row.foundCount > 0 ? (
-            <p className="font-mono text-base font-bold text-zinc-900 dark:text-zinc-100">
-              {formatZar(row.total)}
-            </p>
+            <div className="flex flex-col items-end">
+              <p className="font-mono text-base font-bold leading-tight text-zinc-900 dark:text-zinc-100">
+                {formatZar(row.total)}
+              </p>
+              {formatSwapCountLabel(row.substituteCount) && (
+                <span
+                  data-testid={`cheapest-swaps-${row.store}`}
+                  className="text-xs font-medium text-amber-800 dark:text-amber-300 whitespace-nowrap"
+                >
+                  {formatSwapCountLabel(row.substituteCount)}
+                </span>
+              )}
+              {!row.isComplete && (
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">Found items only</p>
+              )}
+            </div>
           ) : (
             <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
               No matches
             </p>
-          )}
-          {row.foundCount > 0 && !row.isComplete && (
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">Found items only</p>
           )}
         </div>
       </div>
@@ -476,13 +486,14 @@ export function CheapestStoreSheet({
   };
 
   const headline = comparison ? formatListStoreHeadline(comparison) : '';
+  const currentListLine = comparison ? formatCurrentListComparisonLine(comparison) : null;
 
   return (
     <BottomSheet
       open={open}
       onClose={onClose}
       titleId="cheapest-store-sheet-title"
-      title="Cheapest store"
+      title="Cheapest single shop"
       subtitle="Based on current specials"
       maxWidthClass="sm:max-w-lg"
       closeAriaLabel="Close cheapest store comparison"
@@ -494,7 +505,15 @@ export function CheapestStoreSheet({
         {comparison && (
           <>
             <div className="rounded-xl bg-zinc-100/90 dark:bg-zinc-800/70 px-3 py-2.5 text-xs text-zinc-700 dark:text-zinc-300 space-y-1">
-              <p className="font-semibold text-zinc-900 dark:text-zinc-100">
+              {currentListLine && (
+                <p
+                  data-testid="cheapest-current-list-line"
+                  className="font-bold text-zinc-900 dark:text-zinc-100 tabular-nums"
+                >
+                  {currentListLine}
+                </p>
+              )}
+              <p className="font-medium text-zinc-800 dark:text-zinc-200">
                 {headline}
               </p>
               <p className="flex items-start gap-1.5 text-zinc-600 dark:text-zinc-400">

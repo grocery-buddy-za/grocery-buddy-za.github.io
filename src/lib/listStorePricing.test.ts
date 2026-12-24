@@ -3,7 +3,9 @@ import test from 'node:test';
 import {
   buildRejectedSubstituteKey,
   compareListAcrossStores,
+  formatCurrentListComparisonLine,
   formatListStoreHeadline,
+  formatSwapCountLabel,
 } from './listStorePricing';
 import {parseSize} from './matcher';
 import type {CatalogueMeta, IndexedProduct, ShopKey} from '../types/grocery';
@@ -355,4 +357,117 @@ test('shows the cheapest 2-shop split when no single shop has all items', () => 
   assert.equal(res.bestTwoStoreSplit!.total, 51);
   assert.equal(res.bestTwoStoreSplit!.isComplete, true);
   assert.match(formatListStoreHeadline(res), /R51\.00/);
+});
+
+test('reports current list R104.94 at 2 shops, R5.04 less, but two trips', () => {
+  // Shopper's list spans 2 shops: Shoprite milk R49.94 + Checkers coffee R55.00 = R104.94
+  const milkSr = makeProduct({
+    id: 'sr-milk',
+    name: 'Clover Full Cream Milk 2L',
+    store: 'shoprite',
+    price: 49.94,
+    eans: ['6001299010011'],
+  });
+  const coffeeChk = makeProduct({
+    id: 'chk-coffee',
+    name: 'Jacobs Kronung Instant Coffee 200g',
+    store: 'checkers',
+    price: 55.0,
+    category: 'hot',
+    aisleKey: 'hot-coffee',
+    eans: ['8711000516119'],
+  });
+  // Cheapest single shop (Pick n Pay) carries both items for R109.98 (R5.04 more than R104.94)
+  const milkPnp = makeProduct({
+    id: 'pnp-milk',
+    name: 'Clover Full Cream Milk 2L',
+    store: 'pnp',
+    price: 51.99,
+    eans: ['6001299010011'],
+  });
+  const coffeePnp = makeProduct({
+    id: 'pnp-coffee',
+    name: 'Jacobs Kronung Instant Coffee 200g',
+    store: 'pnp',
+    price: 57.99,
+    category: 'hot',
+    aisleKey: 'hot-coffee',
+    eans: ['8711000516119'],
+  });
+
+  const catalogue = [milkSr, coffeeChk, milkPnp, coffeePnp];
+  const byId = new Map(catalogue.map((p) => [p.id, p]));
+
+  const res = compareListAcrossStores({
+    order: {'sr-milk': 1, 'chk-coffee': 1},
+    byId,
+    catalogue,
+    catalogueMeta: makeMeta(),
+    todayIso: '2026-12-24',
+  });
+
+  assert.equal(res.currentList.total, 104.94);
+  assert.equal(res.currentList.shopCount, 2);
+  assert.equal(res.currentList.diffVsCheapestComplete, -5.04);
+  assert.equal(
+    formatCurrentListComparisonLine(res),
+    'Your list: R104.94 at 2 shops, R5.04 less, but two trips.'
+  );
+});
+
+test('says how much switching saves when current list is more expensive and labels swaps', () => {
+  // Current list at 2 shops: R49.94 + R60.04 = R109.98
+  const milkSr = makeProduct({
+    id: 'sr-milk',
+    name: 'Clover Full Cream Milk 2L',
+    store: 'shoprite',
+    price: 49.94,
+  });
+  const coffeeChk = makeProduct({
+    id: 'chk-coffee',
+    name: 'Jacobs Kronung Instant Coffee 200g',
+    store: 'checkers',
+    price: 60.04,
+    category: 'hot',
+    aisleKey: 'hot-coffee',
+  });
+  // Pick n Pay has 2 cheaper substitutes totaling R104.94 (saves R5.04!)
+  const milkSubPnp = makeProduct({
+    id: 'pnp-parmalat',
+    name: 'Parmalat Full Cream Milk 2L',
+    store: 'pnp',
+    price: 49.94,
+  });
+  const coffeeSubPnp = makeProduct({
+    id: 'pnp-nescafe',
+    name: 'Nescafe Gold Instant Coffee 200g',
+    store: 'pnp',
+    price: 55.0,
+    category: 'hot',
+    aisleKey: 'hot-coffee',
+  });
+
+  const catalogue = [milkSr, coffeeChk, milkSubPnp, coffeeSubPnp];
+  const byId = new Map(catalogue.map((p) => [p.id, p]));
+
+  const res = compareListAcrossStores({
+    order: {'sr-milk': 1, 'chk-coffee': 1},
+    byId,
+    catalogue,
+    catalogueMeta: makeMeta(),
+    todayIso: '2026-12-24',
+  });
+
+  assert.equal(res.currentList.total, 109.98);
+  assert.equal(res.currentList.shopCount, 2);
+  assert.equal(res.currentList.diffVsCheapestComplete, 5.04);
+  assert.equal(
+    formatCurrentListComparisonLine(res),
+    'Your list: R109.98 at 2 shops — switching saves R5.04.'
+  );
+  assert.equal(formatSwapCountLabel(0), null);
+  assert.equal(formatSwapCountLabel(1), 'includes 1 swap');
+  assert.equal(formatSwapCountLabel(2), 'includes 2 swaps');
+  assert.equal(res.rows[0].substituteCount, 2);
+  assert.match(formatListStoreHeadline(res), /includes 2 swaps/);
 });
