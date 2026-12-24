@@ -1,7 +1,12 @@
-import {lazy, Suspense} from 'react';
+import {lazy, Suspense, useEffect, useState} from 'react';
+import {CreditCard, X} from 'lucide-react';
 import type {FeedbackPrefill} from '../FeedbackSection';
 import type {LegalTab} from '../LegalModal';
 import type {GoogleUser} from '../../lib/google';
+import {
+  type MemberCardPrompt,
+  subscribeMemberCardPrompt,
+} from '../../lib/cardPrompt';
 import {formatZar, getShopInfo} from '../../lib/format';
 import {getSingleUnitPrice} from '../../lib/matcher';
 import {DEFAULT_BUDGET_MODE_CONFIG} from '../../lib/budgetSolver';
@@ -181,6 +186,14 @@ export function AppModals({
   onSaveReceiptConsent,
   onSaveReceiptSlip,
 }: AppModalsProps) {
+  const [cardPrompt, setCardPrompt] = useState<MemberCardPrompt | null>(null);
+
+  useEffect(() => {
+    return subscribeMemberCardPrompt((next) => {
+      setCardPrompt(next);
+    });
+  }, []);
+
   return (
     <>
       {openProduct && (
@@ -199,6 +212,7 @@ export function AppModals({
             onClose={onCloseProduct}
             onToggleOrder={onToggleOrder}
             onToggleWatch={onToggleWatchProduct}
+            onToggleCard={onToggleCard}
             onAddToPantry={(prod) =>
               onAddPantryItem(
                 prod.name,
@@ -470,6 +484,57 @@ export function AppModals({
             onStartBuddy={onStartBuddyFromWelcome}
           />
         </Suspense>
+      )}
+
+      {cardPrompt && !ownedCards.includes(cardPrompt.card) && (
+        <div
+          role="dialog"
+          aria-live="polite"
+          data-testid="member-card-prompt"
+          className="fixed inset-x-3 bottom-24 z-50 mx-auto max-w-md rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-3.5 shadow-lg sm:bottom-6"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2.5">
+              <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gb-brand)]" aria-hidden="true" />
+              <div className="text-xs leading-snug text-[var(--gb-text)]">
+                <p className="font-bold">{cardPrompt.question}</p>
+                <p className="mt-0.5 text-[var(--gb-text-secondary)]">
+                  We only count member prices in totals after you tap below.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label="Dismiss"
+              onClick={() => setCardPrompt(null)}
+              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg text-[var(--gb-text-muted)] hover:bg-[var(--gb-surface-alt)]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="mt-3 flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="member-card-prompt-yes"
+              onClick={() => {
+                onToggleCard(cardPrompt.card);
+                onNotify(`Added ${cardPrompt.cardName} to your cards`);
+                setCardPrompt(null);
+              }}
+              className="inline-flex min-h-[40px] flex-1 items-center justify-center rounded-xl bg-[var(--gb-brand)] px-3 text-xs font-bold text-white hover:bg-[var(--gb-brand-hover)] cursor-pointer"
+            >
+              {cardPrompt.actionLabel}
+            </button>
+            <button
+              type="button"
+              data-testid="member-card-prompt-dismiss"
+              onClick={() => setCardPrompt(null)}
+              className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)] px-3 text-xs font-semibold text-[var(--gb-text-secondary)] hover:text-[var(--gb-text)] cursor-pointer"
+            >
+              Not now
+            </button>
+          </div>
+        </div>
       )}
     </>
   );

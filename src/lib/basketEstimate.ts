@@ -6,7 +6,6 @@ import type {
   LoyaltyCardKey,
 } from '../types/grocery';
 import {
-  ALL_LOYALTY_CARDS,
   classifyProduct,
   getSingleUnitPrice,
   searchSingleItemComparison,
@@ -163,7 +162,7 @@ export function normalizeDraftPriceKey(label: string): string {
 export function buildDraftPriceMapFromLabels(
   labels: string[],
   catalogue: IndexedProduct[],
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): Map<string, number> {
   const prices = new Map<string, number>();
   if (catalogue.length === 0) return prices;
@@ -181,7 +180,7 @@ export function buildDraftPriceMapFromLabels(
 export function buildDraftPriceMap(
   items: Pick<DraftItem, 'label'>[],
   catalogue: IndexedProduct[],
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): Map<string, number> {
   return buildDraftPriceMapFromLabels(
     items.map((item) => item.label),

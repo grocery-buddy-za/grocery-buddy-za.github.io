@@ -16,7 +16,6 @@ import {
 } from './deliveryRules';
 import {formatZar} from './format';
 import {
-  ALL_LOYALTY_CARDS,
   computeProductCostForQty,
   getEffectiveUnitCost,
   parseSingleQuery,
@@ -428,7 +427,7 @@ export function priceStokvelHamper(params: {
   const {
     stokvel,
     catalogue,
-    ownedCards = ALL_LOYALTY_CARDS,
+    ownedCards = [],
     fuel = DEFAULT_FUEL_PREFERENCES,
     branchDistancesKm = {},
     fallbackExtraStopCost = 35,
@@ -659,7 +658,7 @@ export function evaluateHamperAffordability(params: {
   catalogue: IndexedProduct[];
   ownedCards?: LoyaltyCardKey[];
 }): AffordabilityResult {
-  const {costAnalysis, pot, catalogue, ownedCards = ALL_LOYALTY_CARDS} = params;
+  const {costAnalysis, pot, catalogue, ownedCards = []} = params;
   const hamperTotal = costAnalysis.splitWinsAfterTravel
     ? costAnalysis.splitTrueTotal
     : costAnalysis.cheapestSingleStore?.total ?? 0;

@@ -35,7 +35,6 @@ import {t} from '../lib/i18n';
 import {computeBudgetProgress, summarizeMonthlySpending} from '../lib/insights';
 import {formatMultiBuyLabel} from '../lib/promoNormalizer';
 import {
-  ALL_LOYALTY_CARDS,
   computeOrderLineSaving,
   computeProductCostForQty,
   formatEffectiveUnitPrice,
@@ -98,6 +97,7 @@ interface OrderViewProps {
   receiptSlips?: StoredReceiptSlip[];
   onOpenReceiptScanner?: () => void;
   onDeleteAllReceiptSlips?: () => Promise<void> | void;
+  onToggleCard?: (card: LoyaltyCardKey) => void;
 }
 
 type RemovedOrderUndo =
@@ -285,7 +285,7 @@ export function OrderView({
   checkedIds,
   customItems,
   budget,
-  ownedCards = ALL_LOYALTY_CARDS,
+  ownedCards = [],
   catalogueUpdated,
   spendingHistory,
   showUnitPrices,
@@ -309,6 +309,7 @@ export function OrderView({
   receiptSlips = [],
   onOpenReceiptScanner,
   onDeleteAllReceiptSlips,
+  onToggleCard,
 }: OrderViewProps) {
   const [localShowUnitPrices, setLocalShowUnitPrices] = useState(true);
   const unitPricesEnabled = showUnitPrices ?? localShowUnitPrices;
@@ -899,6 +900,23 @@ export function OrderView({
                                 )}
                               </div>
                             </button>
+                            {item.card &&
+                              item.card !== 'vitality' &&
+                              !ownedCards.includes(item.card) &&
+                              onToggleCard &&
+                              ((item.cardPrice > 0 && item.cardPrice < item.price) ||
+                                Boolean(item.multiBuy && item.multiBuy.qty > 1)) && (
+                                <button
+                                  type="button"
+                                  data-testid="order-have-card-btn"
+                                  onClick={() => onToggleCard(item.card!)}
+                                  className="mt-1.5 inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/40 px-2.5 py-1 text-xs font-semibold text-teal-800 dark:text-teal-300 hover:bg-teal-100/80 transition-colors cursor-pointer"
+                                >
+                                  <span>
+                                    I have this card ({getStoreLoyaltyProgram(item.store).name})
+                                  </span>
+                                </button>
+                              )}
                             {nudge && (
                               <button
                                 type="button"

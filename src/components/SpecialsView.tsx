@@ -6,7 +6,6 @@ import {
 } from '../data/storeCatalogues';
 import {SPECIALS_PAGE_SIZE, useSpecialsData} from '../hooks/useSpecialsData';
 import {t} from '../lib/i18n';
-import {ALL_LOYALTY_CARDS} from '../lib/matcher';
 import {
   getActiveRows,
   SEASONAL_ROWS,
@@ -56,6 +55,7 @@ interface SpecialsViewProps {
   onOpenProduct: (id: string) => void;
   onQuickItemShortcut: (query: string) => void;
   onOpenBarcodeScanner?: () => void;
+  onToggleCard?: (card: LoyaltyCardKey) => void;
 }
 
 export function SpecialsView({
@@ -66,7 +66,7 @@ export function SpecialsView({
   catalogueWarning = null,
   onRetryLoad,
   order,
-  ownedCards = ALL_LOYALTY_CARDS,
+  ownedCards = [],
   watchedItems,
   showUnitPrices,
   onToggleUnitPrices,
@@ -75,6 +75,7 @@ export function SpecialsView({
   onToggleWatch,
   onOpenProduct,
   onQuickItemShortcut,
+  onToggleCard,
 }: SpecialsViewProps) {
   const [localShowUnitPrices, setLocalShowUnitPrices] = useState(true);
   const [comingSoonNotice, setComingSoonNotice] = useState<string | null>(null);
@@ -262,6 +263,7 @@ export function SpecialsView({
         onOpenProduct={onOpenProduct}
         onToggleOrder={onToggleOrder}
         onToggleWatch={onToggleWatch}
+        onToggleCard={onToggleCard}
         sortLabel={
           s.sortBy === 'best'
             ? s.deferredSearchQuery.trim()

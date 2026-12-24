@@ -1,7 +1,6 @@
 import type {IndexedProduct, LoyaltyCardKey} from '../types/grocery';
 import {formatZar, getShopInfo} from './format';
 import {
-  ALL_LOYALTY_CARDS,
   getSingleUnitPrice,
   searchSingleItemComparison,
 } from './matcher';
@@ -88,7 +87,7 @@ export function isPaydayWindow(
 
 export function buildPaydayBasket(
   catalogue: IndexedProduct[],
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): PaydayBasketItem[] {
   if (catalogue.length === 0) return [];
   const items: PaydayBasketItem[] = [];

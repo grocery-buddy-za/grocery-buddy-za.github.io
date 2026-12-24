@@ -1,7 +1,6 @@
 import {SHOPS} from '../data/categories';
 import {formatZar, getJhbTodayIso, getShopInfo} from './format';
 import {
-  ALL_LOYALTY_CARDS,
   computeOrderLineSaving,
   computeProductCostForQty,
   formatEffectiveUnitPrice,
@@ -122,7 +121,7 @@ export function buildOrderPdfSummary({
   checkedIds = [],
   customItems = [],
   budget = 0,
-  ownedCards = ALL_LOYALTY_CARDS,
+  ownedCards = [],
   catalogueUpdated,
   sortByAisle = true,
   showUnitPrices = true,
@@ -298,7 +297,7 @@ export function buildOrderShareText({
   order,
   byId,
   customItems = [],
-  ownedCards = ALL_LOYALTY_CARDS,
+  ownedCards = [],
   catalogueUpdated,
 }: BuildOrderShareTextOptions): string {
   const summary = buildOrderPdfSummary({

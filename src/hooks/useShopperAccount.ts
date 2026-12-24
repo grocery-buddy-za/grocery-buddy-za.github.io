@@ -4,7 +4,10 @@ import {shouldBootstrapFirebaseOnBoot} from '../lib/authHelpers';
 import {formatZar, isShopCatalogueExpired} from '../lib/format';
 import {type GoogleUser, readStoredUser, storeUser} from '../lib/google';
 import {
-  ALL_LOYALTY_CARDS,
+  emitMemberCardPrompt,
+  getMemberCardPromptForProduct,
+} from '../lib/cardPrompt';
+import {
   buildOrderFromMode,
   classifyProduct,
   compareShopsForNeeds,
@@ -490,7 +493,7 @@ export function useShopperActions({
   fbAuthUid: string | null;
   notify: (msg: string) => void;
 }) {
-  const ownedCards = appState.ownedCards ?? ALL_LOYALTY_CARDS;
+  const ownedCards = appState.ownedCards ?? [];
   const costPerExtraStore = appState.costPerExtraStore ?? 40;
 
   const activeCatalogue = useMemo(() => {
@@ -529,14 +532,35 @@ export function useShopperActions({
       if (!wasInOrder) {
         trackEvent('basket_item_added');
       }
+      let promptToEmit: ReturnType<typeof getMemberCardPromptForProduct> = null;
       updateState((prev) => {
         const nextOrder = {...prev.order};
-        if ((nextOrder[id] || 0) > 0) delete nextOrder[id];
-        else nextOrder[id] = 1;
+        if ((nextOrder[id] || 0) > 0) {
+          delete nextOrder[id];
+          return {...prev, order: nextOrder};
+        }
+        nextOrder[id] = 1;
+        const prod = byId.get(id);
+        const prompt = getMemberCardPromptForProduct(
+          prod,
+          prev.ownedCards ?? [],
+          prev.promptedCards ?? []
+        );
+        if (prompt) {
+          promptToEmit = prompt;
+          return {
+            ...prev,
+            order: nextOrder,
+            promptedCards: [...(prev.promptedCards ?? []), prompt.card],
+          };
+        }
         return {...prev, order: nextOrder};
       });
+      if (promptToEmit) {
+        emitMemberCardPrompt(promptToEmit);
+      }
     },
-    [updateState]
+    [byId, updateState]
   );
 
   const handleAddPantryItem = useCallback(
@@ -641,7 +665,7 @@ export function useShopperActions({
       updateState((prev) => {
         const nextNeeds = append ? [...prev.needs, ...matchedNeeds].slice(0, 80) : matchedNeeds;
         const nextMode: ShopMode = append ? prev.mode : 'mix';
-        const cards = prev.ownedCards ?? ALL_LOYALTY_CARDS;
+        const cards = prev.ownedCards ?? [];
         return {
           ...prev,
           needs: nextNeeds,
@@ -657,11 +681,28 @@ export function useShopperActions({
 
   const handleQuickAddProduct = useCallback(
     (prod: IndexedProduct) => {
-      updateState((prev) => ({
-        ...prev,
-        order: {...prev.order, [prod.id]: (prev.order[prod.id] || 0) + 1},
-      }));
+      let promptToEmit: ReturnType<typeof getMemberCardPromptForProduct> = null;
+      updateState((prev) => {
+        const nextOrder = {...prev.order, [prod.id]: (prev.order[prod.id] || 0) + 1};
+        const prompt = getMemberCardPromptForProduct(
+          prod,
+          prev.ownedCards ?? [],
+          prev.promptedCards ?? []
+        );
+        if (prompt) {
+          promptToEmit = prompt;
+          return {
+            ...prev,
+            order: nextOrder,
+            promptedCards: [...(prev.promptedCards ?? []), prompt.card],
+          };
+        }
+        return {...prev, order: nextOrder};
+      });
       notify(`Added ${prod.name} (${formatZar(getSingleUnitPrice(prod, ownedCards))}) to My Order`);
+      if (promptToEmit) {
+        emitMemberCardPrompt(promptToEmit);
+      }
     },
     [notify, ownedCards, updateState]
   );
@@ -669,7 +710,7 @@ export function useShopperActions({
   const handleSyncOrderFromNeeds = useCallback(() => {
     updateState((prev) => ({
       ...prev,
-      order: buildOrderFromMode(prev.needs, prev.mode, byId, prev.ownedCards ?? ALL_LOYALTY_CARDS),
+      order: buildOrderFromMode(prev.needs, prev.mode, byId, prev.ownedCards ?? []),
     }));
   }, [byId, updateState]);
 
@@ -679,7 +720,7 @@ export function useShopperActions({
       const {needs: matchedNeeds, missed} = matchShoppingList(items.join(', '), catalogue, ownedCards);
       updateState((prev) => {
         const nextNeeds = [...prev.needs, ...matchedNeeds];
-        const nextOrder = buildOrderFromMode(nextNeeds, prev.mode, byId, prev.ownedCards ?? ALL_LOYALTY_CARDS);
+        const nextOrder = buildOrderFromMode(nextNeeds, prev.mode, byId, prev.ownedCards ?? []);
         const newCustom = missed.map((m, idx) => ({
           id: `custom-${Date.now()}-${idx}`,
           name: m,
@@ -702,7 +743,7 @@ export function useShopperActions({
   const handleToggleCard = useCallback(
     (card: LoyaltyCardKey) => {
       updateState((prev) => {
-        const current = prev.ownedCards ?? ALL_LOYALTY_CARDS;
+        const current = prev.ownedCards ?? [];
         const nextCards = current.includes(card)
           ? current.filter((c) => c !== card)
           : [...current, card];
@@ -731,7 +772,7 @@ export function useShopperActions({
           ...prev,
           needs: nextNeeds,
           mode: substituteProduct.store,
-          order: buildOrderFromMode(nextNeeds, substituteProduct.store, byId, prev.ownedCards ?? ALL_LOYALTY_CARDS),
+          order: buildOrderFromMode(nextNeeds, substituteProduct.store, byId, prev.ownedCards ?? []),
         };
       });
       notify(`Substituted ${substituteProduct.name}`);
@@ -751,7 +792,7 @@ export function useShopperActions({
           ...prev,
           needs: nextNeeds,
           mode: store,
-          order: buildOrderFromMode(nextNeeds, store, byId, prev.ownedCards ?? ALL_LOYALTY_CARDS),
+          order: buildOrderFromMode(nextNeeds, store, byId, prev.ownedCards ?? []),
         };
       });
       notify(
@@ -772,7 +813,7 @@ export function useShopperActions({
         return {
           ...prev,
           needs: nextNeeds,
-          order: buildOrderFromMode(nextNeeds, prev.mode, byId, prev.ownedCards ?? ALL_LOYALTY_CARDS),
+          order: buildOrderFromMode(nextNeeds, prev.mode, byId, prev.ownedCards ?? []),
         };
       });
     },

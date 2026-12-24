@@ -35,6 +35,7 @@ export interface SpecialsProductCardProps {
   onOpenProduct: (id: string) => void;
   onToggleOrder: (id: string) => void;
   onToggleWatch: (item: IndexedProduct) => void;
+  onToggleCard?: (card: LoyaltyCardKey) => void;
 }
 
 function getReadableSizeLabel(item: IndexedProduct): string {
@@ -62,6 +63,7 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
   onShare,
   onOpenProduct,
   onToggleOrder,
+  onToggleCard,
 }: SpecialsProductCardProps) {
   const inOrder = qty > 0;
   const shopLabel = getShopInfo(item.store).label;
@@ -290,6 +292,20 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
 
       {/* Add to list and Share as full-width buttons so labels never truncate */}
       <div className="mt-auto pt-4 flex flex-col gap-2">
+        {item.card &&
+          item.card !== 'vitality' &&
+          !ownedCards.includes(item.card) &&
+          (hasCardSpecial || Boolean(item.multiBuy && item.multiBuy.qty > 1)) &&
+          onToggleCard && (
+            <button
+              type="button"
+              data-testid="specials-have-card-btn"
+              onClick={() => onToggleCard(item.card!)}
+              className="inline-flex min-h-[36px] w-full items-center justify-center rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)] px-3 py-1.5 text-xs font-semibold text-[var(--gb-info-on-soft)] hover:border-[var(--gb-info)]/50 transition-colors cursor-pointer"
+            >
+              {t(language, 'compare_have_card')}
+            </button>
+          )}
         <button
           type="button"
           onClick={() => onToggleOrder(item.id)}

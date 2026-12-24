@@ -8,7 +8,7 @@ import type {
   ShopKey,
 } from '../types/grocery';
 import {formatShortDate, formatZar} from './format';
-import {ALL_LOYALTY_CARDS, computeProductCostForQty, getSingleUnitPrice} from './matcher';
+import {computeProductCostForQty, getSingleUnitPrice} from './matcher';
 
 export type TravelMode = 'car' | 'taxi' | 'walking';
 export type WhereToBuyTab = 'best_value' | 'cheapest' | 'nearest';
@@ -476,7 +476,7 @@ export function buildWhereToBuyRankings(params: {
     travelPrefs,
     needs = [],
     byId,
-    ownedCards = ALL_LOYALTY_CARDS,
+    ownedCards = [],
   } = params;
   const activeRows = comparisonRows.filter((r) => r.totalNeeds > 0 && r.matchedCount > 0);
   if (activeRows.length === 0) {
@@ -844,7 +844,7 @@ export function formatQuickCheapestNearYou(params: {
   branches: StoreBranchResult[];
   ownedCards?: LoyaltyCardKey[];
 }): QuickCheapestNearYouInfo | null {
-  const {result, branches, ownedCards = ALL_LOYALTY_CARDS} = params;
+  const {result, branches, ownedCards = []} = params;
   if (!result || branches.length === 0) return null;
 
   const branchByStore = pickNearestBranchPerChain(branches);

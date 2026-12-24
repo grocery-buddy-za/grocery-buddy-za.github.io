@@ -917,7 +917,7 @@ export function computeUnitPrice(
 export function compareOffersByValue(
   a: IndexedProduct,
   b: IndexedProduct,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS,
+  ownedCards: LoyaltyCardKey[] = [],
   preferredKind?: UnitPriceInfo['unitKind'] | null
 ): number {
   const aKind = a.unitPrice?.unitKind ?? null;
@@ -961,7 +961,7 @@ function getMajorityUnitKind(
 
 export function getEffectivePrice(
   product: IndexedProduct,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): number {
   if (!product.card) {
     return Math.min(product.price, product.cardPrice || product.price);
@@ -975,14 +975,14 @@ export function getEffectivePrice(
 /** Single-unit (qty = 1) effective price — strips multi-buy bundle totals so single items compare fairly */
 export function getSingleUnitPrice(
   product: IndexedProduct,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): number {
   return computeProductCostForQty(product, 1, ownedCards).cost;
 }
 
 export function getEffectiveUnitCost(
   product: IndexedProduct,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): number {
   const qualifies = !product.card || ownedCards.includes(product.card);
   if (product.unitPrice) {
@@ -1012,7 +1012,7 @@ export function getEffectiveUnitCost(
 
 export function formatEffectiveUnitPrice(
   product: IndexedProduct,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): string {
   if (product.unitPrice) {
     const unitCost = getEffectiveUnitCost(product, ownedCards);
@@ -1059,7 +1059,7 @@ function resolveMultiBuyBundlePrice(
 /** Resolves the effective bundle total for a multi-buy product given the user's loyalty cards */
 export function getEffectiveMultiBuyBundlePrice(
   product: IndexedProduct,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): number {
   const rule = product.multiBuy;
   if (!rule || rule.qty <= 1) return getEffectivePrice(product, ownedCards);
@@ -1069,7 +1069,7 @@ export function getEffectiveMultiBuyBundlePrice(
 
 export function getProductSavingAmount(
   product: IndexedProduct,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): number {
   const qualifies = !product.card || ownedCards.includes(product.card);
   if (!qualifies) return 0;
@@ -1092,7 +1092,7 @@ export function getProductSavingAmount(
 export function getMultiBuyNudge(
   product: IndexedProduct,
   qty: number,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): MultiBuyNudge | null {
   const rule = product.multiBuy;
   if (!rule || rule.qty <= 1 || qty <= 0) return null;
@@ -1131,7 +1131,7 @@ export function getMultiBuyNudge(
 export function computeProductCostForQty(
   product: IndexedProduct,
   qty: number,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): {
   cost: number;
   cardSaved: number;
@@ -1201,7 +1201,7 @@ export function computeProductCostForQty(
 export function computeOrderLineSaving(
   product: IndexedProduct,
   qty: number,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): number {
   const q = Math.max(0, Math.floor(qty || 0));
   if (q === 0) return 0;
@@ -2284,7 +2284,7 @@ export function scoreCandidatesForQuery(
   parsed: ParsedQuery,
   catalogue: IndexedProduct[],
   strict: boolean,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ) {
   const {
     tokens,
@@ -2638,7 +2638,7 @@ export function getNeedSizeMismatches(
 export function matchShoppingList(
   inputText: string,
   catalogue: IndexedProduct[],
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): {needs: ListNeed[]; missed: string[]} {
   const parts = inputText
     .split(/[,\n;]+|\s+and\s+/i)
@@ -2730,7 +2730,7 @@ export interface SingleItemSearchResult {
 export function searchSingleItemComparison(
   rawQuery: string,
   catalogue: IndexedProduct[],
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): SingleItemSearchResult | null {
   const trimmed = rawQuery.trim();
   if (!trimmed) return null;
@@ -3068,7 +3068,7 @@ function compareOffersByEffectiveUnit(
 export function sortSingleItemOffersByMode(
   res: SingleItemSearchResult,
   mode: SingleItemSortMode,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): SingleItemSearchResult {
   if (mode === 'price') return res;
 
@@ -3106,7 +3106,7 @@ export function buildOrderFromMode(
   needs: ListNeed[],
   mode: 'mix' | ShopKey,
   byId: Map<string, IndexedProduct>,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): Record<string, number> {
   const nextOrder: Record<string, number> = {};
   for (const n of needs) {
@@ -3185,7 +3185,7 @@ export function compareShopsForNeeds(
   needs: ListNeed[],
   byId: Map<string, IndexedProduct>,
   catalogue: IndexedProduct[] = [],
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): {mixTotal: number; rows: ShopComparisonRow[]} {
   let mixTotal = 0;
   const sizeMismatchByNeed = new Map<string, Partial<Record<ShopKey, string>>>();
@@ -3316,7 +3316,7 @@ export function smartFillUnderBudget(
   needs: ListNeed[],
   budget: number,
   byId: Map<string, IndexedProduct>,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS,
+  ownedCards: LoyaltyCardKey[] = [],
   catalogue: IndexedProduct[] = [],
   costPerExtraStore = 0
 ): {

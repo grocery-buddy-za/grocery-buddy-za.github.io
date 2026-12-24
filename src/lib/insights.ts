@@ -6,7 +6,6 @@ import {
   getShopFreshness,
 } from './format';
 import {
-  ALL_LOYALTY_CARDS,
   computeProductCostForQty,
   getSingleUnitPrice,
   getTokenVariants,
@@ -222,7 +221,7 @@ const STORE_ORDER: ShopKey[] = [
 export function computeBasketSplit(
   needs: ListNeed[],
   byId: Map<string, IndexedProduct>,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS,
+  ownedCards: LoyaltyCardKey[] = [],
   costPerExtraStore = 40
 ): BasketSplitPlan {
   const safeExtraCost = Math.max(0, Number(costPerExtraStore) || 0);
@@ -391,7 +390,7 @@ export type WatchMatchResult = WatchlistMatch;
 export function findWatchlistMatches(
   watchedItems: WatchedItem[],
   catalogue: IndexedProduct[],
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS,
+  ownedCards: LoyaltyCardKey[] = [],
   catalogueMeta: CatalogueMeta | null = null
 ): WatchlistMatch[] {
   const results: WatchlistMatch[] = [];

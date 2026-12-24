@@ -143,6 +143,7 @@ test('buildOrderPdfSummary groups by store, sorts by aisle, and calculates total
     checkedIds: [tea.id],
     customItems,
     budget: 500,
+    ownedCards: ['smart_shopper'],
     catalogueUpdated: '2026-12-04',
     sortByAisle: true,
     includeChecked: true,

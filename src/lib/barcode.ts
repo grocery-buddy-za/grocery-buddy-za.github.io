@@ -1,5 +1,4 @@
 import {
-  ALL_LOYALTY_CARDS,
   classifyProduct,
   getSingleUnitPrice,
   searchSingleItemComparison,
@@ -310,7 +309,7 @@ async function fetchOpenFactsProduct(
 export async function lookupBarcodeDetailed(
   rawCode: string,
   catalogue: IndexedProduct[] = [],
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS,
+  ownedCards: LoyaltyCardKey[] = [],
   options?: {
     fetchImpl?: typeof fetch;
     timeoutMs?: number;
@@ -569,7 +568,7 @@ export async function lookupBarcodeDetailed(
 export async function lookupBarcodeProduct(
   rawCode: string,
   catalogue: IndexedProduct[] = [],
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): Promise<BarcodeLookupResult | null> {
   const outcome = await lookupBarcodeDetailed(rawCode, catalogue, ownedCards);
   return outcome.status === 'found' ? outcome.result : null;

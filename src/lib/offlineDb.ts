@@ -58,6 +58,7 @@ export interface PersistedAppState {
   monthlyBudgetGoal: number;
   familyCode: string | null;
   ownedCards?: LoyaltyCardKey[];
+  promptedCards?: LoyaltyCardKey[];
   costPerExtraStore?: number;
   budgetConfig?: BudgetModeConfig;
   budgetItemTiers?: Record<string, BudgetItemTier>;
@@ -189,14 +190,8 @@ export const DEFAULT_APP_STATE: PersistedAppState = {
   spendingHistory: [],
   monthlyBudgetGoal: 3500,
   familyCode: null,
-  ownedCards: [
-    'xtra',
-    'smart_shopper',
-    'wrewards',
-    'mcard',
-    'better_rewards',
-    'clubcard',
-  ],
+  ownedCards: [],
+  promptedCards: [],
   costPerExtraStore: 40,
   budgetConfig: {
     enabled: false,
@@ -518,7 +513,11 @@ export function normalizeAppState(
 
   const ownedCards: LoyaltyCardKey[] = Array.isArray(raw.ownedCards)
     ? Array.from(new Set(raw.ownedCards.filter((c) => VALID_CARDS.has(c))))
-    : DEFAULT_APP_STATE.ownedCards!;
+    : [];
+
+  const promptedCards: LoyaltyCardKey[] = Array.isArray(raw.promptedCards)
+    ? Array.from(new Set(raw.promptedCards.filter((c) => VALID_CARDS.has(c))))
+    : [];
 
   const costPerExtraStore =
     typeof raw.costPerExtraStore === 'number' && Number.isFinite(raw.costPerExtraStore)
@@ -774,6 +773,7 @@ export function normalizeAppState(
       : [],
     language: isSupportedLanguage(raw.language) ? raw.language : 'en',
     ownedCards,
+    promptedCards,
     costPerExtraStore,
     budgetConfig,
     budgetItemTiers,

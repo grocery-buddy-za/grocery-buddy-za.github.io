@@ -1,6 +1,5 @@
 import {getShopInfo, formatShortDate, formatZar, getStoreLoyaltyProgram} from './format';
 import {
-  ALL_LOYALTY_CARDS,
   compareOffersByValue,
   computeUnitPrice,
   getEffectiveUnitCost,
@@ -187,7 +186,7 @@ export interface PackUnitPriceDisplay {
 
 export function formatPackUnitPrice(
   product: IndexedProduct,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): PackUnitPriceDisplay {
   const unitInfo =
     product.unitPrice ??

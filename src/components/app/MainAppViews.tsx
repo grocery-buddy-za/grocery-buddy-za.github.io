@@ -4,7 +4,6 @@ import {recordMeaningfulInstallAction} from '../../lib/installPromo';
 import {formatZar} from '../../lib/format';
 import type {GoogleUser} from '../../lib/google';
 import {
-  ALL_LOYALTY_CARDS,
   buildOrderFromMode,
   searchSingleItemComparison,
   smartFillUnderBudget,
@@ -473,7 +472,7 @@ export function MainAppViews({
                         prev.needs,
                         mode,
                         byId,
-                        prev.ownedCards ?? ALL_LOYALTY_CARDS
+                        prev.ownedCards ?? []
                       ),
                     }))
                   }
@@ -615,6 +614,7 @@ export function MainAppViews({
                   onRetryLoad={onRetryCatalogue}
                   order={appState.order}
                   ownedCards={ownedCards}
+                  onToggleCard={actions.handleToggleCard}
                   watchedItems={appState.watchedItems}
                   showUnitPrices={showUnitPrices}
                   onToggleUnitPrices={onToggleUnitPrices}
@@ -639,6 +639,7 @@ export function MainAppViews({
                   customItems={appState.customItems}
                   budget={appState.budget}
                   ownedCards={ownedCards}
+                  onToggleCard={actions.handleToggleCard}
                   catalogueUpdated={catalogueMeta?.updated}
                   spendingHistory={appState.spendingHistory}
                   showUnitPrices={showUnitPrices}

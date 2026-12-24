@@ -27,7 +27,6 @@ import {describePricingConditions} from '../lib/honestComparison';
 import {usePriceInsight} from '../hooks/usePriceInsight';
 import {t, tFormat} from '../lib/i18n';
 import {
-  ALL_LOYALTY_CARDS,
   getRelatedProducts,
   getSingleUnitPrice,
 } from '../lib/matcher';
@@ -75,6 +74,7 @@ interface ProductSheetProps {
   onAddToPantry: (product: IndexedProduct) => void;
   onSelectProduct: (id: string) => void;
   onReportIssue?: (product: IndexedProduct) => void;
+  onToggleCard?: (card: LoyaltyCardKey) => void;
 }
 
 export function ProductSheet({
@@ -82,7 +82,7 @@ export function ProductSheet({
   catalogue,
   shopMeta,
   allShopMetas,
-  ownedCards = ALL_LOYALTY_CARDS,
+  ownedCards = [],
   priceSnapshots,
   isWatched,
   orderQty,
@@ -94,6 +94,7 @@ export function ProductSheet({
   onAddToPantry,
   onSelectProduct,
   onReportIssue,
+  onToggleCard,
 }: ProductSheetProps) {
   const sheetScrollRef = useRef<HTMLDivElement | null>(null);
   const expectedNextIdRef = useRef<string | null>(null);
@@ -358,6 +359,25 @@ export function ProductSheet({
                   {pricing.cardPriceLabel}: {pricing.cardPriceText}
                   {!pricing.cardApplied && ' (card required)'}
                 </p>
+              )}
+
+              {pricing.hasCardOffer && product.card && product.card !== 'vitality' && onToggleCard && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={pricing.cardApplied}
+                  data-testid="product-have-card-btn"
+                  onClick={() => onToggleCard(product.card!)}
+                  className={`mt-1.5 inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                    pricing.cardApplied
+                      ? 'border-[var(--gb-savings)]/40 bg-[var(--gb-savings-bg)] text-[var(--gb-savings-on-soft)]'
+                      : 'border-[var(--gb-border)] bg-[var(--gb-surface-alt)] text-[var(--gb-info-on-soft)] hover:border-[var(--gb-info)]/50'
+                  }`}
+                >
+                  {pricing.cardApplied
+                    ? `${pricing.cardProgramName} applied`
+                    : `${t(language, 'compare_have_card')} (${pricing.cardProgramName})`}
+                </button>
               )}
 
               {priceInsight &&

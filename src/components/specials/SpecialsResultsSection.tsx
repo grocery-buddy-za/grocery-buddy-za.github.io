@@ -53,6 +53,7 @@ interface SpecialsResultsSectionProps {
   onOpenProduct: (id: string) => void;
   onToggleOrder: (id: string) => void;
   onToggleWatch: (product: IndexedProduct) => void;
+  onToggleCard?: (card: LoyaltyCardKey) => void;
   sortLabel?: string;
   activeFilterLabels?: string[];
 }
@@ -89,6 +90,7 @@ export function SpecialsResultsSection({
   onOpenProduct,
   onToggleOrder,
   onToggleWatch,
+  onToggleCard,
   sortLabel,
   activeFilterLabels = [],
 }: SpecialsResultsSectionProps) {
@@ -319,6 +321,7 @@ export function SpecialsResultsSection({
               onOpenProduct={onOpenProduct}
               onToggleOrder={onToggleOrder}
               onToggleWatch={onToggleWatch}
+              onToggleCard={onToggleCard}
             />
           ))}
         </div>
