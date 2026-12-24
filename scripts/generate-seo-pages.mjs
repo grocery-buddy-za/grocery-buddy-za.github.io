@@ -94,6 +94,7 @@ function loadInDateItems(indexData, todayIso) {
         category: raw.category || catKey,
         price: Number(raw.price),
         multiBuy: raw.multiBuy || null,
+        validFrom: raw.validFrom || '',
         validUntil: raw.validUntil || '',
         _lowerName: lowerName,
       });
@@ -179,13 +180,22 @@ function main() {
   const catalogueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(indexData.updated || ''))
     ? String(indexData.updated)
     : getJhbIsoDate();
-  const todayIso = getJhbIsoDate();
+  const envToday = String(process.env.SEO_TODAY || '').trim();
+  const todayIso = /^\d{4}-\d{2}-\d{2}$/.test(envToday) ? envToday : getJhbIsoDate();
   const shopMetaMap = indexData.shops || {};
 
   const inDateItems = loadInDateItems(indexData, todayIso);
   console.log(
     `[seo] Loaded ${inDateItems.length} in-date items (catalogue date ${catalogueDate}, today ${todayIso}, discovery=${discoveryEnabled ? 'on' : 'off'}, brands=${brandsEnabled ? 'on' : 'off'})`
   );
+
+  // Clear stale generated SEO folders so ended shop/staple pages cannot linger across rebuilds
+  for (const sub of ['specials', 'category', 'cheapest', 'brand', 'index']) {
+    const dir = path.join(DIST_DIR, sub);
+    if (fs.existsSync(dir)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
 
   // Group items by shop & category
   const byShop = new Map();
@@ -237,12 +247,13 @@ function main() {
       siteUrl,
       canonicalPath,
       title: `${shop.label} Specials & Cheapest Prices Today | Grocery Buddy ZA`,
-      description: `Compare ${pool.length.toLocaleString('en-ZA')} in-date ${shop.label} grocery prices and weekly specials in South Africa.${isSpar ? ` ${SPAR2U_NOTICE}.` : ''} Prices as of ${catalogueDate}.`,
+      description: `Compare ${pool.length.toLocaleString('en-ZA')} in-date ${shop.label} grocery prices and weekly specials in South Africa.${isSpar ? ` ${SPAR2U_NOTICE}.` : ''} Prices checked on ${catalogueDate}.`,
       h1: `${shop.label} Specials & Cheapest Deals`,
       intro: `Showing the 10 cheapest in-date items from ${pool.length.toLocaleString('en-ZA')} tracked ${shop.label} products in South Africa.`,
       ctaHref: `/?view=specials&shop=${encodeURIComponent(shop.key)}`,
       ctaLabel: `Browse all ${shop.label} specials`,
       catalogueDate,
+      todayIso,
       shopNotice,
       items: top10,
       shopMetaMap,
@@ -275,12 +286,13 @@ function main() {
       siteUrl,
       canonicalPath,
       title: `Cheapest ${label} Specials in SA | Grocery Buddy ZA`,
-      description: `Compare the cheapest ${label.toLowerCase()} prices across Checkers, Pick n Pay, Shoprite, SPAR, Woolworths, Makro, Dis-Chem and Clicks. Updated ${catalogueDate}.`,
+      description: `Compare the cheapest ${label.toLowerCase()} prices across Checkers, Pick n Pay, Shoprite, SPAR, Woolworths, Makro, Dis-Chem and Clicks. Prices checked on ${catalogueDate}.`,
       h1: `Cheapest ${label} Prices in South Africa`,
       intro: `Top 10 lowest in-date prices from ${pool.length.toLocaleString('en-ZA')} ${label.toLowerCase()} items across South Africa's live grocery chains.`,
       ctaHref: `/?view=specials&category=${encodeURIComponent(catKey)}`,
       ctaLabel: `Open ${label} in Grocery Buddy`,
       catalogueDate,
+      todayIso,
       shopNotice,
       items: top10,
       shopMetaMap,
@@ -355,7 +367,7 @@ function main() {
       ? 'ranked by unit price'
       : 'exact pack size compared by shelf price';
     const title = `Cheapest ${spec.title} in SA — From R${getEffectivePrice(lowest).toFixed(2)} | Grocery Buddy ZA`;
-    const description = `Compare ${spec.title} prices across ${result.distinctShops} SA supermarkets (${rankNote}). Lowest in-date price is R${getEffectivePrice(lowest).toFixed(2)} at ${lowestShop}. Updated ${catalogueDate}.`;
+    const description = `Compare ${spec.title} prices across ${result.distinctShops} SA supermarkets (${rankNote}). Lowest in-date price is R${getEffectivePrice(lowest).toFixed(2)} at ${lowestShop}. Prices checked on ${catalogueDate}.`;
 
     const relatedLinks = [
       ...shopLinks.slice(0, 4),
@@ -372,10 +384,12 @@ function main() {
       ctaHref: `/?view=specials&q=${encodeURIComponent(spec.title)}`,
       ctaLabel: `Compare all ${spec.title} prices`,
       catalogueDate,
+      todayIso,
       shopNotice,
       items: top10,
       shopMetaMap,
       relatedLinks,
+      showFromPrice: true,
       breadcrumbs: [
         { href: '/', label: 'Home' },
         { href: '/?view=specials', label: 'Specials' },
@@ -415,12 +429,13 @@ function main() {
         siteUrl,
         canonicalPath,
         title: `Cheapest ${entry.label} in SA | Grocery Buddy ZA`,
-        description: `Compare ${entry.label.toLowerCase()} prices across SA supermarkets. Updated ${catalogueDate}.`,
+        description: `Compare ${entry.label.toLowerCase()} prices across SA supermarkets. Prices checked on ${catalogueDate}.`,
         h1: `Cheapest ${entry.label} in South Africa`,
         intro: `Comparing in-date matches for “${entry.query}” across South African retailers.`,
         ctaHref: `/?view=specials&q=${encodeURIComponent(entry.query)}`,
         ctaLabel: `Compare all “${entry.query}” prices`,
         catalogueDate,
+        todayIso,
         shopNotice: getStoreNoticeForPage({ items: top10 }),
         items: top10,
         shopMetaMap,
@@ -462,12 +477,13 @@ function main() {
         siteUrl,
         canonicalPath,
         title: pageTitle,
-        description: `Compare ${pool.length} in-date ${brand} products across ${shopCount} South African supermarkets. Updated ${catalogueDate}.`,
+        description: `Compare ${pool.length} in-date ${brand} products across ${shopCount} South African supermarkets. Prices checked on ${catalogueDate}.`,
         h1: pageTitle,
         intro: `Showing the 10 lowest-priced in-date ${brand} products from ${pool.length} tracked items across ${shopCount} retailers.`,
         ctaHref: `/?view=specials&q=${encodeURIComponent(brand)}`,
         ctaLabel: `Browse all ${brand} specials`,
         catalogueDate,
+        todayIso,
         shopNotice: getStoreNoticeForPage({ items: top10 }),
         items: top10,
         shopMetaMap,
@@ -561,7 +577,7 @@ a.link{color:#0f766e}
 <span class="badge">Not an official inflation measure</span>
 <h1>Grocery Buddy Basket Index</h1>
 <p>${esc(archive.disclaimer || 'Independent tracker of 30 fixed-size packaged staples across South African supermarkets.')}</p>
-<p><strong>Last updated:</strong> ${esc(archive.lastUpdated || catalogueDate)}</p>
+<p><strong>Prices checked on:</strong> ${esc(archive.lastUpdated || catalogueDate)}</p>
 <a class="cta" href="/">Open full Grocery Buddy app</a>
 </div>
 <div class="card">

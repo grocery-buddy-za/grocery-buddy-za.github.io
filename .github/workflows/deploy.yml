@@ -9,6 +9,8 @@ on:
     branches:
       - main
   workflow_dispatch:
+  schedule:
+    - cron: '10 22 * * *'
 
 permissions:
   contents: read
@@ -23,6 +25,7 @@ jobs:
   build:
     if: >-
       ${{ github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
       (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_branch == 'main') }}
     runs-on: ubuntu-latest

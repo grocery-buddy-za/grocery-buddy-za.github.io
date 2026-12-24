@@ -106,6 +106,7 @@ export function formatZar(value) {
 
 /**
  * Returns the Johannesburg ISO date string (YYYY-MM-DD) for a given Date.
+ * Uses Africa/Johannesburg timezone (UTC+2, no DST).
  */
 export function getJhbIsoDate(date = new Date()) {
   try {
@@ -120,24 +121,42 @@ export function getJhbIsoDate(date = new Date()) {
     const d = parts.find((p) => p.type === 'day')?.value;
     if (y && m && d) return `${y}-${m}-${d}`;
   } catch {
-    // fallback below
+    // fallback below (SAST is permanently UTC+2)
   }
-  return date.toISOString().slice(0, 10);
+  return new Date(date.getTime() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function normalizeIsoDate(raw) {
+  const s = String(raw || '').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+}
+
+/**
+ * Returns the effective validUntil date (item's own validUntil first, then shop's).
+ */
+export function getEffectiveValidUntil(item, shopMetaMap) {
+  return (
+    normalizeIsoDate(item?.validUntil) ||
+    normalizeIsoDate(shopMetaMap?.[item?.store]?.validUntil) ||
+    ''
+  );
 }
 
 /**
  * Determines whether a catalogue item is in-date as of todayIso.
- * Excludes items whose effective validUntil is strictly before todayIso.
- * Also excludes zero/negative/non-finite prices.
+ * Excludes items whose effective validUntil is strictly before todayIso,
+ * items whose validFrom is strictly after todayIso, and zero/negative/non-finite prices.
  */
 export function isItemInDate(item, shopMetaMap, todayIso) {
   if (!item || typeof item.price !== 'number' || !Number.isFinite(item.price) || item.price <= 0) {
     return false;
   }
-  const effectiveUntil = String(
-    item.validUntil || shopMetaMap?.[item.store]?.validUntil || ''
-  ).trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(effectiveUntil) && effectiveUntil < todayIso) {
+  const effectiveFrom = normalizeIsoDate(item.validFrom);
+  if (effectiveFrom && effectiveFrom > todayIso) {
+    return false;
+  }
+  const effectiveUntil = getEffectiveValidUntil(item, shopMetaMap);
+  if (effectiveUntil && effectiveUntil < todayIso) {
     return false;
   }
   return true;
@@ -546,6 +565,7 @@ export function renderSeoPageHtml({
   ctaHref,
   ctaLabel,
   catalogueDate,
+  todayIso = getJhbIsoDate(),
   shopNotice,
   items,
   shopMetaMap,
@@ -553,6 +573,7 @@ export function renderSeoPageHtml({
   breadcrumbs,
   unitPriceFirst = false,
   noindex = false,
+  showFromPrice = false,
 }) {
   const canonicalUrl = `${siteUrl.replace(/\/+$/, '')}${canonicalPath}`;
   const safeTitle = escapeHtml(title);
@@ -563,6 +584,17 @@ export function renderSeoPageHtml({
   const safeCtaLabel = escapeHtml(ctaLabel);
   const safeDate = escapeHtml(catalogueDate);
   const robotsTag = noindex ? '\n  <meta name="robots" content="noindex,follow" />' : '';
+  const activeToday = normalizeIsoDate(todayIso) || getJhbIsoDate();
+
+  // Remove ended offers from structured data at build time using SAST todayIso
+  const schemaItems = items.filter((item) => isItemInDate(item, shopMetaMap, activeToday));
+  const lowestItem = items.length > 0 ? items[0] : null;
+  const hasFromInTitle = /From R\d/i.test(String(title || ''));
+  const lowestPriceNum = lowestItem ? getEffectivePrice(lowestItem) : null;
+  const fromBadgeHtml =
+    (showFromPrice || hasFromInTitle) && lowestPriceNum !== null
+      ? ` <span class="from-price" data-from-price>— From ${escapeHtml(formatZar(lowestPriceNum))}</span>`
+      : '';
 
   const itemListSchema = {
     '@context': 'https://schema.org',
@@ -570,10 +602,10 @@ export function renderSeoPageHtml({
     name: h1,
     description: truncateMeta(description, 158),
     url: canonicalUrl,
-    numberOfItems: items.length,
-    itemListElement: items.map((item, idx) => {
+    numberOfItems: schemaItems.length,
+    itemListElement: schemaItems.map((item, idx) => {
       const price = getEffectivePrice(item);
-      const until = item.validUntil || shopMetaMap?.[item.store]?.validUntil || '';
+      const until = getEffectiveValidUntil(item, shopMetaMap);
       const offer = {
         '@type': 'Offer',
         price: price.toFixed(2),
@@ -601,25 +633,27 @@ export function renderSeoPageHtml({
       const effPrice = getEffectivePrice(item);
       const shopLabel = SHOP_LABEL_MAP[item.store] || item.store;
       const unitPrice = computeUnitPriceLabel(item.name, effPrice, {normalized: unitPriceFirst});
-      const until = item.validUntil || shopMetaMap?.[item.store]?.validUntil || 'Check store';
+      const untilIso = getEffectiveValidUntil(item, shopMetaMap);
+      const untilDisplay = untilIso || 'Check store';
       const dealNote = item.store === 'spar' ? ' *' : '';
+      const rowAttrs = `data-price="${escapeHtml(effPrice.toFixed(2))}"${untilIso ? ` data-valid-until="${escapeHtml(untilIso)}"` : ''}`;
       if (unitPriceFirst) {
-        return `<tr>
+        return `<tr ${rowAttrs}>
   <td class="col-price">${escapeHtml(unitPrice)}</td>
   <td class="col-name">${escapeHtml(item.name)}</td>
   <td>${escapeHtml(shopLabel)}${dealNote}</td>
   <td class="col-num">${escapeHtml(formatZar(effPrice))}</td>
-  <td>${escapeHtml(until)}</td>
-  <td>Prices as of ${safeDate}</td>
+  <td>${escapeHtml(untilDisplay)}</td>
+  <td>Prices checked on ${safeDate}</td>
 </tr>`;
       }
-      return `<tr>
+      return `<tr ${rowAttrs}>
   <td class="col-name">${escapeHtml(item.name)}</td>
   <td>${escapeHtml(shopLabel)}${dealNote}</td>
   <td class="col-price">${escapeHtml(formatZar(effPrice))}</td>
   <td>${escapeHtml(unitPrice)}</td>
-  <td>${escapeHtml(until)}</td>
-  <td>Prices as of ${safeDate}</td>
+  <td>${escapeHtml(untilDisplay)}</td>
+  <td>Prices checked on ${safeDate}</td>
 </tr>`;
     })
     .join('\n');
@@ -701,6 +735,8 @@ export function renderSeoPageHtml({
     .cta{display:inline-block;background:var(--brand);color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px;font-size:15px}
     .cta:hover{background:var(--brand-hover)}
     .notice{margin:12px 0 0;padding:10px 12px;background:var(--soft);color:var(--brand);border-radius:10px;font-size:13px;font-weight:600}
+    .from-price{white-space:nowrap}
+    .empty-specials{margin:12px 0;padding:16px;border-radius:12px;background:var(--soft);color:var(--brand);font-weight:700;text-align:center}
     .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px;overflow-x:auto}
     h2{font-size:18px;margin:0 0 12px}
     table{width:100%;border-collapse:collapse;font-size:14px;min-width:600px}
@@ -726,14 +762,15 @@ export function renderSeoPageHtml({
   <main class="wrap">
     ${breadcrumbHtml}
     <section class="hero">
-      <h1>${safeH1}</h1>
+      <h1>${safeH1}${fromBadgeHtml}</h1>
       <p class="intro">${safeIntro}</p>
       <a class="cta" href="${safeCtaHref}">${safeCtaLabel}</a>
       ${noticeHtml}
     </section>
     <section class="card">
-      <h2>Top ${items.length} cheapest in-date matches${unitPriceFirst ? ' (ranked by unit price)' : ''}</h2>
-      <table>
+      <h2 data-match-heading${unitPriceFirst ? ' data-unit-price-first="1"' : ''}>Top ${items.length} cheapest in-date matches${unitPriceFirst ? ' (ranked by unit price)' : ''}</h2>
+      <p class="empty-specials" data-empty-specials role="status" hidden>New specials coming</p>
+      <table data-price-table>
         <thead>
           ${headerHtml}
         </thead>
@@ -741,7 +778,7 @@ export function renderSeoPageHtml({
           ${rowsHtml}
         </tbody>
       </table>
-      <p style="font-size:12px;color:var(--muted);margin:12px 0 0">Prices as of ${safeDate}. Availability and prices vary by store and province.${shopNotice ? ` * ${escapeHtml(shopNotice)}.` : ''}</p>
+      <p style="font-size:12px;color:var(--muted);margin:12px 0 0">Prices checked on ${safeDate}. Availability and prices vary by store and province.${shopNotice ? ` * ${escapeHtml(shopNotice)}.` : ''}</p>
     </section>
     ${relatedHtml}
     <footer>
@@ -753,6 +790,7 @@ export function renderSeoPageHtml({
       </span>
     </footer>
   </main>
+  <script>(function(){function s(){try{var p=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Johannesburg',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());var y=p.find(function(x){return x.type==='year'});var m=p.find(function(x){return x.type==='month'});var d=p.find(function(x){return x.type==='day'});if(y&&m&&d)return y.value+'-'+m.value+'-'+d.value}catch(e){}return new Date(Date.now()+7200000).toISOString().slice(0,10)}function f(n){return 'R'+n.toFixed(2).replace(/\\B(?=(\\d{3})+(?!\\d))/g,' ')}var t=s(),rows=document.querySelectorAll('tbody tr'),live=[],min=Infinity;for(var i=0;i<rows.length;i++){var r=rows[i],u=(r.getAttribute('data-valid-until')||'').trim();if(/^\\d{4}-\\d{2}-\\d{2}$/.test(u)&&u<t){r.hidden=true;r.style.display='none';continue}live.push(r);var pr=parseFloat(r.getAttribute('data-price')||'');if(isFinite(pr)&&pr>0&&pr<min)min=pr}var h=document.querySelector('[data-match-heading]'),tbl=document.querySelector('[data-price-table]'),emp=document.querySelector('[data-empty-specials]'),fp=document.querySelectorAll('[data-from-price]');if(live.length===0){if(tbl)tbl.hidden=true;if(emp)emp.hidden=false;if(h)h.textContent='New specials coming';for(var j=0;j<fp.length;j++){fp[j].textContent='';fp[j].hidden=true}if(document.title)document.title=document.title.replace(/\\s*[\\u2014-]\\s*From\\s+R[\\d\\s.,]+/i,'')}else{var suf=h&&h.getAttribute('data-unit-price-first')==='1'?' (ranked by unit price)':'';if(h)h.textContent='Top '+live.length+' cheapest in-date matches'+suf;if(isFinite(min)){var txt=f(min);for(var k=0;k<fp.length;k++){fp[k].textContent=' \\u2014 From '+txt;fp[k].hidden=false}if(document.title)document.title=document.title.replace(/From\\s+R[\\d\\s.,]+/i,'From '+txt)}}})();</script>
 </body>
 </html>
 `;
