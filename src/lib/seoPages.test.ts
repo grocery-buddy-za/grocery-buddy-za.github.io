@@ -372,24 +372,35 @@ test('renderSeoPageHtml uses catalogueDate for Prices checked on, removes ended 
     breadcrumbs: [],
   });
 
-  // Catalogue date shown, not build date (2026-12-26)
-  assert.ok(html.includes('Prices checked on 2026-12-18'));
-  assert.ok(!html.includes('Prices checked on 2026-12-26'));
-  assert.ok(!html.includes('Prices as of'));
+  // Visible dates formatted as "18 Dec 2026" / "25 Dec 2026", not ISO or build date
+  const bodyHtml = html.slice(html.indexOf('<body>'));
+  assert.ok(bodyHtml.includes('Prices checked on 18 Dec 2026'));
+  assert.ok(!bodyHtml.includes('Prices checked on 26 Dec 2026'));
+  assert.ok(!bodyHtml.includes('Prices checked on 2026-12-18'));
+  assert.ok(!bodyHtml.includes('Prices as of'));
+  assert.ok(bodyHtml.includes('<td>25 Dec 2026</td>'));
+  assert.ok(bodyHtml.includes('<td>27 Dec 2026</td>'));
+  assert.ok(bodyHtml.includes('<td>28 Dec 2026</td>'));
 
-  // Each row carries data-valid-until and data-price
-  assert.ok(html.includes('data-price="39.99" data-valid-until="2026-12-25"'));
-  assert.ok(html.includes('data-price="42.50" data-valid-until="2026-12-27"'));
-  assert.ok(html.includes('data-price="46.00" data-valid-until="2026-12-28"'));
+  // Each row carries data-valid-until in ISO format and data-price
+  assert.ok(bodyHtml.includes('data-price="39.99" data-valid-until="2026-12-25"'));
+  assert.ok(bodyHtml.includes('data-price="42.50" data-valid-until="2026-12-27"'));
+  assert.ok(bodyHtml.includes('data-price="46.00" data-valid-until="2026-12-28"'));
 
-  // Structured data excludes ended Checkers offer at build time (todayIso = 2026-12-26)
+  // Structured data keeps ISO priceValidUntil and excludes ended Checkers offer at build time
   const jsonLdMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
   assert.ok(jsonLdMatch);
   const schema = JSON.parse(jsonLdMatch[1]);
   assert.equal(schema.numberOfItems, 2);
   assert.deepEqual(
-    schema.itemListElement.map((el: {item: {name: string}}) => el.item.name),
-    ['Shoprite Rice 2kg', 'PnP Rice 2kg']
+    schema.itemListElement.map((el: {item: {name: string; offers: {priceValidUntil: string}}}) => [
+      el.item.name,
+      el.item.offers.priceValidUntil,
+    ]),
+    [
+      ['Shoprite Rice 2kg', '2026-12-27'],
+      ['PnP Rice 2kg', '2026-12-28'],
+    ]
   );
 
   // Execute the actual embedded inline script against a lightweight DOM mock on Dec 24, Dec 26, and Dec 29

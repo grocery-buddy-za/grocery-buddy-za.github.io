@@ -126,9 +126,25 @@ export function getJhbIsoDate(date = new Date()) {
   return new Date(date.getTime() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 function normalizeIsoDate(raw) {
   const s = String(raw || '').trim();
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+}
+
+/**
+ * Formats an ISO date (YYYY-MM-DD) for visible display on SEO pages as "25 Dec 2026".
+ * Leaves non-ISO values unchanged.
+ */
+export function formatSeoDisplayDate(iso) {
+  const s = String(iso || '').trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return s;
+  const monthIdx = Number(m[2]) - 1;
+  const day = Number(m[3]);
+  if (monthIdx < 0 || monthIdx > 11 || day < 1 || day > 31) return s;
+  return `${day} ${SHORT_MONTHS[monthIdx]} ${m[1]}`;
 }
 
 /**
@@ -582,7 +598,7 @@ export function renderSeoPageHtml({
   const safeIntro = escapeHtml(intro);
   const safeCtaHref = escapeHtml(ctaHref);
   const safeCtaLabel = escapeHtml(ctaLabel);
-  const safeDate = escapeHtml(catalogueDate);
+  const safeDate = escapeHtml(formatSeoDisplayDate(catalogueDate));
   const robotsTag = noindex ? '\n  <meta name="robots" content="noindex,follow" />' : '';
   const activeToday = normalizeIsoDate(todayIso) || getJhbIsoDate();
 
@@ -634,7 +650,7 @@ export function renderSeoPageHtml({
       const shopLabel = SHOP_LABEL_MAP[item.store] || item.store;
       const unitPrice = computeUnitPriceLabel(item.name, effPrice, {normalized: unitPriceFirst});
       const untilIso = getEffectiveValidUntil(item, shopMetaMap);
-      const untilDisplay = untilIso || 'Check store';
+      const untilDisplay = untilIso ? formatSeoDisplayDate(untilIso) : 'Check store';
       const dealNote = item.store === 'spar' ? ' *' : '';
       const rowAttrs = `data-price="${escapeHtml(effPrice.toFixed(2))}"${untilIso ? ` data-valid-until="${escapeHtml(untilIso)}"` : ''}`;
       if (unitPriceFirst) {
