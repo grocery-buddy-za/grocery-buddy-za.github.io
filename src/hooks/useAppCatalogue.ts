@@ -1,8 +1,4 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {
-  shouldBackgroundLoadHeavyAssets,
-  shouldPrefetchSecondaryViews,
-} from '../lib/authHelpers';
 import {recordCatalogueSnapshot} from '../lib/insights';
 import {
   indexCatalogue,
@@ -11,6 +7,7 @@ import {
   mergeCategoryChunk,
 } from '../lib/matcher';
 import {setOnlineImageLookupPaused} from '../lib/onlineImageIndex';
+import {setProductImageManifestLookupPaused} from '../lib/productImages';
 import {
   type PersistedAppState,
   readCachedCatalogue,
@@ -31,24 +28,7 @@ import type {
 } from '../types/grocery';
 import type {CatalogueLoadStatus} from '../components/SignInScreen';
 
-function getNetworkConnectionHint() {
-  const nav =
-    typeof navigator !== 'undefined'
-      ? (navigator as Navigator & {
-          connection?: {
-            saveData?: boolean;
-            effectiveType?: string;
-            downlink?: number;
-          };
-        })
-      : null;
-  return {
-    online: nav ? nav.onLine !== false : true,
-    saveData: Boolean(nav?.connection?.saveData),
-    effectiveType: nav?.connection?.effectiveType,
-    downlink: nav?.connection?.downlink,
-  };
-}
+
 
 function getSplitCount(p: CatalogueSplitIndexPayload | undefined): number {
   return p ? (p.rows?.length ?? p.items?.length ?? p.totalItems ?? 0) : 0;
@@ -103,18 +83,20 @@ export function useAppCatalogue(
     };
   }, []);
 
-  const isSeedBoot =
-    catalogueStatus === 'loading' && catalogueMeta?.source === 'seed';
-  if (isSeedBoot) {
+  const shouldPauseDeferredImageLookups = !fullCatalogueLoaded;
+  if (shouldPauseDeferredImageLookups) {
     setOnlineImageLookupPaused(true);
+    setProductImageManifestLookupPaused(true);
   }
 
   useEffect(() => {
-    setOnlineImageLookupPaused(isSeedBoot);
+    setOnlineImageLookupPaused(shouldPauseDeferredImageLookups);
+    setProductImageManifestLookupPaused(shouldPauseDeferredImageLookups);
     return () => {
       setOnlineImageLookupPaused(false);
+      setProductImageManifestLookupPaused(false);
     };
-  }, [isSeedBoot]);
+  }, [shouldPauseDeferredImageLookups]);
 
   const byId = useMemo(() => {
     const map = new Map<string, IndexedProduct>();
@@ -386,38 +368,12 @@ export function useAppCatalogue(
   useEffect(() => {
     if (catalogueBootStartedRef.current) return;
     let active = true;
-    let cancelIdle: (() => void) | undefined;
     let startTimer: number | undefined;
 
     const startBoot = () => {
       if (!active || catalogueBootStartedRef.current) return;
       catalogueBootStartedRef.current = true;
-      void loadCatalogueData(() => active).finally(() => {
-        if (!active) return;
-        const runIdleWarmup = () => {
-          if (!active) return;
-          const hint = getNetworkConnectionHint();
-          if (shouldBackgroundLoadHeavyAssets(hint) && !fullCatalogueLoadedRef.current) {
-            void fetchAndApplyFullCatalogue(() => active, false);
-          }
-          if (shouldPrefetchSecondaryViews(hint)) {
-            void import('../components/SpecialsView');
-            void import('../components/OrderView');
-            void import('../components/PantryMealBuddyView');
-          }
-        };
-        const idleWin = window as Window & {
-          requestIdleCallback?: (cb: () => void, opts?: {timeout: number}) => number;
-          cancelIdleCallback?: (id: number) => void;
-        };
-        if (typeof idleWin.requestIdleCallback === 'function') {
-          const idleId = idleWin.requestIdleCallback(runIdleWarmup, {timeout: 2500});
-          cancelIdle = () => idleWin.cancelIdleCallback?.(idleId);
-          return;
-        }
-        const timer = window.setTimeout(runIdleWarmup, 1800);
-        cancelIdle = () => window.clearTimeout(timer);
-      });
+      void loadCatalogueData(() => active);
     };
 
     if (isSigninView) {
@@ -429,9 +385,8 @@ export function useAppCatalogue(
     return () => {
       active = false;
       if (startTimer !== undefined) window.clearTimeout(startTimer);
-      cancelIdle?.();
     };
-  }, [fetchAndApplyFullCatalogue, isSigninView, loadCatalogueData]);
+  }, [isSigninView, loadCatalogueData]);
 
   return {
     catalogue,

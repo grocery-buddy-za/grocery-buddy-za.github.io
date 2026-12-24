@@ -29,6 +29,7 @@ interface PaydayStaplesCardProps {
   catalogue: IndexedProduct[];
   ownedCards: LoyaltyCardKey[];
   budgetConfig?: BudgetModeConfig;
+  enablePriceHistory?: boolean;
   onOpenProduct: (id: string) => void;
   onQuickAddProduct: (product: IndexedProduct) => void;
 }
@@ -38,6 +39,7 @@ export function PaydayStaplesCard({
   catalogue,
   ownedCards,
   budgetConfig,
+  enablePriceHistory = false,
   onOpenProduct,
   onQuickAddProduct,
 }: PaydayStaplesCardProps) {
@@ -64,6 +66,7 @@ export function PaydayStaplesCard({
       if (cancelled) return;
       setItems(built);
 
+      if (!enablePriceHistory) return;
       const stores = Array.from(new Set(built.map((item) => item.product.store)));
       if (stores.length === 0) return;
 
@@ -95,7 +98,7 @@ export function PaydayStaplesCard({
         clearTimeout(timeoutId);
       }
     };
-  }, [inWindow, catalogue, ownedCards]);
+  }, [inWindow, catalogue, ownedCards, enablePriceHistory]);
 
   useEffect(() => {
     if (!addedAll) return;

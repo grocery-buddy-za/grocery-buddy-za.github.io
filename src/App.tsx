@@ -105,8 +105,8 @@ export default function App() {
 
   const catHook = useAppCatalogue(view === 'signin', recordSnapshotUpdater);
   const {
-    catalogue, catalogueMeta, catalogueStatus, catalogueWarning,
-    ensureFullCatalogue, byId, catalogueBootStartedRef, loadCategoryChunk, loadCatalogueData,
+    catalogue, catalogueMeta, catalogueStatus, catalogueWarning, fullCatalogueLoaded,
+    isLoadingFullCatalogue, ensureFullCatalogue, byId, catalogueBootStartedRef, loadCategoryChunk, loadCatalogueData,
   } = catHook;
 
   const nav = useAppNavigation({
@@ -426,7 +426,7 @@ export default function App() {
         catalogue={catalogue}
         catalogueMeta={catalogueMeta}
         catalogueStatus={catalogueStatus}
-        catalogueWarning={catalogueWarning}
+        catalogueWarning={catalogueWarning} fullCatalogueLoaded={fullCatalogueLoaded} isLoadingFullCatalogue={isLoadingFullCatalogue}
         byId={byId}
         ownedCards={ownedCards}
         costPerExtraStore={costPerExtraStore}

@@ -5,6 +5,7 @@ import {afterEach, beforeEach, describe, it} from 'node:test';
 import {
   findProductImageUrls,
   getBrandManifestBucket,
+  getStoreManifestBucket,
   prefetchProductImages,
   preloadBrandProductImagesManifest,
   preloadProductImagesManifest,
@@ -25,7 +26,7 @@ describe('productImages split manifest loading', () => {
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : String(input);
       fetchedUrls.push(url);
-      if (url === '/product-images-checkers.json') {
+      if (url === '/product-images-checkers.json' || url === '/product-images-checkers-c.json') {
         return new Response(
           JSON.stringify({
             exact: {
@@ -211,5 +212,39 @@ describe('productImages split manifest loading', () => {
       true,
       'Missing public/catalogue-top.json'
     );
+    const top = JSON.parse(
+      fs.readFileSync(path.join(publicDir, 'catalogue-top.json'), 'utf8')
+    ) as {rows: Array<unknown[]>; embeddedImagesCount?: number};
+    const rowsWithImage = top.rows.filter((r) => {
+      const meta = (r[5] || {}) as {i?: string; iw?: string; iu?: string};
+      return Boolean(meta.iw || meta.iu || meta.i);
+    }).length;
+    assert.ok(
+      rowsWithImage >= Math.floor(top.rows.length * 0.8),
+      `Expected >=80% embedded images in catalogue-top.json, got ${rowsWithImage}/${top.rows.length}`
+    );
+    for (const store of ['pnp', 'checkers', 'shoprite', 'spar', 'woolworths', 'makro', 'dischem', 'clicks']) {
+      const re = new RegExp(`^product-images-${store}-[a-z0-9]+\\.json$`);
+      const storeShards = fs.readdirSync(publicDir).filter((f) => re.test(f));
+      assert.ok(storeShards.length >= 15, `Expected sharded manifests for ${store}, got ${storeShards.length}`);
+    }
+  });
+
+  it('getStoreManifestBucket maps product names to alphabetical shard buckets or 0', () => {
+    assert.equal(getStoreManifestBucket('Clove Milk 2L'), 'c');
+    assert.equal(getStoreManifestBucket('  6 Pack Eggs'), '0');
+    assert.equal(getStoreManifestBucket('   '), '0');
+  });
+
+  it('preloadStoreProductImagesManifest(store, name) loads only the tiny store shard and never the full store JSON', async () => {
+    await preloadStoreProductImagesManifest('checkers', 'Clove Milk 2L');
+    await preloadStoreProductImagesManifest('checkers', 'Clover Yoghurt');
+    assert.deepEqual(fetchedUrls, ['/product-images-checkers-c.json']);
+    assert.equal(fetchedUrls.includes('/product-images-checkers.json'), false);
+
+    const urls = findProductImageUrls([
+      {store: 'checkers', name: 'Clove Milk 2L'},
+    ]);
+    assert.deepEqual(urls, ['https://cdn.sixty60.co.za/milk.jpg']);
   });
 });

@@ -10,6 +10,7 @@ interface VerifiedDealsShelfProps {
   language: LanguageCode;
   catalogue: IndexedProduct[];
   catalogueMeta: CatalogueMeta | null;
+  enablePriceHistory?: boolean;
   onOpenProduct: (id: string) => void;
 }
 
@@ -17,9 +18,10 @@ export function VerifiedDealsShelf({
   language,
   catalogue,
   catalogueMeta,
+  enablePriceHistory = false,
   onOpenProduct,
 }: VerifiedDealsShelfProps) {
-  const deals = useRealDeals(catalogue, catalogueMeta);
+  const deals = useRealDeals(catalogue, catalogueMeta, enablePriceHistory);
 
   if (deals.length < 3) return null;
 

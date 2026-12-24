@@ -94,9 +94,37 @@ export async function writeSplitProductImageManifests(payload, publicDir) {
     const filePath = path.join(publicDir, `product-images-${store}.json`);
     const json = JSON.stringify(storePayload);
     await fs.writeFile(filePath, json);
+
+    const storeBuckets = {};
+    const prefix = `${store}:`;
+    for (const [key, url] of Object.entries(storeExact)) {
+      const namePart = key.startsWith(prefix) ? key.slice(prefix.length) : key;
+      const bucket = getBrandBucketForKey(namePart);
+      if (!storeBuckets[bucket]) {
+        storeBuckets[bucket] = {};
+      }
+      storeBuckets[bucket][key] = url;
+    }
+    for (const bucket of Object.keys(storeBuckets).sort()) {
+      const bucketEntries = storeBuckets[bucket];
+      const bucketPayload = {
+        v: payload.v || 1,
+        updated,
+        store,
+        bucket,
+        exactCount: Object.keys(bucketEntries).length,
+        exact: bucketEntries,
+      };
+      await fs.writeFile(
+        path.join(publicDir, `product-images-${store}-${bucket}.json`),
+        JSON.stringify(bucketPayload)
+      );
+    }
+
     sizes[store] = {
       exactCount: storePayload.exactCount,
       kb: Math.round(Buffer.byteLength(json) / 1024),
+      shardCount: Object.keys(storeBuckets).length,
     };
   }
 

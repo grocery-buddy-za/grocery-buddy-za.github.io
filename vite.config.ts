@@ -219,12 +219,12 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/product-images(?:-(?:brand-[a-z0-9]+|brand|[a-z]+))?\.json$/i,
+              urlPattern: /\/product-images(?:-(?:brand-[a-z0-9]+|brand|[a-z]+-[a-z0-9]+|[a-z]+))?\.json$/i,
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'product-images-manifest-cache',
                 expiration: {
-                  maxEntries: 40,
+                  maxEntries: 80,
                   maxAgeSeconds: 60 * 60 * 24 * 7,
                 },
                 cacheableResponse: {

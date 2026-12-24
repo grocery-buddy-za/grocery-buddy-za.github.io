@@ -91,9 +91,12 @@ let cacheHydrated = false;
 let backendDisabled = false;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 const storeManifestPromises = new Map<ShopKey, Promise<void>>();
+const storeShardPromises = new Map<string, Promise<void>>();
 const storeManifestLoaded = new Set<ShopKey>();
+const storeShardLoaded = new Set<string>();
 const brandManifestPromises = new Map<string, Promise<void>>();
 let brandManifestPromise: Promise<void> | null = null;
+let manifestLookupPaused = false;
 let dataSaverState: boolean | null = null;
 
 function readInitialDataSaver(): boolean {
@@ -445,8 +448,60 @@ function ingestBrandManifestEntries(brand?: Record<string, string>) {
   }
 }
 
-export function preloadStoreProductImagesManifest(store: ShopKey): Promise<void> {
+export function isProductImageManifestLookupPaused(): boolean {
+  return manifestLookupPaused;
+}
+
+export function setProductImageManifestLookupPaused(paused: boolean): void {
+  if (manifestLookupPaused === paused) return;
+  manifestLookupPaused = paused;
+  if (!paused) {
+    notifyManifestListeners();
+  }
+}
+
+export function getStoreManifestBucket(nameOrKey: string): string {
+  const normalized = String(nameOrKey || '').toLowerCase().trim();
+  const match = normalized.match(/[a-z0-9]/);
+  if (!match) return '0';
+  return /[a-z]/.test(match[0]) ? match[0] : '0';
+}
+
+export function preloadStoreProductImagesManifest(
+  store: ShopKey,
+  nameOrBucket?: string
+): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
+
+  if (nameOrBucket) {
+    const bucket = getStoreManifestBucket(nameOrBucket);
+    const shardKey = `${store}:${bucket}`;
+    const existingShard = storeShardPromises.get(shardKey);
+    if (existingShard) return existingShard;
+
+    const promise = (async () => {
+      try {
+        const res = await fetch(`/product-images-${store}-${bucket}.json`, {
+          cache: 'default',
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          exact?: Record<string, string>;
+        };
+        ingestExactManifestEntries(data.exact);
+        notifyManifestListeners();
+      } catch {
+        // Optional sharded store manifest may not exist in offline/edge cases
+      } finally {
+        storeShardLoaded.add(shardKey);
+        notifyManifestListeners();
+      }
+    })();
+
+    storeShardPromises.set(shardKey, promise);
+    return promise;
+  }
+
   const existing = storeManifestPromises.get(store);
   if (existing) return existing;
 
@@ -473,9 +528,13 @@ export function preloadStoreProductImagesManifest(store: ShopKey): Promise<void>
   return promise;
 }
 
-export function isStoreManifestLoaded(store?: ShopKey): boolean {
+export function isStoreManifestLoaded(store?: ShopKey, name?: string): boolean {
   if (!store) return true;
-  return storeManifestLoaded.has(store);
+  if (storeManifestLoaded.has(store)) return true;
+  if (name) {
+    return storeShardLoaded.has(`${store}:${getStoreManifestBucket(name)}`);
+  }
+  return false;
 }
 
 export function getBrandManifestBucket(nameOrKey: string): string {
@@ -543,9 +602,12 @@ export function preloadProductImagesManifest(store?: ShopKey): Promise<void> {
 
 export function resetProductImageManifestStateForTest(): void {
   storeManifestPromises.clear();
+  storeShardPromises.clear();
   storeManifestLoaded.clear();
+  storeShardLoaded.clear();
   brandManifestPromises.clear();
   brandManifestPromise = null;
+  manifestLookupPaused = false;
   memoryCache.clear();
   brandCache.clear();
   sessionFailedUrls.clear();
@@ -650,13 +712,13 @@ export function useProductImage(
   const [manifestTick, setManifestTick] = useState(0);
 
   useEffect(() => {
-    if (skipLookup || validExplicit || !name.trim()) return;
+    if (skipLookup || validExplicit || !name.trim() || manifestLookupPaused) return;
     let active = true;
     const onManifest = () => setManifestTick((t) => t + 1);
     manifestListeners.add(onManifest);
 
     if (store) {
-      void preloadStoreProductImagesManifest(store).then(() => {
+      void preloadStoreProductImagesManifest(store, name).then(() => {
         if (!active) return;
         if (!lookupCachedUrl(store, name) && canUseSharedBrandCache(name)) {
           void preloadBrandProductImagesManifest(getBrandManifestBucket(name));
@@ -670,7 +732,7 @@ export function useProductImage(
       active = false;
       manifestListeners.delete(onManifest);
     };
-  }, [skipLookup, validExplicit, name, store]);
+  }, [skipLookup, validExplicit, name, store, manifestLookupPaused]);
 
   useEffect(() => {
     if (validExplicit) {

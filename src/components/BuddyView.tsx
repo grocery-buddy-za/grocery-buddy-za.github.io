@@ -5,101 +5,15 @@ import {useBuddyVoice} from '../hooks/useBuddyVoice';
 import {useListPhotoSnap} from '../hooks/useListPhotoSnap';
 import {draftToSearchString, needsToDraft, parseListTextToDraft} from '../lib/basketEstimate';
 import {formatZar} from '../lib/format';
-import type {GoogleUser} from '../lib/google';
 import type {SingleItemSortMode} from '../lib/matcher';
 import type {ListItem} from '../lib/voiceListParser';
-import type {
-  AppView,
-  BudgetItemTier,
-  BudgetModeConfig,
-  CatalogueMeta,
-  CustomListItem,
-  IndexedProduct,
-  LanguageCode,
-  ListNeed,
-  LoyaltyCardKey,
-  SavedList,
-  ShopComparisonRow,
-  ShopKey,
-  ShopMode,
-  SpendLogEntry,
-  SubstituteSuggestion,
-  WatchedItem,
-} from '../types/grocery';
 import {BuddyBuildStep} from './buddy/BuddyBuildStep';
 import {BuddyResultsStep} from './buddy/BuddyResultsStep';
+import type {BuddyStep, BuddyViewProps} from './buddy/buddyViewTypes';
 import {HomeScreen} from './HomeScreen';
 import {VoiceConfirmationDialog} from './VoiceConfirmationDialog';
 
-export type BuddyStep = 'welcome' | 'build' | 'results';
-
-interface BuddyViewProps {
-  language: LanguageCode;
-  user?: GoogleUser | null;
-  budget: number;
-  onBudgetChange: (next: number) => void;
-  spent: number;
-  needs: ListNeed[];
-  mode: ShopMode;
-  order: Record<string, number>;
-  customItems: CustomListItem[];
-  ownedCards: LoyaltyCardKey[];
-  onToggleCard: (card: LoyaltyCardKey) => void;
-  costPerExtraStore: number;
-  onCostPerExtraStoreChange: (next: number) => void;
-  savedLists: SavedList[];
-  activeListId: string;
-  onSelectSavedList: (id: string) => void;
-  onCreateSavedList: (name: string) => void;
-  onRenameSavedList: (id: string, name: string) => void;
-  onDeleteSavedList: (id: string) => void;
-  onApplySubstitute: (needId: string, substituteProduct: IndexedProduct) => void;
-  onApplyStoreWithSubstitutes: (store: ShopKey, substitutes: SubstituteSuggestion[]) => void;
-  onUpdateNeedQty: (needId: string, delta: number) => void;
-  onOpenBarcodeScanner: () => void;
-  mapsApiKey: string;
-  mapsQuotaExceeded: boolean;
-  onSelectMode: (mode: ShopMode) => void;
-  comparison: {mixTotal: number; rows: ShopComparisonRow[]};
-  byId: Map<string, IndexedProduct>;
-  catalogue: IndexedProduct[];
-  orderCount: number;
-  catalogueMeta: CatalogueMeta | null;
-  watchedItems: WatchedItem[];
-  spendingHistory?: SpendLogEntry[];
-  familyCode: string | null;
-  onAddWatchQuery: (query: string, targetPrice?: number) => void;
-  onRemoveWatchId: (id: string) => void;
-  onOpenFamilySync: () => void;
-  onSearchList: (rawText: string, append: boolean) => {matched: number; missed: string[]};
-  onQuickAddProduct: (prod: IndexedProduct) => void;
-  onSyncOrderFromNeeds: () => void;
-  onSmartFill: () => {total: number; dropped: number; downsized?: number; swapped?: number};
-  onClearList: () => void;
-  onNavigate: (view: AppView) => void;
-  onGoHome?: () => void;
-  onOpenProduct: (id: string) => void;
-  onNotify: (msg: string) => void;
-  singleQuery: string;
-  onSingleQueryChange: (next: string) => void;
-  quickSearchNonce: number;
-  homeResetNonce?: number;
-  catalogueStatus?: 'loading' | 'ready' | 'error';
-  catalogueWarning?: string | null;
-  onRetryLoad?: () => void;
-  onOpenHowItWorks?: () => void;
-  onOpenProfile?: () => void;
-  onReportWrongPrice?: (product: IndexedProduct) => void;
-  onStepChange?: (step: BuddyStep) => void;
-  budgetConfig?: BudgetModeConfig;
-  budgetItemTiers?: Record<string, BudgetItemTier>;
-  rejectedBudgetSwapIds?: string[];
-  acceptedBudgetSwapSavings?: number;
-  onOpenBudgetSetup?: () => void;
-  onChangeBudgetItemTier?: (needId: string, tier: BudgetItemTier) => void;
-  onToggleRejectBudgetSwap?: (swapId: string) => void;
-  onApplyBudgetBasket?: (order: Record<string, number>, savedAmount: number) => void;
-}
+export type {BuddyStep} from './buddy/buddyViewTypes';
 
 export function BuddyView({
   language,
@@ -153,6 +67,11 @@ export function BuddyView({
   homeResetNonce = 0,
   catalogueStatus = 'ready',
   catalogueWarning = null,
+  isLoadingFullCatalogue = false,
+  enablePriceHistory = false,
+  initialStep,
+  initialLaunchAction = null,
+  onLaunchActionConsumed,
   onRetryLoad,
   onOpenHowItWorks,
   onOpenProfile,
@@ -168,7 +87,7 @@ export function BuddyView({
   onApplyBudgetBasket,
 }: BuddyViewProps) {
   const [step, setStep] = useState<BuddyStep>(() =>
-    needs.length > 0 ? 'results' : 'welcome'
+    initialStep ?? (needs.length > 0 ? 'results' : 'welcome')
   );
   const [showSplitDetails, setShowSplitDetails] = useState(false);
   const [showPreferences, setShowPreferences] = useState(false);
@@ -250,6 +169,30 @@ export function BuddyView({
     setShowPreferences(false);
     setShowMoreTools(false);
   }, [homeResetNonce]);
+
+  const consumedLaunchRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialLaunchAction) {
+      consumedLaunchRef.current = null;
+      return;
+    }
+    if (consumedLaunchRef.current === initialLaunchAction) return;
+    consumedLaunchRef.current = initialLaunchAction;
+    if (initialLaunchAction === 'quick') {
+      draft.loadDefaultStarterPreset();
+      setStep('build');
+    } else if (initialLaunchAction === 'blank') {
+      draft.setActivePresetId(null);
+      draft.setDraftItems([]);
+      setStep('build');
+      requestAnimationFrame(() => buildInputRef.current?.focus());
+    } else if (initialLaunchAction === 'voice') {
+      draft.setActivePresetId(null);
+      setStep('build');
+      voice.startFreshVoice();
+    }
+    onLaunchActionConsumed?.();
+  }, [initialLaunchAction, draft, voice, onLaunchActionConsumed]);
 
   const remaining = budget - spent;
   const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
@@ -381,6 +324,8 @@ export function BuddyView({
           catalogueMeta={catalogueMeta}
           catalogueStatus={catalogueStatus}
           catalogueWarning={catalogueWarning}
+          isLoadingFullCatalogue={isLoadingFullCatalogue}
+          enablePriceHistory={enablePriceHistory}
           onRetryLoad={onRetryLoad}
           ownedCards={ownedCards}
           onToggleCard={onToggleCard}

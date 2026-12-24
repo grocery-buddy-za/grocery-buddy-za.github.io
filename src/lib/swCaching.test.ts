@@ -93,5 +93,9 @@ describe('service worker image caching rules', () => {
       viteConfig.includes('brand-[a-z0-9]+'),
       'product image manifest runtimeCaching must include sharded brand files'
     );
+    assert.ok(
+      viteConfig.includes('[a-z]+-[a-z0-9]+'),
+      'product image manifest runtimeCaching must include sharded per-store files'
+    );
   });
 });

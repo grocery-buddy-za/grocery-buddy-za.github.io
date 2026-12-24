@@ -184,7 +184,7 @@ export function ItemTile({
 
   // RULE 2 (Secondary fallback ONLY): online shop index is fetched lazily
   // ONLY after Rule 1 finishes with no image OR Rule 1's image fails (onerror).
-  const rule1Settled = primaryManifestFailed || isStoreManifestLoaded(store);
+  const rule1Settled = primaryManifestFailed || isStoreManifestLoaded(store, name);
   const needsFallbackIndex = shouldLoad && !primaryCandidate && rule1Settled;
 
   const fallbackIndexSrc = useOnlineProductImage(

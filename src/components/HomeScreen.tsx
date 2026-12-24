@@ -50,6 +50,8 @@ interface HomeScreenProps {
   catalogueMeta: CatalogueMeta | null;
   catalogueStatus: 'loading' | 'ready' | 'error';
   catalogueWarning: string | null;
+  isLoadingFullCatalogue?: boolean;
+  enablePriceHistory?: boolean;
   onRetryLoad?: () => void;
   ownedCards: LoyaltyCardKey[];
   onToggleCard: (card: LoyaltyCardKey) => void;
@@ -90,6 +92,8 @@ export function HomeScreen({
   catalogueMeta,
   catalogueStatus,
   catalogueWarning,
+  isLoadingFullCatalogue = false,
+  enablePriceHistory = false,
   onRetryLoad,
   ownedCards,
   onToggleCard,
@@ -278,9 +282,14 @@ export function HomeScreen({
 
         {/* Live Result Card */}
         {singleQuery.trim() &&
-        catalogueStatus === 'loading' &&
-        catalogue.length <= 30 ? (
-          <CompareRowSkeleton />
+        (isLoadingFullCatalogue ||
+          (catalogueStatus === 'loading' && catalogue.length <= 30)) ? (
+          <div role="status" aria-live="polite" data-testid="home-search-loading" className="space-y-2">
+            <p className="text-xs font-medium text-[var(--gb-text-muted)]">
+              Loading full catalogue&hellip;
+            </p>
+            <CompareRowSkeleton />
+          </div>
         ) : singleQuery.trim() &&
           catalogueStatus === 'error' &&
           catalogue.length === 0 ? (
@@ -455,6 +464,7 @@ export function HomeScreen({
         catalogue={catalogue}
         ownedCards={ownedCards}
         budgetConfig={budgetConfig}
+        enablePriceHistory={enablePriceHistory}
         onOpenProduct={onOpenProduct}
         onQuickAddProduct={onQuickAddProduct}
       />
@@ -463,6 +473,7 @@ export function HomeScreen({
         language={language}
         catalogue={catalogue}
         catalogueMeta={catalogueMeta}
+        enablePriceHistory={enablePriceHistory}
         onOpenProduct={onOpenProduct}
       />
 

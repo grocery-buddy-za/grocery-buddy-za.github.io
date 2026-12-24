@@ -13,10 +13,11 @@ const STORE_KEYS: ShopKey[] = SHOPS.map((shop) => shop.key);
  */
 export function useRealDeals(
   catalogue: IndexedProduct[],
-  catalogueMeta?: CatalogueMeta | null
+  catalogueMeta?: CatalogueMeta | null,
+  enabled = false
 ): RealDeal[] {
   const [shardsByStore, setShardsByStore] = useState<Partial<Record<ShopKey, HistoryShard | null>> | null>(null);
-  const readyToLoad = catalogue.length > 200;
+  const readyToLoad = enabled && catalogue.length > 200;
 
   useEffect(() => {
     if (!readyToLoad) return;
