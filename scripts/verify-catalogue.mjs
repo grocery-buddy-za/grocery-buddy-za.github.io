@@ -933,6 +933,10 @@ function loadPreviousCounts(options, currentUpdated) {
     return counts;
   }
 
+  if (options.masterPath || options.indexPath) {
+    return null;
+  }
+
   const baseline = readJsonIfExists(DEFAULT_COUNTS_BASELINE_PATH);
   if (baseline?.counts && typeof baseline.counts === 'object') {
     if (baseline.updated && baseline.updated !== currentUpdated && baseline.counts) {
