@@ -238,6 +238,8 @@ export interface IndexedProduct {
   image_web?: string;
   image_url?: string;
   fallbackImage?: string | null;
+  /** Optional per-item promo start date (YYYY-MM-DD) overriding store-level validFrom */
+  validFrom?: string;
   /** Optional per-item promo expiry (YYYY-MM-DD) overriding store-level validUntil */
   validUntil?: string;
 }

@@ -51,19 +51,14 @@ export function selectRelevantFoodSpecials(
     }
   }
 
-  const foodActive: IndexedProduct[] = [];
-  const foodEnded: IndexedProduct[] = [];
+  const pool: IndexedProduct[] = [];
   for (const item of catalogue) {
     if (!FOOD_SPECIAL_CATEGORIES.has(item.category)) continue;
     const until = item.validUntil || shopMetas?.[item.store]?.validUntil || '';
-    if (until && until < today) {
-      foodEnded.push(item);
-    } else {
-      foodActive.push(item);
-    }
+    if (until && until < today) continue;
+    if (item.validFrom && item.validFrom > today) continue;
+    pool.push(item);
   }
-
-  const pool = foodActive.length >= Math.min(limit, 6) ? foodActive : [...foodActive, ...foodEnded];
   if (!pool.length) return [];
 
   const scored = pool.map((item) => {

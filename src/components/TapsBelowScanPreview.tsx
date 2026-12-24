@@ -8,6 +8,7 @@ import {
   TrendingDown,
 } from 'lucide-react';
 import {useMemo} from 'react';
+import {useJhbTodayIso} from '../hooks/useJhbTodayIso';
 import {formatZar, getShopInfo} from '../lib/format';
 import {
   computeMonthlySavingsSummary,
@@ -241,12 +242,13 @@ export function HomeTapsBelowScan({
   onNavigate,
   onStartQuickList,
 }: HomeHighlightsProps) {
+  const todayIso = useJhbTodayIso();
   const topDeals = useMemo(
-    () => pickTopWeeklyDeals(catalogue, ownedCards, catalogueMeta, 8),
-    [catalogue, ownedCards, catalogueMeta]
+    () => pickTopWeeklyDeals(catalogue, ownedCards, catalogueMeta, 8, todayIso),
+    [catalogue, ownedCards, catalogueMeta, todayIso]
   );
 
-  const monthKey = useMemo(() => new Date().toISOString().slice(0, 7), []);
+  const monthKey = useMemo(() => todayIso.slice(0, 7), [todayIso]);
   const savings = useMemo(
     () =>
       computeMonthlySavingsSummary(

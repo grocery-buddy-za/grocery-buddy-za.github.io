@@ -19,6 +19,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useJhbTodayIso} from '../hooks/useJhbTodayIso';
 import {getApiJson, postApiJson} from '../lib/api';
 import {
   extractFirebaseErrorCode,
@@ -475,6 +476,7 @@ export function ContentStudioPage({
     };
   }, [refreshAdminAuth]);
 
+  const todayIso = useJhbTodayIso();
   const allSpecials = useMemo(
     () =>
       buildContentSpecialsFromCatalogue(catalogue, catalogueMeta, {
@@ -482,8 +484,9 @@ export function ContentStudioPage({
         includeAlcohol: true,
         includeOutdoorBraai: true,
         includeAllCategories: true,
+        todayIso,
       }),
-    [catalogue, catalogueMeta, includeSingleStore]
+    [catalogue, catalogueMeta, includeSingleStore, todayIso]
   );
 
   const themeCounts = useMemo(() => {

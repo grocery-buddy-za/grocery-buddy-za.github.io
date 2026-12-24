@@ -1,5 +1,11 @@
 import {SHOPS} from '../data/categories';
-import {formatZar, getJhbTodayIso, getShopInfo} from './format';
+import {
+  ENDED_ITEM_NOTICE,
+  formatZar,
+  getJhbTodayIso,
+  getShopInfo,
+  isSpecialExpired,
+} from './format';
 import {
   computeOrderLineSaving,
   computeProductCostForQty,
@@ -8,6 +14,7 @@ import {
 } from './matcher';
 import {formatMultiBuyLabel} from './promoNormalizer';
 import type {
+  CatalogueMeta,
   CustomListItem,
   IndexedProduct,
   LoyaltyCardKey,
@@ -25,6 +32,7 @@ export interface OrderPdfLineItem {
   lineSaved: number;
   unitDisplay: string;
   promoNote: string;
+  expired?: boolean;
 }
 
 export interface OrderPdfStoreSection {
@@ -70,7 +78,9 @@ export interface BuildOrderPdfOptions {
   customItems?: CustomListItem[];
   budget?: number;
   ownedCards?: LoyaltyCardKey[];
+  catalogueMeta?: CatalogueMeta | null;
   catalogueUpdated?: string;
+  todayOverride?: string;
   sortByAisle?: boolean;
   showUnitPrices?: boolean;
   includeChecked?: boolean;
@@ -122,12 +132,15 @@ export function buildOrderPdfSummary({
   customItems = [],
   budget = 0,
   ownedCards = [],
+  catalogueMeta,
   catalogueUpdated,
+  todayOverride,
   sortByAisle = true,
   showUnitPrices = true,
   includeChecked = true,
   now = new Date(),
 }: BuildOrderPdfOptions): OrderPdfSummary {
+  const todayIso = todayOverride || getJhbTodayIso(now.getTime());
   const checkedSet = new Set(checkedIds);
   const grouped: Record<ShopKey, Array<{item: IndexedProduct; qty: number}>> = {
     checkers: [],
@@ -176,6 +189,30 @@ export function buildOrderPdfSummary({
       const isChecked = checkedSet.has(item.id);
       if (isChecked) checkedItemsCount += 1;
 
+      const expired = isSpecialExpired(
+        item,
+        catalogueMeta?.shops[item.store],
+        todayIso
+      );
+      totalItems += 1;
+      totalUnits += qty;
+
+      if (expired) {
+        return {
+          id: item.id,
+          name: item.name,
+          qty,
+          aisle: item.aisle,
+          checked: isChecked,
+          unitPriceEach: 0,
+          lineTotal: 0,
+          lineSaved: 0,
+          unitDisplay: '',
+          promoNote: ENDED_ITEM_NOTICE,
+          expired: true,
+        };
+      }
+
       const calc = computeProductCostForQty(item, qty, ownedCards);
       const effEach = getSingleUnitPrice(item, ownedCards);
       const lineSaved = computeOrderLineSaving(item, qty, ownedCards);
@@ -206,8 +243,6 @@ export function buildOrderPdfSummary({
 
       rawSubtotal += calc.cost;
       rawSavedSubtotal += lineSaved;
-      totalItems += 1;
-      totalUnits += qty;
 
       return {
         id: item.id,
@@ -222,6 +257,7 @@ export function buildOrderPdfSummary({
           ? formatEffectiveUnitPrice(item, ownedCards)
           : '',
         promoNote: notes.join(' - '),
+        expired: false,
       };
     });
 
@@ -290,7 +326,9 @@ export interface BuildOrderShareTextOptions {
   byId: Map<string, IndexedProduct>;
   customItems?: CustomListItem[];
   ownedCards?: LoyaltyCardKey[];
+  catalogueMeta?: CatalogueMeta | null;
   catalogueUpdated?: string;
+  todayOverride?: string;
 }
 
 export function buildOrderShareText({
@@ -298,14 +336,18 @@ export function buildOrderShareText({
   byId,
   customItems = [],
   ownedCards = [],
+  catalogueMeta,
   catalogueUpdated,
+  todayOverride,
 }: BuildOrderShareTextOptions): string {
   const summary = buildOrderPdfSummary({
     order,
     byId,
     customItems,
     ownedCards,
+    catalogueMeta,
     catalogueUpdated,
+    todayOverride,
     sortByAisle: false,
     showUnitPrices: false,
   });
@@ -314,7 +356,11 @@ export function buildOrderShareText({
   for (const section of summary.stores) {
     lines.push(`\n${section.label}:`);
     for (const item of section.items) {
-      lines.push(`- ${item.qty}x ${item.name} (${formatZar(item.lineTotal)})`);
+      if (item.expired) {
+        lines.push(`- ${item.qty}x ${item.name} (${ENDED_ITEM_NOTICE})`);
+      } else {
+        lines.push(`- ${item.qty}x ${item.name} (${formatZar(item.lineTotal)})`);
+      }
     }
   }
   if (summary.customItems.length > 0) {

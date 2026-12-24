@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useState} from 'react';
 import {SHOPS} from '../data/categories';
-import {getJhbTodayIso} from '../lib/format';
+import {useJhbTodayIso} from './useJhbTodayIso';
 import {loadHistoryShard, type HistoryShard} from '../lib/priceHistory';
 import {rankRealDeals, type RealDeal} from '../lib/realDeals';
 import type {CatalogueMeta, IndexedProduct, ShopKey} from '../types/grocery';
@@ -16,6 +16,7 @@ export function useRealDeals(
   catalogueMeta?: CatalogueMeta | null,
   enabled = false
 ): RealDeal[] {
+  const todayIso = useJhbTodayIso();
   const [shardsByStore, setShardsByStore] = useState<Partial<Record<ShopKey, HistoryShard | null>> | null>(null);
   const readyToLoad = enabled && catalogue.length > 200;
 
@@ -65,6 +66,6 @@ export function useRealDeals(
         if (expiry) storeValidUntil[store] = expiry;
       }
     }
-    return rankRealDeals(catalogue, shardsByStore, getJhbTodayIso(), {storeValidUntil});
-  }, [readyToLoad, shardsByStore, catalogue, catalogueMeta]);
+    return rankRealDeals(catalogue, shardsByStore, todayIso, {storeValidUntil});
+  }, [readyToLoad, shardsByStore, catalogue, catalogueMeta, todayIso]);
 }

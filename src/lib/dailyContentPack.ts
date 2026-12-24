@@ -612,7 +612,11 @@ export function getOfferValidUntilIso(
   product: IndexedProduct,
   catalogueMeta: CatalogueMeta | null
 ): string | null {
-  const raw = product.validUntil || catalogueMeta?.shops?.[product.store]?.validUntil || '';
+  const raw = String(
+    (product.validUntil && product.validUntil.trim()) ||
+      catalogueMeta?.shops?.[product.store]?.validUntil ||
+      ''
+  ).trim();
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
 }
 
@@ -638,7 +642,7 @@ export function isOfferActive(
   todayIso: string
 ): boolean {
   if (!product || !Number.isFinite(product.price) || product.price <= 0) return false;
-  // Store-level date is still checked strictly to skip expired catalogues.
+  if (product.validFrom && product.validFrom.trim() > todayIso) return false;
   const validUntil = getOfferValidUntilIso(product, catalogueMeta);
   if (validUntil && validUntil < todayIso) return false;
   return true;

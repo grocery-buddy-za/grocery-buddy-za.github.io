@@ -1,4 +1,5 @@
 import type {IndexedProduct, ShopKey} from '../types/grocery';
+import {isSpecialCurrent} from './format';
 import {
   analysePriceHistory,
   historyKey,
@@ -44,9 +45,12 @@ export function rankRealDeals(
     const shard = shardsByStore[product.store];
     if (!shard) continue;
 
-    // Must be active (validUntil >= today when an expiry is present)
-    const expiry = product.validUntil || opts.storeValidUntil?.[product.store];
-    if (expiry && expiry < todayIso) continue;
+    // Must be active under the shared SA date rule (item validUntil first, then shop validUntil)
+    const fallbackValidUntil = opts.storeValidUntil?.[product.store];
+    const shopMeta = fallbackValidUntil
+      ? {validFrom: '', validUntil: fallbackValidUntil, itemCount: 0}
+      : undefined;
+    if (!isSpecialCurrent(product, shopMeta, todayIso)) continue;
 
     const key = historyKey(product.name);
     const points = seriesToPoints(shard, key);

@@ -1,5 +1,5 @@
-import type {IndexedProduct, LoyaltyCardKey} from '../types/grocery';
-import {formatZar, getShopInfo} from './format';
+import type {CatalogueMeta, IndexedProduct, LoyaltyCardKey} from '../types/grocery';
+import {filterCurrentSpecials, formatZar, getShopInfo} from './format';
 import {
   getSingleUnitPrice,
   searchSingleItemComparison,
@@ -87,12 +87,23 @@ export function isPaydayWindow(
 
 export function buildPaydayBasket(
   catalogue: IndexedProduct[],
-  ownedCards: LoyaltyCardKey[] = []
+  ownedCards: LoyaltyCardKey[] = [],
+  catalogueMeta?: CatalogueMeta | null,
+  todayOverride?: string
 ): PaydayBasketItem[] {
-  if (catalogue.length === 0) return [];
+  const activeCatalogue = filterCurrentSpecials(
+    catalogue,
+    catalogueMeta?.shops,
+    todayOverride
+  );
+  if (activeCatalogue.length === 0) return [];
   const items: PaydayBasketItem[] = [];
   for (const staple of PAYDAY_STAPLES) {
-    const result = searchSingleItemComparison(staple.query, catalogue, ownedCards);
+    const result = searchSingleItemComparison(
+      staple.query,
+      activeCatalogue,
+      ownedCards
+    );
     const cheapest = result?.cheapestProduct;
     if (!cheapest) continue;
     const price = getSingleUnitPrice(cheapest, ownedCards);

@@ -6,10 +6,11 @@ import type {StoreCataloguesApiResponse} from '../lib/flyerRefresh';
 import {trackEvent} from '../lib/analytics';
 import {
   EXPIRED_SHOP_NOTICE,
-  getJhbTodayIso,
+  filterCurrentSpecials,
   getShopFreshness,
-  isShopCatalogueExpired,
+  isSpecialCurrent,
 } from '../lib/format';
+import {useJhbTodayIso} from './useJhbTodayIso';
 import {
   CATEGORY_AISLE_MAP,
   getEffectiveUnitCost,
@@ -205,6 +206,7 @@ export function useSpecialsData({
   const [hideEnded, setHideEnded] = useState(initialFilters.hideEnded);
   const [visibleLimit, setVisibleLimit] = useState(initialFilters.visibleLimit);
   const [confirmed18Plus, setConfirmed18Plus] = useState(false);
+  const todayIso = useJhbTodayIso();
   const [now, setNow] = useState(() => new Date());
   const [liveByStore, setLiveByStore] = useState<
     Partial<Record<ShopKey, StoreCatalogueCard>>
@@ -294,7 +296,7 @@ export function useSpecialsData({
           if (expiry) storeValidUntil[store] = expiry;
         }
       }
-      const deals = rankRealDeals(catalogue, shards, getJhbTodayIso(), {
+      const deals = rankRealDeals(catalogue, shards, todayIso, {
         maxTotal: Infinity,
         maxPerStore: Infinity,
         storeValidUntil,
@@ -304,7 +306,7 @@ export function useSpecialsData({
     return () => {
       cancelled = true;
     };
-  }, [verifiedOnly, catalogue, catalogueMeta]);
+  }, [verifiedOnly, catalogue, catalogueMeta, todayIso]);
 
   useEffect(() => {
     let savedY = 0;
@@ -467,11 +469,10 @@ export function useSpecialsData({
   }, [applyLiveCataloguesResponse]);
 
   const mergedCatalogues: MergedStoreCatalogue[] = useMemo(() => {
-    const {isoDate: todayIso} = getJohannesburgTimeParts(now);
     return CATALOGUES.map((baseCat) => {
       const liveCat = baseCat.storeKey ? liveByStore[baseCat.storeKey] : undefined;
       const shopMeta = baseCat.storeKey ? catalogueMeta?.shops[baseCat.storeKey] : undefined;
-      const freshness = shopMeta?.validUntil ? getShopFreshness(shopMeta) : null;
+      const freshness = shopMeta?.validUntil ? getShopFreshness(shopMeta, null, todayIso) : null;
       const freshLabel = freshness
         ? freshness.ended
           ? EXPIRED_SHOP_NOTICE
@@ -512,7 +513,7 @@ export function useSpecialsData({
         shopEndedLabel: freshness?.ended ? EXPIRED_SHOP_NOTICE : undefined,
       };
     });
-  }, [liveByStore, failedCoverUrls, now, catalogueMeta]);
+  }, [liveByStore, failedCoverUrls, catalogueMeta, todayIso]);
 
   const activeSeasonalRows = useMemo(() => getActiveRows(now), [now]);
   const seasonalSlides = useMemo(
@@ -524,11 +525,12 @@ export function useSpecialsData({
   const activeSeasonalSlide = seasonalSlides[clampedSeasonalIdx] ?? null;
 
   const seasonalOffersMap = useMemo(() => {
-    const todayIso = getJhbTodayIso();
     const map = new Map<string, IndexedProduct[]>();
     const queryCache = new Map<string, IndexedProduct[]>();
-    const activeCatalogue = catalogue.filter(
-      (p) => !isShopCatalogueExpired(catalogueMeta?.shops[p.store], todayIso)
+    const activeCatalogue = filterCurrentSpecials(
+      catalogue,
+      catalogueMeta?.shops,
+      todayIso
     );
     for (const row of activeSeasonalRows) {
       for (const card of row.cards) {
@@ -553,7 +555,7 @@ export function useSpecialsData({
       }
     }
     return map;
-  }, [activeSeasonalRows, catalogue, catalogueMeta, ownedCards]);
+  }, [activeSeasonalRows, catalogue, catalogueMeta, ownedCards, todayIso]);
 
   const hasActiveSearch = Boolean(searchQuery.trim() || deferredSearchQuery.trim());
   const isSeasonalAutoPaused = seasonalHoverPaused || seasonalManualPaused || hasActiveSearch;
@@ -645,7 +647,6 @@ export function useSpecialsData({
     if (selectedCategory === 'all') return [];
     const q = deferredSearchQuery.trim().toLowerCase();
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
-    const todayIso = getJhbTodayIso();
     const shopMetas = catalogueMeta?.shops;
     const counts = new Map<string, number>();
 
@@ -656,11 +657,7 @@ export function useSpecialsData({
       if (vatZeroOnly && !isVatZeroRatedItem(item)) continue;
       if (combosOnly && !item.combo.isCombo) continue;
       if (selectedBrand !== 'all' && !itemMatchesBrand(item, selectedBrand)) continue;
-      if (isShopCatalogueExpired(shopMetas?.[item.store], todayIso)) continue;
-      if (hideEnded) {
-        const until = item.validUntil || shopMetas?.[item.store]?.validUntil || '';
-        if (until && until < todayIso) continue;
-      }
+      if (!isSpecialCurrent(item, shopMetas?.[item.store], todayIso)) continue;
       if (tokens.length > 0) {
         const barcodeDigits = q.replace(/\D+/g, '');
         const isBarcodeQuery =
@@ -687,7 +684,7 @@ export function useSpecialsData({
       }
     }
     return options;
-  }, [catalogue, catalogueMeta, selectedCategory, selectedShop, selectedBrand, onSpecialOnly, vatZeroOnly, combosOnly, hideEnded, deferredSearchQuery]);
+  }, [catalogue, catalogueMeta, selectedCategory, selectedShop, selectedBrand, onSpecialOnly, vatZeroOnly, combosOnly, deferredSearchQuery, todayIso]);
 
   const catalogueById = useMemo(() => {
     const map = new Map<string, IndexedProduct>();
@@ -712,11 +709,11 @@ export function useSpecialsData({
       onSpecialOnly,
       vatZeroOnly,
       combosOnly,
-      hideEnded,
-      todayIso: getJhbTodayIso(),
+      hideEnded: true,
+      todayIso,
       shopValidUntil,
     };
-  }, [catalogueMeta, selectedShop, selectedCategory, selectedAisle, onSpecialOnly, vatZeroOnly, combosOnly, hideEnded]);
+  }, [catalogueMeta, selectedShop, selectedCategory, selectedAisle, onSpecialOnly, vatZeroOnly, combosOnly, todayIso]);
 
   const workerSearch = useSpecialsSearchWorker({
     catalogue,
@@ -754,11 +751,10 @@ export function useSpecialsData({
     }
 
     const getFallbackPool = (ignoreCategory = false) => {
-      const todayIso = getJhbTodayIso();
       const shopMetas = catalogueMeta?.shops;
       return catalogue.filter((item) => {
         if (selectedShop !== 'all' && item.store !== selectedShop) return false;
-        if (isShopCatalogueExpired(shopMetas?.[item.store], todayIso)) return false;
+        if (!isSpecialCurrent(item, shopMetas?.[item.store], todayIso)) return false;
         if (!ignoreCategory) {
           if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
           if (selectedCategory !== 'all' && selectedAisle !== 'all' && item.aisleKey !== selectedAisle) return false;
@@ -766,10 +762,6 @@ export function useSpecialsData({
         if (onSpecialOnly && !isItemOnSpecial(item)) return false;
         if (vatZeroOnly && !isVatZeroRatedItem(item)) return false;
         if (combosOnly && !item.combo.isCombo) return false;
-        if (hideEnded) {
-          const until = item.validUntil || shopMetas?.[item.store]?.validUntil || '';
-          if (until && until < todayIso) return false;
-        }
         return true;
       });
     };
@@ -860,6 +852,7 @@ export function useSpecialsData({
     combosOnly,
     hideEnded,
     ownedCards,
+    todayIso,
   ]);
 
   const showBrandChips =
@@ -1059,6 +1052,7 @@ export function useSpecialsData({
     recentSearches,
     saveRecentSearch,
     handleClearRecentSearches,
+    todayIso,
     autocompleteSuggestions: workerSearch.suggestions,
     topCategorySuggestions,
   };

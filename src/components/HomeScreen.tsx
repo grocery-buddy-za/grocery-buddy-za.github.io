@@ -11,7 +11,8 @@ import {
   X,
 } from 'lucide-react';
 import {useState} from 'react';
-import {formatZarWhole} from '../lib/format';
+import {useJhbTodayIso} from '../hooks/useJhbTodayIso';
+import {countCurrentSpecials, formatZarWhole} from '../lib/format';
 import {formatSaNumber} from '../lib/honestComparison';
 import {t, tFormat} from '../lib/i18n';
 import type {SingleItemSearchResult, SingleItemSortMode} from '../lib/matcher';
@@ -138,19 +139,18 @@ export function HomeScreen({
     {key: 'order', label: `${t(language, 'nav_order')} (${orderCount})`},
   ];
 
-  const totalShopItemCount = catalogueMeta?.shops
-    ? Object.values(catalogueMeta.shops).reduce(
-        (sum, s) => sum + (s?.itemCount || 0),
-        0
-      )
-    : 0;
-  const itemCountFormatted = formatSaNumber(
-    Math.max(catalogue.length, totalShopItemCount)
+  const todayIso = useJhbTodayIso();
+  const currentSpecialsCount = countCurrentSpecials(
+    catalogue,
+    catalogueMeta?.shops,
+    todayIso
   );
+  const itemCountFormatted = formatSaNumber(currentSpecialsCount);
   const todayLabelDate = new Date().toLocaleDateString('en-ZA', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
+    timeZone: 'Africa/Johannesburg',
   });
 
   return (
@@ -514,6 +514,7 @@ export function HomeScreen({
       <PaydayStaplesCard
         language={language}
         catalogue={catalogue}
+        catalogueMeta={catalogueMeta}
         ownedCards={ownedCards}
         budgetConfig={budgetConfig}
         enablePriceHistory={enablePriceHistory}

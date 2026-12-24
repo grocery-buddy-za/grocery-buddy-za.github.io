@@ -12,7 +12,8 @@ import {
   X,
 } from 'lucide-react';
 import {COMING_SOON_SHOPS, SHOPS} from '../../data/categories';
-import {getShopFreshness} from '../../lib/format';
+import {useJhbTodayIso} from '../../hooks/useJhbTodayIso';
+import {EXPIRED_SHOP_NOTICE, getShopFreshness} from '../../lib/format';
 import {t} from '../../lib/i18n';
 import {setDataSaverImages} from '../../lib/productImages';
 import type {SearchSuggestion} from '../../lib/specialsSearch';
@@ -40,6 +41,7 @@ export interface SpecialsFilterBarProps {
   comingSoonNotice: string | null;
   onComingSoonNoticeChange: (msg: string | null) => void;
   catalogueMeta: CatalogueMeta | null;
+  currentShopCounts?: Partial<Record<ShopKey, number>>;
   onSpecialOnly: boolean;
   onToggleOnSpecialOnly: () => void;
   verifiedOnly: boolean;
@@ -81,6 +83,7 @@ export function SpecialsFilterBar({
   comingSoonNotice,
   onComingSoonNoticeChange,
   catalogueMeta,
+  currentShopCounts,
   onSpecialOnly,
   onToggleOnSpecialOnly,
   verifiedOnly,
@@ -110,6 +113,7 @@ export function SpecialsFilterBar({
   const [searchFocused, setSearchFocused] = useState(false);
   const [activeOptionIdx, setActiveOptionIdx] = useState(-1);
   const listboxId = useId();
+  const todayIso = useJhbTodayIso();
   const hasSecondaryActive = selectedBrand !== 'all';
   const moreExpanded = showMoreChips || hasSecondaryActive;
 
@@ -414,14 +418,20 @@ export function SpecialsFilterBar({
           </button>
           {SHOPS.map((shop) => {
             const meta = catalogueMeta?.shops[shop.key];
-            const count = meta?.itemCount;
-            const fresh = getShopFreshness(meta);
+            const count =
+              currentShopCounts?.[shop.key] !== undefined
+                ? currentShopCounts[shop.key]
+                : meta?.itemCount;
+            const fresh = getShopFreshness(meta, null, todayIso);
+            const hasNoCurrent =
+              fresh.ended ||
+              (currentShopCounts !== undefined && (currentShopCounts[shop.key] ?? 0) === 0);
             const isSelected = selectedShop === shop.key;
             return (
               <button
                 key={shop.key}
                 type="button"
-                title={fresh.ended ? 'New specials coming' : fresh.label}
+                title={hasNoCurrent ? EXPIRED_SHOP_NOTICE : fresh.label}
                 onClick={() => {
                   onSelectShop(shop.key);
                   onComingSoonNoticeChange(null);
@@ -433,12 +443,12 @@ export function SpecialsFilterBar({
                 }`}
               >
               <span>{shop.label}</span>
-              {!fresh.ended && typeof count === 'number' && count > 0 && (
+              {!hasNoCurrent && typeof count === 'number' && count > 0 && (
                 <span className="text-xs opacity-80 tabular-nums">
                   ({count.toLocaleString('en-ZA')})
                 </span>
               )}
-              {fresh.ended && (
+              {hasNoCurrent && (
                 <span
                   className={`rounded px-1.5 py-0.5 text-xs font-semibold ${
                     isSelected
@@ -446,7 +456,7 @@ export function SpecialsFilterBar({
                       : 'bg-[var(--gb-warning-bg)] text-[var(--gb-warning)]'
                   }`}
                 >
-                  New specials coming
+                  {EXPIRED_SHOP_NOTICE}
                 </span>
               )}
             </button>
@@ -749,21 +759,6 @@ export function SpecialsFilterBar({
             }`}
           >
             {t(language, 'combos_only')}
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleHideEnded}
-            aria-pressed={hideEnded}
-            title="Hide specials whose catalogue validity date has passed"
-            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-              hideEnded
-                ? 'bg-[var(--gb-danger)] text-[var(--gb-on-brand)]'
-                : 'bg-[var(--gb-surface-alt)] text-[var(--gb-text)]'
-            }`}
-          >
-            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Hide ended</span>
           </button>
 
           <span className="w-full sm:w-auto sm:ml-auto text-xs text-[var(--gb-text-muted)]">

@@ -1,6 +1,7 @@
 import {CalendarCheck, Share2, ShoppingCart} from 'lucide-react';
 import {useEffect, useMemo, useState} from 'react';
-import {formatZar, getJhbTodayIso, getShopInfo} from '../../lib/format';
+import {useJhbTodayIso} from '../../hooks/useJhbTodayIso';
+import {formatZar, getShopInfo} from '../../lib/format';
 import {
   buildPaydayBasket,
   buildPaydayWhatsAppText,
@@ -18,6 +19,7 @@ import {
 } from '../../lib/priceHistory';
 import type {
   BudgetModeConfig,
+  CatalogueMeta,
   IndexedProduct,
   LanguageCode,
   LoyaltyCardKey,
@@ -27,6 +29,7 @@ import type {
 interface PaydayStaplesCardProps {
   language: LanguageCode;
   catalogue: IndexedProduct[];
+  catalogueMeta?: CatalogueMeta | null;
   ownedCards: LoyaltyCardKey[];
   budgetConfig?: BudgetModeConfig;
   enablePriceHistory?: boolean;
@@ -37,13 +40,14 @@ interface PaydayStaplesCardProps {
 export function PaydayStaplesCard({
   language,
   catalogue,
+  catalogueMeta,
   ownedCards,
   budgetConfig,
   enablePriceHistory = false,
   onOpenProduct,
   onQuickAddProduct,
 }: PaydayStaplesCardProps) {
-  const todayIso = getJhbTodayIso();
+  const todayIso = useJhbTodayIso();
   const paydayDay = budgetConfig?.paydayDay ?? 25;
   const inWindow = isPaydayWindow(todayIso, paydayDay);
 
@@ -62,7 +66,7 @@ export function PaydayStaplesCard({
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
     const compute = () => {
-      const built = buildPaydayBasket(catalogue, ownedCards);
+      const built = buildPaydayBasket(catalogue, ownedCards, catalogueMeta, todayIso);
       if (cancelled) return;
       setItems(built);
 
@@ -98,7 +102,7 @@ export function PaydayStaplesCard({
         clearTimeout(timeoutId);
       }
     };
-  }, [inWindow, catalogue, ownedCards, enablePriceHistory]);
+  }, [inWindow, catalogue, catalogueMeta, todayIso, ownedCards, enablePriceHistory]);
 
   useEffect(() => {
     if (!addedAll) return;

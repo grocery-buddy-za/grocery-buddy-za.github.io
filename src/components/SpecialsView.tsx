@@ -1,10 +1,11 @@
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
 import {
   CATALOGUES,
   isCatalogueCoverActive,
   type StoreCatalogueCard,
 } from '../data/storeCatalogues';
 import {SPECIALS_PAGE_SIZE, useSpecialsData} from '../hooks/useSpecialsData';
+import {getCurrentShopItemCounts} from '../lib/format';
 import {t} from '../lib/i18n';
 import {
   getActiveRows,
@@ -97,6 +98,10 @@ export function SpecialsView({
   });
 
   const hasActiveSearch = s.hasActiveSearch;
+  const currentShopCounts = useMemo(
+    () => getCurrentShopItemCounts(catalogue, catalogueMeta?.shops, s.todayIso),
+    [catalogue, catalogueMeta, s.todayIso]
+  );
 
   const activeFilterCount =
     (s.sortBy !== 'best' ? 1 : 0) +
@@ -105,7 +110,6 @@ export function SpecialsView({
     (s.vatZeroOnly ? 1 : 0) +
     (s.selectedBrand !== 'all' ? 1 : 0) +
     (s.combosOnly ? 1 : 0) +
-    (!s.hideEnded ? 1 : 0) +
     (!unitPricesEnabled ? 1 : 0);
 
   return (
@@ -133,6 +137,7 @@ export function SpecialsView({
         comingSoonNotice={comingSoonNotice}
         onComingSoonNoticeChange={setComingSoonNotice}
         catalogueMeta={catalogueMeta}
+        currentShopCounts={currentShopCounts}
         onSpecialOnly={s.onSpecialOnly}
         onToggleOnSpecialOnly={() => s.setOnSpecialOnly((v) => !v)}
         verifiedOnly={s.verifiedOnly}
@@ -234,6 +239,7 @@ export function SpecialsView({
         catalogueStatus={catalogueStatus}
         catalogueWarning={catalogueWarning}
         catalogueMeta={catalogueMeta}
+        currentShopCounts={currentShopCounts}
         language={language}
         searchQuery={s.searchQuery}
         deferredSearchQuery={s.deferredSearchQuery}
@@ -288,7 +294,6 @@ export function SpecialsView({
           ...(s.verifiedOnly ? ['Verified deals'] : []),
           ...(s.vatZeroOnly ? ['0% VAT'] : []),
           ...(s.combosOnly ? ['Combos & multi-buy'] : []),
-          ...(!s.hideEnded ? ['Including ended deals'] : []),
           ...(s.selectedBrand !== 'all' ? [s.selectedBrand] : []),
           ...(!unitPricesEnabled ? ['Unit prices hidden'] : []),
         ]}

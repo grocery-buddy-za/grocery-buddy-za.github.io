@@ -4,7 +4,8 @@ import {
   computeDraftBasketEstimate,
   type DraftItem,
 } from '../lib/basketEstimate';
-import {formatZar} from '../lib/format';
+import {filterCurrentSpecials, formatZar} from '../lib/format';
+import {useJhbTodayIso} from './useJhbTodayIso';
 import {computeBasketSplit, findWatchlistMatches} from '../lib/insights';
 import {
   searchSingleItemComparison,
@@ -65,6 +66,11 @@ export function useBuddyComparison({
 }) {
   const [shareUrl, setShareUrl] = useState('');
   const [copiedShareLink, setCopiedShareLink] = useState(false);
+  const todayIso = useJhbTodayIso();
+  const activeCatalogue = useMemo(
+    () => filterCurrentSpecials(catalogue, catalogueMeta?.shops, todayIso),
+    [catalogue, catalogueMeta, todayIso]
+  );
 
   const hasShareableItems =
     needs.length > 0 || customItems.length > 0 || draftItems.length > 0;
@@ -131,8 +137,8 @@ export function useBuddyComparison({
   }, [activeListName, customItems.length, needs.length, shareUrl, spent]);
 
   const singleResult = useMemo(
-    () => searchSingleItemComparison(singleQuery, catalogue, ownedCards),
-    [singleQuery, catalogue, ownedCards]
+    () => searchSingleItemComparison(singleQuery, activeCatalogue, ownedCards),
+    [singleQuery, activeCatalogue, ownedCards]
   );
   const sortedSingleResult = useMemo(
     () =>
@@ -153,8 +159,8 @@ export function useBuddyComparison({
 
   const draftPriceMap = useMemo(() => {
     const labels = draftLabelSignature ? draftLabelSignature.split('\n') : [];
-    return buildDraftPriceMapFromLabels(labels, catalogue, ownedCards);
-  }, [draftLabelSignature, catalogue, ownedCards]);
+    return buildDraftPriceMapFromLabels(labels, activeCatalogue, ownedCards);
+  }, [draftLabelSignature, activeCatalogue, ownedCards]);
 
   const draftEstimate = useMemo(
     () => computeDraftBasketEstimate(draftItems, draftPriceMap),
@@ -179,8 +185,8 @@ export function useBuddyComparison({
     [needs, byId, ownedCards, costPerExtraStore]
   );
   const watchlistMatches = useMemo(
-    () => findWatchlistMatches(watchedItems, catalogue, ownedCards, catalogueMeta),
-    [watchedItems, catalogue, ownedCards, catalogueMeta]
+    () => findWatchlistMatches(watchedItems, activeCatalogue, ownedCards, catalogueMeta, todayIso),
+    [watchedItems, activeCatalogue, ownedCards, catalogueMeta, todayIso]
   );
 
   return {

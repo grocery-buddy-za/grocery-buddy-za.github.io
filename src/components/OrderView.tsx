@@ -25,11 +25,14 @@ import {
 } from 'react';
 import {SHOPS} from '../data/categories';
 import {trackEvent} from '../lib/analytics';
+import {useJhbTodayIso} from '../hooks/useJhbTodayIso';
 import {
+  ENDED_ITEM_NOTICE,
   formatZar,
   getJhbTodayIso,
   getShopInfo,
   getStoreLoyaltyProgram,
+  isSpecialExpired,
 } from '../lib/format';
 import {t} from '../lib/i18n';
 import {computeBudgetProgress, summarizeMonthlySpending} from '../lib/insights';
@@ -50,6 +53,7 @@ import {
 import {isVatZeroRatedItem} from '../lib/saShopper';
 import type {
   AppView,
+  CatalogueMeta,
   CustomListItem,
   IndexedProduct,
   LanguageCode,
@@ -74,6 +78,7 @@ interface OrderViewProps {
   customItems: CustomListItem[];
   budget: number;
   ownedCards?: LoyaltyCardKey[];
+  catalogueMeta?: CatalogueMeta | null;
   catalogueUpdated?: string;
   spendingHistory: SpendLogEntry[];
   showUnitPrices?: boolean;
@@ -286,6 +291,7 @@ export function OrderView({
   customItems,
   budget,
   ownedCards = [],
+  catalogueMeta,
   catalogueUpdated,
   spendingHistory,
   showUnitPrices,
@@ -311,6 +317,7 @@ export function OrderView({
   onDeleteAllReceiptSlips,
   onToggleCard,
 }: OrderViewProps) {
+  const todayIso = useJhbTodayIso();
   const [localShowUnitPrices, setLocalShowUnitPrices] = useState(true);
   const unitPricesEnabled = showUnitPrices ?? localShowUnitPrices;
   const handleToggleUnitPrices = () => {
@@ -408,7 +415,7 @@ export function OrderView({
     let saved = 0;
     for (const [id, qty] of Object.entries(order)) {
       const p = byId.get(id);
-      if (p && qty > 0) {
+      if (p && qty > 0 && !isSpecialExpired(p, catalogueMeta?.shops[p.store], todayIso)) {
         const calc = computeProductCostForQty(p, qty, ownedCards);
         sum += calc.cost;
         saved += computeOrderLineSaving(p, qty, ownedCards);
@@ -421,7 +428,7 @@ export function OrderView({
       totalCost: Math.round(sum * 100) / 100,
       estimatedSaved: Math.round(saved * 100) / 100,
     };
-  }, [order, byId, customItems, ownedCards]);
+  }, [order, byId, customItems, ownedCards, catalogueMeta, todayIso]);
 
   const checkedCount =
     checkedIds.filter((id) => (order[id] || 0) > 0).length +
@@ -452,6 +459,9 @@ export function OrderView({
       byId,
       customItems,
       ownedCards,
+      catalogueMeta,
+      catalogueUpdated,
+      todayOverride: todayIso,
     });
 
     try {
@@ -752,8 +762,13 @@ export function OrderView({
             if (!rows.length) return null;
             const shopSubtotal = rows.reduce(
               (acc, r) =>
-                acc + computeProductCostForQty(r.item, r.qty, ownedCards).cost,
+                isSpecialExpired(r.item, catalogueMeta?.shops[r.item.store], todayIso)
+                  ? acc
+                  : acc + computeProductCostForQty(r.item, r.qty, ownedCards).cost,
               0
+            );
+            const shopAllExpired = rows.every((r) =>
+              isSpecialExpired(r.item, catalogueMeta?.shops[r.item.store], todayIso)
             );
 
             return (
@@ -791,17 +806,22 @@ export function OrderView({
                     })()}
                   </div>
                   <span className="font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                    {formatZar(shopSubtotal)}
+                    {shopAllExpired ? ENDED_ITEM_NOTICE : formatZar(shopSubtotal)}
                   </span>
                 </div>
 
                 <div className="space-y-2">
                   {rows.map(({item, qty}) => {
                     const isChecked = checkedSet.has(item.id);
+                    const isExpired = isSpecialExpired(
+                      item,
+                      catalogueMeta?.shops[item.store],
+                      todayIso
+                    );
                     const calc = computeProductCostForQty(item, qty, ownedCards);
                     const effEach = getSingleUnitPrice(item, ownedCards);
-                    const nudge = getMultiBuyNudge(item, qty, ownedCards);
-                    const unitText = unitPricesEnabled
+                    const nudge = isExpired ? null : getMultiBuyNudge(item, qty, ownedCards);
+                    const unitText = !isExpired && unitPricesEnabled
                       ? formatEffectiveUnitPrice(item, ownedCards)
                       : '';
                     return (
@@ -876,22 +896,33 @@ export function OrderView({
                                 <span className="font-medium text-orange-700 dark:text-orange-300">
                                   {item.aisle}
                                 </span>
-                                <span>· {formatZar(effEach)} each</span>
-                                {unitText && (
-                                  <span className="font-medium text-zinc-600 dark:text-zinc-300">
-                                    ({unitText})
+                                {isExpired ? (
+                                  <span
+                                    data-testid="order-item-ended-label"
+                                    className="font-semibold text-amber-700 dark:text-amber-300"
+                                  >
+                                    · {ENDED_ITEM_NOTICE}
                                   </span>
-                                )}
-                                {item.multiBuy && (
-                                  <span className="font-medium text-emerald-700 dark:text-emerald-400">
-                                    · {formatMultiBuyLabel(item.multiBuy, item.card, item.store)}
-                                    {calc.multiBuyApplied ? ' (applied)' : ''}
-                                  </span>
-                                )}
-                                {item.card && item.cardPrice < item.price && (
-                                  <span className="text-teal-700 dark:text-teal-400">
-                                    · {ownedCards.includes(item.card) ? 'Card price' : `Shelf (${formatZar(item.cardPrice)} w/ card)`}
-                                  </span>
+                                ) : (
+                                  <>
+                                    <span>· {formatZar(effEach)} each</span>
+                                    {unitText && (
+                                      <span className="font-medium text-zinc-600 dark:text-zinc-300">
+                                        ({unitText})
+                                      </span>
+                                    )}
+                                    {item.multiBuy && (
+                                      <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                                        · {formatMultiBuyLabel(item.multiBuy, item.card, item.store)}
+                                        {calc.multiBuyApplied ? ' (applied)' : ''}
+                                      </span>
+                                    )}
+                                    {item.card && item.cardPrice < item.price && (
+                                      <span className="text-teal-700 dark:text-teal-400">
+                                        · {ownedCards.includes(item.card) ? 'Card price' : `Shelf (${formatZar(item.cardPrice)} w/ card)`}
+                                      </span>
+                                    )}
+                                  </>
                                 )}
                                 {isVatZeroRatedItem(item) && (
                                   <span className="font-semibold text-emerald-700 dark:text-emerald-400">
@@ -953,8 +984,14 @@ export function OrderView({
                           </div>
 
                           <div className="flex items-center gap-1">
-                            <span className="min-w-[4.75rem] text-right font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                              {formatZar(calc.cost)}
+                            <span
+                              className={`min-w-[4.75rem] text-right font-mono tabular-nums ${
+                                isExpired
+                                  ? 'text-xs font-semibold text-amber-700 dark:text-amber-300'
+                                  : 'text-sm font-semibold text-zinc-900 dark:text-zinc-100'
+                              }`}
+                            >
+                              {isExpired ? 'Ended' : formatZar(calc.cost)}
                             </span>
 
                             <button
@@ -1096,6 +1133,7 @@ export function OrderView({
             customItems={customItems}
             budget={budget}
             ownedCards={ownedCards}
+            catalogueMeta={catalogueMeta}
             catalogueUpdated={catalogueUpdated}
             sortByAisle={sortByAisle}
             showUnitPrices={unitPricesEnabled}

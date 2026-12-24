@@ -258,7 +258,7 @@ export function generateOrderPdfDocument(
       const wrappedName: string[] = doc.splitTextToSize(cleanName, nameMaxWidth).slice(0, 2);
 
       const metaParts = [item.aisle];
-      if (includePrices) {
+      if (includePrices && !item.expired) {
         metaParts.push(`${formatZar(item.unitPriceEach)} ea`);
       }
       if (item.unitDisplay) {
@@ -318,11 +318,11 @@ export function generateOrderPdfDocument(
       );
 
       if (includePrices) {
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(9.5);
-        doc.setTextColor(24, 24, 27);
+        doc.setFont('helvetica', item.expired ? 'normal' : 'bold');
+        doc.setFontSize(item.expired ? 7.5 : 9.5);
+        doc.setTextColor(item.expired ? 180 : 24, item.expired ? 83 : 24, item.expired ? 9 : 27);
         doc.text(
-          sanitizePdfText(formatZar(item.lineTotal)),
+          sanitizePdfText(item.expired ? 'Ended' : formatZar(item.lineTotal)),
           pageWidth - margin - 3,
           y + 4.3,
           {align: 'right'}

@@ -1,5 +1,6 @@
 import type {RefObject} from 'react';
 import {ArrowUp, ShieldCheck} from 'lucide-react';
+import {useJhbTodayIso} from '../../hooks/useJhbTodayIso';
 import {
   EXPIRED_SHOP_NOTICE,
   getShopFreshness,
@@ -28,6 +29,7 @@ interface SpecialsResultsSectionProps {
   catalogueStatus: 'loading' | 'ready' | 'error';
   catalogueWarning: string | null;
   catalogueMeta: CatalogueMeta | null;
+  currentShopCounts?: Partial<Record<ShopKey, number>>;
   language?: LanguageCode;
   searchQuery: string;
   deferredSearchQuery: string;
@@ -65,6 +67,7 @@ export function SpecialsResultsSection({
   catalogueStatus,
   catalogueWarning,
   catalogueMeta,
+  currentShopCounts,
   language = 'en',
   searchQuery,
   deferredSearchQuery,
@@ -94,6 +97,11 @@ export function SpecialsResultsSection({
   sortLabel,
   activeFilterLabels = [],
 }: SpecialsResultsSectionProps) {
+  const todayIso = useJhbTodayIso();
+  const selectedHasNoCurrent =
+    selectedShop !== 'all' &&
+    (isShopCatalogueExpired(catalogueMeta?.shops[selectedShop], todayIso) ||
+      (currentShopCounts !== undefined && (currentShopCounts[selectedShop] ?? 0) === 0));
   return (
     <>
       <TrustLine
@@ -120,20 +128,19 @@ export function SpecialsResultsSection({
             {selectedShop !== 'all' &&
               (() => {
                 const selectedMeta = catalogueMeta?.shops[selectedShop];
-                const selectedFresh = getShopFreshness(selectedMeta);
-                const selectedExpired = isShopCatalogueExpired(selectedMeta);
+                const selectedFresh = getShopFreshness(selectedMeta, null, todayIso);
                 return (
                   <>
                     <span
                       className={
-                        selectedExpired || selectedFresh.ended
+                        selectedHasNoCurrent || selectedFresh.ended
                           ? 'font-semibold text-[var(--gb-warning)]'
                           : selectedFresh.expiringSoon
                             ? 'font-semibold text-[var(--gb-warning)]'
                             : ''
                       }
                     >
-                      {selectedExpired || selectedFresh.ended
+                      {selectedHasNoCurrent || selectedFresh.ended
                         ? EXPIRED_SHOP_NOTICE
                         : selectedFresh.label}
                     </span>
@@ -250,7 +257,7 @@ export function SpecialsResultsSection({
           )}
         </div>
       ) : filteredProducts.length === 0 ? (
-        selectedShop !== 'all' && isShopCatalogueExpired(catalogueMeta?.shops[selectedShop]) ? (
+        selectedHasNoCurrent ? (
           <div
             data-testid="expired-shop-notice"
             className="rounded-2xl bg-[var(--gb-surface)] p-6 text-center shadow-[var(--gb-shadow-card)] space-y-2"

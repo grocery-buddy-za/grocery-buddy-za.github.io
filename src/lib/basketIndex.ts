@@ -43,6 +43,7 @@ export interface BasketItemPriceEntry {
   effectivePrice: number | null;
   validUntil: string | null;
   missing: boolean;
+  expired?: boolean;
 }
 
 export interface BasketShopTierResult {
@@ -646,4 +647,137 @@ export function buildBasketIndexShareText(
     return `Grocery Buddy ${tierLabel} Basket Index (${snapshot.date}): ${tierData.cheapestCompleteShop.label} R${tierData.cheapestCompleteShop.total.toFixed(2)}\n${cleanSite}/index/`;
   }
   return `Grocery Buddy Basket Index (${snapshot.date}): building 100%-verified coverage across SA shops.\n${cleanSite}/index/`;
+}
+
+/**
+ * Re-evaluates a static Basket Index snapshot on the shopper's device at viewing time
+ * using the shared South African date rule. Expired entries are marked as ended/missing
+ * and excluded from totals, coverage counts, and cheapest/dearest comparisons.
+ */
+export function filterExpiredBasketIndexSnapshot(
+  snapshot: BasketIndexSnapshot,
+  todayIso: string,
+  shopValidUntil?: Partial<Record<ShopKey, string>>
+): BasketIndexSnapshot {
+  const cleanToday = /^\d{4}-\d{2}-\d{2}$/.test(todayIso.trim()) ? todayIso.trim() : '';
+  if (!cleanToday) return snapshot;
+
+  const filterTier = (tier: BasketIndexTier): BasketTierSnapshot => {
+    const srcTier = snapshot.tiers[tier];
+    const shops = {} as Record<ShopKey, BasketShopTierResult>;
+
+    for (const store of BASKET_INDEX_SHOPS) {
+      const srcShop = srcTier.shops[store];
+      if (!srcShop) continue;
+
+      const missingItemIds: string[] = [];
+      let runningTotal = 0;
+      let cheapestItem: {itemId: string; label: string; price: number} | null = null;
+      let dearestItem: {itemId: string; label: string; price: number} | null = null;
+      const fallbackUntil = shopValidUntil?.[store]?.trim() || '';
+
+      const items: BasketItemPriceEntry[] = srcShop.items.map((entry) => {
+        if (entry.missing || entry.effectivePrice === null) {
+          missingItemIds.push(entry.itemId);
+          return entry;
+        }
+        const effectiveUntil = (entry.validUntil && entry.validUntil.trim()) || fallbackUntil;
+        const isExpired = Boolean(effectiveUntil && effectiveUntil < cleanToday);
+        if (isExpired) {
+          missingItemIds.push(entry.itemId);
+          return {
+            ...entry,
+            price: null,
+            cardPrice: null,
+            effectivePrice: null,
+            missing: true,
+            expired: true,
+          };
+        }
+        runningTotal = round2(runningTotal + entry.effectivePrice);
+        if (!cheapestItem || entry.effectivePrice < cheapestItem.price) {
+          cheapestItem = {
+            itemId: entry.itemId,
+            label: entry.label,
+            price: entry.effectivePrice,
+          };
+        }
+        if (!dearestItem || entry.effectivePrice > dearestItem.price) {
+          dearestItem = {
+            itemId: entry.itemId,
+            label: entry.label,
+            price: entry.effectivePrice,
+          };
+        }
+        return entry;
+      });
+
+      const totalItems = srcShop.totalItems;
+      const coveredCount = totalItems - missingItemIds.length;
+      const complete = totalItems > 0 && coveredCount === totalItems;
+      const basketTotal = complete ? round2(runningTotal) : null;
+      const unchangedComplete = complete && srcShop.complete;
+
+      shops[store] = {
+        ...srcShop,
+        coveredCount,
+        missingItemIds,
+        complete,
+        basketTotal,
+        cheapestItem,
+        dearestItem,
+        statusText: complete
+          ? `R${basketTotal!.toFixed(2)}`
+          : coveredCount === 0
+            ? 'New specials coming'
+            : `incomplete (${coveredCount} of ${totalItems})`,
+        items,
+        wowChangePct: unchangedComplete ? srcShop.wowChangePct : null,
+        momChangePct: unchangedComplete ? srcShop.momChangePct : null,
+      };
+    }
+
+    const completeShops = Object.values(shops)
+      .filter(
+        (s): s is BasketShopTierResult & {basketTotal: number} =>
+          s.complete && s.basketTotal !== null
+      )
+      .sort((a, b) => a.basketTotal - b.basketTotal);
+
+    const cheapestCompleteShop = completeShops[0]
+      ? {
+          store: completeShops[0].store,
+          label: completeShops[0].label,
+          total: completeShops[0].basketTotal,
+        }
+      : null;
+    const dearestCompleteShop =
+      completeShops.length >= 2
+        ? {
+            store: completeShops[completeShops.length - 1].store,
+            label: completeShops[completeShops.length - 1].label,
+            total: completeShops[completeShops.length - 1].basketTotal,
+          }
+        : null;
+    const gapRand =
+      cheapestCompleteShop && dearestCompleteShop
+        ? round2(dearestCompleteShop.total - cheapestCompleteShop.total)
+        : null;
+
+    return {
+      tier,
+      shops,
+      cheapestCompleteShop,
+      dearestCompleteShop,
+      gapRand,
+    };
+  };
+
+  return {
+    ...snapshot,
+    tiers: {
+      branded: filterTier('branded'),
+      storeBrand: filterTier('storeBrand'),
+    },
+  };
 }

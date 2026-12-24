@@ -7,17 +7,20 @@ import {
   ShieldAlert,
   TrendingUp,
 } from 'lucide-react';
-import {useEffect, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
+import {useJhbTodayIso} from '../../hooks/useJhbTodayIso';
 import {
   BASKET_INDEX_SHOPS,
   type BasketIndexArchive,
   type BasketIndexTier,
+  filterExpiredBasketIndexSnapshot,
 } from '../../lib/basketIndex';
 import {
   downloadBasketChartPng,
   downloadBasketIndexCsv,
   shareBasketIndexCard,
 } from '../../lib/basketIndexShare';
+import {ENDED_ITEM_NOTICE, EXPIRED_SHOP_NOTICE} from '../../lib/format';
 import {t, tFormat} from '../../lib/i18n';
 import type {LanguageCode} from '../../types/grocery';
 import {BasketIndexBarChart, BasketIndexTrendChart} from './BasketIndexChart';
@@ -61,7 +64,15 @@ export function BasketIndexPage({language}: BasketIndexPageProps) {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const latest = archive?.snapshots?.[archive.snapshots.length - 1] ?? null;
+  const todayIso = useJhbTodayIso();
+  const rawLatest = archive?.snapshots?.[archive.snapshots.length - 1] ?? null;
+  const latest = useMemo(
+    () =>
+      rawLatest
+        ? filterExpiredBasketIndexSnapshot(rawLatest, todayIso)
+        : null,
+    [rawLatest, todayIso]
+  );
   const tierData = latest?.tiers[tier] ?? null;
 
   const handleShare = async () => {
@@ -316,10 +327,14 @@ export function BasketIndexPage({language}: BasketIndexPageProps) {
                             return (
                               <td
                                 key={store}
-                                className="px-3 py-2 text-[var(--gb-text-muted)] border-b border-[var(--gb-border)]/60 whitespace-nowrap"
-                                title={t(language, 'bi_missing')}
+                                className={`px-3 py-2 border-b border-[var(--gb-border)]/60 whitespace-nowrap ${
+                                  entry?.expired
+                                    ? 'text-[var(--gb-warning)] font-medium text-xs'
+                                    : 'text-[var(--gb-text-muted)]'
+                                }`}
+                                title={entry?.expired ? ENDED_ITEM_NOTICE : t(language, 'bi_missing')}
                               >
-                                —
+                                {entry?.expired ? ENDED_ITEM_NOTICE : '—'}
                               </td>
                             );
                           }
@@ -357,10 +372,12 @@ export function BasketIndexPage({language}: BasketIndexPageProps) {
                           >
                             {s?.complete && s.basketTotal !== null
                               ? `R${s.basketTotal.toFixed(2)}`
-                              : tFormat(language, 'bi_incomplete_status', {
-                                  covered: s?.coveredCount ?? 0,
-                                  total: s?.totalItems ?? archive.itemCount,
-                                })}
+                              : (s?.coveredCount ?? 0) === 0
+                                ? EXPIRED_SHOP_NOTICE
+                                : tFormat(language, 'bi_incomplete_status', {
+                                    covered: s?.coveredCount ?? 0,
+                                    total: s?.totalItems ?? archive.itemCount,
+                                  })}
                           </td>
                         );
                       })}

@@ -286,12 +286,11 @@ export function filterCompactSearchIndex(
       if (filters.vatZeroOnly && !item.vatZero) continue;
       if (filters.combosOnly && !item.isCombo) continue;
       if (filters.todayIso) {
-        const shopUntil = filters.shopValidUntil[item.store] || '';
-        if (shopUntil && shopUntil < filters.todayIso) continue;
-      }
-      if (filters.hideEnded && filters.todayIso) {
-        const until = item.validUntil || filters.shopValidUntil[item.store] || '';
-        if (until && until < filters.todayIso) continue;
+        const effectiveUntil =
+          (item.validUntil && item.validUntil.trim()) ||
+          filters.shopValidUntil[item.store] ||
+          '';
+        if (effectiveUntil && effectiveUntil < filters.todayIso) continue;
       }
       if (tokens.length > 0) {
         const matchesEan =

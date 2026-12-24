@@ -1,7 +1,8 @@
 import {lazy, type ReactNode, type RefObject, Suspense, useEffect, useMemo, useState} from 'react';
 import {trackEvent} from '../../lib/analytics';
 import {recordMeaningfulInstallAction} from '../../lib/installPromo';
-import {formatZar} from '../../lib/format';
+import {useJhbTodayIso} from '../../hooks/useJhbTodayIso';
+import {filterCurrentSpecials, formatZar} from '../../lib/format';
 import type {GoogleUser} from '../../lib/google';
 import {
   buildOrderFromMode,
@@ -203,12 +204,18 @@ export function MainAppViews({
     setHomeExpandedStores({});
   }, [quickItemQuery]);
 
+  const todayIso = useJhbTodayIso();
+  const activeCatalogue = useMemo(
+    () => filterCurrentSpecials(catalogue, catalogueMeta?.shops, todayIso),
+    [catalogue, catalogueMeta, todayIso]
+  );
+
   const homeSingleResult = useMemo(
     () =>
       !buddyOpened && quickItemQuery.trim()
-        ? searchSingleItemComparison(quickItemQuery, catalogue, ownedCards)
+        ? searchSingleItemComparison(quickItemQuery, activeCatalogue, ownedCards)
         : null,
-    [buddyOpened, quickItemQuery, catalogue, ownedCards]
+    [buddyOpened, quickItemQuery, activeCatalogue, ownedCards]
   );
   const homeSortedSingleResult = useMemo(
     () =>
@@ -288,6 +295,7 @@ export function MainAppViews({
         <SharedListBanner
           items={sharedListItems}
           catalogue={catalogue}
+          catalogueMeta={catalogueMeta}
           ownedCards={ownedCards}
           catalogueStatus={catalogueStatus}
           onAddToMyList={(rawText) => {
@@ -520,7 +528,7 @@ export function MainAppViews({
                       appState.budget,
                       byId,
                       ownedCards,
-                      catalogue,
+                      activeCatalogue,
                       costPerExtraStore
                     );
                     updateState((prev) => ({...prev, mode: 'mix', order: res.order}));
@@ -582,7 +590,8 @@ export function MainAppViews({
                   language={language}
                   pantryItems={appState.pantryItems}
                   mealPlan={appState.lastMealPlan}
-                  catalogue={catalogue}
+                  catalogue={activeCatalogue}
+                  catalogueMeta={catalogueMeta}
                   onAddPantryItem={actions.handleAddPantryItem}
                   onRemovePantryItem={(id) =>
                     updateState((prev) => ({
@@ -640,6 +649,7 @@ export function MainAppViews({
                   budget={appState.budget}
                   ownedCards={ownedCards}
                   onToggleCard={actions.handleToggleCard}
+                  catalogueMeta={catalogueMeta}
                   catalogueUpdated={catalogueMeta?.updated}
                   spendingHistory={appState.spendingHistory}
                   showUnitPrices={showUnitPrices}

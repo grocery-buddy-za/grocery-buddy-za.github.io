@@ -1,4 +1,4 @@
-import {formatShortDate, formatZar} from './format';
+import {formatShortDate, formatZar, isSpecialCurrent} from './format';
 import {
   cleanDisplayProductName,
   extractCanonicalSize,
@@ -466,8 +466,17 @@ export function buildContentSpecialsFromOffers(
       continue;
     }
 
-    const validTo = offer.validTo || options?.shopMeta?.[offer.store]?.validUntil;
-    if (validTo && validTo < todayIso) continue;
+    if (
+      !isSpecialCurrent(
+        {validFrom: offer.validFrom, validUntil: offer.validTo},
+        options?.shopMeta?.[offer.store]
+          ? {validFrom: options.shopMeta[offer.store]?.validFrom || '', validUntil: options.shopMeta[offer.store]?.validUntil || '', itemCount: 0}
+          : undefined,
+        todayIso
+      )
+    ) {
+      continue;
+    }
 
     if (
       !includeAllCategories &&
@@ -746,8 +755,8 @@ function mapCatalogueToOffers(
     image: p.image,
     imageWeb: p.image_web,
     imageUrl: p.image_url,
-    validFrom: meta?.shops[p.store]?.validFrom,
-    validTo: meta?.shops[p.store]?.validUntil,
+    validFrom: p.validFrom || meta?.shops[p.store]?.validFrom,
+    validTo: p.validUntil || meta?.shops[p.store]?.validUntil,
   }));
 }
 

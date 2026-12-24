@@ -80,6 +80,23 @@ export function getJhbMonthKey(now: Date | number = Date.now()): string {
   return getJhbTodayIso(ms).slice(0, 7);
 }
 
+function normalizeIsoDate(raw?: string | null): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  return ISO_DATE_RE.test(trimmed) ? trimmed : '';
+}
+
+function resolveTodayIso(todayOverride?: string): string {
+  return normalizeIsoDate(todayOverride) || getJhbTodayIso();
+}
+
+export function getEffectiveValidUntil(
+  item?: {validUntil?: string | null} | null,
+  meta?: ShopMeta | null
+): string {
+  return normalizeIsoDate(item?.validUntil) || normalizeIsoDate(meta?.validUntil);
+}
+
 export function getShopFreshness(
   meta?: ShopMeta,
   item?: {validUntil?: string} | null,
@@ -91,11 +108,7 @@ export function getShopFreshness(
   daysLeft: number | null;
   validUntil: string;
 } {
-  const itemValid =
-    typeof item?.validUntil === 'string' && ISO_DATE_RE.test(item.validUntil.trim())
-      ? item.validUntil.trim()
-      : '';
-  const effectiveValidUntil = itemValid || meta?.validUntil || '';
+  const effectiveValidUntil = getEffectiveValidUntil(item, meta);
   if (!effectiveValidUntil) {
     return {
       label: 'Current specials',
@@ -105,10 +118,7 @@ export function getShopFreshness(
       validUntil: '',
     };
   }
-  const today =
-    todayOverride && ISO_DATE_RE.test(todayOverride)
-      ? todayOverride
-      : getJhbTodayIso();
+  const today = resolveTodayIso(todayOverride);
   const todayMs = Date.parse(`${today}T00:00:00Z`);
   const untilMs = Date.parse(`${effectiveValidUntil}T00:00:00Z`);
   const daysLeft =
@@ -135,48 +145,131 @@ export function getShopFreshness(
 }
 
 export const EXPIRED_SHOP_NOTICE = 'New specials coming';
+export const ENDED_ITEM_NOTICE = 'Ended, check in store';
 
 export function isShopCatalogueExpired(
   meta?: ShopMeta,
   todayOverride?: string
 ): boolean {
-  const validUntil =
-    typeof meta?.validUntil === 'string' && ISO_DATE_RE.test(meta.validUntil.trim())
-      ? meta.validUntil.trim()
-      : '';
+  const validUntil = normalizeIsoDate(meta?.validUntil);
   if (!validUntil) return false;
-  const today =
-    todayOverride && ISO_DATE_RE.test(todayOverride)
-      ? todayOverride
-      : getJhbTodayIso();
+  const today = resolveTodayIso(todayOverride);
   return validUntil < today;
 }
 
 export function isItemPromoUnavailable(
   meta?: ShopMeta,
-  item?: {validFrom?: string; validUntil?: string} | null,
+  item?: {validFrom?: string | null; validUntil?: string | null} | null,
   todayOverride?: string
 ): {hidden: boolean; reason: 'expired' | 'upcoming' | null} {
-  const today =
-    todayOverride && ISO_DATE_RE.test(todayOverride)
-      ? todayOverride
-      : getJhbTodayIso();
-  const itemFrom =
-    typeof item?.validFrom === 'string' && ISO_DATE_RE.test(item.validFrom.trim())
-      ? item.validFrom.trim()
-      : '';
+  const today = resolveTodayIso(todayOverride);
+  const itemFrom = normalizeIsoDate(item?.validFrom);
   if (itemFrom && itemFrom > today) {
     return {hidden: true, reason: 'upcoming'};
   }
-  const itemUntil =
-    typeof item?.validUntil === 'string' && ISO_DATE_RE.test(item.validUntil.trim())
-      ? item.validUntil.trim()
-      : '';
-  const effectiveUntil = itemUntil || meta?.validUntil || '';
+  const effectiveUntil = getEffectiveValidUntil(item, meta);
   if (effectiveUntil && effectiveUntil < today) {
     return {hidden: true, reason: 'expired'};
   }
   return {hidden: false, reason: null};
+}
+
+/**
+ * Single shared SA-time expiry check: valid through the end of validUntil,
+ * using the item's own validUntil first and falling back to the shop's validUntil.
+ */
+export function isSpecialExpired(
+  item?: {validUntil?: string | null} | null,
+  shopMeta?: ShopMeta | null,
+  todayOverride?: string
+): boolean {
+  const effectiveUntil = getEffectiveValidUntil(item, shopMeta);
+  if (!effectiveUntil) return false;
+  return effectiveUntil < resolveTodayIso(todayOverride);
+}
+
+/**
+ * Returns true when a special is currently live (started and not expired)
+ * under the shared South African date rule.
+ */
+export function isSpecialCurrent(
+  item: {validFrom?: string | null; validUntil?: string | null} | null | undefined,
+  shopMeta?: ShopMeta | null,
+  todayOverride?: string
+): boolean {
+  if (!item) return false;
+  return !isItemPromoUnavailable(shopMeta ?? undefined, item, todayOverride).hidden;
+}
+
+export function filterCurrentSpecials<
+  T extends {store: ShopKey; validFrom?: string; validUntil?: string},
+>(
+  catalogue: T[],
+  shopMetas?: Partial<Record<ShopKey, ShopMeta>> | null,
+  todayOverride?: string
+): T[] {
+  const today = resolveTodayIso(todayOverride);
+  return catalogue.filter((item) =>
+    isSpecialCurrent(item, shopMetas?.[item.store], today)
+  );
+}
+
+export function getCurrentShopItemCounts(
+  catalogue: Array<{store: ShopKey; validFrom?: string; validUntil?: string}>,
+  shopMetas?: Partial<Record<ShopKey, ShopMeta>> | null,
+  todayOverride?: string
+): Partial<Record<ShopKey, number>> {
+  const today = resolveTodayIso(todayOverride);
+  const loadedByShop: Partial<Record<ShopKey, number>> = {};
+  const currentByShop: Partial<Record<ShopKey, number>> = {};
+  const expiredByShop: Partial<Record<ShopKey, number>> = {};
+  const allShops = new Set<ShopKey>();
+
+  if (shopMetas) {
+    for (const key of Object.keys(shopMetas) as ShopKey[]) {
+      allShops.add(key);
+    }
+  }
+  for (const item of catalogue) {
+    allShops.add(item.store);
+    loadedByShop[item.store] = (loadedByShop[item.store] || 0) + 1;
+    if (isSpecialCurrent(item, shopMetas?.[item.store], today)) {
+      currentByShop[item.store] = (currentByShop[item.store] || 0) + 1;
+    } else {
+      expiredByShop[item.store] = (expiredByShop[item.store] || 0) + 1;
+    }
+  }
+
+  const out: Partial<Record<ShopKey, number>> = {};
+  for (const store of allShops) {
+    const meta = shopMetas?.[store];
+    const metaCount = meta?.itemCount || 0;
+    const loaded = loadedByShop[store] || 0;
+    const current = currentByShop[store] || 0;
+    const expired = expiredByShop[store] || 0;
+    if (metaCount <= 0 || loaded >= metaCount) {
+      out[store] = current;
+    } else if (isShopCatalogueExpired(meta, today)) {
+      // Only items with an explicit extended item-level validUntil can survive
+      out[store] = current;
+    } else {
+      out[store] = Math.max(0, metaCount - expired);
+    }
+  }
+  return out;
+}
+
+export function countCurrentSpecials(
+  catalogue: Array<{store: ShopKey; validFrom?: string; validUntil?: string}>,
+  shopMetas?: Partial<Record<ShopKey, ShopMeta>> | null,
+  todayOverride?: string
+): number {
+  const counts = getCurrentShopItemCounts(catalogue, shopMetas, todayOverride);
+  let total = 0;
+  for (const value of Object.values(counts)) {
+    total += value || 0;
+  }
+  return total;
 }
 
 export const STALE_PRICE_DAYS = 7;

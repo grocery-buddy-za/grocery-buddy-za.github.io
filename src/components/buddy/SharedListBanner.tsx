@@ -1,16 +1,18 @@
 import {Plus, Share2, X} from 'lucide-react';
 import {useMemo} from 'react';
-import {formatZar, getShopInfo} from '../../lib/format';
+import {useJhbTodayIso} from '../../hooks/useJhbTodayIso';
+import {filterCurrentSpecials, formatZar, getShopInfo} from '../../lib/format';
 import {compareShopsForNeeds, matchShoppingList} from '../../lib/matcher';
 import {
   sharedSimpleItemsToText,
   type SharedSimpleListItem,
 } from '../../lib/sharedListLink';
-import type {IndexedProduct, LoyaltyCardKey} from '../../types/grocery';
+import type {CatalogueMeta, IndexedProduct, LoyaltyCardKey} from '../../types/grocery';
 
 interface SharedListBannerProps {
   items: SharedSimpleListItem[];
   catalogue: IndexedProduct[];
+  catalogueMeta?: CatalogueMeta | null;
   ownedCards: LoyaltyCardKey[];
   catalogueStatus: 'loading' | 'ready' | 'error';
   onAddToMyList: (rawText: string) => void;
@@ -20,19 +22,26 @@ interface SharedListBannerProps {
 export function SharedListBanner({
   items,
   catalogue,
+  catalogueMeta,
   ownedCards,
   catalogueStatus,
   onAddToMyList,
   onDismiss,
 }: SharedListBannerProps) {
+  const todayIso = useJhbTodayIso();
   const pricing = useMemo(() => {
-    if (catalogue.length === 0 || items.length === 0) return null;
+    const activeCatalogue = filterCurrentSpecials(
+      catalogue,
+      catalogueMeta?.shops,
+      todayIso
+    );
+    if (activeCatalogue.length === 0 || items.length === 0) return null;
     const rawText = sharedSimpleItemsToText(items);
-    const {needs} = matchShoppingList(rawText, catalogue, ownedCards);
+    const {needs} = matchShoppingList(rawText, activeCatalogue, ownedCards);
     if (needs.length === 0) return null;
     const byId = new Map<string, IndexedProduct>();
-    for (const p of catalogue) byId.set(p.id, p);
-    const comparison = compareShopsForNeeds(needs, byId, catalogue, ownedCards);
+    for (const p of activeCatalogue) byId.set(p.id, p);
+    const comparison = compareShopsForNeeds(needs, byId, activeCatalogue, ownedCards);
     const bestShop =
       comparison.rows.find((r) => r.missing.length === 0) ||
       comparison.rows[0] ||
@@ -42,7 +51,7 @@ export function SharedListBanner({
       mixTotal: comparison.mixTotal,
       bestShop,
     };
-  }, [catalogue, items, ownedCards]);
+  }, [catalogue, catalogueMeta, todayIso, items, ownedCards]);
 
   if (items.length === 0) return null;
 

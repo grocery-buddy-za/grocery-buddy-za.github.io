@@ -500,7 +500,7 @@ export function HomeQuickCompareCard({
                     </span>
                   </div>
                   <span className="text-xs text-[var(--gb-text-muted)] shrink-0">
-                    {fresh.label}
+                    {fresh.ended ? 'New specials coming' : fresh.label}
                   </span>
                 </div>
 

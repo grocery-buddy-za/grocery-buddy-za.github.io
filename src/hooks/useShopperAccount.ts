@@ -1,7 +1,8 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {trackEvent} from '../lib/analytics';
 import {shouldBootstrapFirebaseOnBoot} from '../lib/authHelpers';
-import {formatZar, isShopCatalogueExpired} from '../lib/format';
+import {filterCurrentSpecials, formatZar, isSpecialExpired} from '../lib/format';
+import {useJhbTodayIso} from './useJhbTodayIso';
 import {type GoogleUser, readStoredUser, storeUser} from '../lib/google';
 import {
   emitMemberCardPrompt,
@@ -495,11 +496,12 @@ export function useShopperActions({
 }) {
   const ownedCards = appState.ownedCards ?? [];
   const costPerExtraStore = appState.costPerExtraStore ?? 40;
+  const todayIso = useJhbTodayIso();
 
-  const activeCatalogue = useMemo(() => {
-    if (!catalogueMeta?.shops) return catalogue;
-    return catalogue.filter((item) => !isShopCatalogueExpired(catalogueMeta.shops[item.store]));
-  }, [catalogue, catalogueMeta]);
+  const activeCatalogue = useMemo(
+    () => filterCurrentSpecials(catalogue, catalogueMeta?.shops, todayIso),
+    [catalogue, catalogueMeta, todayIso]
+  );
 
   const comparison = useMemo(
     () => compareShopsForNeeds(appState.needs, byId, activeCatalogue, ownedCards),
@@ -510,11 +512,13 @@ export function useShopperActions({
     let sum = 0;
     for (const [id, qty] of Object.entries(appState.order)) {
       const item = byId.get(id);
-      if (item && qty > 0) sum += computeProductCostForQty(item, qty, ownedCards).cost;
+      if (item && qty > 0 && !isSpecialExpired(item, catalogueMeta?.shops[item.store], todayIso)) {
+        sum += computeProductCostForQty(item, qty, ownedCards).cost;
+      }
     }
     for (const c of appState.customItems) sum += c.estimatedPrice * c.qty;
     return Math.round(sum * 100) / 100;
-  }, [appState.order, appState.customItems, byId, ownedCards]);
+  }, [appState.order, appState.customItems, byId, ownedCards, catalogueMeta, todayIso]);
 
   const orderCount = useMemo(
     () =>
