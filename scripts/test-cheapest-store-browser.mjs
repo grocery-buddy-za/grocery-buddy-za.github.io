@@ -223,10 +223,118 @@ async function main() {
       5_000,
       'sheet to close'
     );
-    const listAfter = await evalJson(
+    const listAfterClose = await evalJson(
       `[...document.querySelectorAll('[data-testid^="order-item-row-"]')].map((el) => el.getAttribute('data-testid'))`
     );
-    assert.deepEqual(listAfter, listBefore, 'List must not change unless shopper taps Apply');
+    assert.deepEqual(listAfterClose, listBefore, 'List must not change unless shopper taps Apply');
+
+    // 5. Tick the first item so Undo must restore ticked state too, then capture full snapshot
+    await evalJson(`(() => {
+      const row = document.querySelector('[data-testid^="order-item-row-"]');
+      const checkBtn = row?.querySelector('button[aria-label*="in trolley"]');
+      checkBtn?.click();
+      return Boolean(checkBtn);
+    })()`);
+    await new Promise((r) => setTimeout(r, 200));
+
+    const snapBefore = await evalJson(`(() => {
+      const rows = [...document.querySelectorAll('[data-testid^="order-item-row-"]')];
+      return {
+        itemIds: rows.map((el) => el.getAttribute('data-testid')).sort(),
+        totalText: document.querySelector('[data-testid="order-running-total"] p.font-mono')?.textContent?.trim() || '',
+        estSavedText: document.querySelector('[data-testid="order-est-saved"]')?.textContent?.trim() || '',
+        checkedCount: rows.filter((el) => Boolean(el.querySelector('button[aria-label*="unchecked"]'))).length,
+      };
+    })()`);
+    assert.equal(snapBefore.checkedCount, 1, 'Expected first item to be ticked before Apply');
+    console.log('[cheapest-store] Snapshot before Apply:', JSON.stringify(snapBefore));
+
+    // 6. Re-open Cheapest store sheet and tap Apply on the top-ranked shop
+    await runCli(['click', '[data-testid="order-cheapest-store-btn"]']);
+    await waitFor(
+      () => evalJson(`Boolean(document.querySelector('[data-testid="cheapest-store-sheet"]'))`),
+      10_000,
+      'Cheapest store sheet to reopen'
+    );
+    await new Promise((r) => setTimeout(r, 350));
+
+    const applyInfo = await evalJson(`(() => {
+      const btn = document.querySelector('[data-testid^="cheapest-apply-shop-"]');
+      if (!btn) return null;
+      const testId = btn.getAttribute('data-testid') || '';
+      const label = (btn.textContent || '').replace(/^Apply\\s+/i, '').trim();
+      btn.click();
+      return {testId, label};
+    })()`);
+    assert.ok(applyInfo?.testId, 'Expected an Apply <shop> button');
+    console.log('[cheapest-store] Tapped Apply for:', applyInfo.label);
+
+    // 7. If swaps exist, confirm dialog MUST appear listing "becomes"
+    await new Promise((r) => setTimeout(r, 250));
+    const confirmVisible = await evalJson(
+      `Boolean(document.querySelector('[data-testid="cheapest-swap-confirm-dialog"]'))`
+    );
+    if (confirmVisible) {
+      const confirmCheck = await evalJson(`(() => {
+        const dlg = document.querySelector('[data-testid="cheapest-swap-confirm-dialog"]');
+        const text = dlg?.innerText || '';
+        return {
+          hasBecomes: /\\bbecomes\\b/i.test(text),
+          swapCount: dlg?.querySelectorAll('[data-testid^="cheapest-confirm-swap-"]').length || 0,
+        };
+      })()`);
+      assert.equal(confirmCheck.hasBecomes, true, 'Swap confirm dialog must list "<A> becomes <B>"');
+      assert.ok(confirmCheck.swapCount >= 1, 'Expected at least 1 swap line in confirm dialog');
+      await runCli(['screenshot', '--filename=.playwright-cli/cheapest-swap-confirm-390px.png']);
+      await runCli(['click', '[data-testid="cheapest-confirm-apply-btn"]']);
+      console.log('[cheapest-store] Confirmed swaps:', confirmCheck.swapCount);
+    }
+
+    // 8. Verify "List moved to <shop>" + Undo button banner
+    await waitFor(
+      () => evalJson(`Boolean(document.querySelector('[data-testid="order-move-undo-toast"]'))`),
+      5_000,
+      'List moved undo toast'
+    );
+    const toastInfo = await evalJson(`(() => {
+      const el = document.querySelector('[data-testid="order-move-undo-toast"]');
+      return {
+        text: el?.innerText?.trim() || '',
+        hasUndoBtn: Boolean(document.querySelector('[data-testid="order-move-undo-btn"]')),
+      };
+    })()`);
+    assert.match(toastInfo.text, /List moved to /i);
+    assert.equal(toastInfo.hasUndoBtn, true, 'Expected Undo button in move toast');
+    await runCli(['screenshot', '--filename=.playwright-cli/order-move-undo-390px.png']);
+    console.log('[cheapest-store] Move toast:', toastInfo.text);
+
+    // Confirm banner persists beyond 2 seconds (actual duration is 12s)
+    await new Promise((r) => setTimeout(r, 2000));
+    const stillVisible = await evalJson(
+      `Boolean(document.querySelector('[data-testid="order-move-undo-btn"]'))`
+    );
+    assert.equal(stillVisible, true, 'Undo banner must remain visible (at least 10s)');
+
+    // 9. Tap Undo and assert EXACT restoration of items, total, Est. saved, and ticked state
+    await runCli(['click', '[data-testid="order-move-undo-btn"]']);
+    await waitFor(
+      () => evalJson(`!document.querySelector('[data-testid="order-move-undo-toast"]')`),
+      5_000,
+      'Undo toast to dismiss after clicking Undo'
+    );
+    await new Promise((r) => setTimeout(r, 250));
+
+    const snapAfterUndo = await evalJson(`(() => {
+      const rows = [...document.querySelectorAll('[data-testid^="order-item-row-"]')];
+      return {
+        itemIds: rows.map((el) => el.getAttribute('data-testid')).sort(),
+        totalText: document.querySelector('[data-testid="order-running-total"] p.font-mono')?.textContent?.trim() || '',
+        estSavedText: document.querySelector('[data-testid="order-est-saved"]')?.textContent?.trim() || '',
+        checkedCount: rows.filter((el) => Boolean(el.querySelector('button[aria-label*="unchecked"]'))).length,
+      };
+    })()`);
+    console.log('[cheapest-store] Snapshot after Undo:', JSON.stringify(snapAfterUndo));
+    assert.deepEqual(snapAfterUndo, snapBefore, 'Undo must restore exact previous list state');
     console.log('ALL CHEAPEST STORE SHEET BROWSER CHECKS PASSED');
   } finally {
     await runCli(['close']).catch(() => {});

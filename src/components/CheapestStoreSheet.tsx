@@ -1,14 +1,18 @@
 import {Check, ChevronDown, Info, RotateCcw, Split, X} from 'lucide-react';
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {formatZar} from '../lib/format';
 import {
+  buildAppliedMoveMessage,
   buildRejectedSubstituteKey,
+  buildSwapDescriptions,
   compareListAcrossStores,
   formatCurrentListComparisonLine,
   formatListStoreHeadline,
   formatSwapCountLabel,
   type ListStoreComparisonRow,
   type ListStoreItemMatch,
+  type ListStoreMissingItem,
+  type SwapDescription,
   type TwoStoreListSplit,
 } from '../lib/listStorePricing';
 import type {
@@ -25,6 +29,20 @@ export interface CheapestStoreReplacement {
   targetId: string;
 }
 
+export interface CheapestStoreApplyPayload {
+  label: string;
+  replacements: CheapestStoreReplacement[];
+  missingCount: number;
+  message: string;
+}
+
+interface PendingApplyState {
+  label: string;
+  replacements: CheapestStoreReplacement[];
+  swaps: SwapDescription[];
+  missingItems: ListStoreMissingItem[];
+}
+
 interface CheapestStoreSheetProps {
   open: boolean;
   onClose: () => void;
@@ -37,7 +55,7 @@ interface CheapestStoreSheetProps {
   customItemsCount: number;
   fullCatalogueLoaded?: boolean;
   isLoadingFullCatalogue?: boolean;
-  onApplyMatches: (replacements: CheapestStoreReplacement[], summaryLabel: string) => void;
+  onApplyMatches: (payload: CheapestStoreApplyPayload) => void;
 }
 
 function MatchRow({
@@ -424,6 +442,13 @@ export function CheapestStoreSheet({
   onApplyMatches,
 }: CheapestStoreSheetProps) {
   const [rejectedKeys, setRejectedKeys] = useState<string[]>([]);
+  const [pendingApply, setPendingApply] = useState<PendingApplyState | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      setPendingApply(null);
+    }
+  }, [open]);
 
   const comparison = useMemo(
     () =>
@@ -457,17 +482,36 @@ export function CheapestStoreSheet({
     setRejectedKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
   };
 
+  const commitApply = (payload: PendingApplyState) => {
+    const message = buildAppliedMoveMessage(payload.label, payload.missingItems.length);
+    setPendingApply(null);
+    onApplyMatches({
+      label: payload.label,
+      replacements: payload.replacements,
+      missingCount: payload.missingItems.length,
+      message,
+    });
+    onClose();
+  };
+
+  const requestApply = (payload: PendingApplyState) => {
+    if (payload.swaps.length > 0) {
+      setPendingApply(payload);
+      return;
+    }
+    commitApply(payload);
+  };
+
   const handleApplyShop = (row: ListStoreComparisonRow) => {
     const replacements: CheapestStoreReplacement[] = row.matchedItems
       .filter((m) => m.product.id !== m.sourceId)
       .map((m) => ({sourceId: m.sourceId, targetId: m.product.id}));
-    onApplyMatches(
+    requestApply({
+      label: row.label,
       replacements,
-      row.isComplete
-        ? `Applied ${row.label} prices (${formatZar(row.total)})`
-        : `Updated ${row.foundCount} matched item${row.foundCount === 1 ? '' : 's'} to ${row.label}`
-    );
-    onClose();
+      swaps: buildSwapDescriptions(row.matchedItems),
+      missingItems: row.missingItems,
+    });
   };
 
   const handleApplySplit = (split: TwoStoreListSplit) => {
@@ -478,11 +522,12 @@ export function CheapestStoreSheet({
     const replacements: CheapestStoreReplacement[] = allMatches
       .filter((m) => m.product.id !== m.sourceId)
       .map((m) => ({sourceId: m.sourceId, targetId: m.product.id}));
-    onApplyMatches(
+    requestApply({
+      label: `${split.labels[0]} + ${split.labels[1]}`,
       replacements,
-      `Applied ${split.labels[0]} + ${split.labels[1]} split (${formatZar(split.total)})`
-    );
-    onClose();
+      swaps: buildSwapDescriptions(allMatches),
+      missingItems: split.missingItems,
+    });
   };
 
   const headline = comparison ? formatListStoreHeadline(comparison) : '';
@@ -491,7 +536,10 @@ export function CheapestStoreSheet({
   return (
     <BottomSheet
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        setPendingApply(null);
+        onClose();
+      }}
       titleId="cheapest-store-sheet-title"
       title="Cheapest single shop"
       subtitle="Based on current specials"
@@ -502,7 +550,69 @@ export function CheapestStoreSheet({
         data-testid="cheapest-store-sheet"
         className="px-4 py-3.5 space-y-3"
       >
-        {comparison && (
+        {pendingApply ? (
+          <section
+            role="alertdialog"
+            aria-labelledby="cheapest-swap-confirm-title"
+            data-testid="cheapest-swap-confirm-dialog"
+            className="rounded-2xl border border-amber-300/90 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/35 p-4 space-y-3"
+          >
+            <div>
+              <h3
+                id="cheapest-swap-confirm-title"
+                className="text-base font-bold text-zinc-900 dark:text-zinc-100"
+              >
+                Move list to {pendingApply.label}?
+              </h3>
+              <p className="mt-1 text-xs text-zinc-700 dark:text-zinc-300">
+                {pendingApply.swaps.length === 1
+                  ? 'Confirm this swap before updating your list:'
+                  : `Confirm these ${pendingApply.swaps.length} swaps before updating your list:`}
+              </p>
+            </div>
+
+            <ul className="space-y-1.5 rounded-xl bg-white/95 dark:bg-zinc-900/90 p-3 text-xs text-zinc-900 dark:text-zinc-100">
+              {pendingApply.swaps.map((s) => (
+                <li
+                  key={s.sourceId}
+                  data-testid={`cheapest-confirm-swap-${s.sourceId}`}
+                  className="font-medium leading-snug"
+                >
+                  {s.text}
+                </li>
+              ))}
+            </ul>
+
+            {pendingApply.missingItems.length > 0 && (
+              <p
+                data-testid="cheapest-confirm-missing"
+                className="text-xs font-medium text-amber-900 dark:text-amber-200"
+              >
+                Missing at {pendingApply.label} (kept on your list unchanged):{' '}
+                {pendingApply.missingItems.map((m) => m.name).join(', ')}
+              </p>
+            )}
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                data-testid="cheapest-cancel-apply-btn"
+                onClick={() => setPendingApply(null)}
+                className="min-h-[44px] flex-1 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                data-testid="cheapest-confirm-apply-btn"
+                onClick={() => commitApply(pendingApply)}
+                className="min-h-[44px] flex-1 rounded-xl bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
+              >
+                Confirm &amp; apply
+              </button>
+            </div>
+          </section>
+        ) : comparison && (
           <>
             <div className="rounded-xl bg-zinc-100/90 dark:bg-zinc-800/70 px-3 py-2.5 text-xs text-zinc-700 dark:text-zinc-300 space-y-1">
               {currentListLine && (

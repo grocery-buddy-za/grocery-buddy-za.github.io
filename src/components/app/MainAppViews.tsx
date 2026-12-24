@@ -11,6 +11,7 @@ import {
   sortSingleItemOffersByMode,
   type SingleItemSortMode,
 } from '../../lib/matcher';
+import {applyOrderStoreReplacements} from '../../lib/listStorePricing';
 import {type PersistedAppState, STARTER_PANTRY_ITEMS} from '../../lib/offlineDb';
 import {decodeSharedListLink, type SharedSimpleListItem} from '../../lib/sharedListLink';
 import type {
@@ -775,26 +776,27 @@ export function MainAppViews({
                   onApplyStoreMatches={(replacements, summaryLabel) => {
                     if (replacements.length > 0) {
                       updateState((prev) => {
-                        const nextOrder = {...prev.order};
-                        const nextChecked = new Set(prev.checkedIds);
-                        for (const {sourceId, targetId} of replacements) {
-                          const qty = nextOrder[sourceId] || 0;
-                          if (qty <= 0 || sourceId === targetId) continue;
-                          delete nextOrder[sourceId];
-                          nextOrder[targetId] = (nextOrder[targetId] || 0) + qty;
-                          if (nextChecked.has(sourceId)) {
-                            nextChecked.delete(sourceId);
-                            nextChecked.add(targetId);
-                          }
-                        }
+                        const applied = applyOrderStoreReplacements(
+                          prev.order,
+                          prev.checkedIds,
+                          replacements
+                        );
                         return {
                           ...prev,
-                          order: nextOrder,
-                          checkedIds: Array.from(nextChecked),
+                          order: applied.order,
+                          checkedIds: applied.checkedIds,
                         };
                       });
                     }
                     onNotify(summaryLabel);
+                  }}
+                  onRestoreOrderSnapshot={(snapshot) => {
+                    updateState((prev) => ({
+                      ...prev,
+                      order: {...snapshot.order},
+                      checkedIds: [...snapshot.checkedIds],
+                      customItems: snapshot.customItems.map((c) => ({...c})),
+                    }));
                   }}
                 />
               )}

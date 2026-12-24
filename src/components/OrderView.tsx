@@ -67,6 +67,7 @@ import type {
 import {ItemTile} from './ItemTile';
 import {
   CheapestStoreSheet,
+  type CheapestStoreApplyPayload,
   type CheapestStoreReplacement,
 } from './CheapestStoreSheet';
 import {PersonalInflationPanel} from './PersonalInflationPanel';
@@ -117,7 +118,21 @@ interface OrderViewProps {
     replacements: CheapestStoreReplacement[],
     summaryLabel: string
   ) => void;
+  onRestoreOrderSnapshot?: (snapshot: {
+    order: Record<string, number>;
+    checkedIds: string[];
+    customItems: CustomListItem[];
+  }) => void;
 }
+
+interface AppliedMoveUndo {
+  message: string;
+  previousOrder: Record<string, number>;
+  previousCheckedIds: string[];
+  previousCustomItems: CustomListItem[];
+}
+
+const MOVE_UNDO_DURATION_MS = 12_000;
 
 type RemovedOrderUndo =
   | {kind: 'product'; id: string; name: string; qty: number; wasChecked: boolean}
@@ -335,6 +350,7 @@ export function OrderView({
   isLoadingFullCatalogue = false,
   onEnsureFullCatalogue,
   onApplyStoreMatches,
+  onRestoreOrderSnapshot,
 }: OrderViewProps) {
   const todayIso = useJhbTodayIso();
   const [localShowUnitPrices, setLocalShowUnitPrices] = useState(true);
@@ -354,6 +370,8 @@ export function OrderView({
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const [lastRemovedUndo, setLastRemovedUndo] =
     useState<RemovedOrderUndo | null>(null);
+  const [appliedMoveUndo, setAppliedMoveUndo] =
+    useState<AppliedMoveUndo | null>(null);
 
   useEffect(() => {
     if (!moreMenuOpen) return;
@@ -387,6 +405,23 @@ export function OrderView({
     const timer = window.setTimeout(() => setLastRemovedUndo(null), 6500);
     return () => window.clearTimeout(timer);
   }, [lastRemovedUndo]);
+
+  useEffect(() => {
+    if (!appliedMoveUndo) return;
+    const timer = window.setTimeout(() => setAppliedMoveUndo(null), MOVE_UNDO_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [appliedMoveUndo]);
+
+  const handleUndoAppliedMove = () => {
+    if (!appliedMoveUndo) return;
+    onRestoreOrderSnapshot?.({
+      order: {...appliedMoveUndo.previousOrder},
+      checkedIds: [...appliedMoveUndo.previousCheckedIds],
+      customItems: appliedMoveUndo.previousCustomItems.map((c) => ({...c})),
+    });
+    setAppliedMoveUndo(null);
+    onNotify('Restored your previous list.');
+  };
 
   const handleUndoSwipeRemove = () => {
     if (!lastRemovedUndo) return;
@@ -542,6 +577,25 @@ export function OrderView({
         </h1>
       </div>
 
+      {appliedMoveUndo && (
+        <div
+          role="status"
+          data-testid="order-move-undo-toast"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/90 dark:bg-emerald-950/45 px-4 py-2.5 text-xs text-zinc-900 dark:text-zinc-100"
+        >
+          <span className="font-medium leading-snug">{appliedMoveUndo.message}</span>
+          <button
+            type="button"
+            data-testid="order-move-undo-btn"
+            onClick={handleUndoAppliedMove}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 px-3.5 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 shrink-0"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Undo</span>
+          </button>
+        </div>
+      )}
+
       {lastRemovedUndo && (
         <div
           role="status"
@@ -611,7 +665,10 @@ export function OrderView({
                     {formatZar(totalCost)}
                   </p>
                   {estimatedSaved > 0 && (
-                    <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    <span
+                      data-testid="order-est-saved"
+                      className="text-xs font-semibold text-emerald-700 dark:text-emerald-400"
+                    >
                       Est. {formatZar(estimatedSaved)} saved
                     </span>
                   )}
@@ -1343,11 +1400,17 @@ export function OrderView({
         customItemsCount={customItems.length}
         fullCatalogueLoaded={fullCatalogueLoaded}
         isLoadingFullCatalogue={isLoadingFullCatalogue}
-        onApplyMatches={(replacements, summaryLabel) => {
+        onApplyMatches={(payload: CheapestStoreApplyPayload) => {
+          setAppliedMoveUndo({
+            message: payload.message,
+            previousOrder: {...order},
+            previousCheckedIds: [...checkedIds],
+            previousCustomItems: customItems.map((c) => ({...c})),
+          });
           if (onApplyStoreMatches) {
-            onApplyStoreMatches(replacements, summaryLabel);
+            onApplyStoreMatches(payload.replacements, payload.message);
           } else {
-            onNotify(summaryLabel);
+            onNotify(payload.message);
           }
         }}
       />

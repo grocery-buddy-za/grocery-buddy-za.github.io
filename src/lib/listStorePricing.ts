@@ -855,3 +855,64 @@ export function formatListStoreHeadline(result: ListStoreComparisonResult): stri
   }
   return 'No single shop has all items on current specials.';
 }
+
+export interface SwapDescription {
+  sourceId: string;
+  sourceName: string;
+  targetName: string;
+  text: string;
+}
+
+export function buildSwapDescriptions(
+  matches: ListStoreItemMatch[]
+): SwapDescription[] {
+  return matches
+    .filter((m) => m.isSubstitute)
+    .map((m) => ({
+      sourceId: m.sourceId,
+      sourceName: m.sourceName,
+      targetName: m.product.name,
+      text: `${m.sourceName} becomes ${m.product.name}`,
+    }));
+}
+
+export function buildAppliedMoveMessage(
+  shopLabel: string,
+  missingCount: number
+): string {
+  const base = `List moved to ${shopLabel}`;
+  if (missingCount > 0) {
+    return `${base}. ${missingCount} missing ${missingCount === 1 ? 'item' : 'items'} kept unchanged.`;
+  }
+  return base;
+}
+
+export function applyOrderStoreReplacements(
+  prevOrder: Record<string, number>,
+  prevCheckedIds: string[],
+  replacements: Array<{sourceId: string; targetId: string}>
+): {order: Record<string, number>; checkedIds: string[]} {
+  const nextOrder = {...prevOrder};
+  const nextChecked = new Set(prevCheckedIds);
+  const additions: Array<{targetId: string; qty: number; wasChecked: boolean}> = [];
+
+  for (const {sourceId, targetId} of replacements) {
+    if (!sourceId || !targetId || sourceId === targetId) continue;
+    const qty = nextOrder[sourceId] || 0;
+    if (qty <= 0) continue;
+    const wasChecked = nextChecked.has(sourceId);
+    delete nextOrder[sourceId];
+    nextChecked.delete(sourceId);
+    additions.push({targetId, qty, wasChecked});
+  }
+
+  for (const {targetId, qty, wasChecked} of additions) {
+    nextOrder[targetId] = (nextOrder[targetId] || 0) + qty;
+    if (wasChecked) nextChecked.add(targetId);
+  }
+
+  return {
+    order: nextOrder,
+    checkedIds: Array.from(nextChecked),
+  };
+}

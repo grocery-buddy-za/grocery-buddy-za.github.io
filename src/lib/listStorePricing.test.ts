@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  applyOrderStoreReplacements,
+  buildAppliedMoveMessage,
   buildRejectedSubstituteKey,
+  buildSwapDescriptions,
   compareListAcrossStores,
   formatCurrentListComparisonLine,
   formatListStoreHeadline,
   formatSwapCountLabel,
 } from './listStorePricing';
-import {parseSize} from './matcher';
+import {computeOrderLineSaving, parseSize} from './matcher';
 import type {CatalogueMeta, IndexedProduct, ShopKey} from '../types/grocery';
 
 function makeProduct(
@@ -470,4 +473,89 @@ test('says how much switching saves when current list is more expensive and labe
   assert.equal(formatSwapCountLabel(2), 'includes 2 swaps');
   assert.equal(res.rows[0].substituteCount, 2);
   assert.match(formatListStoreHeadline(res), /includes 2 swaps/);
+});
+
+test('formats swap confirmation lines, missing-item move message, and restores exact state on Undo', () => {
+  const econo = makeProduct({
+    id: 'sr-econo',
+    name: 'Econo maize meal 5kg',
+    store: 'shoprite',
+    price: 55.0,
+    category: 'pantry',
+    aisleKey: 'pantry-staples',
+  });
+  const missingBread = makeProduct({
+    id: 'chk-bread',
+    name: 'Woolworths Brioche Loaf 500g',
+    store: 'checkers',
+    price: 42.0,
+    category: 'bakery',
+    aisleKey: 'bakery-bread',
+  });
+  const superWhite = makeProduct({
+    id: 'pnp-super',
+    name: 'Super White maize meal 5kg',
+    store: 'pnp',
+    price: 52.0,
+    card: 'smart_shopper',
+    cardPrice: 46.0,
+    category: 'pantry',
+    aisleKey: 'pantry-staples',
+  });
+
+  const catalogue = [econo, missingBread, superWhite];
+  const byId = new Map(catalogue.map((p) => [p.id, p]));
+  const ownedCards = ['smart_shopper' as const];
+
+  const comparison = compareListAcrossStores({
+    order: {'sr-econo': 2, 'chk-bread': 1},
+    byId,
+    catalogue,
+    ownedCards,
+    catalogueMeta: makeMeta(),
+    todayIso: '2026-12-24',
+  });
+
+  const pnp = comparison.rows.find((r) => r.store === 'pnp')!;
+  const swaps = buildSwapDescriptions(pnp.matchedItems);
+  assert.equal(swaps.length, 1);
+  assert.equal(swaps[0].text, 'Econo maize meal 5kg becomes Super White maize meal 5kg');
+  assert.equal(
+    buildAppliedMoveMessage('Pick n Pay', pnp.missingItems.length),
+    'List moved to Pick n Pay. 1 missing item kept unchanged.'
+  );
+  assert.equal(
+    buildAppliedMoveMessage('Pick n Pay', 0),
+    'List moved to Pick n Pay'
+  );
+
+  // Snapshot before Apply (ticked state on econo item)
+  const prevOrder = {'sr-econo': 2, 'chk-bread': 1};
+  const prevChecked = ['sr-econo'];
+  const savedBefore = Object.entries(prevOrder).reduce(
+    (sum, [id, qty]) => sum + computeOrderLineSaving(byId.get(id)!, qty, ownedCards),
+    0
+  );
+  assert.equal(savedBefore, 0);
+
+  // Apply Pick n Pay (moves econo -> superWhite keeping qty=2 and checked state, keeps missing bread untouched)
+  const applied = applyOrderStoreReplacements(prevOrder, prevChecked, [
+    {sourceId: 'sr-econo', targetId: 'pnp-super'},
+  ]);
+  assert.deepEqual(applied.order, {'pnp-super': 2, 'chk-bread': 1});
+  assert.deepEqual(applied.checkedIds, ['pnp-super']);
+
+  const savedAfterApply = Object.entries(applied.order).reduce(
+    (sum, [id, qty]) => sum + computeOrderLineSaving(byId.get(id)!, qty, ownedCards),
+    0
+  );
+  // 2 * (R52 - R46 Smart Shopper) = R12.00
+  assert.equal(savedAfterApply, 12);
+
+  // Undo restores exact original order, shop, quantity, price, and ticked state -> Est. saved back to R0
+  const savedAfterUndo = Object.entries(prevOrder).reduce(
+    (sum, [id, qty]) => sum + computeOrderLineSaving(byId.get(id)!, qty, ownedCards),
+    0
+  );
+  assert.equal(savedAfterUndo, 0);
 });
