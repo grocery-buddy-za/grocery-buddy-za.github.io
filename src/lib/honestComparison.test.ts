@@ -161,7 +161,7 @@ describe('honestComparison rules', () => {
     assert.equal(withoutCard.cardPriceText, 'R15.99');
     assert.equal(withoutCard.cardApplied, false);
     assert.equal(withoutCard.effectiveDisplayPriceText, 'R19.99');
-    assert.equal(withoutCard.multiBuyLabel, 'Any 2 for R40.00');
+    assert.equal(withoutCard.multiBuyLabel, 'Any 2 for R40.00 with Xtra Savings');
 
     const withCard = describePricingConditions(item, ['xtra']);
     assert.equal(withCard.cardApplied, true);

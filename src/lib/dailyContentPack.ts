@@ -8,6 +8,7 @@ import {
   extractContentCanonicalSize,
   extractHashtags,
 } from './contentPost';
+import {formatMultiBuyLabel, inferCardFromPromoText} from './promoNormalizer';
 import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types/grocery';
 
 export type DailyPackSlotId =
@@ -660,17 +661,26 @@ export function getOfferPriceTruth(
   const mb = product.multiBuy;
   const hasMultiBuy = Boolean(mb && mb.qty > 1 && Number.isFinite(mb.bundlePrice) && mb.bundlePrice > 0);
 
+  const inferredCard =
+    product.card ??
+    inferCardFromPromoText(
+      product.store,
+      product.combo?.detailText,
+      product.combo?.badgeText,
+      mb?.note
+    );
   const hasLowerCardPrice = Boolean(
-    product.card &&
+    inferredCard &&
       Number.isFinite(product.cardPrice) &&
       product.cardPrice > 0 &&
       product.cardPrice < shelfPrice - 0.005
   );
   const hasCardText = Boolean(
-    (product.card && hasMemberCardText(product)) || hasExplicitMemberDealNote(product)
+    (inferredCard && hasMemberCardText(product)) ||
+      hasExplicitMemberDealNote(product)
   );
-  const cardLabel = product.card
-    ? CARD_LABEL_MAP[product.card] || 'Member / card price'
+  const cardLabel = inferredCard
+    ? CARD_LABEL_MAP[inferredCard] || 'Member / card price'
     : hasCardText
       ? 'Member price'
       : null;
@@ -683,23 +693,18 @@ export function getOfferPriceTruth(
   let multiBuyNote: string | null = null;
 
   if (hasMultiBuy && mb) {
-    isCardPrice = hasLowerCardPrice || hasCardText;
-    const bundleNote = `${mb.qty} for ${formatZar(mb.bundlePrice)} (${formatZar(
-      round2(mb.bundlePrice / mb.qty)
-    )} ea)`;
-    multiBuyNote = cardLabel ? `${cardLabel} · ${bundleNote}` : bundleNote;
+    isCardPrice = hasLowerCardPrice || hasCardText || Boolean(inferredCard);
+    const mbLabel = formatMultiBuyLabel(
+      mb,
+      isCardPrice ? inferredCard : null,
+      product.store
+    );
+    multiBuyNote = `${mbLabel} (${formatZar(round2(mb.bundlePrice / mb.qty))} ea)`;
+    priceLabel = mbLabel;
     if (mb.singlePrice && mb.singlePrice > 0) {
       displayPrice = round2(mb.singlePrice);
-      priceLabel =
-        isCardPrice && cardLabel
-          ? `${cardLabel} · Multi-buy: ${mb.qty} for ${formatZar(mb.bundlePrice)}`
-          : `Multi-buy: ${mb.qty} for ${formatZar(mb.bundlePrice)}`;
     } else {
       displayPrice = shelfPrice;
-      priceLabel =
-        isCardPrice && cardLabel
-          ? `${cardLabel} · Multi-buy available: ${mb.qty} for ${formatZar(mb.bundlePrice)}`
-          : `Multi-buy available: ${mb.qty} for ${formatZar(mb.bundlePrice)}`;
     }
   } else if ((hasLowerCardPrice || hasCardText) && cardLabel) {
     displayPrice = hasLowerCardPrice ? round2(product.cardPrice) : shelfPrice;
@@ -1064,8 +1069,12 @@ function finalizeCaption(body: string, tags: string[]): string {
 function priceQualifiers(truth: OfferPriceTruth): string {
   const parts: string[] = [];
   if (truth.priceLabel) parts.push(truth.priceLabel);
-  if (truth.multiBuyNote && !truth.priceLabel?.includes('Multi-buy')) {
-    parts.push(`Multi-buy: ${truth.multiBuyNote}`);
+  if (
+    truth.multiBuyNote &&
+    !truth.priceLabel?.includes('Any ') &&
+    !truth.priceLabel?.includes('Multi-buy')
+  ) {
+    parts.push(truth.multiBuyNote);
   }
   return parts.length > 0 ? ` (${parts.join(' · ')})` : '';
 }

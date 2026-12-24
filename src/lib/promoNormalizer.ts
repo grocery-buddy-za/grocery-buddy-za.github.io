@@ -1,4 +1,99 @@
-import type {RawCatalogueItem, ShopKey} from '../types/grocery';
+import type {LoyaltyCardKey, RawCatalogueItem, ShopKey} from '../types/grocery';
+
+export type InferredLoyaltyCard = Exclude<LoyaltyCardKey, 'vitality'>;
+
+export const MEMBER_CARD_NOTE_RE =
+  /\b(xtra\s*savings?|smart\s*(?:shopper|price)|wrewards|mydifference|my\s*difference|mcard|better\s*rewards?|club\s*card|benefit\s*card|for\s+members|members?\s+only|member\s+price|card\s+price|rewards?\s+price|loyalty\s+price|with\s+(?:your\s+)?(?:card|app)|members?)\b/i;
+
+const STORE_LOYALTY_CARD_KEY: Partial<Record<ShopKey, InferredLoyaltyCard>> = {
+  checkers: 'xtra',
+  shoprite: 'xtra',
+  pnp: 'smart_shopper',
+  woolworths: 'wrewards',
+  makro: 'mcard',
+  dischem: 'better_rewards',
+  clicks: 'clubcard',
+};
+
+/**
+ * Infers a store loyalty card key whenever promo/multi-buy text mentions
+ * members or names a loyalty card/program (e.g. "Xtra Savings Members",
+ * "Smart Price", "MyDifference", "20% Off for members").
+ */
+export function inferCardFromPromoText(
+  store: ShopKey,
+  ...texts: Array<string | null | undefined>
+): InferredLoyaltyCard | null {
+  const combined = texts
+    .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+    .join(' | ');
+  if (!combined) return null;
+
+  if (/\bxtra\s*savings?\b/i.test(combined)) return 'xtra';
+  if (/\bsmart\s*(?:shopper|price)\b/i.test(combined)) return 'smart_shopper';
+  if (/\b(?:wrewards|my\s*difference|mydifference)\b/i.test(combined)) return 'wrewards';
+  if (/\b(?:makro\s+)?mcard\b/i.test(combined)) return 'mcard';
+  if (/\bbetter\s*rewards?\b/i.test(combined)) return 'better_rewards';
+  if (/\bclub\s*card\b/i.test(combined)) return 'clubcard';
+
+  if (MEMBER_CARD_NOTE_RE.test(combined)) {
+    return STORE_LOYALTY_CARD_KEY[store] ?? null;
+  }
+
+  return null;
+}
+
+export function getCardDisplayName(
+  card?: LoyaltyCardKey | null,
+  store?: ShopKey
+): string {
+  switch (card) {
+    case 'xtra':
+      return 'Xtra Savings';
+    case 'smart_shopper':
+      return 'Smart Shopper';
+    case 'wrewards':
+      return 'WRewards';
+    case 'mcard':
+      return 'Makro mCard';
+    case 'better_rewards':
+      return 'Better Rewards';
+    case 'clubcard':
+      return 'ClubCard';
+    case 'vitality':
+      return 'Vitality';
+    default:
+      if (store === 'checkers' || store === 'shoprite') return 'Xtra Savings';
+      if (store === 'pnp') return 'Smart Shopper';
+      if (store === 'woolworths') return 'WRewards';
+      if (store === 'makro') return 'Makro mCard';
+      if (store === 'dischem') return 'Better Rewards';
+      if (store === 'clicks') return 'ClubCard';
+      if (store === 'spar') return 'SPAR Rewards';
+      return 'loyalty card';
+  }
+}
+
+function formatZarPlain(amount: number): string {
+  const safe = Number.isFinite(amount) ? amount : 0;
+  const fixed = Math.abs(safe).toFixed(2);
+  const [intPart, decPart] = fixed.split('.');
+  const spacedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return `${safe < 0 ? '-' : ''}R${spacedInt}.${decPart}`;
+}
+
+/**
+ * Formats a multi-buy rule consistently across UI, share text, and daily posts,
+ * e.g. "Any 2 for R127.48 with Xtra Savings" or "Any 2 for R32.00".
+ */
+export function formatMultiBuyLabel(
+  multiBuy: {qty: number; bundlePrice: number},
+  card?: LoyaltyCardKey | null,
+  store?: ShopKey
+): string {
+  const base = `Any ${multiBuy.qty} for ${formatZarPlain(multiBuy.bundlePrice)}`;
+  return card ? `${base} with ${getCardDisplayName(card, store)}` : base;
+}
 
 export interface NormalizePromoStats {
   multiBuyFixed: number;
@@ -319,24 +414,41 @@ export function normalizeCataloguePromoItem(
       ? round2(item.combo.singleEst)
       : 0;
 
-  // Already has an explicit multiBuy rule (Checkers, Woolworths, store_09d1 deals) — preserve as-is.
+  // Already has an explicit multiBuy rule (Checkers, Woolworths, store_09d1 deals) — preserve prices & attach card if note names members/card.
   if (item.multiBuy && item.multiBuy.qty > 1 && item.multiBuy.bundlePrice > 0) {
+    if (!item.card) {
+      const inferred = inferCardFromPromoText(
+        store,
+        item.multiBuy.note,
+        item.combo?.note
+      );
+      if (inferred) {
+        return {...item, card: inferred};
+      }
+    }
     return item;
   }
 
-  // Pharmacy stores intentionally stay single-unit without card/multiBuy overrides.
+  // Pharmacy stores intentionally stay single-unit without cardPrice/multiBuy overrides,
+  // but explicit member/card notes still get tagged with their store card key.
   if (isPharmacy) {
-    if (rawSingleEst > 0 && rawSingleEst < rawPrice && item.combo) {
-      if (stats) stats.singleEstClamped += 1;
-      return {
-        ...item,
-        combo: {
-          ...item.combo,
-          singleEst: rawPrice,
-        },
-      };
-    }
-    return item;
+    const inferredCard =
+      item.card || inferCardFromPromoText(store, item.combo?.note, item.multiBuy?.note);
+    const needsClamp = rawSingleEst > 0 && rawSingleEst < rawPrice && Boolean(item.combo);
+    if (needsClamp && stats) stats.singleEstClamped += 1;
+    if (!needsClamp && (!inferredCard || item.card)) return item;
+    return {
+      ...item,
+      ...(inferredCard && !item.card ? {card: inferredCard} : {}),
+      ...(needsClamp && item.combo
+        ? {
+            combo: {
+              ...item.combo,
+              singleEst: rawPrice,
+            },
+          }
+        : {}),
+    };
   }
 
   const rawNote =
@@ -499,10 +611,13 @@ export function normalizeCataloguePromoItem(
 
     if (stats) stats.multiBuyFixed += 1;
 
+    const inferredCard =
+      item.card || inferCardFromPromoText(store, cleanNote, rawNote);
+
     return {
       ...item,
       price: best.bundlePrice,
-      ...(isPnpSmartPrice && !item.card ? {card: 'smart_shopper' as const} : {}),
+      ...(inferredCard && !item.card ? {card: inferredCard} : {}),
       multiBuy: {
         qty: best.qty,
         bundlePrice: best.bundlePrice,
@@ -540,20 +655,28 @@ export function normalizeCataloguePromoItem(
   const needsClamp = rawSingleEst > 0 && rawSingleEst < rawPrice;
   if (needsClamp && stats) stats.singleEstClamped += 1;
 
-  if (!noteChanged && !needsClamp) return item;
-
   const cleanNote = cleanedSegments.map((s) => s.display).join(' | ');
+  const inferredCard =
+    item.card || inferCardFromPromoText(store, cleanNote, rawNote);
+  const cardChanged = Boolean(inferredCard && !item.card);
+
+  if (!noteChanged && !needsClamp && !cardChanged) return item;
+
   const finalSingleEst =
     rawSingleEst > 0 ? Math.max(rawSingleEst, rawPrice) : undefined;
 
   if (!cleanNote && (!finalSingleEst || finalSingleEst <= rawPrice)) {
-    const rest = {...item};
+    const rest = {
+      ...item,
+      ...(inferredCard && !item.card ? {card: inferredCard} : {}),
+    };
     delete rest.combo;
     return rest;
   }
 
   return {
     ...item,
+    ...(inferredCard && !item.card ? {card: inferredCard} : {}),
     combo: {
       packQty: item.combo?.packQty || 1,
       ...(finalSingleEst ? {singleEst: finalSingleEst} : {}),

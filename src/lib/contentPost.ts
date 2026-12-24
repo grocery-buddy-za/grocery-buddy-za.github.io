@@ -9,6 +9,7 @@ import {
   type CanonicalSizeInfo,
   type SpecialOfferInput,
 } from './tillSlipPicker';
+import {formatMultiBuyLabel, inferCardFromPromoText} from './promoNormalizer';
 import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types/grocery';
 
 export type ContentStoreKey = 'checkers' | 'pnp' | 'shoprite';
@@ -397,10 +398,10 @@ function pickCleanestDisplayName(variants: string[]): string {
 
 function buildPromoNote(offer: SpecialOfferInput, resolvedPrice: number): string | undefined {
   if (offer.multiBuy && offer.multiBuy.qty > 1) {
-    return (
-      offer.multiBuy.note ||
-      `${offer.multiBuy.qty} for ${formatZar(offer.multiBuy.bundlePrice)}`
-    );
+    const inferredCard =
+      offer.card ??
+      inferCardFromPromoText(offer.store, offer.multiBuy.note);
+    return formatMultiBuyLabel(offer.multiBuy, inferredCard, offer.store);
   }
   if (
     offer.cardPrice !== undefined &&

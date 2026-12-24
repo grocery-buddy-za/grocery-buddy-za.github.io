@@ -4,6 +4,7 @@ import {trackEvent} from '../../lib/analytics';
 import {formatShortDate, formatZar, getShopInfo, getStoreLoyaltyProgram} from '../../lib/format';
 import {t, tFormat} from '../../lib/i18n';
 import {getSingleUnitPrice, parseSize} from '../../lib/matcher';
+import {formatMultiBuyLabel} from '../../lib/promoNormalizer';
 import type {
   CatalogueMeta,
   IndexedProduct,
@@ -107,8 +108,7 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
         : 0;
 
   const multiBuyText = item.multiBuy
-    ? item.multiBuy.note?.trim() ||
-      `${item.multiBuy.qty} for ${formatZar(item.multiBuy.bundlePrice)}`
+    ? formatMultiBuyLabel(item.multiBuy, item.card, item.store)
     : '';
 
   const promoNoteText =

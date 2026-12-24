@@ -9,13 +9,13 @@
 
 | Shop | Items | Prev / Δ | Dates (span) | Zero / bad price (BLOCK) | Bad item dates | Multi-buy risk | Unlabelled member | >60% swings | Duplicates | Missing size | Status |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| checkers | 12714 | — | 2026-11-23 → 2026-12-25 (32d) | 0 | 13 | 1662 | 59 | 0 | 0 | 1122 | WARN |
-| pnp | 23836 | — | 2026-11-30 → 2027-03-01 (91d) | 0 | 0 | 988 | 1 | 157 | 0 | 2224 | WARN |
+| checkers | 12714 | — | 2026-11-23 → 2026-12-25 (32d) | 0 | 13 | 1662 | 0 | 0 | 0 | 1122 | WARN |
+| pnp | 23836 | — | 2026-11-30 → 2027-03-01 (91d) | 0 | 0 | 988 | 0 | 157 | 0 | 2224 | WARN |
 | shoprite | 6514 | — | 2026-12-14 → 2026-12-27 (13d) | 0 | 710 | 743 | 0 | 0 | 0 | 354 | WARN |
 | spar | 8684 | — | 2026-12-18 → 2026-12-25 (7d) | 0 | 0 | 2 | 0 | 0 | 0 | 0 | WARN |
-| woolworths | 8024 | — | 2026-12-08 → 2026-12-25 (17d) | 0 | 0 | 1204 | 52 | 0 | 0 | 435 | WARN |
+| woolworths | 8024 | — | 2026-12-08 → 2026-12-25 (17d) | 0 | 0 | 1204 | 0 | 0 | 0 | 435 | WARN |
 | makro | 4180 | — | 2026-12-09 → 2026-12-25 (16d) | 0 | 0 | 0 | 0 | 0 | 0 | 100 | WARN |
-| dischem | 6567 | — | 2026-12-06 → 2026-12-25 (19d) | 0 | 0 | 0 | 662 | 0 | 0 | 1393 | WARN |
+| dischem | 6567 | — | 2026-12-06 → 2026-12-25 (19d) | 0 | 0 | 0 | 0 | 0 | 0 | 1393 | WARN |
 | clicks | 7687 | — | 2026-12-06 → 2026-12-28 (22d) | 0 | 0 | 0 | 0 | 0 | 0 | 1820 | WARN |
 
 ## checkers
@@ -27,36 +27,36 @@
 
 | # | Level | Product | Price | Flags | Details |
 | ---: | --- | --- | ---: | --- | --- |
-| 1 | WARN | Babalas Rescue+ Original Flavour 13.4g | R30.00 | multibuy_as_single, unlabelled_member_price | Bundle price R30.00 for 2 stored as item price (single R19.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 2 | WARN | Babalas Rescue+ Original Flavour Tonic 200ml | R50.00 | multibuy_as_single, unlabelled_member_price | Bundle price R50.00 for 2 stored as item price (single R29.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 3 | WARN | Belgravia Gin & Dark Cherry Cans 6 x 440ml | R260.00 | multibuy_as_single, unlabelled_member_price | Bundle price R260.00 for 2 stored as item price (single R154.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 4 | WARN | Belgravia Gin & Dry Lemon Cans 6 x 440ml | R260.00 | multibuy_as_single, unlabelled_member_price | Bundle price R260.00 for 2 stored as item price (single R154.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 5 | WARN | Belgravia Gin & Tonic Cans 6 x 440ml | R260.00 | multibuy_as_single, unlabelled_member_price | Bundle price R260.00 for 2 stored as item price (single R154.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 6 | WARN | Breezer Blueberry Spirit Cooler Bottles 6 x 275ml | R210.00 | multibuy_as_single, unlabelled_member_price | Bundle price R210.00 for 2 stored as item price (single R124.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 7 | WARN | Bug Blue Alcoholic Shooter Bottle 20ml | R50.00 | multibuy_as_single, unlabelled_member_price | Bundle price R50.00 for 4 stored as item price (single R17.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 8 | WARN | Bug Booster Alcoholic Shooter Bottle 20ml | R50.00 | multibuy_as_single, unlabelled_member_price | Bundle price R50.00 for 4 stored as item price (single R17.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 9 | WARN | Bug Red Alcoholic Shooter Bottle 20ml | R50.00 | multibuy_as_single, unlabelled_member_price | Bundle price R50.00 for 4 stored as item price (single R17.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 10 | WARN | Bug Stag Alcoholic Shooter Bottle 20ml | R50.00 | multibuy_as_single, unlabelled_member_price | Bundle price R50.00 for 4 stored as item price (single R17.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 11 | WARN | Cape Fynbos Bubbly Chardonnay Cans 4 x 250ml | R200.00 | multibuy_as_single, unlabelled_member_price | Bundle price R200.00 for 2 stored as item price (single R119.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 12 | WARN | Cape Fynbos Bubbly Rosé 4 x 250ml Cans | R200.00 | multibuy_as_single, unlabelled_member_price | Bundle price R200.00 for 2 stored as item price (single R119.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 13 | WARN | Cape Fynbos Bubbly White Moscato Sparkling Wine Cans 4 x 250ml | R200.00 | multibuy_as_single, unlabelled_member_price | Bundle price R200.00 for 2 stored as item price (single R119.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 14 | WARN | Cape Fynbos Pink Moscato Bubbly Cans 4 x 250ml | R200.00 | multibuy_as_single, unlabelled_member_price | Bundle price R200.00 for 2 stored as item price (single R119.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 15 | WARN | Chillers Punch Caribbean Chaos Spirit Cooler Cans 6 x 440ml | R250.00 | multibuy_as_single, unlabelled_member_price | Bundle price R250.00 for 2 stored as item price (single R154.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 16 | WARN | Chillers Punch Ice Citrus Twist Spirit Cooler 6 x 440ml | R250.00 | multibuy_as_single, unlabelled_member_price | Bundle price R250.00 for 2 stored as item price (single R154.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 17 | WARN | Chillers Punch Mzansi Sunrise Spirit Cooler Cans 6 x 440ml | R250.00 | multibuy_as_single, unlabelled_member_price | Bundle price R250.00 for 2 stored as item price (single R154.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 18 | WARN | Du Toitskloof Sauvignon Blanc Bottle 750ml | R127.48 | multibuy_as_single, unlabelled_member_price | Bundle price R127.48 for 2 stored as item price (single R84.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 19 | WARN | Flying Fish Pressed Lemon Flavoured Premium Beer Bottles 6 x 330ml | R145.00 | multibuy_as_single, unlabelled_member_price | Bundle price R145.00 for 2 stored as item price (single R99.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 20 | WARN | Just Old Brown Sherry Fortified Wine Carton 1L | R100.00 | multibuy_as_single, unlabelled_member_price | Bundle price R100.00 for 2 stored as item price (single R59.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 21 | WARN | Krone Cap Classique Night Nectar Demi-Sec Bottle 750ml | R359.98 | multibuy_as_single, unlabelled_member_price | Bundle price R359.98 for 2 stored as item price (single R229.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 22 | WARN | Nederburg Baronne Cabernet Sauvignon/Shiraz Bottle 750ml | R160.00 | multibuy_as_single, unlabelled_member_price | Bundle price R160.00 for 2 stored as item price (single R99.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 23 | WARN | Odd Bins 142 Chenin Blanc Bottle 750ml | R103.98 | multibuy_as_single, unlabelled_member_price | Bundle price R103.98 for 2 stored as item price (single R64.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 24 | WARN | Odd Bins 148 Chenin Blanc Bottle 750ml | R111.98 | multibuy_as_single, unlabelled_member_price | Bundle price R111.98 for 2 stored as item price (single R69.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 25 | WARN | Odd Bins 21 Cap Classique Brut Bottle 750ml | R247.98 | multibuy_as_single, unlabelled_member_price | Bundle price R247.98 for 2 stored as item price (single R154.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 26 | WARN | Odd Bins 22 Cap Classique Brut Rosé Bottle 750ml | R247.98 | multibuy_as_single, unlabelled_member_price | Bundle price R247.98 for 2 stored as item price (single R154.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 27 | WARN | Odd Bins 253 Sauvignon Blanc Bottle 750ml | R111.98 | multibuy_as_single, unlabelled_member_price | Bundle price R111.98 for 2 stored as item price (single R69.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 28 | WARN | Odd Bins 255 Sauvignon Blanc Bottle 750ml | R111.98 | multibuy_as_single, unlabelled_member_price | Bundle price R111.98 for 2 stored as item price (single R69.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 29 | WARN | Odd Bins 264 Sauvignon Blanc Bottle 750ml | R111.98 | multibuy_as_single, unlabelled_member_price | Bundle price R111.98 for 2 stored as item price (single R69.99); Mentions member/card offer ("Xtra Savings") without card label |
-| 30 | WARN | Odd Bins 332 Wooded Chardonnay Bottle 750ml | R151.98 | multibuy_as_single, unlabelled_member_price | Bundle price R151.98 for 2 stored as item price (single R94.99); Mentions member/card offer ("Xtra Savings") without card label |
+| 1 | WARN | Lucky Star Baked Beans in Tomato Sauce 410g | R99.00 | multibuy_as_single | Bundle price R99.00 for 10 stored as item price (single R16.99) |
+| 2 | WARN | Mini Cheese Puff | R30.00 | multibuy_as_single, missing_size | Bundle price R30.00 for 5 stored as item price (single R7.99); No size, weight, volume, or pack count in name |
+| 3 | WARN | PIEMAN'S Mini Beef Steak Pie | R30.00 | multibuy_as_single, missing_size | Bundle price R30.00 for 5 stored as item price (single R7.99); No size, weight, volume, or pack count in name |
+| 4 | WARN | PIEMAN'S Mini Creamy Chicken Pie | R30.00 | multibuy_as_single, missing_size | Bundle price R30.00 for 5 stored as item price (single R7.99); No size, weight, volume, or pack count in name |
+| 5 | WARN | Dettol Skin Detox Hygiene Bath Soap Bar 175g | R99.00 | multibuy_as_single | Bundle price R99.00 for 8 stored as item price (single R21.99) |
+| 6 | WARN | ACS Multipurpose Contact Lens Solution Starter Pack | R146.99 | multibuy_as_single, missing_size | Bundle price R146.99 for 2 stored as item price (single R104.99); No size, weight, volume, or pack count in name |
+| 7 | WARN | ACS Softlens All In 1 Contact Lens Solution Starter Pack | R118.99 | multibuy_as_single, missing_size | Bundle price R118.99 for 2 stored as item price (single R84.99); No size, weight, volume, or pack count in name |
+| 8 | WARN | Barbie Camera with Candy | R79.98 | multibuy_as_single, missing_size | Bundle price R79.98 for 2 stored as item price (single R49.99); No size, weight, volume, or pack count in name |
+| 9 | WARN | Candy Toys Dinosaur Puzzle Maze Candy | R87.98 | multibuy_as_single, missing_size | Bundle price R87.98 for 2 stored as item price (single R54.99); No size, weight, volume, or pack count in name |
+| 10 | WARN | Comfitex Premium Super Heavy Flow Unscented Maxi Thick Night Protection Pads 8-Pack | R50.00 | multibuy_as_single, missing_size | Bundle price R50.00 for 2 stored as item price (single R29.99); No size, weight, volume, or pack count in name |
+| 11 | WARN | Dinu Mega Household Towel Roll 2-Pack | R79.00 | multibuy_as_single, missing_size | Bundle price R79.00 for 2 stored as item price (single R59.99); No size, weight, volume, or pack count in name |
+| 12 | WARN | Dinu Rose Collection 2-Ply Bathroom Tissue Roll 18-Pack | R199.00 | multibuy_as_single, missing_size | Bundle price R199.00 for 2 stored as item price (single R139.99); No size, weight, volume, or pack count in name |
+| 13 | WARN | Dinu Rose Collection 2-Ply Bathroom Tissue Roll 9-Pack | R119.00 | multibuy_as_single, missing_size | Bundle price R119.00 for 2 stored as item price (single R89.99); No size, weight, volume, or pack count in name |
+| 14 | WARN | Hyper Value Black Refuse Bags 50-Pack | R150.00 | multibuy_as_single, missing_size | Bundle price R150.00 for 2 stored as item price (single R109.99); No size, weight, volume, or pack count in name |
+| 15 | WARN | Kotex Night Ultra Thin Sanitary Pads with Wings 14-Pack | R80.00 | multibuy_as_single, missing_size | Bundle price R80.00 for 2 stored as item price (single R59.99); No size, weight, volume, or pack count in name |
+| 16 | WARN | Kotex Normal Ultra Thin Sanitary Pads with Wings 20-Pack | R80.00 | multibuy_as_single, missing_size | Bundle price R80.00 for 2 stored as item price (single R59.99); No size, weight, volume, or pack count in name |
+| 17 | WARN | Kotex Super Ultra Thin Sanitary Pads with Wings 16-Pack | R80.00 | multibuy_as_single, missing_size | Bundle price R80.00 for 2 stored as item price (single R59.99); No size, weight, volume, or pack count in name |
+| 18 | WARN | Laager Tea4Kidz Strawberry Flavoured Rooibos Tea Bags 40-Pack | R50.00 | multibuy_as_single, missing_size | Bundle price R50.00 for 2 stored as item price (single R31.99); No size, weight, volume, or pack count in name |
+| 19 | WARN | LENZO Designer Eyes +1.0 Bold Frame Reading Glasses (Colour May Vary)​ | R100.00 | multibuy_as_single, missing_size | Bundle price R100.00 for 2 stored as item price (single R79.99); No size, weight, volume, or pack count in name |
+| 20 | WARN | LENZO Designer Eyes +1.0 Metal Top Reading Glasses (Colour May Vary)​ | R100.00 | multibuy_as_single, missing_size | Bundle price R100.00 for 2 stored as item price (single R79.99); No size, weight, volume, or pack count in name |
+| 21 | WARN | LENZO Designer Eyes +1.0 Round Candy Frame Reading Glasses (Colour May Vary)​ | R100.00 | multibuy_as_single, missing_size | Bundle price R100.00 for 2 stored as item price (single R79.99); No size, weight, volume, or pack count in name |
+| 22 | WARN | LENZO Designer Eyes +1.0 Two Tone Frame Reading Glasses (Colour May Vary)​ | R100.00 | multibuy_as_single, missing_size | Bundle price R100.00 for 2 stored as item price (single R79.99); No size, weight, volume, or pack count in name |
+| 23 | WARN | LENZO Designer Eyes +1.5 Bold Frame Reading Glasses (Colour May Vary)​ | R100.00 | multibuy_as_single, missing_size | Bundle price R100.00 for 2 stored as item price (single R79.99); No size, weight, volume, or pack count in name |
+| 24 | WARN | LENZO Designer Eyes +1.5 Metal Top Reading Glasses (Colour May Vary)​ | R100.00 | multibuy_as_single, missing_size | Bundle price R100.00 for 2 stored as item price (single R79.99); No size, weight, volume, or pack count in name |
+| 25 | WARN | LENZO Designer Eyes +1.5 Round Candy Frame Reading Glasses (Colour May Vary) | R100.00 | multibuy_as_single, missing_size | Bundle price R100.00 for 2 stored as item price (single R79.99); No size, weight, volume, or pack count in name |
+| 26 | WARN | LENZO Designer Eyes +1.5 Two Tone Frame Reading Glasses (Colour May Vary)​ | R100.00 | multibuy_as_single, missing_size | Bundle price R100.00 for 2 stored as item price (single R79.99); No size, weight, volume, or pack count in name |
+| 27 | WARN | LENZO Designer Eyes +2.0 Bold Reading Glasses (Colour May Vary) | R100.00 | multibuy_as_single, missing_size | Bundle price R100.00 for 2 stored as item price (single R79.99); No size, weight, volume, or pack count in name |
+| 28 | WARN | LENZO Designer Eyes +2.0 Metal Top Reading Glasses (Colour May Vary)​ | R100.00 | multibuy_as_single, missing_size | Bundle price R100.00 for 2 stored as item price (single R79.99); No size, weight, volume, or pack count in name |
+| 29 | WARN | LENZO Designer Eyes +2.0 Round Candy Frame Reading Glasses (Colour May Vary) | R100.00 | multibuy_as_single, missing_size | Bundle price R100.00 for 2 stored as item price (single R79.99); No size, weight, volume, or pack count in name |
+| 30 | WARN | LENZO Designer Eyes +2.0 Two Tone Frame Reading Glasses (Colour May Vary)​ | R100.00 | multibuy_as_single, missing_size | Bundle price R100.00 for 2 stored as item price (single R79.99); No size, weight, volume, or pack count in name |
 
 ## pnp
 
@@ -160,36 +160,36 @@
 
 | # | Level | Product | Price | Flags | Details |
 | ---: | --- | --- | ---: | --- | --- |
-| 1 | WARN | 100 % Apple Fruit Juice 1 L | R95.00 | multibuy_as_single, unlabelled_member_price | Bundle price R95.00 for 3 stored as item price (single R39.99); Mentions member/card offer ("Mydifference") without card label |
-| 2 | WARN | 100 % Carrot and Orange Fruit and Vegetable Juice Blend 1 L | R95.00 | multibuy_as_single, unlabelled_member_price | Bundle price R95.00 for 3 stored as item price (single R39.99); Mentions member/card offer ("Mydifference") without card label |
-| 3 | WARN | 100 % Cherry and Berry Fruit Juice Blend 1 L | R95.00 | multibuy_as_single, unlabelled_member_price | Bundle price R95.00 for 3 stored as item price (single R39.99); Mentions member/card offer ("Mydifference") without card label |
-| 4 | WARN | 100 % Cranberry Fruit Juice Blend 1 L | R95.00 | multibuy_as_single, unlabelled_member_price | Bundle price R95.00 for 3 stored as item price (single R39.99); Mentions member/card offer ("Mydifference") without card label |
-| 5 | WARN | 100 % Litchi Fruit Juice Blend 1 L | R95.00 | multibuy_as_single, unlabelled_member_price | Bundle price R95.00 for 3 stored as item price (single R39.99); Mentions member/card offer ("Mydifference") without card label |
-| 6 | WARN | 100 % Mixed Berry Fruit Juice Blend 1 L | R95.00 | multibuy_as_single, unlabelled_member_price | Bundle price R95.00 for 3 stored as item price (single R39.99); Mentions member/card offer ("Mydifference") without card label |
-| 7 | WARN | 100 % Orange  Fruit Juice Blend 1 L | R95.00 | multibuy_as_single, unlabelled_member_price | Bundle price R95.00 for 3 stored as item price (single R39.99); Mentions member/card offer ("Mydifference") without card label |
-| 8 | WARN | 100 % Orange and Mango Fruit Juice Blend 1 L | R95.00 | multibuy_as_single, unlabelled_member_price | Bundle price R95.00 for 3 stored as item price (single R39.99); Mentions member/card offer ("Mydifference") without card label |
-| 9 | WARN | 100 % Passion Fruit Juice Blend 1 L | R95.00 | multibuy_as_single, unlabelled_member_price | Bundle price R95.00 for 3 stored as item price (single R39.99); Mentions member/card offer ("Mydifference") without card label |
-| 10 | WARN | 100 % Pear and Beetroot Fruit and Veg Juice Blend 1 L | R95.00 | multibuy_as_single, unlabelled_member_price | Bundle price R95.00 for 3 stored as item price (single R39.99); Mentions member/card offer ("Mydifference") without card label |
-| 11 | WARN | 100 % Red Grape Juice 1 L | R95.00 | multibuy_as_single, unlabelled_member_price | Bundle price R95.00 for 3 stored as item price (single R39.99); Mentions member/card offer ("Mydifference") without card label |
-| 12 | WARN | Artisanally Made Almond Ginger Honey Nougat 100 g | R95.18 | multibuy_as_single, unlabelled_member_price | Bundle price R95.18 for 2 stored as item price (single R55.99); Mentions member/card offer ("MyDifference") without card label |
-| 13 | WARN | Artisanally Made Almond Honey Nougat 100 g | R95.18 | multibuy_as_single, unlabelled_member_price | Bundle price R95.18 for 2 stored as item price (single R55.99); Mentions member/card offer ("MyDifference") without card label |
-| 14 | WARN | Artisanally Made Almond Honey Nougat In Milk Chocolate 160 g | R163.18 | multibuy_as_single, unlabelled_member_price | Bundle price R163.18 for 2 stored as item price (single R95.99); Mentions member/card offer ("MyDifference") without card label |
-| 15 | WARN | Artisanally Made Macadamia and Cranberry Nougat 100 g | R95.18 | multibuy_as_single, unlabelled_member_price | Bundle price R95.18 for 2 stored as item price (single R55.99); Mentions member/card offer ("MyDifference") without card label |
-| 16 | WARN | Artisanally Made Macadamia Honey Nougat 100 g | R95.18 | multibuy_as_single, unlabelled_member_price | Bundle price R95.18 for 2 stored as item price (single R55.99); Mentions member/card offer ("MyDifference") without card label |
-| 17 | WARN | Artisanally Made Nougat Selection 260 g | R271.98 | multibuy_as_single, unlabelled_member_price | Bundle price R271.98 for 2 stored as item price (single R159.99); Mentions member/card offer ("MyDifference") without card label |
-| 18 | WARN | Artisanally Made Pecan and Cashew Nut Nougat 100 g | R95.18 | multibuy_as_single, unlabelled_member_price | Bundle price R95.18 for 2 stored as item price (single R55.99); Mentions member/card offer ("MyDifference") without card label |
-| 19 | WARN | Artisanally Made Roasted Macadamia Nougat in Milk Chocolate 160 g | R163.18 | multibuy_as_single, unlabelled_member_price | Bundle price R163.18 for 2 stored as item price (single R95.99); Mentions member/card offer ("MyDifference") without card label |
-| 20 | WARN | Artisanally Made Salted Caramel 165 g | R88.38 | multibuy_as_single, unlabelled_member_price | Bundle price R88.38 for 2 stored as item price (single R51.99); Mentions member/card offer ("MyDifference") without card label |
-| 21 | WARN | Artisanally Made Salted Caramels 355 g | R149.58 | multibuy_as_single, unlabelled_member_price | Bundle price R149.58 for 2 stored as item price (single R87.99); Mentions member/card offer ("MyDifference") without card label |
-| 22 | WARN | Artisanally Made Salted Hazelnut Chocolate Nougat 100 g | R95.18 | multibuy_as_single, unlabelled_member_price | Bundle price R95.18 for 2 stored as item price (single R55.99); Mentions member/card offer ("MyDifference") without card label |
-| 23 | WARN | Artisanally Made Turkish Delight Selection 370 g | R190.38 | multibuy_as_single, unlabelled_member_price | Bundle price R190.38 for 2 stored as item price (single R111.99); Mentions member/card offer ("MyDifference") without card label |
-| 24 | WARN | Ayrshire Mozzarella Cheese 600 g | R230.00 | multibuy_as_single, unlabelled_member_price | Bundle price R230.00 for 2 stored as item price (single R129.99); Mentions member/card offer ("MyDifference") without card label |
-| 25 | WARN | Cheddar Cheese 600 g | R230.00 | multibuy_as_single, unlabelled_member_price | Bundle price R230.00 for 2 stored as item price (single R129.99); Mentions member/card offer ("MyDifference") without card label |
-| 26 | WARN | Daily Cheese 600 g | R230.00 | multibuy_as_single, unlabelled_member_price | Bundle price R230.00 for 2 stored as item price (single R129.99); Mentions member/card offer ("MyDifference") without card label |
-| 27 | WARN | Double Cream Plain Yoghurt 1 kg | R106.00 | multibuy_as_single, unlabelled_member_price | Bundle price R106.00 for 2 stored as item price (single R59.99); Mentions member/card offer ("Mydifference") without card label |
-| 28 | WARN | Gouda Cheese 600 g | R230.00 | multibuy_as_single, unlabelled_member_price | Bundle price R230.00 for 2 stored as item price (single R129.99); Mentions member/card offer ("MyDifference") without card label |
-| 29 | WARN | Mature Cheddar Cheese 600 g | R230.00 | multibuy_as_single, unlabelled_member_price | Bundle price R230.00 for 2 stored as item price (single R129.99); Mentions member/card offer ("MyDifference") without card label |
-| 30 | WARN | Mature Gouda 600 g | R230.00 | multibuy_as_single, unlabelled_member_price | Bundle price R230.00 for 2 stored as item price (single R129.99); Mentions member/card offer ("MyDifference") without card label |
+| 1 | WARN | Aquafresh Kids Advance Soft Toothbrush Ages 9 - 13 yrs | R107.98 | multibuy_as_single, missing_size | Bundle price R107.98 for 3 stored as item price (single R44.99); No size, weight, volume, or pack count in name |
+| 2 | WARN | Aquafresh Kids Big Teeth Soft Toothbrush Ages 6 - 8 years | R107.98 | multibuy_as_single, missing_size | Bundle price R107.98 for 3 stored as item price (single R44.99); No size, weight, volume, or pack count in name |
+| 3 | WARN | Aquafresh Kids Little Teeth Soft Toothbrush Ages 3 -5 years | R107.98 | multibuy_as_single, missing_size | Bundle price R107.98 for 3 stored as item price (single R44.99); No size, weight, volume, or pack count in name |
+| 4 | WARN | Aquafresh Kids Milk Teeth Toothbrush Ages 0 - 2 years | R107.98 | multibuy_as_single, missing_size | Bundle price R107.98 for 3 stored as item price (single R44.99); No size, weight, volume, or pack count in name |
+| 5 | WARN | Colgate 360 Optic White Power Toothbrush | R335.98 | multibuy_as_single, missing_size | Bundle price R335.98 for 3 stored as item price (single R139.99); No size, weight, volume, or pack count in name |
+| 6 | WARN | Colgate 360 Optic White Toothbrush | R239.98 | multibuy_as_single, missing_size | Bundle price R239.98 for 3 stored as item price (single R99.99); No size, weight, volume, or pack count in name |
+| 7 | WARN | Colgate Slim Soft Charcoal Toothbrush | R203.98 | multibuy_as_single, missing_size | Bundle price R203.98 for 3 stored as item price (single R84.99); No size, weight, volume, or pack count in name |
+| 8 | WARN | LEMONVERB LOTION 250 | R167.98 | multibuy_as_single, missing_size | Bundle price R167.98 for 3 stored as item price (single R69.99); No size, weight, volume, or pack count in name |
+| 9 | WARN | Oral -B 3D Whitening Therapy Pulsar Toothbrush | R455.98 | multibuy_as_single, missing_size | Bundle price R455.98 for 3 stored as item price (single R189.99); No size, weight, volume, or pack count in name |
+| 10 | WARN | Oral-B Pro-Expert Bacteria Blast Medium Toothbrush | R287.98 | multibuy_as_single, missing_size | Bundle price R287.98 for 3 stored as item price (single R119.99); No size, weight, volume, or pack count in name |
+| 11 | WARN | OralFresh Dual Action Medium Toothbrush | R107.98 | multibuy_as_single, missing_size | Bundle price R107.98 for 3 stored as item price (single R44.99); No size, weight, volume, or pack count in name |
+| 12 | WARN | OralFresh Dual Action Soft Toothbrush | R107.98 | multibuy_as_single, missing_size | Bundle price R107.98 for 3 stored as item price (single R44.99); No size, weight, volume, or pack count in name |
+| 13 | WARN | OralFreshPro Gum Care Medium Toothbrush | R119.98 | multibuy_as_single, missing_size | Bundle price R119.98 for 3 stored as item price (single R49.99); No size, weight, volume, or pack count in name |
+| 14 | WARN | OralFreshPro Multi Action Anti-Bacterial Soft Toothbrush | R119.98 | multibuy_as_single, missing_size | Bundle price R119.98 for 3 stored as item price (single R49.99); No size, weight, volume, or pack count in name |
+| 15 | WARN | Pineapple Flavoured Jelly Powder | R39.00 | multibuy_as_single, missing_size | Bundle price R39.00 for 3 stored as item price (single R16.99); No size, weight, volume, or pack count in name |
+| 16 | WARN | Wooliesbabes Baby Toothbrus 0-2 Years | R83.98 | multibuy_as_single, missing_size | Bundle price R83.98 for 3 stored as item price (single R34.99); No size, weight, volume, or pack count in name |
+| 17 | WARN | Red Festive Poinsettia Euphorbia pulcherrima in Pot | R319.98 | multibuy_as_single, missing_size | Bundle price R319.98 for 2 stored as item price (single R169.99); No size, weight, volume, or pack count in name |
+| 18 | WARN | Speciality Poinsettia Euphorbia pulcherrima in Pot | R339.98 | multibuy_as_single, missing_size | Bundle price R339.98 for 2 stored as item price (single R179.99); No size, weight, volume, or pack count in name |
+| 19 | WARN | White Poinsettia Eurphorbia pulcherrima in Pot | R319.98 | multibuy_as_single, missing_size | Bundle price R319.98 for 2 stored as item price (single R169.99); No size, weight, volume, or pack count in name |
+| 20 | WARN | Chicken and Herb Flavoured Noodles 75 g | R45.00 | multibuy_as_single | Bundle price R45.00 for 5 stored as item price (single R10.99) |
+| 21 | WARN | Mac and Cheese Flavoured Noodles 75 g | R45.00 | multibuy_as_single | Bundle price R45.00 for 5 stored as item price (single R10.99) |
+| 22 | WARN | Roast Beef Flavoured Noodles 75 g | R45.00 | multibuy_as_single | Bundle price R45.00 for 5 stored as item price (single R10.99) |
+| 23 | WARN | Spicy Curry Flavoured Noodles 75 g | R45.00 | multibuy_as_single | Bundle price R45.00 for 5 stored as item price (single R10.99) |
+| 24 | WARN | Stir-Fry Flavoured Noodles 75 g | R45.00 | multibuy_as_single | Bundle price R45.00 for 5 stored as item price (single R10.99) |
+| 25 | WARN | Anchovy Butter Avg 150 g | R207.00 | multibuy_as_single | Bundle price R207.00 for 4 stored as item price (single R69.00) |
+| 26 | WARN | Anchovy Fillets in Sunflower Oil 100 g | R479.97 | multibuy_as_single | Bundle price R479.97 for 4 stored as item price (single R159.99) |
+| 27 | WARN | Baked Beans in Tomato Sauce 400 g | R58.00 | multibuy_as_single | Bundle price R58.00 for 4 stored as item price (single R16.99) |
+| 28 | WARN | Bang Bang Sauce 150 g | R149.97 | multibuy_as_single | Bundle price R149.97 for 4 stored as item price (single R49.99) |
+| 29 | WARN | Chilli & Garlic Prawns 200 g | R599.97 | multibuy_as_single | Bundle price R599.97 for 4 stored as item price (single R199.99) |
+| 30 | WARN | Christmas Reindeer Bao Buns 8 pk | R599.97 | multibuy_as_single | Bundle price R599.97 for 4 stored as item price (single R199.99) |
 
 ## makro
 
@@ -240,36 +240,36 @@
 
 | # | Level | Product | Price | Flags | Details |
 | ---: | --- | --- | ---: | --- | --- |
-| 1 | WARN | B-well Spray Canola, Non-stick Cooking | R39.74 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 2 | WARN | B-well Spray Evoo Non-stick | R47.24 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 3 | WARN | B/nike Defence Xage Hyalu-lift Plump Serum 1.1% Ialuronic Ac | R472.50 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 4 | WARN | Baby Things Sensitive Wipes 80sx3 | R50.39 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 5 | WARN | Baby Things Sensitive Wipes 80sx6 | R100.79 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 6 | WARN | Baby Things Snuggle Pillow Grey Star | R187.19 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 7 | WARN | Benzac 4-in-1 Acne Power Patches | R133.20 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 8 | WARN | Benzac Post Acne Serum | R208.80 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 9 | WARN | Bic Flex 5 Hybrid Disposable Shaver 1 Handle + 4 Cartridges | R139.99 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 10 | WARN | Biobike Defence My Age Pearl Revitalising Eye Contour Serum | R355.50 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 11 | WARN | Bioderma Photoderm Max Spray Spf50 | R543.60 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 12 | WARN | Bioderma Sebium Cleansing Gel Face Body Wash For Oily Acne-p | R201.59 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 13 | WARN | Bioderma Sebium Exfoliating Gel Purifying Scrub For Oily Acn | R190.80 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 14 | WARN | Bioderma Sebium Gel Cleanser Face Body Wash For Oily Acne-p | R313.20 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 15 | WARN | Bioderma Sebium Kerato Body Spray | R398.15 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 16 | WARN | Bioderma Sebium Kerato Cover | R272.87 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 17 | WARN | Bioderma Sensibio Ar Cc Cream Spf 50 | R414.00 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 18 | WARN | Bioderma Sensibio Ar Sos Spray Soothing Anti-redness Mist Fo | R331.20 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 19 | WARN | Bionike Aknet Dermocontrol Normalising Glicolic Acid Tube 40 | R175.50 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 20 | WARN | Bionike Defence My Age Gold Intensive Fortifying Cream | R481.50 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 21 | WARN | Bionike Defence My Age Gold Intensive Fortifying Serum With | R522.00 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 22 | WARN | Bionike Defence My Age Pearl Intensive Revitilising Serum 30 | R472.50 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 23 | WARN | Colgate Double Action Charcoal Toothbrush | R33.83 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 24 | WARN | Dark And Lovely Pro Collection Pro-renew Purifying Shampoo 4 | R129.59 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 25 | WARN | Dark And Lovely Pro Collection Pro-renew Revitalizing Hair O | R143.99 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 26 | WARN | David Beckham Collection Exquisite Leather For Men Eau De Pa | R694.80 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 27 | WARN | Dermalogica Clear Start Clearing Defense Moisturiser Spf30 5 | R439.99 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 28 | WARN | Elvive Extraordinary Oil Midnight Serum | R143.99 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 29 | WARN | Elvive Hydra Pure 72h Pre-shampoo Serum For Oily Scalp | R169.19 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
-| 30 | WARN | First Aid Travel Kit | R29.99 | unlabelled_member_price, missing_size | Mentions member/card offer ("for members") without card label; No size, weight, volume, or pack count in name |
+| 1 | WARN | "\mizani Styling Foam Hair Wrap Lightweight, Foaming W" | R500.00 | missing_size | No size, weight, volume, or pack count in name |
+| 2 | WARN | "mizani 25 Miracle Nourishing Hair Oil - Multi-benefit, Li" | R370.00 | missing_size | No size, weight, volume, or pack count in name |
+| 3 | WARN | "mizani Coconut Souffle Hairdress Restorative, Leave-in H" | R400.00 | missing_size | No size, weight, volume, or pack count in name |
+| 4 | WARN | "redken Volume Injection Lightweight, Volumising Condition" | R550.00 | missing_size | No size, weight, volume, or pack count in name |
+| 5 | WARN | "redken Volume Injection Lightweight, Volumising Shampoo F" | R510.00 | missing_size | No size, weight, volume, or pack count in name |
+| 6 | WARN | \l'oral Professionnel Silver Neautralising Shampoo For | R420.00 | missing_size | No size, weight, volume, or pack count in name |
+| 7 | WARN | Adco Acyclovir 2gm S | R45.99 | missing_size | No size, weight, volume, or pack count in name |
+| 8 | WARN | Adco Mefenamic Acid Capsules 18 | R27.99 | missing_size | No size, weight, volume, or pack count in name |
+| 9 | WARN | Addis Household Gloves Heavy Duty | R59.99 | missing_size | No size, weight, volume, or pack count in name |
+| 10 | WARN | African Extracts Rooibos Classic Starter Kit With Cleansing | R110.99 | missing_size | No size, weight, volume, or pack count in name |
+| 11 | WARN | African Extracts Rooibos Hydrating Cleansing Hydrating Wipes | R55.99 | missing_size | No size, weight, volume, or pack count in name |
+| 12 | WARN | African Extracts Rooibos Mild Cleansing Facial Wipes Sensiti | R55.99 | missing_size | No size, weight, volume, or pack count in name |
+| 13 | WARN | African Extracts Rooibos Moisturising Hand And Nail Cream 75 | R48.99 | missing_size | No size, weight, volume, or pack count in name |
+| 14 | WARN | African Extracts Rooibos Refreshing Wipes All Skin Types 25 | R55.99 | missing_size | No size, weight, volume, or pack count in name |
+| 15 | WARN | Airmune Kids 60 | R200.69 | missing_size | No size, weight, volume, or pack count in name |
+| 16 | WARN | Airwick Freshmatic Refill Life Scents | R114.99 | missing_size | No size, weight, volume, or pack count in name |
+| 17 | WARN | Akacia Medical Hospiformance Large Dressing Tray | R26.99 | missing_size | No size, weight, volume, or pack count in name |
+| 18 | WARN | Aluminium Axilla Underarm Crutch Pair | R439.99 | missing_size | No size, weight, volume, or pack count in name |
+| 19 | WARN | Amethocaine Cream | R47.99 | missing_size | No size, weight, volume, or pack count in name |
+| 20 | WARN | Amplify Earphones With Microphone Pro Vibe Series | R54.99 | missing_size | No size, weight, volume, or pack count in name |
+| 21 | WARN | Angelcare Bath Seat | R599.99 | missing_size | No size, weight, volume, or pack count in name |
+| 22 | WARN | Aquafresh Toothbrush Extreme Clean Power Medium | R101.99 | missing_size | No size, weight, volume, or pack count in name |
+| 23 | WARN | Assists With Sitting Or Sleeping In An Upright Position While Staying Comfortable. Polycotton Cover | R592.99 | missing_size | No size, weight, volume, or pack count in name |
+| 24 | WARN | Axe Body Spray Marshmallow Smoke Fifa Ea | R44.99 | missing_size | No size, weight, volume, or pack count in name |
+| 25 | WARN | B-well Spray Canola, Non-stick Cooking | R39.74 | missing_size | No size, weight, volume, or pack count in name |
+| 26 | WARN | B-well Spray Evoo Non-stick | R47.24 | missing_size | No size, weight, volume, or pack count in name |
+| 27 | WARN | B.brite Toothbrush Music Timer Wildbunch | R61.99 | missing_size | No size, weight, volume, or pack count in name |
+| 28 | WARN | B/nike Defence Color Absolute Stylo Eye Pencil-automatic 24h | R193.50 | missing_size | No size, weight, volume, or pack count in name |
+| 29 | WARN | B/nike Defence Color Luminous Touch Liquid Highlighter Flaco | R269.10 | missing_size | No size, weight, volume, or pack count in name |
+| 30 | WARN | B/nike Defence Xage Hyalu-lift Plump Serum 1.1% Ialuronic Ac | R472.50 | missing_size | No size, weight, volume, or pack count in name |
 
 ## clicks
 

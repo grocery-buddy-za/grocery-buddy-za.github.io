@@ -33,6 +33,7 @@ import {
 } from '../lib/format';
 import {t} from '../lib/i18n';
 import {computeBudgetProgress, summarizeMonthlySpending} from '../lib/insights';
+import {formatMultiBuyLabel} from '../lib/promoNormalizer';
 import {
   ALL_LOYALTY_CARDS,
   computeOrderLineSaving,
@@ -882,8 +883,7 @@ export function OrderView({
                                 )}
                                 {item.multiBuy && (
                                   <span className="font-medium text-emerald-700 dark:text-emerald-400">
-                                    · {item.multiBuy.qty} for{' '}
-                                    {formatZar(item.multiBuy.bundlePrice)}
+                                    · {formatMultiBuyLabel(item.multiBuy, item.card, item.store)}
                                     {calc.multiBuyApplied ? ' (applied)' : ''}
                                   </span>
                                 )}

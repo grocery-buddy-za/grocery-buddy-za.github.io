@@ -8,7 +8,11 @@ import {
 } from '../data/categories';
 import {classifyCategory} from './categoriser';
 import {formatZar} from './format';
-import {normalizeCataloguePromoItem} from './promoNormalizer';
+import {
+  formatMultiBuyLabel,
+  inferCardFromPromoText,
+  normalizeCataloguePromoItem,
+} from './promoNormalizer';
 import type {
   CatalogueCategoryChunkPayload,
   CatalogueMeta,
@@ -1120,7 +1124,7 @@ export function getMultiBuyNudge(
     singlePrice,
     savingVsSingles,
     extraCost,
-    label: `+${addQty} to save ${formatZar(savingVsSingles)} (${rule.qty} for ${formatZar(bundlePrice)})`,
+    label: `+${addQty} to save ${formatZar(savingVsSingles)} (${formatMultiBuyLabel(rule, product.card, product.store)})`,
   };
 }
 
@@ -1338,9 +1342,14 @@ function buildIndexedRawProduct(
     item.cardPrice > 0
       ? item.cardPrice
       : price;
+  const inferredCard = inferCardFromPromoText(
+    shop.key,
+    item.multiBuy?.note,
+    item.combo?.note
+  );
   const card = isNoCardOrMultiBuy
-    ? null
-    : (item.card ?? (cardPrice < price ? storeDefaultCard(shop.key) : null));
+    ? (item.card ?? inferredCard)
+    : (item.card ?? inferredCard ?? (cardPrice < price ? storeDefaultCard(shop.key) : null));
   const packCount = parsePackCount(item.name);
   const unitPrice = computeUnitPrice(
     item.name,
@@ -1489,9 +1498,14 @@ function hydrateCompactEntry(entry: CompactIndexEntry): IndexedProduct {
     entry.cardPrice > 0
       ? entry.cardPrice
       : price;
+  const inferredCard = inferCardFromPromoText(
+    entry.store,
+    entry.multiBuy?.note,
+    entry.comboNote
+  );
   const card = isNoCardOrMultiBuy
-    ? null
-    : (entry.card ?? (cardPrice < price ? storeDefaultCard(entry.store) : null));
+    ? (entry.card ?? inferredCard)
+    : (entry.card ?? inferredCard ?? (cardPrice < price ? storeDefaultCard(entry.store) : null));
   const size = parseSize(entry.name);
   const multiBuy = isNoCardOrMultiBuy ? null : (entry.multiBuy ?? null);
   const packCount = parsePackCount(entry.name);

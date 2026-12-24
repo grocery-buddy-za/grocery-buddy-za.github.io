@@ -17,6 +17,7 @@ import {
 } from '../../lib/format';
 import {t, tFormat} from '../../lib/i18n';
 import {computeSplitBasketSaving} from '../../lib/splitBasketSaving';
+import {formatMultiBuyLabel} from '../../lib/promoNormalizer';
 import type {BasketSplitSummary} from '../../lib/insights';
 import {
   computeProductCostForQty,
@@ -742,8 +743,7 @@ export function BuddySplitAndStores({
                           )}
                           {item.multiBuy && (
                             <span className="font-medium text-[var(--gb-savings)] tabular-nums">
-                              · {item.multiBuy.qty} for{' '}
-                              {formatZar(item.multiBuy.bundlePrice)}
+                              · {formatMultiBuyLabel(item.multiBuy, item.card, item.store)}
                             </span>
                           )}
                           {hasCardDeal && (

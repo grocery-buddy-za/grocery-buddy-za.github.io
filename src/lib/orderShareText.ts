@@ -7,6 +7,7 @@ import {
   formatEffectiveUnitPrice,
   getSingleUnitPrice,
 } from './matcher';
+import {formatMultiBuyLabel} from './promoNormalizer';
 import type {
   CustomListItem,
   IndexedProduct,
@@ -183,7 +184,7 @@ export function buildOrderPdfSummary({
       const notes: string[] = [];
       if (item.multiBuy) {
         notes.push(
-          `${item.multiBuy.qty} for ${formatZar(item.multiBuy.bundlePrice)}${
+          `${formatMultiBuyLabel(item.multiBuy, item.card, item.store)}${
             calc.multiBuyApplied ? ' (applied)' : ''
           }`
         );

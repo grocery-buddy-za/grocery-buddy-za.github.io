@@ -482,8 +482,12 @@ function drawPriceQualifiers(
 ): number {
   const parts: string[] = [];
   if (truth.priceLabel) parts.push(truth.priceLabel);
-  if (truth.multiBuyNote && !truth.priceLabel?.includes('Multi-buy')) {
-    parts.push(`Multi-buy: ${truth.multiBuyNote}`);
+  if (
+    truth.multiBuyNote &&
+    !truth.priceLabel?.includes('Any ') &&
+    !truth.priceLabel?.includes('Multi-buy')
+  ) {
+    parts.push(truth.multiBuyNote);
   }
   if (parts.length === 0) return y;
   ctx.save();

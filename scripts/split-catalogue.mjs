@@ -9,7 +9,10 @@ import {
   extractSourceCategory,
   findShopsWithoutSourceCategory,
 } from '../src/lib/sourceCategory.ts';
-import {normalizeCataloguePromoItem} from '../src/lib/promoNormalizer.ts';
+import {
+  inferCardFromPromoText,
+  normalizeCataloguePromoItem,
+} from '../src/lib/promoNormalizer.ts';
 import {formatCatalogueReport, verifyCatalogueData} from './verify-catalogue.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -189,7 +192,10 @@ async function main() {
         typeof rawCardPrice === 'number' && rawCardPrice > 0
           ? rawCardPrice
           : undefined;
-      const card = isNoCardOrMultiBuy ? undefined : (item.card || undefined);
+      const card =
+        item.card ||
+        inferCardFromPromoText(shop.key, item.combo?.note, item.multiBuy?.note) ||
+        undefined;
       const eans = Array.isArray(item.eans) && item.eans.length > 0 ? item.eans : undefined;
       const comboNote =
         typeof item.combo?.note === 'string' && item.combo.note.trim()
