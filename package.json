@@ -20,6 +20,7 @@
     "lint": "tsc --noEmit",
     "check:i18n": "node scripts/check-i18n.mjs",
     "test": "tsx --test src/lib/*.test.ts",
+    "test:browser:search": "node scripts/test-home-search-browser.mjs",
     "price-history": "tsx scripts/update-price-history.mjs"
   },
   "overrides": {

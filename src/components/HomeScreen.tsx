@@ -51,8 +51,10 @@ interface HomeScreenProps {
   catalogueStatus: 'loading' | 'ready' | 'error';
   catalogueWarning: string | null;
   isLoadingFullCatalogue?: boolean;
+  fullCatalogueError?: string | null;
   enablePriceHistory?: boolean;
   onRetryLoad?: () => void;
+  onRetryFullCatalogue?: () => void;
   ownedCards: LoyaltyCardKey[];
   onToggleCard: (card: LoyaltyCardKey) => void;
   order: Record<string, number>;
@@ -93,8 +95,10 @@ export function HomeScreen({
   catalogueStatus,
   catalogueWarning,
   isLoadingFullCatalogue = false,
+  fullCatalogueError = null,
   enablePriceHistory = false,
   onRetryLoad,
+  onRetryFullCatalogue,
   ownedCards,
   onToggleCard,
   order,
@@ -291,41 +295,89 @@ export function HomeScreen({
             <CompareRowSkeleton />
           </div>
         ) : singleQuery.trim() &&
+          fullCatalogueError &&
+          !sortedSingleResult?.cheapestProduct ? (
+          <div
+            role="alert"
+            data-testid="home-search-error"
+            className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)]/60 p-4 text-center space-y-2.5"
+          >
+            <p className="text-sm font-semibold text-[var(--gb-text)]">
+              {fullCatalogueError}
+            </p>
+            {(onRetryFullCatalogue || onRetryLoad) && (
+              <button
+                type="button"
+                data-testid="home-search-retry"
+                onClick={onRetryFullCatalogue || onRetryLoad}
+                className="min-h-[48px] rounded-xl bg-[var(--gb-brand)] px-5 text-sm font-semibold text-white hover:bg-[var(--gb-brand-hover)] cursor-pointer"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        ) : singleQuery.trim() &&
           catalogueStatus === 'error' &&
           catalogue.length === 0 ? (
-          <div className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)]/60 p-4 text-center space-y-2.5">
+          <div
+            role="alert"
+            data-testid="home-search-error"
+            className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)]/60 p-4 text-center space-y-2.5"
+          >
             <p className="text-sm font-semibold text-[var(--gb-text)]">
               Couldn&apos;t load current specials right now.
             </p>
             {onRetryLoad && (
               <button
                 type="button"
+                data-testid="home-search-retry"
                 onClick={onRetryLoad}
-                className="min-h-[48px] rounded-xl bg-[var(--gb-brand)] px-5 text-sm font-semibold text-white hover:bg-[var(--gb-brand-hover)]"
+                className="min-h-[48px] rounded-xl bg-[var(--gb-brand)] px-5 text-sm font-semibold text-white hover:bg-[var(--gb-brand-hover)] cursor-pointer"
               >
                 Retry loading specials
               </button>
             )}
           </div>
         ) : sortedSingleResult ? (
-          <HomeQuickCompareCard
-            language={language}
-            query={singleQuery}
-            result={sortedSingleResult}
-            catalogueMeta={catalogueMeta}
-            ownedCards={ownedCards}
-            sortMode={singleSortMode}
-            onSortModeChange={onSingleSortModeChange}
-            onToggleCard={onToggleCard}
-            showAllStoreCards={showAllStoreCards}
-            onToggleShowAllStoreCards={() => setShowAllStoreCards((v) => !v)}
-            expandedStores={expandedStores}
-            onToggleStoreExpand={onToggleStoreExpand}
-            onQuickAddProduct={onQuickAddProduct}
-            onCompareOnList={onCompareOnList}
-            onOpenProduct={onOpenProduct}
-            onReportWrongPrice={onReportWrongPrice}
-          />
+          <div className="space-y-2.5">
+            {fullCatalogueError && (
+              <div
+                role="alert"
+                data-testid="home-search-error"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-warning-bg)] px-3.5 py-2.5 text-xs text-[var(--gb-warning)]"
+              >
+                <span>{fullCatalogueError}</span>
+                {(onRetryFullCatalogue || onRetryLoad) && (
+                  <button
+                    type="button"
+                    data-testid="home-search-retry"
+                    onClick={onRetryFullCatalogue || onRetryLoad}
+                    className="min-h-[44px] rounded-xl bg-[var(--gb-surface)] px-3.5 text-xs font-semibold text-[var(--gb-text)] cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                )}
+              </div>
+            )}
+            <HomeQuickCompareCard
+              language={language}
+              query={singleQuery}
+              result={sortedSingleResult}
+              catalogueMeta={catalogueMeta}
+              ownedCards={ownedCards}
+              sortMode={singleSortMode}
+              onSortModeChange={onSingleSortModeChange}
+              onToggleCard={onToggleCard}
+              showAllStoreCards={showAllStoreCards}
+              onToggleShowAllStoreCards={() => setShowAllStoreCards((v) => !v)}
+              expandedStores={expandedStores}
+              onToggleStoreExpand={onToggleStoreExpand}
+              onQuickAddProduct={onQuickAddProduct}
+              onCompareOnList={onCompareOnList}
+              onOpenProduct={onOpenProduct}
+              onReportWrongPrice={onReportWrongPrice}
+            />
+          </div>
         ) : null}
 
         {/* Actions: 1 filled Start a quick list, then 2 outlined Speak list + Build my own */}

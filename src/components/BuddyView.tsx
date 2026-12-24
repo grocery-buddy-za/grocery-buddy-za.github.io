@@ -68,11 +68,13 @@ export function BuddyView({
   catalogueStatus = 'ready',
   catalogueWarning = null,
   isLoadingFullCatalogue = false,
+  fullCatalogueError = null,
   enablePriceHistory = false,
   initialStep,
   initialLaunchAction = null,
   onLaunchActionConsumed,
   onRetryLoad,
+  onRetryFullCatalogue,
   onOpenHowItWorks,
   onOpenProfile,
   onReportWrongPrice,
@@ -325,8 +327,10 @@ export function BuddyView({
           catalogueStatus={catalogueStatus}
           catalogueWarning={catalogueWarning}
           isLoadingFullCatalogue={isLoadingFullCatalogue}
+          fullCatalogueError={fullCatalogueError}
           enablePriceHistory={enablePriceHistory}
           onRetryLoad={onRetryLoad}
+          onRetryFullCatalogue={onRetryFullCatalogue}
           ownedCards={ownedCards}
           onToggleCard={onToggleCard}
           order={order}

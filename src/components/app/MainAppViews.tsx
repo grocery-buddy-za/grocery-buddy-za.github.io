@@ -70,6 +70,8 @@ interface MainAppViewsProps {
   catalogueWarning: string | null;
   fullCatalogueLoaded?: boolean;
   isLoadingFullCatalogue?: boolean;
+  fullCatalogueError?: string | null;
+  onRetryFullCatalogue?: () => void;
   byId: Map<string, IndexedProduct>;
   ownedCards: LoyaltyCardKey[];
   costPerExtraStore: number;
@@ -148,6 +150,8 @@ export function MainAppViews({
   catalogueWarning,
   fullCatalogueLoaded = false,
   isLoadingFullCatalogue = false,
+  fullCatalogueError = null,
+  onRetryFullCatalogue,
   byId,
   ownedCards,
   costPerExtraStore,
@@ -357,18 +361,17 @@ export function MainAppViews({
                   catalogueStatus={catalogueStatus}
                   catalogueWarning={catalogueWarning}
                   isLoadingFullCatalogue={isLoadingFullCatalogue}
+                  fullCatalogueError={fullCatalogueError}
                   enablePriceHistory={fullCatalogueLoaded}
                   onRetryLoad={onRetryCatalogue}
+                  onRetryFullCatalogue={onRetryFullCatalogue}
                   ownedCards={ownedCards}
                   onToggleCard={actions.handleToggleCard}
                   order={appState.order}
                   needsCount={appState.needs.length}
                   spendingHistory={appState.spendingHistory}
                   singleQuery={quickItemQuery}
-                  onSingleQueryChange={(q) => {
-                    if (q.trim()) void onEnsureFullCatalogue?.();
-                    onSetQuickItemQuery(q);
-                  }}
+                  onSingleQueryChange={onSetQuickItemQuery}
                   sortedSingleResult={homeSortedSingleResult}
                   singleSortMode={homeSortMode}
                   onSingleSortModeChange={setHomeSortMode}
@@ -428,7 +431,9 @@ export function MainAppViews({
                   initialLaunchAction={buddyLaunchAction}
                   onLaunchActionConsumed={() => setBuddyLaunchAction(null)}
                   isLoadingFullCatalogue={isLoadingFullCatalogue}
+                  fullCatalogueError={fullCatalogueError}
                   enablePriceHistory={fullCatalogueLoaded}
+                  onRetryFullCatalogue={onRetryFullCatalogue}
                   language={language}
                   user={user}
                   budget={appState.budget}

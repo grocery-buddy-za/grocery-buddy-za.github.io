@@ -75,11 +75,13 @@ export interface BuddyViewProps {
   catalogueStatus?: 'loading' | 'ready' | 'error';
   catalogueWarning?: string | null;
   isLoadingFullCatalogue?: boolean;
+  fullCatalogueError?: string | null;
   enablePriceHistory?: boolean;
   initialStep?: BuddyStep;
   initialLaunchAction?: BuddyLaunchAction;
   onLaunchActionConsumed?: () => void;
   onRetryLoad?: () => void;
+  onRetryFullCatalogue?: () => void;
   onOpenHowItWorks?: () => void;
   onOpenProfile?: () => void;
   onReportWrongPrice?: (product: IndexedProduct) => void;
