@@ -31,17 +31,21 @@ jobs:
       - name: Update tracked price history
         run: npm run price-history
 
-      - name: Verify catalogue files
-        run: npm run verify-catalogue
+      - name: Verify catalogue and write quality report
+        run: |
+          npm run verify-catalogue -- --gate --update-baseline
+          if [ -f catalogue-report.md ] && [ -n "$GITHUB_STEP_SUMMARY" ]; then
+            head -n 60 catalogue-report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Commit updated catalogue and price history files
         run: |
-          if [ -z "$(git status --porcelain -- public/catalogue-index.json public/catalogue-cat-*.json price-history-state public/price-history)" ]; then
+          if [ -z "$(git status --porcelain -- public/catalogue-index.json public/catalogue-cat-*.json price-history-state public/price-history catalogue-report.md)" ]; then
             echo "No catalogue or price history changes to commit."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/catalogue-index.json public/catalogue-cat-*.json price-history-state/ public/price-history/
-          git commit -m "chore(catalogue): update split catalogue and price history"
+          git add public/catalogue-index.json public/catalogue-cat-*.json price-history-state/ public/price-history/ catalogue-report.md
+          git commit -m "chore(catalogue): update split catalogue, price history, and quality report"
           git push

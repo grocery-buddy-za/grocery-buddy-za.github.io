@@ -22,8 +22,8 @@ jobs:
       - name: Rebuild master catalogue from split files
         run: node scripts/rebuild-master.mjs
 
-      - name: Verify catalogue sync
-        run: node scripts/verify-catalogue.mjs
+      - name: Verify catalogue quality gate
+        run: node scripts/verify-catalogue.mjs --gate --no-report
 
       - name: Commit rebuilt master catalogue if changed
         run: |

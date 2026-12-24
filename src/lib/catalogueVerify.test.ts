@@ -7,9 +7,12 @@ import test from 'node:test';
 import {
   computeDaysLeft,
   formatCatalogueReport,
+  generateCatalogueMarkdownReport,
   getVerifyExitCode,
+  historyKey as verifyHistoryKey,
   verifyCatalogueData,
 } from '../../scripts/verify-catalogue.mjs';
+import {historyKey as appHistoryKey} from './priceHistory';
 
 const TODAY = '2026-12-19';
 
@@ -225,3 +228,197 @@ test('CLI handles fixture files and exit codes for errors, warnings, --strict, a
     fs.rmSync(tmpDir, {recursive: true, force: true});
   }
 });
+
+test('historyKey in verify-catalogue matches app priceHistory.ts', () => {
+  const samples = [
+    'White Star Super Maize Meal 10kg',
+    'Coca-Cola Zero Sugar Soft Drink 1.5L',
+    'La Roche Posay Anthelios Spf50+ 50ml',
+  ];
+  for (const name of samples) {
+    assert.equal(verifyHistoryKey(name), appHistoryKey(name));
+  }
+});
+
+test('quality checks flag all 6 categories without mutating prices, and only badPrice/emptyShop block --gate', () => {
+  const master = {
+    updated: '2026-12-19',
+    shops: {
+      alpha: {
+        validFrom: '2026-11-01',
+        validUntil: '2027-02-01', // 92 days (> 6 weeks)
+        items: [
+          // 1. Implausible item date
+          {name: 'Milk 1L', price: 20, validUntil: '2027-03-15'},
+          // 2. Multi-buy stored as single item price
+          {
+            name: 'Chips 120g',
+            price: 40,
+            multiBuy: {qty: 2, bundlePrice: 40, singlePrice: 25, note: 'Buy 2 for R40'},
+          },
+          // 3. Unlabelled member/card price
+          {name: 'Diapers 96s', price: 200, combo: {note: '20% Off for members'}},
+          // 4. Price swing > 60%
+          {name: 'Olive Oil 500ml', price: 160},
+          // 5a. Missing size
+          {name: 'Face Cream', price: 80},
+          // 5b. Duplicate product with two prices
+          {name: 'Sugar 2kg', price: 45},
+          {name: 'Sugar 2kg', price: 65},
+          // 2b. Unstructured multi-buy in note
+          {name: 'Soda 1L', price: 16, combo: {note: 'Any 3 for R60.00'}},
+        ],
+      },
+      beta: {
+        validFrom: '2026-12-15',
+        validUntil: '2026-12-26',
+        items: [
+          {name: 'Zero Price Bread 700g', price: 0},
+          {name: 'Bad Text Juice 1L', price: 'TBA'},
+        ],
+      },
+      emptyshop: {
+        validFrom: '2026-12-15',
+        validUntil: '2026-12-26',
+        items: [],
+      },
+    },
+  };
+  const index = {
+    updated: '2026-12-19',
+    shops: {
+      alpha: {validFrom: '2026-11-01', validUntil: '2027-02-01', itemCount: 8},
+      beta: {validFrom: '2026-12-15', validUntil: '2026-12-26', itemCount: 2},
+      emptyshop: {validFrom: '2026-12-15', validUntil: '2026-12-26', itemCount: 0},
+    },
+  };
+
+  // Warning-only subset (alpha only) must PASS --gate
+  const alphaOnly = verifyCatalogueData(
+    {updated: master.updated, shops: {alpha: master.shops.alpha}},
+    {updated: index.updated, shops: {alpha: index.shops.alpha}},
+    {
+      today: TODAY,
+      previousCounts: {alpha: 20}, // 60% drop (> 30%)
+      previousPrices: {alpha: {[appHistoryKey('Olive Oil 500ml')]: 40}},
+    }
+  );
+  assert.equal(alphaOnly.deployAllowed, true);
+  assert.equal(alphaOnly.blockingErrors.length, 0);
+  assert.equal(getVerifyExitCode(alphaOnly, {gate: true}), 0);
+  assert.equal(getVerifyExitCode(alphaOnly), 0);
+  assert.equal(alphaOnly.quality.alpha.countDropped, true);
+  assert.equal(alphaOnly.quality.alpha.counts.badDate, 1);
+  assert.equal(alphaOnly.quality.alpha.counts.multiBuyAsSingle, 2);
+  assert.equal(alphaOnly.quality.alpha.counts.unlabelledMemberPrice, 1);
+  assert.equal(alphaOnly.quality.alpha.counts.priceSwing, 1);
+  assert.equal(alphaOnly.quality.alpha.counts.missingSize, 1);
+  assert.equal(alphaOnly.quality.alpha.counts.duplicateWithDiffPrices, 1);
+  assert.equal(alphaOnly.quality.alpha.counts.badPrice, 0);
+  // Ensure no prices were mutated
+  assert.equal(master.shops.alpha.items[1].price, 40);
+  assert.equal(master.shops.alpha.items[3].price, 160);
+
+  // Full report with zero/unreadable prices and empty shop MUST block --gate
+  const full = verifyCatalogueData(master, index, {
+    today: TODAY,
+    previousCounts: {alpha: 20},
+    previousPrices: {alpha: {[appHistoryKey('Olive Oil 500ml')]: 40}},
+  });
+  assert.equal(full.deployAllowed, false);
+  assert.equal(full.blockingErrors.length, 2); // beta badPrice + emptyshop empty
+  assert.equal(getVerifyExitCode(full, {gate: true}), 1);
+  assert.equal(full.quality.beta.counts.badPrice, 2);
+  assert.equal(full.quality.emptyshop.emptyShop, true);
+
+  const md = generateCatalogueMarkdownReport(full);
+  assert.match(md, /# Catalogue Quality Report/);
+  assert.match(md, /Deploy gate:\*\* BLOCKED/);
+  assert.match(md, /Zero Price Bread 700g/);
+  assert.match(md, /Bad Text Juice 1L/);
+  assert.match(md, /Olive Oil 500ml/);
+  assert.match(md, /Dropped by 60%/);
+});
+
+test('worst items per shop are capped at 30 in catalogue-report.md', () => {
+  const items = Array.from({length: 45}, (_, i) => ({
+    name: `Unlabelled Item ${i}`, // missing size
+    price: 10 + i,
+  }));
+  const report = verifyCatalogueData(
+    {
+      updated: '2026-12-19',
+      shops: {shopA: {validFrom: '2026-12-10', validUntil: '2026-12-26', items}},
+    },
+    {
+      updated: '2026-12-19',
+      shops: {shopA: {validFrom: '2026-12-10', validUntil: '2026-12-26', itemCount: 45}},
+    },
+    {today: TODAY}
+  );
+  assert.equal(report.quality.shopA.counts.missingSize, 45);
+  assert.equal(report.quality.shopA.worstItems.length, 30);
+  const md = generateCatalogueMarkdownReport(report);
+  assert.match(md, /Worst 30 flagged items \(max 30\)/);
+});
+
+test('CLI --gate exits 0 for warning-only sync/quality issues and 1 for zero price or empty shop', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gb-verify-gate-'));
+  try {
+    const masterPath = path.join(tmpDir, 'catalogue.json');
+    const indexPath = path.join(tmpDir, 'catalogue-index.json');
+    const reportPath = path.join(tmpDir, 'catalogue-report.md');
+    const script = path.resolve(process.cwd(), 'scripts/verify-catalogue.mjs');
+
+    // Warning-only (older master + missing size) passes --gate and writes report
+    fs.writeFileSync(
+      masterPath,
+      JSON.stringify({
+        updated: '2026-12-15',
+        shops: {
+          shopA: {validFrom: '2026-12-10', validUntil: '2027-02-20', items: [{name: 'Cream', price: 25}]},
+        },
+      })
+    );
+    fs.writeFileSync(
+      indexPath,
+      JSON.stringify({
+        updated: '2026-12-18',
+        shops: {
+          shopA: {validFrom: '2026-12-10', validUntil: '2027-02-20', itemCount: 1},
+        },
+      })
+    );
+
+    const warnGate = spawnSync(
+      process.execPath,
+      [script, '--master', masterPath, '--index', indexPath, '--today', TODAY, '--gate', '--report', reportPath],
+      {encoding: 'utf8'}
+    );
+    assert.equal(warnGate.status, 0);
+    assert.equal(fs.existsSync(reportPath), true);
+    assert.match(fs.readFileSync(reportPath, 'utf8'), /Deploy gate:\*\* PASS/);
+
+    // Zero price fails --gate
+    fs.writeFileSync(
+      masterPath,
+      JSON.stringify({
+        updated: '2026-12-18',
+        shops: {
+          shopA: {validFrom: '2026-12-10', validUntil: '2026-12-26', items: [{name: 'Milk 1L', price: 0}]},
+        },
+      })
+    );
+    const badPriceGate = spawnSync(
+      process.execPath,
+      [script, '--master', masterPath, '--index', indexPath, '--today', TODAY, '--gate', '--report', reportPath],
+      {encoding: 'utf8'}
+    );
+    assert.equal(badPriceGate.status, 1);
+    assert.match(badPriceGate.stdout, /BLOCKING ERRORS/);
+    assert.match(fs.readFileSync(reportPath, 'utf8'), /Deploy gate:\*\* BLOCKED/);
+  } finally {
+    fs.rmSync(tmpDir, {recursive: true, force: true});
+  }
+});
+
