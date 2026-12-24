@@ -21,6 +21,7 @@
     "check:i18n": "node scripts/check-i18n.mjs",
     "test": "tsx --test src/lib/*.test.ts",
     "test:browser:search": "node scripts/test-home-search-browser.mjs",
+    "test:browser:list": "node scripts/test-my-list-browser.mjs",
     "price-history": "tsx scripts/update-price-history.mjs"
   },
   "overrides": {
