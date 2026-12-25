@@ -632,7 +632,36 @@ export function normalizeCataloguePromoItem(
     };
   }
 
-  // No valid multi-buy candidate — strip inflated "Buy N For R..." and bogus higher "Now R..." clauses.
+  // No valid multi-buy candidate — check single-unit member-only deals where upstream
+  // stored the member price in `price` and the regular price in `combo.singleEst`
+  // (e.g. Checkers Xtra Savings "Now R149.99 (Xtra Savings Members)").
+  const rawMemberPriceCheck =
+    !item.cardPrice &&
+    rawSingleEst > rawPrice + 0.01 &&
+    !/\ball\s+customers\b/i.test(rawNote) &&
+    /(?:\bnow\s+r\s*\d|\bsave\s+(?:r\s*\d|\d+(?:\.\d+)?%))/i.test(rawNote) &&
+    MEMBER_CARD_NOTE_RE.test(rawNote);
+
+  const memberCardKey =
+    item.card || (rawMemberPriceCheck ? inferCardFromPromoText(store, rawNote) : null);
+
+  if (rawMemberPriceCheck && memberCardKey) {
+    if (stats) stats.smartPriceSingles += 1;
+    const cleanNote = segments.map((s) => s.display).join(' | ');
+    return {
+      ...item,
+      price: rawSingleEst,
+      cardPrice: rawPrice,
+      card: memberCardKey,
+      combo: {
+        packQty: 1,
+        singleEst: rawSingleEst,
+        ...(cleanNote ? {note: cleanNote} : {}),
+      },
+    };
+  }
+
+  // Strip inflated "Buy N For R..." and bogus higher "Now R..." clauses.
   let droppedInflated = false;
   let droppedBogusNow = false;
   const cleanedSegments = segments.filter((seg, idx) => {

@@ -100,8 +100,9 @@ export function SpecialsResultsSection({
   const todayIso = useJhbTodayIso();
   const selectedHasNoCurrent =
     selectedShop !== 'all' &&
-    (isShopCatalogueExpired(catalogueMeta?.shops[selectedShop], todayIso) ||
-      (currentShopCounts !== undefined && (currentShopCounts[selectedShop] ?? 0) === 0));
+    (currentShopCounts !== undefined
+      ? (currentShopCounts[selectedShop] ?? 0) === 0
+      : isShopCatalogueExpired(catalogueMeta?.shops[selectedShop], todayIso));
   return (
     <>
       <TrustLine
@@ -133,16 +134,16 @@ export function SpecialsResultsSection({
                   <>
                     <span
                       className={
-                        selectedHasNoCurrent || selectedFresh.ended
+                        selectedHasNoCurrent || selectedFresh.ended || selectedFresh.expiringSoon
                           ? 'font-semibold text-[var(--gb-warning)]'
-                          : selectedFresh.expiringSoon
-                            ? 'font-semibold text-[var(--gb-warning)]'
-                            : ''
+                          : ''
                       }
                     >
-                      {selectedHasNoCurrent || selectedFresh.ended
+                      {selectedHasNoCurrent
                         ? EXPIRED_SHOP_NOTICE
-                        : selectedFresh.label}
+                        : selectedFresh.ended
+                          ? 'Showing extended specials only'
+                          : selectedFresh.label}
                     </span>
                     <span aria-hidden="true">·</span>
                   </>

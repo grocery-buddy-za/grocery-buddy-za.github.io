@@ -341,3 +341,69 @@ test('infers card deals for every shop (PnP Smart Price, Woolworths MyDifference
   assert.equal(inferCardFromPromoText('shoprite', 'Buy 2 for R20 (Xtra Savings)'), 'xtra');
   assert.equal(inferCardFromPromoText('spar', 'Buy 2 for R20'), null);
 });
+
+test('Checkers single-unit Xtra Savings items charge non-cardholders the regular price', () => {
+  const ribsRaw: RawCatalogueItem = {
+    name: 'Ready To Braai Sweet & Sticky Asian-Style Pork Ribs 750g',
+    price: 149.99,
+    card: 'xtra',
+    validUntil: '2027-02-14',
+    combo: {
+      packQty: 1,
+      singleEst: 169.99,
+      note: 'Now R149.99 (Xtra Savings Members)',
+    },
+  };
+  const normalized = normalizeCataloguePromoItem(ribsRaw, 'checkers');
+  assert.equal(normalized.price, 169.99);
+  assert.equal(normalized.cardPrice, 149.99);
+  assert.equal(normalized.card, 'xtra');
+
+  // Idempotent on second pass
+  const second = normalizeCataloguePromoItem(normalized, 'checkers');
+  assert.equal(second.price, 169.99);
+  assert.equal(second.cardPrice, 149.99);
+
+  // End-to-end pricing: non-cardholder pays R169.99, cardholder pays R149.99
+  const {products} = indexCatalogue(
+    makePayload({
+      checkers: {
+        validFrom: '2026-11-23',
+        validUntil: '2026-12-25',
+        items: [ribsRaw],
+      },
+    }),
+    'network'
+  );
+  const ribs = products[0]!;
+  assert.equal(getSingleUnitPrice(ribs, []), 169.99);
+  assert.equal(getSingleUnitPrice(ribs, ['xtra']), 149.99);
+  assert.deepEqual(computeProductCostForQty(ribs, 1, []), {
+    cost: 169.99,
+    cardSaved: 0,
+    multiBuyApplied: false,
+    potentialCardSaving: 20,
+  });
+  assert.deepEqual(computeProductCostForQty(ribs, 1, ['xtra']), {
+    cost: 149.99,
+    cardSaved: 20,
+    multiBuyApplied: false,
+    potentialCardSaving: 0,
+  });
+
+  // Woolworths dual-tier ALL CUSTOMERS / MYDIFFERENCE multi-buy note is left untouched
+  const wwGammon: RawCatalogueItem = {
+    name: 'Sliced Beech Wood Smoked Gammon 250 g',
+    price: 62.99,
+    card: 'wrewards',
+    combo: {
+      packQty: 1,
+      singleEst: 89.99,
+      note: 'ALL CUSTOMERS: Buy any 2 Save 20% All Gammons & Festive Hampers | MYDIFFERENCE PLUS: Buy any 2 Save 30% All Gammons & Festive Hampers',
+    },
+  };
+  const wwOut = normalizeCataloguePromoItem(wwGammon, 'woolworths');
+  assert.equal(wwOut.price, 62.99);
+  assert.equal(wwOut.cardPrice, undefined);
+});
+

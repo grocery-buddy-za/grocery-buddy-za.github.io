@@ -100,9 +100,6 @@ export function buildTopSpecialsPayload(indexPayload, nowMs = Date.now(), imageL
 
   const buckets = new Map();
   for (let sIdx = 0; sIdx < stores.length; sIdx++) {
-    const storeKey = stores[sIdx];
-    const shopMeta = shops[storeKey];
-    if (isShopExpired(shopMeta?.validUntil, todayIso)) continue;
     buckets.set(sIdx, []);
   }
 
@@ -112,6 +109,9 @@ export function buildTopSpecialsPayload(indexPayload, nowMs = Date.now(), imageL
     const bucket = buckets.get(sIdx);
     if (!bucket) continue;
     const storeKey = stores[sIdx];
+    const shopMeta = shops[storeKey];
+    const effectiveValidUntil = row[5]?.vu || shopMeta?.validUntil;
+    if (effectiveValidUntil && isShopExpired(effectiveValidUntil, todayIso)) continue;
     const resolvedImage = resolveEmbeddedImage(row, storeKey, imageLookup);
     const score = scoreRow(row, todayIso, resolvedImage);
     if (score < 0) continue;

@@ -424,8 +424,9 @@ export function SpecialsFilterBar({
                 : meta?.itemCount;
             const fresh = getShopFreshness(meta, null, todayIso);
             const hasNoCurrent =
-              fresh.ended ||
-              (currentShopCounts !== undefined && (currentShopCounts[shop.key] ?? 0) === 0);
+              currentShopCounts !== undefined
+                ? (currentShopCounts[shop.key] ?? 0) === 0
+                : fresh.ended;
             const isSelected = selectedShop === shop.key;
             return (
               <button
