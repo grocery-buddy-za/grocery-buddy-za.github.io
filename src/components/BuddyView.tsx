@@ -3,7 +3,12 @@ import {useBuddyComparison} from '../hooks/useBuddyComparison';
 import {useBuddyDraft} from '../hooks/useBuddyDraft';
 import {useBuddyVoice} from '../hooks/useBuddyVoice';
 import {useListPhotoSnap} from '../hooks/useListPhotoSnap';
-import {draftToSearchString, needsToDraft, parseListTextToDraft} from '../lib/basketEstimate';
+import {
+  draftToSearchString,
+  findMatchingDraftItem,
+  needsToDraft,
+  parseListTextToDraft,
+} from '../lib/basketEstimate';
 import {formatZar} from '../lib/format';
 import type {SingleItemSortMode} from '../lib/matcher';
 import type {ListItem} from '../lib/voiceListParser';
@@ -67,6 +72,7 @@ export function BuddyView({
   homeResetNonce = 0,
   catalogueStatus = 'ready',
   catalogueWarning = null,
+  fullCatalogueLoaded = false,
   isLoadingFullCatalogue = false,
   fullCatalogueError = null,
   enablePriceHistory = false,
@@ -75,6 +81,7 @@ export function BuddyView({
   onLaunchActionConsumed,
   onRetryLoad,
   onRetryFullCatalogue,
+  onEnsureFullCatalogue,
   onOpenHowItWorks,
   onOpenProfile,
   onReportWrongPrice,
@@ -131,8 +138,15 @@ export function BuddyView({
     costPerExtraStore,
     watchedItems,
     comparison,
+    fullCatalogueLoaded,
     onNotify,
   });
+
+  useEffect(() => {
+    if (step === 'build' && !fullCatalogueLoaded) {
+      void onEnsureFullCatalogue?.();
+    }
+  }, [step, fullCatalogueLoaded, onEnsureFullCatalogue]);
 
   useEffect(() => {
     onStepChange?.(step);
@@ -181,20 +195,29 @@ export function BuddyView({
     if (consumedLaunchRef.current === initialLaunchAction) return;
     consumedLaunchRef.current = initialLaunchAction;
     if (initialLaunchAction === 'quick') {
-      draft.loadDefaultStarterPreset();
+      // New shoppers start with an empty list; never overwrite a saved list or pre-fill a preset
+      void onEnsureFullCatalogue?.();
+      if (draft.draftItems.length === 0 && needs.length > 0) {
+        draft.setDraftItems(needsToDraft(needs));
+      }
       setStep('build');
+      requestAnimationFrame(() => buildInputRef.current?.focus());
     } else if (initialLaunchAction === 'blank') {
+      void onEnsureFullCatalogue?.();
       draft.setActivePresetId(null);
-      draft.setDraftItems([]);
+      if (draft.draftItems.length === 0 && needs.length > 0) {
+        draft.setDraftItems(needsToDraft(needs));
+      }
       setStep('build');
       requestAnimationFrame(() => buildInputRef.current?.focus());
     } else if (initialLaunchAction === 'voice') {
+      void onEnsureFullCatalogue?.();
       draft.setActivePresetId(null);
       setStep('build');
       voice.startFreshVoice();
     }
     onLaunchActionConsumed?.();
-  }, [initialLaunchAction, draft, voice, onLaunchActionConsumed]);
+  }, [initialLaunchAction, draft, voice, needs, onEnsureFullCatalogue, onLaunchActionConsumed]);
 
   const remaining = budget - spent;
   const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
@@ -214,18 +237,26 @@ export function BuddyView({
   };
 
   const handleStartWithQuickList = () => {
-    draft.loadDefaultStarterPreset();
+    void onEnsureFullCatalogue?.();
+    if (draft.draftItems.length === 0 && needs.length > 0) {
+      draft.setDraftItems(needsToDraft(needs));
+    }
     setStep('build');
+    requestAnimationFrame(() => buildInputRef.current?.focus());
   };
 
   const handleStartBlankList = () => {
+    void onEnsureFullCatalogue?.();
     draft.setActivePresetId(null);
-    draft.setDraftItems([]);
+    if (draft.draftItems.length === 0 && needs.length > 0) {
+      draft.setDraftItems(needsToDraft(needs));
+    }
     setStep('build');
     requestAnimationFrame(() => buildInputRef.current?.focus());
   };
 
   const handleStartWithVoice = () => {
+    void onEnsureFullCatalogue?.();
     draft.setActivePresetId(null);
     setStep('build');
     voice.startFreshVoice();
@@ -237,7 +268,21 @@ export function BuddyView({
     if (leftover) {
       const extra = parseListTextToDraft(leftover);
       if (extra.length > 0) {
-        workingDraft = [...draft.draftItems, ...extra];
+        const merged = [...draft.draftItems];
+        for (const incoming of extra) {
+          const match = findMatchingDraftItem(merged, incoming.label);
+          if (!match) {
+            merged.push(incoming);
+          } else if (match.matchType === 'exact') {
+            merged[match.existingIndex] = {
+              ...merged[match.existingIndex],
+              qty: Math.min(99, merged[match.existingIndex].qty + incoming.qty),
+            };
+          } else {
+            merged.push(incoming);
+          }
+        }
+        workingDraft = merged;
         draft.setDraftItems(workingDraft);
         draft.setItemInput('');
         draft.setShowSuggestions(false);
@@ -326,6 +371,7 @@ export function BuddyView({
           catalogueMeta={catalogueMeta}
           catalogueStatus={catalogueStatus}
           catalogueWarning={catalogueWarning}
+          fullCatalogueLoaded={fullCatalogueLoaded}
           isLoadingFullCatalogue={isLoadingFullCatalogue}
           fullCatalogueError={fullCatalogueError}
           enablePriceHistory={enablePriceHistory}
@@ -381,6 +427,12 @@ export function BuddyView({
           draftItems={draft.draftItems}
           draftPriceMap={comp.draftPriceMap}
           draftEstimate={comp.draftEstimate}
+          fullCatalogueLoaded={fullCatalogueLoaded}
+          isLoadingFullCatalogue={isLoadingFullCatalogue}
+          fullCatalogueError={fullCatalogueError}
+          onRetryFullCatalogue={onRetryFullCatalogue}
+          pendingDuplicate={draft.pendingDuplicate}
+          onResolvePendingDuplicate={draft.resolvePendingDuplicate}
           isVoiceSupported={voice.isVoiceSupported}
           isVoiceListening={voice.isVoiceListening}
           voiceConfirmOpen={voice.voiceConfirmOpen}

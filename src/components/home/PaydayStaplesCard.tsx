@@ -32,6 +32,7 @@ interface PaydayStaplesCardProps {
   catalogueMeta?: CatalogueMeta | null;
   ownedCards: LoyaltyCardKey[];
   budgetConfig?: BudgetModeConfig;
+  fullCatalogueLoaded?: boolean;
   enablePriceHistory?: boolean;
   onOpenProduct: (id: string) => void;
   onQuickAddProduct: (product: IndexedProduct) => void;
@@ -43,6 +44,7 @@ export function PaydayStaplesCard({
   catalogueMeta,
   ownedCards,
   budgetConfig,
+  fullCatalogueLoaded = true,
   enablePriceHistory = false,
   onOpenProduct,
   onQuickAddProduct,
@@ -56,7 +58,7 @@ export function PaydayStaplesCard({
   const [addedAll, setAddedAll] = useState(false);
 
   useEffect(() => {
-    if (!inWindow || catalogue.length === 0) {
+    if (!inWindow || !fullCatalogueLoaded || catalogue.length === 0) {
       setItems([]);
       return;
     }
@@ -102,7 +104,7 @@ export function PaydayStaplesCard({
         clearTimeout(timeoutId);
       }
     };
-  }, [inWindow, catalogue, catalogueMeta, todayIso, ownedCards, enablePriceHistory]);
+  }, [inWindow, fullCatalogueLoaded, catalogue, catalogueMeta, todayIso, ownedCards, enablePriceHistory]);
 
   useEffect(() => {
     if (!addedAll) return;

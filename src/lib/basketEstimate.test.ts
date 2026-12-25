@@ -4,10 +4,12 @@ import {
   buildDraftPriceMap,
   computeDraftBasketEstimate,
   draftToSearchString,
+  findMatchingDraftItem,
   formatDraftItemDisplay,
   getDraftItemUnitPrice,
   parseEntryToDraftItem,
   parseListTextToDraft,
+  type DraftItem,
 } from './basketEstimate';
 import {indexCatalogue} from './matcher';
 import type {RawCataloguePayload} from '../types/grocery';
@@ -57,7 +59,15 @@ test('buildDraftPriceMap and computeDraftBasketEstimate scale O(N) across quanti
     {id: 'd2', label: 'white bread', qty: 2},
     {id: 'd3', label: 'xyzzyunmatched', qty: 1},
   ];
-  const priceMap = buildDraftPriceMap(draft, products, []);
+  // Never compute From prices or running totals before full catalogue loads
+  const unloadedMap = buildDraftPriceMap(draft, products, [], false);
+  const unloadedEst = computeDraftBasketEstimate(draft, unloadedMap);
+  assert.equal(unloadedMap.size, 0);
+  assert.equal(unloadedEst.matchedCount, 0);
+  assert.equal(unloadedEst.total, 0);
+  assert.equal(getDraftItemUnitPrice('2l milk', unloadedMap), null);
+
+  const priceMap = buildDraftPriceMap(draft, products, [], true);
   const est = computeDraftBasketEstimate(draft, priceMap);
 
   assert.equal(est.matchedCount, 2);
@@ -76,4 +86,62 @@ test('buildDraftPriceMap and computeDraftBasketEstimate scale O(N) across quanti
   assert.equal(updated.totalUnits, 6);
   assert.equal(updated.unmatchedCount, 1);
 });
+
+test('typing "bread, milk, eggs, sugar, rice, cooking oil" into a new list produces 6 distinct items', () => {
+  const parsed = parseListTextToDraft('bread, milk, eggs, sugar, rice, cooking oil');
+  const list: DraftItem[] = [];
+  for (const incoming of parsed) {
+    const match = findMatchingDraftItem(list, incoming.label);
+    assert.equal(match, null, `Unexpected duplicate match for "${incoming.label}"`);
+    list.push(incoming);
+  }
+  assert.equal(list.length, 6);
+  assert.deepEqual(
+    list.map((i) => i.label),
+    ['bread', 'milk', 'eggs', 'sugar', 'rice', 'cooking oil']
+  );
+});
+
+test('findMatchingDraftItem flags exact and similar matches while keeping different products separate', () => {
+  const base: DraftItem[] = [
+    {id: '1', label: 'milk', qty: 1},
+    {id: '2', label: 'bread', qty: 1},
+    {id: '3', label: 'eggs', qty: 1},
+    {id: '4', label: 'maize meal', qty: 1},
+    {id: '5', label: 'butter', qty: 1},
+    {id: '6', label: 'tomato', qty: 1},
+    {id: '7', label: 'potato', qty: 1},
+    {id: '8', label: 'olive oil', qty: 1},
+    {id: '9', label: 'white bread', qty: 1},
+  ];
+
+  // Exact matches (case, size spacing, SA synonym)
+  assert.equal(findMatchingDraftItem(base, 'Milk')?.matchType, 'exact');
+  assert.equal(findMatchingDraftItem(base, 'mielie meal')?.matchType, 'exact');
+  assert.equal(
+    findMatchingDraftItem([{id: 'a', label: '2l milk', qty: 1}], '2 l milk')?.matchType,
+    'exact'
+  );
+
+  // Similar matches that should prompt to update/merge instead of duplicating
+  assert.equal(findMatchingDraftItem(base, '2l milk')?.matchType, 'similar');
+  assert.equal(findMatchingDraftItem(base, 'Albany white bread')?.matchType, 'similar');
+  assert.equal(findMatchingDraftItem(base, 'Albany white bread 700g')?.matchType, 'similar');
+  assert.equal(findMatchingDraftItem(base, '18 eggs')?.matchType, 'similar');
+  assert.equal(findMatchingDraftItem([{id: 'a', label: '2l milk', qty: 1}], 'milk')?.matchType, 'similar');
+
+  // Distinct products MUST stay separate
+  assert.equal(findMatchingDraftItem(base, 'almond milk'), null);
+  assert.equal(findMatchingDraftItem(base, 'soy milk'), null);
+  assert.equal(findMatchingDraftItem(base, 'condensed milk'), null);
+  assert.equal(findMatchingDraftItem(base, 'peanut butter'), null);
+  assert.equal(findMatchingDraftItem(base, 'tomato sauce'), null);
+  assert.equal(findMatchingDraftItem(base, 'sweet potato'), null);
+  assert.equal(findMatchingDraftItem(base, 'garlic bread'), null);
+  assert.equal(findMatchingDraftItem(base, 'breadcrumbs'), null);
+  assert.equal(findMatchingDraftItem(base, 'sunflower oil'), null);
+  assert.equal(findMatchingDraftItem(base, 'cooking oil'), null);
+  assert.equal(findMatchingDraftItem([{id: 'a', label: 'white bread', qty: 1}], 'brown bread'), null);
+});
+
 

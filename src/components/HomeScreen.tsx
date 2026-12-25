@@ -51,6 +51,7 @@ interface HomeScreenProps {
   catalogueMeta: CatalogueMeta | null;
   catalogueStatus: 'loading' | 'ready' | 'error';
   catalogueWarning: string | null;
+  fullCatalogueLoaded?: boolean;
   isLoadingFullCatalogue?: boolean;
   fullCatalogueError?: string | null;
   enablePriceHistory?: boolean;
@@ -95,6 +96,7 @@ export function HomeScreen({
   catalogueMeta,
   catalogueStatus,
   catalogueWarning,
+  fullCatalogueLoaded = true,
   isLoadingFullCatalogue = false,
   fullCatalogueError = null,
   enablePriceHistory = false,
@@ -286,17 +288,17 @@ export function HomeScreen({
 
         {/* Live Result Card */}
         {singleQuery.trim() &&
-        (isLoadingFullCatalogue ||
-          (catalogueStatus === 'loading' && catalogue.length <= 30)) ? (
+        !fullCatalogueLoaded &&
+        (isLoadingFullCatalogue || !fullCatalogueError) ? (
           <div role="status" aria-live="polite" data-testid="home-search-loading" className="space-y-2">
             <p className="text-xs font-medium text-[var(--gb-text-muted)]">
-              Loading full catalogue&hellip;
+              Checking prices&hellip;
             </p>
             <CompareRowSkeleton />
           </div>
         ) : singleQuery.trim() &&
           fullCatalogueError &&
-          !sortedSingleResult?.cheapestProduct ? (
+          (!fullCatalogueLoaded || !sortedSingleResult?.cheapestProduct) ? (
           <div
             role="alert"
             data-testid="home-search-error"
@@ -517,6 +519,7 @@ export function HomeScreen({
         catalogueMeta={catalogueMeta}
         ownedCards={ownedCards}
         budgetConfig={budgetConfig}
+        fullCatalogueLoaded={fullCatalogueLoaded}
         enablePriceHistory={enablePriceHistory}
         onOpenProduct={onOpenProduct}
         onQuickAddProduct={onQuickAddProduct}

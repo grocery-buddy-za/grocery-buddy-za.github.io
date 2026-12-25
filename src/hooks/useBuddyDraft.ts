@@ -2,9 +2,11 @@ import {useCallback, useEffect, useMemo, useState} from 'react';
 import {QUICK_PRESETS} from '../data/categories';
 import {
   type DraftItem,
+  findMatchingDraftItem,
   makeDraftId,
   needsToDraft,
   parseListTextToDraft,
+  type PendingDraftDuplicate,
 } from '../lib/basketEstimate';
 import {buildItemAutocompleteSuggestions} from '../lib/saSuggestions';
 import type {ListItem} from '../lib/voiceListParser';
@@ -12,6 +14,8 @@ import type {IndexedProduct, ListNeed} from '../types/grocery';
 
 const DEFAULT_STARTER_PRESET_ID = 'weekly-basics';
 export const BUDDY_DRAFT_STORAGE_KEY = 'gb_za_buddy_draft_v2';
+
+export type DuplicateResolution = 'update' | 'increment' | 'separate' | 'cancel';
 
 export function useBuddyDraft({
   needs,
@@ -40,6 +44,7 @@ export function useBuddyDraft({
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [itemInput, setItemInput] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [pendingDuplicates, setPendingDuplicates] = useState<PendingDraftDuplicate[]>([]);
 
   useEffect(() => {
     try {
@@ -63,17 +68,71 @@ export function useBuddyDraft({
   const addItemsToDraft = useCallback((rawText: string) => {
     const parsed = parseListTextToDraft(rawText);
     if (!parsed.length) return;
+    const queued: PendingDraftDuplicate[] = [];
     setDraftItems((prev) => {
       const next = [...prev];
       for (const incoming of parsed) {
-        const idx = next.findIndex((x) => x.label.toLowerCase() === incoming.label.toLowerCase());
-        if (idx >= 0) next[idx] = {...next[idx], qty: Math.min(99, next[idx].qty + incoming.qty)};
-        else next.push(incoming);
+        const match = findMatchingDraftItem(next, incoming.label);
+        if (!match) {
+          next.push(incoming);
+        } else if (match.matchType === 'exact') {
+          next[match.existingIndex] = {
+            ...next[match.existingIndex],
+            qty: Math.min(99, next[match.existingIndex].qty + incoming.qty),
+          };
+        } else {
+          queued.push({
+            incoming,
+            existingId: match.existingItem.id,
+            existingLabel: match.existingItem.label,
+          });
+        }
       }
       return next;
     });
+    if (queued.length > 0) {
+      setPendingDuplicates((prev) => [...prev, ...queued]);
+    }
     setActivePresetId(null);
   }, []);
+
+  const resolvePendingDuplicate = useCallback(
+    (action: DuplicateResolution) => {
+      setPendingDuplicates((prevQueue) => {
+        if (prevQueue.length === 0) return prevQueue;
+        const [current, ...rest] = prevQueue;
+        if (action !== 'cancel') {
+          setDraftItems((prevItems) => {
+            const idx = prevItems.findIndex((x) => x.id === current.existingId);
+            if (action === 'separate' || idx < 0) {
+              return [...prevItems, current.incoming];
+            }
+            const next = [...prevItems];
+            if (action === 'update') {
+              next[idx] = {
+                ...next[idx],
+                label: current.incoming.label,
+                qty:
+                  current.incoming.qty > 1
+                    ? current.incoming.qty
+                    : next[idx].qty,
+                isCustom: current.incoming.isCustom ?? next[idx].isCustom,
+              };
+            } else if (action === 'increment') {
+              next[idx] = {
+                ...next[idx],
+                qty: Math.min(99, next[idx].qty + current.incoming.qty),
+              };
+            }
+            return next;
+          });
+          setActivePresetId(null);
+        }
+        return rest;
+      });
+    },
+    []
+  );
 
   const updateDraftQty = useCallback((id: string, delta: number) => {
     setDraftItems((prev) =>
@@ -84,33 +143,45 @@ export function useBuddyDraft({
 
   const removeDraftItem = useCallback((id: string) => {
     setDraftItems((prev) => prev.filter((item) => item.id !== id));
+    setPendingDuplicates((prev) => prev.filter((p) => p.existingId !== id));
     setActivePresetId(null);
   }, []);
 
   const appendConfirmedVoiceItems = useCallback((confirmed: ListItem[]) => {
+    const queued: PendingDraftDuplicate[] = [];
     setDraftItems((prev) => {
       const next = [...prev];
       confirmed.forEach((incoming, i) => {
         const cleanLabel = incoming.name.trim();
         if (!cleanLabel) return;
-        const idx = next.findIndex((x) => x.label.toLowerCase() === cleanLabel.toLowerCase());
-        if (idx >= 0) {
-          next[idx] = {
-            ...next[idx],
-            qty: Math.min(99, next[idx].qty + incoming.quantity),
-            isCustom: next[idx].isCustom ?? incoming.isCustom,
+        const draftIncoming: DraftItem = {
+          id: makeDraftId(`v${i}`),
+          label: cleanLabel,
+          qty: Math.max(1, Math.min(99, incoming.quantity)),
+          isCustom: incoming.isCustom,
+        };
+        const match = findMatchingDraftItem(next, cleanLabel);
+        if (!match) {
+          next.push(draftIncoming);
+        } else if (match.matchType === 'exact') {
+          next[match.existingIndex] = {
+            ...next[match.existingIndex],
+            qty: Math.min(99, next[match.existingIndex].qty + draftIncoming.qty),
+            isCustom: next[match.existingIndex].isCustom ?? draftIncoming.isCustom,
           };
         } else {
-          next.push({
-            id: makeDraftId(`v${i}`),
-            label: cleanLabel,
-            qty: Math.max(1, Math.min(99, incoming.quantity)),
-            isCustom: incoming.isCustom,
+          queued.push({
+            incoming: draftIncoming,
+            existingId: match.existingItem.id,
+            existingLabel: match.existingItem.label,
           });
         }
       });
       return next;
     });
+    if (queued.length > 0) {
+      setPendingDuplicates((prev) => [...prev, ...queued]);
+    }
     setActivePresetId(null);
   }, []);
 
@@ -118,11 +189,26 @@ export function useBuddyDraft({
     (presetId: string) => {
       const preset = QUICK_PRESETS.find((p) => p.id === presetId);
       if (!preset) return;
-      setActivePresetId(preset.id);
-      setDraftItems(parseListTextToDraft(preset.text));
+      const presetItems = parseListTextToDraft(preset.text);
+      setDraftItems((prev) => {
+        // Never erase a shopper's own saved/custom items — append missing starter items instead
+        if (prev.length > 0 && activePresetId === null) {
+          const next = [...prev];
+          for (const incoming of presetItems) {
+            if (!findMatchingDraftItem(next, incoming.label)) {
+              next.push(incoming);
+            }
+          }
+          return next;
+        }
+        return presetItems;
+      });
+      setActivePresetId((prevPreset) =>
+        draftItems.length > 0 && prevPreset === null ? null : preset.id
+      );
       if (preset.id === 'r500-month' && budget > 500) onBudgetChange(500);
     },
-    [budget, onBudgetChange]
+    [activePresetId, budget, draftItems.length, onBudgetChange]
   );
 
   const loadDefaultStarterPreset = useCallback(() => {
@@ -136,6 +222,7 @@ export function useBuddyDraft({
 
   const clearDraftState = useCallback(() => {
     setDraftItems([]);
+    setPendingDuplicates([]);
     setActivePresetId(null);
     setItemInput('');
     try {
@@ -156,6 +243,8 @@ export function useBuddyDraft({
     setShowSuggestions,
     orderedPresets,
     itemSuggestions,
+    pendingDuplicate: pendingDuplicates[0] ?? null,
+    resolvePendingDuplicate,
     addItemsToDraft,
     updateDraftQty,
     removeDraftItem,
@@ -165,3 +254,4 @@ export function useBuddyDraft({
     clearDraftState,
   };
 }
+

@@ -44,6 +44,7 @@ export function useBuddyComparison({
   costPerExtraStore,
   watchedItems,
   comparison,
+  fullCatalogueLoaded = true,
   onNotify,
 }: {
   activeListName: string;
@@ -63,6 +64,7 @@ export function useBuddyComparison({
   costPerExtraStore: number;
   watchedItems: WatchedItem[];
   comparison: {mixTotal: number; rows: ShopComparisonRow[]};
+  fullCatalogueLoaded?: boolean;
   onNotify: (msg: string) => void;
 }) {
   const [shareUrl, setShareUrl] = useState('');
@@ -159,9 +161,10 @@ export function useBuddyComparison({
   }, [draftItems]);
 
   const draftPriceMap = useMemo(() => {
+    if (!fullCatalogueLoaded) return new Map<string, number>();
     const labels = draftLabelSignature ? draftLabelSignature.split('\n') : [];
-    return buildDraftPriceMapFromLabels(labels, activeCatalogue, ownedCards);
-  }, [draftLabelSignature, activeCatalogue, ownedCards]);
+    return buildDraftPriceMapFromLabels(labels, activeCatalogue, ownedCards, true);
+  }, [draftLabelSignature, activeCatalogue, ownedCards, fullCatalogueLoaded]);
 
   const draftEstimate = useMemo(
     () => computeDraftBasketEstimate(draftItems, draftPriceMap),

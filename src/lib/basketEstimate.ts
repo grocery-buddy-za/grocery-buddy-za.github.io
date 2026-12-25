@@ -8,6 +8,7 @@ import type {
 import {
   classifyProduct,
   getSingleUnitPrice,
+  normalizeSaText,
   searchSingleItemComparison,
 } from './matcher';
 
@@ -16,6 +17,18 @@ export interface DraftItem {
   label: string;
   qty: number;
   isCustom?: boolean;
+}
+
+export type DraftDuplicateMatch = {
+  existingIndex: number;
+  existingItem: DraftItem;
+  matchType: 'exact' | 'similar';
+};
+
+export interface PendingDraftDuplicate {
+  incoming: DraftItem;
+  existingId: string;
+  existingLabel: string;
 }
 
 const CATEGORY_SHORT_LABELS = new Map(
@@ -29,6 +42,407 @@ const BRAND_CASE_MAP: Record<string, string> = {
   uht: 'UHT',
   sa: 'SA',
 };
+
+const DRAFT_FILLER_WORDS = new Set([
+  'a',
+  'an',
+  'the',
+  'of',
+  'and',
+  'with',
+  'for',
+  'fresh',
+  'large',
+  'medium',
+  'small',
+  'extra',
+  'xl',
+  'jumbo',
+  'regular',
+  'standard',
+  'family',
+  'value',
+  'pack',
+  'pk',
+  'loaf',
+  'loaves',
+  'bottle',
+  'bottles',
+  'bag',
+  'bags',
+  'box',
+  'boxes',
+  'tin',
+  'tins',
+  'can',
+  'cans',
+  'tub',
+  'tubs',
+  'jar',
+  'jars',
+  'carton',
+  'cartons',
+  'sachet',
+  'sachets',
+  'pouch',
+  'pouches',
+  'tray',
+  'trays',
+  'unit',
+  'units',
+  'each',
+]);
+
+/**
+ * Words that change what a base product fundamentally IS, so e.g.
+ * "almond milk" !== "milk", "peanut butter" !== "butter", "garlic bread" !== "bread".
+ */
+const DISTINCT_PRODUCT_MODIFIERS: ReadonlyArray<{
+  base: string;
+  incompatible: ReadonlySet<string>;
+}> = [
+  {
+    base: 'milk',
+    incompatible: new Set([
+      'almond',
+      'soy',
+      'soya',
+      'oat',
+      'coconut',
+      'rice',
+      'condensed',
+      'evaporated',
+      'powder',
+      'powdered',
+      'milkshake',
+      'shake',
+      'chocolate',
+      'strawberry',
+      'banana',
+      'caramel',
+      'vanilla',
+      'buttermilk',
+      'formula',
+      'tart',
+      'biscuit',
+    ]),
+  },
+  {
+    base: 'bread',
+    incompatible: new Set([
+      'garlic',
+      'ginger',
+      'banana',
+      'corn',
+      'pita',
+      'naan',
+      'roti',
+      'flat',
+      'flatbread',
+      'crumb',
+      'crumbs',
+      'breadcrumb',
+      'breadcrumbs',
+      'pudding',
+      'flour',
+      'mix',
+      'roll',
+      'rolls',
+      'bun',
+      'buns',
+      'cracker',
+      'biscuit',
+    ]),
+  },
+  {
+    base: 'butter',
+    incompatible: new Set([
+      'peanut',
+      'almond',
+      'cashew',
+      'nut',
+      'cocoa',
+      'body',
+      'chicken',
+      'garlic',
+      'biscuit',
+      'shortbread',
+      'buttermilk',
+      'seed',
+    ]),
+  },
+  {
+    base: 'oil',
+    incompatible: new Set([
+      'baby',
+      'body',
+      'hair',
+      'coconut',
+      'castor',
+      'essential',
+      'motor',
+      'engine',
+      'lamp',
+      'olive',
+      'avocado',
+      'sesame',
+      'fish',
+      'massage',
+      'beard',
+      'mineral',
+    ]),
+  },
+  {
+    base: 'sugar',
+    incompatible: new Set([
+      'free',
+      'iced',
+      'icing',
+      'castor',
+      'caster',
+      'vanilla',
+      'snap',
+      'snaps',
+      'scrub',
+      'wax',
+      'syrup',
+    ]),
+  },
+  {
+    base: 'egg',
+    incompatible: new Set([
+      'chocolate',
+      'easter',
+      'marshmallow',
+      'noodle',
+      'noodles',
+      'pasta',
+      'roll',
+      'rolls',
+      'plant',
+      'eggplant',
+      'mayo',
+      'mayonnaise',
+      'fried',
+    ]),
+  },
+  {
+    base: 'rice',
+    incompatible: new Set([
+      'cake',
+      'cakes',
+      'milk',
+      'paper',
+      'vinegar',
+      'noodle',
+      'noodles',
+      'flour',
+      'crisp',
+      'crisps',
+      'cracker',
+      'crackers',
+      'pudding',
+      'cereal',
+    ]),
+  },
+  {
+    base: 'tomato',
+    incompatible: new Set(['sauce', 'paste', 'puree', 'soup', 'juice', 'ketchup', 'relish', 'chutney']),
+  },
+  {
+    base: 'potato',
+    incompatible: new Set(['sweet', 'chip', 'chips', 'crisp', 'crisps', 'salad', 'flour', 'starch']),
+  },
+  {
+    base: 'cream',
+    incompatible: new Set([
+      'ice',
+      'sour',
+      'face',
+      'hand',
+      'body',
+      'shaving',
+      'hair',
+      'dental',
+      'sun',
+      'soda',
+      'biscuit',
+      'cheese',
+      'mushroom',
+      'chicken',
+      'spinach',
+      'soup',
+    ]),
+  },
+  {
+    base: 'chicken',
+    incompatible: new Set(['soup', 'stock', 'cube', 'cubes', 'spice', 'seasoning', 'flavoured', 'flavour', 'noodle', 'noodles', 'pie', 'pies', 'sausage', 'polony']),
+  },
+  {
+    base: 'cheese',
+    incompatible: new Set(['cake', 'cheesecake', 'sauce', 'curl', 'curls', 'puff', 'puffs', 'cracker', 'crackers', 'soup', 'powder']),
+  },
+  {
+    base: 'tea',
+    incompatible: new Set(['ice', 'iced', 'tree', 'towel', 'towels', 'strainer', 'kettle', 'cake', 'biscuit']),
+  },
+  {
+    base: 'coffee',
+    incompatible: new Set(['cake', 'mug', 'filter', 'filters', 'mate', 'creamer', 'table', 'scrub', 'body']),
+  },
+  {
+    base: 'flour',
+    incompatible: new Set(['tortilla', 'tortillas']),
+  },
+];
+
+// Variety adjectives that represent distinct variants when BOTH sides specify conflicting ones
+const CONFLICTING_VARIETY_GROUPS: ReadonlyArray<ReadonlySet<string>> = [
+  new Set(['white', 'brown', 'wholewheat', 'seed', 'seeded', 'multigrain', 'rye', 'sourdough']),
+  new Set(['olive', 'sunflower', 'canola', 'vegetable', 'coconut', 'avocado']),
+  new Set(['beef', 'chicken', 'pork', 'lamb', 'mutton', 'fish', 'tuna', 'veg', 'vegetable', 'veggie']),
+  new Set(['full', 'low', 'skim', 'skimmed', 'fat-free']),
+  new Set(['sparkling', 'still']),
+  new Set(['green', 'black', 'red', 'rooibos', 'chamomile', 'mint']),
+  new Set(['instant', 'filter', 'ground', 'bean', 'beans', 'espresso']),
+];
+
+function singularizeSimple(word: string): string {
+  if (word.length > 4 && word.endsWith('ies')) return `${word.slice(0, -3)}y`;
+  if (word.length > 4 && word.endsWith('es') && !word.endsWith('oes')) {
+    return word.slice(0, -2);
+  }
+  if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss')) {
+    return word.slice(0, -1);
+  }
+  return word;
+}
+
+function normalizeDraftExactKey(raw: string): string {
+  const norm = normalizeSaText(raw)
+    .replace(/(\d)\s*(kg)\b/gi, '$1kg')
+    .replace(/(\d)\s*(?:gr|g)\b/gi, '$1g')
+    .replace(/(\d)\s*(?:ltr|lt|l|ℓ)\b/gi, '$1l')
+    .replace(/(\d)\s*(ml)\b/gi, '$1ml')
+    .replace(/(\d)\s*[x×]\s*(\d)/gi, '$1x$2')
+    .replace(/(\d)\s*(?:pk|pack)\b/gi, '$1pack')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return norm.split(' ').filter(Boolean).map(singularizeSimple).join(' ');
+}
+
+function extractDraftCoreTokens(raw: string): string[] {
+  const stripped = normalizeSaText(raw)
+    .replace(/\b\d+\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:kg|gr|g|ltr|lt|ml|l|ℓ|pk|pack)?\b/gi, ' ')
+    .replace(/\b\d+(?:[.,]\d+)?\s*(?:kg|gr|g|ltr|lt|ml|l|ℓ|pk|pack)\b/gi, ' ')
+    .replace(/\b\d+\b/g, ' ')
+    .replace(/[^a-z\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return stripped
+    .split(' ')
+    .map((w) => singularizeSimple(w))
+    .filter((w) => w.length > 1 && !DRAFT_FILLER_WORDS.has(w));
+}
+
+function hasIncompatibleModifier(shorterSet: Set<string>, longerSet: Set<string>): boolean {
+  for (const rule of DISTINCT_PRODUCT_MODIFIERS) {
+    if (shorterSet.has(rule.base)) {
+      for (const tok of longerSet) {
+        if (!shorterSet.has(tok) && rule.incompatible.has(tok)) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function hasConflictingVariety(setA: Set<string>, setB: Set<string>): boolean {
+  for (const group of CONFLICTING_VARIETY_GROUPS) {
+    const aVals = [...setA].filter((tok) => group.has(tok));
+    const bVals = [...setB].filter((tok) => group.has(tok));
+    if (aVals.length > 0 && bVals.length > 0) {
+      const overlap = aVals.some((v) => bVals.includes(v));
+      if (!overlap) return true;
+    }
+  }
+  return false;
+}
+
+function extractDraftSizeSignature(raw: string): string {
+  const norm = normalizeSaText(raw)
+    .replace(/(\d)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(kg|gr|g|ltr|lt|ml|l|ℓ|pk|pack)/gi, '$1x$2$3')
+    .replace(/(\d+(?:[.,]\d+)?)\s*(kg|gr|g|ltr|lt|ml|l|ℓ|pk|pack)\b/gi, '$1$2');
+  const match = norm.match(/\b(\d+(?:[.,]\d+)?(?:x\d+(?:[.,]\d+)?)?(?:kg|gr|g|ltr|lt|ml|l|ℓ|pk|pack))\b/i);
+  if (match) {
+    return match[1]
+      .toLowerCase()
+      .replace(/gr$/, 'g')
+      .replace(/(?:ltr|lt|ℓ)$/, 'l')
+      .replace(/pk$/, 'pack');
+  }
+  const countMatch = norm.match(/\b(\d{1,3})\s+(?:large\s+|medium\s+|extra\s+large\s+)?eggs?\b/i);
+  return countMatch ? `${countMatch[1]}count` : '';
+}
+
+export function findMatchingDraftItem(
+  existing: DraftItem[],
+  incomingLabel: string
+): DraftDuplicateMatch | null {
+  const incomingExact = normalizeDraftExactKey(incomingLabel);
+  if (!incomingExact) return null;
+
+  // 1) Exact match (ignores case, spacing, simple plurals, size spacing, SA synonyms)
+  for (let i = 0; i < existing.length; i++) {
+    if (normalizeDraftExactKey(existing[i].label) === incomingExact) {
+      return {existingIndex: i, existingItem: existing[i], matchType: 'exact'};
+    }
+  }
+
+  // 2) Similar match (e.g. "milk" vs "2l milk", "bread" vs "Albany white bread")
+  const incomingTokens = extractDraftCoreTokens(incomingLabel);
+  if (incomingTokens.length === 0) return null;
+  const incomingSet = new Set(incomingTokens);
+  const incomingSize = extractDraftSizeSignature(incomingLabel);
+
+  for (let i = 0; i < existing.length; i++) {
+    const candidateTokens = extractDraftCoreTokens(existing[i].label);
+    if (candidateTokens.length === 0) continue;
+    const candidateSet = new Set(candidateTokens);
+
+    if (hasConflictingVariety(incomingSet, candidateSet)) continue;
+
+    // Identical core tokens (e.g. "milk" vs "2l milk", "2l milk" vs "1l milk", "eggs" vs "18 eggs")
+    const sameCore =
+      incomingSet.size === candidateSet.size &&
+      [...incomingSet].every((t) => candidateSet.has(t));
+    if (sameCore) {
+      const candidateSize = extractDraftSizeSignature(existing[i].label);
+      if (incomingSize === candidateSize) {
+        return {existingIndex: i, existingItem: existing[i], matchType: 'exact'};
+      }
+      return {existingIndex: i, existingItem: existing[i], matchType: 'similar'};
+    }
+
+    // One core token set is a strict subset of the other
+    // (e.g. {"bread"} ⊂ {"albany", "white", "bread"}, {"milk"} ⊂ {"clover", "full", "cream", "milk"})
+    const [shorter, longer] =
+      incomingSet.size < candidateSet.size
+        ? [incomingSet, candidateSet]
+        : [candidateSet, incomingSet];
+    const isSubset = [...shorter].every((t) => longer.has(t));
+    if (!isSubset) continue;
+
+    // Reject if the extra word turns it into a fundamentally different product
+    if (hasIncompatibleModifier(shorter, longer)) continue;
+
+    return {existingIndex: i, existingItem: existing[i], matchType: 'similar'};
+  }
+
+  return null;
+}
 
 export function makeDraftId(seed = ''): string {
   return `draft-${Date.now().toString(36)}-${seed}-${Math.random().toString(36).slice(2, 6)}`;
@@ -162,10 +576,11 @@ export function normalizeDraftPriceKey(label: string): string {
 export function buildDraftPriceMapFromLabels(
   labels: string[],
   catalogue: IndexedProduct[],
-  ownedCards: LoyaltyCardKey[] = []
+  ownedCards: LoyaltyCardKey[] = [],
+  fullCatalogueLoaded = true
 ): Map<string, number> {
   const prices = new Map<string, number>();
-  if (catalogue.length === 0) return prices;
+  if (!fullCatalogueLoaded || catalogue.length === 0) return prices;
   for (const raw of labels) {
     const key = normalizeDraftPriceKey(raw);
     if (!key || prices.has(key)) continue;
@@ -180,12 +595,14 @@ export function buildDraftPriceMapFromLabels(
 export function buildDraftPriceMap(
   items: Pick<DraftItem, 'label'>[],
   catalogue: IndexedProduct[],
-  ownedCards: LoyaltyCardKey[] = []
+  ownedCards: LoyaltyCardKey[] = [],
+  fullCatalogueLoaded = true
 ): Map<string, number> {
   return buildDraftPriceMapFromLabels(
     items.map((item) => item.label),
     catalogue,
-    ownedCards
+    ownedCards,
+    fullCatalogueLoaded
   );
 }
 
@@ -222,4 +639,5 @@ export function computeDraftBasketEstimate(
     totalUnits,
   };
 }
+
 

@@ -299,6 +299,11 @@ export function MainAppViews({
           catalogueMeta={catalogueMeta}
           ownedCards={ownedCards}
           catalogueStatus={catalogueStatus}
+          fullCatalogueLoaded={fullCatalogueLoaded}
+          isLoadingFullCatalogue={isLoadingFullCatalogue}
+          fullCatalogueError={fullCatalogueError}
+          onEnsureFullCatalogue={onEnsureFullCatalogue}
+          onRetryFullCatalogue={onRetryFullCatalogue}
           onAddToMyList={(rawText) => {
             const res = actions.handleSearchList(rawText, true);
             trackEvent('list_created');
@@ -368,6 +373,7 @@ export function MainAppViews({
                   catalogueMeta={catalogueMeta}
                   catalogueStatus={catalogueStatus}
                   catalogueWarning={catalogueWarning}
+                  fullCatalogueLoaded={fullCatalogueLoaded}
                   isLoadingFullCatalogue={isLoadingFullCatalogue}
                   fullCatalogueError={fullCatalogueError}
                   enablePriceHistory={fullCatalogueLoaded}
@@ -438,10 +444,12 @@ export function MainAppViews({
                   initialStep={buddyInitialStep}
                   initialLaunchAction={buddyLaunchAction}
                   onLaunchActionConsumed={() => setBuddyLaunchAction(null)}
+                  fullCatalogueLoaded={fullCatalogueLoaded}
                   isLoadingFullCatalogue={isLoadingFullCatalogue}
                   fullCatalogueError={fullCatalogueError}
                   enablePriceHistory={fullCatalogueLoaded}
                   onRetryFullCatalogue={onRetryFullCatalogue}
+                  onEnsureFullCatalogue={onEnsureFullCatalogue}
                   language={language}
                   user={user}
                   budget={appState.budget}

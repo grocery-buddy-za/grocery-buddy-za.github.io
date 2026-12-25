@@ -74,6 +74,7 @@ export interface BuddyViewProps {
   homeResetNonce?: number;
   catalogueStatus?: 'loading' | 'ready' | 'error';
   catalogueWarning?: string | null;
+  fullCatalogueLoaded?: boolean;
   isLoadingFullCatalogue?: boolean;
   fullCatalogueError?: string | null;
   enablePriceHistory?: boolean;
@@ -82,6 +83,7 @@ export interface BuddyViewProps {
   onLaunchActionConsumed?: () => void;
   onRetryLoad?: () => void;
   onRetryFullCatalogue?: () => void;
+  onEnsureFullCatalogue?: () => Promise<boolean>;
   onOpenHowItWorks?: () => void;
   onOpenProfile?: () => void;
   onReportWrongPrice?: (product: IndexedProduct) => void;
