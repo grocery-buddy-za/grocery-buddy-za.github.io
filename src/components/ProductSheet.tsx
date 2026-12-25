@@ -1,7 +1,7 @@
 import {
   ArrowLeft,
-  Bell,
-  BellRing,
+  Bookmark,
+  BookmarkCheck,
   Check,
   ExternalLink,
   Eye,
@@ -478,9 +478,9 @@ export function ProductSheet({
                 }`}
               >
                 {isWatched ? (
-                  <BellRing className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
+                  <BookmarkCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
                 ) : (
-                  <Bell className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
+                  <Bookmark className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
                 )}
                 <span>{t(language, 'product_alert')}</span>
               </button>

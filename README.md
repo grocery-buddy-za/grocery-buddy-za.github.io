@@ -9,7 +9,7 @@ South African grocery budgeting app, multi-retailer specials comparator, pantry 
 ## Key Features
 
 - **List Buddy & Cheapest Basket Split**: Compare weekly specials across **Checkers**, **Pick n Pay**, **Shoprite**, **SPAR**, **Woolworths**, **Makro**, **Dis-Chem**, and **Clicks**, view the cheapest multi-store split breakdown vs single-store totals, and fit items under a Rand budget.
-- **Price History & Watchlist Alerts**: See real tracked price changes per product ("lowest in 25 days we've tracked", usual price, low/high) built from our own catalogue snapshots, and set price-drop watch alerts on key staples. Run `npm run price-history` after each catalogue update to record the new prices.
+- **Price History & Watchlist**: See real tracked price changes per product ("lowest in 25 days we've tracked", usual price, low/high) built from our own catalogue snapshots, and save key staples to your watchlist with an optional max Rand target. Run `npm run price-history` after each catalogue update to record the new prices.
 - **Pantry & Barcode Scanner + Meal Planner**: Scan product barcodes (camera `BarcodeDetector` + offline SA EAN directory + Open Food Facts) directly into Pantry, and plan South African pantry-first meals with Gemini AI or the built-in offline SA planner on static hosts.
 - **Shared Family Lists & Cross-Phone Sync**: Generate WhatsApp-ready family grocery links or sync lists and pantry across devices via Google Sign-In and portable transfer codes.
 - **Monthly Spending & Savings Tracker**: Record completed shops and track monthly spend vs budget alongside cumulative Rand savings.

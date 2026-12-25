@@ -1,4 +1,4 @@
-import {Bell, BellOff, BellRing, Trash2} from 'lucide-react';
+import {Bell, BellOff, Bookmark, Trash2} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {formatZar, getShopInfo} from '../../lib/format';
 import {t} from '../../lib/i18n';
@@ -94,7 +94,7 @@ export function BuddyWatchlistSection({
         <section className="h-full rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-5 shadow-[var(--gb-shadow-card)]">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-[var(--gb-text)] flex items-center gap-2">
-              <BellRing
+              <Bookmark
                 className="h-4 w-4 text-[var(--gb-brand-on-soft)]"
                 aria-hidden="true"
               />

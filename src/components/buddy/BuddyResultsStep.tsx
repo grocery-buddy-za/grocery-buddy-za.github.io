@@ -849,8 +849,8 @@ export function BuddyResultsStep({
           />
           <span>
             {needs.length > 0
-              ? 'Price alerts & watchlist'
-              : 'Price alerts & nearest shops'}
+              ? 'Watchlist'
+              : 'Watchlist & nearest shops'}
           </span>
         </button>
       </div>
