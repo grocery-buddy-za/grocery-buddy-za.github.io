@@ -5,6 +5,7 @@ import {
   isSparOwnBrandName,
   linkSparImages,
   makeSparMatchKey,
+  makeSparStrictSetMatchKey,
   parseImageDimensions,
   selectBestImageCandidate,
   SOURCE_STORES,
@@ -415,3 +416,118 @@ describe('findLikelySparReviewMatches', () => {
     );
   });
 });
+
+describe('makeSparStrictSetMatchKey and Pass 2 strict-set matching', () => {
+  it('normalises case, spaces in sizes, pk/pack, accents like crème, punctuation, and only the allowed filler words', () => {
+    assert.equal(
+      makeSparStrictSetMatchKey('Sparletta Crème Soda (300 ml)'),
+      makeSparStrictSetMatchKey('Sparletta Creme Soda 300ml')
+    );
+    assert.equal(
+      makeSparStrictSetMatchKey('Kotex Ultra Thin Sanitary Pads with Wings, Super (8pk)'),
+      makeSparStrictSetMatchKey('Kotex Ultra Thin Sanitary Pads Wings Super 8 pack')
+    );
+    assert.equal(
+      makeSparStrictSetMatchKey('The Clover Flavoured Milk of Chocolate and Vanilla with Calcium 500 ml'),
+      makeSparStrictSetMatchKey('Clover Milk Chocolate Vanilla Flavored Calcium 500ml')
+    );
+    // Words NOT on the drop list (e.g. "sugar", "zero", "in", "mini") must remain significant.
+    assert.notEqual(
+      makeSparStrictSetMatchKey('Coke Zero Sugar 300ml'),
+      makeSparStrictSetMatchKey('Coke Sugar 300ml')
+    );
+    assert.notEqual(
+      makeSparStrictSetMatchKey('Koo Baked Beans in Tomato Sauce 410g'),
+      makeSparStrictSetMatchKey('Koo Baked Beans Tomato Sauce 410g')
+    );
+  });
+
+  it('matches Cadbury Dairy Milk Whole Nut 150g despite duplicate Milk word, and rejects different variants or sizes', () => {
+    const catalogue = {
+      shops: {
+        spar: {
+          items: [
+            {name: 'Cadbury Dairy Milk Milk Chocolate Slab, Whole Nut (150g)'},
+            {name: 'Vaseline Fresh Lotion (400ml)'},
+            {name: 'Clover Plain Yoghurt (1kg)'},
+            {name: 'SPAR Dairy Milk Milk Chocolate Slab, Whole Nut (150g)'},
+          ],
+        },
+        shoprite: {
+          items: [
+            {name: 'Cadbury Dairy Milk Whole Nut Chocolate Slab 150g'},
+            {name: 'Vaseline Original Lotion 400ml'},
+            {name: 'Clover Strawberry Yoghurt 1kg'},
+          ],
+        },
+      },
+    };
+    const manifest = {
+      exact: {
+        'shoprite:cadbury dairy milk whole nut chocolate slab 150g': 'https://cdn/cadbury-wholenut-800.jpg',
+        'shoprite:vaseline original lotion 400ml': 'https://cdn/vaseline-orig-800.jpg',
+        'shoprite:clover strawberry yoghurt 1kg': 'https://cdn/clover-strawb-800.jpg',
+      },
+    };
+    const dimCache = {
+      'https://cdn/cadbury-wholenut-800.jpg': {ok: true, width: 800, height: 800},
+      'https://cdn/vaseline-orig-800.jpg': {ok: true, width: 800, height: 800},
+      'https://cdn/clover-strawb-800.jpg': {ok: true, width: 800, height: 800},
+    };
+
+    const result = linkSparImages(catalogue, manifest, {dimCache, minPx: 500});
+    assert.equal(result.strictSetLinkedCount, 1);
+    assert.equal(result.linkedCount, 1);
+    assert.equal(
+      result.nextExact['spar:cadbury dairy milk milk chocolate slab, whole nut (150g)'],
+      'https://cdn/cadbury-wholenut-800.jpg'
+    );
+    assert.equal(result.nextExact['spar:vaseline fresh lotion (400ml)'], undefined);
+    assert.equal(result.nextExact['spar:clover plain yoghurt (1kg)'], undefined);
+    assert.equal(
+      result.nextExact['spar:spar dairy milk milk chocolate slab, whole nut (150g)'],
+      undefined
+    );
+  });
+
+  it('still rejects <500px and broken images during Pass 2', () => {
+    const catalogue = {
+      shops: {
+        spar: {
+          items: [
+            {name: 'Cadbury Dairy Milk Milk Chocolate Slab, Whole Nut (150g)'},
+          ],
+        },
+        pnp: {
+          items: [
+            {name: 'Cadbury Dairy Milk Whole Nut Chocolate Slab 150g'},
+          ],
+        },
+        checkers: {
+          items: [
+            {name: 'Cadbury Dairy Milk Whole Nut Chocolate Slab 150g'},
+          ],
+        },
+      },
+    };
+    const manifest = {
+      exact: {
+        'pnp:cadbury dairy milk whole nut chocolate slab 150g': 'https://cdn/small-400.jpg',
+        'checkers:cadbury dairy milk whole nut chocolate slab 150g': 'https://cdn/broken.jpg',
+      },
+    };
+    const dimCache = {
+      'https://cdn/small-400.jpg': {ok: true, width: 400, height: 400},
+      'https://cdn/broken.jpg': {ok: false, width: 0, height: 0, status: 404},
+    };
+
+    const result = linkSparImages(catalogue, manifest, {dimCache, minPx: 500});
+    assert.equal(result.strictSetLinkedCount, 0);
+    assert.equal(result.skippedSmallOrBroken, 1);
+    assert.equal(
+      result.nextExact['spar:cadbury dairy milk milk chocolate slab, whole nut (150g)'],
+      undefined
+    );
+  });
+});
+

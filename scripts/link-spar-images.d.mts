@@ -1,9 +1,11 @@
 export const SOURCE_STORES: readonly string[];
 export const MIN_IMAGE_DIMENSION: number;
 export const SPAR_OWN_BRAND_RE: RegExp;
+export const STRICT_MATCH_DROP_WORDS: ReadonlySet<string>;
 
 export function isSparOwnBrandName(rawName: string): boolean;
 export function makeSparMatchKey(rawName: string): string | null;
+export function makeSparStrictSetMatchKey(rawName: string): string | null;
 
 export interface ParsedImageDimensions {
   format: 'png' | 'gif' | 'webp' | 'jpeg';
@@ -58,11 +60,13 @@ export interface SparImageMatch {
   previousWidth?: number | null;
   previousHeight?: number | null;
   action: 'link' | 'upgrade';
+  matchType?: 'exact' | 'strict-set';
 }
 
 export interface LinkSparImagesResult {
   nextExact: Record<string, string>;
   linkedCount: number;
+  strictSetLinkedCount: number;
   upgradedCount: number;
   changedCount: number;
   keptCount: number;
@@ -71,6 +75,7 @@ export interface LinkSparImagesResult {
   byStore: Record<string, number>;
   matches: SparImageMatch[];
   changes: SparImageMatch[];
+  strictSetChanges: SparImageMatch[];
 }
 
 export function linkSparImages(

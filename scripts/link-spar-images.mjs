@@ -46,6 +46,17 @@ const SINGLE_SIZE_RE = new RegExp(
 const SIZE_TOKEN_RE = new RegExp(
   `^(?:\\d+x)?\\d+(?:\\.\\d+)?${UNIT_PATTERN}$`
 );
+const PK_SIZE_TOKEN_RE = /^((?:\d+x)?\d+(?:\.\d+)?)pk$/;
+
+export const STRICT_MATCH_DROP_WORDS = new Set([
+  'flavoured',
+  'flavour',
+  'flavored',
+  'the',
+  'with',
+  'and',
+  'of',
+]);
 
 const REVIEW_STOP_WORDS = new Set([
   'and',
@@ -158,6 +169,33 @@ export function makeSparMatchKey(rawName) {
 
   tokens.sort();
   return tokens.join(' ');
+}
+
+/**
+ * Produces a strict canonical word-set key for Pass 2 matching:
+ * lowercases, folds accents (e.g. crème -> creme), normalises sizes
+ * (300 ml -> 300ml, 8pk -> 8pack), strips punctuation, drops only
+ * STRICT_MATCH_DROP_WORDS, deduplicates into a set, and requires a size token.
+ */
+export function makeSparStrictSetMatchKey(rawName) {
+  const rawTokens = normalizeTextTokens(rawName);
+  if (rawTokens.length === 0) return null;
+
+  const tokenSet = new Set();
+  let hasSize = false;
+
+  for (const tok of rawTokens) {
+    const pkMatch = PK_SIZE_TOKEN_RE.exec(tok);
+    const normalizedTok = pkMatch ? `${pkMatch[1]}pack` : tok;
+    if (STRICT_MATCH_DROP_WORDS.has(normalizedTok)) continue;
+    if (SIZE_TOKEN_RE.test(normalizedTok)) {
+      hasSize = true;
+    }
+    tokenSet.add(normalizedTok);
+  }
+
+  if (!hasSize || tokenSet.size === 0) return null;
+  return [...tokenSet].sort().join(' ');
 }
 
 /**
@@ -327,7 +365,7 @@ function getExactUrl(exact, store, name) {
   return typeof url === 'string' && url.trim() ? url.trim() : null;
 }
 
-function buildCandidatesByMatchKey(catalogue, manifest) {
+function buildCandidatesByMatchKey(catalogue, manifest, keyFn = makeSparMatchKey) {
   const shops = catalogue?.shops || {};
   const exact = manifest?.exact || {};
   const index = new Map();
@@ -339,7 +377,7 @@ function buildCandidatesByMatchKey(catalogue, manifest) {
       if (typeof name !== 'string' || !name.trim()) continue;
       const url = getExactUrl(exact, store, name);
       if (!url) continue;
-      const matchKey = makeSparMatchKey(name);
+      const matchKey = keyFn(name);
       if (!matchKey) continue;
       let list = index.get(matchKey);
       if (!list) {
@@ -367,18 +405,27 @@ export function linkSparImages(catalogue, manifest, options = {}) {
   const dimCache = options.dimCache || null;
   const minPx = options.minPx ?? MIN_IMAGE_DIMENSION;
 
-  const index = buildCandidatesByMatchKey(catalogue, manifest);
+  const index = buildCandidatesByMatchKey(catalogue, manifest, makeSparMatchKey);
+  const strictSetIndex = buildCandidatesByMatchKey(
+    catalogue,
+    manifest,
+    makeSparStrictSetMatchKey
+  );
   const sparItems = Array.isArray(shops.spar?.items) ? shops.spar.items : [];
 
   const matches = [];
   const changes = [];
+  const strictSetChanges = [];
   const byStore = {};
+  const skippedSmallOrBrokenKeys = new Set();
   let linkedCount = 0;
+  let strictSetLinkedCount = 0;
   let upgradedCount = 0;
   let keptCount = 0;
   let skippedOwnBrand = 0;
   let skippedSmallOrBroken = 0;
 
+  // Pass 1: exact token + size multiset match (links missing & upgrades small/broken).
   for (const item of sparItems) {
     const name = item?.name;
     if (typeof name !== 'string' || !name.trim()) continue;
@@ -418,6 +465,7 @@ export function linkSparImages(catalogue, manifest, options = {}) {
         previousUrl: null,
         url: chosen.url,
         action: 'link',
+        matchType: 'exact',
       };
       matches.push(entry);
       changes.push(entry);
@@ -432,7 +480,10 @@ export function linkSparImages(catalogue, manifest, options = {}) {
     );
 
     if (decision.action === 'skip') {
-      skippedSmallOrBroken += 1;
+      if (!skippedSmallOrBrokenKeys.has(sparKey)) {
+        skippedSmallOrBrokenKeys.add(sparKey);
+        skippedSmallOrBroken += 1;
+      }
       continue;
     }
 
@@ -464,14 +515,87 @@ export function linkSparImages(catalogue, manifest, options = {}) {
       previousWidth: prevDim?.ok ? prevDim.width : null,
       previousHeight: prevDim?.ok ? prevDim.height : null,
       action: decision.action,
+      matchType: 'exact',
     };
     matches.push(entry);
     changes.push(entry);
   }
 
+  // Pass 2: strict word-set equality match for still-unmatched non-own-brand SPAR items.
+  for (const item of sparItems) {
+    const name = item?.name;
+    if (typeof name !== 'string' || !name.trim()) continue;
+    if (isSparOwnBrandName(name)) continue;
+
+    const sparKey = `spar:${name.toLowerCase().trim()}`;
+    const rawCurrent = nextExact[sparKey];
+    if (typeof rawCurrent === 'string' && rawCurrent.trim()) continue;
+
+    const strictKey = makeSparStrictSetMatchKey(name);
+    if (!strictKey) continue;
+
+    const candidates = strictSetIndex.get(strictKey);
+    if (!candidates || candidates.length === 0) continue;
+
+    if (!dimCache) {
+      const chosen = candidates[0];
+      nextExact[sparKey] = chosen.url;
+      linkedCount += 1;
+      strictSetLinkedCount += 1;
+      byStore[chosen.store] = (byStore[chosen.store] || 0) + 1;
+      const entry = {
+        sparKey,
+        sparName: name,
+        sourceStore: chosen.store,
+        sourceName: chosen.name,
+        previousUrl: null,
+        url: chosen.url,
+        action: 'link',
+        matchType: 'strict-set',
+      };
+      matches.push(entry);
+      changes.push(entry);
+      strictSetChanges.push(entry);
+      continue;
+    }
+
+    const decision = selectBestImageCandidate(candidates, null, dimCache, minPx);
+    if (decision.action !== 'link' || !decision.chosen) {
+      if (!skippedSmallOrBrokenKeys.has(sparKey)) {
+        skippedSmallOrBrokenKeys.add(sparKey);
+        skippedSmallOrBroken += 1;
+      }
+      continue;
+    }
+
+    const chosen = decision.chosen;
+    nextExact[sparKey] = chosen.url;
+    linkedCount += 1;
+    strictSetLinkedCount += 1;
+    byStore[chosen.store] = (byStore[chosen.store] || 0) + 1;
+    const entry = {
+      sparKey,
+      sparName: name,
+      sourceStore: chosen.store,
+      sourceName: chosen.name,
+      previousUrl: null,
+      url: chosen.url,
+      width: decision.dim?.width ?? null,
+      height: decision.dim?.height ?? null,
+      previousWidth: null,
+      previousHeight: null,
+      action: 'link',
+      matchType: 'strict-set',
+    };
+    matches.push(entry);
+    changes.push(entry);
+    strictSetChanges.push(entry);
+  }
+
   return {
     nextExact,
     linkedCount,
+    strictSetLinkedCount,
     upgradedCount,
     changedCount: linkedCount + upgradedCount,
     keptCount,
@@ -480,6 +604,7 @@ export function linkSparImages(catalogue, manifest, options = {}) {
     byStore,
     matches,
     changes,
+    strictSetChanges,
   };
 }
 
@@ -854,7 +979,12 @@ async function loadJsonIfExists(filePath, fallback) {
 }
 
 function collectUrlsToProbe(catalogue, manifest) {
-  const index = buildCandidatesByMatchKey(catalogue, manifest);
+  const index = buildCandidatesByMatchKey(catalogue, manifest, makeSparMatchKey);
+  const strictSetIndex = buildCandidatesByMatchKey(
+    catalogue,
+    manifest,
+    makeSparStrictSetMatchKey
+  );
   const sparItems = Array.isArray(catalogue?.shops?.spar?.items)
     ? catalogue.shops.spar.items
     : [];
@@ -866,17 +996,26 @@ function collectUrlsToProbe(catalogue, manifest) {
     if (typeof name !== 'string' || !name.trim()) continue;
     if (isSparOwnBrandName(name)) continue;
 
-    const matchKey = makeSparMatchKey(name);
-    if (!matchKey) continue;
-    const candidates = index.get(matchKey);
-    if (!candidates || candidates.length === 0) continue;
-
-    for (const c of candidates) {
-      urls.add(c.url);
-    }
     const currentUrl = getExactUrl(exact, 'spar', name);
-    if (currentUrl) {
-      urls.add(currentUrl);
+    const matchKey = makeSparMatchKey(name);
+    const pass1Candidates = matchKey ? index.get(matchKey) : null;
+    if (pass1Candidates && pass1Candidates.length > 0) {
+      for (const c of pass1Candidates) {
+        urls.add(c.url);
+      }
+      if (currentUrl) {
+        urls.add(currentUrl);
+      }
+    }
+
+    if (!currentUrl) {
+      const strictKey = makeSparStrictSetMatchKey(name);
+      const pass2Candidates = strictKey ? strictSetIndex.get(strictKey) : null;
+      if (pass2Candidates && pass2Candidates.length > 0) {
+        for (const c of pass2Candidates) {
+          urls.add(c.url);
+        }
+      }
     }
   }
 
@@ -948,7 +1087,7 @@ async function main() {
   ).length;
 
   console.log(
-    `SPAR images: ${result.changedCount} changed (${result.linkedCount} new, ${result.upgradedCount} upgraded), ${result.keptCount} kept, ${result.skippedOwnBrand} own-brand protected, ${result.skippedSmallOrBroken} skipped (<${MIN_IMAGE_DIMENSION}px or broken). Total spar: entries: ${totalSparEntries}.`
+    `SPAR images: ${result.changedCount} changed (${result.linkedCount} new [${result.strictSetLinkedCount} strict-set], ${result.upgradedCount} upgraded), ${result.keptCount} kept, ${result.skippedOwnBrand} own-brand protected, ${result.skippedSmallOrBroken} skipped (<${MIN_IMAGE_DIMENSION}px or broken). Total spar: entries: ${totalSparEntries}.`
   );
   console.log(
     `Dimension cache: ${probedCount} newly checked, ${Object.keys(dimCache).length} cached.`
@@ -970,7 +1109,16 @@ async function main() {
             : 'none';
       const toDim = m.width && m.height ? `${m.width}x${m.height}` : 'unknown';
       console.log(
-        `  [${m.action}] "${m.sparName}" (${fromDim} -> ${toDim}) [${m.sourceStore}] "${m.sourceName}" (${m.url})`
+        `  [${m.action}/${m.matchType}] "${m.sparName}" (${fromDim} -> ${toDim}) [${m.sourceStore}] "${m.sourceName}" (${m.url})`
+      );
+    }
+  }
+  if (process.argv.includes('--examples') && result.strictSetChanges.length > 0) {
+    console.log(`Strict-set pass added ${result.strictSetLinkedCount}. Examples (up to 10):`);
+    for (const m of result.strictSetChanges.slice(0, 10)) {
+      const toDim = m.width && m.height ? `${m.width}x${m.height}` : 'unknown';
+      console.log(
+        `  [strict-set] "${m.sparName}" (none -> ${toDim}) [${m.sourceStore}] "${m.sourceName}" (${m.url})`
       );
     }
   }

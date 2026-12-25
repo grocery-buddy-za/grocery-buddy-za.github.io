@@ -28,6 +28,9 @@ jobs:
       - name: Split catalogue into category chunks
         run: npm run split-catalogue
 
+      - name: Link SPAR product images (exact + strict-set pass)
+        run: node scripts/link-spar-images.mjs --examples
+
       - name: Update tracked price history
         run: npm run price-history
 
@@ -40,12 +43,12 @@ jobs:
 
       - name: Commit updated catalogue and price history files
         run: |
-          if [ -z "$(git status --porcelain -- public/catalogue-index.json public/catalogue-cat-*.json price-history-state public/price-history catalogue-report.md)" ]; then
-            echo "No catalogue or price history changes to commit."
+          if [ -z "$(git status --porcelain -- public/catalogue-index.json public/catalogue-cat-*.json public/product-images.json 'public/product-images-*.json' spar-image-review.md price-history-state public/price-history catalogue-report.md)" ]; then
+            echo "No catalogue, image manifest, or price history changes to commit."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/catalogue-index.json public/catalogue-cat-*.json price-history-state/ public/price-history/ catalogue-report.md
-          git commit -m "chore(catalogue): update split catalogue, price history, and quality report"
+          git add public/catalogue-index.json public/catalogue-cat-*.json public/product-images.json 'public/product-images-*.json' spar-image-review.md price-history-state/ public/price-history/ catalogue-report.md
+          git commit -m "chore(catalogue): update split catalogue, SPAR image links, price history, and quality report"
           git push
