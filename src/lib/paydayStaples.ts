@@ -4,6 +4,7 @@ import {
   getSingleUnitPrice,
   searchSingleItemComparison,
 } from './matcher';
+import {buildShareFooterLine} from './shareLinks';
 
 export interface PaydayStapleSpec {
   query: string;
@@ -134,5 +135,7 @@ export function buildPaydayWhatsAppText(items: PaydayBasketItem[]): string {
     ...lines,
     '',
     `Total: ${formatZar(total)}`,
+    '',
+    buildShareFooterLine('list'),
   ].join('\n');
 }

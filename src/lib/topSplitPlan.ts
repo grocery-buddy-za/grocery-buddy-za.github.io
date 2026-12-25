@@ -8,6 +8,7 @@ import {
 import {formatZar, getShopInfo} from './format';
 import {computeProductCostForQty} from './matcher';
 import {computeRoundTripFuelCost} from './trueCost';
+import {buildShareFooterLine} from './shareLinks';
 import type {IndexedProduct, ListNeed, LoyaltyCardKey, ShopKey} from '../types/grocery';
 
 export interface SplitPlanItem {
@@ -321,5 +322,5 @@ export function buildTopSplitWhatsAppText(
     }
   }
 
-  return lines.join('\n').trim();
+  return `${lines.join('\n').trim()}\n\n${buildShareFooterLine('list')}`;
 }

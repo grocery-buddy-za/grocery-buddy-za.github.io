@@ -14,6 +14,7 @@ import {
 } from '../lib/matcher';
 import {trackEvent} from '../lib/analytics';
 import {encodeSharedListLink} from '../lib/sharedListLink';
+import {buildShareFooterLine} from '../lib/shareLinks';
 import type {
   CatalogueMeta,
   CustomListItem,
@@ -133,7 +134,7 @@ export function useBuddyComparison({
       itemCount > 0
         ? `${activeListName} (${itemCount} item${itemCount === 1 ? '' : 's'}${spent > 0 ? ` · est. ${formatZar(spent)}` : ''})`
         : activeListName;
-    return `https://wa.me/?text=${encodeURIComponent(`Check out my Grocery Buddy ZA list — ${summaryLabel}:\n${shareUrl}`)}`;
+    return `https://wa.me/?text=${encodeURIComponent(`Check out my Grocery Buddy ZA list — ${summaryLabel}:\n${shareUrl}\n${buildShareFooterLine('list')}`)}`;
   }, [activeListName, customItems.length, needs.length, shareUrl, spent]);
 
   const singleResult = useMemo(

@@ -1,4 +1,5 @@
 import type {CategoryKey, ShopKey} from '../types/grocery';
+import {buildShareFooterLine} from './shareLinks';
 
 export type BasketIndexTier = 'branded' | 'storeBrand';
 export type BasketUnit = 'g' | 'kg' | 'ml' | 'l' | 'pack';
@@ -640,13 +641,14 @@ export function buildBasketIndexShareText(
   const tierData = snapshot.tiers[tier];
   const tierLabel = tier === 'storeBrand' ? 'store-brand' : 'branded';
   const cleanSite = siteUrl.replace(/\/+$/, '');
+  const footer = buildShareFooterLine('list');
   if (tierData.cheapestCompleteShop && tierData.dearestCompleteShop) {
-    return `Cheapest ${tierLabel} basket this week: ${tierData.cheapestCompleteShop.label} R${tierData.cheapestCompleteShop.total.toFixed(2)} vs ${tierData.dearestCompleteShop.label} R${tierData.dearestCompleteShop.total.toFixed(2)} (${snapshot.date})\nTracked basket (not an official inflation measure): ${cleanSite}/index/`;
+    return `Cheapest ${tierLabel} basket this week: ${tierData.cheapestCompleteShop.label} R${tierData.cheapestCompleteShop.total.toFixed(2)} vs ${tierData.dearestCompleteShop.label} R${tierData.dearestCompleteShop.total.toFixed(2)} (${snapshot.date})\nTracked basket (not an official inflation measure): ${cleanSite}/index/\n${footer}`;
   }
   if (tierData.cheapestCompleteShop) {
-    return `Grocery Buddy ${tierLabel} Basket Index (${snapshot.date}): ${tierData.cheapestCompleteShop.label} R${tierData.cheapestCompleteShop.total.toFixed(2)}\n${cleanSite}/index/`;
+    return `Grocery Buddy ${tierLabel} Basket Index (${snapshot.date}): ${tierData.cheapestCompleteShop.label} R${tierData.cheapestCompleteShop.total.toFixed(2)}\n${cleanSite}/index/\n${footer}`;
   }
-  return `Grocery Buddy Basket Index (${snapshot.date}): building 100%-verified coverage across SA shops.\n${cleanSite}/index/`;
+  return `Grocery Buddy Basket Index (${snapshot.date}): building 100%-verified coverage across SA shops.\n${cleanSite}/index/\n${footer}`;
 }
 
 /**

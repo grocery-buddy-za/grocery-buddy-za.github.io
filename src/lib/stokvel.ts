@@ -23,6 +23,7 @@ import {
 } from './matcher';
 import {computeSplitBasketSaving} from './splitBasketSaving';
 import {computeRoundTripFuelCost} from './trueCost';
+import {buildShareFooterLine} from './shareLinks';
 
 export interface HamperTemplateDef {
   key: Exclude<StokvelHamperTemplateKey, 'custom'>;
@@ -824,6 +825,7 @@ export function buildStokvelWhatsAppText(params: {
 
   lines.push('');
   lines.push('Planned with Grocery Buddy ZA (planning only — no payments handled in app)');
+  lines.push(buildShareFooterLine('list'));
   return lines.join('\n');
 }
 

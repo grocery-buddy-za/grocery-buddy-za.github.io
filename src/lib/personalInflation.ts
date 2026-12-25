@@ -13,6 +13,7 @@ import type {
   ReceiptLineItem,
   StoredReceiptSlip,
 } from '../types/grocery';
+import {buildShareFooterLine} from './shareLinks';
 
 export const MIN_REPEAT_PRODUCTS_FOR_INFLATION = 8;
 
@@ -339,7 +340,7 @@ export function buildPersonalInflationShareSummaryText(
     return '';
   }
   const sign = result.weightedInflationPct > 0 ? '+' : '';
-  return `My Personal Grocery Basket Change: ${sign}${result.weightedInflationPct.toFixed(1)}% across ${result.repeatProductCount} repeat items (${result.monthCount} months) · Grocery Buddy ZA`;
+  return `My Personal Grocery Basket Change: ${sign}${result.weightedInflationPct.toFixed(1)}% across ${result.repeatProductCount} repeat items (${result.monthCount} months) · Grocery Buddy ZA\n${buildShareFooterLine('list')}`;
 }
 
 export {getSingleUnitPrice};

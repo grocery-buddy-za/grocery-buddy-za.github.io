@@ -8,6 +8,7 @@ import {
   buildOrderPdfSummary,
   downloadOrderPdf,
 } from '../lib/orderPdf';
+import {buildShareFooterLine} from '../lib/shareLinks';
 import type {
   CatalogueMeta,
   CustomListItem,
@@ -153,7 +154,7 @@ export function OrderPdfModal({
       if (navigator.canShare && navigator.canShare({files: [file]})) {
         await navigator.share({
           title: 'Grocery Buddy ZA Shopping List',
-          text: `${summary.totalItems} items - Est. total ${formatZar(summary.totalCost)}`,
+          text: `${summary.totalItems} items - Est. total ${formatZar(summary.totalCost)}\n${buildShareFooterLine('list')}`,
           files: [file],
         });
       } else {

@@ -8,7 +8,14 @@ import {
   sanitizePdfText,
 } from './orderPdf';
 import {computeOrderLineSaving} from './matcher';
-import type {CustomListItem, IndexedProduct} from '../types/grocery';
+import {buildShareFooterLine, SHARED_LIST_TRACKED_URL} from './shareLinks';
+import {buildPaydayWhatsAppText} from './paydayStaples';
+import {buildPersonalInflationShareSummaryText} from './personalInflation';
+import {buildStokvelWhatsAppText} from './stokvel';
+import {buildTillSlipShareText} from './tillSlipShare';
+import {buildBasketIndexShareText, type BasketIndexSnapshot} from './basketIndex';
+import {buildTopSplitWhatsAppText} from './topSplitPlan';
+import type {CatalogueMeta, CustomListItem, IndexedProduct} from '../types/grocery';
 
 function makeProduct(overrides: Partial<IndexedProduct>): IndexedProduct {
   const name = overrides.name || 'Clover Full Cream Milk 2L';
@@ -264,11 +271,12 @@ test('buildOrderShareText formats multi-store order, omits zero savings, and app
     ownedCards: ['smart_shopper'],
   });
   assert.match(shareWithSavings, /Checkers:\n- 2x Albany Bread 700g \(R37\.98\)/);
-  assert.match(shareWithSavings, /Pick n Pay:\n- 1x Clover Milk 2L \(R34\.99\)/);
+  assert.match(shareWithSavings, /Pick n Pay:\n- 1x Clover Milk 2L \(R34\.99, Smart Shopper\)/);
   assert.match(shareWithSavings, /Other items:\n- 1x Bananas \(R20\.00\)/);
   assert.match(shareWithSavings, /Estimated total: R92\.97/);
   assert.match(shareWithSavings, /Estimated savings: R4\.00/);
   assert.match(shareWithSavings, /Prices vary by store and province/);
+  assert.ok(shareWithSavings.endsWith(buildShareFooterLine('list')));
 
   const noSavingsShare = buildOrderShareText({
     order: {[bread.id]: 1},
@@ -293,6 +301,235 @@ test('buildOrderShareText formats multi-store order, omits zero savings, and app
   assert.match(customOnlyShare, /Estimated total: R90\.00/);
   assert.match(customOnlyShare, /Prices vary by store and province/);
   assert.equal(/Estimated savings:/i.test(customOnlyShare), false);
+  assert.ok(customOnlyShare.endsWith(buildShareFooterLine('list')));
 });
 
+test('buildOrderShareText shows catalogue checked date, end dates, member & multi-buy labels, and excludes ended items', () => {
+  const rice = makeProduct({
+    id: 'checkers:rice',
+    name: 'Tastic Rice 2kg',
+    store: 'checkers',
+    price: 39.99,
+    cardPrice: 28.99,
+    card: 'xtra',
+    validUntil: '2026-12-25',
+  });
+  const cereal = makeProduct({
+    id: 'pnp:cereal',
+    name: 'Bokomo Weet-Bix 450g',
+    store: 'pnp',
+    price: 30,
+    cardPrice: 30,
+    card: null,
+    multiBuy: {
+      qty: 2,
+      bundlePrice: 50,
+      singlePrice: 30,
+      note: 'Any 2 for R50.00',
+    },
+    validUntil: '2026-12-26',
+  });
+  const expiredOil = makeProduct({
+    id: 'shoprite:oil',
+    name: 'Sunfoil Oil 2L',
+    store: 'shoprite',
+    price: 69.99,
+    cardPrice: 59.99,
+    card: null,
+    validUntil: '2026-12-20',
+  });
+  const byId = new Map<string, IndexedProduct>([
+    [rice.id, rice],
+    [cereal.id, cereal],
+    [expiredOil.id, expiredOil],
+  ]);
+  const catalogueMeta: CatalogueMeta = {
+    updated: '2026-12-18',
+    lastSyncedAt: 0,
+    source: 'network',
+    shops: {
+      checkers: {validFrom: '2026-12-18', validUntil: '2026-12-25', itemCount: 1},
+      pnp: {validFrom: '2026-12-18', validUntil: '2026-12-26', itemCount: 1},
+      shoprite: {validFrom: '2026-12-13', validUntil: '2026-12-20', itemCount: 1},
+      spar: {validFrom: '2026-12-18', validUntil: '2026-12-25', itemCount: 0},
+      woolworths: {validFrom: '2026-12-18', validUntil: '2026-12-25', itemCount: 0},
+      makro: {validFrom: '2026-12-18', validUntil: '2026-12-25', itemCount: 0},
+      dischem: {validFrom: '2026-12-18', validUntil: '2026-12-25', itemCount: 0},
+      clicks: {validFrom: '2026-12-18', validUntil: '2026-12-25', itemCount: 0},
+    },
+  };
+
+  // Shopper has NO cards selected: rice shows shelf price + member offer hint + end date
+  const textNoCards = buildOrderShareText({
+    order: {[rice.id]: 1, [cereal.id]: 2, [expiredOil.id]: 1},
+    byId,
+    ownedCards: [],
+    catalogueMeta,
+    catalogueUpdated: '2026-12-18',
+    todayOverride: '2026-12-24',
+  });
+
+  assert.match(textNoCards, /^Grocery Buddy ZA Order:\nPrices checked on 18 Dec 2026/);
+  assert.match(
+    textNoCards,
+    /- 1x Tastic Rice 2kg \(R39\.99, R28\.99 w\/ Xtra Savings, ends 25 Dec\)/
+  );
+  assert.match(
+    textNoCards,
+    /- 2x Bokomo Weet-Bix 450g \(R50\.00, Any 2 for R50\.00, ends 26 Dec\)/
+  );
+  assert.match(textNoCards, /- 1x Sunfoil Oil 2L \(Ended, check in store\)/);
+  // Expired oil excluded from total: R39.99 + R50.00 = R89.99
+  assert.match(textNoCards, /Estimated total: R89\.99/);
+  assert.equal(
+    textNoCards.endsWith(
+      'Compare your own list free: https://www.grocerybuddyza.co.za/?utm_source=share&utm_medium=list'
+    ),
+    true
+  );
+
+  // Shopper owns Xtra Savings: uses card price with Xtra Savings label
+  const textWithCard = buildOrderShareText({
+    order: {[rice.id]: 1},
+    byId,
+    ownedCards: ['xtra'],
+    catalogueMeta,
+    todayOverride: '2026-12-24',
+  });
+  assert.match(
+    textWithCard,
+    /- 1x Tastic Rice 2kg \(R28\.99, Xtra Savings, ends 25 Dec\)/
+  );
+  assert.match(textWithCard, /Estimated total: R28\.99/);
+
+  // Without a catalogue date, do not invent one
+  const textNoDate = buildOrderShareText({
+    order: {[rice.id]: 1},
+    byId,
+    ownedCards: ['xtra'],
+    todayOverride: '2026-12-24',
+  });
+  assert.equal(/Prices checked on/i.test(textNoDate), false);
+});
+
+test('all other share builders end with the exact tracked link and contain no personal details', () => {
+  const expectedFooter =
+    'Compare your own list free: https://www.grocerybuddyza.co.za/?utm_source=share&utm_medium=list';
+  assert.equal(
+    SHARED_LIST_TRACKED_URL,
+    'https://www.grocerybuddyza.co.za/?utm_source=share&utm_medium=list'
+  );
+  assert.equal(buildShareFooterLine('list'), expectedFooter);
+
+  const milk = makeProduct({id: 'pnp:m', name: 'Milk 2L', store: 'pnp', price: 30, cardPrice: 30, card: null});
+  const paydayMsg = buildPaydayWhatsAppText([{query: 'milk', label: 'Milk', product: milk, price: 30}]);
+  assert.ok(paydayMsg.endsWith(expectedFooter));
+
+  const splitMsg = buildTopSplitWhatsAppText(
+    {
+      mode: 'delivery',
+      cheapestSingle: {
+        store: 'pnp',
+        label: 'Pick n Pay',
+        goodsTotal: 30,
+        tripOrDeliveryCost: 35,
+        trueCostTotal: 65,
+        matchedCount: 1,
+        totalNeeds: 1,
+        items: [{needId: 'n1', productId: milk.id, name: milk.name, qty: 1, lineTotal: 30}],
+      },
+      bestTwoStoreSplit: null,
+    },
+    'Weekly'
+  );
+  assert.ok(splitMsg.endsWith(expectedFooter));
+
+  const stokvelMsg = buildStokvelWhatsAppText({
+    stokvel: {
+      id: 's1',
+      name: 'Family Stokvel',
+      type: 'hamper',
+      monthlyContribution: 100,
+      targetDate: '2026-12-30',
+      hamperTemplate: 'custom',
+      hamperLines: [{id: 'h1', query: 'rice 5kg', qtyPerHamper: 1}],
+      members: [],
+      ledger: [],
+      createdAt: 0,
+    },
+    cost: {
+      hamperCount: 2,
+      memberCount: 2,
+      lineMatches: [],
+      storeTotals: [],
+      cheapestSingleStore: {
+        store: 'pnp',
+        label: 'Pick n Pay',
+        total: 200,
+        matchedCount: 1,
+        totalLines: 1,
+        missingQueries: [],
+        perMemberShares: [100, 100],
+        perMemberEstimate: 100,
+      },
+      splitMixGoodsTotal: 200,
+      splitSavingGoodsOnly: 0,
+      splitExtraTripCost: 0,
+      splitTrueTotal: 200,
+      splitWinsAfterTravel: false,
+      splitSecondStore: null,
+      splitSecondStoreLabel: null,
+      splitPerMemberShares: [100, 100],
+      unmatchedQueries: [],
+      summarySentence: '',
+    },
+    pot: {
+      monthKeys: [],
+      dueMonthKeys: [],
+      futureMonthKeys: [],
+      paidSoFar: 0,
+      expectedToDate: 0,
+      projectedRemaining: 200,
+      projectedTotalPot: 200,
+      totalBehind: 0,
+      membersBehind: [],
+      memberStandings: [],
+    },
+    includeWhoHasPaid: false,
+  });
+  assert.ok(stokvelMsg.endsWith(expectedFooter));
+
+  const inflationMsg = buildPersonalInflationShareSummaryText({
+    status: 'ready',
+    repeatProductCount: 8,
+    minimumRequired: 8,
+    slipCount: 3,
+    monthCount: 2,
+    weightedInflationPct: 4.5,
+    items: [],
+  });
+  assert.ok(inflationMsg.endsWith(expectedFooter));
+
+  const tillMsg = buildTillSlipShareText({
+    headline: {text: 'Save on milk', tone: 'saving'},
+    productName: 'Milk 2L',
+    sizeLabel: '2L',
+    savingRand: 5,
+    stores: [{store: 'pnp', storeLabel: 'Pick n Pay', price: 30, formattedPrice: 'R30.00', isCheapest: true, isSamePriceTie: false}],
+    isExample: false,
+    validUntilLabel: 'Ends 25 Dec',
+    barcode: null,
+  } as unknown as Parameters<typeof buildTillSlipShareText>[0]);
+  assert.ok(tillMsg.endsWith(expectedFooter));
+
+  const basketSnap = {
+    date: '2026-12-19',
+    totalItems: 2,
+    tiers: {
+      branded: {cheapestCompleteShop: null, dearestCompleteShop: null, shops: [], items: [], updatedAt: ''},
+      storeBrand: {cheapestCompleteShop: null, dearestCompleteShop: null, shops: [], items: [], updatedAt: ''},
+    },
+  } as unknown as BasketIndexSnapshot;
+  assert.ok(buildBasketIndexShareText(basketSnap, 'branded').endsWith(expectedFooter));
+});
 

@@ -5,6 +5,7 @@ import {formatShortDate, formatZar, getShopInfo, getStoreLoyaltyProgram} from '.
 import {t, tFormat} from '../../lib/i18n';
 import {getSingleUnitPrice, parseSize} from '../../lib/matcher';
 import {formatMultiBuyLabel} from '../../lib/promoNormalizer';
+import {buildShareFooterLine, SHARED_LIST_TRACKED_URL} from '../../lib/shareLinks';
 import type {
   CatalogueMeta,
   IndexedProduct,
@@ -156,13 +157,11 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
       onShare(item);
       return;
     }
-    const shareText = `${item.name} — ${formatZar(cheapestPrice)} (${shopLabel})`;
-    const shareUrl =
-      typeof window !== 'undefined' ? window.location.href : 'https://www.grocerybuddyza.co.za';
+    const shareText = `${item.name} — ${formatZar(cheapestPrice)} (${shopLabel})\n${buildShareFooterLine('list')}`;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      void navigator.share({title: item.name, text: shareText, url: shareUrl}).catch(() => {});
+      void navigator.share({title: item.name, text: shareText, url: SHARED_LIST_TRACKED_URL}).catch(() => {});
     } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(`${shareText} ${shareUrl}`).catch(() => {});
+      void navigator.clipboard.writeText(shareText).catch(() => {});
     }
   };
 

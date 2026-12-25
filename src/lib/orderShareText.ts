@@ -1,9 +1,12 @@
 import {SHOPS} from '../data/categories';
 import {
   ENDED_ITEM_NOTICE,
+  formatShortDate,
   formatZar,
+  getEffectiveValidUntil,
   getJhbTodayIso,
   getShopInfo,
+  getStoreLoyaltyProgram,
   isSpecialExpired,
 } from './format';
 import {
@@ -13,6 +16,7 @@ import {
   getSingleUnitPrice,
 } from './matcher';
 import {formatMultiBuyLabel} from './promoNormalizer';
+import {buildShareFooterLine} from './shareLinks';
 import type {
   CatalogueMeta,
   CustomListItem,
@@ -32,6 +36,8 @@ export interface OrderPdfLineItem {
   lineSaved: number;
   unitDisplay: string;
   promoNote: string;
+  validUntil?: string;
+  shareNote?: string;
   expired?: boolean;
 }
 
@@ -107,6 +113,26 @@ export function sanitizePdfText(raw: string): string {
 
 function roundMoney(value: number): number {
   return Math.round((Number.isFinite(value) ? value : 0) * 100) / 100;
+}
+
+function formatCatalogueCheckedDate(raw?: string): string {
+  const clean = typeof raw === 'string' ? raw.trim() : '';
+  if (!clean || clean === 'recently') return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
+    const d = new Date(`${clean}T00:00:00`);
+    if (!Number.isNaN(d.getTime())) {
+      try {
+        return d.toLocaleDateString('en-ZA', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+      } catch {
+        return clean;
+      }
+    }
+  }
+  return clean;
 }
 
 function formatDateStamp(now: Date): {dateIso: string; generatedAtLabel: string} {
@@ -218,19 +244,29 @@ export function buildOrderPdfSummary({
       const lineSaved = computeOrderLineSaving(item, qty, ownedCards);
 
       const notes: string[] = [];
+      const shareLabels: string[] = [];
+      const validUntil = getEffectiveValidUntil(item, catalogueMeta?.shops[item.store]);
+      const cardProgramName = item.card ? getStoreLoyaltyProgram(item.store).name : '';
+
       if (item.multiBuy) {
-        notes.push(
-          `${formatMultiBuyLabel(item.multiBuy, item.card, item.store)}${
-            calc.multiBuyApplied ? ' (applied)' : ''
-          }`
-        );
+        const mbLabel = formatMultiBuyLabel(item.multiBuy, item.card, item.store);
+        notes.push(`${mbLabel}${calc.multiBuyApplied ? ' (applied)' : ''}`);
+        shareLabels.push(mbLabel);
       }
       if (item.card && item.cardPrice < item.price) {
+        const hasCard = ownedCards.includes(item.card);
         notes.push(
-          ownedCards.includes(item.card)
+          hasCard
             ? 'Card price'
             : `Shelf (${formatZar(item.cardPrice)} w/ card)`
         );
+        if (!item.multiBuy) {
+          shareLabels.push(
+            hasCard
+              ? cardProgramName
+              : `${formatZar(item.cardPrice)} w/ ${cardProgramName}`
+          );
+        }
       } else if (!item.multiBuy && item.combo.detailText) {
         notes.push(item.combo.detailText);
       } else if (
@@ -257,6 +293,8 @@ export function buildOrderPdfSummary({
           ? formatEffectiveUnitPrice(item, ownedCards)
           : '',
         promoNote: notes.join(' - '),
+        ...(validUntil ? {validUntil} : {}),
+        ...(shareLabels.length > 0 ? {shareNote: shareLabels.join(', ')} : {}),
         expired: false,
       };
     });
@@ -352,14 +390,27 @@ export function buildOrderShareText({
     showUnitPrices: false,
   });
 
+  const catalogueDate = formatCatalogueCheckedDate(
+    catalogueUpdated || catalogueMeta?.updated
+  );
   const lines: string[] = ['Grocery Buddy ZA Order:'];
+  if (catalogueDate) {
+    lines.push(`Prices checked on ${catalogueDate}`);
+  }
   for (const section of summary.stores) {
     lines.push(`\n${section.label}:`);
     for (const item of section.items) {
       if (item.expired) {
         lines.push(`- ${item.qty}x ${item.name} (${ENDED_ITEM_NOTICE})`);
       } else {
-        lines.push(`- ${item.qty}x ${item.name} (${formatZar(item.lineTotal)})`);
+        const parts: string[] = [formatZar(item.lineTotal)];
+        if (item.shareNote) {
+          parts.push(item.shareNote);
+        }
+        if (item.validUntil) {
+          parts.push(`ends ${formatShortDate(item.validUntil)}`);
+        }
+        lines.push(`- ${item.qty}x ${item.name} (${parts.join(', ')})`);
       }
     }
   }
@@ -375,6 +426,7 @@ export function buildOrderShareText({
     lines.push(`Estimated savings: ${formatZar(summary.estimatedSaved)}`);
   }
   lines.push('Prices vary by store and province.');
+  lines.push(buildShareFooterLine('list'));
 
   return lines.join('\n');
 }
