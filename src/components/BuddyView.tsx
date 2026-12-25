@@ -11,6 +11,7 @@ import {
 } from '../lib/basketEstimate';
 import {formatZar} from '../lib/format';
 import type {SingleItemSortMode} from '../lib/matcher';
+import type {ResultsComparisonPlan} from '../lib/resultsComparison';
 import type {ListItem} from '../lib/voiceListParser';
 import {BuddyBuildStep} from './buddy/BuddyBuildStep';
 import {BuddyResultsStep} from './buddy/BuddyResultsStep';
@@ -309,24 +310,19 @@ export function BuddyView({
     }
   };
 
-  const handleUseRecommendedPlan = () => {
-    if (comp.basketSplit.recommendedIsSplit && comp.basketSplit.hasSplitBenefit) {
+  const handleUseRecommendedPlan = (plan?: ResultsComparisonPlan) => {
+    if (plan?.recommendedStrategy === 'split' && plan.bestSplit) {
       onSelectMode('mix');
-      onNotify(`Applied ${comp.basketSplit.storeCountUsed}-store split to My Order`);
-      onNavigate('order');
-      return;
-    }
-    if (comp.primaryOneStop) {
-      if (comp.primaryOneStop.substitutes.length > 0) {
-        onApplyStoreWithSubstitutes(comp.primaryOneStop.store, comp.primaryOneStop.substitutes);
-      } else {
-        onSelectMode(comp.primaryOneStop.store);
-      }
+      onNotify(`Applied ${plan.bestSplit.labels.join(' + ')} split to My Order`);
+    } else if (plan?.recommendedStrategy === 'single' && plan.bestSingle) {
+      onSelectMode(plan.bestSingle.store);
+      onNotify(`Loaded ${plan.bestSingle.label} plan into My Order`);
+    } else if (comp.primaryOneStop) {
+      onSelectMode(comp.primaryOneStop.store);
       onNotify(`Loaded ${comp.primaryOneStop.label} plan into My Order`);
-      onNavigate('order');
-      return;
+    } else {
+      onSelectMode('mix');
     }
-    onSelectMode('mix');
     onNavigate('order');
   };
 

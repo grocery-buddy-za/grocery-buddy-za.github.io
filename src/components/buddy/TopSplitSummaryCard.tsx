@@ -94,7 +94,11 @@ export function TopSplitSummaryCard({
             Cheapest single store: {single.label}, {formatZar(single.trueCostTotal)}
           </p>
           <p className="text-xs text-[var(--gb-text-secondary)]">
-            Includes {formatZar(single.tripOrDeliveryCost)} {costKind}
+            {plan.mode === 'delivery'
+              ? `Includes ${formatZar(single.tripOrDeliveryCost)} delivery`
+              : branchDistancesKm[single.store]
+                ? `Includes ${formatZar(single.tripOrDeliveryCost)} fuel`
+                : "Travel isn't included"}
           </p>
         </div>
 
@@ -102,28 +106,26 @@ export function TopSplitSummaryCard({
           <p className="text-xs font-semibold text-[var(--gb-savings-on-soft)]">
             Best split across 2 stores
           </p>
-          {split ? (
+          {split && split.netSaving > 0 ? (
             <>
               <p className="text-sm sm:text-base font-bold text-[var(--gb-text)] gb-price tabular-nums">
                 Best split across 2 stores: {formatZar(split.trueCostTotal)}{' '}
                 <span className="font-semibold text-[var(--gb-savings-on-soft)]">
-                  (
-                  {split.netSaving > 0
-                    ? `saves ${formatZar(split.netSaving)}`
-                    : split.netSaving === 0
-                      ? 'R0.00 difference'
-                      : `${formatZar(Math.abs(split.netSaving))} more`}{' '}
-                  after {costKind})
+                  (saves {formatZar(split.netSaving)} after {costKind})
                 </span>
               </p>
               <p className="text-xs text-[var(--gb-text-secondary)]">
                 {split.labels[0]} + {split.labels[1]} ({formatZar(split.tripOrDeliveryCost)}{' '}
-                {costKind})
+                {plan.mode === 'delivery'
+                  ? 'delivery'
+                  : branchDistancesKm[split.stores[0]] && branchDistancesKm[split.stores[1]]
+                    ? 'fuel'
+                    : 'extra-stop cost'})
               </p>
             </>
           ) : (
             <p className="text-sm font-semibold text-[var(--gb-text)]">
-              One store ({single.label}) already covers your whole list cheapest.
+              One store is best ({single.label}).
             </p>
           )}
         </div>
