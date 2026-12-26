@@ -1,5 +1,24 @@
 {
-  "updated": "2026-12-18",
-  "totalPending": 0,
-  "items": []
+  "updated": "2026-12-26",
+  "totalPending": 3,
+  "items": [
+    {
+      "shop": "spar",
+      "name": "SPAR freshline Blueberries (125g)",
+      "headTerm": "blueberries",
+      "reason": "unapproved-produce-candidate:blueberries"
+    },
+    {
+      "shop": "spar",
+      "name": "SPAR freshline Strawberries (250g)",
+      "headTerm": "strawberries",
+      "reason": "unapproved-produce-candidate:strawberries"
+    },
+    {
+      "shop": "spar",
+      "name": "SPAR freshline Spinach (300g)",
+      "headTerm": "spinach",
+      "reason": "unapproved-produce-candidate:spinach"
+    }
+  ]
 }
