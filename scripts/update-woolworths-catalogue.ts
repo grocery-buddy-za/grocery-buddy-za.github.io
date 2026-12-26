@@ -8,7 +8,12 @@ import {
   findCrossStoreNationalBrandImage,
   matchWooliesItemInIndex,
 } from '../src/lib/imageIndexes';
-import {isPrivateStoreBrandName, makeBrandCacheKey} from '../src/lib/imageMatching';
+import {
+  isImageUrlSizeCompatible,
+  isPrivateStoreBrandName,
+  isSizeAndPackCompatible,
+  makeBrandCacheKey,
+} from '../src/lib/imageMatching';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -484,13 +489,18 @@ async function main() {
       }
       if (!isPrivateStoreBrandName(item.name)) {
         const bk = makeBrandCacheKey(item.name);
-        if (bk && brand[bk]) {
+        if (
+          bk &&
+          brand[bk] &&
+          isSizeAndPackCompatible(item.name, bk) &&
+          isImageUrlSizeCompatible(item.name, brand[bk])
+        ) {
           exact[key] = brand[bk];
           brandHits += 1;
           continue;
         }
         const cross = findCrossStoreNationalBrandImage(item.name, 'woolworths', refBuckets);
-        if (cross) {
+        if (cross && isImageUrlSizeCompatible(item.name, cross)) {
           exact[key] = cross;
           crossStoreHits += 1;
         }

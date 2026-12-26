@@ -4,8 +4,11 @@ import {
   cleanHotlinkSearchTerm,
   hasCompetingStoreUrlHost,
   isGenericUnbrandedItemName,
+  isImageUrlSizeCompatible,
+  isSizeAndPackCompatible,
   isStrictHotlinkMatch,
   makeBrandCacheKey,
+  parseProductSizeAndPack,
 } from './imageMatching';
 
 test('normalizes apostrophes and spaced units when searching and building brand keys', () => {
@@ -116,3 +119,52 @@ test('blocks generic unbranded bakery/fresh/butchery items across stores and det
     false
   );
 });
+
+test('rejects mismatched sizes, units, and single-vs-multipack combinations', () => {
+  assert.equal(isSizeAndPackCompatible('Long Life Full Cream Milk 250 ml', 'Long Life Full Cream Milk 1 L'), false);
+  assert.equal(isSizeAndPackCompatible('Long Life Full Cream Milk 250 ml', 'Long Life Full Cream Milk 6 x 250 ml'), false);
+  assert.equal(isSizeAndPackCompatible('Long Life Full Cream Milk 250 ml', 'Long Life Full Cream Milk 6 x 1 L'), false);
+  assert.equal(isSizeAndPackCompatible('Long Life Full Cream Milk 1 L', 'Long Life Full Cream Milk 6 x 1 L'), false);
+  assert.equal(isSizeAndPackCompatible('Long Life Full Cream Milk 6 x 250 ml', 'Long Life Full Cream Milk 1.5 L'), false);
+  assert.equal(isSizeAndPackCompatible('Twinsaver Toilet Rolls 8 Pack', 'Twinsaver Toilet Rolls 18 Rolls'), false);
+  assert.equal(isSizeAndPackCompatible('Spice Season Shisanyama 200g', 'Robertsons Shisanyama 200ml'), false);
+  assert.equal(isSizeAndPackCompatible('Rainbow Slaw 300 g', 'Rainbow Slaw 350 g'), false);
+  assert.equal(isSizeAndPackCompatible('Sugarlean Jellies 70 g', 'Amajoya Candy 75 g'), false);
+  assert.equal(isSizeAndPackCompatible('Clover Full Cream Milk 6 x 1L', 'Clover UHT Milk 6x1000ml'), true);
+});
+
+test('validates Woolworths URL slugs without false positives on nappy weight ranges or formula stages', () => {
+  assert.equal(
+    isImageUrlSizeCompatible(
+      'Long Life Full Cream Milk 250 ml',
+      'https://assets.woolworthsstatic.co.za/Long-Life-Full-Cream-Milk-6-x-1-L-6009189123456.jpg'
+    ),
+    false
+  );
+  assert.equal(
+    isImageUrlSizeCompatible(
+      'Long Life Full Cream Milk 6 x 1 L',
+      'https://assets.woolworthsstatic.co.za/Long-Life-Full-Cream-Milk-6-x-1-L-6009189123456.jpg'
+    ),
+    true
+  );
+  assert.equal(
+    isImageUrlSizeCompatible(
+      'Grapefruit 300 g',
+      'https://assets.woolworthsstatic.co.za/Sparkling-Ruby-Grapefruit-Drink-Can-300-ml-6009233360428.jpg'
+    ),
+    false
+  );
+  assert.deepEqual(
+    parseProductSizeAndPack('Pampers-Premium-Care-No-3-6-10-kg-Nappies-60-pk', {isSlug: true}),
+    {pack: 60, hasExplicitPack: true, unitValue: null, unit: null, totalValue: null}
+  );
+  assert.equal(
+    isImageUrlSizeCompatible(
+      'Alula Gold 3 900 g',
+      'https://assets.woolworthsstatic.co.za/Alula-Gold-3-900-g-6009123456789.jpg'
+    ),
+    true
+  );
+});
+

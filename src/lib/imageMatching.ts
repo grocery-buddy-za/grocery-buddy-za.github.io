@@ -425,22 +425,299 @@ export function tokenizeHotlinkName(s: string): string[] {
     .map(normalizeWordToken);
 }
 
+export interface ProductSizeAndPack {
+  pack: number;
+  hasExplicitPack: boolean;
+  unitValue: number | null;
+  unit: 'g' | 'ml' | null;
+  totalValue: number | null;
+}
+
+const STAGE_PREFIX_RE =
+  /(?:^|[\s_-])(?:gold|stage|no|size|step|number|tier|level|formula|baby|toddler|phase|type|series|model|pack|size)\s*$/i;
+
+function normalizeUnitValue(
+  rawVal: string,
+  rawUnit: string
+): {value: number; unit: 'g' | 'ml'} {
+  let val = parseFloat(rawVal.replace(',', '.'));
+  const u = rawUnit.toLowerCase().replace('ℓ', 'l');
+  let unit: 'g' | 'ml';
+  if (u === 'kg') {
+    val *= 1000;
+    unit = 'g';
+  } else if (u === 'mg') {
+    val /= 1000;
+    unit = 'g';
+  } else if (u === 'l' || u === 'lt' || u === 'ltr') {
+    val *= 1000;
+    unit = 'ml';
+  } else if (u === 'cl') {
+    val *= 10;
+    unit = 'ml';
+  } else if (u === 'g') {
+    unit = 'g';
+  } else {
+    unit = 'ml';
+  }
+  return {value: Math.round(val * 100) / 100, unit};
+}
+
+function preprocessSizeText(raw: string, isSlug = false): string {
+  let s = String(raw || '')
+    .toLowerCase()
+    .replace(/ℓ/g, 'l')
+    .replace(/×/g, 'x')
+    .replace(/(\d+),\s*(\d+)\s*(kg|g|ml|l|lt|ltr|cl|mg)\b/gi, '$1.$2$3');
+
+  // Remove nappy/diaper weight ranges like "(6 - 10 kg)", "6-10-kg", "15 kg and up"
+  s = s.replace(/\b\d+\s*[-–—]\s*\d+[\s_-]*kg\b/gi, ' ');
+  s = s.replace(/\b\d+[\s_-]*kg[\s_-]*(?:and|\+)[\s_-]*(?:up|over)\b/gi, ' ');
+
+  if (isSlug) {
+    // Restore hyphenated multipacks in URL slugs: "6-x-1-l" -> "6x1l", "2-x-125-g" -> "2x125g"
+    s = s.replace(
+      /\b(\d+)-x-(\d+)-(\d{1,3})-(kg|g|ml|l|lt|ltr|cl|mg)\b/gi,
+      (_m, p, a, b, u) => {
+        const isMassOrVolBig = /^(?:kg|l|lt|ltr)$/i.test(u);
+        if (isMassOrVolBig || b.length === 1) {
+          return `${p}x${a}.${b}${u}`;
+        }
+        return `${p}x${a} ${b}${u}`;
+      }
+    );
+    s = s.replace(
+      /\b(\d+)-x-(\d+)-(kg|g|ml|l|lt|ltr|cl|mg)\b/gi,
+      '$1x$2$3'
+    );
+    // Restore hyphenated decimals in URL slugs: "1-5-l" -> "1.5l", "31-3-g" -> "31.3g", "1-035-l" -> "1.035l"
+    // Avoid stage numbers ("alula-gold-3-900-g") and weight ranges ("6-10-kg" already removed above).
+    s = s.replace(
+      /\b(\d+)-(\d{1,3})-(kg|g|ml|l|lt|ltr|cl|mg)\b/gi,
+      (full, a, b, u, offset, str) => {
+        const before = str.slice(Math.max(0, offset - 16), offset);
+        if (STAGE_PREFIX_RE.test(before)) {
+          return `${a} ${b}${u}`;
+        }
+        const isBigUnit = /^(?:kg|l|lt|ltr)$/i.test(u);
+        if (isBigUnit || b.length === 1) {
+          return `${a}.${b}${u}`;
+        }
+        return `${a} ${b}${u}`;
+      }
+    );
+    s = s.replace(/[_-]+/g, ' ');
+  } else {
+    s = s.replace(/[_-]+/g, ' ');
+  }
+
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+export function parseProductSizeAndPack(
+  raw: string,
+  options?: {isSlug?: boolean}
+): ProductSizeAndPack | null {
+  const s = preprocessSizeText(raw, Boolean(options?.isSlug));
+  if (!s) return null;
+
+  // 1) Multipack with unit size: "6 x 1 l", "6x250ml", "2 x 125 g", "1 x 1.5 l"
+  const multiMatch = s.match(
+    /\b(\d+)\s*x\s*(\d+(?:\.\d+)?)\s*(kg|g|ml|l|lt|ltr|cl|mg)\b/i
+  );
+  if (multiMatch) {
+    const count = Number(multiMatch[1]);
+    const {value, unit} = normalizeUnitValue(multiMatch[2], multiMatch[3]);
+    if (count >= 1 && count <= 500 && Number.isFinite(value) && value > 0) {
+      return {
+        pack: count,
+        hasExplicitPack: true,
+        unitValue: value,
+        unit,
+        totalValue: Math.round(count * value * 100) / 100,
+      };
+    }
+  }
+
+  // 2) Multipack with count word: "1 x 18 rolls", "2 x 12 pack"
+  const multiPackOnly = s.match(
+    /\b(\d+)\s*x\s*(\d+)\s*(?:rolls?|pack|pk|pck|eggs?|sachets?|bags?|cans?|bottles?|tins?|bars?|pods?|caps(?:ules)?|tabs(?:lets)?|wipes?|pads?|sheets?|pcs?|pieces?|s\b)/i
+  );
+  if (multiPackOnly) {
+    const p1 = Number(multiPackOnly[1]);
+    const p2 = Number(multiPackOnly[2]);
+    const total = p1 * p2;
+    if (total >= 2 && total <= 500) {
+      return {
+        pack: total,
+        hasExplicitPack: true,
+        unitValue: null,
+        unit: null,
+        totalValue: null,
+      };
+    }
+  }
+
+  // 3) Single unit size (ignore "per kg" / "p/kg" with no number)
+  const sizeMatch = s.match(
+    /\b(\d+(?:\.\d+)?)\s*(kg|g|ml|l|lt|ltr|cl|mg)\b/i
+  );
+  const parsedSize = sizeMatch
+    ? normalizeUnitValue(sizeMatch[1], sizeMatch[2])
+    : null;
+
+  // 4) Pack count words: "pack of 6", "6 pack", "6 pk", "18 rolls", "60s"
+  const packOfMatch = s.match(/\b(?:pack|box|case|tray|bundle)\s*of\s*(\d+)\b/i);
+  const packCountRe =
+    /\b(\d+)\s*(?:pack|pk|pck|rolls?|eggs?|sachets?|bags?|cans?|bottles?|tins?|bars?|pods?|caps(?:ules)?|tabs(?:lets)?|wipes?|nappies|diapers|pads|sheets?|pcs?|pieces?|s\b)/gi;
+  let packFromCount = 0;
+  let m: RegExpExecArray | null;
+  while ((m = packCountRe.exec(s)) !== null) {
+    const before = s.slice(Math.max(0, m.index - 16), m.index);
+    if (/(?:^|[\s_-])(?:no|size|stage|step|number|tier|level|phase|type)\s*$/i.test(before)) {
+      continue;
+    }
+    const n = Number(m[1]);
+    if (n >= 2 && n <= 500) {
+      packFromCount = n;
+      break;
+    }
+  }
+  const rawPack = packOfMatch ? Number(packOfMatch[1]) : packFromCount;
+  const hasPack = rawPack >= 2 && rawPack <= 500;
+
+  if (parsedSize && Number.isFinite(parsedSize.value) && parsedSize.value > 0) {
+    const pack = hasPack ? rawPack : 1;
+    return {
+      pack,
+      hasExplicitPack: hasPack,
+      unitValue: parsedSize.value,
+      unit: parsedSize.unit,
+      totalValue: Math.round(pack * parsedSize.value * 100) / 100,
+    };
+  }
+
+  if (hasPack) {
+    return {
+      pack: rawPack,
+      hasExplicitPack: true,
+      unitValue: null,
+      unit: null,
+      totalValue: null,
+    };
+  }
+
+  return null;
+}
+
 export function extractPackNumber(name: string): number | null {
-  const m = name.match(/\b(\d+)\s*(?:-?\s*pack|pk|s\b|eggs\b|rolls\b)/i);
-  if (!m) return null;
-  const n = Number(m[1]);
-  return n >= 2 && n <= 200 ? n : null;
+  const parsed = parseProductSizeAndPack(name);
+  return parsed && parsed.pack > 1 ? parsed.pack : null;
 }
 
 export function extractSizeGramsOrMl(name: string): number | null {
-  const m = name.match(
-    /(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|ℓ)\b/i
-  );
-  if (!m) return null;
-  const mult = Number(m[1]) || 1;
-  const val = parseFloat(m[2].replace(',', '.')) * mult;
-  const unit = m[3].toLowerCase().replace('ℓ', 'l');
-  return unit === 'kg' || unit === 'l' ? val * 1000 : val;
+  const parsed = parseProductSizeAndPack(name);
+  return parsed?.totalValue ?? null;
+}
+
+/**
+ * Returns true only when the source product's size and pack count match the target item.
+ * - Single (pack 1) never matches a multipack (e.g. 6 x 1L, 6 pack).
+ * - Multipack counts must match exactly (6 x 250ml !== 1.5L, 8 pack !== 18 rolls).
+ * - Units must match (200g !== 200ml).
+ * - Per-unit sizes must match within tolerance (default 3%).
+ */
+export function isSizeAndPackCompatible(
+  queryName: string,
+  candidateName: string,
+  options?: {
+    candidateIsSlug?: boolean;
+    tolerance?: number;
+  }
+): boolean {
+  const q = parseProductSizeAndPack(queryName);
+  const c = parseProductSizeAndPack(candidateName, {
+    isSlug: options?.candidateIsSlug,
+  });
+  const tolerance = options?.tolerance ?? 0.03;
+
+  if (!q && !c) return true;
+  if (!q && c) {
+    // Do not assign a multipack photo to an item with no pack count.
+    return c.pack === 1;
+  }
+  if (q && !c) {
+    // Do not assign an unsized candidate photo to an explicit multipack item.
+    return q.pack === 1;
+  }
+
+  if (q!.pack !== c!.pack) {
+    return false;
+  }
+
+  if (q!.unit && c!.unit) {
+    if (q!.unit !== c!.unit) {
+      return false;
+    }
+    if (q!.unitValue && c!.unitValue) {
+      const diffRatio =
+        Math.abs(q!.unitValue - c!.unitValue) /
+        Math.max(q!.unitValue, c!.unitValue);
+      if (diffRatio > tolerance) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
+const WOOLIES_CDN_SLUG_RE =
+  /^https?:\/\/assets\.woolworthsstatic\.co\.za\/([^/?#]+)\.jpe?g/i;
+const R2_OR_CUSTOM_SLUG_RE =
+  /^https?:\/\/(?:images\.grocerybuddyza\.co\.za|pub-[a-f0-9]+\.r2\.dev)\/[^/]+\/([^/?#]+?)(?:-[a-f0-9]{6,16})?\.(?:webp|jpe?g|png)/i;
+
+/**
+ * Extracts the source product name embedded in a retailer CDN URL slug, when present.
+ */
+export function extractProductNameFromImageUrl(
+  url?: string | null
+): {name: string; isSlug: true} | null {
+  if (!url) return null;
+  const trimmed = String(url).trim();
+  const wm = trimmed.match(WOOLIES_CDN_SLUG_RE);
+  if (wm?.[1]) {
+    let stem = decodeURIComponent(wm[1]);
+    stem = stem.replace(/-\d{6,14}(?:_\d+)?$/, '');
+    const slugName = stem.replace(/\s+/g, ' ').trim();
+    if (slugName) return {name: slugName, isSlug: true};
+  }
+  const rm = trimmed.match(R2_OR_CUSTOM_SLUG_RE);
+  if (rm?.[1]) {
+    const stem = decodeURIComponent(rm[1]);
+    // Skip pure hash filenames like "1ca9b814b8d6387d"
+    if (/^[a-f0-9]{12,40}$/i.test(stem)) return null;
+    if (stem.includes('-')) {
+      return {name: stem, isSlug: true};
+    }
+  }
+  return null;
+}
+
+/**
+ * Checks whether an image URL whose filename/slug encodes a source product name
+ * is compatible with the target item's size and pack count.
+ */
+export function isImageUrlSizeCompatible(
+  itemName: string,
+  imageUrl?: string | null
+): boolean {
+  if (!itemName || !imageUrl) return true;
+  const extracted = extractProductNameFromImageUrl(imageUrl);
+  if (!extracted) return true;
+  return isSizeAndPackCompatible(itemName, extracted.name, {
+    candidateIsSlug: extracted.isSlug,
+  });
 }
 
 export function isStrictHotlinkMatch(
@@ -519,15 +796,7 @@ export function isStrictHotlinkMatch(
     return false;
   }
 
-  const qPack = extractPackNumber(queryName);
-  const cPack = extractPackNumber(candidateName);
-  if (qPack && cPack && qPack !== cPack) {
-    return false;
-  }
-
-  const qSize = extractSizeGramsOrMl(queryName);
-  const cSize = extractSizeGramsOrMl(candidateName);
-  if (qSize && cSize && Math.abs(qSize - cSize) / Math.max(qSize, 1) > 0.35) {
+  if (!isSizeAndPackCompatible(queryName, candidateName)) {
     return false;
   }
 

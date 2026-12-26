@@ -65,6 +65,30 @@ test('matches Woolworths items by exact slug, size-typo fallback, and blocks wro
   );
 });
 
+test('Woolworths index matcher never maps single 250 ml or 1 L milk to a 6 x 1 L pack photo', () => {
+  const entries = buildWooliesSlugEntries({
+    'https://assets.woolworthsstatic.co.za/Long-Life-Full-Cream-Milk-6-x-1-L-6009100000001.jpg?V=abc&&w=310&q=85':
+      'images/40215f68160b082b.jpg',
+  });
+
+  assert.equal(
+    matchWooliesItemInIndex('Long Life Full Cream Milk 250 ml', entries),
+    null
+  );
+  assert.equal(
+    matchWooliesItemInIndex('Long Life Full Cream Milk 1 L', entries),
+    null
+  );
+  assert.equal(
+    matchWooliesItemInIndex('Long Life Full Cream Milk 6 x 250 ml', entries),
+    null
+  );
+  assert.equal(
+    matchWooliesItemInIndex('Long Life Full Cream Milk 6 x 1 L', entries)?.localPath,
+    `${PRODUCT_IMAGES_BASE_URL}woolies/40215f68160b082b.jpg`
+  );
+});
+
 test('maps live Woolworths, Checkers Sixty60, and PnP URLs to hosted assets when indexed', () => {
   const lookup = buildLocalIndexLookup(
     {
@@ -141,6 +165,24 @@ test('cross-store national brand matcher shares PnP/Woolworths photos without le
   assert.equal(
     findCrossStoreNationalBrandImage(
       'Checkers Housebrand Full Cream Milk 1L',
+      'checkers',
+      refs
+    ),
+    null
+  );
+
+  // Single 1L or 250ml never matches a 6 x 1L multipack photo
+  assert.equal(
+    findCrossStoreNationalBrandImage(
+      'Clover Full Cream UHT Milk 1L',
+      'checkers',
+      refs
+    ),
+    null
+  );
+  assert.equal(
+    findCrossStoreNationalBrandImage(
+      'Clover Full Cream UHT Milk 250ml',
       'checkers',
       refs
     ),

@@ -157,20 +157,93 @@ function tokenizeName(s) {
     .map(normalizeWordToken);
 }
 
-function extractPackNumber(name) {
-  const m = name.match(/\b(\d+)\s*(?:-?\s*pack|pk|s\b|eggs\b|rolls\b)/i);
-  if (!m) return null;
-  const n = Number(m[1]);
-  return n >= 2 && n <= 200 ? n : null;
+const STAGE_PREFIX_RE =
+  /(?:^|[\s_-])(?:gold|stage|no|size|step|number|tier|level|formula|baby|toddler|phase|type|series|model|pack)\s*$/i;
+
+function normalizeUnitVal(rawVal, rawUnit) {
+  let val = parseFloat(String(rawVal).replace(',', '.'));
+  const u = String(rawUnit).toLowerCase().replace('ℓ', 'l');
+  let unit;
+  if (u === 'kg') { val *= 1000; unit = 'g'; }
+  else if (u === 'mg') { val /= 1000; unit = 'g'; }
+  else if (u === 'l' || u === 'lt' || u === 'ltr') { val *= 1000; unit = 'ml'; }
+  else if (u === 'cl') { val *= 10; unit = 'ml'; }
+  else if (u === 'g') { unit = 'g'; }
+  else { unit = 'ml'; }
+  return {value: Math.round(val * 100) / 100, unit};
 }
 
-function extractSizeGramsOrMl(name) {
-  const m = name.match(/(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|ℓ)\b/i);
-  if (!m) return null;
-  const mult = Number(m[1]) || 1;
-  const val = parseFloat(m[2].replace(',', '.')) * mult;
-  const unit = m[3].toLowerCase().replace('ℓ', 'l');
-  return unit === 'kg' || unit === 'l' ? val * 1000 : val;
+function parseSizeAndPack(name, isSlug = false) {
+  let s = String(name || '')
+    .toLowerCase()
+    .replace(/ℓ/g, 'l')
+    .replace(/×/g, 'x')
+    .replace(/(\d+),\s*(\d+)\s*(kg|g|ml|l|lt|ltr|cl|mg)\b/gi, '$1.$2$3')
+    .replace(/\b\d+\s*[-–—]\s*\d+[\s_-]*kg\b/gi, ' ')
+    .replace(/\b\d+[\s_-]*kg[\s_-]*(?:and|\+)[\s_-]*(?:up|over)\b/gi, ' ');
+  if (isSlug) {
+    s = s
+      .replace(/\b(\d+)-x-(\d+)-(\d{1,3})-(kg|g|ml|l|lt|ltr|cl|mg)\b/gi, (_m, p, a, b, u) =>
+        /^(?:kg|l|lt|ltr)$/i.test(u) || b.length === 1 ? `${p}x${a}.${b}${u}` : `${p}x${a} ${b}${u}`
+      )
+      .replace(/\b(\d+)-x-(\d+)-(kg|g|ml|l|lt|ltr|cl|mg)\b/gi, '$1x$2$3')
+      .replace(/\b(\d+)-(\d{1,3})-(kg|g|ml|l|lt|ltr|cl|mg)\b/gi, (_m, a, b, u, offset, str) => {
+        const before = str.slice(Math.max(0, offset - 16), offset);
+        if (STAGE_PREFIX_RE.test(before)) return `${a} ${b}${u}`;
+        return /^(?:kg|l|lt|ltr)$/i.test(u) || b.length === 1 ? `${a}.${b}${u}` : `${a} ${b}${u}`;
+      });
+  }
+  s = s.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!s) return null;
+
+  const multi = s.match(/\b(\d+)\s*x\s*(\d+(?:\.\d+)?)\s*(kg|g|ml|l|lt|ltr|cl|mg)\b/i);
+  if (multi) {
+    const count = Number(multi[1]);
+    const {value, unit} = normalizeUnitVal(multi[2], multi[3]);
+    if (count >= 1 && count <= 500 && Number.isFinite(value) && value > 0) {
+      return {pack: count, unitValue: value, unit};
+    }
+  }
+  const multiPackOnly = s.match(/\b(\d+)\s*x\s*(\d+)\s*(?:rolls?|pack|pk|pck|eggs?|sachets?|bags?|cans?|bottles?|tins?|bars?|pods?|caps(?:ules)?|tabs(?:lets)?|wipes?|pads?|sheets?|pcs?|pieces?|s\b)/i);
+  if (multiPackOnly) {
+    const total = Number(multiPackOnly[1]) * Number(multiPackOnly[2]);
+    if (total >= 2 && total <= 500) return {pack: total, unitValue: null, unit: null};
+  }
+  const sizeMatch = s.match(/\b(\d+(?:\.\d+)?)\s*(kg|g|ml|l|lt|ltr|cl|mg)\b/i);
+  const parsedSize = sizeMatch ? normalizeUnitVal(sizeMatch[1], sizeMatch[2]) : null;
+  const packOf = s.match(/\b(?:pack|box|case|tray|bundle)\s*of\s*(\d+)\b/i);
+  const packCountRe = /\b(\d+)\s*(?:pack|pk|pck|rolls?|eggs?|sachets?|bags?|cans?|bottles?|tins?|bars?|pods?|caps(?:ules)?|tabs(?:lets)?|wipes?|nappies|diapers|pads|sheets?|pcs?|pieces?|s\b)/gi;
+  let packFromCount = 0;
+  let pm;
+  while ((pm = packCountRe.exec(s)) !== null) {
+    const before = s.slice(Math.max(0, pm.index - 16), pm.index);
+    if (/(?:^|[\s_-])(?:no|size|stage|step|number|tier|level|phase|type)\s*$/i.test(before)) continue;
+    const n = Number(pm[1]);
+    if (n >= 2 && n <= 500) { packFromCount = n; break; }
+  }
+  const rawPack = packOf ? Number(packOf[1]) : packFromCount;
+  const hasPack = rawPack >= 2 && rawPack <= 500;
+  if (parsedSize && Number.isFinite(parsedSize.value) && parsedSize.value > 0) {
+    return {pack: hasPack ? rawPack : 1, unitValue: parsedSize.value, unit: parsedSize.unit};
+  }
+  if (hasPack) return {pack: rawPack, unitValue: null, unit: null};
+  return null;
+}
+
+function isSizeAndPackCompatible(queryName, candidateName, tolerance = 0.03) {
+  const q = parseSizeAndPack(queryName);
+  const c = parseSizeAndPack(candidateName);
+  if (!q && !c) return true;
+  if (!q && c) return c.pack === 1;
+  if (q && !c) return q.pack === 1;
+  if (q.pack !== c.pack) return false;
+  if (q.unit && c.unit) {
+    if (q.unit !== c.unit) return false;
+    if (q.unitValue && c.unitValue && Math.abs(q.unitValue - c.unitValue) / Math.max(q.unitValue, c.unitValue) > tolerance) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function isStrictMatch(queryName, candidateName, store, candidateStore) {
@@ -226,15 +299,7 @@ function isStrictMatch(queryName, candidateName, store, candidateStore) {
   const ratio = effectiveQ.length ? hits / effectiveQ.length : 0;
   if (ratio < 0.55 || hits < Math.min(2, effectiveQ.length)) return false;
 
-  const qPack = extractPackNumber(queryName);
-  const cPack = extractPackNumber(candidateName);
-  if (qPack && cPack && qPack !== cPack) return false;
-
-  const qSize = extractSizeGramsOrMl(queryName);
-  const cSize = extractSizeGramsOrMl(candidateName);
-  if (qSize && cSize && Math.abs(qSize - cSize) / Math.max(qSize, 1) > 0.35) return false;
-
-  return true;
+  return isSizeAndPackCompatible(queryName, candidateName);
 }
 
 async function queryPnp(name, store, compact = false) {

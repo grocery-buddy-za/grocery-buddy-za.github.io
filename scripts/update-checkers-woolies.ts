@@ -10,9 +10,8 @@ import {
 } from '../src/lib/checkersDeals';
 import {
   cleanHotlinkSearchTerm,
-  extractPackNumber,
-  extractSizeGramsOrMl,
   isPrivateStoreBrandName,
+  isSizeAndPackCompatible,
   isStrictHotlinkMatch,
   makeBrandCacheKey,
   tokenizeHotlinkName,
@@ -69,16 +68,9 @@ async function fetchGitHubPublicImgHashes(): Promise<{
 }
 
 function isWooliesTokenMatch(queryName: string, candName: string): boolean {
+  if (!isSizeAndPackCompatible(queryName, candName)) return false;
   if (isStrictHotlinkMatch(queryName, candName, 'woolworths', 'woolworths')) {
     return true;
-  }
-  const qPack = extractPackNumber(queryName);
-  const cPack = extractPackNumber(candName);
-  if (qPack && cPack && qPack !== cPack) return false;
-  const qSize = extractSizeGramsOrMl(queryName);
-  const cSize = extractSizeGramsOrMl(candName);
-  if (qSize && cSize && Math.abs(qSize - cSize) / Math.max(qSize, 1) > 0.2) {
-    return false;
   }
   const qTokens = tokenizeHotlinkName(queryName).filter(
     (t) => !/^(?:\d+x)?\d+(?:g|kg|ml|l|ℓ|s|pk)?$/i.test(t)

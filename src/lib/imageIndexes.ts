@@ -4,6 +4,7 @@ import {
   extractPackNumber,
   extractSizeGramsOrMl,
   isPrivateStoreBrandName,
+  isSizeAndPackCompatible,
   isStrictHotlinkMatch,
   normalizeWordToken,
   tokenizeHotlinkName,
@@ -154,37 +155,30 @@ export function matchWooliesItemInIndex(
   const targetKey = canonicalSlugKey(itemName);
   if (!targetKey) return null;
 
-  // Tier 1: Exact canonical slug match (handles trademark signs, apostrophes, spaced units)
-  const exactHit = entries.find((e) => e.canonicalKey === targetKey);
+  // Tier 1: Exact canonical slug match (still guard size and pack count)
+  const exactHit = entries.find(
+    (e) =>
+      e.canonicalKey === targetKey &&
+      isSizeAndPackCompatible(itemName, e.slugName)
+  );
   if (exactHit) return exactHit;
 
   const qNonSize = makeNonSizeTokens(itemName);
   const qNonSizeKey = qNonSize.join(' ');
-  const qPack = extractPackNumber(itemName);
-  const qSize = extractSizeGramsOrMl(itemName);
 
-  // Tier 2: Identical non-size words (when no conflicting size variants exist in index)
+  // Tier 2: Identical non-size words ONLY when size and pack count match strictly
   if (qNonSize.length >= 2) {
-    const sameBase = entries.filter((e) => e.nonSizeKey === qNonSizeKey);
+    const sameBase = entries.filter(
+      (e) =>
+        e.nonSizeKey === qNonSizeKey &&
+        isSizeAndPackCompatible(itemName, e.slugName)
+    );
     if (sameBase.length > 0) {
-      const exactSizeOrPack = sameBase.find((e) => {
-        if (qPack && e.pack && qPack !== e.pack) return false;
-        if (qSize && e.sizeMlOrG) {
-          return Math.abs(qSize - e.sizeMlOrG) / Math.max(qSize, 1) <= 0.1;
-        }
-        return true;
-      });
-      if (exactSizeOrPack) return exactSizeOrPack;
-
-      // Single unique pack/size entry (e.g., typo '4300 ml' -> '300 ml' or '1600 ml' -> '160 ml')
-      const uniqueSlugs = new Set(sameBase.map((e) => e.canonicalKey));
-      if (uniqueSlugs.size === 1) {
-        return sameBase[0];
-      }
+      return sameBase[0];
     }
   }
 
-  // Tier 3: High symmetric token overlap with exact pack/size guard (e.g., dropped/added minor word)
+  // Tier 3: High symmetric token overlap with strict size and pack guard
   if (qNonSize.length >= 3) {
     const qSet = new Set(qNonSize);
     let best: WooliesSlugEntry | null = null;
@@ -195,8 +189,7 @@ export function matchWooliesItemInIndex(
       if (!isStrictHotlinkMatch(itemName, e.slugName, 'woolworths', 'woolworths')) {
         continue;
       }
-      if (qPack !== e.pack && (qPack !== null || e.pack !== null)) continue;
-      if (qSize && e.sizeMlOrG && Math.abs(qSize - e.sizeMlOrG) / Math.max(qSize, 1) > 0.1) {
+      if (!isSizeAndPackCompatible(itemName, e.slugName)) {
         continue;
       }
       const cSet = new Set(e.nonSizeTokens);
@@ -422,10 +415,7 @@ export function findCrossStoreNationalBrandImage(
     if (!isStrictHotlinkMatch(itemName, cand.name, targetStore, cand.store)) {
       continue;
     }
-    const cPack = extractPackNumber(cand.name);
-    if (qPack && cPack && qPack !== cPack) continue;
-    const cSize = extractSizeGramsOrMl(cand.name);
-    if (qSize && cSize && Math.abs(qSize - cSize) / Math.max(qSize, 1) > 0.25) {
+    if (!isSizeAndPackCompatible(itemName, cand.name)) {
       continue;
     }
 

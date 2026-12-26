@@ -5,6 +5,7 @@ import {useInView} from '../hooks/useIntersectionObserver';
 import {formatZar, getShopInfo} from '../lib/format';
 import {t, tFormat} from '../lib/i18n';
 import {acquireImageLoadSlot} from '../lib/imageLoadQueue';
+import {isImageUrlSizeCompatible} from '../lib/imageMatching';
 import {
   markOnlineImageFailed,
   PLACEHOLDER_PNG_URL,
@@ -122,6 +123,7 @@ export function ItemTile({
       const resolved = resolveProductImageSrc(raw, store);
       if (!resolved) return;
       if (seen.has(resolved) || hasImageFailed(resolved)) return;
+      if (!isImageUrlSizeCompatible(name, resolved)) return;
       seen.add(resolved);
       list.push({
         url: resolved,
@@ -135,7 +137,7 @@ export function ItemTile({
       add(fallbackImage, true);
     }
     return list;
-  }, [imageWeb, imageUrl, image, fallbackImage, store]);
+  }, [imageWeb, imageUrl, image, fallbackImage, name, store]);
 
   const [explicitIndex, setExplicitIndex] = useState(0);
   const [explicitExhausted, setExplicitExhausted] = useState(false);
@@ -159,11 +161,12 @@ export function ItemTile({
     if (hasExplicitCandidate || primaryManifestFailed) return null;
     const normalized = resolveProductImageSrc(primaryManifestUrl, store);
     if (!normalized || hasImageFailed(normalized)) return null;
+    if (!isImageUrlSizeCompatible(name, normalized)) return null;
     return {
       url: normalized,
       allowProxy: !isHostedProductImageUrl(normalized),
     };
-  }, [hasExplicitCandidate, primaryManifestFailed, primaryManifestUrl, store]);
+  }, [hasExplicitCandidate, primaryManifestFailed, primaryManifestUrl, name, store]);
 
   const primaryCandidate = hasExplicitCandidate
     ? (explicitCandidates[explicitIndex] ?? null)

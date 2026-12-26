@@ -28,7 +28,7 @@ if (typeof window !== 'undefined') {
         }
       });
     } else {
-      const CLEAN_KEY = 'gb-img-cache-clean-v2';
+      const CLEAN_KEY = 'gb-img-cache-clean-v3';
       if ('caches' in window && localStorage.getItem(CLEAN_KEY) !== '1') {
         Promise.all(
           [
@@ -36,6 +36,7 @@ if (typeof window !== 'undefined') {
             'local-product-images-cache',
             'product-images-manifest-cache',
             'image-proxy-cache',
+            'gb-online-image-index-v6',
           ].map((n) => caches.delete(n))
         ).finally(() => localStorage.setItem(CLEAN_KEY, '1'));
       }

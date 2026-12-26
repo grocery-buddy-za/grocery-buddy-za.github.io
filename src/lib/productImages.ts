@@ -4,7 +4,9 @@ import {apiUrl} from './api';
 import {
   hasCompetingStoreUrlHost,
   isGenericUnbrandedItemName,
+  isImageUrlSizeCompatible,
   isPrivateStoreBrandName,
+  isSizeAndPackCompatible,
   isSparOwnBrandName,
   makeBrandCacheKey,
   tokenizeHotlinkName,
@@ -33,8 +35,12 @@ export {
   swapToPlaceholderImage,
 };
 
-const STORAGE_KEY = 'gbza_hotlink_cache_v6';
-const STALE_STORAGE_KEYS = ['gbza_hotlink_cache_v3', 'gbza_hotlink_cache_v5'];
+const STORAGE_KEY = 'gbza_hotlink_cache_v7';
+const STALE_STORAGE_KEYS = [
+  'gbza_hotlink_cache_v3',
+  'gbza_hotlink_cache_v5',
+  'gbza_hotlink_cache_v6',
+];
 const DATA_SAVER_STORAGE_KEY = 'gb_za_data_saver_images_v1';
 const HIT_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 const MAX_MEMORY_CACHE_ENTRIES = 35000;
@@ -164,6 +170,7 @@ function isUrlSafeForProduct(
   store?: ShopKey
 ): boolean {
   if (!url) return false;
+  if (!isImageUrlSizeCompatible(name, url)) return false;
   if (store && isGenericOrPrivateItem(name)) {
     if (hasCompetingStoreUrlHost(url, store)) return false;
   }
@@ -371,9 +378,13 @@ function lookupCachedUrl(store: ShopKey, name: string): string | null {
   }
   if (canUseSharedBrandCache(name)) {
     const bk = makeBrandCacheKey(name);
-    if (bk) {
+    if (bk && isSizeAndPackCompatible(name, bk)) {
       const shared = brandCache.get(bk);
-      if (shared && !sessionFailedUrls.has(shared)) {
+      if (
+        shared &&
+        !sessionFailedUrls.has(shared) &&
+        isUrlSafeForProduct(shared, name, store)
+      ) {
         return shared;
       }
     }
@@ -441,7 +452,8 @@ function ingestBrandManifestEntries(brand?: Record<string, string>) {
     if (
       normalized &&
       !isOwnHostedImageUrl(normalized) &&
-      !sessionFailedUrls.has(normalized)
+      !sessionFailedUrls.has(normalized) &&
+      isImageUrlSizeCompatible(bk, normalized)
     ) {
       brandCache.set(bk, normalized);
     }
@@ -700,9 +712,15 @@ export function useProductImage(
     if (canUseSharedBrandCache(name)) {
       hydrateCache();
       const bk = makeBrandCacheKey(name);
-      if (bk) {
+      if (bk && isSizeAndPackCompatible(name, bk)) {
         const shared = brandCache.get(bk);
-        if (shared && !hasImageFailed(shared)) return shared;
+        if (
+          shared &&
+          !hasImageFailed(shared) &&
+          isUrlSafeForProduct(shared, name, store)
+        ) {
+          return shared;
+        }
       }
     }
     return null;
@@ -803,7 +821,7 @@ export function findProductImageUrls(
   for (const c of candidates) {
     if (!c.name.trim() || !canUseSharedBrandCache(c.name)) continue;
     const bk = makeBrandCacheKey(c.name);
-    if (!bk) continue;
+    if (!bk || !isSizeAndPackCompatible(c.name, bk)) continue;
     const shared = brandCache.get(bk);
     if (shared) {
       pushIfValid(shared, c.name, c.store);

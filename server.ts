@@ -8,7 +8,9 @@ import {GoogleGenAI, Type} from '@google/genai';
 import {createProxyMiddleware} from 'http-proxy-middleware';
 import {
   cleanHotlinkSearchTerm,
+  isImageUrlSizeCompatible,
   isPrivateStoreBrandName,
+  isSizeAndPackCompatible,
   isStrictHotlinkMatch,
   makeBrandCacheKey,
 } from './src/lib/imageMatching';
@@ -417,7 +419,7 @@ const HOTLINK_MANIFEST_TTL_MS = 1000 * 60 * 60 * 24 * 7;
 const HOTLINK_MISS_TTL_MS = 1000 * 60 * 60 * 6; // 6 hours
 const HOTLINK_BLOCK_COOLDOWN_MS = 1000 * 60 * 15; // 15 minutes
 const HOTLINK_CACHE_MAX = 35000;
-const HOTLINK_CACHE_DISK_PATH = '/tmp/gbza-hotlink-cache-v5.json';
+const HOTLINK_CACHE_DISK_PATH = '/tmp/gbza-hotlink-cache-v7.json';
 let hotlinkCacheSaveTimer: ReturnType<typeof setTimeout> | null = null;
 let hotlinkCacheLoaded = false;
 let localIndexLookup: LocalIndexLookup = buildLocalIndexLookup({}, {});
@@ -508,7 +510,7 @@ async function ensureHotlinkCacheLoaded() {
     if (manifest.brand) {
       for (const [bk, url] of Object.entries(manifest.brand)) {
         const normalized = normalizeCachedUrl(url);
-        if (!normalized) continue;
+        if (!normalized || !isImageUrlSizeCompatible(bk, normalized)) continue;
         BRAND_HOTLINK_CACHE.set(bk, {url: normalized, expiresAt: manifestExpiresAt});
       }
     }
@@ -516,8 +518,9 @@ async function ensureHotlinkCacheLoaded() {
       for (const [k, url] of Object.entries(manifest.exact)) {
         const colonIdx = k.indexOf(':');
         const storeKey = colonIdx > -1 ? k.slice(0, colonIdx) : undefined;
+        const itemName = colonIdx > -1 ? k.slice(colonIdx + 1) : k;
         const normalized = normalizeCachedUrl(url, storeKey);
-        if (!normalized) continue;
+        if (!normalized || !isImageUrlSizeCompatible(itemName, normalized)) continue;
         HOTLINK_CACHE.set(k, {url: normalized, expiresAt: manifestExpiresAt});
       }
     }
@@ -534,14 +537,17 @@ async function ensureHotlinkCacheLoaded() {
         if (HOTLINK_CACHE.has(k) && !v.url) continue;
         const colonIdx = k.indexOf(':');
         const storeKey = colonIdx > -1 ? k.slice(0, colonIdx) : undefined;
+        const itemName = colonIdx > -1 ? k.slice(colonIdx + 1) : k;
         const normalizedUrl = v.url ? normalizeCachedUrl(v.url, storeKey) : null;
-        if (v.url && !normalizedUrl) {
+        if (
+          v.url &&
+          (!normalizedUrl || !isImageUrlSizeCompatible(itemName, normalizedUrl))
+        ) {
           prunedStaleDiskEntry = true;
           continue;
         }
         HOTLINK_CACHE.set(k, {url: normalizedUrl, expiresAt: v.expiresAt});
         if (normalizedUrl && colonIdx > -1) {
-          const itemName = k.slice(colonIdx + 1);
           if (!isPrivateStoreBrandName(itemName)) {
             const bk = makeBrandCacheKey(itemName);
             if (bk && !BRAND_HOTLINK_CACHE.has(bk)) {
@@ -894,7 +900,8 @@ async function tryRetailerEndpointIfUnblocked(
     const match = html.match(
       /https:\/\/(?:www\.(?:checkers|shoprite)\.co\.za\/medias|catalog\.sixty60\.co\.za\/v2\/files)\/[^"'\s<>]+/i
     );
-    return match ? match[0] : null;
+    if (!match?.[0]) return null;
+    return isImageUrlSizeCompatible(productName, match[0]) ? match[0] : null;
   } catch {
     HOTLINK_STORE_BLOCKED_UNTIL[store] = Date.now() + HOTLINK_BLOCK_COOLDOWN_MS;
     return null;
@@ -996,14 +1003,20 @@ async function resolveStoreProductHotlink(
   const now = Date.now();
   const cached = HOTLINK_CACHE.get(key);
   if (cached && cached.expiresAt > now) {
-    return cached.url;
+    if (!cached.url || isImageUrlSizeCompatible(name, cached.url)) {
+      return cached.url;
+    }
   }
 
   const privateBrand = isPrivateStoreBrandName(name);
   const brandKey = !privateBrand ? makeBrandCacheKey(name) : '';
-  if (brandKey) {
+  if (brandKey && isSizeAndPackCompatible(name, brandKey)) {
     const brandCached = BRAND_HOTLINK_CACHE.get(brandKey);
-    if (brandCached && brandCached.expiresAt > now) {
+    if (
+      brandCached &&
+      brandCached.expiresAt > now &&
+      (!brandCached.url || isImageUrlSizeCompatible(name, brandCached.url))
+    ) {
       HOTLINK_CACHE.set(key, {
         url: brandCached.url,
         expiresAt: brandCached.expiresAt,
@@ -1013,12 +1026,16 @@ async function resolveStoreProductHotlink(
     const brandInflight = BRAND_HOTLINK_INFLIGHT.get(brandKey);
     if (brandInflight) {
       const sharedUrl = await brandInflight;
+      const safeSharedUrl =
+        sharedUrl && isImageUrlSizeCompatible(name, sharedUrl)
+          ? sharedUrl
+          : null;
       HOTLINK_CACHE.set(key, {
-        url: sharedUrl,
+        url: safeSharedUrl,
         expiresAt:
-          Date.now() + (sharedUrl ? HOTLINK_HIT_TTL_MS : HOTLINK_MISS_TTL_MS),
+          Date.now() + (safeSharedUrl ? HOTLINK_HIT_TTL_MS : HOTLINK_MISS_TTL_MS),
       });
-      return sharedUrl;
+      return safeSharedUrl;
     }
   }
 
@@ -1106,6 +1123,9 @@ async function resolveStoreProductHotlink(
 
     if (resolvedUrl) {
       resolvedUrl = mapUrlToLocalIndexAsset(resolvedUrl, localIndexLookup) || resolvedUrl;
+      if (!isImageUrlSizeCompatible(name, resolvedUrl)) {
+        resolvedUrl = null;
+      }
     }
 
     if (HOTLINK_CACHE.size >= HOTLINK_CACHE_MAX) {

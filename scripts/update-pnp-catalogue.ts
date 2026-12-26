@@ -3,7 +3,9 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {
   cleanHotlinkSearchTerm,
+  isImageUrlSizeCompatible,
   isPrivateStoreBrandName,
+  isSizeAndPackCompatible,
   isStrictHotlinkMatch,
   makeBrandCacheKey,
 } from '../src/lib/imageMatching';
@@ -148,7 +150,12 @@ async function main() {
     const key = `pnp:${item.name.toLowerCase().trim()}`;
     if (!exact[key] && !isPrivateStoreBrandName(item.name)) {
       const bk = makeBrandCacheKey(item.name);
-      if (bk && brand[bk]) {
+      if (
+        bk &&
+        brand[bk] &&
+        isSizeAndPackCompatible(item.name, bk) &&
+        isImageUrlSizeCompatible(item.name, brand[bk])
+      ) {
         exact[key] = brand[bk];
         brandPreLinked++;
       }
@@ -217,7 +224,12 @@ async function main() {
         exact[cacheKey] = match.url;
         if (!isPrivateStoreBrandName(name)) {
           const bk = makeBrandCacheKey(name);
-          if (bk && !brand[bk]) {
+          if (
+            bk &&
+            !brand[bk] &&
+            isSizeAndPackCompatible(name, bk) &&
+            isImageUrlSizeCompatible(bk, match.url)
+          ) {
             brand[bk] = match.url;
           }
         }
@@ -252,7 +264,12 @@ async function main() {
     }
     if (!isPrivateStoreBrandName(item.name)) {
       const bk = makeBrandCacheKey(item.name);
-      if (bk && brand[bk]) {
+      if (
+        bk &&
+        brand[bk] &&
+        isSizeAndPackCompatible(item.name, bk) &&
+        isImageUrlSizeCompatible(item.name, brand[bk])
+      ) {
         exact[cacheKey] = brand[bk];
         finalPassHits++;
       }
@@ -269,7 +286,12 @@ async function main() {
       const k = `${store}:${name.toLowerCase()}`;
       if (exact[k]) continue;
       const bk = makeBrandCacheKey(name);
-      if (bk && brand[bk]) {
+      if (
+        bk &&
+        brand[bk] &&
+        isSizeAndPackCompatible(name, bk) &&
+        isImageUrlSizeCompatible(name, brand[bk])
+      ) {
         exact[k] = brand[bk];
         crossStoreLinked++;
       }

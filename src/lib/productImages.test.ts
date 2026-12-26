@@ -127,9 +127,9 @@ describe('productImages split manifest loading', () => {
   it('replaces older cached non-own-brand SPAR pictures with manifest links while keeping SPAR own-brand pictures', async () => {
     const storeMap = new Map<string, string>();
     const expiresAt = Date.now() + 60_000;
-    storeMap.set('gbza_hotlink_cache_v5', '{"old":true}');
+    storeMap.set('gbza_hotlink_cache_v6', '{"old":true}');
     storeMap.set(
-      'gbza_hotlink_cache_v6',
+      'gbza_hotlink_cache_v7',
       JSON.stringify({
         'spar:jungle oats (1kg)': {
           url: 'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev/old-180.webp',
@@ -155,7 +155,7 @@ describe('productImages split manifest loading', () => {
 
     await preloadStoreProductImagesManifest('spar');
 
-    assert.equal(storeMap.has('gbza_hotlink_cache_v5'), false);
+    assert.equal(storeMap.has('gbza_hotlink_cache_v6'), false);
     assert.deepEqual(
       findProductImageUrls([{store: 'spar', name: 'Jungle Oats (1kg)'}]),
       ['https://catalog.sixty60.co.za/jungle-500.webp']
@@ -246,5 +246,58 @@ describe('productImages split manifest loading', () => {
       {store: 'checkers', name: 'Clove Milk 2L'},
     ]);
     assert.deepEqual(urls, ['https://cdn.sixty60.co.za/milk.jpg']);
+  });
+
+  it('rejects size-mismatched Woolworths URLs returned by manifest', async () => {
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          exact: {
+            'woolworths:long life full cream milk 250 ml':
+              'https://assets.woolworthsstatic.co.za/Long-Life-Full-Cream-Milk-6-x-1-L-6009189123456.jpg',
+          },
+        }),
+        {status: 200, headers: {'Content-Type': 'application/json'}}
+      )) as typeof fetch;
+
+    await preloadStoreProductImagesManifest('woolworths');
+    const urls = findProductImageUrls([
+      {store: 'woolworths', name: 'Long Life Full Cream Milk 250 ml'},
+    ]);
+    assert.deepEqual(urls, []);
+  });
+
+  it('public manifests do not map Woolworths Long Life Milk 250 ml / 1 L / 6 x 250 ml to 6 x 1 L photos', () => {
+    const publicDir = path.resolve(process.cwd(), 'public');
+    const wool = JSON.parse(
+      fs.readFileSync(path.join(publicDir, 'product-images-woolworths.json'), 'utf8')
+    ) as {exact: Record<string, string>};
+    const brand = JSON.parse(
+      fs.readFileSync(path.join(publicDir, 'product-images-brand.json'), 'utf8')
+    ) as {brand: Record<string, string>};
+
+    const sixPackHashes = [
+      '40215f68160b082b.jpg',
+      '5df797f087b93be1.jpg',
+      '9d6ef2b0e9c12bb0.jpg',
+    ];
+    for (const variant of ['full cream', 'low fat', 'fat free']) {
+      for (const wrongSize of ['250 ml', '1 l', '6 x 250 ml']) {
+        const wUrl = wool.exact[`woolworths:long life ${variant} milk ${wrongSize}`] || '';
+        assert.equal(
+          sixPackHashes.some((h) => wUrl.includes(h)),
+          false,
+          `Unexpected 6x1L hash on woolworths:long life ${variant} milk ${wrongSize}`
+        );
+      }
+      for (const wrongBrandSize of ['250ml', '1l', '6x250ml']) {
+        const bUrl = brand.brand[`long life ${variant} milk ${wrongBrandSize}`] || '';
+        assert.equal(
+          sixPackHashes.some((h) => bUrl.includes(h)),
+          false,
+          `Unexpected 6x1L hash on brand long life ${variant} milk ${wrongBrandSize}`
+        );
+      }
+    }
   });
 });
