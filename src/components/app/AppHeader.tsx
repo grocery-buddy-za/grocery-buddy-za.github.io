@@ -4,6 +4,7 @@ import {getUserInitial, type GoogleUser} from '../../lib/google';
 import {t} from '../../lib/i18n';
 import {swapToPlaceholderImage} from '../../lib/productImages';
 import type {AppView, LanguageCode} from '../../types/grocery';
+import {LogoChristmasHat} from '../ChristmasHat';
 import {InstallAppMenuItem} from '../InstallAppMenuItem';
 
 export interface AppHeaderProps {
@@ -50,14 +51,17 @@ export function AppHeader({
           aria-label="Grocery Buddy ZA home"
           className="flex shrink-0 items-center gap-1.5 sm:gap-2 rounded-[12px] px-1.5 py-1.5 -ml-1 min-h-[44px] font-display text-[15px] sm:text-[18px] font-bold tracking-tight text-[var(--gb-text)] hover:bg-[var(--gb-surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gb-brand)] transition-colors cursor-pointer whitespace-nowrap"
         >
-          <img
-            src="/favicon.svg"
-            alt=""
-            width={34}
-            height={34}
-            onError={(e) => swapToPlaceholderImage(e.currentTarget)}
-            className="h-8 w-8 shrink-0 rounded-[10px] object-contain shadow-xs"
-          />
+          <span className="relative inline-flex h-8 w-8 shrink-0">
+            <img
+              src="/favicon.svg"
+              alt=""
+              width={34}
+              height={34}
+              onError={(e) => swapToPlaceholderImage(e.currentTarget)}
+              className="h-8 w-8 shrink-0 rounded-[10px] object-contain shadow-xs"
+            />
+            <LogoChristmasHat variant="header" />
+          </span>
           <span>Grocery Buddy ZA</span>
         </button>
 

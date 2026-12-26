@@ -106,6 +106,7 @@
         pointer-events: none;
       }
       #gb-splash .gb-splash-circle {
+        position: relative;
         width: 132px;
         height: 132px;
         border-radius: 9999px;
@@ -115,6 +116,20 @@
         justify-content: center;
         will-change: transform;
         animation: gbSplashCircle 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      #gb-splash .gb-splash-hat {
+        display: none;
+        position: absolute;
+        top: -20px;
+        left: -14px;
+        width: 68px;
+        height: 51px;
+        transform: rotate(-22deg);
+        pointer-events: none;
+        filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
+      }
+      #gb-splash.gb-splash-festive .gb-splash-hat {
+        display: block;
       }
       #gb-splash .gb-splash-bag {
         width: 92px;
@@ -174,6 +189,12 @@
   <body>
     <div id="gb-splash" role="status" aria-live="polite" aria-label="Loading Grocery Buddy ZA">
       <div class="gb-splash-circle">
+        <svg viewBox="0 0 64 48" width="68" height="51" fill="none" class="gb-splash-hat" aria-hidden="true">
+          <path d="M12 31C14 14 28 5 45 8C51 9 56 14 55 21C50 18 46 18 42 22C39 25 39 28 39 31Z" fill="#D61F26" stroke="#991B1B" stroke-width="2.2" stroke-linejoin="round" />
+          <path d="M18 25C20 16 29 10 42 12C35 13 26 18 23 26Z" fill="#EF4444" opacity="0.7" />
+          <circle cx="54" cy="24" r="6" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="2.2" />
+          <rect x="6" y="29" width="38" height="12" rx="6" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="2.2" />
+        </svg>
         <svg viewBox="0 0 100 100" width="92" height="92" class="gb-splash-bag" aria-hidden="true">
           <path class="gb-splash-handle" pathLength="1" d="M38 42V33a12 12 0 0 1 24 0v9" fill="none" stroke="#fff" stroke-width="6" />
           <rect x="22" y="40" width="56" height="42" rx="10" fill="#fff" />
