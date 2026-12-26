@@ -263,10 +263,15 @@ async function main() {
           : {}),
       };
 
+      const promoName =
+        typeof item.promoName === 'string' && item.promoName.trim()
+          ? item.promoName.trim()
+          : undefined;
       const fullEntry = {
         ...indexEntry,
         ...(multiBuy ? {multiBuy} : {}),
         ...(comboNote ? {comboNote} : {}),
+        ...(promoName ? {promoName} : {}),
         ...(image ? {image} : {}),
         ...(item.url ? {url: item.url} : {}),
       };

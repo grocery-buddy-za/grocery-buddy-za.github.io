@@ -100,6 +100,7 @@ export interface RawCatalogueItem {
   fallbackImage?: string | null;
   url?: string;
   validUntil?: string;
+  promoName?: string;
   sourceCategory?: string;
 }
 

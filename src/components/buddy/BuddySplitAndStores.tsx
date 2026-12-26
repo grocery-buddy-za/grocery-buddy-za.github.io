@@ -553,7 +553,11 @@ export function BuddySplitAndStores({
                             : 'text-[var(--gb-text-muted)]'
                       }
                     >
-                      {fresh.ended ? 'New specials coming' : fresh.label}
+                      {fresh.ended
+                        ? row.matchedCount > 0
+                          ? 'Showing extended specials only'
+                          : 'New specials coming'
+                        : fresh.label}
                     </span>
                     {(row.sizeMismatchCount ?? 0) > 0 && (
                       <>

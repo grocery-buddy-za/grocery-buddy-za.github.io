@@ -2,9 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   convertMakroRow,
+  extractMakroPromoName,
+  isMakroBackToSchoolPromo,
+  MAKRO_BACK_TO_SCHOOL_VALID_UNTIL,
+  MAKRO_DEFAULT_VALID_UNTIL,
   mergeMissingMakroItems,
   normalizeMakroNameKey,
   parseMakroSalePrice,
+  resolveMakroItemValidUntil,
 } from './makroDeals';
 import type {RawCatalogueItem} from '../types/grocery';
 
@@ -117,4 +122,69 @@ test('mergeMissingMakroItems leaves existing items untouched and inserts only mi
     addedCount: 2,
     addedWithSale: 1,
   });
+});
+
+test('Makro promo constants and promoName helpers capture explicit promo metadata only', () => {
+  assert.equal(MAKRO_DEFAULT_VALID_UNTIL, '2026-12-28');
+  assert.equal(MAKRO_BACK_TO_SCHOOL_VALID_UNTIL, '2027-02-07');
+
+  assert.equal(
+    extractMakroPromoName({promo_name: '  Back  to   School 2027  '}),
+    'Back to School 2027'
+  );
+  assert.equal(extractMakroPromoName({campaign: 'Back-to-School Essentials'}), 'Back-to-School Essentials');
+  assert.equal(extractMakroPromoName({product_name: 'Back to School Backpack'}), '');
+
+  assert.equal(isMakroBackToSchoolPromo('Back to School'), true);
+  assert.equal(isMakroBackToSchoolPromo('Makro Back-to-School 2027'), true);
+  assert.equal(isMakroBackToSchoolPromo('Summer Deals'), false);
+  assert.equal(isMakroBackToSchoolPromo(''), false);
+  assert.equal(isMakroBackToSchoolPromo(undefined), false);
+});
+
+test('resolveMakroItemValidUntil and convertMakroRow never guess back-to-school from product names', () => {
+  // Product name mentions "School Backpack" but no promo name -> no item validUntil
+  const guessed = convertMakroRow({
+    store: 'Makro',
+    product_name: 'Back to School Backpack 25L',
+    regular_price: 299.0,
+  });
+  assert.equal(guessed?.promoName, undefined);
+  assert.equal(guessed?.validUntil, undefined);
+
+  // Other promo name -> saves promoName, leaves validUntil unset (falls back to shop 2026-12-28)
+  const otherPromo = convertMakroRow({
+    store: 'Makro',
+    product_name: 'School Shoes Black Size 6',
+    regular_price: 349.0,
+    promo_name: 'Festive Clearance',
+  });
+  assert.equal(otherPromo?.promoName, 'Festive Clearance');
+  assert.equal(otherPromo?.validUntil, undefined);
+
+  // Explicit back-to-school promo -> saves promoName and assigns 2027-02-07
+  const bts = convertMakroRow({
+    store: 'Makro',
+    product_name: 'Bantex Lever Arch File A4',
+    regular_price: 49.95,
+    promotion: 'Back-to-School Promo',
+  });
+  assert.equal(bts?.promoName, 'Back-to-School Promo');
+  assert.equal(bts?.validUntil, '2027-02-07');
+
+  // Explicit validUntil overrides promo default, while invalid date falls back to promo rule
+  assert.equal(
+    resolveMakroItemValidUntil({
+      promo_name: 'Back to School',
+      valid_until: '2027-01-31',
+    }),
+    '2027-01-31'
+  );
+  assert.equal(
+    resolveMakroItemValidUntil({
+      promo_name: 'Back to School',
+      validUntil: 'not-a-date',
+    }),
+    '2027-02-07'
+  );
 });

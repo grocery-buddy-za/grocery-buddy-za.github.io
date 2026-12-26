@@ -10,6 +10,8 @@ import {
   generateCatalogueMarkdownReport,
   getVerifyExitCode,
   historyKey as verifyHistoryKey,
+  INTENTIONAL_LONG_PROMO_DATES,
+  isIntentionalLongPromoDate,
   verifyCatalogueData,
 } from '../../scripts/verify-catalogue.mjs';
 import {historyKey as appHistoryKey} from './priceHistory';
@@ -422,3 +424,48 @@ test('CLI --gate exits 0 for warning-only sync/quality issues and 1 for zero pri
   }
 });
 
+test('intentional Makro 2027-02-07 promo date skips span warning while other long dates still warn', () => {
+  assert.deepEqual(INTENTIONAL_LONG_PROMO_DATES.makro, ['2027-02-07']);
+  assert.equal(isIntentionalLongPromoDate('makro', '2027-02-07'), true);
+  assert.equal(isIntentionalLongPromoDate('makro', '2027-03-15'), false);
+  assert.equal(isIntentionalLongPromoDate('checkers', '2027-02-07'), false);
+
+  const report = verifyCatalogueData(
+    {
+      updated: '2026-12-25',
+      shops: {
+        makro: {
+          validFrom: '2026-12-09',
+          validUntil: '2026-12-28',
+          items: [
+            {name: 'Back to School File A4 1 pack', price: 49.95, validUntil: '2027-02-07'}, // allowed
+            {name: 'Unexpected Long Item 1L', price: 29.95, validUntil: '2027-03-15'}, // flagged
+          ],
+        },
+        checkers: {
+          validFrom: '2026-12-09',
+          validUntil: '2026-12-27',
+          items: [
+            {name: 'Checkers Item 1L', price: 25.0, validUntil: '2027-02-07'}, // NOT allowlisted for checkers
+          ],
+        },
+      },
+    },
+    {
+      updated: '2026-12-25',
+      shops: {
+        makro: {validFrom: '2026-12-09', validUntil: '2026-12-28', itemCount: 2},
+        checkers: {validFrom: '2026-12-09', validUntil: '2026-12-27', itemCount: 1},
+      },
+    },
+    {today: '2026-12-25'}
+  );
+
+  assert.equal(report.quality.makro.counts.badDate, 1);
+  assert.equal(report.quality.makro.worstItems.some((w) => w.name === 'Back to School File A4 1 pack'), false);
+  assert.equal(report.quality.makro.worstItems.some((w) => w.name === 'Unexpected Long Item 1L'), true);
+  assert.equal(report.quality.checkers.counts.badDate, 1);
+
+  const md = generateCatalogueMarkdownReport(report);
+  assert.match(md, /Approved extended promo date\(s\):.*2027-02-07/);
+});

@@ -90,6 +90,7 @@ export interface CatalogueVerifyExitOptions {
 
 export const EXPIRY_WARNING_DAYS: number;
 export const MAX_SPECIAL_SPAN_DAYS: number;
+export const INTENTIONAL_LONG_PROMO_DATES: Record<string, string[]>;
 export const PRICE_SWING_THRESHOLD: number;
 export const COUNT_DROP_THRESHOLD: number;
 export const WORST_ITEMS_PER_SHOP: number;
@@ -99,6 +100,7 @@ export const DEFAULT_COUNTS_BASELINE_PATH: string;
 
 export function getJhbTodayIso(now?: Date): string;
 export function computeDaysLeft(validUntil: string, todayIso?: string): number | null;
+export function isIntentionalLongPromoDate(shop: string, validUntil: string): boolean;
 export function normalizeHistoryName(name: string): string;
 export function historyKey(name: string): string;
 export function analyzeShopQuality(

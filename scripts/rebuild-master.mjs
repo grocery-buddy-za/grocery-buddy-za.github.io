@@ -40,6 +40,7 @@ for (const [key, meta] of Object.entries(index.shops || {})) {
     if (e.fallbackImage) item.fallbackImage = e.fallbackImage;
     if (e.url) item.url = e.url;
     if (e.validUntil) item.validUntil = e.validUntil;
+    if (e.promoName) item.promoName = e.promoName;
     if (e.multiBuy) item.multiBuy = e.multiBuy;
     if (e.regularPrice || e.comboNote) {
       item.combo = {packQty: 1};

@@ -426,7 +426,11 @@ export function BuddyResultsStep({
                   const fresh = getShopFreshness(catalogueMeta?.shops[plan.bestSingle.store]);
                   return (
                     <span className="text-xs font-medium text-[var(--gb-savings-on-soft)]">
-                      {fresh.ended ? 'New specials coming' : fresh.label}
+                      {fresh.ended
+                        ? plan.bestSingle.matchedCount > 0
+                          ? 'Showing extended specials only'
+                          : 'New specials coming'
+                        : fresh.label}
                     </span>
                   );
                 })()}

@@ -466,4 +466,41 @@ test('renderSeoPageHtml uses catalogueDate for Prices checked on, removes ended 
   assert.ok(!dec29.title.includes('From R'));
 });
 
+test('SEO helpers and HTML keep Makro 2027-02-07 items visible after shop 2026-12-28 end date', () => {
+  const shopMeta = {makro: {validFrom: '2026-12-09', validUntil: '2026-12-28'}};
+  const normalItem = {name: 'Makro Charcoal 5kg', store: 'makro', price: 59.99};
+  const btsItem = {name: 'Bantex File A4', store: 'makro', price: 49.95, validUntil: '2027-02-07'};
 
+  assert.equal(isItemInDate(normalItem, shopMeta, '2026-12-28'), true);
+  assert.equal(isItemInDate(normalItem, shopMeta, '2026-12-29'), false);
+  assert.equal(isItemInDate(btsItem, shopMeta, '2026-12-29'), true);
+  assert.equal(isItemInDate(btsItem, shopMeta, '2027-02-07'), true);
+  assert.equal(isItemInDate(btsItem, shopMeta, '2027-02-08'), false);
+
+  const html = renderSeoPageHtml({
+    siteUrl: 'https://www.grocerybuddyza.co.za',
+    canonicalPath: '/specials/makro/',
+    title: 'Makro Specials | Grocery Buddy ZA',
+    description: 'Latest Makro specials.',
+    h1: 'Makro Specials',
+    intro: 'In-date Makro items.',
+    ctaHref: '/?view=specials&shop=makro',
+    ctaLabel: 'Browse Makro specials',
+    catalogueDate: '2026-12-25',
+    todayIso: '2026-12-29',
+    shopNotice: '',
+    items: [normalItem, btsItem],
+    shopMetaMap: shopMeta,
+    relatedLinks: [],
+    breadcrumbs: [],
+  });
+
+  assert.ok(html.includes('data-price="59.99" data-valid-until="2026-12-28"'));
+  assert.ok(html.includes('data-price="49.95" data-valid-until="2027-02-07"'));
+  const jsonLdMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(jsonLdMatch);
+  const schema = JSON.parse(jsonLdMatch[1]);
+  assert.equal(schema.numberOfItems, 1);
+  assert.equal(schema.itemListElement[0].item.name, 'Bantex File A4');
+  assert.equal(schema.itemListElement[0].item.offers.priceValidUntil, '2027-02-07');
+});

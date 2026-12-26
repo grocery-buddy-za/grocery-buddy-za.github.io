@@ -9,6 +9,7 @@ import {
 import {isPrivateStoreBrandName, makeBrandCacheKey} from '../src/lib/imageMatching';
 import {
   extractMakroItemName,
+  MAKRO_DEFAULT_VALID_UNTIL,
   mergeMissingMakroItems,
   type RawMakroDealRow,
 } from '../src/lib/makroDeals';
@@ -57,7 +58,7 @@ async function main() {
   catalogue.updated = todayIso;
   catalogue.shops.makro = {
     validFrom: todayIso,
-    validUntil: catalogue.shops.makro?.validUntil || '2027-01-15',
+    validUntil: catalogue.shops.makro?.validUntil || MAKRO_DEFAULT_VALID_UNTIL,
     items: merged.items,
   };
 

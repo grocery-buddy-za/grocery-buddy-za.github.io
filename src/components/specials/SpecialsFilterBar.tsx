@@ -432,7 +432,13 @@ export function SpecialsFilterBar({
               <button
                 key={shop.key}
                 type="button"
-                title={hasNoCurrent ? EXPIRED_SHOP_NOTICE : fresh.label}
+                title={
+                  hasNoCurrent
+                    ? EXPIRED_SHOP_NOTICE
+                    : fresh.ended
+                      ? 'Showing extended specials only'
+                      : fresh.label
+                }
                 onClick={() => {
                   onSelectShop(shop.key);
                   onComingSoonNoticeChange(null);

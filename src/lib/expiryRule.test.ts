@@ -351,3 +351,125 @@ test('Basket Index re-checks expiry on-device on Dec 24, 26, and 29', () => {
   assert.equal(dec29.tiers.branded.dearestCompleteShop, null);
   assert.equal(dec29.tiers.branded.gapRand, null);
 });
+
+test('Makro dual end dates keep 2027-02-07 items live after shop 2026-12-28 across search, deals, lists, posts, and counts', () => {
+  const makroMeta: CatalogueMeta = {
+    updated: '2026-12-25',
+    lastSyncedAt: Date.parse('2026-12-25T08:00:00Z'),
+    source: 'network',
+    shops: {
+      ...DEC_META.shops,
+      makro: {validFrom: '2026-12-09', validUntil: '2026-12-28', itemCount: 2},
+    },
+  };
+  const makroNormal = makeProduct({
+    id: 'mkr-norm',
+    store: 'makro',
+    name: 'Makro Braai Charcoal 5kg',
+    price: 59.99,
+    combo: {isCombo: true, packQty: 1, unitPrice: 59.99, saving: 20, regularPrice: 79.99, bestChoice: 'combo', badgeText: 'Save R20', detailText: 'Was R79.99'},
+  });
+  const makroBts = makeProduct({
+    id: 'mkr-bts',
+    store: 'makro',
+    name: 'Bantex Lever Arch File A4',
+    price: 49.95,
+    validUntil: '2027-02-07',
+    combo: {isCombo: true, packQty: 1, unitPrice: 49.95, saving: 15, regularPrice: 64.95, bestChoice: 'combo', badgeText: 'Save R15', detailText: 'Was R64.95'},
+  });
+  const items = [makroNormal, makroBts];
+  const byId = new Map(items.map((p) => [p.id, p]));
+  const storeValidUntil = Object.fromEntries(
+    Object.entries(makroMeta.shops).map(([k, v]) => [k, v.validUntil])
+  ) as Partial<Record<ShopKey, string>>;
+
+  // Shop counts: 2 on Dec 28, 1 on Dec 29 & Feb 7, 0 on Feb 8
+  assert.equal(getCurrentShopItemCounts(items, makroMeta.shops, '2026-12-28').makro, 2);
+  assert.equal(getCurrentShopItemCounts(items, makroMeta.shops, '2026-12-29').makro, 1);
+  assert.equal(getCurrentShopItemCounts(items, makroMeta.shops, '2027-02-07').makro, 1);
+  assert.equal(getCurrentShopItemCounts(items, makroMeta.shops, '2027-02-08').makro, 0);
+
+  // Search compact index
+  const rows = items.map((p) => ({
+    id: p.id,
+    name: p.name,
+    lowerName: p.lowerName,
+    store: p.store,
+    category: p.category,
+    aisleKey: p.aisleKey,
+    onSpecial: true,
+    vatZero: false,
+    isCombo: false,
+    validUntil: p.validUntil || '',
+  }));
+  const searchOpts = {
+    selectedShop: 'makro' as const,
+    selectedCategory: 'all' as const,
+    selectedAisle: 'all',
+    onSpecialOnly: false,
+    vatZeroOnly: false,
+    combosOnly: false,
+    hideEnded: false,
+    shopValidUntil: storeValidUntil,
+  };
+  assert.deepEqual(filterCompactSearchIndex('', rows, {...searchOpts, todayIso: '2026-12-28'}).sort(), ['mkr-bts', 'mkr-norm']);
+  assert.deepEqual(filterCompactSearchIndex('', rows, {...searchOpts, todayIso: '2026-12-29'}), ['mkr-bts']);
+  assert.deepEqual(filterCompactSearchIndex('', rows, {...searchOpts, todayIso: '2027-02-07'}), ['mkr-bts']);
+  assert.deepEqual(filterCompactSearchIndex('', rows, {...searchOpts, todayIso: '2027-02-08'}), []);
+
+  // Deals (pickTopWeeklyDeals & rankRealDeals)
+  assert.deepEqual(
+    pickTopWeeklyDeals(items, [], makroMeta, 8, '2026-12-29').map((d) => d.product.id),
+    ['mkr-bts']
+  );
+  assert.equal(pickTopWeeklyDeals(items, [], makroMeta, 8, '2027-02-08').length, 0);
+
+  const makroShard: HistoryShard = {
+    v: 1,
+    store: 'makro',
+    days: ['2026-11-01', '2026-11-10', '2026-11-20', '2026-12-01'],
+    series: {
+      [historyKey(makroNormal.name)]: [0, 79.99, 1, 79.99, 2, 79.99, 3, 79.99],
+      [historyKey(makroBts.name)]: [0, 64.95, 1, 64.95, 2, 64.95, 3, 64.95],
+    },
+  };
+  assert.deepEqual(
+    rankRealDeals(items, {makro: makroShard}, '2026-12-29', {
+      storeValidUntil,
+      minSavingZar: 1,
+      minSavingPct: 0.05,
+    }).map((d) => d.product.id),
+    ['mkr-bts']
+  );
+  assert.equal(
+    rankRealDeals(items, {makro: makroShard}, '2027-02-08', {
+      storeValidUntil,
+      minSavingZar: 1,
+      minSavingPct: 0.05,
+    }).length,
+    0
+  );
+
+  // Saved lists & share text
+  const order = {'mkr-norm': 1, 'mkr-bts': 1};
+  const sumDec29 = buildOrderPdfSummary({order, byId, catalogueMeta: makroMeta, todayOverride: '2026-12-29'});
+  assert.equal(sumDec29.totalItems, 2);
+  assert.equal(sumDec29.totalCost, 49.95);
+  assert.equal(sumDec29.estimatedSaved, 15);
+  const storeItems = sumDec29.stores.find((s) => s.store === 'makro')?.items ?? [];
+  assert.equal(storeItems.find((i) => i.id === 'mkr-norm')?.expired, true);
+  assert.equal(storeItems.find((i) => i.id === 'mkr-bts')?.expired, false);
+  const shareDec29 = buildOrderShareText({order, byId, catalogueMeta: makroMeta, todayOverride: '2026-12-29'});
+  assert.equal(shareDec29.includes(`Makro Braai Charcoal 5kg (${ENDED_ITEM_NOTICE})`), true);
+  assert.equal(shareDec29.includes(`Bantex Lever Arch File A4 (${ENDED_ITEM_NOTICE})`), false);
+  assert.equal(shareDec29.includes('Estimated total: R49.95'), true);
+
+  // Posts (buildContentSpecialsFromCatalogue & isOfferActive)
+  const postsDec29 = buildContentSpecialsFromCatalogue(items, makroMeta, {minStores: 1, todayIso: '2026-12-29'});
+  assert.deepEqual(postsDec29.map((p) => p.productName), ['Bantex Lever Arch File A4']);
+  assert.match(postsDec29[0].validUntilLabel, /7 Feb/i);
+  assert.equal(isOfferActive(makroNormal, makroMeta, '2026-12-29'), false);
+  assert.equal(isOfferActive(makroBts, makroMeta, '2026-12-29'), true);
+  assert.equal(isOfferActive(makroBts, makroMeta, '2027-02-07'), true);
+  assert.equal(isOfferActive(makroBts, makroMeta, '2027-02-08'), false);
+});

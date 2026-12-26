@@ -9,6 +9,16 @@ const ROOT = path.resolve(__dirname, '..');
 
 export const EXPIRY_WARNING_DAYS = 3;
 export const MAX_SPECIAL_SPAN_DAYS = 42;
+export const INTENTIONAL_LONG_PROMO_DATES = {
+  makro: ['2027-02-07'], // Back-to-school promo intentionally runs past 8 weeks (confirmed by owner)
+};
+
+export function isIntentionalLongPromoDate(shop, validUntil) {
+  const key = String(shop || '').trim().toLowerCase();
+  const date = String(validUntil || '').trim();
+  const allowed = INTENTIONAL_LONG_PROMO_DATES[key];
+  return Array.isArray(allowed) && allowed.includes(date);
+}
 export const PRICE_SWING_THRESHOLD = 0.6;
 export const COUNT_DROP_THRESHOLD = 0.3;
 export const WORST_ITEMS_PER_SHOP = 30;
@@ -361,7 +371,7 @@ export function analyzeShopQuality(shop, shopData, options = {}) {
             55,
             `Item validUntil (${ivu}) is before validFrom (${validFrom})`
           );
-        } else if (itemSpan !== null && itemSpan > maxSpanDays) {
+        } else if (itemSpan !== null && itemSpan > maxSpanDays && !isIntentionalLongPromoDate(shop, ivu)) {
           quality.counts.badDate++;
           addItemFlag(
             flaggedByIndex,
@@ -798,6 +808,10 @@ export function formatCatalogueReport(report) {
   return lines.join('\n');
 }
 
+function maxSpanDaysText(days) {
+  return typeof days === 'number' && Number.isFinite(days) ? `${days}d` : `${MAX_SPECIAL_SPAN_DAYS}d`;
+}
+
 export function generateCatalogueMarkdownReport(report) {
   const lines = [];
   lines.push('# Catalogue Quality Report');
@@ -857,6 +871,10 @@ export function generateCatalogueMarkdownReport(report) {
     lines.push('');
     lines.push(`- **Products:** ${row.items}${q.previousCount !== null ? ` (previous: ${q.previousCount}, ${q.countChangePct > 0 ? '+' : ''}${q.countChangePct}%)` : ''}`);
     lines.push(`- **Valid dates:** ${row.validFrom || '—'} → ${row.validUntil || '—'}${q.dateSpanDays !== null ? ` (${q.dateSpanDays} days)` : ''}`);
+    const approvedLongDates = INTENTIONAL_LONG_PROMO_DATES[String(row.shop || '').trim().toLowerCase()];
+    if (Array.isArray(approvedLongDates) && approvedLongDates.length > 0) {
+      lines.push(`- **Approved extended promo date(s):** ${approvedLongDates.join(', ')} (allowed past the ${maxSpanDaysText(report.maxSpecialSpanDays)} / 8-week span check)`);
+    }
     if (q.shopDateIssue) {
       lines.push(`- **Shop date warning:** ${q.shopDateIssue}`);
     }
