@@ -9,7 +9,7 @@
 
 | Shop | Items | Prev / Δ | Dates (span) | Zero / bad price (BLOCK) | Bad item dates | Multi-buy risk | Unlabelled member | >60% swings | Duplicates | Missing size | Status |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| checkers | 12714 | — | 2026-11-23 → 2026-12-27 (34d) | 0 | 139 | 1662 | 0 | 0 | 0 | 1122 | WARN |
+| checkers | 12714 | — | 2026-11-23 → 2026-12-27 (34d) | 0 | 139 | 1662 | 0 | 2 | 0 | 1122 | WARN |
 | pnp | 23836 | — | 2026-11-30 → 2027-03-01 (91d) | 0 | 0 | 988 | 0 | 157 | 0 | 2224 | WARN |
 | shoprite | 6514 | — | 2026-12-14 → 2026-12-27 (13d) | 0 | 767 | 743 | 0 | 0 | 0 | 354 | WARN |
 | spar | 8684 | — | 2026-12-18 → 2026-12-25 (7d) | 0 | 0 | 2 | 0 | 0 | 0 | 0 | WARN |
@@ -27,36 +27,36 @@
 
 | # | Level | Product | Price | Flags | Details |
 | ---: | --- | --- | ---: | --- | --- |
-| 1 | WARN | Lucky Star Baked Beans in Tomato Sauce 410g | R99.00 | multibuy_as_single | Bundle price R99.00 for 10 stored as item price (single R16.99) |
-| 2 | WARN | Mini Cheese Puff | R30.00 | multibuy_as_single, missing_size | Bundle price R30.00 for 5 stored as item price (single R7.99); No size, weight, volume, or pack count in name |
-| 3 | WARN | PIEMAN'S Mini Beef Steak Pie | R30.00 | multibuy_as_single, missing_size | Bundle price R30.00 for 5 stored as item price (single R7.99); No size, weight, volume, or pack count in name |
-| 4 | WARN | PIEMAN'S Mini Creamy Chicken Pie | R30.00 | multibuy_as_single, missing_size | Bundle price R30.00 for 5 stored as item price (single R7.99); No size, weight, volume, or pack count in name |
-| 5 | WARN | Dettol Skin Detox Hygiene Bath Soap Bar 175g | R99.00 | multibuy_as_single | Bundle price R99.00 for 8 stored as item price (single R21.99) |
-| 6 | WARN | ACS Multipurpose Contact Lens Solution Starter Pack | R146.99 | multibuy_as_single, missing_size | Bundle price R146.99 for 2 stored as item price (single R104.99); No size, weight, volume, or pack count in name |
-| 7 | WARN | ACS Softlens All In 1 Contact Lens Solution Starter Pack | R118.99 | multibuy_as_single, missing_size | Bundle price R118.99 for 2 stored as item price (single R84.99); No size, weight, volume, or pack count in name |
-| 8 | WARN | Barbie Camera with Candy | R79.98 | multibuy_as_single, missing_size | Bundle price R79.98 for 2 stored as item price (single R49.99); No size, weight, volume, or pack count in name |
-| 9 | WARN | Belgravia Gin & Dark Cherry Cans 6 x 440ml | R260.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R260.00 for 2 stored as item price (single R154.99) |
-| 10 | WARN | Belgravia Gin & Dry Lemon Cans 6 x 440ml | R260.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R260.00 for 2 stored as item price (single R154.99) |
-| 11 | WARN | Belgravia Gin & Tonic Cans 6 x 440ml | R260.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R260.00 for 2 stored as item price (single R154.99) |
-| 12 | WARN | Breezer Blueberry Spirit Cooler Bottles 6 x 275ml | R210.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R210.00 for 2 stored as item price (single R124.99) |
-| 13 | WARN | Candy Toys Dinosaur Puzzle Maze Candy | R87.98 | multibuy_as_single, missing_size | Bundle price R87.98 for 2 stored as item price (single R54.99); No size, weight, volume, or pack count in name |
-| 14 | WARN | Cape Fynbos Bubbly Chardonnay Cans 4 x 250ml | R200.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
-| 15 | WARN | Cape Fynbos Bubbly Rosé 4 x 250ml Cans | R200.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
-| 16 | WARN | Cape Fynbos Bubbly White Moscato Sparkling Wine Cans 4 x 250ml | R200.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
-| 17 | WARN | Cape Fynbos Pink Moscato Bubbly Cans 4 x 250ml | R200.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
-| 18 | WARN | Chillers Punch Caribbean Chaos Spirit Cooler Cans 6 x 440ml | R250.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R250.00 for 2 stored as item price (single R154.99) |
-| 19 | WARN | Chillers Punch Ice Citrus Twist Spirit Cooler 6 x 440ml | R250.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R250.00 for 2 stored as item price (single R154.99) |
-| 20 | WARN | Chillers Punch Mzansi Sunrise Spirit Cooler Cans 6 x 440ml | R250.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R250.00 for 2 stored as item price (single R154.99) |
-| 21 | WARN | Comfitex Premium Super Heavy Flow Unscented Maxi Thick Night Protection Pads 8-Pack | R50.00 | multibuy_as_single, missing_size | Bundle price R50.00 for 2 stored as item price (single R29.99); No size, weight, volume, or pack count in name |
-| 22 | WARN | Dinu Mega Household Towel Roll 2-Pack | R79.00 | multibuy_as_single, missing_size | Bundle price R79.00 for 2 stored as item price (single R59.99); No size, weight, volume, or pack count in name |
-| 23 | WARN | Dinu Rose Collection 2-Ply Bathroom Tissue Roll 18-Pack | R199.00 | multibuy_as_single, missing_size | Bundle price R199.00 for 2 stored as item price (single R139.99); No size, weight, volume, or pack count in name |
-| 24 | WARN | Dinu Rose Collection 2-Ply Bathroom Tissue Roll 9-Pack | R119.00 | multibuy_as_single, missing_size | Bundle price R119.00 for 2 stored as item price (single R89.99); No size, weight, volume, or pack count in name |
-| 25 | WARN | Du Toitskloof Sauvignon Blanc Bottle 750ml | R127.48 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R127.48 for 2 stored as item price (single R84.99) |
-| 26 | WARN | Flying Fish Pressed Lemon Flavoured Premium Beer Bottles 6 x 330ml | R145.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R145.00 for 2 stored as item price (single R99.99) |
-| 27 | WARN | Hyper Value Black Refuse Bags 50-Pack | R150.00 | multibuy_as_single, missing_size | Bundle price R150.00 for 2 stored as item price (single R109.99); No size, weight, volume, or pack count in name |
-| 28 | WARN | Just Old Brown Sherry Fortified Wine Carton 1L | R100.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R100.00 for 2 stored as item price (single R59.99) |
-| 29 | WARN | Kotex Night Ultra Thin Sanitary Pads with Wings 14-Pack | R80.00 | multibuy_as_single, missing_size | Bundle price R80.00 for 2 stored as item price (single R59.99); No size, weight, volume, or pack count in name |
-| 30 | WARN | Kotex Normal Ultra Thin Sanitary Pads with Wings 20-Pack | R80.00 | multibuy_as_single, missing_size | Bundle price R80.00 for 2 stored as item price (single R59.99); No size, weight, volume, or pack count in name |
+| 1 | WARN | Forage And Feast Green 10L Cooler | R999.99 | bad_date, price_swing | Item runs 160 days (2026-11-23 to 2027-05-02, > 42d); Price swung +67%: R599.99 → R999.99 (was 2026-12-15) |
+| 2 | WARN | Lucky Star Baked Beans in Tomato Sauce 410g | R99.00 | multibuy_as_single | Bundle price R99.00 for 10 stored as item price (single R16.99) |
+| 3 | WARN | Mini Cheese Puff | R30.00 | multibuy_as_single, missing_size | Bundle price R30.00 for 5 stored as item price (single R7.99); No size, weight, volume, or pack count in name |
+| 4 | WARN | PIEMAN'S Mini Beef Steak Pie | R30.00 | multibuy_as_single, missing_size | Bundle price R30.00 for 5 stored as item price (single R7.99); No size, weight, volume, or pack count in name |
+| 5 | WARN | PIEMAN'S Mini Creamy Chicken Pie | R30.00 | multibuy_as_single, missing_size | Bundle price R30.00 for 5 stored as item price (single R7.99); No size, weight, volume, or pack count in name |
+| 6 | WARN | Dettol Skin Detox Hygiene Bath Soap Bar 175g | R99.00 | multibuy_as_single | Bundle price R99.00 for 8 stored as item price (single R21.99) |
+| 7 | WARN | ACS Multipurpose Contact Lens Solution Starter Pack | R146.99 | multibuy_as_single, missing_size | Bundle price R146.99 for 2 stored as item price (single R104.99); No size, weight, volume, or pack count in name |
+| 8 | WARN | ACS Softlens All In 1 Contact Lens Solution Starter Pack | R118.99 | multibuy_as_single, missing_size | Bundle price R118.99 for 2 stored as item price (single R84.99); No size, weight, volume, or pack count in name |
+| 9 | WARN | Barbie Camera with Candy | R79.98 | multibuy_as_single, missing_size | Bundle price R79.98 for 2 stored as item price (single R49.99); No size, weight, volume, or pack count in name |
+| 10 | WARN | Belgravia Gin & Dark Cherry Cans 6 x 440ml | R260.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R260.00 for 2 stored as item price (single R154.99) |
+| 11 | WARN | Belgravia Gin & Dry Lemon Cans 6 x 440ml | R260.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R260.00 for 2 stored as item price (single R154.99) |
+| 12 | WARN | Belgravia Gin & Tonic Cans 6 x 440ml | R260.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R260.00 for 2 stored as item price (single R154.99) |
+| 13 | WARN | Breezer Blueberry Spirit Cooler Bottles 6 x 275ml | R210.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R210.00 for 2 stored as item price (single R124.99) |
+| 14 | WARN | Candy Toys Dinosaur Puzzle Maze Candy | R87.98 | multibuy_as_single, missing_size | Bundle price R87.98 for 2 stored as item price (single R54.99); No size, weight, volume, or pack count in name |
+| 15 | WARN | Cape Fynbos Bubbly Chardonnay Cans 4 x 250ml | R200.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
+| 16 | WARN | Cape Fynbos Bubbly Rosé 4 x 250ml Cans | R200.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
+| 17 | WARN | Cape Fynbos Bubbly White Moscato Sparkling Wine Cans 4 x 250ml | R200.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
+| 18 | WARN | Cape Fynbos Pink Moscato Bubbly Cans 4 x 250ml | R200.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
+| 19 | WARN | Chillers Punch Caribbean Chaos Spirit Cooler Cans 6 x 440ml | R250.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R250.00 for 2 stored as item price (single R154.99) |
+| 20 | WARN | Chillers Punch Ice Citrus Twist Spirit Cooler 6 x 440ml | R250.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R250.00 for 2 stored as item price (single R154.99) |
+| 21 | WARN | Chillers Punch Mzansi Sunrise Spirit Cooler Cans 6 x 440ml | R250.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R250.00 for 2 stored as item price (single R154.99) |
+| 22 | WARN | Comfitex Premium Super Heavy Flow Unscented Maxi Thick Night Protection Pads 8-Pack | R50.00 | multibuy_as_single, missing_size | Bundle price R50.00 for 2 stored as item price (single R29.99); No size, weight, volume, or pack count in name |
+| 23 | WARN | Dinu Mega Household Towel Roll 2-Pack | R79.00 | multibuy_as_single, missing_size | Bundle price R79.00 for 2 stored as item price (single R59.99); No size, weight, volume, or pack count in name |
+| 24 | WARN | Dinu Rose Collection 2-Ply Bathroom Tissue Roll 18-Pack | R199.00 | multibuy_as_single, missing_size | Bundle price R199.00 for 2 stored as item price (single R139.99); No size, weight, volume, or pack count in name |
+| 25 | WARN | Dinu Rose Collection 2-Ply Bathroom Tissue Roll 9-Pack | R119.00 | multibuy_as_single, missing_size | Bundle price R119.00 for 2 stored as item price (single R89.99); No size, weight, volume, or pack count in name |
+| 26 | WARN | Du Toitskloof Sauvignon Blanc Bottle 750ml | R127.48 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R127.48 for 2 stored as item price (single R84.99) |
+| 27 | WARN | Flying Fish Pressed Lemon Flavoured Premium Beer Bottles 6 x 330ml | R145.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R145.00 for 2 stored as item price (single R99.99) |
+| 28 | WARN | Hyper Value Black Refuse Bags 50-Pack | R150.00 | multibuy_as_single, missing_size | Bundle price R150.00 for 2 stored as item price (single R109.99); No size, weight, volume, or pack count in name |
+| 29 | WARN | Just Old Brown Sherry Fortified Wine Carton 1L | R100.00 | bad_date, multibuy_as_single | Item expired 2d ago (2026-12-24); Bundle price R100.00 for 2 stored as item price (single R59.99) |
+| 30 | WARN | Kotex Night Ultra Thin Sanitary Pads with Wings 14-Pack | R80.00 | multibuy_as_single, missing_size | Bundle price R80.00 for 2 stored as item price (single R59.99); No size, weight, volume, or pack count in name |
 
 ## pnp
 
