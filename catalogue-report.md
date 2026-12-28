@@ -9,7 +9,7 @@
 
 | Shop | Items | Prev / Δ | Dates (span) | Zero / bad price (BLOCK) | Bad item dates | Multi-buy risk | Unlabelled member | >60% swings | Duplicates | Missing size | Status |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| checkers | 12714 | 12714 (0%) | 2026-11-23 → 2026-12-27 (34d) | 0 | 147 | 1662 | 0 | 0 | 0 | 1122 | WARN |
+| checkers | 17215 | 12714 (+35.4%) | 2026-12-28 → 2027-01-03 (6d) | 0 | 0 | 1182 | 3242 | 216 | 2 | 2565 | WARN |
 | pnp | 23836 | 23836 (0%) | 2026-11-30 → 2027-03-01 (91d) | 0 | 0 | 988 | 0 | 0 | 0 | 2224 | WARN |
 | shoprite | 8033 | 6514 (+23.32%) | 2026-12-28 → 2027-01-03 (6d) | 0 | 0 | 513 | 1725 | 54 | 1 | 843 | WARN |
 | spar | 8062 | 8684 (-7.16%) | 2026-12-18 → 2026-12-27 (9d) | 0 | 0 | 304 | 605 | 49 | 0 | 1 | WARN |
@@ -20,44 +20,43 @@
 
 ## checkers
 
-- **Products:** 12714 (previous: 12714, 0%)
-- **Valid dates:** 2026-11-23 → 2026-12-27 (34 days)
-- **Shop date warning:** Expired 1 day ago (2026-12-27)
+- **Products:** 17215 (previous: 12714, +35.4%)
+- **Valid dates:** 2026-12-28 → 2027-01-03 (6 days)
 
 ### Worst 30 flagged items (max 30)
 
 | # | Level | Product | Price | Flags | Details |
 | ---: | --- | --- | ---: | --- | --- |
-| 1 | WARN | Lucky Star Baked Beans in Tomato Sauce 410g | R99.00 | multibuy_as_single | Bundle price R99.00 for 10 stored as item price (single R16.99) |
-| 2 | WARN | Mini Cheese Puff | R30.00 | multibuy_as_single, missing_size | Bundle price R30.00 for 5 stored as item price (single R7.99); No size, weight, volume, or pack count in name |
-| 3 | WARN | PIEMAN'S Mini Beef Steak Pie | R30.00 | multibuy_as_single, missing_size | Bundle price R30.00 for 5 stored as item price (single R7.99); No size, weight, volume, or pack count in name |
-| 4 | WARN | PIEMAN'S Mini Creamy Chicken Pie | R30.00 | multibuy_as_single, missing_size | Bundle price R30.00 for 5 stored as item price (single R7.99); No size, weight, volume, or pack count in name |
-| 5 | WARN | Dettol Skin Detox Hygiene Bath Soap Bar 175g | R99.00 | multibuy_as_single | Bundle price R99.00 for 8 stored as item price (single R21.99) |
-| 6 | WARN | ACS Multipurpose Contact Lens Solution Starter Pack | R146.99 | multibuy_as_single, missing_size | Bundle price R146.99 for 2 stored as item price (single R104.99); No size, weight, volume, or pack count in name |
-| 7 | WARN | ACS Softlens All In 1 Contact Lens Solution Starter Pack | R118.99 | multibuy_as_single, missing_size | Bundle price R118.99 for 2 stored as item price (single R84.99); No size, weight, volume, or pack count in name |
-| 8 | WARN | Babalas Rescue+ Original Flavour 13.4g | R30.00 | bad_date, multibuy_as_single | Item expired 1d ago (2026-12-27); Bundle price R30.00 for 2 stored as item price (single R19.99) |
-| 9 | WARN | Babalas Rescue+ Original Flavour Tonic 200ml | R50.00 | bad_date, multibuy_as_single | Item expired 1d ago (2026-12-27); Bundle price R50.00 for 2 stored as item price (single R29.99) |
-| 10 | WARN | Barbie Camera with Candy | R79.98 | multibuy_as_single, missing_size | Bundle price R79.98 for 2 stored as item price (single R49.99); No size, weight, volume, or pack count in name |
-| 11 | WARN | Belgravia Gin & Dark Cherry Cans 6 x 440ml | R260.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R260.00 for 2 stored as item price (single R154.99) |
-| 12 | WARN | Belgravia Gin & Dry Lemon Cans 6 x 440ml | R260.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R260.00 for 2 stored as item price (single R154.99) |
-| 13 | WARN | Belgravia Gin & Tonic Cans 6 x 440ml | R260.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R260.00 for 2 stored as item price (single R154.99) |
-| 14 | WARN | Breezer Blueberry Spirit Cooler Bottles 6 x 275ml | R210.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R210.00 for 2 stored as item price (single R124.99) |
-| 15 | WARN | Candy Toys Dinosaur Puzzle Maze Candy | R87.98 | multibuy_as_single, missing_size | Bundle price R87.98 for 2 stored as item price (single R54.99); No size, weight, volume, or pack count in name |
-| 16 | WARN | Cape Fynbos Bubbly Chardonnay Cans 4 x 250ml | R200.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
-| 17 | WARN | Cape Fynbos Bubbly Rosé 4 x 250ml Cans | R200.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
-| 18 | WARN | Cape Fynbos Bubbly White Moscato Sparkling Wine Cans 4 x 250ml | R200.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
-| 19 | WARN | Cape Fynbos Pink Moscato Bubbly Cans 4 x 250ml | R200.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
-| 20 | WARN | Chillers Punch Caribbean Chaos Spirit Cooler Cans 6 x 440ml | R250.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R250.00 for 2 stored as item price (single R154.99) |
-| 21 | WARN | Chillers Punch Ice Citrus Twist Spirit Cooler 6 x 440ml | R250.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R250.00 for 2 stored as item price (single R154.99) |
-| 22 | WARN | Chillers Punch Mzansi Sunrise Spirit Cooler Cans 6 x 440ml | R250.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R250.00 for 2 stored as item price (single R154.99) |
-| 23 | WARN | Comfitex Premium Super Heavy Flow Unscented Maxi Thick Night Protection Pads 8-Pack | R50.00 | multibuy_as_single, missing_size | Bundle price R50.00 for 2 stored as item price (single R29.99); No size, weight, volume, or pack count in name |
-| 24 | WARN | Dinu Mega Household Towel Roll 2-Pack | R79.00 | multibuy_as_single, missing_size | Bundle price R79.00 for 2 stored as item price (single R59.99); No size, weight, volume, or pack count in name |
-| 25 | WARN | Dinu Rose Collection 2-Ply Bathroom Tissue Roll 18-Pack | R199.00 | multibuy_as_single, missing_size | Bundle price R199.00 for 2 stored as item price (single R139.99); No size, weight, volume, or pack count in name |
-| 26 | WARN | Dinu Rose Collection 2-Ply Bathroom Tissue Roll 9-Pack | R119.00 | multibuy_as_single, missing_size | Bundle price R119.00 for 2 stored as item price (single R89.99); No size, weight, volume, or pack count in name |
-| 27 | WARN | Du Toitskloof Sauvignon Blanc Bottle 750ml | R127.48 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R127.48 for 2 stored as item price (single R84.99) |
-| 28 | WARN | Flying Fish Pressed Lemon Flavoured Premium Beer Bottles 6 x 330ml | R145.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R145.00 for 2 stored as item price (single R99.99) |
-| 29 | WARN | Hyper Value Black Refuse Bags 50-Pack | R150.00 | multibuy_as_single, missing_size | Bundle price R150.00 for 2 stored as item price (single R109.99); No size, weight, volume, or pack count in name |
-| 30 | WARN | Just Old Brown Sherry Fortified Wine Carton 1L | R100.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R100.00 for 2 stored as item price (single R59.99) |
+| 1 | WARN | Checkers Housebrand Baked Beans in Tomato Sauce 410g | R144.99 | price_swing | Price swung +1016%: R12.99 → R144.99 (was 2026-12-15) |
+| 2 | WARN | Oral-B iO Night Black Series 2 Rechargeable Toothbrush | R1799.99 | unlabelled_member_price, price_swing, missing_size | Has cardPrice (R720.00) without card label; Price swung +141%: R748.00 → R1799.99 (was 2026-12-15); No size, weight, volume, or pack count in name |
+| 3 | WARN | Oral-B iO Simple White Series 2 Rechargeable Toothbrush | R1799.99 | unlabelled_member_price, price_swing, missing_size | Has cardPrice (R720.00) without card label; Price swung +141%: R748.00 → R1799.99 (was 2026-12-15); No size, weight, volume, or pack count in name |
+| 4 | WARN | Oral-B iO Spider-Man Kids Electric Toothbrush | R1799.99 | unlabelled_member_price, price_swing, missing_size | Has cardPrice (R720.00) without card label; Price swung +141%: R748.00 → R1799.99 (was 2026-12-15); No size, weight, volume, or pack count in name |
+| 5 | WARN | Oral-B iO Ice Blue Series 3 Rechargeable Toothbrush | R1999.99 | unlabelled_member_price, price_swing, missing_size | Has cardPrice (R800.00) without card label; Price swung +119%: R912.00 → R1999.99 (was 2026-12-15); No size, weight, volume, or pack count in name |
+| 6 | WARN | Oral-B iO Stitch Kids Electric Toothbrush 0.9W | R1799.99 | unlabelled_member_price, price_swing | Has cardPrice (R720.00) without card label; Price swung +141%: R748.00 → R1799.99 (was 2026-12-15) |
+| 7 | WARN | Super Brite Value Scouring Sponges Set 20-Pack | R79.99 | unlabelled_member_price, price_swing, missing_size | Has cardPrice (R39.99) without card label; Price swung +100%: R39.99 → R79.99 (was 2026-12-15); No size, weight, volume, or pack count in name |
+| 8 | WARN | Oral-B Vitality Black 150 Cross Action Electric Toothbrush 3 Piece | R849.99 | unlabelled_member_price, price_swing | Has cardPrice (R382.50) without card label; Price swung +122%: R382.50 → R849.99 (was 2026-12-15) |
+| 9 | WARN | Soleo Classic with Salt Pretzels 35g | R14.99 | unlabelled_member_price, price_swing | Has cardPrice (R6.99) without card label; Price swung +114%: R6.99 → R14.99 (was 2026-12-15) |
+| 10 | WARN | Apple Danish Cocktail Pastry | R5.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (5 for R20.00) without multiBuy metadata; Has cardPrice (R4.00) without card label; No size, weight, volume, or pack count in name |
+| 11 | WARN | Bebeto Mix Fruit Sour Sticks 30g | R9.99 | multibuy_as_single, unlabelled_member_price, price_swing | Unstructured multi-buy mention (4 for R30.00) without multiBuy metadata; Has cardPrice (R7.50) without card label; Price swung -78%: R45.00 → R9.99 (was 2026-12-15) |
+| 12 | WARN | Bebeto Sour Sticks Apple Flavoured Soft Candy 30g | R9.99 | multibuy_as_single, unlabelled_member_price, price_swing | Unstructured multi-buy mention (4 for R30.00) without multiBuy metadata; Has cardPrice (R7.50) without card label; Price swung -78%: R45.00 → R9.99 (was 2026-12-15) |
+| 13 | WARN | Bebeto Sour Sticks Cola Flavoured Soft Candy 35g | R9.99 | multibuy_as_single, unlabelled_member_price, price_swing | Unstructured multi-buy mention (4 for R30.00) without multiBuy metadata; Has cardPrice (R7.50) without card label; Price swung -78%: R45.00 → R9.99 (was 2026-12-15) |
+| 14 | WARN | Bebeto Sour Sticks Watermelon Flavour Soft Candy 35g | R9.99 | multibuy_as_single, unlabelled_member_price, price_swing | Unstructured multi-buy mention (4 for R30.00) without multiBuy metadata; Has cardPrice (R7.50) without card label; Price swung -78%: R45.00 → R9.99 (was 2026-12-15) |
+| 15 | WARN | Bebeto Strawberry Flavour Sour Sticks 35g | R9.99 | multibuy_as_single, unlabelled_member_price, price_swing | Unstructured multi-buy mention (4 for R30.00) without multiBuy metadata; Has cardPrice (R7.50) without card label; Price swung -78%: R45.00 → R9.99 (was 2026-12-15) |
+| 16 | WARN | BIC 1 Men's Disposable Razors Pouch 7 + 3 Free | R44.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R60.00) without multiBuy metadata; Has cardPrice (R30.00) without card label; No size, weight, volume, or pack count in name |
+| 17 | WARN | BIC 3 Sensitive Men's Disposable Razors Pouch 4 + 2 Free | R79.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R120.00) without multiBuy metadata; Has cardPrice (R60.00) without card label; No size, weight, volume, or pack count in name |
+| 18 | WARN | Carmién Cranberry Hibiscus Flavoured Cold Brew Rooibos Pyramid Teabags 20-Pack | R54.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R80.00) without multiBuy metadata; Has cardPrice (R40.00) without card label; No size, weight, volume, or pack count in name |
+| 19 | WARN | Carmién Ginger with Chai Flavour Ashwagandha Rooibos Tea Blend with Ginseng 20-Pack | R104.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R140.00) without multiBuy metadata; Has cardPrice (R70.00) without card label; No size, weight, volume, or pack count in name |
+| 20 | WARN | Carmién Ginkgo Biloba & Ginseng Brain Rooibos Tea Blend with Lion’s Mane 20-Pack | R104.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R140.00) without multiBuy metadata; Has cardPrice (R70.00) without card label; No size, weight, volume, or pack count in name |
+| 21 | WARN | Checkers Housebrand Black Refuse Bags 20-Pack | R44.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R60.00) without multiBuy metadata; Has cardPrice (R30.00) without card label; No size, weight, volume, or pack count in name |
+| 22 | WARN | Chocolate Danish Cocktail Pastry | R5.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (5 for R20.00) without multiBuy metadata; Has cardPrice (R4.00) without card label; No size, weight, volume, or pack count in name |
+| 23 | WARN | Custard Danish Cocktail Pastry | R5.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (5 for R20.00) without multiBuy metadata; Has cardPrice (R4.00) without card label; No size, weight, volume, or pack count in name |
+| 24 | WARN | Dinu Everyday Collection 2-Ply Household Towel Rolls 2-Pack | R29.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R50.00) without multiBuy metadata; Has cardPrice (R25.00) without card label; No size, weight, volume, or pack count in name |
+| 25 | WARN | Dinu Premium Collection 3-Ply Household Towel Roll 2-Pack | R29.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R50.00) without multiBuy metadata; Has cardPrice (R25.00) without card label; No size, weight, volume, or pack count in name |
+| 26 | WARN | Eskort Frozen Gold Medal Pork Sausages 375g | R79.99 | multibuy_as_single, unlabelled_member_price, price_swing | Unstructured multi-buy mention (2 for R120.00) without multiBuy metadata; Has cardPrice (R60.00) without card label; Price swung +60%: R49.99 → R79.99 (was 2026-12-15) |
+| 27 | WARN | Harvestime Frozen Gourmet Country Crop 250g | R21.99 | multibuy_as_single, unlabelled_member_price, price_swing | Unstructured multi-buy mention (3 for R59.00) without multiBuy metadata; Has cardPrice (R19.67) without card label; Price swung -60%: R55.00 → R21.99 (was 2026-12-15) |
+| 28 | WARN | Harvestime Frozen Gourmet Garden Peas 250g | R21.99 | multibuy_as_single, unlabelled_member_price, price_swing | Unstructured multi-buy mention (3 for R59.00) without multiBuy metadata; Has cardPrice (R19.67) without card label; Price swung -60%: R55.00 → R21.99 (was 2026-12-15) |
+| 29 | WARN | Harvestime Frozen Gourmet Sweet Corn 250g | R21.99 | multibuy_as_single, unlabelled_member_price, price_swing | Unstructured multi-buy mention (3 for R59.00) without multiBuy metadata; Has cardPrice (R19.67) without card label; Price swung -60%: R55.00 → R21.99 (was 2026-12-15) |
+| 30 | WARN | Harvestime Gourmet Frozen French Stir Fry 250g | R21.99 | multibuy_as_single, unlabelled_member_price, price_swing | Unstructured multi-buy mention (3 for R59.00) without multiBuy metadata; Has cardPrice (R19.67) without card label; Price swung -60%: R55.00 → R21.99 (was 2026-12-15) |
 
 ## pnp
 
