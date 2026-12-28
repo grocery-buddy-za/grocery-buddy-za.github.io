@@ -12,10 +12,10 @@
 | checkers | 17215 | 12714 (+35.4%) | 2026-12-28 → 2027-01-03 (6d) | 0 | 0 | 1182 | 3242 | 216 | 2 | 2565 | WARN |
 | pnp | 26119 | 23836 (+9.58%) | 2026-12-28 → 2027-01-03 (6d) | 0 | 0 | 361 | 1485 | 170 | 1 | 3141 | WARN |
 | shoprite | 8033 | 6514 (+23.32%) | 2026-12-28 → 2027-01-03 (6d) | 0 | 0 | 513 | 1725 | 54 | 1 | 843 | WARN |
-| spar | 8062 | 8684 (-7.16%) | 2026-12-18 → 2026-12-27 (9d) | 0 | 0 | 304 | 605 | 49 | 0 | 1 | WARN |
+| spar | 7983 | 8684 (-8.07%) | 2026-12-28 → 2027-01-03 (6d) | 0 | 0 | 304 | 0 | 46 | 0 | 1 | WARN |
 | woolworths | 8024 | 8024 (0%) | 2026-12-08 → 2027-01-03 (26d) | 0 | 0 | 1204 | 0 | 0 | 0 | 435 | WARN |
 | makro | 4180 | 4180 (0%) | 2026-12-09 → 2026-12-28 (19d) | 0 | 0 | 0 | 0 | 0 | 0 | 100 | WARN |
-| dischem | 6567 | 6567 (0%) | 2026-12-06 → 2026-12-29 (23d) | 0 | 0 | 0 | 0 | 0 | 0 | 1393 | WARN |
+| dischem | 17395 | 6567 (+164.89%) | 2026-12-21 → 2026-12-29 (8d) | 0 | 0 | 0 | 1052 | 70 | 0 | 5321 | WARN |
 | clicks | 16948 | 7687 (+120.48%) | 2026-12-21 → 2026-12-28 (7d) | 0 | 0 | 0 | 0 | 25 | 1 | 4573 | WARN |
 
 ## checkers
@@ -140,9 +140,8 @@
 
 ## spar
 
-- **Products:** 8062 (previous: 8684, -7.16%)
-- **Valid dates:** 2026-12-18 → 2026-12-27 (9 days)
-- **Shop date warning:** Expired 1 day ago (2026-12-27)
+- **Products:** 7983 (previous: 8684, -8.07%)
+- **Valid dates:** 2026-12-28 → 2027-01-03 (6 days)
 
 ### Worst 30 flagged items (max 30)
 
@@ -150,34 +149,34 @@
 | ---: | --- | --- | ---: | --- | --- |
 | 1 | WARN | Dairymaid Country Fresh Ice Cream, Lemon Cream Flavoured (1.8L) | R82.99 | price_swing | Price swung +4049%: R2.00 → R82.99 (was 2026-12-18) |
 | 2 | WARN | MYSPAR Brocolli (1s) | R49.99 | price_swing | Price swung +285%: R12.99 → R49.99 (was 2026-12-18) |
-| 3 | WARN | Scripto Flexi Ruler, Assorted (1s) | R39.99 | unlabelled_member_price, price_swing | Has cardPrice (R14.99) without card label; Price swung +167%: R14.99 → R39.99 (was 2026-12-18) |
-| 4 | WARN | SPAR Goodliving A4 Quad & Margin College Exercise Book (1s) | R12.99 | unlabelled_member_price, price_swing | Has cardPrice (R4.99) without card label; Price swung +160%: R4.99 → R12.99 (was 2026-12-18) |
-| 5 | WARN | SPAR Goodliving A4 3 Quire Feint & Margin Counter Book (1s) | R61.99 | unlabelled_member_price, price_swing | Has cardPrice (R23.99) without card label; Price swung +158%: R23.99 → R61.99 (was 2026-12-18) |
-| 6 | WARN | Staedtler Tradition HB Pencils (3pk) | R49.99 | unlabelled_member_price, price_swing | Has cardPrice (R19.99) without card label; Price swung +150%: R19.99 → R49.99 (was 2026-12-18) |
-| 7 | WARN | Bostik Prestik (100g) | R36.99 | unlabelled_member_price, price_swing | Has cardPrice (R14.99) without card label; Price swung +147%: R14.99 → R36.99 (was 2026-12-18) |
-| 8 | WARN | Staedtler Noris 10 Piece Maths Set (10s) | R69.99 | unlabelled_member_price, price_swing | Has cardPrice (R29.99) without card label; Price swung +133%: R29.99 → R69.99 (was 2026-12-18) |
-| 9 | WARN | SPAR Goodliving A4 2-Quire Feint & Margin Counter Book (1s) | R35.99 | unlabelled_member_price, price_swing | Has cardPrice (R15.99) without card label; Price swung +125%: R15.99 → R35.99 (was 2026-12-18) |
-| 10 | WARN | SPAR Goodliving A4 1 Quire Feint & Margin Counter Book (1s) | R25.99 | unlabelled_member_price, price_swing | Has cardPrice (R11.99) without card label; Price swung +117%: R11.99 → R25.99 (was 2026-12-18) |
-| 11 | WARN | Scripto Retro Assorted Ball Pen, Medium (5s) | R64.99 | unlabelled_member_price, price_swing | Has cardPrice (R29.99) without card label; Price swung +117%: R29.99 → R64.99 (was 2026-12-18) |
-| 12 | WARN | Scripto Retro Ball Pen, Medium (5s) | R64.99 | unlabelled_member_price, price_swing | Has cardPrice (R29.99) without card label; Price swung +117%: R29.99 → R64.99 (was 2026-12-18) |
-| 13 | WARN | SPAR Goodliving A5 Manuscript Book, Feint & Margin (1s) | R26.99 | unlabelled_member_price, price_swing | Has cardPrice (R13.99) without card label; Price swung +93%: R13.99 → R26.99 (was 2026-12-18) |
-| 14 | WARN | Scripto Apex Fineliner (2pk) | R54.99 | unlabelled_member_price, price_swing | Has cardPrice (R29.99) without card label; Price swung +83%: R29.99 → R54.99 (was 2026-12-18) |
-| 15 | WARN | Marlin Kids Retractable Wax Crayons (12pk) | R72.99 | unlabelled_member_price, price_swing | Has cardPrice (R39.99) without card label; Price swung +83%: R39.99 → R72.99 (was 2026-12-18) |
-| 16 | WARN | BIC Kids Evolution Stripes Colouring Pencils (12pk) | R49.99 | unlabelled_member_price, price_swing | Has cardPrice (R29.99) without card label; Price swung +67%: R29.99 → R49.99 (was 2026-12-18) |
-| 17 | WARN | Knorr Aromat Aromat All Purpose Seasoning Spice Refill, Chilli Beef (200g) | R39.99 | unlabelled_member_price, price_swing | Has cardPrice (R24.99) without card label; Price swung +60%: R24.99 → R39.99 (was 2026-12-18) |
-| 18 | WARN | Knorr Aromat Cheese Seasoning Refill (200g) | R39.99 | unlabelled_member_price, price_swing | Has cardPrice (R24.99) without card label; Price swung +60%: R24.99 → R39.99 (was 2026-12-18) |
-| 19 | WARN | Knorr Aromat Seasoning Refill, Original (200g) | R39.99 | unlabelled_member_price, price_swing | Has cardPrice (R24.99) without card label; Price swung +60%: R24.99 → R39.99 (was 2026-12-18) |
-| 20 | WARN | Marlin Gifting Everyday Giftwrap (1s) | R15.99 | unlabelled_member_price, price_swing | Has cardPrice (R8.99) without card label; Price swung +78%: R8.99 → R15.99 (was 2026-12-18) |
-| 21 | WARN | Pantene Pro-V 3 In 1 Classic Clean (360ml) | R109.99 | unlabelled_member_price, price_swing | Has cardPrice (R62.99) without card label; Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
-| 22 | WARN | Pantene Pro-V 3 in 1 Smooth & Sleek (360ml) | R109.99 | unlabelled_member_price, price_swing | Has cardPrice (R62.99) without card label; Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
-| 23 | WARN | Pantene Pro-V Aqua Light Conditioner (400ml) | R109.99 | unlabelled_member_price, price_swing | Has cardPrice (R62.99) without card label; Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
-| 24 | WARN | Pantene Pro-V AquaLight Shampoo (400ml) | R109.99 | unlabelled_member_price, price_swing | Has cardPrice (R62.99) without card label; Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
-| 25 | WARN | Pantene Pro-V Colour Protect Conditioner (400ml) | R109.99 | unlabelled_member_price, price_swing | Has cardPrice (R62.99) without card label; Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
-| 26 | WARN | Pantene Pro-V Colour Protect Shampoo (400ml) | R109.99 | unlabelled_member_price, price_swing | Has cardPrice (R62.99) without card label; Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
-| 27 | WARN | Pantene Pro-V Conditioner, Classic Clean (400ml) | R109.99 | unlabelled_member_price, price_swing | Has cardPrice (R62.99) without card label; Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
-| 28 | WARN | Pantene Pro-V Conditioner, Full & Thick (400ml) | R109.99 | unlabelled_member_price, price_swing | Has cardPrice (R62.99) without card label; Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
-| 29 | WARN | Pantene Pro-V Conditioner, Moisture Renewal (400ml) | R109.99 | unlabelled_member_price, price_swing | Has cardPrice (R62.99) without card label; Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
-| 30 | WARN | Pantene Pro-V Repair & Protect Conditioner (400ml) | R109.99 | unlabelled_member_price, price_swing | Has cardPrice (R62.99) without card label; Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
+| 3 | WARN | Scripto Flexi Ruler, Assorted (1s) | R39.99 | price_swing | Price swung +167%: R14.99 → R39.99 (was 2026-12-18) |
+| 4 | WARN | SPAR Goodliving A4 Quad & Margin College Exercise Book (1s) | R12.99 | price_swing | Price swung +160%: R4.99 → R12.99 (was 2026-12-18) |
+| 5 | WARN | SPAR Goodliving A4 3 Quire Feint & Margin Counter Book (1s) | R61.99 | price_swing | Price swung +158%: R23.99 → R61.99 (was 2026-12-18) |
+| 6 | WARN | Staedtler Tradition HB Pencils (3pk) | R49.99 | price_swing | Price swung +150%: R19.99 → R49.99 (was 2026-12-18) |
+| 7 | WARN | Bostik Prestik (100g) | R36.99 | price_swing | Price swung +147%: R14.99 → R36.99 (was 2026-12-18) |
+| 8 | WARN | Staedtler Noris 10 Piece Maths Set (10s) | R69.99 | price_swing | Price swung +133%: R29.99 → R69.99 (was 2026-12-18) |
+| 9 | WARN | SPAR Goodliving A4 2-Quire Feint & Margin Counter Book (1s) | R35.99 | price_swing | Price swung +125%: R15.99 → R35.99 (was 2026-12-18) |
+| 10 | WARN | SPAR Goodliving A4 1 Quire Feint & Margin Counter Book (1s) | R25.99 | price_swing | Price swung +117%: R11.99 → R25.99 (was 2026-12-18) |
+| 11 | WARN | Scripto Retro Assorted Ball Pen, Medium (5s) | R64.99 | price_swing | Price swung +117%: R29.99 → R64.99 (was 2026-12-18) |
+| 12 | WARN | Scripto Retro Ball Pen, Medium (5s) | R64.99 | price_swing | Price swung +117%: R29.99 → R64.99 (was 2026-12-18) |
+| 13 | WARN | SPAR Goodliving A5 Manuscript Book, Feint & Margin (1s) | R26.99 | price_swing | Price swung +93%: R13.99 → R26.99 (was 2026-12-18) |
+| 14 | WARN | Scripto Apex Fineliner (2pk) | R54.99 | price_swing | Price swung +83%: R29.99 → R54.99 (was 2026-12-18) |
+| 15 | WARN | Marlin Kids Retractable Wax Crayons (12pk) | R72.99 | price_swing | Price swung +83%: R39.99 → R72.99 (was 2026-12-18) |
+| 16 | WARN | Marlin Gifting Everyday Giftwrap (1s) | R15.99 | price_swing | Price swung +78%: R8.99 → R15.99 (was 2026-12-18) |
+| 17 | WARN | MYSPAR Tomatoes (1kg) | R29.99 | price_swing | Price swung +77%: R16.99 → R29.99 (was 2026-12-18) |
+| 18 | WARN | SPAR Goodliving Carry Folder (1s) | R13.99 | price_swing | Price swung +75%: R7.99 → R13.99 (was 2026-12-18) |
+| 19 | WARN | Pantene Pro-V 3 In 1 Classic Clean (360ml) | R109.99 | price_swing | Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
+| 20 | WARN | Pantene Pro-V 3 in 1 Smooth & Sleek (360ml) | R109.99 | price_swing | Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
+| 21 | WARN | Pantene Pro-V Aqua Light Conditioner (400ml) | R109.99 | price_swing | Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
+| 22 | WARN | Pantene Pro-V AquaLight Shampoo (400ml) | R109.99 | price_swing | Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
+| 23 | WARN | Pantene Pro-V Colour Protect Conditioner (400ml) | R109.99 | price_swing | Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
+| 24 | WARN | Pantene Pro-V Colour Protect Shampoo (400ml) | R109.99 | price_swing | Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
+| 25 | WARN | Pantene Pro-V Conditioner, Classic Clean (400ml) | R109.99 | price_swing | Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
+| 26 | WARN | Pantene Pro-V Conditioner, Full & Thick (400ml) | R109.99 | price_swing | Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
+| 27 | WARN | Pantene Pro-V Conditioner, Moisture Renewal (400ml) | R109.99 | price_swing | Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
+| 28 | WARN | Pantene Pro-V Repair & Protect Conditioner (400ml) | R109.99 | price_swing | Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
+| 29 | WARN | Pantene Pro-V Repair & Protect Shampoo (400ml) | R109.99 | price_swing | Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
+| 30 | WARN | Pantene Pro-V Shampoo, Full & Thick (400ml) | R109.99 | price_swing | Price swung +75%: R62.99 → R109.99 (was 2026-12-18) |
 
 ## woolworths
 
@@ -262,43 +261,43 @@
 
 ## dischem
 
-- **Products:** 6567 (previous: 6567, 0%)
-- **Valid dates:** 2026-12-06 → 2026-12-29 (23 days)
+- **Products:** 17395 (previous: 6567, +164.89%)
+- **Valid dates:** 2026-12-21 → 2026-12-29 (8 days)
 
 ### Worst 30 flagged items (max 30)
 
 | # | Level | Product | Price | Flags | Details |
 | ---: | --- | --- | ---: | --- | --- |
-| 1 | WARN | "\mizani Styling Foam Hair Wrap Lightweight, Foaming W" | R500.00 | missing_size | No size, weight, volume, or pack count in name |
-| 2 | WARN | "mizani 25 Miracle Nourishing Hair Oil - Multi-benefit, Li" | R370.00 | missing_size | No size, weight, volume, or pack count in name |
-| 3 | WARN | "mizani Coconut Souffle Hairdress Restorative, Leave-in H" | R400.00 | missing_size | No size, weight, volume, or pack count in name |
-| 4 | WARN | "redken Volume Injection Lightweight, Volumising Condition" | R550.00 | missing_size | No size, weight, volume, or pack count in name |
-| 5 | WARN | "redken Volume Injection Lightweight, Volumising Shampoo F" | R510.00 | missing_size | No size, weight, volume, or pack count in name |
-| 6 | WARN | \l'oral Professionnel Silver Neautralising Shampoo For | R420.00 | missing_size | No size, weight, volume, or pack count in name |
-| 7 | WARN | Adco Acyclovir 2gm S | R45.99 | missing_size | No size, weight, volume, or pack count in name |
-| 8 | WARN | Adco Mefenamic Acid Capsules 18 | R27.99 | missing_size | No size, weight, volume, or pack count in name |
-| 9 | WARN | Addis Household Gloves Heavy Duty | R59.99 | missing_size | No size, weight, volume, or pack count in name |
-| 10 | WARN | African Extracts Rooibos Classic Starter Kit With Cleansing | R110.99 | missing_size | No size, weight, volume, or pack count in name |
-| 11 | WARN | African Extracts Rooibos Hydrating Cleansing Hydrating Wipes | R55.99 | missing_size | No size, weight, volume, or pack count in name |
-| 12 | WARN | African Extracts Rooibos Mild Cleansing Facial Wipes Sensiti | R55.99 | missing_size | No size, weight, volume, or pack count in name |
-| 13 | WARN | African Extracts Rooibos Moisturising Hand And Nail Cream 75 | R48.99 | missing_size | No size, weight, volume, or pack count in name |
-| 14 | WARN | African Extracts Rooibos Refreshing Wipes All Skin Types 25 | R55.99 | missing_size | No size, weight, volume, or pack count in name |
-| 15 | WARN | Airmune Kids 60 | R200.69 | missing_size | No size, weight, volume, or pack count in name |
-| 16 | WARN | Airwick Freshmatic Refill Life Scents | R114.99 | missing_size | No size, weight, volume, or pack count in name |
-| 17 | WARN | Akacia Medical Hospiformance Large Dressing Tray | R26.99 | missing_size | No size, weight, volume, or pack count in name |
-| 18 | WARN | Aluminium Axilla Underarm Crutch Pair | R439.99 | missing_size | No size, weight, volume, or pack count in name |
-| 19 | WARN | Amethocaine Cream | R47.99 | missing_size | No size, weight, volume, or pack count in name |
-| 20 | WARN | Amplify Earphones With Microphone Pro Vibe Series | R54.99 | missing_size | No size, weight, volume, or pack count in name |
-| 21 | WARN | Angelcare Bath Seat | R599.99 | missing_size | No size, weight, volume, or pack count in name |
-| 22 | WARN | Aquafresh Toothbrush Extreme Clean Power Medium | R101.99 | missing_size | No size, weight, volume, or pack count in name |
-| 23 | WARN | Assists With Sitting Or Sleeping In An Upright Position While Staying Comfortable. Polycotton Cover | R592.99 | missing_size | No size, weight, volume, or pack count in name |
-| 24 | WARN | Axe Body Spray Marshmallow Smoke Fifa Ea | R44.99 | missing_size | No size, weight, volume, or pack count in name |
-| 25 | WARN | B-well Spray Canola, Non-stick Cooking | R39.74 | missing_size | No size, weight, volume, or pack count in name |
-| 26 | WARN | B-well Spray Evoo Non-stick | R47.24 | missing_size | No size, weight, volume, or pack count in name |
-| 27 | WARN | B.brite Toothbrush Music Timer Wildbunch | R61.99 | missing_size | No size, weight, volume, or pack count in name |
-| 28 | WARN | B/nike Defence Color Absolute Stylo Eye Pencil-automatic 24h | R193.50 | missing_size | No size, weight, volume, or pack count in name |
-| 29 | WARN | B/nike Defence Color Luminous Touch Liquid Highlighter Flaco | R269.10 | missing_size | No size, weight, volume, or pack count in name |
-| 30 | WARN | B/nike Defence Xage Hyalu-lift Plump Serum 1.1% Ialuronic Ac | R472.50 | missing_size | No size, weight, volume, or pack count in name |
+| 1 | WARN | Essie Nail Polish | R142.00 | price_swing, missing_size | Price swung +233%: R42.60 → R142.00 (was 2026-12-16); No size, weight, volume, or pack count in name |
+| 2 | WARN | Oral-b D300 Kids Frozen Power Brush | R999.99 | unlabelled_member_price, price_swing, missing_size | Mentions member/card offer ("for members") without card label; Price swung +178%: R360.00 → R999.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 3 | WARN | Oral-b D300 Kids Spiderman Power Oral Brush | R999.99 | unlabelled_member_price, price_swing, missing_size | Mentions member/card offer ("for members") without card label; Price swung +178%: R360.00 → R999.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 4 | WARN | Oral-b Io Series 3 Power Toothbrush | R2199.99 | price_swing, missing_size | Price swung +178%: R792.00 → R2199.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 5 | WARN | Oral-b Io3 Pink Electric Power Brush | R2199.99 | price_swing, missing_size | Price swung +178%: R792.00 → R2199.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 6 | WARN | Oral B I02 Black Power Brush | R1799.99 | price_swing, missing_size | Price swung +178%: R648.00 → R1799.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 7 | WARN | Oral B I02 White Power Brush | R1799.99 | price_swing, missing_size | Price swung +178%: R648.00 → R1799.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 8 | WARN | Oral-b Io 2 Power Toothbrush Spiderman | R1799.99 | price_swing, missing_size | Price swung +178%: R648.00 → R1799.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 9 | WARN | Oral B B Head Eb 18 - 4 3d White | R709.99 | price_swing, missing_size | Price swung +178%: R255.60 → R709.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 10 | WARN | Oral B Precision Clean 4 Brush Heads | R549.99 | price_swing, missing_size | Price swung +178%: R198.00 → R549.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 11 | WARN | Oral B Brush Head Eb60 - 2 Sensitive Refill | R379.99 | price_swing, missing_size | Price swung +178%: R136.80 → R379.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 12 | WARN | Oral B Pwr Tbrush D300 Black | R999.99 | unlabelled_member_price, price_swing, missing_size | Mentions member/card offer ("for members") without card label; Price swung +122%: R449.99 → R999.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
+| 13 | WARN | Oral B B Power Crossaction Black 4ct Refill | R699.99 | price_swing | Price swung +178%: R252.00 → R699.99 (was 2026-12-06) |
+| 14 | WARN | Oral B Heads 3d White 2's | R421.99 | price_swing | Price swung +178%: R151.92 → R421.99 (was 2026-12-06) |
+| 15 | WARN | Oral B Brush Head Crossaction Black Edition 2's Refill | R379.99 | price_swing | Price swung +178%: R136.80 → R379.99 (was 2026-12-06) |
+| 16 | WARN | Oral B Head Eb50 2's Crossaction Refill | R379.99 | price_swing | Price swung +178%: R136.80 → R379.99 (was 2026-12-06) |
+| 17 | WARN | Oral B Heads Floss Action 2's | R379.99 | price_swing | Price swung +178%: R136.80 → R379.99 (was 2026-12-06) |
+| 18 | WARN | Oral B Power Toothbrush Refill Stages 2's | R379.99 | price_swing | Price swung +178%: R136.80 → R379.99 (was 2026-12-06) |
+| 19 | WARN | Oral B Heads Precision Clean 2's | R299.99 | price_swing | Price swung +178%: R108.00 → R299.99 (was 2026-12-06) |
+| 20 | WARN | Portable Wheat Bag Assorted | R99.99 | unlabelled_member_price, price_swing, missing_size | Mentions member/card offer ("for members") without card label; Price swung +108%: R48.00 → R99.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
+| 21 | WARN | Medic Pill Box 7days Clear Small | R36.99 | unlabelled_member_price, price_swing, missing_size | Mentions member/card offer ("for members") without card label; Price swung +100%: R18.49 → R36.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
+| 22 | WARN | Water Kefir Starter Kit | R339.99 | unlabelled_member_price, price_swing, missing_size | Mentions member/card offer ("for members") without card label; Price swung +100%: R169.99 → R339.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
+| 23 | WARN | Philips Black Sonicare Optimal White Toothbrush Heads | R389.99 | unlabelled_member_price, price_swing, missing_size | Mentions member/card offer ("for members") without card label; Price swung +100%: R194.99 → R389.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
+| 24 | WARN | Philips Sonicare Optimal Toothbrush Heads - White | R389.99 | unlabelled_member_price, price_swing, missing_size | Mentions member/card offer ("for members") without card label; Price swung +100%: R194.99 → R389.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
+| 25 | WARN | Lifestyle Food Milk 1l Fat Free | R25.99 | unlabelled_member_price, price_swing | Mentions member/card offer ("for members") without card label; Price swung +122%: R11.69 → R25.99 (was 2026-12-16) |
+| 26 | WARN | Lifestyle Food Sweetener 300 Tablets | R99.99 | unlabelled_member_price, price_swing | Mentions member/card offer ("for members") without card label; Price swung +122%: R44.99 → R99.99 (was 2026-12-06) |
+| 27 | WARN | Lifestyle Food Sweetener 500's Tablets | R119.99 | unlabelled_member_price, price_swing | Mentions member/card offer ("for members") without card label; Price swung +122%: R53.99 → R119.99 (was 2026-12-06) |
+| 28 | WARN | Oral B Power Toothbrush D100 Cross Action | R899.99 | price_swing, missing_size | Price swung +122%: R404.99 → R899.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
+| 29 | WARN | Sugarlean Chews 25g Caramel Cream | R15.99 | unlabelled_member_price, price_swing | Mentions member/card offer ("for members") without card label; Price swung +100%: R7.99 → R15.99 (was 2026-12-16) |
+| 30 | WARN | Sugarlean Chews 25g Fresh Fruit | R15.99 | unlabelled_member_price, price_swing | Mentions member/card offer ("for members") without card label; Price swung +100%: R7.99 → R15.99 (was 2026-12-16) |
 
 ## clicks
 
