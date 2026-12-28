@@ -5,6 +5,8 @@ import {afterEach, beforeEach, describe, it} from 'node:test';
 import {
   findProductImageUrls,
   getBrandManifestBucket,
+  getCanvasProxyImageUrl,
+  getProxyImageUrl,
   getStoreManifestBucket,
   prefetchProductImages,
   preloadBrandProductImagesManifest,
@@ -127,9 +129,9 @@ describe('productImages split manifest loading', () => {
   it('replaces older cached non-own-brand SPAR pictures with manifest links while keeping SPAR own-brand pictures', async () => {
     const storeMap = new Map<string, string>();
     const expiresAt = Date.now() + 60_000;
-    storeMap.set('gbza_hotlink_cache_v6', '{"old":true}');
+    storeMap.set('gbza_hotlink_cache_v7', '{"old":true}');
     storeMap.set(
-      'gbza_hotlink_cache_v7',
+      'gbza_hotlink_cache_v8',
       JSON.stringify({
         'spar:jungle oats (1kg)': {
           url: 'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev/old-180.webp',
@@ -155,7 +157,7 @@ describe('productImages split manifest loading', () => {
 
     await preloadStoreProductImagesManifest('spar');
 
-    assert.equal(storeMap.has('gbza_hotlink_cache_v6'), false);
+    assert.equal(storeMap.has('gbza_hotlink_cache_v7'), false);
     assert.deepEqual(
       findProductImageUrls([{store: 'spar', name: 'Jungle Oats (1kg)'}]),
       ['https://catalog.sixty60.co.za/jungle-500.webp']
@@ -299,5 +301,35 @@ describe('productImages split manifest loading', () => {
         );
       }
     }
+  });
+
+  it('loads and proxies clicks.co.za URLs with ?context= query parameters intact', async () => {
+    const clicksUrl =
+      'https://clicks.co.za/medias/?context=bWFzdGVyfHByb2R1Y3QtaW1hZ2VzfDI1MjgyfGltYWdlL2pwZWd8';
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          exact: {
+            'clicks:yardley stayfast pressed powder almond 09 15g': clicksUrl,
+          },
+        }),
+        {status: 200, headers: {'Content-Type': 'application/json'}}
+      )) as typeof fetch;
+
+    await preloadStoreProductImagesManifest('clicks');
+    assert.deepEqual(
+      findProductImageUrls([
+        {store: 'clicks', name: 'Yardley Stayfast Pressed Powder Almond 09 15g'},
+      ]),
+      [clicksUrl]
+    );
+    assert.equal(
+      getProxyImageUrl(clicksUrl),
+      `/api/image-proxy?url=${encodeURIComponent(clicksUrl)}`
+    );
+    assert.equal(
+      getCanvasProxyImageUrl(clicksUrl),
+      `/api/image-proxy?url=${encodeURIComponent(clicksUrl)}`
+    );
   });
 });

@@ -28,6 +28,9 @@ jobs:
       - name: Merge and validate per-shop catalogue files
         run: node scripts/merge-catalogue.mjs
 
+      - name: Sync missing product images into manifests
+        run: node scripts/sync-catalogue-images.mjs
+
       - name: Split catalogue into category chunks
         run: npm run split-catalogue -- --force
 

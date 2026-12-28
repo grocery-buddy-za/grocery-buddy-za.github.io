@@ -314,10 +314,22 @@ export function mergeCatalogueDir(options = {}) {
     }
 
     // Preserve extra top-level shop keys if any exist while guaranteeing validFrom, validUntil, items.
+    // Strip item-level "image" fields from public/catalogue.json (images are synced into product-images*.json).
     const parsedShop = JSON.parse(rawText);
-    shops[shop] = parsedShop;
-    counts[shop] = parsedShop.items.length;
-    totalItems += parsedShop.items.length;
+    const cleanedItems = parsedShop.items.map((item) => {
+      if (Array.isArray(item)) {
+        return item.length > 4 ? item.slice(0, 4) : item;
+      }
+      if (item && typeof item === 'object' && 'image' in item) {
+        const copy = {...item};
+        delete copy.image;
+        return copy;
+      }
+      return item;
+    });
+    shops[shop] = {...parsedShop, items: cleanedItems};
+    counts[shop] = cleanedItems.length;
+    totalItems += cleanedItems.length;
     if (result.data.validFrom > latestValidFrom) {
       latestValidFrom = result.data.validFrom;
     }

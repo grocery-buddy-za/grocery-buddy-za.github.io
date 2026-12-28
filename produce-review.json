@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-26",
-  "totalPending": 6,
+  "totalPending": 11,
   "items": [
     {
       "shop": "shoprite",
@@ -37,6 +37,36 @@
       "name": "SPAR freshline Spinach (300g)",
       "headTerm": "spinach",
       "reason": "unapproved-produce-candidate:spinach"
+    },
+    {
+      "shop": "clicks",
+      "name": "Softlips Lip Protectant Watermelon",
+      "headTerm": "watermelon",
+      "reason": "unapproved-produce-candidate:watermelon"
+    },
+    {
+      "shop": "clicks",
+      "name": "Replace Classic Strawberry 850g",
+      "headTerm": "strawberry",
+      "reason": "unapproved-produce-candidate:strawberry"
+    },
+    {
+      "shop": "clicks",
+      "name": "Phytopure Quercetin With Pomegranate 30s",
+      "headTerm": "pomegranate",
+      "reason": "unapproved-produce-candidate:pomegranate"
+    },
+    {
+      "shop": "clicks",
+      "name": "Flutex Cough Mixture Orange 100ml",
+      "headTerm": "orange",
+      "reason": "unapproved-produce-candidate:orange"
+    },
+    {
+      "shop": "clicks",
+      "name": "Marvellous Bubblegum Watermelons 320g",
+      "headTerm": "watermelons",
+      "reason": "unapproved-produce-candidate:watermelons"
     }
   ]
 }

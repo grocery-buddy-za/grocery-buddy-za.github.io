@@ -61,7 +61,12 @@ import {
   subscribeOnlineImageIndexes,
   toUrl as toOnlineImageUrl,
 } from '../../lib/onlineImageIndex';
-import {findProductImageUrls, getCanvasProxyImageUrl} from '../../lib/productImages';
+import {
+  findProductImageUrls,
+  getCanvasProxyImageUrl,
+  preloadStoreProductImagesManifest,
+  subscribeProductImagesManifest,
+} from '../../lib/productImages';
 import type {CatalogueMeta, IndexedProduct, ShopKey} from '../../types/grocery';
 import {DailyPackVideoModal} from './DailyPackVideoModal';
 
@@ -873,19 +878,26 @@ export function DailyPackSection({
   // Ensure all 8 store image indexes are loaded and Today cards recompute when they arrive.
   useEffect(() => {
     let active = true;
-    const unsubscribe = subscribeOnlineImageIndexes(() => {
+    const unsubscribeOnline = subscribeOnlineImageIndexes(() => {
       if (active) setOnlineIndexTick((t) => t + 1);
     });
-    void Promise.allSettled(DAILY_PACK_ALL_SHOPS.map((shop) => loadShopImageIndex(shop))).then(
-      () => {
-        if (!active) return;
-        setOnlineIndexesSettled(true);
-        setOnlineIndexTick((t) => t + 1);
-      }
-    );
+    const unsubscribeManifest = subscribeProductImagesManifest(() => {
+      if (active) setOnlineIndexTick((t) => t + 1);
+    });
+    void Promise.allSettled(
+      DAILY_PACK_ALL_SHOPS.flatMap((shop) => [
+        loadShopImageIndex(shop),
+        preloadStoreProductImagesManifest(shop),
+      ])
+    ).then(() => {
+      if (!active) return;
+      setOnlineIndexesSettled(true);
+      setOnlineIndexTick((t) => t + 1);
+    });
     return () => {
       active = false;
-      unsubscribe();
+      unsubscribeOnline();
+      unsubscribeManifest();
     };
   }, []);
 

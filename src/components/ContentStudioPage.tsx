@@ -64,6 +64,7 @@ import {
   findProductImageUrls,
   getCanvasProxyImageUrl,
   preloadProductImagesManifest,
+  preloadStoreProductImagesManifest,
   subscribeProductImagesManifest,
 } from '../lib/productImages';
 import {
@@ -580,6 +581,7 @@ export function ContentStudioPage({
       for (const c of item.imageCandidates) {
         if (c.store && !seenStores.has(c.store)) {
           seenStores.add(c.store);
+          void preloadStoreProductImagesManifest(c.store);
           void loadShopImageIndex(c.store);
         }
         const hit = getOnlineImage({

@@ -167,6 +167,10 @@ test('resolveProductImageSrc rewrites local/repo paths via imgUrl and drops unma
   // External third-party CDN URLs are preserved
   const pnpCdn = 'https://cdn-prd-02.pnp.co.za/sys-master/images/abc_400Wx400H';
   assert.equal(resolveProductImageSrc(pnpCdn, 'pnp'), pnpCdn);
+  const clicksContextUrl =
+    'https://clicks.co.za/medias/?context=bWFzdGVyfHByb2R1Y3QtaW1hZ2VzfDI1MjgyfGltYWdlL2pwZWd8';
+  assert.equal(resolveProductImageSrc(clicksContextUrl, 'clicks'), clicksContextUrl);
+  assert.equal(buildRepoFallbackUrl('clicks', clicksContextUrl), null);
   assert.equal(isHostedProductImageUrl(expectedCheckers), true);
   assert.equal(isHostedProductImageUrl(pnpCdn), false);
   assert.ok(PLACEHOLDER_IMAGE_URL.startsWith('data:image/svg+xml'));

@@ -466,6 +466,13 @@ test('buildCanvasImageAttemptUrls proxies third-party CDNs and keeps GitHub Page
 
   // Relative same-origin path needs no crossOrigin attribute
   assert.deepEqual(attempts[3], {src: '/assets/aistudio/local.png'});
+
+  const clicksUrl =
+    'https://clicks.co.za/medias/?context=bWFzdGVyfHByb2R1Y3QtaW1hZ2VzfDI1MjgyfGltYWdlL2pwZWd8';
+  const clicksAttempts = buildCanvasImageAttemptUrls([clicksUrl], fakeProxy, 'localhost');
+  assert.deepEqual(clicksAttempts, [
+    {src: `/api/image-proxy?url=${encodeURIComponent(clicksUrl)}`, crossOrigin: 'anonymous'},
+  ]);
 });
 
 test('buildContentSpecialsFromOffers includes appliances, devices, toys, cosmetics, combos, and splits outlier spreads when minStores=1', () => {

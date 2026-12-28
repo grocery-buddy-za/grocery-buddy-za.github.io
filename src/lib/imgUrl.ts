@@ -70,6 +70,12 @@ export function buildRepoFallbackUrl(
   const trimmed = rawUrlOrFile.trim();
   if (!trimmed || /^data:/i.test(trimmed)) return null;
   if (isHostedProductImageUrl(trimmed)) return null;
+  if (/^https?:\/\//i.test(trimmed)) {
+    const filename = extractImageFilename(trimmed);
+    if (!filename || !/\.(?:webp|png|jpe?g|gif|avif|svg)$/i.test(filename)) {
+      return null;
+    }
+  }
   const built = imgUrl(shop, trimmed);
   return built || null;
 }

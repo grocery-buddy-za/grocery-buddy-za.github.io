@@ -35,11 +35,12 @@ export {
   swapToPlaceholderImage,
 };
 
-const STORAGE_KEY = 'gbza_hotlink_cache_v7';
+const STORAGE_KEY = 'gbza_hotlink_cache_v8';
 const STALE_STORAGE_KEYS = [
   'gbza_hotlink_cache_v3',
   'gbza_hotlink_cache_v5',
   'gbza_hotlink_cache_v6',
+  'gbza_hotlink_cache_v7',
 ];
 const DATA_SAVER_STORAGE_KEY = 'gb_za_data_saver_images_v1';
 const HIT_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days

@@ -28,7 +28,7 @@ if (typeof window !== 'undefined') {
         }
       });
     } else {
-      const CLEAN_KEY = 'gb-img-cache-clean-v3';
+      const CLEAN_KEY = 'gb-img-cache-clean-v4';
       if ('caches' in window && localStorage.getItem(CLEAN_KEY) !== '1') {
         Promise.all(
           [

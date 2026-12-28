@@ -213,10 +213,6 @@ async function main() {
         !multiBuy &&
         !(cardPrice && cardPrice < price && !regularPrice);
 
-      const image =
-        typeof item.image === 'string' && item.image.trim()
-          ? item.image.trim()
-          : undefined;
       const imageWeb =
         typeof item.image_web === 'string' && item.image_web.trim()
           ? item.image_web.trim()
@@ -272,7 +268,6 @@ async function main() {
         ...(multiBuy ? {multiBuy} : {}),
         ...(comboNote ? {comboNote} : {}),
         ...(promoName ? {promoName} : {}),
-        ...(image ? {image} : {}),
         ...(item.url ? {url: item.url} : {}),
       };
 
