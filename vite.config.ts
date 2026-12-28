@@ -233,6 +233,24 @@ export default defineConfig(() => {
               },
             },
             {
+              // Product photos on GitHub Pages only get a 10 minute browser cache, so keep them here.
+              // CORS mode avoids opaque responses, which use up the phone's storage quota very fast.
+              urlPattern: /^https:\/\/shampollionn\.github\.io\/grocery-buddy-za-product-images\/.+\.(?:webp|jpe?g|png)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'hosted-product-images-cache',
+                fetchOptions: {mode: 'cors', credentials: 'omit'},
+                expiration: {
+                  maxEntries: 800,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                  purgeOnQuotaError: true,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            {
               urlPattern: /\/img\/.+\.(?:webp|jpg|jpeg|png|svg)$/i,
               handler: 'CacheFirst',
               options: {

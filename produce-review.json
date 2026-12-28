@@ -1,7 +1,739 @@
 {
   "updated": "2026-12-26",
-  "totalPending": 11,
+  "totalPending": 133,
   "items": [
+    {
+      "shop": "checkers",
+      "name": "Qualifresh Crushed Garlic 250g",
+      "headTerm": "garlic",
+      "reason": "unapproved-produce-candidate:garlic"
+    },
+    {
+      "shop": "checkers",
+      "name": "Qualifresh Crushed Garlic 500g",
+      "headTerm": "garlic",
+      "reason": "unapproved-produce-candidate:garlic"
+    },
+    {
+      "shop": "checkers",
+      "name": "Qualifresh Crushed Garlic 125g",
+      "headTerm": "garlic",
+      "reason": "unapproved-produce-candidate:garlic"
+    },
+    {
+      "shop": "checkers",
+      "name": "Qualifresh Garlic & Ginger 125g",
+      "headTerm": "garlic & ginger",
+      "reason": "unapproved-produce-candidate:garlic & ginger"
+    },
+    {
+      "shop": "checkers",
+      "name": "Mediterranean Kitchen Mediterranean Salad Mix 180g",
+      "headTerm": "salad",
+      "reason": "unapproved-produce-candidate:salad"
+    },
+    {
+      "shop": "checkers",
+      "name": "Qualifresh Garlic & Herb 125g",
+      "headTerm": "garlic & herb",
+      "reason": "unapproved-produce-candidate:garlic & herb"
+    },
+    {
+      "shop": "checkers",
+      "name": "Broccoli, Cauliflower & Carrot Mix 400g",
+      "headTerm": "broccoli, cauliflower & carrot",
+      "reason": "unapproved-produce-candidate:broccoli, cauliflower & carrot"
+    },
+    {
+      "shop": "checkers",
+      "name": "Sliced Red Onion 70g",
+      "headTerm": "onion",
+      "reason": "unapproved-produce-candidate:onion"
+    },
+    {
+      "shop": "checkers",
+      "name": "Roast Vegetable Mix 800g",
+      "headTerm": "vegetable",
+      "reason": "unapproved-produce-candidate:vegetable"
+    },
+    {
+      "shop": "checkers",
+      "name": "Butternut, Baby Marrow & Cauliflower 400g",
+      "headTerm": "butternut, baby marrow & cauliflower",
+      "reason": "unapproved-produce-candidate:butternut, baby marrow & cauliflower"
+    },
+    {
+      "shop": "checkers",
+      "name": "Peeled Carrots 120g",
+      "headTerm": "carrots",
+      "reason": "unapproved-produce-candidate:carrots"
+    },
+    {
+      "shop": "checkers",
+      "name": "Mangoes 2kg",
+      "headTerm": "mangoes",
+      "reason": "unapproved-produce-candidate:mangoes"
+    },
+    {
+      "shop": "checkers",
+      "name": "Hyper Value Onions 4kg",
+      "headTerm": "onions",
+      "reason": "unapproved-produce-candidate:onions"
+    },
+    {
+      "shop": "checkers",
+      "name": "Hyper Value Potatoes 4kg",
+      "headTerm": "potatoes",
+      "reason": "unapproved-produce-candidate:potatoes"
+    },
+    {
+      "shop": "checkers",
+      "name": "Hyper Value Red Apples 2kg",
+      "headTerm": "apples",
+      "reason": "unapproved-produce-candidate:apples"
+    },
+    {
+      "shop": "checkers",
+      "name": "Hyper Value White Button Mushrooms 400g",
+      "headTerm": "button mushrooms",
+      "reason": "unapproved-produce-candidate:button mushrooms"
+    },
+    {
+      "shop": "checkers",
+      "name": "Hyper Value Butternut 4kg",
+      "headTerm": "butternut",
+      "reason": "unapproved-produce-candidate:butternut"
+    },
+    {
+      "shop": "checkers",
+      "name": "Forage And Feast Low GI Baby Potatoes 1kg",
+      "headTerm": "potatoes",
+      "reason": "unapproved-produce-candidate:potatoes"
+    },
+    {
+      "shop": "checkers",
+      "name": "Forage And Feast King Oyster Mushrooms 150g",
+      "headTerm": "mushrooms",
+      "reason": "unapproved-produce-candidate:mushrooms"
+    },
+    {
+      "shop": "checkers",
+      "name": "Forage And Feast Mixed Shimeji Mushrooms 150g",
+      "headTerm": "mushrooms",
+      "reason": "unapproved-produce-candidate:mushrooms"
+    },
+    {
+      "shop": "checkers",
+      "name": "Forage And Feast Exotic Forest Mushrooms 150g",
+      "headTerm": "mushrooms",
+      "reason": "unapproved-produce-candidate:mushrooms"
+    },
+    {
+      "shop": "checkers",
+      "name": "Ripe & Ready Avocado 2 Pack",
+      "headTerm": "avocado",
+      "reason": "unapproved-produce-candidate:avocado"
+    },
+    {
+      "shop": "checkers",
+      "name": "White Seedless Grapes 500g",
+      "headTerm": "grapes",
+      "reason": "unapproved-produce-candidate:grapes"
+    },
+    {
+      "shop": "checkers",
+      "name": "Red Globe Grapes 500g",
+      "headTerm": "grapes",
+      "reason": "unapproved-produce-candidate:grapes"
+    },
+    {
+      "shop": "checkers",
+      "name": "Red Seedless Medium Watermelon",
+      "headTerm": "watermelon",
+      "reason": "unapproved-produce-candidate:watermelon"
+    },
+    {
+      "shop": "checkers",
+      "name": "Cut Mangoes 320g",
+      "headTerm": "mangoes",
+      "reason": "unapproved-produce-candidate:mangoes"
+    },
+    {
+      "shop": "checkers",
+      "name": "Raspberries 200g",
+      "headTerm": "raspberries",
+      "reason": "unapproved-produce-candidate:raspberries"
+    },
+    {
+      "shop": "checkers",
+      "name": "Limes 750g",
+      "headTerm": "limes",
+      "reason": "unapproved-produce-candidate:limes"
+    },
+    {
+      "shop": "checkers",
+      "name": "Pink Lemons",
+      "headTerm": "lemons",
+      "reason": "unapproved-produce-candidate:lemons"
+    },
+    {
+      "shop": "checkers",
+      "name": "Lime 4s",
+      "headTerm": "lime",
+      "reason": "unapproved-produce-candidate:lime"
+    },
+    {
+      "shop": "checkers",
+      "name": "Blueberries 350g",
+      "headTerm": "blueberries",
+      "reason": "unapproved-produce-candidate:blueberries"
+    },
+    {
+      "shop": "checkers",
+      "name": "Frooties™ Mini Strawberries 250g",
+      "headTerm": "strawberries",
+      "reason": "unapproved-produce-candidate:strawberries"
+    },
+    {
+      "shop": "checkers",
+      "name": "Strawberries 400g",
+      "headTerm": "strawberries",
+      "reason": "unapproved-produce-candidate:strawberries"
+    },
+    {
+      "shop": "checkers",
+      "name": "Raspberries 125g",
+      "headTerm": "raspberries",
+      "reason": "unapproved-produce-candidate:raspberries"
+    },
+    {
+      "shop": "checkers",
+      "name": "Mixed Berries 125g (Type May Vary)",
+      "headTerm": "berries",
+      "reason": "unapproved-produce-candidate:berries"
+    },
+    {
+      "shop": "checkers",
+      "name": "Blackberries 125g",
+      "headTerm": "blackberries",
+      "reason": "unapproved-produce-candidate:blackberries"
+    },
+    {
+      "shop": "checkers",
+      "name": "Blackberries 200g",
+      "headTerm": "blackberries",
+      "reason": "unapproved-produce-candidate:blackberries"
+    },
+    {
+      "shop": "checkers",
+      "name": "Golden Berries 150g",
+      "headTerm": "berries",
+      "reason": "unapproved-produce-candidate:berries"
+    },
+    {
+      "shop": "checkers",
+      "name": "Large Watermelon 1s",
+      "headTerm": "watermelon",
+      "reason": "unapproved-produce-candidate:watermelon"
+    },
+    {
+      "shop": "checkers",
+      "name": "Sweet Melon",
+      "headTerm": "melon",
+      "reason": "unapproved-produce-candidate:melon"
+    },
+    {
+      "shop": "checkers",
+      "name": "Frooties™ Mini Seedless Watermelon",
+      "headTerm": "watermelon",
+      "reason": "unapproved-produce-candidate:watermelon"
+    },
+    {
+      "shop": "checkers",
+      "name": "Exotic Melon",
+      "headTerm": "melon",
+      "reason": "unapproved-produce-candidate:melon"
+    },
+    {
+      "shop": "checkers",
+      "name": "Exotic Watermelon 1s",
+      "headTerm": "watermelon",
+      "reason": "unapproved-produce-candidate:watermelon"
+    },
+    {
+      "shop": "checkers",
+      "name": "Plums 6s",
+      "headTerm": "plums",
+      "reason": "unapproved-produce-candidate:plums"
+    },
+    {
+      "shop": "checkers",
+      "name": "Frooties™ Pixie Plums 250g",
+      "headTerm": "plums",
+      "reason": "unapproved-produce-candidate:plums"
+    },
+    {
+      "shop": "checkers",
+      "name": "White Seedless Grapes 1kg",
+      "headTerm": "grapes",
+      "reason": "unapproved-produce-candidate:grapes"
+    },
+    {
+      "shop": "checkers",
+      "name": "Red Seedless Grapes 1kg",
+      "headTerm": "grapes",
+      "reason": "unapproved-produce-candidate:grapes"
+    },
+    {
+      "shop": "checkers",
+      "name": "Yellow Cling Peaches 1.2kg",
+      "headTerm": "cling peaches",
+      "reason": "unapproved-produce-candidate:cling peaches"
+    },
+    {
+      "shop": "checkers",
+      "name": "Queen Pineapple 2s",
+      "headTerm": "pineapple",
+      "reason": "unapproved-produce-candidate:pineapple"
+    },
+    {
+      "shop": "checkers",
+      "name": "Papaya 1.5kg",
+      "headTerm": "papaya",
+      "reason": "unapproved-produce-candidate:papaya"
+    },
+    {
+      "shop": "checkers",
+      "name": "Mangoes Ripe & Ready 2s",
+      "headTerm": "mangoes",
+      "reason": "unapproved-produce-candidate:mangoes"
+    },
+    {
+      "shop": "checkers",
+      "name": "Granadillas 500g",
+      "headTerm": "granadillas",
+      "reason": "unapproved-produce-candidate:granadillas"
+    },
+    {
+      "shop": "checkers",
+      "name": "Queen Pineapple",
+      "headTerm": "pineapple",
+      "reason": "unapproved-produce-candidate:pineapple"
+    },
+    {
+      "shop": "checkers",
+      "name": "Kiwi Fruit 2s",
+      "headTerm": "kiwi fruit",
+      "reason": "unapproved-produce-candidate:kiwi fruit"
+    },
+    {
+      "shop": "checkers",
+      "name": "Golden Kiwi Fruit 2s",
+      "headTerm": "kiwi fruit",
+      "reason": "unapproved-produce-candidate:kiwi fruit"
+    },
+    {
+      "shop": "checkers",
+      "name": "Pink Lady™ Apples 1kg",
+      "headTerm": "apples",
+      "reason": "unapproved-produce-candidate:apples"
+    },
+    {
+      "shop": "checkers",
+      "name": "Extra Large Top Red Apple",
+      "headTerm": "apple",
+      "reason": "unapproved-produce-candidate:apple"
+    },
+    {
+      "shop": "checkers",
+      "name": "Forelle Pears 1.5kg",
+      "headTerm": "pears",
+      "reason": "unapproved-produce-candidate:pears"
+    },
+    {
+      "shop": "checkers",
+      "name": "Pink Lady Pinkids™ Apples 8s",
+      "headTerm": "apples",
+      "reason": "unapproved-produce-candidate:apples"
+    },
+    {
+      "shop": "checkers",
+      "name": "Frooties™ Mini Red Apples 8s",
+      "headTerm": "apples",
+      "reason": "unapproved-produce-candidate:apples"
+    },
+    {
+      "shop": "checkers",
+      "name": "Extra Large Golden Delicious Apple",
+      "headTerm": "delicious apple",
+      "reason": "unapproved-produce-candidate:delicious apple"
+    },
+    {
+      "shop": "checkers",
+      "name": "Extra Large Granny Smith Apple",
+      "headTerm": "apple",
+      "reason": "unapproved-produce-candidate:apple"
+    },
+    {
+      "shop": "checkers",
+      "name": "Frooties™ Mini Yellow Apples 8s",
+      "headTerm": "apples",
+      "reason": "unapproved-produce-candidate:apples"
+    },
+    {
+      "shop": "checkers",
+      "name": "Extra Large Starking Apple",
+      "headTerm": "apple",
+      "reason": "unapproved-produce-candidate:apple"
+    },
+    {
+      "shop": "checkers",
+      "name": "Frooties™ Mini Pears 8s",
+      "headTerm": "pears",
+      "reason": "unapproved-produce-candidate:pears"
+    },
+    {
+      "shop": "checkers",
+      "name": "Cut Fruit Salad With Pineapple 320g",
+      "headTerm": "pineapple",
+      "reason": "unapproved-produce-candidate:pineapple"
+    },
+    {
+      "shop": "checkers",
+      "name": "Fresh Cut Kiwi 150g",
+      "headTerm": "kiwi",
+      "reason": "unapproved-produce-candidate:kiwi"
+    },
+    {
+      "shop": "checkers",
+      "name": "Fresh Cut Orange Melon 200g",
+      "headTerm": "melon",
+      "reason": "unapproved-produce-candidate:melon"
+    },
+    {
+      "shop": "checkers",
+      "name": "Grapefruit 320g",
+      "headTerm": "grapefruit",
+      "reason": "unapproved-produce-candidate:grapefruit"
+    },
+    {
+      "shop": "checkers",
+      "name": "Baby Beetroot",
+      "headTerm": "beetroot",
+      "reason": "unapproved-produce-candidate:beetroot"
+    },
+    {
+      "shop": "checkers",
+      "name": "Sweetcorn 2s",
+      "headTerm": "sweetcorn",
+      "reason": "unapproved-produce-candidate:sweetcorn"
+    },
+    {
+      "shop": "checkers",
+      "name": "Shelled Peas 100g",
+      "headTerm": "peas",
+      "reason": "unapproved-produce-candidate:peas"
+    },
+    {
+      "shop": "checkers",
+      "name": "Sweet Baby Broccoli 400g",
+      "headTerm": "broccoli",
+      "reason": "unapproved-produce-candidate:broccoli"
+    },
+    {
+      "shop": "checkers",
+      "name": "Portabelini Mushrooms 250g",
+      "headTerm": "mushrooms",
+      "reason": "unapproved-produce-candidate:mushrooms"
+    },
+    {
+      "shop": "checkers",
+      "name": "Brown Mushrooms 250g",
+      "headTerm": "mushrooms",
+      "reason": "unapproved-produce-candidate:mushrooms"
+    },
+    {
+      "shop": "checkers",
+      "name": "Grill Mushrooms 4s",
+      "headTerm": "mushrooms",
+      "reason": "unapproved-produce-candidate:mushrooms"
+    },
+    {
+      "shop": "checkers",
+      "name": "Pumpkin",
+      "headTerm": "pumpkin",
+      "reason": "unapproved-produce-candidate:pumpkin"
+    },
+    {
+      "shop": "checkers",
+      "name": "Sweet Onions 1kg",
+      "headTerm": "onions",
+      "reason": "unapproved-produce-candidate:onions"
+    },
+    {
+      "shop": "checkers",
+      "name": "Leeks",
+      "headTerm": "leeks",
+      "reason": "unapproved-produce-candidate:leeks"
+    },
+    {
+      "shop": "checkers",
+      "name": "Baby Leeks 200g",
+      "headTerm": "leeks",
+      "reason": "unapproved-produce-candidate:leeks"
+    },
+    {
+      "shop": "checkers",
+      "name": "Everyday Mixed Vegetables 400g",
+      "headTerm": "vegetables",
+      "reason": "unapproved-produce-candidate:vegetables"
+    },
+    {
+      "shop": "checkers",
+      "name": "Green Vegetable Mix 250g",
+      "headTerm": "vegetable",
+      "reason": "unapproved-produce-candidate:vegetable"
+    },
+    {
+      "shop": "checkers",
+      "name": "Sweet & Sour Beetroot Salad 400g",
+      "headTerm": "salad",
+      "reason": "unapproved-produce-candidate:salad"
+    },
+    {
+      "shop": "checkers",
+      "name": "Ready To Roast Baby Potatoes 800g",
+      "headTerm": "baby potatoes",
+      "reason": "unapproved-produce-candidate:baby potatoes"
+    },
+    {
+      "shop": "checkers",
+      "name": "Roasting Vegetables 250g",
+      "headTerm": "roasting vegetables",
+      "reason": "unapproved-produce-candidate:roasting vegetables"
+    },
+    {
+      "shop": "checkers",
+      "name": "Everyday Roasting Vegetables 250g",
+      "headTerm": "roasting vegetables",
+      "reason": "unapproved-produce-candidate:roasting vegetables"
+    },
+    {
+      "shop": "checkers",
+      "name": "Avocado",
+      "headTerm": "avocado",
+      "reason": "unapproved-produce-candidate:avocado"
+    },
+    {
+      "shop": "checkers",
+      "name": "Avocados 1kg",
+      "headTerm": "avocados",
+      "reason": "unapproved-produce-candidate:avocados"
+    },
+    {
+      "shop": "checkers",
+      "name": "Wild Rocket 40g",
+      "headTerm": "wild rocket",
+      "reason": "unapproved-produce-candidate:wild rocket"
+    },
+    {
+      "shop": "checkers",
+      "name": "Baby Leaf Salad Mix 80g",
+      "headTerm": "salad",
+      "reason": "unapproved-produce-candidate:salad"
+    },
+    {
+      "shop": "checkers",
+      "name": "Asian Salad Mix 200g",
+      "headTerm": "salad",
+      "reason": "unapproved-produce-candidate:salad"
+    },
+    {
+      "shop": "checkers",
+      "name": "Mixed Leaf Salad 200g",
+      "headTerm": "salad",
+      "reason": "unapproved-produce-candidate:salad"
+    },
+    {
+      "shop": "checkers",
+      "name": "Shredded Crisp Lettuce 200g",
+      "headTerm": "lettuce",
+      "reason": "unapproved-produce-candidate:lettuce"
+    },
+    {
+      "shop": "checkers",
+      "name": "Crisp Lettuce 250g",
+      "headTerm": "lettuce",
+      "reason": "unapproved-produce-candidate:lettuce"
+    },
+    {
+      "shop": "checkers",
+      "name": "Rocket 40g",
+      "headTerm": "rocket",
+      "reason": "unapproved-produce-candidate:rocket"
+    },
+    {
+      "shop": "checkers",
+      "name": "Cos Lettuce 130g",
+      "headTerm": "cos lettuce",
+      "reason": "unapproved-produce-candidate:cos lettuce"
+    },
+    {
+      "shop": "checkers",
+      "name": "Lettuce & Herb Mix 180g",
+      "headTerm": "lettuce & herb",
+      "reason": "unapproved-produce-candidate:lettuce & herb"
+    },
+    {
+      "shop": "checkers",
+      "name": "Green Frilly Lettuce 130g",
+      "headTerm": "lettuce",
+      "reason": "unapproved-produce-candidate:lettuce"
+    },
+    {
+      "shop": "checkers",
+      "name": "Mini English Cucumber",
+      "headTerm": "cucumber",
+      "reason": "unapproved-produce-candidate:cucumber"
+    },
+    {
+      "shop": "checkers",
+      "name": "Mini Seedless Cucumber 300g",
+      "headTerm": "cucumber",
+      "reason": "unapproved-produce-candidate:cucumber"
+    },
+    {
+      "shop": "checkers",
+      "name": "Spring Onions 75g",
+      "headTerm": "spring onions",
+      "reason": "unapproved-produce-candidate:spring onions"
+    },
+    {
+      "shop": "checkers",
+      "name": "White Salad Onions 50g",
+      "headTerm": "onions",
+      "reason": "unapproved-produce-candidate:onions"
+    },
+    {
+      "shop": "checkers",
+      "name": "Radish 120g",
+      "headTerm": "radish",
+      "reason": "unapproved-produce-candidate:radish"
+    },
+    {
+      "shop": "checkers",
+      "name": "Simply Great Coronation Salad 450g",
+      "headTerm": "salad",
+      "reason": "unapproved-produce-candidate:salad"
+    },
+    {
+      "shop": "checkers",
+      "name": "Seasonal Salad 200g",
+      "headTerm": "salad",
+      "reason": "unapproved-produce-candidate:salad"
+    },
+    {
+      "shop": "checkers",
+      "name": "Greek Salad 170g",
+      "headTerm": "greek salad",
+      "reason": "unapproved-produce-candidate:greek salad"
+    },
+    {
+      "shop": "checkers",
+      "name": "Corn Salad 210g",
+      "headTerm": "salad",
+      "reason": "unapproved-produce-candidate:salad"
+    },
+    {
+      "shop": "checkers",
+      "name": "Crisp & Crunchy Caesar Salad 200g",
+      "headTerm": "salad",
+      "reason": "unapproved-produce-candidate:salad"
+    },
+    {
+      "shop": "checkers",
+      "name": "Freshmark Thyme 10g",
+      "headTerm": "thyme",
+      "reason": "unapproved-produce-candidate:thyme"
+    },
+    {
+      "shop": "checkers",
+      "name": "French Chives 20g",
+      "headTerm": "chives",
+      "reason": "unapproved-produce-candidate:chives"
+    },
+    {
+      "shop": "checkers",
+      "name": "Dill 20g",
+      "headTerm": "dill",
+      "reason": "unapproved-produce-candidate:dill"
+    },
+    {
+      "shop": "checkers",
+      "name": "Living Herbs Basil",
+      "headTerm": "basil",
+      "reason": "unapproved-produce-candidate:basil"
+    },
+    {
+      "shop": "checkers",
+      "name": "Basil 40g",
+      "headTerm": "basil",
+      "reason": "unapproved-produce-candidate:basil"
+    },
+    {
+      "shop": "checkers",
+      "name": "Basil 20g",
+      "headTerm": "basil",
+      "reason": "unapproved-produce-candidate:basil"
+    },
+    {
+      "shop": "checkers",
+      "name": "Micro Leaves Herb Mix 20g",
+      "headTerm": "herb",
+      "reason": "unapproved-produce-candidate:herb"
+    },
+    {
+      "shop": "checkers",
+      "name": "Living Herbs Rosemary",
+      "headTerm": "rosemary",
+      "reason": "unapproved-produce-candidate:rosemary"
+    },
+    {
+      "shop": "checkers",
+      "name": "Sage 10g",
+      "headTerm": "sage",
+      "reason": "unapproved-produce-candidate:sage"
+    },
+    {
+      "shop": "checkers",
+      "name": "Living Herbs Thyme",
+      "headTerm": "thyme",
+      "reason": "unapproved-produce-candidate:thyme"
+    },
+    {
+      "shop": "checkers",
+      "name": "Living Herbs Coriander",
+      "headTerm": "coriander",
+      "reason": "unapproved-produce-candidate:coriander"
+    },
+    {
+      "shop": "checkers",
+      "name": "Living Herbs Parsley",
+      "headTerm": "parsley",
+      "reason": "unapproved-produce-candidate:parsley"
+    },
+    {
+      "shop": "checkers",
+      "name": "Forage And Feast Limited Edition Dauphinoise Potatoes 770g",
+      "headTerm": "potatoes",
+      "reason": "unapproved-produce-candidate:potatoes"
+    },
+    {
+      "shop": "checkers",
+      "name": "Simply Great Butternut, Beetroot & Grain Side Salad 350g",
+      "headTerm": "simply great butternut, beetroot & grain side salad",
+      "reason": "unapproved-produce-candidate:simply great butternut, beetroot & grain side salad"
+    },
     {
       "shop": "shoprite",
       "name": "Raspberries 125g",

@@ -1,4 +1,4 @@
-const MAX_CONCURRENT_IMAGES = 6;
+const MAX_CONCURRENT_IMAGES = 18;
 const SLOT_TIMEOUT_MS = 4000;
 
 let activeCount = 0;
