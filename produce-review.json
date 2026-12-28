@@ -1,7 +1,25 @@
 {
   "updated": "2026-12-26",
-  "totalPending": 3,
+  "totalPending": 6,
   "items": [
+    {
+      "shop": "shoprite",
+      "name": "Raspberries 125g",
+      "headTerm": "raspberries",
+      "reason": "unapproved-produce-candidate:raspberries"
+    },
+    {
+      "shop": "shoprite",
+      "name": "Red Globe Grapes 500g",
+      "headTerm": "grapes",
+      "reason": "unapproved-produce-candidate:grapes"
+    },
+    {
+      "shop": "shoprite",
+      "name": "Chopped Mixed Mushrooms 300g",
+      "headTerm": "mushrooms",
+      "reason": "unapproved-produce-candidate:mushrooms"
+    },
     {
       "shop": "spar",
       "name": "SPAR freshline Blueberries (125g)",
