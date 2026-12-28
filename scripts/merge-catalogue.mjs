@@ -241,26 +241,29 @@ export function validateShopCatalogueFile(shop, rawText, options = {}) {
   return validateShopCatalogueObject(shop, parsed, options);
 }
 
-function readExistingUpdated(filePath) {
+function readExistingMaster(filePath) {
   try {
-    if (!filePath || !fs.existsSync(filePath)) return '';
+    if (!filePath || !fs.existsSync(filePath)) return null;
     const existing = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    if (typeof existing?.updated === 'string' && parseStrictIsoDateMs(existing.updated.trim()) !== null) {
-      return existing.updated.trim();
-    }
+    return existing && typeof existing === 'object' ? existing : null;
   } catch {
-    // Ignore unreadable existing master file; fallback to latest validFrom.
+    // Ignore unreadable existing master file.
+    return null;
   }
-  return '';
 }
 
 /**
  * Validates and merges all per-shop catalogue files in `dir` into `outPath`.
+ * Missing per-shop files fall back to existing data in `existingMasterPath || outPath` with a warning.
+ * Existing files that are invalid always fail and stop the deploy.
  * Never mutates prices, dates, or item fields. Preserves every shop and item key.
  */
 export function mergeCatalogueDir(options = {}) {
   const dir = options.dir ? path.resolve(options.dir) : DEFAULT_SHOPS_DIR;
   const outPath = options.outPath ? path.resolve(options.outPath) : DEFAULT_OUT_PATH;
+  const existingMasterPath = options.existingMasterPath ? path.resolve(options.existingMasterPath) : outPath;
+  const existingMaster = readExistingMaster(existingMasterPath);
+  const masterLabel = path.relative(ROOT, existingMasterPath) || existingMasterPath;
   const shopsList = Array.isArray(options.shops) && options.shops.length > 0 ? options.shops : CATALOGUE_SHOPS;
   const checkOnly = Boolean(options.checkOnly);
   const maxSpanDays =
@@ -276,7 +279,21 @@ export function mergeCatalogueDir(options = {}) {
   for (const shop of shopsList) {
     const filePath = path.join(dir, `${shop}.json`);
     if (!fs.existsSync(filePath)) {
-      errors.push(`Shop "${shop}": missing file ${path.relative(ROOT, filePath) || filePath}.`);
+      const relPath = path.relative(ROOT, filePath) || filePath;
+      const fallbackShop = existingMaster?.shops?.[shop];
+      if (fallbackShop && typeof fallbackShop === 'object' && Array.isArray(fallbackShop.items)) {
+        warnings.push(
+          `Shop "${shop}": missing file ${relPath}; keeping existing data from ${masterLabel} (${fallbackShop.items.length} items).`
+        );
+        shops[shop] = fallbackShop;
+        counts[shop] = fallbackShop.items.length;
+        totalItems += fallbackShop.items.length;
+        if (typeof fallbackShop.validFrom === 'string' && fallbackShop.validFrom.trim() > latestValidFrom) {
+          latestValidFrom = fallbackShop.validFrom.trim();
+        }
+        continue;
+      }
+      errors.push(`Shop "${shop}": missing file ${relPath} and no existing data found in ${masterLabel}.`);
       continue;
     }
 
@@ -322,7 +339,10 @@ export function mergeCatalogueDir(options = {}) {
     typeof options.updated === 'string' && parseStrictIsoDateMs(options.updated.trim()) !== null
       ? options.updated.trim()
       : '';
-  const existingUpdated = readExistingUpdated(options.existingMasterPath || outPath);
+  const existingUpdated =
+    typeof existingMaster?.updated === 'string' && parseStrictIsoDateMs(existingMaster.updated.trim()) !== null
+      ? existingMaster.updated.trim()
+      : '';
   const updated = explicitUpdated || existingUpdated || latestValidFrom;
 
   const merged = {

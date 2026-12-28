@@ -157,7 +157,7 @@ test('validation rejects broken JSON, empty shop, bad prices, and end date befor
   assert.match(itemBeforeStart.errors[0], /before validFrom/i);
 });
 
-test('mergeCatalogueDir reports all bad and missing shops and never overwrites output on failure', () => {
+test('mergeCatalogueDir fails on invalid existing files and missing shops with no fallback, never overwriting output', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gb-merge-fail-'));
   try {
     const shopsDir = path.join(tmpDir, 'data', 'catalogue');
@@ -167,7 +167,7 @@ test('mergeCatalogueDir reports all bad and missing shops and never overwrites o
     fs.writeFileSync(outPath, sentinel, 'utf8');
 
     writeAllShops(shopsDir, {
-      spar: null, // missing
+      spar: null, // missing with no fallback in sentinel
       clicks: '{broken', // broken JSON
       dischem: {validFrom: '2026-12-10', validUntil: '2026-12-27', items: [{name: 'Soap 100g', price: 0}]},
     });
@@ -179,6 +179,58 @@ test('mergeCatalogueDir reports all bad and missing shops and never overwrites o
     assert.match(joined, /clicks/i);
     assert.match(joined, /dischem/i);
     assert.equal(fs.readFileSync(outPath, 'utf8'), sentinel);
+  } finally {
+    fs.rmSync(tmpDir, {recursive: true, force: true});
+  }
+});
+
+test('missing shop file keeps existing data from public/catalogue.json with a warning, and still works when whole folder is absent', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gb-merge-fallback-'));
+  try {
+    const shopsDir = path.join(tmpDir, 'data', 'catalogue');
+    const outPath = path.join(tmpDir, 'public', 'catalogue.json');
+    fs.mkdirSync(path.dirname(outPath), {recursive: true});
+
+    const existingShops: Record<string, ReturnType<typeof makeValidShopPayload>> = {};
+    for (const shop of CATALOGUE_SHOPS) {
+      existingShops[shop] = makeValidShopPayload({
+        items: [{name: `Existing ${shop} Milk 1L`, price: 21.5}],
+      });
+    }
+    fs.writeFileSync(outPath, JSON.stringify({updated: '2026-12-26', shops: existingShops}), 'utf8');
+
+    // Case 1: entire data/catalogue folder is absent
+    const allMissing = mergeCatalogueDir({dir: shopsDir, outPath});
+    assert.equal(allMissing.ok, true, allMissing.errors.join('; '));
+    assert.equal(allMissing.warnings.length, CATALOGUE_SHOPS.length);
+    for (const shop of CATALOGUE_SHOPS) {
+      assert.ok(allMissing.warnings.some((w: string) => w.includes(`"${shop}"`) && /keeping existing/i.test(w)));
+    }
+    const mergedAll = JSON.parse(fs.readFileSync(outPath, 'utf8'));
+    assert.equal(mergedAll.updated, '2026-12-26');
+    assert.deepEqual(mergedAll.shops, existingShops);
+
+    // Case 2: one shop missing (falls back), one shop updated (used), all valid
+    const updatedCheckers = makeValidShopPayload({
+      items: [{name: 'New Checkers Bread 700g', price: 18.99}],
+    });
+    writeAllShops(shopsDir, {
+      spar: null,
+      checkers: updatedCheckers,
+    });
+    const partial = mergeCatalogueDir({dir: shopsDir, outPath});
+    assert.equal(partial.ok, true, partial.errors.join('; '));
+    assert.equal(partial.warnings.filter((w: string) => /"spar".*keeping existing/i.test(w)).length, 1);
+    const mergedPartial = JSON.parse(fs.readFileSync(outPath, 'utf8'));
+    assert.deepEqual(mergedPartial.shops.spar, existingShops.spar);
+    assert.deepEqual(mergedPartial.shops.checkers, updatedCheckers);
+
+    // Case 3: missing shop with fallback does NOT mask an invalid existing file
+    fs.writeFileSync(path.join(shopsDir, 'clicks.json'), '{broken', 'utf8');
+    const mixedFail = mergeCatalogueDir({dir: shopsDir, outPath});
+    assert.equal(mixedFail.ok, false);
+    assert.match(mixedFail.errors.join('\n'), /clicks/i);
+    assert.ok(mixedFail.warnings.some((w: string) => /"spar".*keeping existing/i.test(w)));
   } finally {
     fs.rmSync(tmpDir, {recursive: true, force: true});
   }
