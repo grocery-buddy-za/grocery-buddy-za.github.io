@@ -1,5 +1,6 @@
-name: Rebuild master catalogue
+name: Rebuild master catalogue (emergency only)
 
+# Normal updates go through data/catalogue/<shop>.json + scripts/merge-catalogue.mjs.
 on:
   workflow_dispatch:
 

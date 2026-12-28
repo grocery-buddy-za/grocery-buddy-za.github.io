@@ -357,23 +357,17 @@ async function main() {
   const validFrom = process.argv[3] || '2026-12-08';
   const validUntil = process.argv[4] || '2026-12-20';
   const inputPath = path.isAbsolute(inputArg) ? inputArg : path.join(ROOT, inputArg);
-  const cataloguePath = path.join(ROOT, 'public/catalogue.json');
+  const shopsDir = path.join(ROOT, 'data/catalogue');
+  const wooliesPath = path.join(shopsDir, 'woolworths.json');
 
   const rawRows = JSON.parse(await fs.readFile(inputPath, 'utf8')) as RawWooliesRow[];
-  const catalogue = JSON.parse(await fs.readFile(cataloguePath, 'utf8')) as {
-    v?: number;
-    updated?: string;
-    shops: Record<
-      string,
-      {
-        validFrom?: string;
-        validUntil?: string;
-        items: RawCatalogueItem[];
-      }
-    >;
+  const existingWoolies = JSON.parse(await fs.readFile(wooliesPath, 'utf8')) as {
+    validFrom?: string;
+    validUntil?: string;
+    items: RawCatalogueItem[];
   };
 
-  const oldCount = catalogue.shops.woolworths?.items?.length || 0;
+  const oldCount = existingWoolies.items?.length || 0;
   const stats = {
     strippedMismatchedClauses: 0,
     parsedSales: 0,
@@ -417,14 +411,14 @@ async function main() {
   }
 
   const newItems = Array.from(byKey.values());
-  catalogue.updated = validFrom;
-  catalogue.shops.woolworths = {
-    validFrom,
-    validUntil,
-    items: newItems,
-  };
-
-  await fs.writeFile(cataloguePath, JSON.stringify(catalogue));
+  await fs.writeFile(
+    wooliesPath,
+    JSON.stringify({
+      validFrom,
+      validUntil,
+      items: newItems,
+    })
+  );
 
   // Local offline image-index pass (zero external calls unless GitHub tree is needed; reuse existing manifest & local slug index)
   let imageSummary = '';
@@ -463,8 +457,14 @@ async function main() {
     }
 
     const allRefs: Array<{store: ShopKey; name: string; url: string}> = [];
-    for (const [store, shopData] of Object.entries(catalogue.shops)) {
+    const shopFiles = await fs.readdir(shopsDir);
+    for (const file of shopFiles) {
+      if (!file.endsWith('.json')) continue;
+      const store = path.basename(file, '.json');
       if (store === 'woolworths') continue;
+      const shopData = JSON.parse(
+        await fs.readFile(path.join(shopsDir, file), 'utf8')
+      ) as {items?: RawCatalogueItem[]};
       for (const it of shopData.items || []) {
         const itName = Array.isArray(it) ? String(it[0] || '') : String(it.name || '');
         const u = exact[`${store}:${itName.toLowerCase().trim()}`];

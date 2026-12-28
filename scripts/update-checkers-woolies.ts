@@ -254,30 +254,28 @@ async function main() {
     ROOT,
     'public/assets/aistudio/checkers_deals_056cf616.txt'
   );
-  const cataloguePath = path.join(ROOT, 'public/catalogue.json');
+  const shopsDir = path.join(ROOT, 'data/catalogue');
+  const checkersPath = path.join(shopsDir, 'checkers.json');
+  const wooliesPath = path.join(shopsDir, 'woolworths.json');
   const productImagesPath = path.join(ROOT, 'public/product-images.json');
 
   const rawDeals = JSON.parse(
     await fs.readFile(dealsPath, 'utf8')
   ) as RawCheckersDealRow[];
-  const catalogue = JSON.parse(await fs.readFile(cataloguePath, 'utf8')) as {
-    v?: number;
-    updated?: string;
-    shops: Record<
-      string,
-      {
-        validFrom?: string;
-        validUntil?: string;
-        items: CheckersCatalogueEntry[];
-      }
-    >;
+  const checkersData = JSON.parse(await fs.readFile(checkersPath, 'utf8')) as {
+    validFrom?: string;
+    validUntil?: string;
+    items: CheckersCatalogueEntry[];
+  };
+  const wooliesData = JSON.parse(await fs.readFile(wooliesPath, 'utf8')) as {
+    items: CheckersCatalogueEntry[];
   };
 
   // 1. Merge Checkers catalogue items (preserve existing, update overlaps, add missing)
-  const existingCheckers = catalogue.shops.checkers?.items || [];
+  const existingCheckers = checkersData.items || [];
   const mergeResult = mergeCheckersCatalogueItems(existingCheckers, rawDeals);
 
-  let maxValidUntil = catalogue.shops.checkers?.validUntil || '2026-12-06';
+  let maxValidUntil = checkersData.validUntil || '2026-12-06';
   for (const row of rawDeals) {
     const r = extractCheckersDateRange(row.combo_sales_bonus);
     if (r && r.validUntil > maxValidUntil && r.validUntil <= '2027-01-31') {
@@ -285,15 +283,16 @@ async function main() {
     }
   }
 
-  catalogue.updated = '2026-12-04';
-  catalogue.shops.checkers = {
-    validFrom: catalogue.shops.checkers?.validFrom || '2026-11-23',
-    validUntil: maxValidUntil,
-    items: mergeResult.items,
-  };
-  await fs.writeFile(cataloguePath, JSON.stringify(catalogue));
+  await fs.writeFile(
+    checkersPath,
+    JSON.stringify({
+      validFrom: checkersData.validFrom || '2026-11-23',
+      validUntil: maxValidUntil,
+      items: mergeResult.items,
+    })
+  );
   console.log(
-    `Updated public/catalogue.json shops.checkers -> ${mergeResult.items.length} items (preserved ${mergeResult.preservedCount}, updated ${mergeResult.updatedCount}, added ${mergeResult.addedCount}; validUntil ${maxValidUntil}).`
+    `Updated data/catalogue/checkers.json -> ${mergeResult.items.length} items (preserved ${mergeResult.preservedCount}, updated ${mergeResult.updatedCount}, added ${mergeResult.addedCount}; validUntil ${maxValidUntil}).`
   );
 
   // 2. Fetch GitHub public/img/woolies and public/img/checkers hashes
@@ -314,7 +313,7 @@ async function main() {
   const brand = manifest.brand || {};
 
   // 3. Resolve Woolworths images via Constructor.io and map to /img/woolies/<hash>.jpg when available on GitHub
-  const wooliesItems = catalogue.shops.woolworths?.items || [];
+  const wooliesItems = wooliesData.items || [];
   let wooliesLocalImg = 0;
   let wooliesCdnImg = 0;
   const wooliesPool = new Map<string, string>();

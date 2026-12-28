@@ -83,7 +83,8 @@ async function main() {
     ROOT,
     'public/assets/aistudio/images_index_e7696499.json'
   );
-  const cataloguePath = path.join(ROOT, 'public/catalogue.json');
+  const shopsDir = path.join(ROOT, 'data/catalogue');
+  const pnpPath = path.join(shopsDir, 'pnp.json');
   const productImagesPath = path.join(ROOT, 'public/product-images.json');
 
   const rawDeals = JSON.parse(await fs.readFile(dealsPath, 'utf8')) as RawPnpDealRow[];
@@ -92,32 +93,20 @@ async function main() {
   ) as Record<string, string>;
   const knownPnpImageUrls = new Set(Object.keys(imagesIndex));
 
-  const catalogue = JSON.parse(await fs.readFile(cataloguePath, 'utf8')) as {
-    v?: number;
-    updated?: string;
-    shops: Record<
-      string,
-      {
-        validFrom?: string;
-        validUntil?: string;
-        items: Array<{name: string; [k: string]: unknown}>;
-      }
-    >;
-  };
-
   const pnpItems = buildPnpCatalogueItems(rawDeals);
   const {validFrom, validUntil} = pickBestPnpRange(rawDeals);
 
-  catalogue.updated = '2026-12-04';
-  catalogue.shops.pnp = {
-    validFrom,
-    validUntil,
-    items: pnpItems as unknown as Array<{name: string; [k: string]: unknown}>,
-  };
-
-  await fs.writeFile(cataloguePath, JSON.stringify(catalogue));
+  await fs.mkdir(shopsDir, {recursive: true});
+  await fs.writeFile(
+    pnpPath,
+    JSON.stringify({
+      validFrom,
+      validUntil,
+      items: pnpItems as unknown as Array<{name: string; [k: string]: unknown}>,
+    })
+  );
   console.log(
-    `Updated public/catalogue.json shops.pnp -> ${pnpItems.length} items (${validFrom} to ${validUntil}).`
+    `Updated data/catalogue/pnp.json -> ${pnpItems.length} items (${validFrom} to ${validUntil}).`
   );
 
   // Load and prune product-images.json
@@ -276,10 +265,16 @@ async function main() {
     }
   }
 
-  // Also link newly learned national brands to other stores in catalogue.json
+  // Also link newly learned national brands to other stores in data/catalogue/
   let crossStoreLinked = 0;
-  for (const [store, shopData] of Object.entries(catalogue.shops)) {
+  const shopFiles = await fs.readdir(shopsDir);
+  for (const file of shopFiles) {
+    if (!file.endsWith('.json')) continue;
+    const store = path.basename(file, '.json');
     if (store === 'pnp') continue;
+    const shopData = JSON.parse(
+      await fs.readFile(path.join(shopsDir, file), 'utf8')
+    ) as {items?: Array<{name?: string}>};
     for (const entry of shopData.items || []) {
       const name = String(entry?.name || '').trim();
       if (!name || isPrivateStoreBrandName(name)) continue;

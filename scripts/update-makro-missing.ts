@@ -25,27 +25,21 @@ async function main() {
   const inputPath = path.isAbsolute(inputArg)
     ? inputArg
     : path.join(ROOT, inputArg);
-  const cataloguePath = path.join(ROOT, 'public/catalogue.json');
+  const shopsDir = path.join(ROOT, 'data/catalogue');
+  const makroPath = path.join(shopsDir, 'makro.json');
   const productImagesPath = path.join(ROOT, 'public/product-images.json');
 
   const rawRows = JSON.parse(
     await fs.readFile(inputPath, 'utf8')
   ) as RawMakroDealRow[];
 
-  const catalogue = JSON.parse(await fs.readFile(cataloguePath, 'utf8')) as {
-    v?: number;
-    updated?: string;
-    shops: Record<
-      string,
-      {
-        validFrom?: string;
-        validUntil?: string;
-        items: RawCatalogueItem[];
-      }
-    >;
+  const existingMakroData = JSON.parse(await fs.readFile(makroPath, 'utf8')) as {
+    validFrom?: string;
+    validUntil?: string;
+    items: RawCatalogueItem[];
   };
 
-  const existingMakro = catalogue.shops.makro?.items || [];
+  const existingMakro = existingMakroData.items || [];
   const merged = mergeMissingMakroItems(existingMakro, rawRows);
 
   // Guardrail: verify existing items stayed completely untouched at 0..existingCount-1
@@ -55,14 +49,13 @@ async function main() {
     }
   }
 
-  catalogue.updated = todayIso;
-  catalogue.shops.makro = {
+  const updatedMakro = {
     validFrom: todayIso,
-    validUntil: catalogue.shops.makro?.validUntil || MAKRO_DEFAULT_VALID_UNTIL,
+    validUntil: existingMakroData.validUntil || MAKRO_DEFAULT_VALID_UNTIL,
     items: merged.items,
   };
 
-  await fs.writeFile(cataloguePath, JSON.stringify(catalogue));
+  await fs.writeFile(makroPath, JSON.stringify(updatedMakro));
 
   // Offline national-brand image linking ONLY for newly added Makro items
   let linkedImages = 0;
@@ -82,8 +75,14 @@ async function main() {
     const brand = manifest.brand || {};
 
     const allRefs: Array<{store: ShopKey; name: string; url: string}> = [];
-    for (const [store, shopData] of Object.entries(catalogue.shops)) {
+    const shopFiles = await fs.readdir(shopsDir);
+    for (const file of shopFiles) {
+      if (!file.endsWith('.json')) continue;
+      const store = path.basename(file, '.json');
       if (store === 'makro') continue;
+      const shopData = JSON.parse(
+        await fs.readFile(path.join(shopsDir, file), 'utf8')
+      ) as {items?: RawCatalogueItem[]};
       for (const it of shopData.items || []) {
         const itName = extractMakroItemName(it);
         if (!itName) continue;
@@ -137,8 +136,8 @@ async function main() {
       {
         ...merged.stats,
         finalMakroCount: merged.items.length,
-        validFrom: catalogue.shops.makro.validFrom,
-        validUntil: catalogue.shops.makro.validUntil,
+        validFrom: updatedMakro.validFrom,
+        validUntil: updatedMakro.validUntil,
         linkedImagesForNew: linkedImages,
         existingImageHitsForNew: existingImageHits,
         sampleAdded: merged.addedItems.slice(0, 5),
