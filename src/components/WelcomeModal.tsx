@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {swapToPlaceholderImage} from '../lib/imgUrl';
+import {LogoChristmasHat} from './ChristmasHat';
 
 export {
   hasSeenCurrentWelcome,
@@ -107,14 +108,17 @@ export function WelcomeModal({
         {/* Header with persistent Skip + Close */}
         <div className="flex items-center justify-between gap-3 px-5 pt-3 sm:pt-5 pb-3 border-b border-zinc-100 dark:border-zinc-800 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <img
-              src="/favicon.svg"
-              alt="Grocery Buddy ZA"
-              width={36}
-              height={36}
-              onError={(e) => swapToPlaceholderImage(e.currentTarget)}
-              className="h-9 w-9 rounded-xl shrink-0 shadow-xs"
-            />
+            <span className="relative inline-flex h-9 w-9 shrink-0">
+              <img
+                src="/favicon.svg"
+                alt="Grocery Buddy ZA"
+                width={36}
+                height={36}
+                onError={(e) => swapToPlaceholderImage(e.currentTarget)}
+                className="h-9 w-9 rounded-xl shrink-0 shadow-xs"
+              />
+              <LogoChristmasHat variant="modal" />
+            </span>
             <span className="truncate font-display text-sm font-bold text-zinc-900 dark:text-zinc-100">
               Grocery Buddy ZA
             </span>

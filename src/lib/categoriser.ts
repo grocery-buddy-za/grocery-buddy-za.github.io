@@ -20,8 +20,17 @@ import {
   NON_SNACKS_CONTEXT_RE,
   STRICT_HEALTH_SIGNAL_RE,
 } from '../data/categories';
+import rawApprovedProduceFile from '../data/approved-produce.json';
 import rawOverridesFile from '../data/category-overrides.json';
 import type {CategoryKey} from '../types/grocery';
+import {
+  hasAmbiguousSingleWordMatch,
+  isStrictFreshProduceMainItem,
+  matchBrandOrMainItemRule,
+  type ClassificationConfidence,
+  type ClassificationResult,
+} from './mainItemRules';
+import {mapSourceCategory} from './sourceCategory';
 
 export interface CategoryOverrideRule {
   exact?: string;
@@ -30,11 +39,18 @@ export interface CategoryOverrideRule {
   category: CategoryKey;
 }
 
+export interface ClassifyOptions {
+  sourceCategory?: string;
+  customOverrides?: CategoryOverrideRule[];
+  approvedProduceSet?: Set<string>;
+}
+
 interface CompiledOverride {
   exact?: string;
   contains?: string;
   regex?: RegExp;
   category: CategoryKey;
+  label: string;
 }
 
 const VALID_CATEGORIES = new Set<CategoryKey>(CATEGORIES.map((c) => c.key));
@@ -43,6 +59,8 @@ const CATEGORY_REGEX_MAP = new Map<CategoryKey, RegExp>();
 for (const def of CATEGORIES) {
   if (def.regex) CATEGORY_REGEX_MAP.set(def.key, def.regex);
 }
+
+const NON_PRODUCE_ORDER = CLASSIFICATION_ORDER.filter((k) => k !== 'produce');
 
 const SIMPLE_NEGATIVE_GUARD: Partial<Record<CategoryKey, RegExp>> = {
   pet: NON_PET_CONTEXT_RE,
@@ -66,20 +84,21 @@ function compileOverrides(rules: CategoryOverrideRule[]): CompiledOverride[] {
       continue;
     }
     if (typeof rule.exact === 'string' && rule.exact.trim()) {
-      compiled.push({
-        exact: rule.exact.trim().toLowerCase(),
-        category: rule.category,
-      });
+      const exact = rule.exact.trim().toLowerCase();
+      compiled.push({exact, category: rule.category, label: `override:exact:${exact}`});
     } else if (typeof rule.contains === 'string' && rule.contains.trim()) {
+      const contains = rule.contains.trim().toLowerCase();
       compiled.push({
-        contains: rule.contains.trim().toLowerCase(),
+        contains,
         category: rule.category,
+        label: `override:contains:${contains}`,
       });
     } else if (typeof rule.regex === 'string' && rule.regex.trim()) {
       try {
         compiled.push({
           regex: new RegExp(rule.regex, 'i'),
           category: rule.category,
+          label: `override:regex:${rule.regex}`,
         });
       } catch {
         // Ignore malformed user regex override instead of crashing boot
@@ -95,6 +114,26 @@ const DEFAULT_OVERRIDES = compileOverrides(
     : []
 );
 
+const DEFAULT_APPROVED_PRODUCE = new Set<string>(
+  Array.isArray(rawApprovedProduceFile?.approved)
+    ? rawApprovedProduceFile.approved
+        .filter((s): s is string => typeof s === 'string')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+    : []
+);
+
+export function isApprovedProduceName(
+  name: string,
+  approvedSet: Set<string> = DEFAULT_APPROVED_PRODUCE
+): boolean {
+  return approvedSet.has(name.trim().toLowerCase());
+}
+
+export function getApprovedProduceList(): string[] {
+  return [...DEFAULT_APPROVED_PRODUCE];
+}
+
 const MAX_CACHE_SIZE = 30_000;
 const defaultCache = new Map<string, CategoryKey>();
 
@@ -106,12 +145,18 @@ function matchOverride(
   rawName: string,
   lowerName: string,
   overrides: CompiledOverride[]
-): CategoryKey | null {
+): {category: CategoryKey; label: string} | null {
   for (let i = 0; i < overrides.length; i++) {
     const rule = overrides[i];
-    if (rule.exact && lowerName === rule.exact) return rule.category;
-    if (rule.contains && lowerName.includes(rule.contains)) return rule.category;
-    if (rule.regex && rule.regex.test(rawName)) return rule.category;
+    if (rule.exact && lowerName === rule.exact) {
+      return {category: rule.category, label: rule.label};
+    }
+    if (rule.contains && lowerName.includes(rule.contains)) {
+      return {category: rule.category, label: rule.label};
+    }
+    if (rule.regex && rule.regex.test(rawName)) {
+      return {category: rule.category, label: rule.label};
+    }
   }
   return null;
 }
@@ -136,49 +181,166 @@ function isBlockedByContext(key: CategoryKey, name: string): boolean {
 }
 
 /**
+ * Full principled classifier returning category, confidence, reason, and head term.
+ *
+ * Precedence:
+ * 1. Retailer-provided `sourceCategory` (mapped via `mapSourceCategory`) wins unconditionally.
+ * 2. Manual overrides (`src/data/category-overrides.json`).
+ * 3. Brand + main-item head-noun rules (`matchBrandOrMainItemRule`).
+ * 4. Non-produce guarded category rules in `CLASSIFICATION_ORDER` (skipping `produce`).
+ * 5. Strict fresh produce main-item validator (`isStrictFreshProduceMainItem`) gated by
+ *    the approved list (`src/data/approved-produce.json`). Unapproved produce candidates
+ *    are routed to `other` with `reason: "unapproved-produce-candidate:..."` and `confidence: "low"`.
+ * 6. Fallback to `other` with `confidence: "low"`.
+ */
+export function classifyProductDetailed(
+  name: string,
+  options?: ClassifyOptions
+): ClassificationResult {
+  if (typeof name !== 'string') {
+    return {category: 'other', confidence: 'low', reason: 'empty-name', headTerm: ''};
+  }
+  const trimmed = name.trim();
+  if (!trimmed) {
+    return {category: 'other', confidence: 'low', reason: 'empty-name', headTerm: ''};
+  }
+  const lower = trimmed.toLowerCase();
+  const sourceCategory =
+    typeof options?.sourceCategory === 'string' && options.sourceCategory.trim()
+      ? options.sourceCategory.trim()
+      : undefined;
+
+  // 1. Retailer-provided sourceCategory wins unconditionally
+  if (sourceCategory) {
+    const mapped = mapSourceCategory(sourceCategory);
+    if (mapped) {
+      return {
+        category: mapped,
+        confidence: 'high',
+        reason: `sourceCategory:"${sourceCategory}"`,
+        headTerm: mapped,
+        sourceCategory,
+      };
+    }
+  }
+
+  // 2. Manual overrides
+  const overrides =
+    options?.customOverrides === undefined
+      ? DEFAULT_OVERRIDES
+      : compileOverrides(options.customOverrides);
+  const overrideHit = matchOverride(trimmed, lower, overrides);
+  if (overrideHit) {
+    return {
+      category: overrideHit.category,
+      confidence: 'high',
+      reason: overrideHit.label,
+      headTerm: overrideHit.category,
+      ...(sourceCategory ? {sourceCategory} : {}),
+    };
+  }
+
+  // 3. Brand + main-item head-noun rules (prevents single colour/flavour/brand words hijacking aisles)
+  const brandHit = matchBrandOrMainItemRule(trimmed);
+  if (brandHit) {
+    return {
+      ...brandHit,
+      ...(sourceCategory ? {sourceCategory} : {}),
+    };
+  }
+
+  // 4. Non-produce guarded category rules (checked BEFORE produce)
+  for (let i = 0; i < NON_PRODUCE_ORDER.length; i++) {
+    const key = NON_PRODUCE_ORDER[i];
+    if (isBlockedByContext(key, trimmed)) continue;
+    const re = CATEGORY_REGEX_MAP.get(key);
+    if (re && re.test(trimmed)) {
+      const m = trimmed.match(re);
+      const headTerm = m?.[0]?.toLowerCase() || key;
+      const ambiguous = hasAmbiguousSingleWordMatch(trimmed, key);
+      return {
+        category: key,
+        confidence: ambiguous ? 'low' : 'medium',
+        reason: ambiguous
+          ? `ambiguous-regex:${key}:"${headTerm}"`
+          : `regex:${key}:"${headTerm}"`,
+        headTerm,
+        ...(sourceCategory ? {sourceCategory} : {}),
+      };
+    }
+  }
+
+  // 5. Strict fresh produce main-item check + approved produce list gate
+  const produceCheck = isStrictFreshProduceMainItem(trimmed);
+  if (produceCheck.isProduce) {
+    const approvedSet = options?.approvedProduceSet ?? DEFAULT_APPROVED_PRODUCE;
+    if (approvedSet.has(lower)) {
+      return {
+        category: 'produce',
+        confidence: 'high',
+        reason: `approved-produce:${produceCheck.headTerm}`,
+        headTerm: produceCheck.headTerm,
+        ...(sourceCategory ? {sourceCategory} : {}),
+      };
+    }
+    return {
+      category: 'other',
+      confidence: 'low',
+      reason: `unapproved-produce-candidate:${produceCheck.headTerm}`,
+      headTerm: produceCheck.headTerm,
+      ...(sourceCategory ? {sourceCategory} : {}),
+    };
+  }
+
+  // 6. Fallback
+  return {
+    category: 'other',
+    confidence: 'low',
+    reason: produceCheck.reason.startsWith('rejected-non-produce')
+      ? 'no-main-item-match'
+      : 'no-main-item-match',
+    headTerm: '',
+    ...(sourceCategory ? {sourceCategory} : {}),
+  };
+}
+
+/**
  * Deterministic, cached product categoriser shared by runtime (`matcher.ts`)
  * and build-time chunking (`scripts/split-catalogue.mjs`).
  */
 export function classifyCategory(
   name: string,
-  customOverrides?: CategoryOverrideRule[]
+  customOverrides?: CategoryOverrideRule[],
+  sourceCategory?: string
 ): CategoryKey {
   if (typeof name !== 'string') return 'other';
   const trimmed = name.trim();
   if (!trimmed) return 'other';
   const lower = trimmed.toLowerCase();
+  const normSource =
+    typeof sourceCategory === 'string' && sourceCategory.trim()
+      ? sourceCategory.trim().toLowerCase()
+      : '';
 
   const useDefaultCache = customOverrides === undefined;
+  const cacheKey = normSource ? `${normSource}\0${lower}` : lower;
   if (useDefaultCache) {
-    const cached = defaultCache.get(lower);
+    const cached = defaultCache.get(cacheKey);
     if (cached !== undefined) return cached;
   }
 
-  const overrides = useDefaultCache
-    ? DEFAULT_OVERRIDES
-    : compileOverrides(customOverrides);
-
-  let detected = matchOverride(trimmed, lower, overrides);
-
-  if (!detected) {
-    detected = 'other';
-    for (let i = 0; i < CLASSIFICATION_ORDER.length; i++) {
-      const key = CLASSIFICATION_ORDER[i];
-      if (isBlockedByContext(key, trimmed)) continue;
-      const re = CATEGORY_REGEX_MAP.get(key);
-      if (re && re.test(trimmed)) {
-        detected = key;
-        break;
-      }
-    }
-  }
+  const detected = classifyProductDetailed(trimmed, {
+    customOverrides,
+    sourceCategory: normSource ? sourceCategory : undefined,
+  }).category;
 
   if (useDefaultCache) {
     if (defaultCache.size >= MAX_CACHE_SIZE) defaultCache.clear();
-    defaultCache.set(lower, detected);
+    defaultCache.set(cacheKey, detected);
   }
 
   return detected;
 }
 
 export {CLASSIFICATION_ORDER};
+export type {ClassificationConfidence, ClassificationResult};

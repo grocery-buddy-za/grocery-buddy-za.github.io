@@ -26,11 +26,13 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+        run: npm ci --legacy-peer-deps
 
-      # Temporarily --warn-only until public/catalogue.json is rebuilt from the owner's PC (or via rebuild-master.yml).
-      - name: Verify catalogue sync
-        run: node scripts/verify-catalogue.mjs --warn-only
+      - name: Merge and validate per-shop catalogue files
+        run: node scripts/merge-catalogue.mjs
+
+      - name: Verify catalogue quality gate
+        run: node scripts/verify-catalogue.mjs --gate --no-report
 
       - name: TypeScript typecheck
         run: npx tsc --noEmit

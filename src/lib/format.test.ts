@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  EXPIRED_SHOP_NOTICE,
   formatShortDate,
   formatZar,
   formatZarWhole,
@@ -8,6 +9,7 @@ import {
   getShopFreshness,
   getShopInfo,
   getShopUpdateAge,
+  isShopCatalogueExpired,
 } from './format';
 
 function jhbIsoOffsetDays(offsetDays: number): string {
@@ -203,6 +205,23 @@ test('formatShortDate caches repeated inputs and handles empty or invalid dates'
     formatShortDate(iso);
   }
   assert.equal(formatShortDate('2026-12-15'), '15 Dec');
+});
+
+test('isShopCatalogueExpired detects strictly past shop validUntil dates and exposes EXPIRED_SHOP_NOTICE', () => {
+  assert.equal(EXPIRED_SHOP_NOTICE, 'New specials coming');
+  assert.equal(isShopCatalogueExpired(undefined, '2026-12-26'), false);
+  assert.equal(
+    isShopCatalogueExpired({validFrom: '2026-12-10', validUntil: '2026-12-25', itemCount: 10}, '2026-12-26'),
+    true
+  );
+  assert.equal(
+    isShopCatalogueExpired({validFrom: '2026-12-10', validUntil: '2026-12-26', itemCount: 10}, '2026-12-26'),
+    false
+  );
+  assert.equal(
+    isShopCatalogueExpired({validFrom: '2026-12-10', validUntil: '2027-03-01', itemCount: 10}, '2026-12-26'),
+    false
+  );
 });
 
 

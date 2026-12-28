@@ -11,12 +11,12 @@ import {
   X,
 } from 'lucide-react';
 import {useState} from 'react';
-import {formatZarWhole} from '../lib/format';
+import {useJhbTodayIso} from '../hooks/useJhbTodayIso';
+import {countCurrentSpecials, formatZarWhole} from '../lib/format';
 import {formatSaNumber} from '../lib/honestComparison';
 import {t, tFormat} from '../lib/i18n';
 import type {SingleItemSearchResult, SingleItemSortMode} from '../lib/matcher';
 import {swapToPlaceholderImage} from '../lib/productImages';
-import type {GoogleUser} from '../lib/google';
 import type {
   AppView,
   BudgetModeConfig,
@@ -26,11 +26,13 @@ import type {
   LoyaltyCardKey,
   SpendLogEntry,
 } from '../types/grocery';
-import {getUserInitial} from './GoogleSignIn';
+import {getUserInitial, type GoogleUser} from '../lib/google';
 import {HomeTapsBelowScan} from './TapsBelowScanPreview';
 import {CompareRowSkeleton} from './ViewSkeleton';
 import {HomeQuickCompareCard} from './home/HomeQuickCompareCard';
 import {TodayHeroAndShelves} from './home/TodayHeroAndShelves';
+import {PaydayStaplesCard} from './home/PaydayStaplesCard';
+import {VerifiedDealsShelf} from './home/VerifiedDealsShelf';
 import {InstallAppCard} from './InstallAppCard';
 
 const SUGGESTION_CHIPS = [
@@ -49,7 +51,12 @@ interface HomeScreenProps {
   catalogueMeta: CatalogueMeta | null;
   catalogueStatus: 'loading' | 'ready' | 'error';
   catalogueWarning: string | null;
+  fullCatalogueLoaded?: boolean;
+  isLoadingFullCatalogue?: boolean;
+  fullCatalogueError?: string | null;
+  enablePriceHistory?: boolean;
   onRetryLoad?: () => void;
+  onRetryFullCatalogue?: () => void;
   ownedCards: LoyaltyCardKey[];
   onToggleCard: (card: LoyaltyCardKey) => void;
   order: Record<string, number>;
@@ -89,7 +96,12 @@ export function HomeScreen({
   catalogueMeta,
   catalogueStatus,
   catalogueWarning,
+  fullCatalogueLoaded = true,
+  isLoadingFullCatalogue = false,
+  fullCatalogueError = null,
+  enablePriceHistory = false,
   onRetryLoad,
+  onRetryFullCatalogue,
   ownedCards,
   onToggleCard,
   order,
@@ -129,11 +141,18 @@ export function HomeScreen({
     {key: 'order', label: `${t(language, 'nav_order')} (${orderCount})`},
   ];
 
-  const itemCountFormatted = formatSaNumber(catalogue.length);
+  const todayIso = useJhbTodayIso();
+  const currentSpecialsCount = countCurrentSpecials(
+    catalogue,
+    catalogueMeta?.shops,
+    todayIso
+  );
+  const itemCountFormatted = formatSaNumber(currentSpecialsCount);
   const todayLabelDate = new Date().toLocaleDateString('en-ZA', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
+    timeZone: 'Africa/Johannesburg',
   });
 
   return (
@@ -269,45 +288,98 @@ export function HomeScreen({
 
         {/* Live Result Card */}
         {singleQuery.trim() &&
-        catalogueStatus === 'loading' &&
-        catalogue.length <= 30 ? (
-          <CompareRowSkeleton />
+        !fullCatalogueLoaded &&
+        (isLoadingFullCatalogue || !fullCatalogueError) ? (
+          <div role="status" aria-live="polite" data-testid="home-search-loading" className="space-y-2">
+            <p className="text-xs font-medium text-[var(--gb-text-muted)]">
+              Checking prices&hellip;
+            </p>
+            <CompareRowSkeleton />
+          </div>
+        ) : singleQuery.trim() &&
+          fullCatalogueError &&
+          (!fullCatalogueLoaded || !sortedSingleResult?.cheapestProduct) ? (
+          <div
+            role="alert"
+            data-testid="home-search-error"
+            className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)]/60 p-4 text-center space-y-2.5"
+          >
+            <p className="text-sm font-semibold text-[var(--gb-text)]">
+              {fullCatalogueError}
+            </p>
+            {(onRetryFullCatalogue || onRetryLoad) && (
+              <button
+                type="button"
+                data-testid="home-search-retry"
+                onClick={onRetryFullCatalogue || onRetryLoad}
+                className="min-h-[48px] rounded-xl bg-[var(--gb-brand)] px-5 text-sm font-semibold text-white hover:bg-[var(--gb-brand-hover)] cursor-pointer"
+              >
+                Retry
+              </button>
+            )}
+          </div>
         ) : singleQuery.trim() &&
           catalogueStatus === 'error' &&
           catalogue.length === 0 ? (
-          <div className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)]/60 p-4 text-center space-y-2.5">
+          <div
+            role="alert"
+            data-testid="home-search-error"
+            className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)]/60 p-4 text-center space-y-2.5"
+          >
             <p className="text-sm font-semibold text-[var(--gb-text)]">
               Couldn&apos;t load current specials right now.
             </p>
             {onRetryLoad && (
               <button
                 type="button"
+                data-testid="home-search-retry"
                 onClick={onRetryLoad}
-                className="min-h-[48px] rounded-xl bg-[var(--gb-brand)] px-5 text-sm font-semibold text-white hover:bg-[var(--gb-brand-hover)]"
+                className="min-h-[48px] rounded-xl bg-[var(--gb-brand)] px-5 text-sm font-semibold text-white hover:bg-[var(--gb-brand-hover)] cursor-pointer"
               >
                 Retry loading specials
               </button>
             )}
           </div>
         ) : sortedSingleResult ? (
-          <HomeQuickCompareCard
-            language={language}
-            query={singleQuery}
-            result={sortedSingleResult}
-            catalogueMeta={catalogueMeta}
-            ownedCards={ownedCards}
-            sortMode={singleSortMode}
-            onSortModeChange={onSingleSortModeChange}
-            onToggleCard={onToggleCard}
-            showAllStoreCards={showAllStoreCards}
-            onToggleShowAllStoreCards={() => setShowAllStoreCards((v) => !v)}
-            expandedStores={expandedStores}
-            onToggleStoreExpand={onToggleStoreExpand}
-            onQuickAddProduct={onQuickAddProduct}
-            onCompareOnList={onCompareOnList}
-            onOpenProduct={onOpenProduct}
-            onReportWrongPrice={onReportWrongPrice}
-          />
+          <div className="space-y-2.5">
+            {fullCatalogueError && (
+              <div
+                role="alert"
+                data-testid="home-search-error"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-warning-bg)] px-3.5 py-2.5 text-xs text-[var(--gb-warning)]"
+              >
+                <span>{fullCatalogueError}</span>
+                {(onRetryFullCatalogue || onRetryLoad) && (
+                  <button
+                    type="button"
+                    data-testid="home-search-retry"
+                    onClick={onRetryFullCatalogue || onRetryLoad}
+                    className="min-h-[44px] rounded-xl bg-[var(--gb-surface)] px-3.5 text-xs font-semibold text-[var(--gb-text)] cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                )}
+              </div>
+            )}
+            <HomeQuickCompareCard
+              language={language}
+              query={singleQuery}
+              result={sortedSingleResult}
+              catalogueMeta={catalogueMeta}
+              ownedCards={ownedCards}
+              sortMode={singleSortMode}
+              onSortModeChange={onSingleSortModeChange}
+              onToggleCard={onToggleCard}
+              showAllStoreCards={showAllStoreCards}
+              onToggleShowAllStoreCards={() => setShowAllStoreCards((v) => !v)}
+              expandedStores={expandedStores}
+              onToggleStoreExpand={onToggleStoreExpand}
+              onQuickAddProduct={onQuickAddProduct}
+              onCompareOnList={onCompareOnList}
+              onOpenProduct={onOpenProduct}
+              onReportWrongPrice={onReportWrongPrice}
+            />
+          </div>
         ) : null}
 
         {/* Actions: 1 filled Start a quick list, then 2 outlined Speak list + Build my own */}
@@ -439,6 +511,26 @@ export function HomeScreen({
         onOpenProduct={onOpenProduct}
         onCompareOnList={onCompareOnList}
         onSeeAll={() => onNavigate('specials')}
+      />
+
+      <PaydayStaplesCard
+        language={language}
+        catalogue={catalogue}
+        catalogueMeta={catalogueMeta}
+        ownedCards={ownedCards}
+        budgetConfig={budgetConfig}
+        fullCatalogueLoaded={fullCatalogueLoaded}
+        enablePriceHistory={enablePriceHistory}
+        onOpenProduct={onOpenProduct}
+        onQuickAddProduct={onQuickAddProduct}
+      />
+
+      <VerifiedDealsShelf
+        language={language}
+        catalogue={catalogue}
+        catalogueMeta={catalogueMeta}
+        enablePriceHistory={enablePriceHistory}
+        onOpenProduct={onOpenProduct}
       />
 
       {/* Best deals this week + Monthly savings goal */}

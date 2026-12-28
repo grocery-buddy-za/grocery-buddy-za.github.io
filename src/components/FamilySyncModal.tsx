@@ -27,6 +27,7 @@ import {
   encodePortableSyncState,
   type PersistedAppState,
 } from '../lib/offlineDb';
+import {buildShareFooterLine} from '../lib/shareLinks';
 import type {FamilyListRecord, LanguageCode} from '../types/grocery';
 import type {LegalTab} from './LegalModal';
 
@@ -393,7 +394,7 @@ export function FamilySyncModal({
                     </button>
                     <a
                       href={`https://wa.me/?text=${encodeURIComponent(
-                        `Here is our Grocery Buddy ZA family list (${appState.familyCode}): ${activeFamilyUrl}`
+                        `Here is our Grocery Buddy ZA family list (${appState.familyCode}): ${activeFamilyUrl}\n${buildShareFooterLine('list')}`
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"

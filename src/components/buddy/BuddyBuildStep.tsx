@@ -21,7 +21,9 @@ import {
   type DraftItem,
   formatDraftItemDisplay,
   getDraftItemUnitPrice,
+  type PendingDraftDuplicate,
 } from '../../lib/basketEstimate';
+import type {DuplicateResolution} from '../../hooks/useBuddyDraft';
 import {formatZar} from '../../lib/format';
 import {t} from '../../lib/i18n';
 import type {
@@ -58,6 +60,12 @@ interface BuddyBuildStepProps {
   draftItems: DraftItem[];
   draftPriceMap: Map<string, number>;
   draftEstimate: {matchedCount: number; totalUnits: number; total: number};
+  fullCatalogueLoaded?: boolean;
+  isLoadingFullCatalogue?: boolean;
+  fullCatalogueError?: string | null;
+  onRetryFullCatalogue?: () => void;
+  pendingDuplicate?: PendingDraftDuplicate | null;
+  onResolvePendingDuplicate?: (action: DuplicateResolution) => void;
   isVoiceSupported: boolean;
   isVoiceListening: boolean;
   voiceConfirmOpen: boolean;
@@ -109,6 +117,12 @@ export function BuddyBuildStep({
   draftItems,
   draftPriceMap,
   draftEstimate,
+  fullCatalogueLoaded = true,
+  isLoadingFullCatalogue = false,
+  fullCatalogueError = null,
+  onRetryFullCatalogue,
+  pendingDuplicate = null,
+  onResolvePendingDuplicate,
   isVoiceSupported,
   isVoiceListening,
   voiceConfirmOpen,
@@ -488,6 +502,53 @@ export function BuddyBuildStep({
             )}
           </form>
 
+          {pendingDuplicate && onResolvePendingDuplicate && (
+            <div
+              role="region"
+              aria-label="Possible duplicate item"
+              data-testid="quick-list-duplicate-prompt"
+              className="rounded-2xl border border-[var(--gb-brand)]/40 bg-[var(--gb-brand-soft)] px-3.5 py-3 space-y-2.5"
+            >
+              <p className="text-xs sm:text-sm font-semibold text-[var(--gb-brand-on-soft)] leading-snug">
+                &ldquo;{pendingDuplicate.existingLabel}&rdquo; is already on your list. Update it to &ldquo;{pendingDuplicate.incoming.label}&rdquo;, add more, or keep both?
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="duplicate-update-btn"
+                  onClick={() => onResolvePendingDuplicate('update')}
+                  className="min-h-[44px] rounded-xl bg-[var(--gb-brand)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--gb-brand-hover)]"
+                >
+                  Update to &ldquo;{pendingDuplicate.incoming.label}&rdquo;
+                </button>
+                <button
+                  type="button"
+                  data-testid="duplicate-increment-btn"
+                  onClick={() => onResolvePendingDuplicate('increment')}
+                  className="min-h-[44px] rounded-xl bg-[var(--gb-surface)] px-3.5 text-xs font-semibold text-[var(--gb-text)] border border-[var(--gb-border)] hover:bg-[var(--gb-surface-alt)]"
+                >
+                  Add +{pendingDuplicate.incoming.qty} qty
+                </button>
+                <button
+                  type="button"
+                  data-testid="duplicate-separate-btn"
+                  onClick={() => onResolvePendingDuplicate('separate')}
+                  className="min-h-[44px] rounded-xl bg-[var(--gb-surface)] px-3.5 text-xs font-semibold text-[var(--gb-text)] border border-[var(--gb-border)] hover:bg-[var(--gb-surface-alt)]"
+                >
+                  Add separately
+                </button>
+                <button
+                  type="button"
+                  data-testid="duplicate-cancel-btn"
+                  onClick={() => onResolvePendingDuplicate('cancel')}
+                  className="min-h-[44px] rounded-xl px-2.5 text-xs font-semibold text-[var(--gb-text-muted)] hover:text-[var(--gb-text)]"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
           {photoConsentPromptOpen && (
             <div
               role="region"
@@ -689,7 +750,7 @@ export function BuddyBuildStep({
                         </div>
                         <p className="mt-0.5 truncate text-xs font-medium text-[var(--gb-text-muted)] tabular-nums">
                           {display.subLabel}
-                          {unitEst !== null && (
+                          {fullCatalogueLoaded && unitEst !== null && (
                             <span className="font-semibold text-[var(--gb-savings)]">
                               {' '}· From {formatZar(unitEst)}
                             </span>
@@ -740,23 +801,71 @@ export function BuddyBuildStep({
             </ul>
           </div>
         )}
+        {/* Empty state hint */}
+        {draftItems.length === 0 && (
+          <p
+            data-testid="quick-list-empty-hint"
+            className="rounded-2xl bg-[var(--gb-surface-alt)]/60 px-4 py-3 text-xs sm:text-sm text-[var(--gb-text-muted)] text-center"
+          >
+            Your list is empty. Type items above (like &ldquo;milk, bread, eggs&rdquo;) or tap{' '}
+            <strong className="text-[var(--gb-text)]">SA Weekly Basics</strong> to start with staples.
+          </p>
+        )}
       </section>
 
       {/* Primary Action Bar */}
       <div className="rounded-2xl bg-[var(--gb-surface)] border border-[var(--gb-border)] p-3 sm:p-2.5 shadow-[var(--gb-shadow-card)] space-y-2">
-        {draftItems.length > 0 && draftEstimate.matchedCount > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-1 text-xs font-semibold text-[var(--gb-text-secondary)] tabular-nums">
+        {!fullCatalogueLoaded && fullCatalogueError && !isLoadingFullCatalogue ? (
+          <div
+            role="alert"
+            data-testid="quick-list-load-error"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--gb-warning-bg)] px-3 py-2 text-xs text-[var(--gb-warning)]"
+          >
+            <span>{fullCatalogueError}</span>
+            {onRetryFullCatalogue && (
+              <button
+                type="button"
+                data-testid="quick-list-retry-btn"
+                onClick={onRetryFullCatalogue}
+                className="min-h-[44px] rounded-xl bg-[var(--gb-surface)] px-3.5 text-xs font-semibold text-[var(--gb-text)] hover:opacity-90 cursor-pointer"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        ) : !fullCatalogueLoaded ? (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="quick-list-checking-prices"
+            className="flex items-center justify-between gap-2 px-1 text-xs font-semibold text-[var(--gb-text-muted)]"
+          >
             <span>
-              {draftEstimate.totalUnits}{' '}
-              {draftEstimate.totalUnits === 1 ? 'item' : 'items'} in list
+              {draftItems.length > 0
+                ? `${draftEstimate.totalUnits} ${draftEstimate.totalUnits === 1 ? 'item' : 'items'} in list`
+                : 'Quick list'}
             </span>
-            <span>
-              Est. running total from{' '}
-              <strong className="gb-price text-[var(--gb-text)]">
-                {formatZar(draftEstimate.total)}
-              </strong>
+            <span className="inline-flex items-center gap-1.5">
+              <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />
+              <span>Checking prices...</span>
             </span>
           </div>
+        ) : (
+          draftItems.length > 0 &&
+          draftEstimate.matchedCount > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-1 text-xs font-semibold text-[var(--gb-text-secondary)] tabular-nums">
+              <span>
+                {draftEstimate.totalUnits}{' '}
+                {draftEstimate.totalUnits === 1 ? 'item' : 'items'} in list
+              </span>
+              <span>
+                Est. running total from{' '}
+                <strong className="gb-price text-[var(--gb-text)]">
+                  {formatZar(draftEstimate.total)}
+                </strong>
+              </span>
+            </div>
+          )
         )}
         <button
           type="button"

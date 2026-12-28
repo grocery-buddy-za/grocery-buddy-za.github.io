@@ -1,9 +1,10 @@
 import {formatZar} from './format';
 import {buildPersonalInflationShareSummaryText} from './personalInflation';
 import {MAX_SLIP_STORES, type TillSlipSelection} from './tillSlipPicker';
+import {buildShareFooterLine, SHARED_LIST_TRACKED_URL} from './shareLinks';
 import type {PersonalInflationResult} from '../types/grocery';
 
-const SHARE_APP_URL = 'https://www.grocerybuddyza.co.za';
+const SHARE_APP_URL = SHARED_LIST_TRACKED_URL;
 
 export interface ShareTillSlipResult {
   status: 'shared' | 'downloaded' | 'copied' | 'cancelled' | 'error';
@@ -17,7 +18,7 @@ export function buildTillSlipShareText(selection: TillSlipSelection): string {
     selection.savingRand > 0
       ? ` — save ${formatZar(selection.savingRand)} at ${cheapest?.storeLabel || 'the cheapest till'}`
       : '';
-  return `${selection.headline.text}\n${selection.productName}${sizePart}${savePart}.\nCompare SA grocery specials: ${SHARE_APP_URL}`;
+  return `${selection.headline.text}\n${selection.productName}${sizePart}${savePart}.\n${buildShareFooterLine('list')}`;
 }
 
 function drawRoundedRectPath(

@@ -4,7 +4,8 @@ import {
   computeDraftBasketEstimate,
   type DraftItem,
 } from '../lib/basketEstimate';
-import {formatZar} from '../lib/format';
+import {filterCurrentSpecials, formatZar} from '../lib/format';
+import {useJhbTodayIso} from './useJhbTodayIso';
 import {computeBasketSplit, findWatchlistMatches} from '../lib/insights';
 import {
   searchSingleItemComparison,
@@ -13,6 +14,7 @@ import {
 } from '../lib/matcher';
 import {trackEvent} from '../lib/analytics';
 import {encodeSharedListLink} from '../lib/sharedListLink';
+import {buildShareFooterLine} from '../lib/shareLinks';
 import type {
   CatalogueMeta,
   CustomListItem,
@@ -42,6 +44,7 @@ export function useBuddyComparison({
   costPerExtraStore,
   watchedItems,
   comparison,
+  fullCatalogueLoaded = true,
   onNotify,
 }: {
   activeListName: string;
@@ -61,10 +64,16 @@ export function useBuddyComparison({
   costPerExtraStore: number;
   watchedItems: WatchedItem[];
   comparison: {mixTotal: number; rows: ShopComparisonRow[]};
+  fullCatalogueLoaded?: boolean;
   onNotify: (msg: string) => void;
 }) {
   const [shareUrl, setShareUrl] = useState('');
   const [copiedShareLink, setCopiedShareLink] = useState(false);
+  const todayIso = useJhbTodayIso();
+  const activeCatalogue = useMemo(
+    () => filterCurrentSpecials(catalogue, catalogueMeta?.shops, todayIso),
+    [catalogue, catalogueMeta, todayIso]
+  );
 
   const hasShareableItems =
     needs.length > 0 || customItems.length > 0 || draftItems.length > 0;
@@ -127,12 +136,12 @@ export function useBuddyComparison({
       itemCount > 0
         ? `${activeListName} (${itemCount} item${itemCount === 1 ? '' : 's'}${spent > 0 ? ` · est. ${formatZar(spent)}` : ''})`
         : activeListName;
-    return `https://wa.me/?text=${encodeURIComponent(`Check out my Grocery Buddy ZA list — ${summaryLabel}:\n${shareUrl}`)}`;
+    return `https://wa.me/?text=${encodeURIComponent(`Check out my Grocery Buddy ZA list — ${summaryLabel}:\n${shareUrl}\n${buildShareFooterLine('list')}`)}`;
   }, [activeListName, customItems.length, needs.length, shareUrl, spent]);
 
   const singleResult = useMemo(
-    () => searchSingleItemComparison(singleQuery, catalogue, ownedCards),
-    [singleQuery, catalogue, ownedCards]
+    () => searchSingleItemComparison(singleQuery, activeCatalogue, ownedCards),
+    [singleQuery, activeCatalogue, ownedCards]
   );
   const sortedSingleResult = useMemo(
     () =>
@@ -152,9 +161,10 @@ export function useBuddyComparison({
   }, [draftItems]);
 
   const draftPriceMap = useMemo(() => {
+    if (!fullCatalogueLoaded) return new Map<string, number>();
     const labels = draftLabelSignature ? draftLabelSignature.split('\n') : [];
-    return buildDraftPriceMapFromLabels(labels, catalogue, ownedCards);
-  }, [draftLabelSignature, catalogue, ownedCards]);
+    return buildDraftPriceMapFromLabels(labels, activeCatalogue, ownedCards, true);
+  }, [draftLabelSignature, activeCatalogue, ownedCards, fullCatalogueLoaded]);
 
   const draftEstimate = useMemo(
     () => computeDraftBasketEstimate(draftItems, draftPriceMap),
@@ -179,8 +189,8 @@ export function useBuddyComparison({
     [needs, byId, ownedCards, costPerExtraStore]
   );
   const watchlistMatches = useMemo(
-    () => findWatchlistMatches(watchedItems, catalogue, ownedCards, catalogueMeta),
-    [watchedItems, catalogue, ownedCards, catalogueMeta]
+    () => findWatchlistMatches(watchedItems, activeCatalogue, ownedCards, catalogueMeta, todayIso),
+    [watchedItems, activeCatalogue, ownedCards, catalogueMeta, todayIso]
   );
 
   return {

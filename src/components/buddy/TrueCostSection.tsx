@@ -305,7 +305,7 @@ export function TrueCostSection({
                           : `${row.serviceName} ${formatZar(row.deliveryFee)}`
                         : row.distanceKm !== null
                         ? `Return trip ${formatZar(row.tripCost)} (${row.distanceKm} km)`
-                        : 'Distance not set (R0.00 fuel added)'}
+                        : "Travel isn't included"}
                     </p>
                   </div>
                 </div>

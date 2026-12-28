@@ -263,4 +263,33 @@ describe('onlineImageIndex', () => {
       globalThis.fetch = prevFetch;
     }
   });
+
+  it('rejects size-mismatched Woolworths URLs and falls back to placeholder', async () => {
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          store: 'woolworths',
+          count: 1,
+          byId: {},
+          byBarcode: {},
+          byName: {
+            'long life full cream milk 250 ml':
+              'https://assets.woolworthsstatic.co.za/Long-Life-Full-Cream-Milk-6-x-1-L-6009189123456.jpg',
+          },
+        }),
+        {status: 200, headers: {'content-type': 'application/json'}}
+      )) as typeof fetch;
+    try {
+      await loadShopImageIndex('woolworths');
+      const item = {
+        store: 'woolworths',
+        name: 'Long Life Full Cream Milk 250 ml',
+      };
+      assert.equal(getImage(item), null);
+      assert.equal(resolveOnlineProductImageSrc(item), PLACEHOLDER_PNG_URL);
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
+  });
 });

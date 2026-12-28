@@ -1,7 +1,7 @@
 import {
   ArrowLeft,
-  Bell,
-  BellRing,
+  Bookmark,
+  BookmarkCheck,
   Check,
   ExternalLink,
   Eye,
@@ -24,10 +24,9 @@ import {
   getStoreLoyaltyProgram,
 } from '../lib/format';
 import {describePricingConditions} from '../lib/honestComparison';
+import {usePriceInsight} from '../hooks/usePriceInsight';
 import {t, tFormat} from '../lib/i18n';
-import {getProductPriceHistory} from '../lib/insights';
 import {
-  ALL_LOYALTY_CARDS,
   getRelatedProducts,
   getSingleUnitPrice,
 } from '../lib/matcher';
@@ -55,6 +54,7 @@ import {
   ProductMultiBuyLine,
   ProductVitalityNote,
 } from './product/ProductVitalityNote';
+import {ProductPriceConfirmCard} from './product/ProductPriceConfirmCard';
 import {ShopLogo} from './ShopLogo';
 
 interface ProductSheetProps {
@@ -74,6 +74,7 @@ interface ProductSheetProps {
   onAddToPantry: (product: IndexedProduct) => void;
   onSelectProduct: (id: string) => void;
   onReportIssue?: (product: IndexedProduct) => void;
+  onToggleCard?: (card: LoyaltyCardKey) => void;
 }
 
 export function ProductSheet({
@@ -81,7 +82,7 @@ export function ProductSheet({
   catalogue,
   shopMeta,
   allShopMetas,
-  ownedCards = ALL_LOYALTY_CARDS,
+  ownedCards = [],
   priceSnapshots,
   isWatched,
   orderQty,
@@ -93,6 +94,7 @@ export function ProductSheet({
   onAddToPantry,
   onSelectProduct,
   onReportIssue,
+  onToggleCard,
 }: ProductSheetProps) {
   const sheetScrollRef = useRef<HTMLDivElement | null>(null);
   const expectedNextIdRef = useRef<string | null>(null);
@@ -161,10 +163,7 @@ export function ProductSheet({
     return buildStoreComparisonRows(product, catalogue, ownedCards, metas);
   }, [product, catalogue, ownedCards, allShopMetas, shopMeta]);
 
-  const history = useMemo(
-    () => (product ? getProductPriceHistory(product, priceSnapshots, catalogue) : null),
-    [product, priceSnapshots, catalogue]
-  );
+  const priceInsight = usePriceInsight(product);
 
   if (!product) return null;
 
@@ -188,10 +187,12 @@ export function ProductSheet({
   };
 
   const pctBelowAvg =
-    history && history.avgPrice > 0
+    priceInsight && priceInsight.typical > 0
       ? Math.max(
-          1,
-          Math.round(((history.avgPrice - pricing.effectiveDisplayPrice) / history.avgPrice) * 100)
+          0,
+          Math.round(
+            ((priceInsight.typical - pricing.effectiveDisplayPrice) / priceInsight.typical) * 100
+          )
         )
       : 0;
 
@@ -360,7 +361,28 @@ export function ProductSheet({
                 </p>
               )}
 
-              {history && history.verdict === 'real_special' && pctBelowAvg > 0 && (
+              {pricing.hasCardOffer && product.card && product.card !== 'vitality' && onToggleCard && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={pricing.cardApplied}
+                  data-testid="product-have-card-btn"
+                  onClick={() => onToggleCard(product.card!)}
+                  className={`mt-1.5 inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                    pricing.cardApplied
+                      ? 'border-[var(--gb-savings)]/40 bg-[var(--gb-savings-bg)] text-[var(--gb-savings-on-soft)]'
+                      : 'border-[var(--gb-border)] bg-[var(--gb-surface-alt)] text-[var(--gb-info-on-soft)] hover:border-[var(--gb-info)]/50'
+                  }`}
+                >
+                  {pricing.cardApplied
+                    ? `${pricing.cardProgramName} applied`
+                    : `${t(language, 'compare_have_card')} (${pricing.cardProgramName})`}
+                </button>
+              )}
+
+              {priceInsight &&
+                (priceInsight.verdict === 'lowest' || priceInsight.verdict === 'good') &&
+                pctBelowAvg > 0 && (
                 <div className="mt-2">
                   <span
                     data-testid="product-real-special-pill"
@@ -456,9 +478,9 @@ export function ProductSheet({
                 }`}
               >
                 {isWatched ? (
-                  <BellRing className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
+                  <BookmarkCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
                 ) : (
-                  <Bell className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
+                  <Bookmark className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
                 )}
                 <span>{t(language, 'product_alert')}</span>
               </button>
@@ -527,7 +549,12 @@ export function ProductSheet({
             )}
           </div>
 
-          <ProductPriceHistoryCard history={history} />
+          <ProductPriceConfirmCard
+            product={product}
+            listedPrice={getSingleUnitPrice(product, ownedCards)}
+          />
+
+          <ProductPriceHistoryCard insight={priceInsight} />
 
           {comparison && (
             <ProductComparisonTable

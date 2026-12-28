@@ -1,6 +1,7 @@
 {
-  "version": 1,
-  "description": "Grocery Buddy Basket Index — 30 fixed-size packaged South African staples. Strictly packaged goods only; no variable-weight meat or produce. NOT an official inflation statistic.",
+  "version": 2,
+  "description": "Grocery Buddy Basket Index — 28 fixed-size packaged South African grocery staples tracked across Checkers, Pick n Pay, Shoprite, SPAR, and Woolworths. Strictly packaged goods only; no variable-weight meat or produce. NOT an official inflation statistic.",
+  "shops": ["checkers", "pnp", "shoprite", "spar", "woolworths"],
   "items": [
     {
       "id": "white-bread-700g",
@@ -9,10 +10,10 @@
       "unit": "g",
       "specText": "700g loaf",
       "category": "bakery",
-      "keywords": ["white bread", "superior white"],
-      "excludeKeywords": ["brown", "wholewheat", "seed", "bun", "roll", "slice", "toast", "gluten"],
+      "keywords": ["white bread", "superior white", "white sandwich bread", "white thick slice bread"],
+      "excludeKeywords": ["brown", "wholewheat", "seed", "bun", "roll", "toast", "gluten", "low gi", "high fibre"],
       "brandHints": ["albany", "sasko", "blue ribbon", "sunbake"],
-      "storeBrandHints": ["pnp", "checkers", "housebrand", "ritebrand", "spar", "woolworths", "aro", "no name"]
+      "storeBrandHints": ["pnp", "no name", "checkers", "housebrand", "ritebrand", "the bakery", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "brown-bread-700g",
@@ -21,10 +22,10 @@
       "unit": "g",
       "specText": "700g loaf",
       "category": "bakery",
-      "keywords": ["brown bread", "superior brown"],
+      "keywords": ["brown bread", "superior brown", "brown sandwich bread"],
       "excludeKeywords": ["white", "bun", "roll", "gluten", "low gi", "seed"],
       "brandHints": ["albany", "sasko", "blue ribbon", "sunbake"],
-      "storeBrandHints": ["pnp", "checkers", "housebrand", "ritebrand", "spar", "woolworths", "aro", "no name"]
+      "storeBrandHints": ["pnp", "no name", "checkers", "housebrand", "ritebrand", "the bakery", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "full-cream-milk-2l",
@@ -33,22 +34,22 @@
       "unit": "l",
       "specText": "2L bottle",
       "category": "dairy",
-      "keywords": ["full cream milk", "fresh milk full cream"],
-      "excludeKeywords": ["long life", "uht", "low fat", "skim", "fat free", "lactose", "flavoured", "powder", "condensed", "evaporated", "soy", "almond", "oat"],
-      "brandHints": ["clover", "parmalat", "douglasdale", "first choice", "woodlands"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "keywords": ["full cream milk", "fresh full cream milk", "fresh milk full cream"],
+      "excludeKeywords": ["long life", "uht", "low fat", "skim", "fat free", "lactose", "flavoured", "powder", "condensed", "evaporated", "soy", "almond", "oat", "ayrshire"],
+      "brandHints": ["clover", "parmalat", "douglasdale", "first choice", "woodlands", "fair cape"],
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "crystal valley", "dewfresh", "spar", "myspar", "savemor", "woolworths"]
     },
     {
-      "id": "long-life-milk-1l",
+      "id": "long-life-milk-6x1l",
       "label": "Long-life full-cream milk",
-      "packSize": 1,
-      "unit": "l",
-      "specText": "1L carton (single)",
+      "packSize": 6,
+      "unit": "pack",
+      "specText": "6 × 1L pack",
       "category": "dairy",
-      "keywords": ["long life", "uht", "full cream", "milk"],
-      "excludeKeywords": ["low fat", "skim", "fat free", "lactose", "6 x", "6x", "flavoured", "soy", "almond", "oat"],
+      "keywords": ["long life full cream milk", "uht full cream", "full cream long life milk", "uht process full cream milk"],
+      "excludeKeywords": ["low fat", "skim", "fat free", "lactose", "flavoured", "strawberry", "chocolate", "soy", "almond", "oat"],
       "brandHints": ["clover", "parmalat", "first choice", "woodlands", "rhodes"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "crystal valley", "dewfresh", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "eggs-18s",
@@ -57,10 +58,10 @@
       "unit": "pack",
       "specText": "18 pack",
       "category": "dairy",
-      "keywords": ["eggs"],
-      "excludeKeywords": ["chocolate", "easter", "kinder", "mayo", "noodle", "pasta", "jumbo", "liquid"],
-      "brandHints": ["nulaid", "eggbert", "happy eggs", "grain field"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "keywords": ["large eggs", "eggs, large", "large chilled eggs", "all grain eggs", "eggs"],
+      "excludeKeywords": ["chocolate", "easter", "kinder", "mayo", "noodle", "pasta", "jumbo", "extra large", "medium", "liquid", "2 x 18"],
+      "brandHints": ["nulaid", "eggbert", "happy eggs", "grain field", "humpty dumpty"],
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "fairacres", "simple truth", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "maize-meal-5kg",
@@ -72,7 +73,7 @@
       "keywords": ["maize meal", "super maize"],
       "excludeKeywords": ["instant", "flavour", "porridge", "sorghum", "samp"],
       "brandHints": ["white star", "ace", "iwisa", "nyala", "impala", "tafelberg"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "homegrown", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "white-sugar-2-5kg",
@@ -84,7 +85,7 @@
       "keywords": ["white sugar"],
       "excludeKeywords": ["brown", "castor", "icing", "sweetener", "stevia", "demerara", "cane"],
       "brandHints": ["selati", "huletts", "illovo"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "homegrown", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "cooking-oil-2l",
@@ -94,9 +95,9 @@
       "specText": "2L bottle",
       "category": "pantry",
       "keywords": ["sunflower oil", "cooking oil"],
-      "excludeKeywords": ["olive", "avocado", "canola", "coconut", "spray", "sesame", "baby"],
+      "excludeKeywords": ["olive", "avocado", "canola", "coconut", "spray", "sesame", "baby", "anchov", "artichoke"],
       "brandHints": ["sunfoil", "excella", "d'lite", "dlite", "nola", "bakers"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "homegrown", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "rice-2kg",
@@ -105,10 +106,10 @@
       "unit": "kg",
       "specText": "2kg bag",
       "category": "pantry",
-      "keywords": ["rice"],
-      "excludeKeywords": ["basmati", "jasmine", "arborio", "risotto", "microwave", "cake", "flour", "pudding", "brown", "wild", "noodle", "cracker"],
+      "keywords": ["parboiled", "long grain rice", "white rice", "rice"],
+      "excludeKeywords": ["basmati", "jasmine", "arborio", "risotto", "microwave", "cake", "flour", "pudding", "brown", "wild", "noodle", "cracker", "sushi"],
       "brandHints": ["tastic", "spekko", "aunt caroline", "old mill"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "homegrown", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "cake-flour-2-5kg",
@@ -120,7 +121,7 @@
       "keywords": ["cake flour", "cake wheat flour"],
       "excludeKeywords": ["bread flour", "self raising", "gluten free", "almond", "coconut", "mix"],
       "brandHints": ["sasko", "snowflake", "golden cloud", "eureka"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "homegrown", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "tea-bags-100s",
@@ -129,34 +130,34 @@
       "unit": "pack",
       "specText": "100 tea bags",
       "category": "hot",
-      "keywords": ["tea bags", "ceylon tea", "black tea"],
-      "excludeKeywords": ["green tea", "rooibos", "chamomile", "mint", "iced", "chai", "honeybush", "lemon", "decaf"],
+      "keywords": ["tea bags", "teabags", "ceylon tea", "black tea"],
+      "excludeKeywords": ["green tea", "rooibos", "chamomile", "mint", "iced", "chai", "honeybush", "lemon", "decaf", "latte", "latté", "flavoured", "infusion"],
       "brandHints": ["five roses", "joko", "trinco", "glen", "tetley"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "homegrown", "spar", "myspar", "savemor", "woolworths"]
     },
     {
-      "id": "instant-coffee-250g",
+      "id": "instant-coffee-200g",
       "label": "Instant coffee",
-      "packSize": 250,
+      "packSize": 200,
       "unit": "g",
-      "specText": "250g tin/jar",
+      "specText": "200g jar/pouch",
       "category": "hot",
-      "keywords": ["instant coffee", "coffee"],
+      "keywords": ["instant coffee", "instant chicory", "coffee granules"],
       "excludeKeywords": ["beans", "ground", "capsule", "pod", "cappuccino", "latte", "filter", "decaf", "cream", "mocha", "iced"],
-      "brandHints": ["ricoffy", "frisco", "nescafe", "jacobs", "douwe egberts", "koffiehuis"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "brandHints": ["ricoffy", "frisco", "nescafe", "nescafé", "jacobs", "douwe egberts", "koffiehuis"],
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "baked-beans-410g",
       "label": "Baked beans in tomato sauce",
       "packSize": 410,
       "unit": "g",
-      "specText": "410g tin",
+      "specText": "400g/410g tin",
       "category": "pantry",
       "keywords": ["baked beans"],
-      "excludeKeywords": ["chilli", "curry", "bbq", "smoked", "salt reduced", "6 x", "6x", "pack"],
-      "brandHints": ["koo", "all gold", "lucky star", "rhodes"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "excludeKeywords": ["chilli", "curry", "bbq", "smoke", "salt reduced", "reduced sugar", "6 x", "6x", "pack", "bean-a-betic"],
+      "brandHints": ["koo", "all gold", "lucky star", "rhodes", "dursots"],
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "homegrown", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "pasta-500g",
@@ -168,7 +169,7 @@
       "keywords": ["spaghetti", "macaroni", "penne", "pasta"],
       "excludeKeywords": ["sauce", "instant", "noodle", "cheese", "gluten free", "wholewheat", "egg"],
       "brandHints": ["fattis", "fatti's", "monis", "polana", "barilla", "imana"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "homegrown", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "peanut-butter-400g",
@@ -180,7 +181,7 @@
       "keywords": ["peanut butter"],
       "excludeKeywords": ["crunchy", "sugar free", "chocolate", "almond", "cashew", "caramel", "cup", "bar", "biscuit"],
       "brandHints": ["black cat", "yum yum", "thokoman", "crosse"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "homegrown", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "margarine-500g",
@@ -192,7 +193,7 @@
       "keywords": ["margarine", "rama", "stork", "flora"],
       "excludeKeywords": ["butter", "baking", "lite", "light", "olive", "1kg"],
       "brandHints": ["rama", "stork", "flora", "sunshine d", "blossom"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "crystal valley", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "cheddar-400g",
@@ -202,9 +203,9 @@
       "specText": "400g block",
       "category": "dairy",
       "keywords": ["cheddar cheese", "cheddar"],
-      "excludeKeywords": ["slice", "grated", "spread", "processed", "sauce", "flavour", "crackers", "chips", "dip", "mature", "white"],
+      "excludeKeywords": ["slice", "grated", "spread", "processed", "sauce", "flavour", "crackers", "chips", "dip", "mature"],
       "brandHints": ["clover", "parmalat", "lancewood", "ladismith", "dairybelle"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "crystal valley", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "tomato-sauce-700ml",
@@ -216,7 +217,7 @@
       "keywords": ["tomato sauce"],
       "excludeKeywords": ["paste", "puree", "pasta", "beans", "pilchard", "hot", "chilli", "sachet", "squeeze"],
       "brandHints": ["all gold", "koo", "heinz", "wellington", "mrs balls"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "homegrown", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "salt-1kg",
@@ -228,7 +229,7 @@
       "keywords": ["table salt", "fine salt", "iodated salt"],
       "excludeKeywords": ["bath", "epsom", "himalayan", "sea salt", "coarse", "dishwasher", "grinder", "seasoning", "celery", "garlic"],
       "brandHints": ["cerebos", "marinade", "oryx", "red seal"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "homegrown", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "oats-1kg",
@@ -240,7 +241,7 @@
       "keywords": ["oats"],
       "excludeKeywords": ["milk", "drink", "bar", "cookie", "biscuit", "instant", "sachet", "honey", "flavour", "muesli", "granola"],
       "brandHints": ["jungle", "bokomo", "tigers", "quaker"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "homegrown", "simple truth", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "cold-drink-2l",
@@ -252,7 +253,7 @@
       "keywords": ["coca-cola", "coca cola", "cooldrink", "cold drink", "fanta", "sprite", "stoney", "sparletta"],
       "excludeKeywords": ["zero", "diet", "light", "can", "pack", "6 x", "6x", "energy", "juice", "water", "cordial", "squash"],
       "brandHints": ["coca-cola", "coca cola", "fanta", "sprite", "jive", "co-o", "twizza"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "toilet-paper-9s",
@@ -264,7 +265,7 @@
       "keywords": ["toilet paper", "toilet tissue", "toilet roll"],
       "excludeKeywords": ["18", "24", "48", "wet", "wipe", "paper towel", "kitchen", "holder", "brush"],
       "brandHints": ["twinsaver", "baby soft", "cushelle", "snowsoft", "petal"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "washing-powder-2kg",
@@ -276,7 +277,7 @@
       "keywords": ["washing powder", "laundry powder"],
       "excludeKeywords": ["liquid", "pod", "capsule", "softener", "bleach", "dishwash", "auto liquid", "stain"],
       "brandHints": ["omo", "sunlight", "surf", "ariel", "maq"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "dishwashing-liquid-750ml",
@@ -288,19 +289,7 @@
       "keywords": ["dishwashing liquid", "dish wash"],
       "excludeKeywords": ["dishwasher", "tablet", "auto", "sponge", "refill", "1.5l", "2l"],
       "brandHints": ["sunlight", "maq", "handy andy", "ajax"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
-    },
-    {
-      "id": "bath-soap-4pack",
-      "label": "Bath soap multipack",
-      "packSize": 4,
-      "unit": "pack",
-      "specText": "4-pack soap bars",
-      "category": "personal",
-      "keywords": ["bath soap", "soap"],
-      "excludeKeywords": ["liquid", "hand wash", "shower", "body wash", "laundry", "dish", "foam", "shave", "powder"],
-      "brandHints": ["protex", "dettol", "lux", "lifebuoy", "dove", "geisha"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "toothpaste-100ml",
@@ -310,21 +299,9 @@
       "specText": "100ml tube",
       "category": "personal",
       "keywords": ["toothpaste"],
-      "excludeKeywords": ["brush", "mouthwash", "floss", "whitening strip", "kids", "twin", "2 x", "2x", "75ml", "50ml"],
-      "brandHints": ["colgate", "aquafresh", "sensodyne", "oral-b", "close up"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "clicks"]
-    },
-    {
-      "id": "nappies-size-3-30s",
-      "label": "Baby nappies size 3",
-      "packSize": 30,
-      "unit": "pack",
-      "specText": "Size 3, 30 pack",
-      "category": "baby",
-      "keywords": ["nappies", "nappy", "diaper"],
-      "excludeKeywords": ["size 1", "size 2", "size 4", "size 5", "size 6", "wipe", "rash", "cream", "swim", "bag", "adult"],
-      "brandHints": ["pampers", "huggies", "cuddlers", "drypers"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "clicks"]
+      "excludeKeywords": ["brush", "mouthwash", "floss", "whitening strip", "kids", "twin", "2 x", "2x", "12 x", "75ml", "50ml"],
+      "brandHints": ["colgate", "aquafresh", "sensodyne", "oral-b", "close up", "mentadent"],
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "savemor", "woolworths", "clicks"]
     },
     {
       "id": "pilchards-400g",
@@ -334,9 +311,9 @@
       "specText": "400g tin",
       "category": "pantry",
       "keywords": ["pilchards"],
-      "excludeKeywords": ["chilli", "sweet chilli", "curry", "brine", "oil", "6 x", "6x"],
+      "excludeKeywords": ["chilli", "sweet chilli", "curry", "brine", "oil", "6 x", "6x", "12 x"],
       "brandHints": ["lucky star", "saldanha", "glenryck"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "homegrown", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "tinned-tomatoes-400g",
@@ -345,10 +322,10 @@
       "unit": "g",
       "specText": "400g/410g tin",
       "category": "pantry",
-      "keywords": ["chopped tomatoes", "whole peeled tomatoes", "peeled tomatoes", "diced tomatoes"],
-      "excludeKeywords": ["sauce", "soup", "beans", "paste", "puree", "chakalaka", "onion", "herb"],
-      "brandHints": ["koo", "rhodes", "all gold", "mutti", "napoli"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "keywords": ["chopped tomatoes", "whole peeled tomatoes", "peeled tomatoes", "diced tomatoes", "chopped & peeled tomatoes"],
+      "excludeKeywords": ["sauce", "soup", "beans", "paste", "puree", "chakalaka", "onion", "herb", "garlic", "chilli", "basil", "pack of"],
+      "brandHints": ["koo", "rhodes", "all gold", "mutti", "napoli", "serena"],
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "homegrown", "spar", "myspar", "savemor", "woolworths"]
     },
     {
       "id": "cornflakes-500g",
@@ -360,7 +337,7 @@
       "keywords": ["corn flakes", "cornflakes"],
       "excludeKeywords": ["bar", "crumbs", "chocolate", "honey", "frost", "oat", "muesli"],
       "brandHints": ["kellogg", "bokomo", "pro nutro"],
-      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "spar", "myspar", "woolworths", "aro"]
+      "storeBrandHints": ["pnp", "no name", "ritebrand", "housebrand", "homegrown", "spar", "myspar", "savemor", "woolworths"]
     }
   ]
 }

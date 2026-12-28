@@ -74,7 +74,7 @@ export function SignOutConfirmModal({
               ? `Signing out disconnects ${accountLabel} from this browser. `
               : 'Signing out disconnects your Google account from this browser. '}
             Until removed, this device keeps an offline copy of your shopping
-            lists, pantry items, price alerts, and loyalty card preferences.
+            lists, pantry items, watchlist items, and loyalty card preferences.
           </p>
         </div>
 
@@ -91,7 +91,7 @@ export function SignOutConfirmModal({
               Remove from this device
             </span>
             <span className="mt-0.5 block text-xs leading-snug text-zinc-500 dark:text-zinc-400">
-              Clears offline lists, pantry, alerts, and cached account data from
+              Clears offline lists, pantry, watchlist, and cached account data from
               this browser. Cloud backup stays safe.
             </span>
           </span>

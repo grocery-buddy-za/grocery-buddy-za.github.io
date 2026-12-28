@@ -1,6 +1,6 @@
 import {jsPDF} from 'jspdf';
 import {getJhbTodayIso} from './format';
-import {sanitizePdfText} from './orderPdf';
+import {sanitizePdfText} from './orderShareText';
 import type {MealPlanResult} from '../types/grocery';
 
 export interface MealPlanPdfSummary {

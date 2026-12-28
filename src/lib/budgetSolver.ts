@@ -1,7 +1,6 @@
 import {SHOPS} from '../data/categories';
 import {formatZar, getShopInfo} from './format';
 import {
-  ALL_LOYALTY_CARDS,
   classifyProduct,
   computeProductCostForQty,
   getEffectiveUnitCost,
@@ -678,7 +677,7 @@ export function solveBudgetBasket(params: SolveBudgetBasketParams): BudgetSolver
     config,
     byId,
     catalogue,
-    ownedCards = ALL_LOYALTY_CARDS,
+    ownedCards = [],
     tierOverrides = {},
     rejectedSwapIds = [],
     spendingHistory = [],

@@ -1,12 +1,12 @@
 import {getShopInfo, formatShortDate, formatZar, getStoreLoyaltyProgram} from './format';
 import {
-  ALL_LOYALTY_CARDS,
   compareOffersByValue,
   computeUnitPrice,
   getEffectiveUnitCost,
   getSingleUnitPrice,
   parseSize,
 } from './matcher';
+import {formatMultiBuyLabel} from './promoNormalizer';
 import type {
   AppView,
   CatalogueMeta,
@@ -186,7 +186,7 @@ export interface PackUnitPriceDisplay {
 
 export function formatPackUnitPrice(
   product: IndexedProduct,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS
+  ownedCards: LoyaltyCardKey[] = []
 ): PackUnitPriceDisplay {
   const unitInfo =
     product.unitPrice ??
@@ -273,23 +273,28 @@ export function describePricingConditions(
   const shelfPrice = product.price;
   const shelfPriceText = formatZar(shelfPrice);
 
+  const hasMultiBuy = Boolean(product.multiBuy && product.multiBuy.qty > 1);
+  const hasCardMultiBuy = Boolean(product.card && hasMultiBuy);
   const hasCardOffer = Boolean(
+    product.card &&
+      ((product.cardPrice > 0 && product.cardPrice < product.price) || hasCardMultiBuy)
+  );
+  const hasSingleCardPrice = Boolean(
     product.card && product.cardPrice > 0 && product.cardPrice < product.price
   );
   const programName = hasCardOffer
     ? getStoreLoyaltyProgram(product.store).name
     : null;
   const cardApplied = Boolean(hasCardOffer && product.card && ownedCards.includes(product.card));
-  const cardPrice = hasCardOffer ? product.cardPrice : null;
+  const cardPrice = hasSingleCardPrice ? product.cardPrice : null;
   const cardPriceText = cardPrice !== null ? formatZar(cardPrice) : null;
-  const cardPriceLabel = programName ? `${programName} card price` : null;
+  const cardPriceLabel = hasSingleCardPrice && programName ? `${programName} card price` : null;
 
-  const hasMultiBuy = Boolean(product.multiBuy && product.multiBuy.qty > 1);
   const multiBuyBundleText =
     hasMultiBuy && product.multiBuy ? formatZar(product.multiBuy.bundlePrice) : null;
   const multiBuyLabel =
     hasMultiBuy && product.multiBuy && multiBuyBundleText
-      ? `Any ${product.multiBuy.qty} for ${multiBuyBundleText}`
+      ? formatMultiBuyLabel(product.multiBuy, product.card, product.store)
       : null;
 
   const effectiveDisplayPrice = cardApplied && cardPrice !== null ? cardPrice : shelfPrice;

@@ -1,4 +1,4 @@
-import {getShopFreshness} from './format';
+import {isSpecialCurrent} from './format';
 import {getSingleUnitPrice, type SingleItemStoreResult} from './matcher';
 import type {
   CatalogueMeta,
@@ -115,7 +115,8 @@ export function pickTopWeeklyDeals(
   catalogue: IndexedProduct[],
   ownedCards: LoyaltyCardKey[],
   catalogueMeta: CatalogueMeta | null,
-  limit = 8
+  limit = 8,
+  todayOverride?: string
 ): WeeklyHighlightDeal[] {
   const foodDeals: WeeklyHighlightDeal[] = [];
   const householdDeals: WeeklyHighlightDeal[] = [];
@@ -123,8 +124,9 @@ export function pickTopWeeklyDeals(
   const seenKeys = new Set<string>();
 
   for (const prod of catalogue) {
-    const fresh = getShopFreshness(catalogueMeta?.shops[prod.store], prod);
-    if (fresh.ended) continue;
+    if (!isSpecialCurrent(prod, catalogueMeta?.shops[prod.store], todayOverride)) {
+      continue;
+    }
 
     const effPrice = getSingleUnitPrice(prod, ownedCards);
     if (effPrice <= 0) continue;

@@ -337,3 +337,170 @@ test('seo-helpers unit pricing matches matcher.ts for count packs and ignores N 
   assert.equal(computeUnitPriceLabel('Nappies Size 4', 99.0), '—');
 });
 
+test('renderSeoPageHtml uses catalogueDate for Prices checked on, removes ended offers from JSON-LD, and live script hides ended rows', async () => {
+  const vm = await import('node:vm');
+  const {getJhbIsoDate} = await import('../../scripts/seo-helpers.mjs');
+
+  // Verify SAST midnight boundary (UTC+2)
+  assert.equal(getJhbIsoDate(new Date('2026-12-25T21:59:59Z')), '2026-12-25');
+  assert.equal(getJhbIsoDate(new Date('2026-12-25T22:00:00Z')), '2026-12-26');
+
+  const html = renderSeoPageHtml({
+    siteUrl: 'https://www.grocerybuddyza.co.za',
+    canonicalPath: '/cheapest/rice-2kg/',
+    title: 'Cheapest Rice 2kg in SA — From R39.99 | Grocery Buddy ZA',
+    description: 'Compare Rice 2kg prices. Prices checked on 2026-12-18.',
+    h1: 'Cheapest Rice 2kg in South Africa',
+    intro: 'Top in-date items.',
+    ctaHref: '/?view=specials&q=rice+2kg',
+    ctaLabel: 'Compare all Rice 2kg prices',
+    catalogueDate: '2026-12-18',
+    todayIso: '2026-12-26',
+    shopNotice: '',
+    showFromPrice: true,
+    items: [
+      {name: 'Checkers Rice 2kg', store: 'checkers', price: 39.99}, // shop validUntil 2026-12-25 -> ended on Dec 26
+      {name: 'Shoprite Rice 2kg', store: 'shoprite', price: 42.50}, // shop validUntil 2026-12-27 -> live on Dec 26, ended on Dec 29
+      {name: 'PnP Rice 2kg', store: 'pnp', price: 46.00, validUntil: '2026-12-28'}, // item overrides shop -> live on Dec 26, ended on Dec 29
+    ],
+    shopMetaMap: {
+      checkers: {validUntil: '2026-12-25'},
+      shoprite: {validUntil: '2026-12-27'},
+      pnp: {validUntil: '2027-03-01'},
+    },
+    relatedLinks: [],
+    breadcrumbs: [],
+  });
+
+  // Visible dates formatted as "18 Dec 2026" / "25 Dec 2026", not ISO or build date
+  const bodyHtml = html.slice(html.indexOf('<body>'));
+  assert.ok(bodyHtml.includes('Prices checked on 18 Dec 2026'));
+  assert.ok(!bodyHtml.includes('Prices checked on 26 Dec 2026'));
+  assert.ok(!bodyHtml.includes('Prices checked on 2026-12-18'));
+  assert.ok(!bodyHtml.includes('Prices as of'));
+  assert.ok(bodyHtml.includes('<td>25 Dec 2026</td>'));
+  assert.ok(bodyHtml.includes('<td>27 Dec 2026</td>'));
+  assert.ok(bodyHtml.includes('<td>28 Dec 2026</td>'));
+
+  // Each row carries data-valid-until in ISO format and data-price
+  assert.ok(bodyHtml.includes('data-price="39.99" data-valid-until="2026-12-25"'));
+  assert.ok(bodyHtml.includes('data-price="42.50" data-valid-until="2026-12-27"'));
+  assert.ok(bodyHtml.includes('data-price="46.00" data-valid-until="2026-12-28"'));
+
+  // Structured data keeps ISO priceValidUntil and excludes ended Checkers offer at build time
+  const jsonLdMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(jsonLdMatch);
+  const schema = JSON.parse(jsonLdMatch[1]);
+  assert.equal(schema.numberOfItems, 2);
+  assert.deepEqual(
+    schema.itemListElement.map((el: {item: {name: string; offers: {priceValidUntil: string}}}) => [
+      el.item.name,
+      el.item.offers.priceValidUntil,
+    ]),
+    [
+      ['Shoprite Rice 2kg', '2026-12-27'],
+      ['PnP Rice 2kg', '2026-12-28'],
+    ]
+  );
+
+  // Execute the actual embedded inline script against a lightweight DOM mock on Dec 24, Dec 26, and Dec 29
+  const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch);
+  const runInlineAt = (utcIso: string) => {
+    const trRows = [
+      {hidden: false, style: {display: ''}, attrs: {'data-valid-until': '2026-12-25', 'data-price': '39.99'}},
+      {hidden: false, style: {display: ''}, attrs: {'data-valid-until': '2026-12-27', 'data-price': '42.50'}},
+      {hidden: false, style: {display: ''}, attrs: {'data-valid-until': '2026-12-28', 'data-price': '46.00'}},
+    ].map((r) => ({...r, getAttribute: (k: string) => r.attrs[k as keyof typeof r.attrs] || ''}));
+    const heading = {textContent: 'Top 3 cheapest in-date matches', getAttribute: () => ''};
+    const table = {hidden: false};
+    const empty = {hidden: true};
+    const fromEl = {textContent: ' — From R39.99', hidden: false};
+    const doc = {
+      title: 'Cheapest Rice 2kg in SA — From R39.99 | Grocery Buddy ZA',
+      querySelectorAll: (sel: string) => (sel === 'tbody tr' ? trRows : sel === '[data-from-price]' ? [fromEl] : []),
+      querySelector: (sel: string) =>
+        sel === '[data-match-heading]'
+          ? heading
+          : sel === '[data-price-table]'
+            ? table
+            : sel === '[data-empty-specials]'
+              ? empty
+              : null,
+    };
+    const FakeDate = class extends Date {
+      constructor(...args: unknown[]) {
+        if (args.length === 0) super(utcIso);
+        else super(...(args as [string | number]));
+      }
+      static now() {
+        return Date.parse(utcIso);
+      }
+    };
+    vm.runInNewContext(scriptMatch[1], {document: doc, Date: FakeDate, Intl, parseFloat, isFinite});
+    return {trRows, heading, table, empty, fromEl, title: doc.title};
+  };
+
+  // Dec 24 SAST: all 3 visible, From R39.99
+  const dec24 = runInlineAt('2026-12-24T10:00:00Z');
+  assert.deepEqual(dec24.trRows.map((r) => r.hidden), [false, false, false]);
+  assert.equal(dec24.fromEl.textContent, ' — From R39.99');
+  assert.equal(dec24.empty.hidden, true);
+  assert.equal(dec24.table.hidden, false);
+
+  // Dec 26 SAST (just after UTC 22:00 on Dec 25): Checkers row hidden, From R42.50
+  const dec26 = runInlineAt('2026-12-25T22:05:00Z');
+  assert.deepEqual(dec26.trRows.map((r) => r.hidden), [true, false, false]);
+  assert.equal(dec26.heading.textContent, 'Top 2 cheapest in-date matches');
+  assert.equal(dec26.fromEl.textContent, ' — From R42.50');
+  assert.ok(dec26.title.includes('From R42.50'));
+  assert.equal(dec26.empty.hidden, true);
+
+  // Dec 29 SAST: all 3 rows ended -> table hidden, "New specials coming" shown, From R... cleared
+  const dec29 = runInlineAt('2026-12-29T10:00:00Z');
+  assert.deepEqual(dec29.trRows.map((r) => r.hidden), [true, true, true]);
+  assert.equal(dec29.table.hidden, true);
+  assert.equal(dec29.empty.hidden, false);
+  assert.equal(dec29.heading.textContent, 'New specials coming');
+  assert.equal(dec29.fromEl.textContent, '');
+  assert.ok(!dec29.title.includes('From R'));
+});
+
+test('SEO helpers and HTML keep Makro 2027-02-07 items visible after shop 2026-12-28 end date', () => {
+  const shopMeta = {makro: {validFrom: '2026-12-09', validUntil: '2026-12-28'}};
+  const normalItem = {name: 'Makro Charcoal 5kg', store: 'makro', price: 59.99};
+  const btsItem = {name: 'Bantex File A4', store: 'makro', price: 49.95, validUntil: '2027-02-07'};
+
+  assert.equal(isItemInDate(normalItem, shopMeta, '2026-12-28'), true);
+  assert.equal(isItemInDate(normalItem, shopMeta, '2026-12-29'), false);
+  assert.equal(isItemInDate(btsItem, shopMeta, '2026-12-29'), true);
+  assert.equal(isItemInDate(btsItem, shopMeta, '2027-02-07'), true);
+  assert.equal(isItemInDate(btsItem, shopMeta, '2027-02-08'), false);
+
+  const html = renderSeoPageHtml({
+    siteUrl: 'https://www.grocerybuddyza.co.za',
+    canonicalPath: '/specials/makro/',
+    title: 'Makro Specials | Grocery Buddy ZA',
+    description: 'Latest Makro specials.',
+    h1: 'Makro Specials',
+    intro: 'In-date Makro items.',
+    ctaHref: '/?view=specials&shop=makro',
+    ctaLabel: 'Browse Makro specials',
+    catalogueDate: '2026-12-25',
+    todayIso: '2026-12-29',
+    shopNotice: '',
+    items: [normalItem, btsItem],
+    shopMetaMap: shopMeta,
+    relatedLinks: [],
+    breadcrumbs: [],
+  });
+
+  assert.ok(html.includes('data-price="59.99" data-valid-until="2026-12-28"'));
+  assert.ok(html.includes('data-price="49.95" data-valid-until="2027-02-07"'));
+  const jsonLdMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(jsonLdMatch);
+  const schema = JSON.parse(jsonLdMatch[1]);
+  assert.equal(schema.numberOfItems, 1);
+  assert.equal(schema.itemListElement[0].item.name, 'Bantex File A4');
+  assert.equal(schema.itemListElement[0].item.offers.priceValidUntil, '2027-02-07');
+});

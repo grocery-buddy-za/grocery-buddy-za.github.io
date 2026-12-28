@@ -6,11 +6,12 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.js",
-    "build": "node scripts/verify-catalogue.mjs --warn-only && tsx scripts/build-basket-index.mjs && vite build && tsx scripts/generate-seo-pages.mjs && tsx scripts/verify-seo-pages.mjs && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js",
+    "build": "node scripts/merge-catalogue.mjs && node scripts/verify-catalogue.mjs --gate --no-report && node scripts/link-spar-images.mjs && node scripts/build-top-specials.mjs && tsx scripts/build-basket-index.mjs && vite build && tsx scripts/generate-seo-pages.mjs && tsx scripts/verify-seo-pages.mjs && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js",
     "generate-seo": "tsx scripts/generate-seo-pages.mjs",
     "verify-seo": "tsx scripts/verify-seo-pages.mjs",
     "build-basket-index": "tsx scripts/build-basket-index.mjs",
     "preview": "vite preview",
+    "merge-catalogue": "node scripts/merge-catalogue.mjs",
     "split-catalogue": "tsx scripts/split-catalogue.mjs",
     "verify-catalogue": "node scripts/verify-catalogue.mjs",
     "rebuild-master": "node scripts/rebuild-master.mjs",
@@ -19,7 +20,11 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "check:i18n": "node scripts/check-i18n.mjs",
-    "test": "tsx --test src/lib/*.test.ts"
+    "test": "tsx --test src/lib/*.test.ts",
+    "test:browser:search": "node scripts/test-home-search-browser.mjs",
+    "test:browser:list": "node scripts/test-my-list-browser.mjs",
+    "test:browser:cheapest": "node scripts/test-cheapest-store-browser.mjs",
+    "price-history": "tsx scripts/update-price-history.mjs"
   },
   "overrides": {
     "rollup": "4.69.0"

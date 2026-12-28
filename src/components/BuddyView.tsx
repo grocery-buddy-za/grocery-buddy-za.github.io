@@ -3,103 +3,23 @@ import {useBuddyComparison} from '../hooks/useBuddyComparison';
 import {useBuddyDraft} from '../hooks/useBuddyDraft';
 import {useBuddyVoice} from '../hooks/useBuddyVoice';
 import {useListPhotoSnap} from '../hooks/useListPhotoSnap';
-import {draftToSearchString, needsToDraft, parseListTextToDraft} from '../lib/basketEstimate';
+import {
+  draftToSearchString,
+  findMatchingDraftItem,
+  needsToDraft,
+  parseListTextToDraft,
+} from '../lib/basketEstimate';
 import {formatZar} from '../lib/format';
-import type {GoogleUser} from '../lib/google';
 import type {SingleItemSortMode} from '../lib/matcher';
+import type {ResultsComparisonPlan} from '../lib/resultsComparison';
 import type {ListItem} from '../lib/voiceListParser';
-import type {
-  AppView,
-  BudgetItemTier,
-  BudgetModeConfig,
-  CatalogueMeta,
-  CustomListItem,
-  IndexedProduct,
-  LanguageCode,
-  ListNeed,
-  LoyaltyCardKey,
-  SavedList,
-  ShopComparisonRow,
-  ShopKey,
-  ShopMode,
-  SpendLogEntry,
-  SubstituteSuggestion,
-  WatchedItem,
-} from '../types/grocery';
 import {BuddyBuildStep} from './buddy/BuddyBuildStep';
 import {BuddyResultsStep} from './buddy/BuddyResultsStep';
+import type {BuddyStep, BuddyViewProps} from './buddy/buddyViewTypes';
 import {HomeScreen} from './HomeScreen';
 import {VoiceConfirmationDialog} from './VoiceConfirmationDialog';
 
-export type BuddyStep = 'welcome' | 'build' | 'results';
-
-interface BuddyViewProps {
-  language: LanguageCode;
-  user?: GoogleUser | null;
-  budget: number;
-  onBudgetChange: (next: number) => void;
-  spent: number;
-  needs: ListNeed[];
-  mode: ShopMode;
-  order: Record<string, number>;
-  customItems: CustomListItem[];
-  ownedCards: LoyaltyCardKey[];
-  onToggleCard: (card: LoyaltyCardKey) => void;
-  costPerExtraStore: number;
-  onCostPerExtraStoreChange: (next: number) => void;
-  savedLists: SavedList[];
-  activeListId: string;
-  onSelectSavedList: (id: string) => void;
-  onCreateSavedList: (name: string) => void;
-  onRenameSavedList: (id: string, name: string) => void;
-  onDeleteSavedList: (id: string) => void;
-  onApplySubstitute: (needId: string, substituteProduct: IndexedProduct) => void;
-  onApplyStoreWithSubstitutes: (store: ShopKey, substitutes: SubstituteSuggestion[]) => void;
-  onUpdateNeedQty: (needId: string, delta: number) => void;
-  onOpenBarcodeScanner: () => void;
-  mapsApiKey: string;
-  mapsQuotaExceeded: boolean;
-  onSelectMode: (mode: ShopMode) => void;
-  comparison: {mixTotal: number; rows: ShopComparisonRow[]};
-  byId: Map<string, IndexedProduct>;
-  catalogue: IndexedProduct[];
-  orderCount: number;
-  catalogueMeta: CatalogueMeta | null;
-  watchedItems: WatchedItem[];
-  spendingHistory?: SpendLogEntry[];
-  familyCode: string | null;
-  onAddWatchQuery: (query: string, targetPrice?: number) => void;
-  onRemoveWatchId: (id: string) => void;
-  onOpenFamilySync: () => void;
-  onSearchList: (rawText: string, append: boolean) => {matched: number; missed: string[]};
-  onQuickAddProduct: (prod: IndexedProduct) => void;
-  onSyncOrderFromNeeds: () => void;
-  onSmartFill: () => {total: number; dropped: number; downsized?: number; swapped?: number};
-  onClearList: () => void;
-  onNavigate: (view: AppView) => void;
-  onGoHome?: () => void;
-  onOpenProduct: (id: string) => void;
-  onNotify: (msg: string) => void;
-  singleQuery: string;
-  onSingleQueryChange: (next: string) => void;
-  quickSearchNonce: number;
-  homeResetNonce?: number;
-  catalogueStatus?: 'loading' | 'ready' | 'error';
-  catalogueWarning?: string | null;
-  onRetryLoad?: () => void;
-  onOpenHowItWorks?: () => void;
-  onOpenProfile?: () => void;
-  onReportWrongPrice?: (product: IndexedProduct) => void;
-  onStepChange?: (step: BuddyStep) => void;
-  budgetConfig?: BudgetModeConfig;
-  budgetItemTiers?: Record<string, BudgetItemTier>;
-  rejectedBudgetSwapIds?: string[];
-  acceptedBudgetSwapSavings?: number;
-  onOpenBudgetSetup?: () => void;
-  onChangeBudgetItemTier?: (needId: string, tier: BudgetItemTier) => void;
-  onToggleRejectBudgetSwap?: (swapId: string) => void;
-  onApplyBudgetBasket?: (order: Record<string, number>, savedAmount: number) => void;
-}
+export type {BuddyStep} from './buddy/buddyViewTypes';
 
 export function BuddyView({
   language,
@@ -153,7 +73,16 @@ export function BuddyView({
   homeResetNonce = 0,
   catalogueStatus = 'ready',
   catalogueWarning = null,
+  fullCatalogueLoaded = false,
+  isLoadingFullCatalogue = false,
+  fullCatalogueError = null,
+  enablePriceHistory = false,
+  initialStep,
+  initialLaunchAction = null,
+  onLaunchActionConsumed,
   onRetryLoad,
+  onRetryFullCatalogue,
+  onEnsureFullCatalogue,
   onOpenHowItWorks,
   onOpenProfile,
   onReportWrongPrice,
@@ -168,7 +97,7 @@ export function BuddyView({
   onApplyBudgetBasket,
 }: BuddyViewProps) {
   const [step, setStep] = useState<BuddyStep>(() =>
-    needs.length > 0 ? 'results' : 'welcome'
+    initialStep ?? (needs.length > 0 ? 'results' : 'welcome')
   );
   const [showSplitDetails, setShowSplitDetails] = useState(false);
   const [showPreferences, setShowPreferences] = useState(false);
@@ -210,8 +139,15 @@ export function BuddyView({
     costPerExtraStore,
     watchedItems,
     comparison,
+    fullCatalogueLoaded,
     onNotify,
   });
+
+  useEffect(() => {
+    if (step === 'build' && !fullCatalogueLoaded) {
+      void onEnsureFullCatalogue?.();
+    }
+  }, [step, fullCatalogueLoaded, onEnsureFullCatalogue]);
 
   useEffect(() => {
     onStepChange?.(step);
@@ -251,6 +187,39 @@ export function BuddyView({
     setShowMoreTools(false);
   }, [homeResetNonce]);
 
+  const consumedLaunchRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialLaunchAction) {
+      consumedLaunchRef.current = null;
+      return;
+    }
+    if (consumedLaunchRef.current === initialLaunchAction) return;
+    consumedLaunchRef.current = initialLaunchAction;
+    if (initialLaunchAction === 'quick') {
+      // New shoppers start with an empty list; never overwrite a saved list or pre-fill a preset
+      void onEnsureFullCatalogue?.();
+      if (draft.draftItems.length === 0 && needs.length > 0) {
+        draft.setDraftItems(needsToDraft(needs));
+      }
+      setStep('build');
+      requestAnimationFrame(() => buildInputRef.current?.focus());
+    } else if (initialLaunchAction === 'blank') {
+      void onEnsureFullCatalogue?.();
+      draft.setActivePresetId(null);
+      if (draft.draftItems.length === 0 && needs.length > 0) {
+        draft.setDraftItems(needsToDraft(needs));
+      }
+      setStep('build');
+      requestAnimationFrame(() => buildInputRef.current?.focus());
+    } else if (initialLaunchAction === 'voice') {
+      void onEnsureFullCatalogue?.();
+      draft.setActivePresetId(null);
+      setStep('build');
+      voice.startFreshVoice();
+    }
+    onLaunchActionConsumed?.();
+  }, [initialLaunchAction, draft, voice, needs, onEnsureFullCatalogue, onLaunchActionConsumed]);
+
   const remaining = budget - spent;
   const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
   const overBudget = remaining < 0;
@@ -269,18 +238,26 @@ export function BuddyView({
   };
 
   const handleStartWithQuickList = () => {
-    draft.loadDefaultStarterPreset();
+    void onEnsureFullCatalogue?.();
+    if (draft.draftItems.length === 0 && needs.length > 0) {
+      draft.setDraftItems(needsToDraft(needs));
+    }
     setStep('build');
+    requestAnimationFrame(() => buildInputRef.current?.focus());
   };
 
   const handleStartBlankList = () => {
+    void onEnsureFullCatalogue?.();
     draft.setActivePresetId(null);
-    draft.setDraftItems([]);
+    if (draft.draftItems.length === 0 && needs.length > 0) {
+      draft.setDraftItems(needsToDraft(needs));
+    }
     setStep('build');
     requestAnimationFrame(() => buildInputRef.current?.focus());
   };
 
   const handleStartWithVoice = () => {
+    void onEnsureFullCatalogue?.();
     draft.setActivePresetId(null);
     setStep('build');
     voice.startFreshVoice();
@@ -292,7 +269,21 @@ export function BuddyView({
     if (leftover) {
       const extra = parseListTextToDraft(leftover);
       if (extra.length > 0) {
-        workingDraft = [...draft.draftItems, ...extra];
+        const merged = [...draft.draftItems];
+        for (const incoming of extra) {
+          const match = findMatchingDraftItem(merged, incoming.label);
+          if (!match) {
+            merged.push(incoming);
+          } else if (match.matchType === 'exact') {
+            merged[match.existingIndex] = {
+              ...merged[match.existingIndex],
+              qty: Math.min(99, merged[match.existingIndex].qty + incoming.qty),
+            };
+          } else {
+            merged.push(incoming);
+          }
+        }
+        workingDraft = merged;
         draft.setDraftItems(workingDraft);
         draft.setItemInput('');
         draft.setShowSuggestions(false);
@@ -319,24 +310,19 @@ export function BuddyView({
     }
   };
 
-  const handleUseRecommendedPlan = () => {
-    if (comp.basketSplit.recommendedIsSplit && comp.basketSplit.hasSplitBenefit) {
+  const handleUseRecommendedPlan = (plan?: ResultsComparisonPlan) => {
+    if (plan?.recommendedStrategy === 'split' && plan.bestSplit) {
       onSelectMode('mix');
-      onNotify(`Applied ${comp.basketSplit.storeCountUsed}-store split to My Order`);
-      onNavigate('order');
-      return;
-    }
-    if (comp.primaryOneStop) {
-      if (comp.primaryOneStop.substitutes.length > 0) {
-        onApplyStoreWithSubstitutes(comp.primaryOneStop.store, comp.primaryOneStop.substitutes);
-      } else {
-        onSelectMode(comp.primaryOneStop.store);
-      }
+      onNotify(`Applied ${plan.bestSplit.labels.join(' + ')} split to My Order`);
+    } else if (plan?.recommendedStrategy === 'single' && plan.bestSingle) {
+      onSelectMode(plan.bestSingle.store);
+      onNotify(`Loaded ${plan.bestSingle.label} plan into My Order`);
+    } else if (comp.primaryOneStop) {
+      onSelectMode(comp.primaryOneStop.store);
       onNotify(`Loaded ${comp.primaryOneStop.label} plan into My Order`);
-      onNavigate('order');
-      return;
+    } else {
+      onSelectMode('mix');
     }
-    onSelectMode('mix');
     onNavigate('order');
   };
 
@@ -381,7 +367,12 @@ export function BuddyView({
           catalogueMeta={catalogueMeta}
           catalogueStatus={catalogueStatus}
           catalogueWarning={catalogueWarning}
+          fullCatalogueLoaded={fullCatalogueLoaded}
+          isLoadingFullCatalogue={isLoadingFullCatalogue}
+          fullCatalogueError={fullCatalogueError}
+          enablePriceHistory={enablePriceHistory}
           onRetryLoad={onRetryLoad}
+          onRetryFullCatalogue={onRetryFullCatalogue}
           ownedCards={ownedCards}
           onToggleCard={onToggleCard}
           order={order}
@@ -432,6 +423,12 @@ export function BuddyView({
           draftItems={draft.draftItems}
           draftPriceMap={comp.draftPriceMap}
           draftEstimate={comp.draftEstimate}
+          fullCatalogueLoaded={fullCatalogueLoaded}
+          isLoadingFullCatalogue={isLoadingFullCatalogue}
+          fullCatalogueError={fullCatalogueError}
+          onRetryFullCatalogue={onRetryFullCatalogue}
+          pendingDuplicate={draft.pendingDuplicate}
+          onResolvePendingDuplicate={draft.resolvePendingDuplicate}
           isVoiceSupported={voice.isVoiceSupported}
           isVoiceListening={voice.isVoiceListening}
           voiceConfirmOpen={voice.voiceConfirmOpen}

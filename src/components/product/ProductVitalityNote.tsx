@@ -1,5 +1,6 @@
 import {formatZar, getProductVitalityInfo, getShopInfo, getStoreLoyaltyProgram} from '../../lib/format';
 import {getEffectiveMultiBuyBundlePrice} from '../../lib/matcher';
+import {formatMultiBuyLabel} from '../../lib/promoNormalizer';
 import type {IndexedProduct, LoyaltyCardKey} from '../../types/grocery';
 
 export function ProductMultiBuyLine({
@@ -10,18 +11,20 @@ export function ProductMultiBuyLine({
   ownedCards: LoyaltyCardKey[];
 }) {
   if (!product.multiBuy) return null;
-  const loyalty = getStoreLoyaltyProgram(product.store);
   const bundleTotal = getEffectiveMultiBuyBundlePrice(product, ownedCards);
   const eachPrice = bundleTotal / product.multiBuy.qty;
   const singleP =
     product.multiBuy.singlePrice > 0 ? product.multiBuy.singlePrice : product.price;
   const bundleSaving =
     Math.round((product.multiBuy.qty * singleP - bundleTotal) * 100) / 100;
-  const needsCard = Boolean(product.card) && !ownedCards.includes(product.card!);
+  const label = formatMultiBuyLabel(
+    {qty: product.multiBuy.qty, bundlePrice: bundleTotal},
+    product.card,
+    product.store
+  );
   return (
     <div className="mt-1.5 text-xs font-semibold text-[var(--gb-savings)] tabular-nums">
-      {needsCard ? `${loyalty.name} multi-buy: ` : 'Multi-buy: '}
-      Any {product.multiBuy.qty} for {formatZar(bundleTotal)} ({formatZar(eachPrice)} each
+      {label} ({formatZar(eachPrice)} each
       {bundleSaving > 0.01 ? ` · Save ${formatZar(bundleSaving)}` : ''})
     </div>
   );

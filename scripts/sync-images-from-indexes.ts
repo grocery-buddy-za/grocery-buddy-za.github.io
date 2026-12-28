@@ -12,7 +12,9 @@ import {
 } from '../src/lib/imageIndexes';
 import {
   cleanHotlinkSearchTerm,
+  isImageUrlSizeCompatible,
   isPrivateStoreBrandName,
+  isSizeAndPackCompatible,
   isStrictHotlinkMatch,
   makeBrandCacheKey,
 } from '../src/lib/imageMatching';
@@ -332,7 +334,12 @@ async function main() {
       exact[key] = hit.localPath;
       if (!isPrivateStoreBrandName(item.name)) {
         const bk = makeBrandCacheKey(item.name);
-        if (bk && !brand[bk]) {
+        if (
+          bk &&
+          !brand[bk] &&
+          isSizeAndPackCompatible(item.name, bk) &&
+          isImageUrlSizeCompatible(bk, hit.localPath)
+        ) {
           brand[bk] = hit.localPath;
         }
       }
@@ -364,7 +371,12 @@ async function main() {
       if (exact[k]) continue;
       if (!isPrivateStoreBrandName(item.name)) {
         const bk = makeBrandCacheKey(item.name);
-        if (bk && brand[bk]) {
+        if (
+          bk &&
+          brand[bk] &&
+          isSizeAndPackCompatible(item.name, bk) &&
+          isImageUrlSizeCompatible(item.name, brand[bk])
+        ) {
           exact[k] = brand[bk];
           crossStoreMatched++;
           continue;
@@ -375,11 +387,18 @@ async function main() {
         store,
         refBuckets
       );
-      if (crossUrl) {
+      if (crossUrl && isImageUrlSizeCompatible(item.name, crossUrl)) {
         exact[k] = crossUrl;
         if (!isPrivateStoreBrandName(item.name)) {
           const bk = makeBrandCacheKey(item.name);
-          if (bk && !brand[bk]) brand[bk] = crossUrl;
+          if (
+            bk &&
+            !brand[bk] &&
+            isSizeAndPackCompatible(item.name, bk) &&
+            isImageUrlSizeCompatible(bk, crossUrl)
+          ) {
+            brand[bk] = crossUrl;
+          }
         }
         crossStoreMatched++;
       }

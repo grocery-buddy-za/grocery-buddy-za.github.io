@@ -1,4 +1,4 @@
-import {formatShortDate, formatZar} from './format';
+import {formatShortDate, formatZar, isSpecialCurrent} from './format';
 import {
   cleanDisplayProductName,
   extractCanonicalSize,
@@ -9,6 +9,7 @@ import {
   type CanonicalSizeInfo,
   type SpecialOfferInput,
 } from './tillSlipPicker';
+import {formatMultiBuyLabel, inferCardFromPromoText} from './promoNormalizer';
 import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types/grocery';
 
 export type ContentStoreKey = 'checkers' | 'pnp' | 'shoprite';
@@ -397,10 +398,10 @@ function pickCleanestDisplayName(variants: string[]): string {
 
 function buildPromoNote(offer: SpecialOfferInput, resolvedPrice: number): string | undefined {
   if (offer.multiBuy && offer.multiBuy.qty > 1) {
-    return (
-      offer.multiBuy.note ||
-      `${offer.multiBuy.qty} for ${formatZar(offer.multiBuy.bundlePrice)}`
-    );
+    const inferredCard =
+      offer.card ??
+      inferCardFromPromoText(offer.store, offer.multiBuy.note);
+    return formatMultiBuyLabel(offer.multiBuy, inferredCard, offer.store);
   }
   if (
     offer.cardPrice !== undefined &&
@@ -465,8 +466,17 @@ export function buildContentSpecialsFromOffers(
       continue;
     }
 
-    const validTo = offer.validTo || options?.shopMeta?.[offer.store]?.validUntil;
-    if (validTo && validTo < todayIso) continue;
+    if (
+      !isSpecialCurrent(
+        {validFrom: offer.validFrom, validUntil: offer.validTo},
+        options?.shopMeta?.[offer.store]
+          ? {validFrom: options.shopMeta[offer.store]?.validFrom || '', validUntil: options.shopMeta[offer.store]?.validUntil || '', itemCount: 0}
+          : undefined,
+        todayIso
+      )
+    ) {
+      continue;
+    }
 
     if (
       !includeAllCategories &&
@@ -745,8 +755,8 @@ function mapCatalogueToOffers(
     image: p.image,
     imageWeb: p.image_web,
     imageUrl: p.image_url,
-    validFrom: meta?.shops[p.store]?.validFrom,
-    validTo: meta?.shops[p.store]?.validUntil,
+    validFrom: p.validFrom || meta?.shops[p.store]?.validFrom,
+    validTo: p.validUntil || meta?.shops[p.store]?.validUntil,
   }));
 }
 

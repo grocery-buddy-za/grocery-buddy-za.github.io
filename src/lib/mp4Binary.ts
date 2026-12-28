@@ -1,4 +1,4 @@
-export const MAX_MP4_FRAMES = 180;
+export const MAX_MP4_FRAMES = 480; // Up to 16s @ 30fps or 20s @ 24fps
 export const MAX_SINGLE_FRAME_BYTES = 2 * 1024 * 1024; // 2 MB per JPEG frame
 export const MAX_TOTAL_FRAMES_BYTES = 45 * 1024 * 1024; // 45 MB total stream
 

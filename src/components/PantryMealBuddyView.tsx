@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import {lazy, Suspense, useMemo, useState} from 'react';
 import {PANTRY_QUICK_STAPLES} from '../data/categories';
+import {useJhbTodayIso} from '../hooks/useJhbTodayIso';
 import {selectRelevantFoodSpecials} from '../lib/aiHelpers';
 import {postAiJson} from '../lib/api';
 import {formatZar, getShopInfo} from '../lib/format';
@@ -27,9 +28,9 @@ import {
   refineLocalMealPlan,
 } from '../lib/localMealPlanner';
 import {matchShoppingList} from '../lib/matcher';
-import {downloadMealPlanPdf} from '../lib/mealPlanPdf';
 import type {
   AppView,
+  CatalogueMeta,
   IndexedProduct,
   LanguageCode,
   MealPlanResult,
@@ -49,6 +50,7 @@ interface PantryMealBuddyViewProps {
   pantryItems: PantryItem[];
   mealPlan: MealPlanResult | null;
   catalogue: IndexedProduct[];
+  catalogueMeta?: CatalogueMeta | null;
   onAddPantryItem: (
     name: string,
     quantity: string,
@@ -86,6 +88,7 @@ export function PantryMealBuddyView({
   pantryItems,
   mealPlan,
   catalogue,
+  catalogueMeta,
   onAddPantryItem,
   onRemovePantryItem,
   onClearPantry,
@@ -96,6 +99,7 @@ export function PantryMealBuddyView({
   onNavigate,
   onNotify,
 }: PantryMealBuddyViewProps) {
+  const todayIso = useJhbTodayIso();
   const [itemName, setItemName] = useState('');
   const [itemQty, setItemQty] = useState('');
   const [itemStorage, setItemStorage] = useState<PantryStorage>('pantry');
@@ -178,7 +182,9 @@ export function PantryMealBuddyView({
       const specialsSample = selectRelevantFoodSpecials(
         catalogue,
         pantryItems,
-        18
+        18,
+        catalogueMeta?.shops,
+        todayIso
       );
 
       const data = await postAiJson<MealPlanResult>('/api/meal-plan', {
@@ -687,8 +693,9 @@ export function PantryMealBuddyView({
                 <button
                   type="button"
                   data-testid="meal-plan-export-pdf"
-                  onClick={() => {
+                  onClick={async () => {
                     try {
+                      const {downloadMealPlanPdf} = await import('../lib/mealPlanPdf');
                       const fileName = downloadMealPlanPdf(mealPlan);
                       onNotify(`Downloaded ${fileName}`);
                     } catch {

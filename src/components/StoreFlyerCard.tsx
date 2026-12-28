@@ -140,11 +140,8 @@ export function StoreFlyerCard({
     onMarkUrlFailed(rawImageUrl);
   };
 
-  const displayTitle = activeSlide?.title || fallbackTitle;
-  const displayValidLabel =
-    shopEndedLabel && !activeSlide?.expiresOn
-      ? shopEndedLabel
-      : activeSlide?.validLabel || fallbackValidLabel;
+  const displayTitle = shopEndedLabel || activeSlide?.title || fallbackTitle;
+  const displayValidLabel = shopEndedLabel || activeSlide?.validLabel || fallbackValidLabel;
   const targetUrl = url;
 
   return (

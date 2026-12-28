@@ -20,7 +20,7 @@ async function main() {
     ROOT,
     'public/assets/aistudio/store_09d1_deals_dcaaf58e.txt'
   );
-  const cataloguePath = path.join(ROOT, 'public/catalogue.json');
+  const shopritePath = path.join(ROOT, 'data/catalogue/shoprite.json');
   const productImagesPath = path.join(ROOT, 'public/product-images.json');
 
   const store038bRows = JSON.parse(
@@ -35,29 +35,17 @@ async function main() {
   const validFrom = '2026-12-14';
   const validUntil = '2026-12-27';
 
-  const catalogue = JSON.parse(await fs.readFile(cataloguePath, 'utf8')) as {
-    v?: number;
-    updated?: string;
-    shops: Record<
-      string,
-      {
-        validFrom?: string;
-        validUntil?: string;
-        items: Array<{name: string; [k: string]: unknown}>;
-      }
-    >;
-  };
-
-  catalogue.updated = '2026-12-14';
-  catalogue.shops.shoprite = {
-    validFrom,
-    validUntil,
-    items: shopriteItems as unknown as Array<{name: string; [k: string]: unknown}>,
-  };
-
-  await fs.writeFile(cataloguePath, JSON.stringify(catalogue));
+  await fs.mkdir(path.dirname(shopritePath), {recursive: true});
+  await fs.writeFile(
+    shopritePath,
+    JSON.stringify({
+      validFrom,
+      validUntil,
+      items: shopriteItems as unknown as Array<{name: string; [k: string]: unknown}>,
+    })
+  );
   console.log(
-    `Updated public/catalogue.json shops.shoprite -> ${shopriteItems.length} items (${validFrom} to ${validUntil}).`
+    `Updated data/catalogue/shoprite.json -> ${shopriteItems.length} items (${validFrom} to ${validUntil}).`
   );
 
   const manifest = JSON.parse(await fs.readFile(productImagesPath, 'utf8')) as {

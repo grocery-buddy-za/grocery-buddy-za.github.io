@@ -1,4 +1,5 @@
 import {useEffect, useState} from 'react';
+import {isImageUrlSizeCompatible} from './imageMatching';
 
 export const IMAGE_BASE_HOST =
   'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev';
@@ -179,7 +180,8 @@ export function observeShownShopProduct(product: OnlineImageProduct): void {
   maybeLogShopMatchSummary(shopKey);
 }
 
-const INDEX_CACHE_NAME = 'gb-online-image-index-v6';
+const INDEX_CACHE_NAME = 'gb-online-image-index-v7';
+const STALE_INDEX_CACHE_NAMES = ['gb-online-image-index-v6'];
 const INDEX_CACHE_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 
 async function fetchShopImageIndexWithCache(
@@ -190,6 +192,9 @@ async function fetchShopImageIndexWithCache(
 
   if (hasCaches) {
     try {
+      for (const staleName of STALE_INDEX_CACHE_NAMES) {
+        void window.caches.delete(staleName);
+      }
       const cache = await window.caches.open(INDEX_CACHE_NAME);
       const cached = await cache.match(url);
       if (cached) {
@@ -277,11 +282,15 @@ export function loadShopImageIndex(
 }
 
 function getExplicitProductImage(product: OnlineImageProduct): string | null {
+  const itemName = String(product.name || '');
   for (const candidate of [product.image, product.image_web, product.image_url]) {
     if (typeof candidate === 'string' && candidate.trim()) {
       const trimmed = candidate.trim();
       const resolved = toUrl(trimmed);
-      if (!hasOnlineImageFailed(resolved)) {
+      if (
+        !hasOnlineImageFailed(resolved) &&
+        isImageUrlSizeCompatible(itemName, resolved)
+      ) {
         return trimmed;
       }
     }
@@ -295,6 +304,16 @@ export function getImage(product: OnlineImageProduct): string | null {
   const explicit = getExplicitProductImage(product);
   if (explicit) return explicit;
 
+  const itemName = String(product.name || '');
+  const isCandidateOk = (hit: string | undefined): hit is string => {
+    if (!hit) return false;
+    const resolved = toUrl(hit);
+    return (
+      !hasOnlineImageFailed(resolved) &&
+      isImageUrlSizeCompatible(itemName, resolved)
+    );
+  };
+
   const shopKey = normalizeShopIndexKey(product.store ?? product.shop);
   const idx = shopKey ? shopIndexCache.get(shopKey) : undefined;
 
@@ -302,14 +321,14 @@ export function getImage(product: OnlineImageProduct): string | null {
     const id = typeof product.id === 'string' ? product.id.trim() : '';
     if (id) {
       const byIdHit = idx.byId.get(id);
-      if (byIdHit) return byIdHit;
+      if (isCandidateOk(byIdHit)) return byIdHit;
     }
 
     const barcode =
       typeof product.barcode === 'string' ? product.barcode.trim() : '';
     if (barcode) {
       const byBarcodeHit = idx.byBarcode.get(barcode);
-      if (byBarcodeHit) return byBarcodeHit;
+      if (isCandidateOk(byBarcodeHit)) return byBarcodeHit;
     }
 
     if (Array.isArray(product.eans)) {
@@ -317,7 +336,7 @@ export function getImage(product: OnlineImageProduct): string | null {
         const trimmedEan = typeof ean === 'string' ? ean.trim() : '';
         if (trimmedEan) {
           const eanHit = idx.byBarcode.get(trimmedEan);
-          if (eanHit) return eanHit;
+          if (isCandidateOk(eanHit)) return eanHit;
         }
       }
     }
@@ -325,7 +344,7 @@ export function getImage(product: OnlineImageProduct): string | null {
     const normalizedName = norm(product.name);
     if (normalizedName) {
       const byNameHit = idx.byName.get(normalizedName);
-      if (byNameHit) return byNameHit;
+      if (isCandidateOk(byNameHit)) return byNameHit;
     }
   }
 

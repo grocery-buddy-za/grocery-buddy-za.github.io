@@ -19,6 +19,7 @@ import {
 import {useEffect, useMemo, useState} from 'react';
 import {useNearbyStores} from '../hooks/useNearbyStores';
 import {formatZar} from '../lib/format';
+import type {ResultsComparisonPlan} from '../lib/resultsComparison';
 import {
   buildWhereToBuyRankings,
   formatSpecialsValidityFootnote,
@@ -42,6 +43,7 @@ interface WhereToBuyCardProps {
   byId: Map<string, IndexedProduct>;
   ownedCards: LoyaltyCardKey[];
   catalogueMeta: CatalogueMeta | null;
+  unifiedPlan?: ResultsComparisonPlan;
   onSelectStoreMode: (store: ShopKey) => void;
   onApplyTwoStoreSplit: () => void;
   onReportWrongPrice?: (product: IndexedProduct) => void;
@@ -66,6 +68,7 @@ export function WhereToBuyCard({
   byId,
   ownedCards,
   catalogueMeta,
+  unifiedPlan,
   onSelectStoreMode,
   onApplyTwoStoreSplit,
   onReportWrongPrice,
@@ -124,10 +127,23 @@ export function WhereToBuyCard({
     [comparisonRows, effectiveBranches, travelPrefs, needs, byId, ownedCards]
   );
 
-  const sortedRows = useMemo(
-    () => sortWhereToBuyRows(ranking.rows, activeTab),
-    [ranking.rows, activeTab]
-  );
+  const unifiedByStore = useMemo(() => {
+    const map = new Map<ShopKey, ResultsComparisonPlan['storeRows'][number]>();
+    if (unifiedPlan) {
+      for (const r of unifiedPlan.storeRows) map.set(r.store, r);
+    }
+    return map;
+  }, [unifiedPlan]);
+
+  const sortedRows = useMemo(() => {
+    if (!unifiedPlan || activeTab === 'nearest') {
+      return sortWhereToBuyRows(ranking.rows, activeTab);
+    }
+    const orderMap = new Map(unifiedPlan.storeRows.map((r, i) => [r.store, i]));
+    return [...ranking.rows].sort(
+      (a, b) => (orderMap.get(a.store) ?? 999) - (orderMap.get(b.store) ?? 999)
+    );
+  }, [ranking.rows, activeTab, unifiedPlan]);
 
   const pickReportProductForStore = (store?: ShopKey): IndexedProduct | null => {
     if (store) {
@@ -168,7 +184,7 @@ export function WhereToBuyCard({
           ? 'your approximate area'
           : '';
 
-  const split = ranking.splitSuggestion;
+  const split = unifiedPlan ? null : ranking.splitSuggestion;
 
   return (
     <section
@@ -225,22 +241,24 @@ export function WhereToBuyCard({
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setShowTravelSettings((v) => !v)}
-            aria-expanded={showTravelSettings}
-            data-testid="where-to-buy-travel-toggle"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)] px-3.5 text-xs font-semibold text-[var(--gb-text)] hover:opacity-90 transition-opacity motion-reduce:transition-none cursor-pointer whitespace-nowrap"
-          >
-            <Car className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              {travelPrefs.mode === 'car'
-                ? `Car · ${formatZar(travelPrefs.costPerKm)}/km (est.)`
-                : travelPrefs.mode === 'taxi'
-                  ? `Taxi · ${formatZar(travelPrefs.taxiTripCost)}/trip (est.)`
-                  : 'Walking · R0.00'}
-            </span>
-          </button>
+          {!unifiedPlan && (
+            <button
+              type="button"
+              onClick={() => setShowTravelSettings((v) => !v)}
+              aria-expanded={showTravelSettings}
+              data-testid="where-to-buy-travel-toggle"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)] px-3.5 text-xs font-semibold text-[var(--gb-text)] hover:opacity-90 transition-opacity motion-reduce:transition-none cursor-pointer whitespace-nowrap"
+            >
+              <Car className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {travelPrefs.mode === 'car'
+                  ? `Car · ${formatZar(travelPrefs.costPerKm)}/km (est.)`
+                  : travelPrefs.mode === 'taxi'
+                    ? `Taxi · ${formatZar(travelPrefs.taxiTripCost)}/trip (est.)`
+                    : 'Walking · R0.00'}
+              </span>
+            </button>
+          )}
 
           {hasBranchDistances && (
             <button
@@ -338,7 +356,7 @@ export function WhereToBuyCard({
       )}
 
       {/* Travel Mode & Estimate Settings (saved locally) */}
-      {showTravelSettings && (
+      {!unifiedPlan && showTravelSettings && (
         <div
           data-testid="where-to-buy-travel-settings"
           className="rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)]/70 p-3.5 space-y-3"
@@ -475,10 +493,14 @@ export function WhereToBuyCard({
       {/* Store Rows */}
       <div className="space-y-2.5">
         {sortedRows.map((row, idx) => {
-          const isBestRow =
-            idx === 0 &&
-            row.unmatchedCount === 0 &&
-            (activeTab !== 'best_value' || row.worthTheTrip);
+          const uRow = unifiedByStore.get(row.store);
+          const displayTotal = uRow ? uRow.total : row.basketTotal;
+          const displayTravelNote = uRow ? uRow.travelLabel : null;
+          const isBestRow = unifiedPlan
+            ? uRow?.store === unifiedPlan.bestSingle?.store
+            : idx === 0 &&
+              row.unmatchedCount === 0 &&
+              (activeTab !== 'best_value' || row.worthTheTrip);
 
           return (
             <article
@@ -531,10 +553,10 @@ export function WhereToBuyCard({
 
                   <div className="text-right shrink-0">
                     <p className="gb-price text-lg sm:text-xl font-bold text-[var(--gb-text)] tabular-nums">
-                      {formatZar(row.basketTotal)}
+                      {formatZar(displayTotal)}
                     </p>
-                    <p className="text-xs text-[var(--gb-text-muted)] max-w-[140px] sm:max-w-none leading-tight">
-                      Chain prices, branch stock may differ
+                    <p className="text-xs text-[var(--gb-text-muted)] max-w-[160px] sm:max-w-none leading-tight">
+                      {displayTravelNote || 'Chain prices, branch stock may differ'}
                     </p>
                   </div>
                 </div>
@@ -548,32 +570,50 @@ export function WhereToBuyCard({
               </div>
 
               {/* Missing items / substitutes notice (never colour alone) */}
-              {row.missingCount > 0 && (
-                <div className="flex items-start gap-2 rounded-xl bg-[var(--gb-warning-bg)] px-3 py-2 text-xs font-semibold text-[var(--gb-warning)]">
-                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>
-                    {row.unmatchedCount > 0
-                      ? `Missing ${row.missingCount} ${row.missingCount === 1 ? 'item' : 'items'}: ${row.missingItems.join(', ')}`
-                      : `Missing exact match for ${row.missingCount} ${row.missingCount === 1 ? 'item' : 'items'} (closest substitute total included)`}
-                  </span>
-                </div>
+              {uRow ? (
+                uRow.missingItems.length > 0 && (
+                  <div className="flex items-start gap-2 rounded-xl bg-[var(--gb-warning-bg)] px-3 py-2 text-xs font-semibold text-[var(--gb-warning)]">
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>
+                      Missing {uRow.missingItems.length}{' '}
+                      {uRow.missingItems.length === 1 ? 'item' : 'items'}:{' '}
+                      {uRow.missingItems.join(', ')}
+                      {uRow.substitutes.length > 0
+                        ? ' (optional substitutes excluded from total)'
+                        : ''}
+                    </span>
+                  </div>
+                )
+              ) : (
+                row.missingCount > 0 && (
+                  <div className="flex items-start gap-2 rounded-xl bg-[var(--gb-warning-bg)] px-3 py-2 text-xs font-semibold text-[var(--gb-warning)]">
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>
+                      {row.unmatchedCount > 0
+                        ? `Missing ${row.missingCount} ${row.missingCount === 1 ? 'item' : 'items'}: ${row.missingItems.join(', ')}`
+                        : `Missing exact match for ${row.missingCount} ${row.missingCount === 1 ? 'item' : 'items'} (closest substitute total included)`}
+                    </span>
+                  </div>
+                )
               )}
 
               {/* Plain Net Saving / Not Worth Trip Sentence */}
-              <p
-                className={`flex items-start gap-2 text-xs sm:text-sm font-semibold tabular-nums ${
-                  row.unmatchedCount > 0 || !row.worthTheTrip
-                    ? 'text-[var(--gb-warning)]'
-                    : 'text-[var(--gb-savings-on-soft)]'
-                }`}
-              >
-                {row.unmatchedCount > 0 || !row.worthTheTrip ? (
-                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                ) : (
-                  <Check className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                )}
-                <span>{row.summarySentence}</span>
-              </p>
+              {!unifiedPlan && (
+                <p
+                  className={`flex items-start gap-2 text-xs sm:text-sm font-semibold tabular-nums ${
+                    row.unmatchedCount > 0 || !row.worthTheTrip
+                      ? 'text-[var(--gb-warning)]'
+                      : 'text-[var(--gb-savings-on-soft)]'
+                  }`}
+                >
+                  {row.unmatchedCount > 0 || !row.worthTheTrip ? (
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  ) : (
+                    <Check className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  )}
+                  <span>{row.summarySentence}</span>
+                </p>
+              )}
 
               {/* Action Row: Directions (Google Maps + Waze), Call to check stock, Choose Store, Report */}
               <div className="flex flex-wrap items-center gap-2 pt-0.5">

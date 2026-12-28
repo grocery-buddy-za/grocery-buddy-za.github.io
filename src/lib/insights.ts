@@ -6,7 +6,6 @@ import {
   getShopFreshness,
 } from './format';
 import {
-  ALL_LOYALTY_CARDS,
   computeProductCostForQty,
   getSingleUnitPrice,
   getTokenVariants,
@@ -222,7 +221,7 @@ const STORE_ORDER: ShopKey[] = [
 export function computeBasketSplit(
   needs: ListNeed[],
   byId: Map<string, IndexedProduct>,
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS,
+  ownedCards: LoyaltyCardKey[] = [],
   costPerExtraStore = 40
 ): BasketSplitPlan {
   const safeExtraCost = Math.max(0, Number(costPerExtraStore) || 0);
@@ -391,8 +390,9 @@ export type WatchMatchResult = WatchlistMatch;
 export function findWatchlistMatches(
   watchedItems: WatchedItem[],
   catalogue: IndexedProduct[],
-  ownedCards: LoyaltyCardKey[] = ALL_LOYALTY_CARDS,
-  catalogueMeta: CatalogueMeta | null = null
+  ownedCards: LoyaltyCardKey[] = [],
+  catalogueMeta: CatalogueMeta | null = null,
+  todayOverride?: string
 ): WatchlistMatch[] {
   const results: WatchlistMatch[] = [];
   for (const watch of watchedItems) {
@@ -404,35 +404,30 @@ export function findWatchlistMatches(
     if (!tokens.length) continue;
 
     const hits = catalogue
-      .filter((prod) =>
-        tokens.every((tok) => {
+      .filter((prod) => {
+        if (catalogueMeta && getShopFreshness(catalogueMeta.shops[prod.store], prod, todayOverride).ended) {
+          return false;
+        }
+        return tokens.every((tok) => {
           const variants = getTokenVariants(tok);
           if (prod.searchTokenSet) {
             return variants.some((v) => prod.searchTokenSet!.has(v));
           }
           return variants.some((v) => prod.lowerName.includes(v));
-        })
-      )
-      .sort((a, b) => {
-        const aEnded = catalogueMeta
-          ? getShopFreshness(catalogueMeta.shops[a.store], a).ended
-          : false;
-        const bEnded = catalogueMeta
-          ? getShopFreshness(catalogueMeta.shops[b.store], b).ended
-          : false;
-        if (aEnded !== bEnded) return aEnded ? 1 : -1;
-        return (
+        });
+      })
+      .sort(
+        (a, b) =>
           getSingleUnitPrice(a, ownedCards) -
             getSingleUnitPrice(b, ownedCards) || a.price - b.price
-        );
-      });
+      );
 
     if (hits.length > 0) {
       const best = hits[0];
       const effectivePrice = getSingleUnitPrice(best, ownedCards);
       const underTarget =
         !watch.targetPrice || effectivePrice <= watch.targetPrice;
-      const freshness = getShopFreshness(catalogueMeta?.shops[best.store], best);
+      const freshness = getShopFreshness(catalogueMeta?.shops[best.store], best, todayOverride);
       results.push({
         watch,
         bestProduct: best,

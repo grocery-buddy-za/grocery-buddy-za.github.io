@@ -100,6 +100,8 @@ export interface RawCatalogueItem {
   fallbackImage?: string | null;
   url?: string;
   validUntil?: string;
+  promoName?: string;
+  sourceCategory?: string;
 }
 
 export type RawCatalogueTuple = [
@@ -143,6 +145,7 @@ export interface CompactIndexEntry {
   fallbackImage?: string | null;
   url?: string;
   validUntil?: string;
+  sourceCategory?: string;
 }
 
 export interface CompactIndexRowMeta {
@@ -157,6 +160,7 @@ export interface CompactIndexRowMeta {
   iw?: string;
   iu?: string;
   fi?: string;
+  sc?: string;
 }
 
 /** Compact tuple row: [storeIdx, localIdx, categoryIdx, name, price, meta?] */
@@ -219,6 +223,7 @@ export interface IndexedProduct {
   category: CategoryKey;
   aisleKey: string;
   aisle: string;
+  sourceCategory?: string;
   size: ParsedSize | null;
   combo: ComboInfo;
   multiBuy: MultiBuyRule | null;
@@ -234,6 +239,8 @@ export interface IndexedProduct {
   image_web?: string;
   image_url?: string;
   fallbackImage?: string | null;
+  /** Optional per-item promo start date (YYYY-MM-DD) overriding store-level validFrom */
+  validFrom?: string;
   /** Optional per-item promo expiry (YYYY-MM-DD) overriding store-level validUntil */
   validUntil?: string;
 }

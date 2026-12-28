@@ -1,13 +1,17 @@
-import {lazy, type ReactNode, type RefObject, Suspense, useEffect, useState} from 'react';
+import {lazy, type ReactNode, type RefObject, Suspense, useEffect, useMemo, useState} from 'react';
 import {trackEvent} from '../../lib/analytics';
 import {recordMeaningfulInstallAction} from '../../lib/installPromo';
-import {formatZar} from '../../lib/format';
+import {useJhbTodayIso} from '../../hooks/useJhbTodayIso';
+import {filterCurrentSpecials, formatZar} from '../../lib/format';
 import type {GoogleUser} from '../../lib/google';
 import {
-  ALL_LOYALTY_CARDS,
   buildOrderFromMode,
+  searchSingleItemComparison,
   smartFillUnderBudget,
+  sortSingleItemOffersByMode,
+  type SingleItemSortMode,
 } from '../../lib/matcher';
+import {applyOrderStoreReplacements} from '../../lib/listStorePricing';
 import {type PersistedAppState, STARTER_PANTRY_ITEMS} from '../../lib/offlineDb';
 import {decodeSharedListLink, type SharedSimpleListItem} from '../../lib/sharedListLink';
 import type {
@@ -30,6 +34,7 @@ import {SharedListBanner} from '../buddy/SharedListBanner';
 import type {BuddyStep} from '../BuddyView';
 import {ErrorBoundary} from '../ErrorBoundary';
 import type {FeedbackPrefill} from '../FeedbackSection';
+import {HomeScreen} from '../HomeScreen';
 import {ViewSkeleton} from '../ViewSkeleton';
 
 const BuddyView = lazy(() =>
@@ -64,6 +69,10 @@ interface MainAppViewsProps {
   catalogueMeta: CatalogueMeta | null;
   catalogueStatus: 'loading' | 'ready' | 'error';
   catalogueWarning: string | null;
+  fullCatalogueLoaded?: boolean;
+  isLoadingFullCatalogue?: boolean;
+  fullCatalogueError?: string | null;
+  onRetryFullCatalogue?: () => void;
   byId: Map<string, IndexedProduct>;
   ownedCards: LoyaltyCardKey[];
   costPerExtraStore: number;
@@ -94,6 +103,7 @@ interface MainAppViewsProps {
   onNotify: (msg: string) => void;
   onOpenBudgetSetup: () => void;
   onOpenReceiptScanner: () => void;
+  onEnsureFullCatalogue?: () => Promise<boolean>;
   actions: {
     handleToggleCard: (card: LoyaltyCardKey) => void;
     handleSelectSavedList: (id: string) => void;
@@ -139,6 +149,10 @@ export function MainAppViews({
   catalogueMeta,
   catalogueStatus,
   catalogueWarning,
+  fullCatalogueLoaded = false,
+  isLoadingFullCatalogue = false,
+  fullCatalogueError = null,
+  onRetryFullCatalogue,
   byId,
   ownedCards,
   costPerExtraStore,
@@ -169,11 +183,56 @@ export function MainAppViews({
   onNotify,
   onOpenBudgetSetup,
   onOpenReceiptScanner,
+  onEnsureFullCatalogue,
   actions,
   scrollAreaRef,
   footer,
 }: MainAppViewsProps) {
   const [sharedListItems, setSharedListItems] = useState<SharedSimpleListItem[]>([]);
+  const [buddyOpened, setBuddyOpened] = useState<boolean>(() => appState.needs.length > 0);
+  const [buddyLaunchAction, setBuddyLaunchAction] = useState<'quick' | 'blank' | 'voice' | null>(null);
+  const [buddyInitialStep, setBuddyInitialStep] = useState<BuddyStep | undefined>(undefined);
+  const [homeSortMode, setHomeSortMode] = useState<SingleItemSortMode>('price');
+  const [homeExpandedStores, setHomeExpandedStores] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (appState.needs.length > 0 || quickSearchNonce > 0) {
+      setBuddyOpened(true);
+    }
+  }, [appState.needs.length, quickSearchNonce]);
+
+  useEffect(() => {
+    setHomeExpandedStores({});
+  }, [quickItemQuery]);
+
+  const todayIso = useJhbTodayIso();
+  const activeCatalogue = useMemo(
+    () => filterCurrentSpecials(catalogue, catalogueMeta?.shops, todayIso),
+    [catalogue, catalogueMeta, todayIso]
+  );
+
+  const homeSingleResult = useMemo(
+    () =>
+      !buddyOpened && quickItemQuery.trim()
+        ? searchSingleItemComparison(quickItemQuery, activeCatalogue, ownedCards)
+        : null,
+    [buddyOpened, quickItemQuery, activeCatalogue, ownedCards]
+  );
+  const homeSortedSingleResult = useMemo(
+    () =>
+      homeSingleResult
+        ? sortSingleItemOffersByMode(homeSingleResult, homeSortMode, ownedCards)
+        : null,
+    [homeSingleResult, homeSortMode, ownedCards]
+  );
+  const isVoiceSupported = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    const w = window as Window & {
+      SpeechRecognition?: unknown;
+      webkitSpeechRecognition?: unknown;
+    };
+    return Boolean(w.SpeechRecognition || w.webkitSpeechRecognition);
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -192,7 +251,16 @@ export function MainAppViews({
 
   useEffect(() => {
     if (view === 'specials') trackEvent('specials_viewed');
-  }, [view]);
+    if (
+      view === 'specials' ||
+      view === 'order' ||
+      view === 'pantry' ||
+      view === 'stokvel' ||
+      view === 'tech'
+    ) {
+      void onEnsureFullCatalogue?.();
+    }
+  }, [onEnsureFullCatalogue, view]);
 
   const clearSharedListParam = () => {
     setSharedListItems([]);
@@ -228,8 +296,14 @@ export function MainAppViews({
         <SharedListBanner
           items={sharedListItems}
           catalogue={catalogue}
+          catalogueMeta={catalogueMeta}
           ownedCards={ownedCards}
           catalogueStatus={catalogueStatus}
+          fullCatalogueLoaded={fullCatalogueLoaded}
+          isLoadingFullCatalogue={isLoadingFullCatalogue}
+          fullCatalogueError={fullCatalogueError}
+          onEnsureFullCatalogue={onEnsureFullCatalogue}
+          onRetryFullCatalogue={onRetryFullCatalogue}
           onAddToMyList={(rawText) => {
             const res = actions.handleSearchList(rawText, true);
             trackEvent('list_created');
@@ -289,9 +363,93 @@ export function MainAppViews({
             </section>
           ) : (
             <>
-              {view === 'buddy' && (
+              {view === 'buddy' && !buddyOpened && (
+                <HomeScreen
+                  language={language}
+                  user={user}
+                  activeView="buddy"
+                  orderCount={orderCount}
+                  catalogue={catalogue}
+                  catalogueMeta={catalogueMeta}
+                  catalogueStatus={catalogueStatus}
+                  catalogueWarning={catalogueWarning}
+                  fullCatalogueLoaded={fullCatalogueLoaded}
+                  isLoadingFullCatalogue={isLoadingFullCatalogue}
+                  fullCatalogueError={fullCatalogueError}
+                  enablePriceHistory={fullCatalogueLoaded}
+                  onRetryLoad={onRetryCatalogue}
+                  onRetryFullCatalogue={onRetryFullCatalogue}
+                  ownedCards={ownedCards}
+                  onToggleCard={actions.handleToggleCard}
+                  order={appState.order}
+                  needsCount={appState.needs.length}
+                  spendingHistory={appState.spendingHistory}
+                  singleQuery={quickItemQuery}
+                  onSingleQueryChange={onSetQuickItemQuery}
+                  sortedSingleResult={homeSortedSingleResult}
+                  singleSortMode={homeSortMode}
+                  onSingleSortModeChange={setHomeSortMode}
+                  expandedStores={homeExpandedStores}
+                  onToggleStoreExpand={(store) =>
+                    setHomeExpandedStores((prev) => ({...prev, [store]: !prev[store]}))
+                  }
+                  isVoiceSupported={isVoiceSupported}
+                  onStartQuickList={() => {
+                    void onEnsureFullCatalogue?.();
+                    setBuddyInitialStep('build');
+                    setBuddyLaunchAction('quick');
+                    setBuddyOpened(true);
+                  }}
+                  onStartWithVoice={() => {
+                    void onEnsureFullCatalogue?.();
+                    setBuddyInitialStep('build');
+                    setBuddyLaunchAction('voice');
+                    setBuddyOpened(true);
+                  }}
+                  onStartBlankList={() => {
+                    void onEnsureFullCatalogue?.();
+                    setBuddyInitialStep('build');
+                    setBuddyLaunchAction('blank');
+                    setBuddyOpened(true);
+                  }}
+                  onViewActiveBasket={() => {
+                    void onEnsureFullCatalogue?.();
+                    setBuddyInitialStep('results');
+                    setBuddyOpened(true);
+                  }}
+                  onCompareOnList={(query) => {
+                    void onEnsureFullCatalogue?.();
+                    trackEvent('compare_run');
+                    recordMeaningfulInstallAction();
+                    actions.handleSearchList(query, appState.needs.length > 0);
+                    setBuddyInitialStep('results');
+                    setBuddyOpened(true);
+                  }}
+                  onQuickAddProduct={actions.handleQuickAddProduct}
+                  onOpenProduct={onOpenProduct}
+                  onReportWrongPrice={(prod) => onReportWrongPrice(prod, 'buddy')}
+                  onNavigate={onNavigate}
+                  onGoHome={onGoHome}
+                  onOpenHowItWorks={onOpenHowItWorks}
+                  onOpenProfile={onOpenProfile}
+                  budgetConfig={appState.budgetConfig}
+                  acceptedBudgetSwapSavings={appState.acceptedBudgetSwapSavings}
+                  onOpenBudgetSetup={onOpenBudgetSetup}
+                />
+              )}
+
+              {view === 'buddy' && buddyOpened && (
                 <BuddyView
                   homeResetNonce={homeResetNonce}
+                  initialStep={buddyInitialStep}
+                  initialLaunchAction={buddyLaunchAction}
+                  onLaunchActionConsumed={() => setBuddyLaunchAction(null)}
+                  fullCatalogueLoaded={fullCatalogueLoaded}
+                  isLoadingFullCatalogue={isLoadingFullCatalogue}
+                  fullCatalogueError={fullCatalogueError}
+                  enablePriceHistory={fullCatalogueLoaded}
+                  onRetryFullCatalogue={onRetryFullCatalogue}
+                  onEnsureFullCatalogue={onEnsureFullCatalogue}
                   language={language}
                   user={user}
                   budget={appState.budget}
@@ -331,7 +489,7 @@ export function MainAppViews({
                         prev.needs,
                         mode,
                         byId,
-                        prev.ownedCards ?? ALL_LOYALTY_CARDS
+                        prev.ownedCards ?? []
                       ),
                     }))
                   }
@@ -366,6 +524,7 @@ export function MainAppViews({
                   }
                   onOpenFamilySync={onOpenFamilySync}
                   onSearchList={(rawText, append) => {
+                    void onEnsureFullCatalogue?.();
                     trackEvent('compare_run');
                     recordMeaningfulInstallAction();
                     return actions.handleSearchList(rawText, append);
@@ -378,7 +537,7 @@ export function MainAppViews({
                       appState.budget,
                       byId,
                       ownedCards,
-                      catalogue,
+                      activeCatalogue,
                       costPerExtraStore
                     );
                     updateState((prev) => ({...prev, mode: 'mix', order: res.order}));
@@ -440,7 +599,8 @@ export function MainAppViews({
                   language={language}
                   pantryItems={appState.pantryItems}
                   mealPlan={appState.lastMealPlan}
-                  catalogue={catalogue}
+                  catalogue={activeCatalogue}
+                  catalogueMeta={catalogueMeta}
                   onAddPantryItem={actions.handleAddPantryItem}
                   onRemovePantryItem={(id) =>
                     updateState((prev) => ({
@@ -472,10 +632,14 @@ export function MainAppViews({
                   onRetryLoad={onRetryCatalogue}
                   order={appState.order}
                   ownedCards={ownedCards}
+                  onToggleCard={actions.handleToggleCard}
                   watchedItems={appState.watchedItems}
                   showUnitPrices={showUnitPrices}
                   onToggleUnitPrices={onToggleUnitPrices}
-                  onSelectCategoryChunk={(cat) => void onLoadCategoryChunk(cat)}
+                  onSelectCategoryChunk={(cat) => {
+                    void onEnsureFullCatalogue?.();
+                    void onLoadCategoryChunk(cat);
+                  }}
                   onToggleOrder={actions.handleToggleOrder}
                   onToggleWatch={actions.handleToggleWatchProduct}
                   onOpenProduct={onOpenProduct}
@@ -493,6 +657,8 @@ export function MainAppViews({
                   customItems={appState.customItems}
                   budget={appState.budget}
                   ownedCards={ownedCards}
+                  onToggleCard={actions.handleToggleCard}
+                  catalogueMeta={catalogueMeta}
                   catalogueUpdated={catalogueMeta?.updated}
                   spendingHistory={appState.spendingHistory}
                   showUnitPrices={showUnitPrices}
@@ -611,6 +777,35 @@ export function MainAppViews({
                   receiptSlips={appState.receiptSlips}
                   onOpenReceiptScanner={onOpenReceiptScanner}
                   onDeleteAllReceiptSlips={actions.handleDeleteAllReceiptSlips}
+                  catalogue={catalogue}
+                  fullCatalogueLoaded={fullCatalogueLoaded}
+                  isLoadingFullCatalogue={isLoadingFullCatalogue}
+                  onEnsureFullCatalogue={onEnsureFullCatalogue}
+                  onApplyStoreMatches={(replacements, summaryLabel) => {
+                    if (replacements.length > 0) {
+                      updateState((prev) => {
+                        const applied = applyOrderStoreReplacements(
+                          prev.order,
+                          prev.checkedIds,
+                          replacements
+                        );
+                        return {
+                          ...prev,
+                          order: applied.order,
+                          checkedIds: applied.checkedIds,
+                        };
+                      });
+                    }
+                    onNotify(summaryLabel);
+                  }}
+                  onRestoreOrderSnapshot={(snapshot) => {
+                    updateState((prev) => ({
+                      ...prev,
+                      order: {...snapshot.order},
+                      checkedIds: [...snapshot.checkedIds],
+                      customItems: snapshot.customItems.map((c) => ({...c})),
+                    }));
+                  }}
                 />
               )}
 

@@ -2,6 +2,7 @@ import {ArrowRight, Check, Share2, WifiOff} from 'lucide-react';
 import {formatZar} from '../lib/format';
 import type {TillSlipSelection} from '../lib/tillSlipPicker';
 import {MAX_SLIP_STORES} from '../lib/tillSlipPicker';
+import {LogoChristmasHat} from './ChristmasHat';
 import {ItemTile} from './ItemTile';
 
 function TornEdgeSvg({position}: {position: 'top' | 'bottom'}) {
@@ -68,8 +69,11 @@ export function TillSlipArtwork({
     >
       <div className="w-full max-w-[390px] lg:max-w-lg text-center lg:text-left space-y-1.5">
         <div className="inline-flex items-center gap-2">
-          <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#111111] text-xs font-black tracking-tight text-[#FFD600]">
-            GB
+          <span className="relative inline-flex h-6 w-6 shrink-0">
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#111111] text-xs font-black tracking-tight text-[#FFD600]">
+              GB
+            </span>
+            <LogoChristmasHat variant="badge" />
           </span>
           <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#111111]">
             Checkers · Pick n Pay · Shoprite &amp; more

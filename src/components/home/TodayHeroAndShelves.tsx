@@ -1,11 +1,12 @@
 import {ChevronRight} from 'lucide-react';
 import {useDeferredValue, useEffect, useMemo, useState} from 'react';
+import {useJhbTodayIso} from '../../hooks/useJhbTodayIso';
 import {
   buildContentSpecialsFromCatalogue,
   type ContentSpecialItem,
   type ContentThemeFilter,
 } from '../../lib/contentPost';
-import {formatZar, getShopInfo} from '../../lib/format';
+import {filterCurrentSpecials, formatZar, getShopInfo} from '../../lib/format';
 import {t, tFormat} from '../../lib/i18n';
 import {
   BEST_DEAL_HOUR_MS,
@@ -42,6 +43,7 @@ export function TodayHeroAndShelves({
   // The catalogue is replaced several times at startup and deferring lets the first paint happen immediately.
   const deferredCatalogue = useDeferredValue(catalogue);
   const deferredMeta = useDeferredValue(catalogueMeta);
+  const todayIso = useJhbTodayIso();
   const [hourSlot, setHourSlot] = useState<number>(() => getBestDealHourSlot());
 
   useEffect(() => {
@@ -74,16 +76,22 @@ export function TodayHeroAndShelves({
   }, []);
 
   const {productIdLookup, heroItem, shelves} = useMemo(() => {
+    const activeCatalogue = filterCurrentSpecials(
+      deferredCatalogue,
+      deferredMeta?.shops,
+      todayIso
+    );
     const lookup = new Map<string, string>();
-    for (const prod of deferredCatalogue) {
+    for (const prod of activeCatalogue) {
       const key = `${prod.store}::${prod.name.toLowerCase().trim()}`;
       if (!lookup.has(key)) lookup.set(key, prod.id);
     }
 
     const slotDate = new Date(hourSlot * BEST_DEAL_HOUR_MS);
     const contentItems = buildContentSpecialsFromCatalogue(
-      deferredCatalogue,
-      deferredMeta
+      activeCatalogue,
+      deferredMeta,
+      {todayIso}
     );
     const best = pickBestDealToday(contentItems, slotDate);
     const builtShelves = buildTodayShelves(contentItems, slotDate);
@@ -93,7 +101,7 @@ export function TodayHeroAndShelves({
       heroItem: best,
       shelves: builtShelves,
     };
-  }, [deferredCatalogue, deferredMeta, hourSlot]);
+  }, [deferredCatalogue, deferredMeta, hourSlot, todayIso]);
 
   const openItem = (item: ContentSpecialItem) => {
     const cheapest = item.stores.find((s) => s.isCheapest) || item.stores[0];

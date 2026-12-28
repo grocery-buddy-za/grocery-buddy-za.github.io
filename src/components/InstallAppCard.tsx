@@ -6,6 +6,7 @@ import {trackEvent} from '../lib/analytics';
 import {t} from '../lib/i18n';
 import {swapToPlaceholderImage} from '../lib/imgUrl';
 import {shouldShowInstallCard} from '../lib/installPromo';
+import {PRICE_DROP_PUSH_ALERTS_ENABLED} from '../lib/webPush';
 import type {LanguageCode} from '../types/grocery';
 import {IOSInstallGuideModal} from './IOSInstallGuideModal';
 
@@ -166,12 +167,14 @@ export function InstallAppCard({language, route = 'buddy'}: InstallAppCardProps)
             </span>
             <span>{t(language, 'install_card_benefit_offline')}</span>
           </li>
-          <li className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--gb-brand-soft)] text-[var(--gb-brand-on-soft)]">
-              <Bell className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-            <span>{t(language, 'install_card_benefit_alerts')}</span>
-          </li>
+          {PRICE_DROP_PUSH_ALERTS_ENABLED && (
+            <li className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--gb-brand-soft)] text-[var(--gb-brand-on-soft)]">
+                <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+              <span>{t(language, 'install_card_benefit_alerts')}</span>
+            </li>
+          )}
         </ul>
 
         <div className="flex flex-col gap-2 pt-0.5">

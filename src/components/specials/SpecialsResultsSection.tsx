@@ -1,6 +1,13 @@
 import type {RefObject} from 'react';
 import {ArrowUp, ShieldCheck} from 'lucide-react';
-import {getShopFreshness, getStoreLoyaltyProgram} from '../../lib/format';
+import {useJhbTodayIso} from '../../hooks/useJhbTodayIso';
+import {
+  EXPIRED_SHOP_NOTICE,
+  getShopFreshness,
+  getShopInfo,
+  getStoreLoyaltyProgram,
+  isShopCatalogueExpired,
+} from '../../lib/format';
 import {getNextSpecialsLimit, shouldShowBackToTop} from '../../lib/saShopper';
 import type {
   CatalogueMeta,
@@ -22,6 +29,7 @@ interface SpecialsResultsSectionProps {
   catalogueStatus: 'loading' | 'ready' | 'error';
   catalogueWarning: string | null;
   catalogueMeta: CatalogueMeta | null;
+  currentShopCounts?: Partial<Record<ShopKey, number>>;
   language?: LanguageCode;
   searchQuery: string;
   deferredSearchQuery: string;
@@ -47,6 +55,7 @@ interface SpecialsResultsSectionProps {
   onOpenProduct: (id: string) => void;
   onToggleOrder: (id: string) => void;
   onToggleWatch: (product: IndexedProduct) => void;
+  onToggleCard?: (card: LoyaltyCardKey) => void;
   sortLabel?: string;
   activeFilterLabels?: string[];
 }
@@ -58,6 +67,7 @@ export function SpecialsResultsSection({
   catalogueStatus,
   catalogueWarning,
   catalogueMeta,
+  currentShopCounts,
   language = 'en',
   searchQuery,
   deferredSearchQuery,
@@ -83,9 +93,16 @@ export function SpecialsResultsSection({
   onOpenProduct,
   onToggleOrder,
   onToggleWatch,
+  onToggleCard,
   sortLabel,
   activeFilterLabels = [],
 }: SpecialsResultsSectionProps) {
+  const todayIso = useJhbTodayIso();
+  const selectedHasNoCurrent =
+    selectedShop !== 'all' &&
+    (currentShopCounts !== undefined
+      ? (currentShopCounts[selectedShop] ?? 0) === 0
+      : isShopCatalogueExpired(catalogueMeta?.shops[selectedShop], todayIso));
   return (
     <>
       <TrustLine
@@ -111,19 +128,22 @@ export function SpecialsResultsSection({
           <span className="inline-flex flex-wrap items-center gap-1 text-xs text-[var(--gb-text-muted)]">
             {selectedShop !== 'all' &&
               (() => {
-                const selectedFresh = getShopFreshness(catalogueMeta?.shops[selectedShop]);
+                const selectedMeta = catalogueMeta?.shops[selectedShop];
+                const selectedFresh = getShopFreshness(selectedMeta, null, todayIso);
                 return (
                   <>
                     <span
                       className={
-                        selectedFresh.ended
-                          ? 'font-semibold text-[var(--gb-danger)]'
-                          : selectedFresh.expiringSoon
-                            ? 'font-semibold text-[var(--gb-warning)]'
-                            : ''
+                        selectedHasNoCurrent || selectedFresh.ended || selectedFresh.expiringSoon
+                          ? 'font-semibold text-[var(--gb-warning)]'
+                          : ''
                       }
                     >
-                      {selectedFresh.label}
+                      {selectedHasNoCurrent
+                        ? EXPIRED_SHOP_NOTICE
+                        : selectedFresh.ended
+                          ? 'Showing extended specials only'
+                          : selectedFresh.label}
                     </span>
                     <span aria-hidden="true">·</span>
                   </>
@@ -238,6 +258,30 @@ export function SpecialsResultsSection({
           )}
         </div>
       ) : filteredProducts.length === 0 ? (
+        selectedHasNoCurrent ? (
+          <div
+            data-testid="expired-shop-notice"
+            className="rounded-2xl bg-[var(--gb-surface)] p-6 text-center shadow-[var(--gb-shadow-card)] space-y-2"
+          >
+            <p className="text-base font-bold text-[var(--gb-text)]">
+              {EXPIRED_SHOP_NOTICE}
+            </p>
+            <p className="mx-auto max-w-md text-xs text-[var(--gb-text-muted)]">
+              {getShopInfo(selectedShop).label}&apos;s previous specials have ended, so we&apos;ve
+              hidden them until the new catalogue is ready. You can still browse current specials
+              from other stores.
+            </p>
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={onCheckAllStores}
+                className="min-h-[48px] rounded-xl bg-[var(--gb-brand)] px-5 py-2 text-xs font-semibold text-[var(--gb-on-brand)] hover:bg-[var(--gb-brand-hover)]"
+              >
+                Check all stores
+              </button>
+            </div>
+          </div>
+        ) : (
         <div className="rounded-2xl bg-[var(--gb-surface)] p-6 text-center shadow-[var(--gb-shadow-card)]">
           <p className="text-sm font-semibold text-[var(--gb-text)]">
             {searchQuery.trim()
@@ -268,6 +312,7 @@ export function SpecialsResultsSection({
             </button>
           </div>
         </div>
+        )
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
           {visibleProducts.map((item, itemIdx) => (
@@ -284,6 +329,7 @@ export function SpecialsResultsSection({
               onOpenProduct={onOpenProduct}
               onToggleOrder={onToggleOrder}
               onToggleWatch={onToggleWatch}
+              onToggleCard={onToggleCard}
             />
           ))}
         </div>

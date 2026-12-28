@@ -1,10 +1,23 @@
 import type {RawCatalogueItem} from '../types/grocery';
 
+export const MAKRO_DEFAULT_VALID_UNTIL = '2026-12-28';
+export const MAKRO_BACK_TO_SCHOOL_VALID_UNTIL = '2027-02-07';
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const BACK_TO_SCHOOL_PROMO_RE = /\bback[\s-]*to[\s-]*school\b/i;
+
 export interface RawMakroDealRow {
   store?: string;
   product_name?: string;
   regular_price?: number | string;
   combo_sales_bonus?: string;
+  promo_name?: string;
+  promoName?: string;
+  promo?: string;
+  promotion?: string;
+  campaign?: string;
+  valid_until?: string;
+  validUntil?: string;
 }
 
 export interface MakroCatalogueObject {
@@ -15,6 +28,8 @@ export interface MakroCatalogueObject {
     singleEst: number;
     note: string;
   };
+  promoName?: string;
+  validUntil?: string;
 }
 
 export interface MergeMakroStats {
@@ -59,6 +74,41 @@ export function extractMakroItemName(entry: RawCatalogueItem): string {
   return String(entry?.name || '').trim();
 }
 
+export function extractMakroPromoName(row: RawMakroDealRow): string {
+  const candidates = [
+    row.promo_name,
+    row.promoName,
+    row.promo,
+    row.promotion,
+    row.campaign,
+  ];
+  for (const raw of candidates) {
+    const cleaned = String(raw ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (cleaned) return cleaned;
+  }
+  return '';
+}
+
+export function isMakroBackToSchoolPromo(promoName?: string): boolean {
+  const text = String(promoName || '').trim();
+  if (!text) return false;
+  return BACK_TO_SCHOOL_PROMO_RE.test(text);
+}
+
+export function resolveMakroItemValidUntil(row: RawMakroDealRow): string | undefined {
+  const explicitRaw = String(row.validUntil ?? row.valid_until ?? '').trim();
+  if (ISO_DATE_RE.test(explicitRaw)) {
+    return explicitRaw;
+  }
+  const promoName = extractMakroPromoName(row);
+  if (isMakroBackToSchoolPromo(promoName)) {
+    return MAKRO_BACK_TO_SCHOOL_VALID_UNTIL;
+  }
+  return undefined;
+}
+
 export function parseMakroSalePrice(
   bonus: string | undefined,
   regularPrice: number
@@ -89,6 +139,8 @@ export function convertMakroRow(
 
   const salePrice = parseMakroSalePrice(row.combo_sales_bonus, reg);
   const effectivePrice = salePrice !== null ? salePrice : reg;
+  const promoName = extractMakroPromoName(row);
+  const validUntil = resolveMakroItemValidUntil(row);
 
   return {
     name,
@@ -98,6 +150,8 @@ export function convertMakroRow(
       singleEst: reg,
       note: '',
     },
+    ...(promoName ? {promoName} : {}),
+    ...(validUntil ? {validUntil} : {}),
   };
 }
 

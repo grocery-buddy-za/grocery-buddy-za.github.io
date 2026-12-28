@@ -1,7 +1,6 @@
 import {Check, Download, FileSpreadsheet, FileText} from 'lucide-react';
-import {jsPDF} from 'jspdf';
 import {formatZar} from '../../lib/format';
-import {sanitizePdfText} from '../../lib/orderPdf';
+import {sanitizePdfText} from '../../lib/orderShareText';
 import {
   buildStokvelLedgerCsv,
   formatMonthKeyShort,
@@ -29,7 +28,8 @@ function downloadBlob(blob: Blob, fileName: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-function exportLedgerPdf(stokvel: Stokvel, pot: StokvelPotProjection) {
+async function exportLedgerPdf(stokvel: Stokvel, pot: StokvelPotProjection) {
+  const {jsPDF} = await import('jspdf');
   const doc = new jsPDF({
     orientation: pot.monthKeys.length > 6 ? 'landscape' : 'portrait',
     unit: 'mm',
@@ -147,9 +147,13 @@ export function ContributionLedger({
     onNotify('Ledger exported as CSV');
   };
 
-  const handleExportPdf = () => {
-    exportLedgerPdf(stokvel, pot);
-    onNotify('Ledger exported as PDF');
+  const handleExportPdf = async () => {
+    try {
+      await exportLedgerPdf(stokvel, pot);
+      onNotify('Ledger exported as PDF');
+    } catch {
+      onNotify('Could not export ledger PDF');
+    }
   };
 
   return (

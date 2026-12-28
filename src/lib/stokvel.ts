@@ -16,7 +16,6 @@ import {
 } from './deliveryRules';
 import {formatZar} from './format';
 import {
-  ALL_LOYALTY_CARDS,
   computeProductCostForQty,
   getEffectiveUnitCost,
   parseSingleQuery,
@@ -24,6 +23,7 @@ import {
 } from './matcher';
 import {computeSplitBasketSaving} from './splitBasketSaving';
 import {computeRoundTripFuelCost} from './trueCost';
+import {buildShareFooterLine} from './shareLinks';
 
 export interface HamperTemplateDef {
   key: Exclude<StokvelHamperTemplateKey, 'custom'>;
@@ -428,7 +428,7 @@ export function priceStokvelHamper(params: {
   const {
     stokvel,
     catalogue,
-    ownedCards = ALL_LOYALTY_CARDS,
+    ownedCards = [],
     fuel = DEFAULT_FUEL_PREFERENCES,
     branchDistancesKm = {},
     fallbackExtraStopCost = 35,
@@ -659,7 +659,7 @@ export function evaluateHamperAffordability(params: {
   catalogue: IndexedProduct[];
   ownedCards?: LoyaltyCardKey[];
 }): AffordabilityResult {
-  const {costAnalysis, pot, catalogue, ownedCards = ALL_LOYALTY_CARDS} = params;
+  const {costAnalysis, pot, catalogue, ownedCards = []} = params;
   const hamperTotal = costAnalysis.splitWinsAfterTravel
     ? costAnalysis.splitTrueTotal
     : costAnalysis.cheapestSingleStore?.total ?? 0;
@@ -825,6 +825,7 @@ export function buildStokvelWhatsAppText(params: {
 
   lines.push('');
   lines.push('Planned with Grocery Buddy ZA (planning only — no payments handled in app)');
+  lines.push(buildShareFooterLine('list'));
   return lines.join('\n');
 }
 

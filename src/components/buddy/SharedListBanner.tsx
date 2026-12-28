@@ -1,18 +1,25 @@
 import {Plus, Share2, X} from 'lucide-react';
-import {useMemo} from 'react';
-import {formatZar, getShopInfo} from '../../lib/format';
+import {useEffect, useMemo} from 'react';
+import {useJhbTodayIso} from '../../hooks/useJhbTodayIso';
+import {filterCurrentSpecials, formatZar, getShopInfo} from '../../lib/format';
 import {compareShopsForNeeds, matchShoppingList} from '../../lib/matcher';
 import {
   sharedSimpleItemsToText,
   type SharedSimpleListItem,
 } from '../../lib/sharedListLink';
-import type {IndexedProduct, LoyaltyCardKey} from '../../types/grocery';
+import type {CatalogueMeta, IndexedProduct, LoyaltyCardKey} from '../../types/grocery';
 
 interface SharedListBannerProps {
   items: SharedSimpleListItem[];
   catalogue: IndexedProduct[];
+  catalogueMeta?: CatalogueMeta | null;
   ownedCards: LoyaltyCardKey[];
   catalogueStatus: 'loading' | 'ready' | 'error';
+  fullCatalogueLoaded?: boolean;
+  isLoadingFullCatalogue?: boolean;
+  fullCatalogueError?: string | null;
+  onEnsureFullCatalogue?: () => Promise<boolean>;
+  onRetryFullCatalogue?: () => void;
   onAddToMyList: (rawText: string) => void;
   onDismiss: () => void;
 }
@@ -20,19 +27,39 @@ interface SharedListBannerProps {
 export function SharedListBanner({
   items,
   catalogue,
+  catalogueMeta,
   ownedCards,
   catalogueStatus,
+  fullCatalogueLoaded = true,
+  isLoadingFullCatalogue = false,
+  fullCatalogueError = null,
+  onEnsureFullCatalogue,
+  onRetryFullCatalogue,
   onAddToMyList,
   onDismiss,
 }: SharedListBannerProps) {
+  const todayIso = useJhbTodayIso();
+
+  useEffect(() => {
+    if (items.length > 0 && !fullCatalogueLoaded) {
+      void onEnsureFullCatalogue?.();
+    }
+  }, [items.length, fullCatalogueLoaded, onEnsureFullCatalogue]);
+
   const pricing = useMemo(() => {
-    if (catalogue.length === 0 || items.length === 0) return null;
+    if (!fullCatalogueLoaded) return null;
+    const activeCatalogue = filterCurrentSpecials(
+      catalogue,
+      catalogueMeta?.shops,
+      todayIso
+    );
+    if (activeCatalogue.length === 0 || items.length === 0) return null;
     const rawText = sharedSimpleItemsToText(items);
-    const {needs} = matchShoppingList(rawText, catalogue, ownedCards);
+    const {needs} = matchShoppingList(rawText, activeCatalogue, ownedCards);
     if (needs.length === 0) return null;
     const byId = new Map<string, IndexedProduct>();
-    for (const p of catalogue) byId.set(p.id, p);
-    const comparison = compareShopsForNeeds(needs, byId, catalogue, ownedCards);
+    for (const p of activeCatalogue) byId.set(p.id, p);
+    const comparison = compareShopsForNeeds(needs, byId, activeCatalogue, ownedCards);
     const bestShop =
       comparison.rows.find((r) => r.missing.length === 0) ||
       comparison.rows[0] ||
@@ -42,7 +69,7 @@ export function SharedListBanner({
       mixTotal: comparison.mixTotal,
       bestShop,
     };
-  }, [catalogue, items, ownedCards]);
+  }, [fullCatalogueLoaded, catalogue, catalogueMeta, todayIso, items, ownedCards]);
 
   if (items.length === 0) return null;
 
@@ -59,12 +86,23 @@ export function SharedListBanner({
             <span>Shared list ({items.length} item{items.length === 1 ? '' : 's'})</span>
           </p>
           <p className="text-sm font-semibold text-[var(--gb-text)]">
-            {catalogueStatus === 'loading'
-              ? 'Loading live store prices…'
-              : pricing?.bestShop
-                ? `Best single shop: ${getShopInfo(pricing.bestShop.store).label} (${formatZar(pricing.bestShop.total)}) · Mix: ${formatZar(pricing.mixTotal)}`
-                : 'Ready to add to your shopping list — no sign-in needed.'}
+            {!fullCatalogueLoaded && fullCatalogueError && !isLoadingFullCatalogue
+              ? fullCatalogueError
+              : !fullCatalogueLoaded || catalogueStatus === 'loading'
+                ? 'Checking prices...'
+                : pricing?.bestShop
+                  ? `Best single shop: ${getShopInfo(pricing.bestShop.store).label} (${formatZar(pricing.bestShop.total)}) · Mix: ${formatZar(pricing.mixTotal)}`
+                  : 'Ready to add to your shopping list — no sign-in needed.'}
           </p>
+          {!fullCatalogueLoaded && fullCatalogueError && !isLoadingFullCatalogue && onRetryFullCatalogue && (
+            <button
+              type="button"
+              onClick={onRetryFullCatalogue}
+              className="mt-1 inline-flex min-h-[44px] items-center rounded-xl bg-[var(--gb-surface)] px-3.5 text-xs font-semibold text-[var(--gb-text)] border border-[var(--gb-border)]"
+            >
+              Retry
+            </button>
+          )}
         </div>
         <button
           type="button"

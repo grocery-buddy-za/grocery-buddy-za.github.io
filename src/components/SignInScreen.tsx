@@ -18,6 +18,7 @@ import {
   signInWithGooglePopup,
   signInWithGoogleRedirect,
 } from '../lib/firebase';
+import {PRICE_DROP_PUSH_ALERTS_ENABLED} from '../lib/webPush';
 import type {GoogleUser} from '../lib/google';
 import {t} from '../lib/i18n';
 import {
@@ -389,7 +390,7 @@ export function SignInScreen({
   const benefits = [
     t(language, 'signin_benefit_compare'),
     t(language, 'signin_benefit_sync'),
-    t(language, 'signin_benefit_alerts'),
+    ...(PRICE_DROP_PUSH_ALERTS_ENABLED ? [t(language, 'signin_benefit_alerts')] : []),
   ];
 
   return (

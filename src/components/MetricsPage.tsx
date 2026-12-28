@@ -35,6 +35,10 @@ interface AdminStatusResponse {
 
 const EVENT_LABELS: Record<string, string> = {
   app_open: 'App opens',
+  daily_link_visit: 'Daily post link visits',
+  search_run: 'Searches',
+  basket_item_added: 'Items added to basket',
+  item_shared: 'Item & post shares',
   list_created: 'Lists created',
   compare_run: 'Comparisons run',
   list_shared: 'Lists shared',
@@ -54,6 +58,8 @@ const REF_LABELS: Record<string, string> = {
   direct: 'Direct',
   whatsapp: 'WhatsApp',
   tiktok: 'TikTok',
+  facebook: 'Facebook',
+  instagram: 'Instagram',
   play: 'Google Play',
   other: 'Other',
 };
@@ -254,6 +260,28 @@ export function MetricsPage() {
                 </ul>
               </section>
             </div>
+
+            {metrics.campaignVisitTotals && Object.keys(metrics.campaignVisitTotals).length > 0 && (
+              <section className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-4 space-y-3">
+                <h2 className="text-sm font-bold">Tracked daily post link visits</h2>
+                <ul className="divide-y divide-[var(--gb-border)] text-sm">
+                  {Object.entries(metrics.campaignVisitTotals)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([key, count]) => {
+                      const [platform = 'other', postType = ''] = key.split(':');
+                      return (
+                        <li key={key} className="flex items-center justify-between py-2">
+                          <span>
+                            {REF_LABELS[platform] || platform}
+                            {postType ? ` · ${postType.replace(/_/g, ' ')}` : ''}
+                          </span>
+                          <span className="font-bold tabular-nums">{count}</span>
+                        </li>
+                      );
+                    })}
+                </ul>
+              </section>
+            )}
           </>
         )}
 

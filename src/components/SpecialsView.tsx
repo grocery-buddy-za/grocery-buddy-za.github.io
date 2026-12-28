@@ -1,12 +1,12 @@
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
 import {
   CATALOGUES,
   isCatalogueCoverActive,
   type StoreCatalogueCard,
 } from '../data/storeCatalogues';
 import {SPECIALS_PAGE_SIZE, useSpecialsData} from '../hooks/useSpecialsData';
+import {getCurrentShopItemCounts} from '../lib/format';
 import {t} from '../lib/i18n';
-import {ALL_LOYALTY_CARDS} from '../lib/matcher';
 import {
   getActiveRows,
   SEASONAL_ROWS,
@@ -56,6 +56,7 @@ interface SpecialsViewProps {
   onOpenProduct: (id: string) => void;
   onQuickItemShortcut: (query: string) => void;
   onOpenBarcodeScanner?: () => void;
+  onToggleCard?: (card: LoyaltyCardKey) => void;
 }
 
 export function SpecialsView({
@@ -66,7 +67,7 @@ export function SpecialsView({
   catalogueWarning = null,
   onRetryLoad,
   order,
-  ownedCards = ALL_LOYALTY_CARDS,
+  ownedCards = [],
   watchedItems,
   showUnitPrices,
   onToggleUnitPrices,
@@ -75,6 +76,7 @@ export function SpecialsView({
   onToggleWatch,
   onOpenProduct,
   onQuickItemShortcut,
+  onToggleCard,
 }: SpecialsViewProps) {
   const [localShowUnitPrices, setLocalShowUnitPrices] = useState(true);
   const [comingSoonNotice, setComingSoonNotice] = useState<string | null>(null);
@@ -95,15 +97,19 @@ export function SpecialsView({
     onSelectCategoryChunk,
   });
 
-  const hasActiveSearch = Boolean(s.searchQuery.trim() || s.deferredSearchQuery.trim());
+  const hasActiveSearch = s.hasActiveSearch;
+  const currentShopCounts = useMemo(
+    () => getCurrentShopItemCounts(catalogue, catalogueMeta?.shops, s.todayIso),
+    [catalogue, catalogueMeta, s.todayIso]
+  );
 
   const activeFilterCount =
     (s.sortBy !== 'best' ? 1 : 0) +
     (s.onSpecialOnly ? 1 : 0) +
+    (s.verifiedOnly ? 1 : 0) +
     (s.vatZeroOnly ? 1 : 0) +
     (s.selectedBrand !== 'all' ? 1 : 0) +
     (s.combosOnly ? 1 : 0) +
-    (!s.hideEnded ? 1 : 0) +
     (!unitPricesEnabled ? 1 : 0);
 
   return (
@@ -131,8 +137,11 @@ export function SpecialsView({
         comingSoonNotice={comingSoonNotice}
         onComingSoonNoticeChange={setComingSoonNotice}
         catalogueMeta={catalogueMeta}
+        currentShopCounts={currentShopCounts}
         onSpecialOnly={s.onSpecialOnly}
         onToggleOnSpecialOnly={() => s.setOnSpecialOnly((v) => !v)}
+        verifiedOnly={s.verifiedOnly}
+        onToggleVerifiedOnly={() => s.setVerifiedOnly((v) => !v)}
         vatZeroOnly={s.vatZeroOnly}
         onToggleVatZeroOnly={() => s.setVatZeroOnly((v) => !v)}
         dataSaverImages={s.dataSaverImages}
@@ -147,6 +156,21 @@ export function SpecialsView({
         onToggleCombosOnly={() => s.setCombosOnly((v) => !v)}
         hideEnded={s.hideEnded}
         onToggleHideEnded={() => s.setHideEnded((v) => !v)}
+        recentSearches={s.recentSearches}
+        onClearRecentSearches={s.handleClearRecentSearches}
+        onSelectSuggestion={(q) => s.jumpToSearchResults(q)}
+        autocompleteSuggestions={s.autocompleteSuggestions}
+        topCategorySuggestions={s.topCategorySuggestions}
+        onSelectCategorySuggestion={(cat) => {
+          s.setSelectedCategory(cat);
+          s.setSelectedAisle('all');
+          writeLastViewedCategory(cat);
+          onSelectCategoryChunk?.(cat);
+          s.searchInputRef.current?.blur();
+          requestAnimationFrame(() =>
+            s.resultsRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'})
+          );
+        }}
       />
 
       <SpecialsAisleStrip
@@ -215,6 +239,7 @@ export function SpecialsView({
         catalogueStatus={catalogueStatus}
         catalogueWarning={catalogueWarning}
         catalogueMeta={catalogueMeta}
+        currentShopCounts={currentShopCounts}
         language={language}
         searchQuery={s.searchQuery}
         deferredSearchQuery={s.deferredSearchQuery}
@@ -244,6 +269,7 @@ export function SpecialsView({
         onOpenProduct={onOpenProduct}
         onToggleOrder={onToggleOrder}
         onToggleWatch={onToggleWatch}
+        onToggleCard={onToggleCard}
         sortLabel={
           s.sortBy === 'best'
             ? s.deferredSearchQuery.trim()
@@ -265,9 +291,9 @@ export function SpecialsView({
         }
         activeFilterLabels={[
           ...(s.onSpecialOnly ? ['On special'] : []),
+          ...(s.verifiedOnly ? ['Verified deals'] : []),
           ...(s.vatZeroOnly ? ['0% VAT'] : []),
           ...(s.combosOnly ? ['Combos & multi-buy'] : []),
-          ...(!s.hideEnded ? ['Including ended deals'] : []),
           ...(s.selectedBrand !== 'all' ? [s.selectedBrand] : []),
           ...(!unitPricesEnabled ? ['Unit prices hidden'] : []),
         ]}

@@ -778,5 +778,76 @@ service cloud.firestore {
         && isValidAnalyticsDelta(incoming(), existing());
       allow delete: if false;
     }
+    // 8. Anonymous In-Store Price Confirmations (no personal data) + per-user daily quota
+    function utcDayKeyFromRequestTime() {
+      return string(request.time.year())
+        + '-'
+        + (request.time.month() < 10 ? '0' : '') + string(request.time.month())
+        + '-'
+        + (request.time.day() < 10 ? '0' : '') + string(request.time.day());
+    }
+
+    function isValidPriceCheckQuota(data, dayKey) {
+      return data.keys().hasAll(['day', 'count', 'updatedAt'])
+        && data.keys().hasOnly(['day', 'count', 'updatedAt'])
+        && data.day == dayKey
+        && isValidDayKey(data.day)
+        && data.count is int
+        && data.count >= 1
+        && data.count <= 10
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPriceConfirmation(data) {
+      return data.keys().hasAll(['store', 'productKey', 'price', 'sameAsListed', 'timestamp'])
+        && data.keys().hasOnly(['store', 'productKey', 'price', 'sameAsListed', 'timestamp'])
+        && data.store in ['checkers', 'pnp', 'shoprite', 'spar', 'woolworths', 'makro', 'dischem', 'clicks']
+        && data.productKey is string
+        && data.productKey.matches('^[a-z0-9_-]{3,120}$')
+        && data.price is number
+        && data.price > 0
+        && data.price <= 100000
+        && data.sameAsListed is bool
+        && data.timestamp == request.time;
+    }
+
+    function hasValidPriceCheckQuotaIncrement() {
+      let dayKey = utcDayKeyFromRequestTime();
+      let quotaPath = /databases/$(database)/documents/users/$(request.auth.uid)/priceCheckQuota/$(dayKey);
+      let afterQuota = getAfter(quotaPath);
+      return afterQuota.data.day == dayKey
+        && afterQuota.data.updatedAt == request.time
+        && afterQuota.data.count is int
+        && afterQuota.data.count <= 10
+        && (
+          (!exists(quotaPath) && afterQuota.data.count == 1)
+          || (exists(quotaPath) && afterQuota.data.count == get(quotaPath).data.count + 1)
+        );
+    }
+
+    match /users/{uid}/priceCheckQuota/{dayKey} {
+      allow get: if isOwner(uid) && isValidDayKey(dayKey);
+      allow list: if false;
+      allow create: if isOwner(uid)
+        && dayKey == utcDayKeyFromRequestTime()
+        && isValidPriceCheckQuota(incoming(), dayKey)
+        && incoming().count == 1;
+      allow update: if isOwner(uid)
+        && dayKey == utcDayKeyFromRequestTime()
+        && isValidPriceCheckQuota(incoming(), dayKey)
+        && incoming().day == existing().day
+        && incoming().count == existing().count + 1;
+      allow delete: if false;
+    }
+
+    match /priceConfirmations/{confirmId} {
+      allow get: if true;
+      allow list: if request.query.limit <= 30;
+      allow create: if isSignedIn()
+        && confirmId.matches('^[a-zA-Z0-9_-]{6,120}$')
+        && isValidPriceConfirmation(incoming())
+        && hasValidPriceCheckQuotaIncrement();
+      allow update, delete: if false;
+    }
   }
 }

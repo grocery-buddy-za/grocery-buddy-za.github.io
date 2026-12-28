@@ -14,6 +14,11 @@
     return;
   }
   try {
+    if (Date.now() < Date.parse('2027-01-01T00:00:00+02:00')) {
+      el.classList.add('gb-splash-festive');
+    } else {
+      el.classList.remove('gb-splash-festive');
+    }
     if (
       /^\/content\/?$/i.test(window.location.pathname) ||
       window.sessionStorage.getItem('splashSeen') === '1'

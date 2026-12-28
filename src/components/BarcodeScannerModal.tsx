@@ -24,7 +24,6 @@ import {
 } from '../lib/barcode';
 import {formatZar, getShopInfo, getStoreLoyaltyProgram} from '../lib/format';
 import {
-  ALL_LOYALTY_CARDS,
   getSingleUnitPrice,
 } from '../lib/matcher';
 import type {
@@ -99,7 +98,7 @@ export function BarcodeScannerModal({
   onClose,
   catalogue = [],
   mode = 'pantry',
-  ownedCards = ALL_LOYALTY_CARDS,
+  ownedCards = [],
   onAddScannedItem,
   onAddScannedToOrder,
   onCompareInBuddy,

@@ -26,3 +26,9 @@ export function storeUser(user: GoogleUser | null): void {
     // ignore storage errors
   }
 }
+
+export function getUserInitial(user: GoogleUser): string {
+  const src = (user.name || user.email || '').trim();
+  const ch = Array.from(src.replace(/^[^\p{L}\p{N}]+/u, ''))[0];
+  return ch ? ch.toUpperCase() : 'U';
+}

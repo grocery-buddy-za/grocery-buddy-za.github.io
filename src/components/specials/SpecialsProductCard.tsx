@@ -1,8 +1,11 @@
 import {memo} from 'react';
 import {Check, Plus, Share2} from 'lucide-react';
+import {trackEvent} from '../../lib/analytics';
 import {formatShortDate, formatZar, getShopInfo, getStoreLoyaltyProgram} from '../../lib/format';
 import {t, tFormat} from '../../lib/i18n';
 import {getSingleUnitPrice, parseSize} from '../../lib/matcher';
+import {formatMultiBuyLabel} from '../../lib/promoNormalizer';
+import {buildShareFooterLine, SHARED_LIST_TRACKED_URL} from '../../lib/shareLinks';
 import type {
   CatalogueMeta,
   IndexedProduct,
@@ -10,6 +13,8 @@ import type {
   LoyaltyCardKey,
   ShopKey,
 } from '../../types/grocery';
+import {usePriceInsight} from '../../hooks/usePriceInsight';
+import {describeVerdict} from '../../lib/priceHistory';
 import {ItemTile} from '../ItemTile';
 
 export interface SpecialsProductCardOtherOffer {
@@ -31,6 +36,7 @@ export interface SpecialsProductCardProps {
   onOpenProduct: (id: string) => void;
   onToggleOrder: (id: string) => void;
   onToggleWatch: (item: IndexedProduct) => void;
+  onToggleCard?: (card: LoyaltyCardKey) => void;
 }
 
 function getReadableSizeLabel(item: IndexedProduct): string {
@@ -58,9 +64,17 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
   onShare,
   onOpenProduct,
   onToggleOrder,
+  onToggleCard,
 }: SpecialsProductCardProps) {
   const inOrder = qty > 0;
   const shopLabel = getShopInfo(item.store).label;
+  const insight = usePriceInsight(item);
+  const priceNote: {text: string; tone: 'good' | 'warn'} | null =
+    insight && (insight.verdict === 'lowest' || insight.verdict === 'good')
+      ? {text: describeVerdict(insight) || '', tone: 'good'}
+      : insight && insight.verdict === 'high'
+        ? {text: describeVerdict(insight) || '', tone: 'warn'}
+        : null;
   const cheapestPrice = getSingleUnitPrice(item, ownedCards);
   const sizeLabel = getReadableSizeLabel(item);
   const loyaltyProgram = item.card ? getStoreLoyaltyProgram(item.store) : null;
@@ -97,8 +111,7 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
         : 0;
 
   const multiBuyText = item.multiBuy
-    ? item.multiBuy.note?.trim() ||
-      `${item.multiBuy.qty} for ${formatZar(item.multiBuy.bundlePrice)}`
+    ? formatMultiBuyLabel(item.multiBuy, item.card, item.store)
     : '';
 
   const promoNoteText =
@@ -139,17 +152,16 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
     : '';
 
   const handleShare = () => {
+    trackEvent('item_shared');
     if (onShare) {
       onShare(item);
       return;
     }
-    const shareText = `${item.name} — ${formatZar(cheapestPrice)} (${shopLabel})`;
-    const shareUrl =
-      typeof window !== 'undefined' ? window.location.href : 'https://www.grocerybuddyza.co.za';
+    const shareText = `${item.name} — ${formatZar(cheapestPrice)} (${shopLabel})\n${buildShareFooterLine('list')}`;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      void navigator.share({title: item.name, text: shareText, url: shareUrl}).catch(() => {});
+      void navigator.share({title: item.name, text: shareText, url: SHARED_LIST_TRACKED_URL}).catch(() => {});
     } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(`${shareText} ${shareUrl}`).catch(() => {});
+      void navigator.clipboard.writeText(shareText).catch(() => {});
     }
   };
 
@@ -224,6 +236,17 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
             {formatZar(cheapestPrice)}
           </p>
 
+          {priceNote && (
+            <p
+              data-testid="card-price-history-note"
+              className={`text-xs font-semibold ${
+                priceNote.tone === 'good' ? 'text-[var(--gb-savings)]' : 'text-[var(--gb-warning)]'
+              }`}
+            >
+              {priceNote.text}
+            </p>
+          )}
+
           {promoSaving > 0 && (
             <p className="text-xs font-medium text-[var(--gb-savings)] tabular-nums">
               {tFormat(language, 'card_save_amount', {
@@ -268,6 +291,20 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
 
       {/* Add to list and Share as full-width buttons so labels never truncate */}
       <div className="mt-auto pt-4 flex flex-col gap-2">
+        {item.card &&
+          item.card !== 'vitality' &&
+          !ownedCards.includes(item.card) &&
+          (hasCardSpecial || Boolean(item.multiBuy && item.multiBuy.qty > 1)) &&
+          onToggleCard && (
+            <button
+              type="button"
+              data-testid="specials-have-card-btn"
+              onClick={() => onToggleCard(item.card!)}
+              className="inline-flex min-h-[36px] w-full items-center justify-center rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-alt)] px-3 py-1.5 text-xs font-semibold text-[var(--gb-info-on-soft)] hover:border-[var(--gb-info)]/50 transition-colors cursor-pointer"
+            >
+              {t(language, 'compare_have_card')}
+            </button>
+          )}
         <button
           type="button"
           onClick={() => onToggleOrder(item.id)}

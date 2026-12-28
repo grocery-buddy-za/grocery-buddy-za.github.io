@@ -1,6 +1,6 @@
-// Rebuilds public/catalogue.json (the master) from the split files.
-// EMERGENCY USE ONLY. Never run split-catalogue from this rebuilt file: it renumbers product ids.
-// The real master lives on the owner's PC.
+// Rebuilds public/catalogue.json (the generated master) from the split files.
+// EMERGENCY USE ONLY. The source of truth is data/catalogue/<shop>.json (merged by scripts/merge-catalogue.mjs).
+// Never run split-catalogue from this rebuilt file: it renumbers product ids.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -40,6 +40,7 @@ for (const [key, meta] of Object.entries(index.shops || {})) {
     if (e.fallbackImage) item.fallbackImage = e.fallbackImage;
     if (e.url) item.url = e.url;
     if (e.validUntil) item.validUntil = e.validUntil;
+    if (e.promoName) item.promoName = e.promoName;
     if (e.multiBuy) item.multiBuy = e.multiBuy;
     if (e.regularPrice || e.comboNote) {
       item.combo = {packQty: 1};

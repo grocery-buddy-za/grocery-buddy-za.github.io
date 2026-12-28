@@ -17,6 +17,7 @@ import {
 } from '../../lib/format';
 import {t, tFormat} from '../../lib/i18n';
 import {computeSplitBasketSaving} from '../../lib/splitBasketSaving';
+import {formatMultiBuyLabel} from '../../lib/promoNormalizer';
 import type {BasketSplitSummary} from '../../lib/insights';
 import {
   computeProductCostForQty,
@@ -546,13 +547,17 @@ export function BuddySplitAndStores({
                     <span
                       className={
                         fresh.ended
-                          ? 'font-semibold text-[var(--gb-danger)]'
+                          ? 'font-semibold text-[var(--gb-warning)]'
                           : fresh.expiringSoon
                             ? 'font-semibold text-[var(--gb-warning)]'
                             : 'text-[var(--gb-text-muted)]'
                       }
                     >
-                      {fresh.label}
+                      {fresh.ended
+                        ? row.matchedCount > 0
+                          ? 'Showing extended specials only'
+                          : 'New specials coming'
+                        : fresh.label}
                     </span>
                     {(row.sizeMismatchCount ?? 0) > 0 && (
                       <>
@@ -742,8 +747,7 @@ export function BuddySplitAndStores({
                           )}
                           {item.multiBuy && (
                             <span className="font-medium text-[var(--gb-savings)] tabular-nums">
-                              · {item.multiBuy.qty} for{' '}
-                              {formatZar(item.multiBuy.bundlePrice)}
+                              · {formatMultiBuyLabel(item.multiBuy, item.card, item.store)}
                             </span>
                           )}
                           {hasCardDeal && (

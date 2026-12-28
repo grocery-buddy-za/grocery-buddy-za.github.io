@@ -1,13 +1,16 @@
 import {Check, FileDown, Printer, Share2, X} from 'lucide-react';
 import {useEffect, useMemo, useState} from 'react';
 import {createPortal} from 'react-dom';
+import {useJhbTodayIso} from '../hooks/useJhbTodayIso';
 import {formatZar} from '../lib/format';
 import {
   buildOrderPdfBlob,
   buildOrderPdfSummary,
   downloadOrderPdf,
 } from '../lib/orderPdf';
+import {buildShareFooterLine} from '../lib/shareLinks';
 import type {
+  CatalogueMeta,
   CustomListItem,
   IndexedProduct,
   LoyaltyCardKey,
@@ -23,6 +26,7 @@ interface OrderPdfModalProps {
   customItems: CustomListItem[];
   budget: number;
   ownedCards: LoyaltyCardKey[];
+  catalogueMeta?: CatalogueMeta | null;
   catalogueUpdated?: string;
   sortByAisle: boolean;
   showUnitPrices: boolean;
@@ -49,6 +53,7 @@ export function OrderPdfModal({
   customItems,
   budget,
   ownedCards,
+  catalogueMeta,
   catalogueUpdated,
   sortByAisle,
   showUnitPrices,
@@ -57,6 +62,7 @@ export function OrderPdfModal({
   const [includeChecked, setIncludeChecked] = useState(true);
   const [includePrices, setIncludePrices] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const todayIso = useJhbTodayIso();
 
   const totalCheckedAvailable = useMemo(() => {
     const orderChecked = checkedIds.filter((id) => (order[id] || 0) > 0 && byId.has(id)).length;
@@ -73,7 +79,9 @@ export function OrderPdfModal({
         customItems,
         budget,
         ownedCards,
+        catalogueMeta,
         catalogueUpdated,
+        todayOverride: todayIso,
         sortByAisle,
         showUnitPrices,
         includeChecked,
@@ -85,7 +93,9 @@ export function OrderPdfModal({
       customItems,
       budget,
       ownedCards,
+      catalogueMeta,
       catalogueUpdated,
+      todayIso,
       sortByAisle,
       showUnitPrices,
       includeChecked,
@@ -144,7 +154,7 @@ export function OrderPdfModal({
       if (navigator.canShare && navigator.canShare({files: [file]})) {
         await navigator.share({
           title: 'Grocery Buddy ZA Shopping List',
-          text: `${summary.totalItems} items - Est. total ${formatZar(summary.totalCost)}`,
+          text: `${summary.totalItems} items - Est. total ${formatZar(summary.totalCost)}\n${buildShareFooterLine('list')}`,
           files: [file],
         });
       } else {

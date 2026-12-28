@@ -101,6 +101,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        includeManifestIcons: false,
         includeAssets: [
           'favicon.ico',
           'favicon.svg',
@@ -121,12 +122,20 @@ export default defineConfig(() => {
         ],
         manifest: pwaManifest,
         workbox: {
-          importScripts: ['sw-cleanup.js'],
+          importScripts: ['sw-cleanup.js', 'sw-push.js'],
           skipWaiting: true,
           clientsClaim: true,
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globPatterns: [
+            'index.html',
+            'assets/index-*.css',
+            'assets/index-*.js',
+            'assets/vendor-*.js',
+            'assets/rolldown-runtime-*.js',
+            'assets/categories-*.js',
+            'assets/format-*.js',
+          ],
           globIgnores: [
             '**/og-preview.png',
             '**/screenshot-mobile.png',
@@ -135,6 +144,28 @@ export default defineConfig(() => {
             '**/icon-maskable-512.png',
             'assets/aistudio/**',
             'img/**',
+            '**/catalogue-*.webp',
+            '**/catalogue-*.jpg',
+            '**/firebase-*.js',
+            '**/barcode-*.js',
+            '**/orderPdf-*.js',
+            '**/mealPlanPdf-*.js',
+            '**/html2canvas-*.js',
+            '**/index.es-*.js',
+            '**/purify.es-*.js',
+            '**/jspdf*.js',
+            '**/ContentStudioPage-*.js',
+            '**/ImageFinderPage-*.js',
+            '**/MetricsPage-*.js',
+            '**/BasketIndexPage-*.js',
+            '**/BuddyView-*.js',
+            '**/SpecialsView-*.js',
+            '**/OrderView-*.js',
+            '**/PantryMealBuddyView-*.js',
+            '**/StokvelView-*.js',
+            '**/SaveTechCacheView-*.js',
+            '**/BarcodeScannerModal-*.js',
+            '**/ReceiptScannerModal-*.js',
           ],
           navigateFallbackDenylist: [
             /^\/api\//,
@@ -145,7 +176,21 @@ export default defineConfig(() => {
           ],
           runtimeCaching: [
             {
-              urlPattern: /\/catalogue(?:-index|-cat-[a-z]+)?\.json$/i,
+              urlPattern: /\/assets\/[^/]+\.js$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'lazy-js-chunks-cache',
+                expiration: {
+                  maxEntries: 80,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/catalogue(?:-top|-index|-cat-[a-z]+)?\.json$/i,
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'catalogue-json-cache',
@@ -160,16 +205,30 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/product-images\.json$/i,
+              urlPattern: /\/price-history\/[a-z0-9-]+\.json$/i,
               handler: 'StaleWhileRevalidate',
               options: {
-                cacheName: 'product-images-manifest-cache',
+                cacheName: 'price-history-cache',
                 expiration: {
-                  maxEntries: 4,
+                  maxEntries: 16,
                   maxAgeSeconds: 60 * 60 * 24 * 7,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/product-images(?:-(?:brand-[a-z0-9]+|brand|[a-z]+-[a-z0-9]+|[a-z]+))?\.json$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'product-images-manifest-cache',
+                expiration: {
+                  maxEntries: 80,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [200],
                 },
               },
             },

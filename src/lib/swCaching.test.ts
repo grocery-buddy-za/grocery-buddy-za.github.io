@@ -9,11 +9,15 @@ describe('service worker image caching rules', () => {
     'utf8'
   );
 
-  it('loads sw-cleanup.js via workbox importScripts', () => {
-    assert.match(viteConfig, /importScripts:\s*\[\s*'sw-cleanup\.js'\s*\]/);
+  it('loads sw-cleanup.js and sw-push.js via workbox importScripts', () => {
+    assert.match(viteConfig, /importScripts:\s*\[\s*'sw-cleanup\.js'\s*,\s*'sw-push\.js'\s*\]/);
     assert.ok(
       fs.existsSync(path.resolve(process.cwd(), 'public/sw-cleanup.js')),
       'public/sw-cleanup.js must exist'
+    );
+    assert.ok(
+      fs.existsSync(path.resolve(process.cwd(), 'public/sw-push.js')),
+      'public/sw-push.js must exist'
     );
   });
 
@@ -57,5 +61,41 @@ describe('service worker image caching rules', () => {
         );
       }
     }
+  });
+
+  it('excludes heavy lazy chunks from first-visit precache and caches them on demand', () => {
+    for (const pattern of [
+      'firebase-*.js',
+      'barcode-*.js',
+      'orderPdf-*.js',
+      'mealPlanPdf-*.js',
+      'ContentStudioPage-*.js',
+      'BuddyView-*.js',
+    ]) {
+      assert.ok(
+        viteConfig.includes(pattern),
+        `globIgnores must exclude ${pattern} from first-visit precache`
+      );
+    }
+    assert.ok(
+      viteConfig.includes("cacheName: 'lazy-js-chunks-cache'"),
+      'runtimeCaching must cache lazy JS chunks on demand for offline use'
+    );
+    assert.ok(
+      viteConfig.includes('-top|-index|-cat-'),
+      'catalogue runtimeCaching must include catalogue-top.json'
+    );
+    assert.ok(
+      viteConfig.includes('includeManifestIcons: false'),
+      'includeManifestIcons must be false to exclude large 512px icons from first-visit precache'
+    );
+    assert.ok(
+      viteConfig.includes('brand-[a-z0-9]+'),
+      'product image manifest runtimeCaching must include sharded brand files'
+    );
+    assert.ok(
+      viteConfig.includes('[a-z]+-[a-z0-9]+'),
+      'product image manifest runtimeCaching must include sharded per-store files'
+    );
   });
 });

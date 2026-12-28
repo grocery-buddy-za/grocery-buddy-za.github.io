@@ -17,7 +17,11 @@ import {readSignInDismissed, useShopperAccount, useShopperActions} from './hooks
 import {parseValidAppView, parseValidOpenParam, resolveInitialAppView, stripOpenParamFromUrl} from './lib/authHelpers';
 import {isContentAdminPath} from './lib/contentPost';
 import {isImageFinderAdminPath} from './lib/imageFinder';
-import {isAnalyticsAdminPath, trackEvent} from './lib/analytics';
+import {
+  isAnalyticsAdminPath,
+  trackDailyLinkVisitOncePerSession,
+  trackEvent,
+} from './lib/analytics';
 import {recordInstallVisitOncePerSession} from './lib/installPromo';
 import {isBasketIndexPath} from './lib/basketIndex';
 import {AskBuddyLauncher} from './components/ask/AskBuddyLauncher';
@@ -101,8 +105,8 @@ export default function App() {
 
   const catHook = useAppCatalogue(view === 'signin', recordSnapshotUpdater);
   const {
-    catalogue, catalogueMeta, catalogueStatus, catalogueWarning,
-    byId, catalogueBootStartedRef, loadCategoryChunk, loadCatalogueData,
+    catalogue, catalogueMeta, catalogueStatus, catalogueWarning, fullCatalogueLoaded,
+    isLoadingFullCatalogue, fullCatalogueError, ensureFullCatalogue, retryFullCatalogue, byId, catalogueBootStartedRef, loadCategoryChunk, loadCatalogueData,
   } = catHook;
 
   const nav = useAppNavigation({
@@ -136,15 +140,9 @@ export default function App() {
 
   const openProduct = nav.openProductId ? byId.get(nav.openProductId) || null : null;
   const anyModalOpen =
-    openProduct !== null ||
-    nav.familySyncOpen ||
-    nav.legalTab !== null ||
-    welcomeOpen ||
-    profileOpen ||
-    feedbackExpanded ||
-    priceCheckScannerOpen ||
-    budgetSetupOpen ||
-    receiptScannerOpen;
+    openProduct !== null || nav.familySyncOpen || nav.legalTab !== null ||
+    welcomeOpen || profileOpen || feedbackExpanded ||
+    priceCheckScannerOpen || budgetSetupOpen || receiptScannerOpen;
 
   const chrome = useAppChrome({view, notFoundRoute, appState, anyModalOpen});
 
@@ -175,7 +173,9 @@ export default function App() {
       window.history.replaceState(window.history.state, '', stripOpenParamFromUrl(window.location));
     }
 
+    if (isContentRoute) void ensureFullCatalogue();
     trackEvent('app_open');
+    trackDailyLinkVisitOncePerSession();
     recordInstallVisitOncePerSession();
     const onInstalled = () => trackEvent('pwa_installed');
     window.addEventListener('appinstalled', onInstalled);
@@ -183,10 +183,21 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const handleSetQuickItemQuery = useCallback(
+    (q: string) => {
+      if (q.trim()) void ensureFullCatalogue();
+      chrome.setQuickItemQuery(q);
+    },
+    [chrome, ensureFullCatalogue]
+  );
+  const openBarcodeScanner = () => { void ensureFullCatalogue(); setPriceCheckScannerOpen(true); };
+  const openReceiptScanner = () => { void ensureFullCatalogue(); setReceiptScannerOpen(true); };
+
   const actions = useShopperActions({
     appState,
     updateState,
     catalogue,
+    catalogueMeta,
     byId,
     user,
     fbAuthUid,
@@ -244,12 +255,13 @@ export default function App() {
 
   const handleQuickItemShortcut = useCallback(
     (query: string) => {
+      if (query.trim()) void ensureFullCatalogue();
       chrome.setQuickItemQuery(query);
       setQuickSearchNonce((n) => n + 1);
       if (view !== 'buddy') nav.pushViewHistory('buddy');
       setView('buddy');
     },
-    [chrome, nav, view]
+    [chrome, ensureFullCatalogue, nav, view]
   );
 
   const openWrongPriceFeedback = useCallback(
@@ -372,16 +384,7 @@ export default function App() {
       {chrome.mapsQuotaExceeded && (
         <div className="shrink-0 bg-[var(--gb-warning-bg)] border-b border-[var(--gb-border)] text-[var(--gb-warning)] px-4 py-2 text-xs md:text-sm text-center z-20">
           <span>
-            Google Maps Platform quota reached. If you are the app owner, visit{' '}
-            <a
-              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-semibold"
-            >
-              maps developer site
-            </a>{' '}
-            for instructions to update your account.
+            Nearby-store maps are temporarily unavailable. Your lists, specials and comparisons still work.
           </span>
         </div>
       )}
@@ -423,7 +426,7 @@ export default function App() {
         catalogue={catalogue}
         catalogueMeta={catalogueMeta}
         catalogueStatus={catalogueStatus}
-        catalogueWarning={catalogueWarning}
+        catalogueWarning={catalogueWarning} fullCatalogueLoaded={fullCatalogueLoaded} isLoadingFullCatalogue={isLoadingFullCatalogue} fullCatalogueError={fullCatalogueError} onRetryFullCatalogue={() => void retryFullCatalogue()}
         byId={byId}
         ownedCards={ownedCards}
         costPerExtraStore={costPerExtraStore}
@@ -436,7 +439,7 @@ export default function App() {
         quickItemQuery={chrome.quickItemQuery}
         quickSearchNonce={quickSearchNonce}
         homeResetNonce={homeResetNonce}
-        onSetQuickItemQuery={chrome.setQuickItemQuery}
+        onSetQuickItemQuery={handleSetQuickItemQuery}
         onToggleUnitPrices={chrome.toggleUnitPrices}
         onLoadCategoryChunk={loadCategoryChunk}
         onRetryCatalogue={() => void loadCatalogueData(() => true)}
@@ -444,7 +447,7 @@ export default function App() {
         onNavigate={handleNavigate}
         onOpenProduct={nav.handleOpenProduct}
         onOpenFamilySync={nav.handleOpenFamilySync}
-        onOpenBarcodeScanner={() => setPriceCheckScannerOpen(true)}
+        onOpenBarcodeScanner={openBarcodeScanner}
         onOpenHowItWorks={() => setWelcomeOpen(true)}
         onOpenProfile={() => setProfileOpen(true)}
         onReportWrongPrice={openWrongPriceFeedback}
@@ -462,7 +465,8 @@ export default function App() {
         onStepChange={setBuddyStep}
         onNotify={chrome.notify}
         onOpenBudgetSetup={() => setBudgetSetupOpen(true)}
-        onOpenReceiptScanner={() => setReceiptScannerOpen(true)}
+        onOpenReceiptScanner={openReceiptScanner}
+        onEnsureFullCatalogue={ensureFullCatalogue}
         actions={actions}
       />
 
@@ -472,7 +476,7 @@ export default function App() {
         orderCount={orderCount}
         profileOpen={profileOpen}
         onNavigate={handleNavigate}
-        onOpenScanner={() => setPriceCheckScannerOpen(true)}
+        onOpenScanner={openBarcodeScanner}
         onOpenProfile={() => setProfileOpen(true)}
       />
 

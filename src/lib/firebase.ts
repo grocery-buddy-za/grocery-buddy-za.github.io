@@ -29,6 +29,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
@@ -1457,6 +1458,100 @@ export async function saveFeedbackToCloud(
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
+}
+
+export async function loadProductPriceConfirmations(
+  productKey: string
+): Promise<Array<{
+  id: string;
+  store: import('../types/grocery').ShopKey;
+  productKey: string;
+  price: number;
+  sameAsListed: boolean;
+  timestampMs: number;
+}>> {
+  const cleanKey = productKey.trim().toLowerCase();
+  if (!/^[a-z0-9_-]{3,120}$/.test(cleanKey)) return [];
+  try {
+    const q = query(
+      collection(db, 'priceConfirmations'),
+      where('productKey', '==', cleanKey),
+      limit(30)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => {
+        const data = d.data() as Record<string, unknown>;
+        const ts = data.timestamp;
+        const timestampMs =
+          ts instanceof Timestamp
+            ? ts.toMillis()
+            : typeof ts === 'number'
+              ? ts
+              : 0;
+        return {
+          id: d.id,
+          store: String(data.store || '') as import('../types/grocery').ShopKey,
+          productKey: String(data.productKey || ''),
+          price: Number(data.price),
+          sameAsListed: Boolean(data.sameAsListed),
+          timestampMs,
+        };
+      })
+      .filter((r) => Number.isFinite(r.price) && r.price > 0 && r.timestampMs > 0);
+  } catch {
+    return [];
+  }
+}
+
+export async function submitPriceConfirmation(input: {
+  uid: string;
+  store: import('../types/grocery').ShopKey;
+  productKey: string;
+  price: number;
+  sameAsListed: boolean;
+}): Promise<{id: string; quotaUsed: number}> {
+  const cleanKey = input.productKey.trim().toLowerCase();
+  if (!/^[a-z0-9_-]{3,120}$/.test(cleanKey)) {
+    throw new Error('Invalid product key.');
+  }
+  const roundedPrice = Math.round(input.price * 100) / 100;
+  if (!Number.isFinite(roundedPrice) || roundedPrice <= 0 || roundedPrice > 100_000) {
+    throw new Error('Enter a valid price in Rand.');
+  }
+
+  const dayKey = new Date().toISOString().slice(0, 10);
+  const quotaRef = doc(db, 'users', input.uid, 'priceCheckQuota', dayKey);
+  const quotaSnap = await getDoc(quotaRef);
+  const currentCount = quotaSnap.exists() ? Number(quotaSnap.data().count || 0) : 0;
+  if (currentCount >= 10) {
+    throw new Error('Daily limit reached (10 price checks per day). Thanks for helping!');
+  }
+
+  const randSuffix =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+      : Math.random().toString(36).slice(2, 14);
+  const confirmId = `pc-${Date.now().toString(36)}-${randSuffix}`;
+  const confirmRef = doc(db, 'priceConfirmations', confirmId);
+
+  const batch = writeBatch(db);
+  // Anonymous record: strictly NO uid, email, displayName, or personal data.
+  batch.set(confirmRef, {
+    store: input.store,
+    productKey: cleanKey,
+    price: roundedPrice,
+    sameAsListed: input.sameAsListed,
+    timestamp: serverTimestamp(),
+  });
+  batch.set(quotaRef, {
+    day: dayKey,
+    count: currentCount + 1,
+    updatedAt: serverTimestamp(),
+  });
+  await batch.commit();
+
+  return {id: confirmId, quotaUsed: currentCount + 1};
 }
 
 const VIEWED_ITEMS_SESSION_KEY = 'gb_viewed_items_v1';
