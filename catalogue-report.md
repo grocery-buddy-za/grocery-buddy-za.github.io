@@ -16,7 +16,7 @@
 | woolworths | 8024 | 8024 (0%) | 2026-12-08 → 2027-01-03 (26d) | 0 | 0 | 1204 | 0 | 0 | 0 | 435 | WARN |
 | makro | 4180 | 4180 (0%) | 2026-12-09 → 2026-12-28 (19d) | 0 | 0 | 0 | 0 | 0 | 0 | 100 | WARN |
 | dischem | 6567 | 6567 (0%) | 2026-12-06 → 2026-12-29 (23d) | 0 | 0 | 0 | 0 | 0 | 0 | 1393 | WARN |
-| clicks | 7687 | 7687 (0%) | 2026-12-06 → 2026-12-28 (22d) | 0 | 0 | 0 | 0 | 0 | 0 | 1820 | WARN |
+| clicks | 16948 | 7687 (+120.48%) | 2026-12-21 → 2026-12-28 (7d) | 0 | 0 | 0 | 0 | 25 | 1 | 4573 | WARN |
 
 ## checkers
 
@@ -304,40 +304,40 @@
 
 ## clicks
 
-- **Products:** 7687 (previous: 7687, 0%)
-- **Valid dates:** 2026-12-06 → 2026-12-28 (22 days)
+- **Products:** 16948 (previous: 7687, +120.48%)
+- **Valid dates:** 2026-12-21 → 2026-12-28 (7 days)
 
 ### Worst 30 flagged items (max 30)
 
 | # | Level | Product | Price | Flags | Details |
 | ---: | --- | --- | ---: | --- | --- |
-| 1 | WARN | A.Vogel Prostasan Prostate Capsules 30 | R515.00 | missing_size | No size, weight, volume, or pack count in name |
-| 2 | WARN | A.Vogel Sore Throat Spray | R417.00 | missing_size | No size, weight, volume, or pack count in name |
-| 3 | WARN | Accu-Check Active Blood Glucose Monitoring System | R261.00 | missing_size | No size, weight, volume, or pack count in name |
-| 4 | WARN | Accu-Check Active Test Strips 50 Strips | R128.00 | missing_size | No size, weight, volume, or pack count in name |
-| 5 | WARN | Accu-Check Instant Meter | R299.00 | missing_size | No size, weight, volume, or pack count in name |
-| 6 | WARN | Accu-Check Instant Test Strips 50 Strips | R135.00 | missing_size | No size, weight, volume, or pack count in name |
-| 7 | WARN | Accu-Check Performa Test Strips 50 Strips | R159.00 | missing_size | No size, weight, volume, or pack count in name |
-| 8 | WARN | Accu-Check Softclix Lancets 25 Lancets | R126.00 | missing_size | No size, weight, volume, or pack count in name |
-| 9 | WARN | Addis Comfi Grip Dustpan & Brush Set | R111.00 | missing_size | No size, weight, volume, or pack count in name |
-| 10 | WARN | Addis Shoe Brush Black \| Shoe Polish Brush & Shoe Cleaning Brush | R81.99 | missing_size | No size, weight, volume, or pack count in name |
-| 11 | WARN | Afri True Afro Comb | R49.99 | missing_size | No size, weight, volume, or pack count in name |
-| 12 | WARN | Afri True At Wide Edge Satin Bonnet | R49.99 | missing_size | No size, weight, volume, or pack count in name |
-| 13 | WARN | Afri True Detangling Brush | R79.99 | missing_size | No size, weight, volume, or pack count in name |
-| 14 | WARN | Afri True Double Sided Brush | R99.99 | missing_size | No size, weight, volume, or pack count in name |
-| 15 | WARN | Afri True Durag | R130.00 | missing_size | No size, weight, volume, or pack count in name |
-| 16 | WARN | Afri True Hair Bonnet Satin | R49.99 | missing_size | No size, weight, volume, or pack count in name |
-| 17 | WARN | Afri True Mesh Wig Cap | R34.99 | missing_size | No size, weight, volume, or pack count in name |
-| 18 | WARN | Afri True Satin Tie Bonnet | R120.00 | missing_size | No size, weight, volume, or pack count in name |
-| 19 | WARN | Afri True Scalp Brush | R59.99 | missing_size | No size, weight, volume, or pack count in name |
-| 20 | WARN | Afri True Shower Cap | R59.99 | missing_size | No size, weight, volume, or pack count in name |
-| 21 | WARN | Afri True Sponge Brush | R69.99 | missing_size | No size, weight, volume, or pack count in name |
-| 22 | WARN | Afri True Wide Tooth Comb | R79.99 | missing_size | No size, weight, volume, or pack count in name |
-| 23 | WARN | Afri True Wig Grip | R69.99 | missing_size | No size, weight, volume, or pack count in name |
-| 24 | WARN | Afri True Wig Stand | R49.99 | missing_size | No size, weight, volume, or pack count in name |
-| 25 | WARN | Air Scents Air Enhancer Cotton Fresh | R26.99 | missing_size | No size, weight, volume, or pack count in name |
-| 26 | WARN | Air Scents Air Enhancer Floral Bouquet | R26.99 | missing_size | No size, weight, volume, or pack count in name |
-| 27 | WARN | Airmune Immune System Supporter 10 Effervescent Tablets | R119.00 | missing_size | No size, weight, volume, or pack count in name |
-| 28 | WARN | Airmune Immune System Supporter Citrus 30 Effervescent Tablets | R292.00 | missing_size | No size, weight, volume, or pack count in name |
-| 29 | WARN | Allergan Optive UDV | R228.00 | missing_size | No size, weight, volume, or pack count in name |
-| 30 | WARN | Always Everyday Pantyliners Unscented 40 Pantyliners | R55.99 | missing_size | No size, weight, volume, or pack count in name |
+| 1 | WARN | Smudge Matte Lipstick Oops | R64.99 | price_swing, missing_size | Price swung +100%: R32.49 → R64.99 (was 2026-12-15); No size, weight, volume, or pack count in name |
+| 2 | WARN | Smudge Long Lasting Liquid Matte Lipstick Creamy | R79.99 | price_swing, missing_size | Price swung +100%: R39.99 → R79.99 (was 2026-12-15); No size, weight, volume, or pack count in name |
+| 3 | WARN | Smudge Matte Finish Foundation Stick Medium Beige | R79.99 | price_swing, missing_size | Price swung +100%: R39.99 → R79.99 (was 2026-12-15); No size, weight, volume, or pack count in name |
+| 4 | WARN | Smudge Felt Tip Liner Black | R62.99 | price_swing, missing_size | Price swung +100%: R31.50 → R62.99 (was 2026-12-15); No size, weight, volume, or pack count in name |
+| 5 | WARN | Smudge Lip Stain Woke | R54.99 | price_swing, missing_size | Price swung +100%: R27.50 → R54.99 (was 2026-12-15); No size, weight, volume, or pack count in name |
+| 6 | WARN | Smudge Brow Fix | R39.99 | price_swing, missing_size | Price swung +100%: R20.00 → R39.99 (was 2026-12-15); No size, weight, volume, or pack count in name |
+| 7 | WARN | NYX Professional Makeup Pro Palette Highlight & Contour | R65.00 | price_swing, missing_size | Price swung -90%: R649.00 → R65.00 (was 2026-12-15); No size, weight, volume, or pack count in name |
+| 8 | WARN | Gillette Disposable Razors Blue 3 Comfort | R120.00 | price_swing, missing_size | Price swung +76%: R67.99 → R120.00 (was 2026-12-15); No size, weight, volume, or pack count in name |
+| 9 | WARN | Smudge Kohl Pencil Navy Blue 0.78g | R24.99 | price_swing | Price swung +100%: R12.49 → R24.99 (was 2026-12-15) |
+| 10 | WARN | Smudge Natural Bronzing Powder 9g | R67.99 | price_swing | Price swung +100%: R33.99 → R67.99 (was 2026-12-15) |
+| 11 | WARN | Avent Nipple Shield Small Pair | R39.00 | price_swing, missing_size | Price swung -67%: R117.00 → R39.00 (was 2026-12-15); No size, weight, volume, or pack count in name |
+| 12 | WARN | Smudge Gel Eyeliner Dark Blue 0.78g | R34.99 | price_swing | Price swung +100%: R17.50 → R34.99 (was 2026-12-15) |
+| 13 | WARN | Smudge Retractable Eye Liner Green 0.35g | R33.99 | price_swing | Price swung +100%: R17.00 → R33.99 (was 2026-12-15) |
+| 14 | WARN | Smudge Brow Pencil Black 0.78g | R32.99 | price_swing | Price swung +100%: R16.50 → R32.99 (was 2026-12-15) |
+| 15 | WARN | Smudge Gel Lip Liner Vamp Purple 0.78g | R32.99 | price_swing | Price swung +100%: R16.50 → R32.99 (was 2026-12-15) |
+| 16 | WARN | L'Oreal Color Riche Lip Liner Couture Beige | R19.00 | price_swing, missing_size | Price swung -66%: R56.70 → R19.00 (was 2026-12-15); No size, weight, volume, or pack count in name |
+| 17 | WARN | Bump Patrol Razor Bump Solution 30ml | R66.99 | price_swing | Price swung +97%: R33.99 → R66.99 (was 2026-12-15) |
+| 18 | WARN | Exclamation Inspired Body & Hair Mist 220ml | R22.00 | price_swing | Price swung -74%: R85.00 → R22.00 (was 2026-12-15) |
+| 19 | WARN | Ralph Lauren Polo Red Eau de Toilette 75ml | R1900.00 | price_swing | Price swung +70%: R1120.00 → R1900.00 (was 2026-12-15) |
+| 20 | WARN | Oh So Heavenly Pearls Of Pleasure Lip Balm 4.6g | R29.99 | price_swing | Price swung +67%: R17.99 → R29.99 (was 2026-12-15) |
+| 21 | WARN | Oh So Heavenly Crushed Candy Bubble Lip Balm 8g | R46.99 | price_swing | Price swung +67%: R28.19 → R46.99 (was 2026-12-15) |
+| 22 | WARN | Oh So Heavenly Summer Berry Bubble Lip Balm 8g | R46.99 | price_swing | Price swung +67%: R28.19 → R46.99 (was 2026-12-15) |
+| 23 | WARN | Oh So Heavenly Vanilla Glaze Bubble Lip Balm 8g | R46.99 | price_swing | Price swung +67%: R28.19 → R46.99 (was 2026-12-15) |
+| 24 | WARN | Benzac AC 5 Gel 40g | R335.00 | price_swing | Price swung +67%: R201.00 → R335.00 (was 2026-12-06) |
+| 25 | WARN | Benzac AC 5 Wash 100g | R335.00 | price_swing | Price swung +67%: R201.00 → R335.00 (was 2026-12-15) |
+| 26 | WARN | Made 4 Baby Wide- Neck Bottle Mustard 250ml | R54.99 | duplicate_diff_price | Duplicate product in clicks with 2 prices: R54.99, R59.99 |
+| 27 | WARN | Made 4 Baby Wide-Neck Bottle Mustard 250ml | R59.99 | duplicate_diff_price | Duplicate product in clicks with 2 prices: R54.99, R59.99 |
+| 28 | WARN | 3CP Anti-Bacterial Mouthwash & Gargle Spearmint+10 Lozenges | R139.00 | missing_size | No size, weight, volume, or pack count in name |
+| 29 | WARN | 7th Heaven Face Sheet Mask Unicorn | R34.99 | missing_size | No size, weight, volume, or pack count in name |
+| 30 | WARN | 7th Heaven Ladies Charcoal Peel Off Mask | R34.99 | missing_size | No size, weight, volume, or pack count in name |
