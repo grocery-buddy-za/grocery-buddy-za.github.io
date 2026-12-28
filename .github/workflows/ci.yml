@@ -31,6 +31,12 @@ jobs:
       - name: Merge and validate per-shop catalogue files
         run: node scripts/merge-catalogue.mjs
 
+      - name: Split catalogue into search index and category files
+        run: npx tsx scripts/split-catalogue.mjs --force
+
+      - name: Update price history from split catalogue
+        run: npx tsx scripts/update-price-history.mjs
+
       - name: Verify catalogue quality gate
         run: node scripts/verify-catalogue.mjs --gate --no-report
 

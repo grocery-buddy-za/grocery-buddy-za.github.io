@@ -562,10 +562,13 @@ export function verifyCatalogueData(master, index, options = {}) {
 
   const masterUpdatedMs = parseComparableTimestamp(masterUpdated);
   const indexUpdatedMs = parseComparableTimestamp(indexUpdated);
-  if (masterUpdatedMs !== null && indexUpdatedMs !== null && masterUpdatedMs < indexUpdatedMs) {
-    errors.push(
-      `Master updated (${masterUpdated}) is older than index updated (${indexUpdated}).`
-    );
+  if (masterUpdated !== indexUpdated && (masterUpdated || indexUpdated)) {
+    const msg =
+      masterUpdatedMs !== null && indexUpdatedMs !== null && masterUpdatedMs < indexUpdatedMs
+        ? `BLOCKING: Master updated (${masterUpdated}) is older than index updated (${indexUpdated}).`
+        : `BLOCKING: Master updated (${masterUpdated || 'missing'}) differs from index updated (${indexUpdated || 'missing'}).`;
+    blockingErrors.push(msg);
+    errors.push(msg);
   }
 
   const indexKeys = Object.keys(indexShops);
@@ -583,26 +586,50 @@ export function verifyCatalogueData(master, index, options = {}) {
     const masterItems =
       inMaster && Array.isArray(masterMeta?.items) ? masterMeta.items.length : inMaster ? 0 : null;
 
-    const validFrom =
-      (typeof indexMeta?.validFrom === 'string' && indexMeta.validFrom.trim()) ||
-      (typeof masterMeta?.validFrom === 'string' && masterMeta.validFrom.trim()) ||
-      '';
-    const validUntil =
-      (typeof indexMeta?.validUntil === 'string' && indexMeta.validUntil.trim()) ||
-      (typeof masterMeta?.validUntil === 'string' && masterMeta.validUntil.trim()) ||
-      '';
+    const masterValidFrom =
+      typeof masterMeta?.validFrom === 'string' ? masterMeta.validFrom.trim() : '';
+    const indexValidFrom =
+      typeof indexMeta?.validFrom === 'string' ? indexMeta.validFrom.trim() : '';
+    const masterValidUntil =
+      typeof masterMeta?.validUntil === 'string' ? masterMeta.validUntil.trim() : '';
+    const indexValidUntil =
+      typeof indexMeta?.validUntil === 'string' ? indexMeta.validUntil.trim() : '';
+
+    const validFrom = indexValidFrom || masterValidFrom;
+    const validUntil = indexValidUntil || masterValidUntil;
 
     const daysLeft = computeDaysLeft(validUntil, today);
     let status = 'ok';
 
     if (inIndex && !inMaster) {
       status = 'error';
-      errors.push(`Shop "${shop}" is in catalogue-index.json but missing from catalogue.json.`);
-    } else if (inIndex && inMaster && masterItems !== indexItems) {
+      const msg = `BLOCKING: Shop "${shop}" is in catalogue-index.json but missing from catalogue.json.`;
+      blockingErrors.push(msg);
+      errors.push(msg);
+    } else if (inMaster && !inIndex) {
       status = 'error';
-      errors.push(
-        `Shop "${shop}" item count mismatch: master has ${masterItems}, index has ${indexItems}.`
-      );
+      const msg = `BLOCKING: Shop "${shop}" is in catalogue.json but missing from catalogue-index.json.`;
+      blockingErrors.push(msg);
+      errors.push(msg);
+    } else if (inIndex && inMaster) {
+      if (masterItems !== indexItems) {
+        status = 'error';
+        const msg = `BLOCKING: Shop "${shop}" item count mismatch: master has ${masterItems}, index has ${indexItems}.`;
+        blockingErrors.push(msg);
+        errors.push(msg);
+      }
+      if (masterValidFrom !== indexValidFrom) {
+        status = 'error';
+        const msg = `BLOCKING: Shop "${shop}" validFrom mismatch: master has ${masterValidFrom || 'missing'}, index has ${indexValidFrom || 'missing'}.`;
+        blockingErrors.push(msg);
+        errors.push(msg);
+      }
+      if (masterValidUntil !== indexValidUntil) {
+        status = 'error';
+        const msg = `BLOCKING: Shop "${shop}" validUntil mismatch: master has ${masterValidUntil || 'missing'}, index has ${indexValidUntil || 'missing'}.`;
+        blockingErrors.push(msg);
+        errors.push(msg);
+      }
     }
 
     const q = analyzeShopQuality(
@@ -823,10 +850,10 @@ export function generateCatalogueMarkdownReport(report) {
     `- **Master updated:** ${report.masterUpdated || 'unknown'} | **Index updated:** ${report.indexUpdated || 'unknown'}`
   );
   lines.push(
-    `- **Deploy gate:** ${report.deployAllowed ? 'PASS (no empty shops or zero/unreadable prices)' : `BLOCKED (${report.blockingErrors.length} blocking issue${report.blockingErrors.length === 1 ? '' : 's'})`}`
+    `- **Deploy gate:** ${report.deployAllowed ? 'PASS (master/index in sync, no empty shops or zero/unreadable prices)' : `BLOCKED (${report.blockingErrors.length} blocking issue${report.blockingErrors.length === 1 ? '' : 's'})`}`
   );
   lines.push(
-    `- **Policy:** Only zero/unreadable prices or an empty shop stop the deploy. Everything else is a warning. No prices are changed automatically.`
+    `- **Policy:** Zero/unreadable prices, empty shops, and master/index count or date mismatches stop the deploy. Everything else is a warning. No prices are changed automatically.`
   );
   lines.push('');
 

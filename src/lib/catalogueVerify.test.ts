@@ -364,7 +364,7 @@ test('worst items per shop are capped at 30 in catalogue-report.md', () => {
   assert.match(md, /Worst 30 flagged items \(max 30\)/);
 });
 
-test('CLI --gate exits 0 for warning-only sync/quality issues and 1 for zero price or empty shop', () => {
+test('CLI --gate exits 0 for warning-only quality issues and 1 for zero price, empty shop, or master/index mismatch', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gb-verify-gate-'));
   try {
     const masterPath = path.join(tmpDir, 'catalogue.json');
@@ -372,11 +372,11 @@ test('CLI --gate exits 0 for warning-only sync/quality issues and 1 for zero pri
     const reportPath = path.join(tmpDir, 'catalogue-report.md');
     const script = path.resolve(process.cwd(), 'scripts/verify-catalogue.mjs');
 
-    // Warning-only (older master + missing size) passes --gate and writes report
+    // Warning-only (in-sync dates/counts, missing size + >6w span) passes --gate and writes report
     fs.writeFileSync(
       masterPath,
       JSON.stringify({
-        updated: '2026-12-15',
+        updated: '2026-12-18',
         shops: {
           shopA: {validFrom: '2026-12-10', validUntil: '2027-02-20', items: [{name: 'Cream', price: 25}]},
         },
@@ -401,6 +401,105 @@ test('CLI --gate exits 0 for warning-only sync/quality issues and 1 for zero pri
     assert.equal(fs.existsSync(reportPath), true);
     assert.match(fs.readFileSync(reportPath, 'utf8'), /Deploy gate:\*\* PASS/);
 
+    // Mismatched master/index updated date fails --gate
+    fs.writeFileSync(
+      masterPath,
+      JSON.stringify({
+        updated: '2026-12-19',
+        shops: {
+          shopA: {validFrom: '2026-12-10', validUntil: '2027-02-20', items: [{name: 'Cream 250ml', price: 25}]},
+        },
+      })
+    );
+    const updatedMismatchGate = spawnSync(
+      process.execPath,
+      [script, '--master', masterPath, '--index', indexPath, '--today', TODAY, '--gate', '--report', reportPath],
+      {encoding: 'utf8'}
+    );
+    assert.equal(updatedMismatchGate.status, 1);
+    assert.match(updatedMismatchGate.stdout, /BLOCKING.*Master updated/i);
+    assert.match(fs.readFileSync(reportPath, 'utf8'), /Deploy gate:\*\* BLOCKED/);
+
+    // Mismatched shop count fails --gate
+    fs.writeFileSync(
+      masterPath,
+      JSON.stringify({
+        updated: '2026-12-18',
+        shops: {
+          shopA: {
+            validFrom: '2026-12-10',
+            validUntil: '2027-02-20',
+            items: [
+              {name: 'Cream 250ml', price: 25},
+              {name: 'Milk 1L', price: 20},
+            ],
+          },
+        },
+      })
+    );
+    const countMismatchGate = spawnSync(
+      process.execPath,
+      [script, '--master', masterPath, '--index', indexPath, '--today', TODAY, '--gate', '--report', reportPath],
+      {encoding: 'utf8'}
+    );
+    assert.equal(countMismatchGate.status, 1);
+    assert.match(countMismatchGate.stdout, /BLOCKING.*item count mismatch/i);
+
+    // Mismatched shop validUntil fails --gate
+    fs.writeFileSync(
+      masterPath,
+      JSON.stringify({
+        updated: '2026-12-18',
+        shops: {
+          shopA: {validFrom: '2026-12-10', validUntil: '2026-12-29', items: [{name: 'Cream 250ml', price: 25}]},
+        },
+      })
+    );
+    const validUntilMismatchGate = spawnSync(
+      process.execPath,
+      [script, '--master', masterPath, '--index', indexPath, '--today', TODAY, '--gate', '--report', reportPath],
+      {encoding: 'utf8'}
+    );
+    assert.equal(validUntilMismatchGate.status, 1);
+    assert.match(validUntilMismatchGate.stdout, /BLOCKING.*validUntil mismatch/i);
+
+    // Mismatched shop validFrom fails --gate
+    fs.writeFileSync(
+      masterPath,
+      JSON.stringify({
+        updated: '2026-12-18',
+        shops: {
+          shopA: {validFrom: '2026-12-12', validUntil: '2027-02-20', items: [{name: 'Cream 250ml', price: 25}]},
+        },
+      })
+    );
+    const validFromMismatchGate = spawnSync(
+      process.execPath,
+      [script, '--master', masterPath, '--index', indexPath, '--today', TODAY, '--gate', '--report', reportPath],
+      {encoding: 'utf8'}
+    );
+    assert.equal(validFromMismatchGate.status, 1);
+    assert.match(validFromMismatchGate.stdout, /BLOCKING.*validFrom mismatch/i);
+
+    // Shop in master but missing from index fails --gate
+    fs.writeFileSync(
+      masterPath,
+      JSON.stringify({
+        updated: '2026-12-18',
+        shops: {
+          shopA: {validFrom: '2026-12-10', validUntil: '2027-02-20', items: [{name: 'Cream 250ml', price: 25}]},
+          shopB: {validFrom: '2026-12-10', validUntil: '2026-12-26', items: [{name: 'Bread 700g', price: 18}]},
+        },
+      })
+    );
+    const missingInIndexGate = spawnSync(
+      process.execPath,
+      [script, '--master', masterPath, '--index', indexPath, '--today', TODAY, '--gate', '--report', reportPath],
+      {encoding: 'utf8'}
+    );
+    assert.equal(missingInIndexGate.status, 1);
+    assert.match(missingInIndexGate.stdout, /BLOCKING.*shopB.*missing from catalogue-index\.json/i);
+
     // Zero price fails --gate
     fs.writeFileSync(
       masterPath,
@@ -408,6 +507,15 @@ test('CLI --gate exits 0 for warning-only sync/quality issues and 1 for zero pri
         updated: '2026-12-18',
         shops: {
           shopA: {validFrom: '2026-12-10', validUntil: '2026-12-26', items: [{name: 'Milk 1L', price: 0}]},
+        },
+      })
+    );
+    fs.writeFileSync(
+      indexPath,
+      JSON.stringify({
+        updated: '2026-12-18',
+        shops: {
+          shopA: {validFrom: '2026-12-10', validUntil: '2026-12-26', itemCount: 1},
         },
       })
     );
