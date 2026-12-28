@@ -1,17 +1,17 @@
 # Catalogue Quality Report
 
-- **Generated (JHB):** 2026-12-27
+- **Generated (JHB):** 2026-12-28
 - **Master updated:** 2026-12-26 | **Index updated:** 2026-12-26
-- **Deploy gate:** PASS (no empty shops or zero/unreadable prices)
-- **Policy:** Only zero/unreadable prices or an empty shop stop the deploy. Everything else is a warning. No prices are changed automatically.
+- **Deploy gate:** PASS (master/index in sync, no empty shops or zero/unreadable prices)
+- **Policy:** Zero/unreadable prices, empty shops, and master/index count or date mismatches stop the deploy. Everything else is a warning. No prices are changed automatically.
 
 ## Summary by shop
 
 | Shop | Items | Prev / Δ | Dates (span) | Zero / bad price (BLOCK) | Bad item dates | Multi-buy risk | Unlabelled member | >60% swings | Duplicates | Missing size | Status |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| checkers | 12714 | 12714 (0%) | 2026-11-23 → 2026-12-27 (34d) | 0 | 139 | 1662 | 0 | 0 | 0 | 1122 | WARN |
+| checkers | 12714 | 12714 (0%) | 2026-11-23 → 2026-12-27 (34d) | 0 | 147 | 1662 | 0 | 0 | 0 | 1122 | WARN |
 | pnp | 23836 | 23836 (0%) | 2026-11-30 → 2027-03-01 (91d) | 0 | 0 | 988 | 0 | 0 | 0 | 2224 | WARN |
-| shoprite | 6514 | 6514 (0%) | 2026-12-14 → 2026-12-27 (13d) | 0 | 767 | 743 | 0 | 0 | 0 | 354 | WARN |
+| shoprite | 8033 | 6514 (+23.32%) | 2026-12-28 → 2027-01-03 (6d) | 0 | 0 | 513 | 1725 | 54 | 1 | 843 | WARN |
 | spar | 8062 | 8684 (-7.16%) | 2026-12-18 → 2026-12-27 (9d) | 0 | 0 | 304 | 605 | 49 | 0 | 1 | WARN |
 | woolworths | 8024 | 8024 (0%) | 2026-12-08 → 2027-01-03 (26d) | 0 | 0 | 1204 | 0 | 0 | 0 | 435 | WARN |
 | makro | 4180 | 4180 (0%) | 2026-12-09 → 2026-12-28 (19d) | 0 | 0 | 0 | 0 | 0 | 0 | 100 | WARN |
@@ -22,6 +22,7 @@
 
 - **Products:** 12714 (previous: 12714, 0%)
 - **Valid dates:** 2026-11-23 → 2026-12-27 (34 days)
+- **Shop date warning:** Expired 1 day ago (2026-12-27)
 
 ### Worst 30 flagged items (max 30)
 
@@ -34,29 +35,29 @@
 | 5 | WARN | Dettol Skin Detox Hygiene Bath Soap Bar 175g | R99.00 | multibuy_as_single | Bundle price R99.00 for 8 stored as item price (single R21.99) |
 | 6 | WARN | ACS Multipurpose Contact Lens Solution Starter Pack | R146.99 | multibuy_as_single, missing_size | Bundle price R146.99 for 2 stored as item price (single R104.99); No size, weight, volume, or pack count in name |
 | 7 | WARN | ACS Softlens All In 1 Contact Lens Solution Starter Pack | R118.99 | multibuy_as_single, missing_size | Bundle price R118.99 for 2 stored as item price (single R84.99); No size, weight, volume, or pack count in name |
-| 8 | WARN | Barbie Camera with Candy | R79.98 | multibuy_as_single, missing_size | Bundle price R79.98 for 2 stored as item price (single R49.99); No size, weight, volume, or pack count in name |
-| 9 | WARN | Belgravia Gin & Dark Cherry Cans 6 x 440ml | R260.00 | bad_date, multibuy_as_single | Item expired 3d ago (2026-12-24); Bundle price R260.00 for 2 stored as item price (single R154.99) |
-| 10 | WARN | Belgravia Gin & Dry Lemon Cans 6 x 440ml | R260.00 | bad_date, multibuy_as_single | Item expired 3d ago (2026-12-24); Bundle price R260.00 for 2 stored as item price (single R154.99) |
-| 11 | WARN | Belgravia Gin & Tonic Cans 6 x 440ml | R260.00 | bad_date, multibuy_as_single | Item expired 3d ago (2026-12-24); Bundle price R260.00 for 2 stored as item price (single R154.99) |
-| 12 | WARN | Breezer Blueberry Spirit Cooler Bottles 6 x 275ml | R210.00 | bad_date, multibuy_as_single | Item expired 3d ago (2026-12-24); Bundle price R210.00 for 2 stored as item price (single R124.99) |
-| 13 | WARN | Candy Toys Dinosaur Puzzle Maze Candy | R87.98 | multibuy_as_single, missing_size | Bundle price R87.98 for 2 stored as item price (single R54.99); No size, weight, volume, or pack count in name |
-| 14 | WARN | Cape Fynbos Bubbly Chardonnay Cans 4 x 250ml | R200.00 | bad_date, multibuy_as_single | Item expired 3d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
-| 15 | WARN | Cape Fynbos Bubbly Rosé 4 x 250ml Cans | R200.00 | bad_date, multibuy_as_single | Item expired 3d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
-| 16 | WARN | Cape Fynbos Bubbly White Moscato Sparkling Wine Cans 4 x 250ml | R200.00 | bad_date, multibuy_as_single | Item expired 3d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
-| 17 | WARN | Cape Fynbos Pink Moscato Bubbly Cans 4 x 250ml | R200.00 | bad_date, multibuy_as_single | Item expired 3d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
-| 18 | WARN | Chillers Punch Caribbean Chaos Spirit Cooler Cans 6 x 440ml | R250.00 | bad_date, multibuy_as_single | Item expired 3d ago (2026-12-24); Bundle price R250.00 for 2 stored as item price (single R154.99) |
-| 19 | WARN | Chillers Punch Ice Citrus Twist Spirit Cooler 6 x 440ml | R250.00 | bad_date, multibuy_as_single | Item expired 3d ago (2026-12-24); Bundle price R250.00 for 2 stored as item price (single R154.99) |
-| 20 | WARN | Chillers Punch Mzansi Sunrise Spirit Cooler Cans 6 x 440ml | R250.00 | bad_date, multibuy_as_single | Item expired 3d ago (2026-12-24); Bundle price R250.00 for 2 stored as item price (single R154.99) |
-| 21 | WARN | Comfitex Premium Super Heavy Flow Unscented Maxi Thick Night Protection Pads 8-Pack | R50.00 | multibuy_as_single, missing_size | Bundle price R50.00 for 2 stored as item price (single R29.99); No size, weight, volume, or pack count in name |
-| 22 | WARN | Dinu Mega Household Towel Roll 2-Pack | R79.00 | multibuy_as_single, missing_size | Bundle price R79.00 for 2 stored as item price (single R59.99); No size, weight, volume, or pack count in name |
-| 23 | WARN | Dinu Rose Collection 2-Ply Bathroom Tissue Roll 18-Pack | R199.00 | multibuy_as_single, missing_size | Bundle price R199.00 for 2 stored as item price (single R139.99); No size, weight, volume, or pack count in name |
-| 24 | WARN | Dinu Rose Collection 2-Ply Bathroom Tissue Roll 9-Pack | R119.00 | multibuy_as_single, missing_size | Bundle price R119.00 for 2 stored as item price (single R89.99); No size, weight, volume, or pack count in name |
-| 25 | WARN | Du Toitskloof Sauvignon Blanc Bottle 750ml | R127.48 | bad_date, multibuy_as_single | Item expired 3d ago (2026-12-24); Bundle price R127.48 for 2 stored as item price (single R84.99) |
-| 26 | WARN | Flying Fish Pressed Lemon Flavoured Premium Beer Bottles 6 x 330ml | R145.00 | bad_date, multibuy_as_single | Item expired 3d ago (2026-12-24); Bundle price R145.00 for 2 stored as item price (single R99.99) |
-| 27 | WARN | Hyper Value Black Refuse Bags 50-Pack | R150.00 | multibuy_as_single, missing_size | Bundle price R150.00 for 2 stored as item price (single R109.99); No size, weight, volume, or pack count in name |
-| 28 | WARN | Just Old Brown Sherry Fortified Wine Carton 1L | R100.00 | bad_date, multibuy_as_single | Item expired 3d ago (2026-12-24); Bundle price R100.00 for 2 stored as item price (single R59.99) |
-| 29 | WARN | Kotex Night Ultra Thin Sanitary Pads with Wings 14-Pack | R80.00 | multibuy_as_single, missing_size | Bundle price R80.00 for 2 stored as item price (single R59.99); No size, weight, volume, or pack count in name |
-| 30 | WARN | Kotex Normal Ultra Thin Sanitary Pads with Wings 20-Pack | R80.00 | multibuy_as_single, missing_size | Bundle price R80.00 for 2 stored as item price (single R59.99); No size, weight, volume, or pack count in name |
+| 8 | WARN | Babalas Rescue+ Original Flavour 13.4g | R30.00 | bad_date, multibuy_as_single | Item expired 1d ago (2026-12-27); Bundle price R30.00 for 2 stored as item price (single R19.99) |
+| 9 | WARN | Babalas Rescue+ Original Flavour Tonic 200ml | R50.00 | bad_date, multibuy_as_single | Item expired 1d ago (2026-12-27); Bundle price R50.00 for 2 stored as item price (single R29.99) |
+| 10 | WARN | Barbie Camera with Candy | R79.98 | multibuy_as_single, missing_size | Bundle price R79.98 for 2 stored as item price (single R49.99); No size, weight, volume, or pack count in name |
+| 11 | WARN | Belgravia Gin & Dark Cherry Cans 6 x 440ml | R260.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R260.00 for 2 stored as item price (single R154.99) |
+| 12 | WARN | Belgravia Gin & Dry Lemon Cans 6 x 440ml | R260.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R260.00 for 2 stored as item price (single R154.99) |
+| 13 | WARN | Belgravia Gin & Tonic Cans 6 x 440ml | R260.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R260.00 for 2 stored as item price (single R154.99) |
+| 14 | WARN | Breezer Blueberry Spirit Cooler Bottles 6 x 275ml | R210.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R210.00 for 2 stored as item price (single R124.99) |
+| 15 | WARN | Candy Toys Dinosaur Puzzle Maze Candy | R87.98 | multibuy_as_single, missing_size | Bundle price R87.98 for 2 stored as item price (single R54.99); No size, weight, volume, or pack count in name |
+| 16 | WARN | Cape Fynbos Bubbly Chardonnay Cans 4 x 250ml | R200.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
+| 17 | WARN | Cape Fynbos Bubbly Rosé 4 x 250ml Cans | R200.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
+| 18 | WARN | Cape Fynbos Bubbly White Moscato Sparkling Wine Cans 4 x 250ml | R200.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
+| 19 | WARN | Cape Fynbos Pink Moscato Bubbly Cans 4 x 250ml | R200.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R200.00 for 2 stored as item price (single R119.99) |
+| 20 | WARN | Chillers Punch Caribbean Chaos Spirit Cooler Cans 6 x 440ml | R250.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R250.00 for 2 stored as item price (single R154.99) |
+| 21 | WARN | Chillers Punch Ice Citrus Twist Spirit Cooler 6 x 440ml | R250.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R250.00 for 2 stored as item price (single R154.99) |
+| 22 | WARN | Chillers Punch Mzansi Sunrise Spirit Cooler Cans 6 x 440ml | R250.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R250.00 for 2 stored as item price (single R154.99) |
+| 23 | WARN | Comfitex Premium Super Heavy Flow Unscented Maxi Thick Night Protection Pads 8-Pack | R50.00 | multibuy_as_single, missing_size | Bundle price R50.00 for 2 stored as item price (single R29.99); No size, weight, volume, or pack count in name |
+| 24 | WARN | Dinu Mega Household Towel Roll 2-Pack | R79.00 | multibuy_as_single, missing_size | Bundle price R79.00 for 2 stored as item price (single R59.99); No size, weight, volume, or pack count in name |
+| 25 | WARN | Dinu Rose Collection 2-Ply Bathroom Tissue Roll 18-Pack | R199.00 | multibuy_as_single, missing_size | Bundle price R199.00 for 2 stored as item price (single R139.99); No size, weight, volume, or pack count in name |
+| 26 | WARN | Dinu Rose Collection 2-Ply Bathroom Tissue Roll 9-Pack | R119.00 | multibuy_as_single, missing_size | Bundle price R119.00 for 2 stored as item price (single R89.99); No size, weight, volume, or pack count in name |
+| 27 | WARN | Du Toitskloof Sauvignon Blanc Bottle 750ml | R127.48 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R127.48 for 2 stored as item price (single R84.99) |
+| 28 | WARN | Flying Fish Pressed Lemon Flavoured Premium Beer Bottles 6 x 330ml | R145.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R145.00 for 2 stored as item price (single R99.99) |
+| 29 | WARN | Hyper Value Black Refuse Bags 50-Pack | R150.00 | multibuy_as_single, missing_size | Bundle price R150.00 for 2 stored as item price (single R109.99); No size, weight, volume, or pack count in name |
+| 30 | WARN | Just Old Brown Sherry Fortified Wine Carton 1L | R100.00 | bad_date, multibuy_as_single | Item expired 4d ago (2026-12-24); Bundle price R100.00 for 2 stored as item price (single R59.99) |
 
 ## pnp
 
@@ -101,48 +102,49 @@
 
 ## shoprite
 
-- **Products:** 6514 (previous: 6514, 0%)
-- **Valid dates:** 2026-12-14 → 2026-12-27 (13 days)
+- **Products:** 8033 (previous: 6514, +23.32%)
+- **Valid dates:** 2026-12-28 → 2027-01-03 (6 days)
 
 ### Worst 30 flagged items (max 30)
 
 | # | Level | Product | Price | Flags | Details |
 | ---: | --- | --- | ---: | --- | --- |
-| 1 | WARN | Thirsti Still Natural Spring Water 500ml | R49.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R49.00 for 9 stored as item price (single R9.99) |
-| 2 | WARN | Thirsti Sparkling Natural Spring Water 1.5L | R84.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R84.00 for 8 stored as item price (single R14.99) |
-| 3 | WARN | Thirsti Still Natural Spring Water 1.5L | R84.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R84.00 for 8 stored as item price (single R14.99) |
-| 4 | WARN | Oral-B 3-Effect Maxi Clean Toothbrush | R49.99 | bad_date, multibuy_as_single, missing_size | Item runs 62 days (2026-12-14 to 2027-02-14, > 42d); Bundle price R49.99 for 2 stored as item price (single R49.99); No size, weight, volume, or pack count in name |
-| 5 | WARN | Oral-B 3D White Fresh Toothbrush | R89.99 | bad_date, multibuy_as_single, missing_size | Item runs 62 days (2026-12-14 to 2027-02-14, > 42d); Bundle price R89.99 for 2 stored as item price (single R89.99); No size, weight, volume, or pack count in name |
-| 6 | WARN | Oral-B 40 Medium Toothbrush | R25.99 | bad_date, multibuy_as_single, missing_size | Item runs 62 days (2026-12-14 to 2027-02-14, > 42d); Bundle price R25.99 for 2 stored as item price (single R25.99); No size, weight, volume, or pack count in name |
-| 7 | WARN | Oral-B Classic Toothbrush | R35.99 | bad_date, multibuy_as_single, missing_size | Item runs 62 days (2026-12-14 to 2027-02-14, > 42d); Bundle price R35.99 for 2 stored as item price (single R35.99); No size, weight, volume, or pack count in name |
-| 8 | WARN | Aromat Chilli Beef Seasoning 7g | R10.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R10.00 for 5 stored as item price (single R2.49) |
-| 9 | WARN | Aromat Original Seasoning 7g | R10.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R10.00 for 5 stored as item price (single R2.49) |
-| 10 | WARN | Cartoon Candy Apple Yoghurt Pop Lollipops 7 Pack | R47.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R47.00 for 5 stored as item price (single R9.99) |
-| 11 | WARN | Cartoon Candy Cherry Soda Pop Lollipops 7 Pack | R47.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R47.00 for 5 stored as item price (single R9.99) |
-| 12 | WARN | Cartoon Candy Cola Soda Pop Lollipops 7 Pack | R47.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R47.00 for 5 stored as item price (single R9.99) |
-| 13 | WARN | Cartoon Candy Peach Yoghurt Pop Lollipops 7 Pack | R47.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R47.00 for 5 stored as item price (single R9.99) |
-| 14 | WARN | Cartoon Candy Strawberry Yoghurt Pop Lollipops 7 Pack | R47.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R47.00 for 5 stored as item price (single R9.99) |
-| 15 | WARN | Coca-Cola Light Soft Drink 440ml | R74.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R74.00 for 5 stored as item price (single R16.99) |
-| 16 | WARN | Coca-Cola Original Taste Soft Drink 440ml | R74.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R74.00 for 5 stored as item price (single R16.99) |
-| 17 | WARN | Coca-Cola Zero Sugar Soft Drink 440ml | R74.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R74.00 for 5 stored as item price (single R16.99) |
-| 18 | WARN | Coca-Cola Zero Sugar Zero Caffeine Soft Drink 440ml | R74.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R74.00 for 5 stored as item price (single R16.99) |
-| 19 | WARN | Fanta Grape Flavoured Sparkling Soft Drink Bottle 440ml | R74.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R74.00 for 5 stored as item price (single R16.99) |
-| 20 | WARN | Fanta Orange Flavoured Sparkling Zero Sugar Soft Drink Bottle 440ml | R74.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R74.00 for 5 stored as item price (single R16.99) |
-| 21 | WARN | Fanta Orange Soft Drink Bottle 440ml | R74.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R74.00 for 5 stored as item price (single R16.99) |
-| 22 | WARN | Fanta Pineapple Flavoured Sparkling Soft Drink Bottle 440ml | R74.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R74.00 for 5 stored as item price (single R16.99) |
-| 23 | WARN | Jaba Chicken Stock Powder 15g | R5.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R5.00 for 5 stored as item price (single R1.99) |
-| 24 | WARN | Jaba Mild Powdered Curry Stock 15g | R5.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R5.00 for 5 stored as item price (single R1.99) |
-| 25 | WARN | Jaba Powdered Beef Stock 15g | R5.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R5.00 for 5 stored as item price (single R1.99) |
-| 26 | WARN | Pretzels Cheese & Onion Flavoured Triangles 30g | R30.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R30.00 for 5 stored as item price (single R7.99) |
-| 27 | WARN | Pretzels Cheese Flavoured Triangles 30g | R30.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R30.00 for 5 stored as item price (single R7.99) |
-| 28 | WARN | Pretzels Deliciously Salted Baked Snack 30g | R30.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R30.00 for 5 stored as item price (single R7.99) |
-| 29 | WARN | Pretzels Deliciously Salted Fish-Shaped Fun Baked Snack 40g | R30.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R30.00 for 5 stored as item price (single R7.99) |
-| 30 | WARN | Pretzels Honey & Mustard Flavoured Baked Snack 30g | R30.00 | bad_date, multibuy_as_single | Item runs 48 days (2026-12-14 to 2027-01-31, > 42d); Bundle price R30.00 for 5 stored as item price (single R7.99) |
+| 1 | WARN | DOOM Super Deadly Mosquito Coils 10-Pack | R21.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R35.00) without multiBuy metadata; Has cardPrice (R17.50) without card label; No size, weight, volume, or pack count in name |
+| 2 | WARN | Medirite Dynadol Pain Relief 20-Tablets | R24.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R35.00) without multiBuy metadata; Has cardPrice (R17.50) without card label; No size, weight, volume, or pack count in name |
+| 3 | WARN | Jolly Tots Cooling Teether 6 Months + (Colour May Vary) | R34.99 | price_swing, missing_size, duplicate_diff_price | Price swung +75%: R19.99 → R34.99 (was 2026-12-07); No size, weight, volume, or pack count in name; Duplicate product in shoprite with 2 prices: R19.99, R34.99 |
+| 4 | WARN | A4 Multi S25 Kids Trolley Backpack Assorted | R139.99 | unlabelled_member_price, missing_size | Has cardPrice (R129.99) without card label; No size, weight, volume, or pack count in name |
+| 5 | WARN | Academy Brushware Black Wooden Shoe Brush | R14.99 | unlabelled_member_price, missing_size | Has cardPrice (R12.99) without card label; No size, weight, volume, or pack count in name |
+| 6 | WARN | ADDIS Black Bristle Shoe Brush | R49.99 | unlabelled_member_price, missing_size | Has cardPrice (R44.99) without card label; No size, weight, volume, or pack count in name |
+| 7 | WARN | ADDIS Black Bristle Wooden Shoe Brush | R19.99 | unlabelled_member_price, missing_size | Has cardPrice (R14.99) without card label; No size, weight, volume, or pack count in name |
+| 8 | WARN | ADDIS Iron Scrub Brush (Colour May Vary) | R69.99 | unlabelled_member_price, missing_size | Has cardPrice (R49.99) without card label; No size, weight, volume, or pack count in name |
+| 9 | WARN | ADDIS Shoe Shine Kit | R39.99 | unlabelled_member_price, missing_size | Has cardPrice (R34.99) without card label; No size, weight, volume, or pack count in name |
+| 10 | WARN | ADDIS White Bristle Wooden Shoe Brush | R19.99 | unlabelled_member_price, missing_size | Has cardPrice (R14.99) without card label; No size, weight, volume, or pack count in name |
+| 11 | WARN | Aero Milk Chocolate Slab 135g | R52.99 | multibuy_as_single, unlabelled_member_price | Unstructured multi-buy mention (2 for R85.00) without multiBuy metadata; Has cardPrice (R42.50) without card label |
+| 12 | WARN | Aero Peppermint Milk Chocolate Slab 135g | R52.99 | multibuy_as_single, unlabelled_member_price | Unstructured multi-buy mention (2 for R85.00) without multiBuy metadata; Has cardPrice (R42.50) without card label |
+| 13 | WARN | ALL GOLD Tomato Sauce Bottle 700ml | R39.99 | multibuy_as_single, unlabelled_member_price | Unstructured multi-buy mention (3 for R99.00) without multiBuy metadata; Has cardPrice (R33.00) without card label |
+| 14 | WARN | Alpha Discover Book 10-Pockets | R17.99 | unlabelled_member_price, missing_size | Has cardPrice (R12.99) without card label; No size, weight, volume, or pack count in name |
+| 15 | WARN | Alpha Display Book 20 Pockets | R24.99 | unlabelled_member_price, missing_size | Has cardPrice (R15.99) without card label; No size, weight, volume, or pack count in name |
+| 16 | WARN | Alpha Display Book 30 Pockets | R37.99 | unlabelled_member_price, missing_size | Has cardPrice (R24.99) without card label; No size, weight, volume, or pack count in name |
+| 17 | WARN | Alpha Display Book 50-Pockets (Design May Vary) | R59.99 | unlabelled_member_price, missing_size | Has cardPrice (R42.99) without card label; No size, weight, volume, or pack count in name |
+| 18 | WARN | Amazon Fizzy Dip Cherry Fizz Sherbet with Cola Lollipop 54g | R6.99 | multibuy_as_single, unlabelled_member_price | Unstructured multi-buy mention (4 for R25.00) without multiBuy metadata; Has cardPrice (R6.25) without card label |
+| 19 | WARN | Amazon Fizzy Dip Raspberry Fizz Sherbet with Apple Lollipop 54g | R6.99 | multibuy_as_single, unlabelled_member_price | Unstructured multi-buy mention (4 for R25.00) without multiBuy metadata; Has cardPrice (R6.25) without card label |
+| 20 | WARN | Amazon Monsta Assorted Pencil Sour Candy 12 Pack | R14.99 | multibuy_as_single, unlabelled_member_price | Unstructured multi-buy mention (2 for R25.00) without multiBuy metadata; Has cardPrice (R12.50) without card label |
+| 21 | WARN | Amazon Monsta Sour Apple Pencil Candy 12 Pack | R14.99 | multibuy_as_single, unlabelled_member_price | Unstructured multi-buy mention (2 for R25.00) without multiBuy metadata; Has cardPrice (R12.50) without card label |
+| 22 | WARN | Amazon Monsta Strawberry Pencil Candy 12 Pack | R14.99 | multibuy_as_single, unlabelled_member_price | Unstructured multi-buy mention (2 for R25.00) without multiBuy metadata; Has cardPrice (R12.50) without card label |
+| 23 | WARN | Amila Apple Flavoured Powdered Ice Tea 25g | R7.99 | multibuy_as_single, unlabelled_member_price | Unstructured multi-buy mention (2 for R14.00) without multiBuy metadata; Has cardPrice (R7.00) without card label |
+| 24 | WARN | Amila Fruit Cocktail Flavoured Powdered Drink 25g | R7.99 | multibuy_as_single, unlabelled_member_price | Unstructured multi-buy mention (2 for R12.00) without multiBuy metadata; Has cardPrice (R6.00) without card label |
+| 25 | WARN | Amila Lemon Flavoured Powdered Ice Tea 25g | R7.99 | multibuy_as_single, unlabelled_member_price | Unstructured multi-buy mention (2 for R14.00) without multiBuy metadata; Has cardPrice (R7.00) without card label |
+| 26 | WARN | Amila Mango & Apricot Flavoured Powdered Drink 25g | R7.99 | multibuy_as_single, unlabelled_member_price | Unstructured multi-buy mention (2 for R12.00) without multiBuy metadata; Has cardPrice (R6.00) without card label |
+| 27 | WARN | Amila Mixed Berries Flavoured Powdered Drink 25g | R7.99 | multibuy_as_single, unlabelled_member_price | Unstructured multi-buy mention (2 for R12.00) without multiBuy metadata; Has cardPrice (R6.00) without card label |
+| 28 | WARN | Amila Orange & Naartjie Flavoured Powdered Drink 25g | R7.99 | multibuy_as_single, unlabelled_member_price | Unstructured multi-buy mention (2 for R12.00) without multiBuy metadata; Has cardPrice (R6.00) without card label |
+| 29 | WARN | Amila Orange Flavoured Powdered Drink 25g | R7.99 | multibuy_as_single, unlabelled_member_price | Unstructured multi-buy mention (2 for R12.00) without multiBuy metadata; Has cardPrice (R6.00) without card label |
+| 30 | WARN | Amila Passion Fruit Flavoured Powdered Drink 25g | R7.99 | multibuy_as_single, unlabelled_member_price | Unstructured multi-buy mention (2 for R12.00) without multiBuy metadata; Has cardPrice (R6.00) without card label |
 
 ## spar
 
 - **Products:** 8062 (previous: 8684, -7.16%)
 - **Valid dates:** 2026-12-18 → 2026-12-27 (9 days)
+- **Shop date warning:** Expired 1 day ago (2026-12-27)
 
 ### Worst 30 flagged items (max 30)
 
