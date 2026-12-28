@@ -10,7 +10,7 @@
 | Shop | Items | Prev / Δ | Dates (span) | Zero / bad price (BLOCK) | Bad item dates | Multi-buy risk | Unlabelled member | >60% swings | Duplicates | Missing size | Status |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | checkers | 17215 | 12714 (+35.4%) | 2026-12-28 → 2027-01-03 (6d) | 0 | 0 | 1182 | 3242 | 216 | 2 | 2565 | WARN |
-| pnp | 23836 | 23836 (0%) | 2026-11-30 → 2027-03-01 (91d) | 0 | 0 | 988 | 0 | 0 | 0 | 2224 | WARN |
+| pnp | 26119 | 23836 (+9.58%) | 2026-12-28 → 2027-01-03 (6d) | 0 | 0 | 361 | 1485 | 170 | 1 | 3141 | WARN |
 | shoprite | 8033 | 6514 (+23.32%) | 2026-12-28 → 2027-01-03 (6d) | 0 | 0 | 513 | 1725 | 54 | 1 | 843 | WARN |
 | spar | 8062 | 8684 (-7.16%) | 2026-12-18 → 2026-12-27 (9d) | 0 | 0 | 304 | 605 | 49 | 0 | 1 | WARN |
 | woolworths | 8024 | 8024 (0%) | 2026-12-08 → 2027-01-03 (26d) | 0 | 0 | 1204 | 0 | 0 | 0 | 435 | WARN |
@@ -60,44 +60,43 @@
 
 ## pnp
 
-- **Products:** 23836 (previous: 23836, 0%)
-- **Valid dates:** 2026-11-30 → 2027-03-01 (91 days)
-- **Shop date warning:** Special runs 91 days (2026-11-30 to 2027-03-01, > 42d / 6 weeks)
+- **Products:** 26119 (previous: 23836, +9.58%)
+- **Valid dates:** 2026-12-28 → 2027-01-03 (6 days)
 
 ### Worst 30 flagged items (max 30)
 
 | # | Level | Product | Price | Flags | Details |
 | ---: | --- | --- | ---: | --- | --- |
-| 1 | WARN | Bakers Salticrax Crackers with Roasted Rosemary & Roasted Garlic | R54.00 | multibuy_as_single, missing_size | Bundle price R54.00 for 2 stored as item price (single R39.99); No size, weight, volume, or pack count in name |
-| 2 | WARN | Hot Wheels Basic Cars Assorted | R100.00 | multibuy_as_single, missing_size | Bundle price R100.00 for 2 stored as item price (single R59.99); No size, weight, volume, or pack count in name |
-| 3 | WARN | Huggie Dry Comfort Pants S4 48 Jumbo Pack | R300.00 | multibuy_as_single, missing_size | Bundle price R300.00 for 2 stored as item price (single R209.99); No size, weight, volume, or pack count in name |
-| 4 | WARN | Huggies Dry Comfort Pants S3 52 Jumbo Pack | R300.00 | multibuy_as_single, missing_size | Bundle price R300.00 for 2 stored as item price (single R209.99); No size, weight, volume, or pack count in name |
-| 5 | WARN | Huggies Dry Comfort Pants S5 44 Jumbo Pack | R300.00 | multibuy_as_single, missing_size | Bundle price R300.00 for 2 stored as item price (single R209.99); No size, weight, volume, or pack count in name |
-| 6 | WARN | Huggies Dry Comfort Pants S6 40 Jumbo Pack | R300.00 | multibuy_as_single, missing_size | Bundle price R300.00 for 2 stored as item price (single R209.99); No size, weight, volume, or pack count in name |
-| 7 | WARN | Mama's Chicken & Mushroom Pies 6 Pies | R220.00 | multibuy_as_single, missing_size | Bundle price R220.00 for 2 stored as item price (single R149.99); No size, weight, volume, or pack count in name |
-| 8 | WARN | Nivea Men Fresh Sensation Deodorant Anti-Persperiant Roll On | R46.00 | multibuy_as_single, missing_size | Bundle price R46.00 for 2 stored as item price (single R34.99); No size, weight, volume, or pack count in name |
-| 9 | WARN | PnP Flat Peaches | R63.98 | multibuy_as_single, missing_size | Bundle price R63.98 for 2 stored as item price (single R36.99); No size, weight, volume, or pack count in name |
-| 10 | WARN | PnP Pineapple for Me | R55.98 | multibuy_as_single, missing_size | Bundle price R55.98 for 2 stored as item price (single R32.99); No size, weight, volume, or pack count in name |
-| 11 | WARN | Sir Fruit Cold Pressed Immunity Shot 100 | R45.00 | multibuy_as_single, missing_size | Bundle price R45.00 for 2 stored as item price (single R29.99); No size, weight, volume, or pack count in name |
-| 12 | WARN | Springbok Rugby Fidget Spinner | R100.00 | multibuy_as_single, missing_size | Bundle price R100.00 for 2 stored as item price (single R59.99); No size, weight, volume, or pack count in name |
-| 13 | WARN | Always Maxi Plus Duo 20 Pack | R175.00 | multibuy_as_single | Bundle price R175.00 for 5 stored as item price (single R61.99) |
-| 14 | WARN | Jacobs Ice Presso Classic 250ml | R100.00 | multibuy_as_single | Bundle price R100.00 for 5 stored as item price (single R29.99) |
-| 15 | WARN | Jacobs Ice Presso Latte 250ml | R100.00 | multibuy_as_single | Bundle price R100.00 for 5 stored as item price (single R29.99) |
-| 16 | WARN | Knorr Beef & Onion Soup 45g | R25.00 | multibuy_as_single | Bundle price R25.00 for 5 stored as item price (single R6.99) |
-| 17 | WARN | Knorr Beef & Tomato Soup 45g | R25.00 | multibuy_as_single | Bundle price R25.00 for 5 stored as item price (single R6.99) |
-| 18 | WARN | Knorr Brown Onion Soup 45g | R25.00 | multibuy_as_single | Bundle price R25.00 for 5 stored as item price (single R6.99) |
-| 19 | WARN | Knorr Chakalaka Soup 45g | R25.00 | multibuy_as_single | Bundle price R25.00 for 5 stored as item price (single R6.99) |
-| 20 | WARN | Knorr Chicken Noodle Soup 45g | R25.00 | multibuy_as_single | Bundle price R25.00 for 5 stored as item price (single R6.99) |
-| 21 | WARN | Knorr Chilli Beef & Vegetable Soup 45g | R25.00 | multibuy_as_single | Bundle price R25.00 for 5 stored as item price (single R6.99) |
-| 22 | WARN | Knorr Cream Of Chicken Soup 45g | R25.00 | multibuy_as_single | Bundle price R25.00 for 5 stored as item price (single R6.99) |
-| 23 | WARN | Knorr Cream Of Mushroom Soup 45g | R25.00 | multibuy_as_single | Bundle price R25.00 for 5 stored as item price (single R6.99) |
-| 24 | WARN | Knorr Cream Of Tomato Soup 45g | R25.00 | multibuy_as_single | Bundle price R25.00 for 5 stored as item price (single R6.99) |
-| 25 | WARN | Knorr Curry Vegetable Soup 45g | R25.00 | multibuy_as_single | Bundle price R25.00 for 5 stored as item price (single R6.99) |
-| 26 | WARN | Knorr Dehydrated Oxtail Packet Soup 45g | R25.00 | multibuy_as_single | Bundle price R25.00 for 5 stored as item price (single R6.99) |
-| 27 | WARN | Knorr Hearty Beef Soup 45g | R25.00 | multibuy_as_single | Bundle price R25.00 for 5 stored as item price (single R6.99) |
-| 28 | WARN | Knorr Minestrone Soup 45g | R25.00 | multibuy_as_single | Bundle price R25.00 for 5 stored as item price (single R6.99) |
-| 29 | WARN | Knorr Mutton & Vegetable Soup 45g | R25.00 | multibuy_as_single | Bundle price R25.00 for 5 stored as item price (single R6.99) |
-| 30 | WARN | Knorr Oxtail & Vegetable Soup 45g | R25.00 | multibuy_as_single | Bundle price R25.00 for 5 stored as item price (single R6.99) |
+| 1 | WARN | PnP Russian & Chips | R94.99 | price_swing, missing_size | Price swung +188%: R32.99 → R94.99 (was 2026-12-18); No size, weight, volume, or pack count in name |
+| 2 | WARN | O2 White Carving Knife | R249.99 | price_swing, missing_size | Price swung +178%: R89.99 → R249.99 (was 2026-11-24); No size, weight, volume, or pack count in name |
+| 3 | WARN | O2 Carving Knife with Soft Touch | R79.99 | price_swing, missing_size | Price swung +167%: R29.99 → R79.99 (was 2026-11-24); No size, weight, volume, or pack count in name |
+| 4 | WARN | O2 Utility Knife | R149.99 | price_swing, missing_size | Price swung +150%: R59.99 → R149.99 (was 2026-11-24); No size, weight, volume, or pack count in name |
+| 5 | WARN | O2 White Pairing Knife | R149.99 | price_swing, missing_size | Price swung +150%: R59.99 → R149.99 (was 2026-11-24); No size, weight, volume, or pack count in name |
+| 6 | WARN | Chupa Chups Cola Melody Pops | R9.99 | price_swing, missing_size | Price swung +150%: R4.00 → R9.99 (was 2026-11-24); No size, weight, volume, or pack count in name |
+| 7 | WARN | PnP Stone Face Cloth 30 x 30cm | R32.99 | price_swing | Price swung +175%: R12.00 → R32.99 (was 2026-11-29) |
+| 8 | WARN | PnP Jalapeno Poppers 300g | R69.99 | price_swing | Price swung +159%: R26.99 → R69.99 (was 2026-12-18) |
+| 9 | WARN | Always Maxi Plus Duo 20 Pack | R61.99 | multibuy_as_single, unlabelled_member_price, price_swing | Unstructured multi-buy mention (2 for R60.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; Price swung -65%: R175.00 → R61.99 (was 2026-12-01) |
+| 10 | WARN | BIC 4 - Colours Original Pen | R39.99 | unlabelled_member_price, missing_size, duplicate_diff_price | Has cardPrice (R26.99) without card label; No size, weight, volume, or pack count in name; Duplicate product in pnp with 2 prices: R39.99, R59.99 |
+| 11 | WARN | Croxley Assorted Presentation Folder | R44.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R36.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 12 | WARN | Files Board Blue Ringbinder | R44.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R60.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 13 | WARN | Flip File Display Book A4 20 Pocket | R34.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R48.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 14 | WARN | Flip File Display Book A4 30 Pocket | R49.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R66.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 15 | WARN | Freedom Branded Exam Pad 100 Pages | R19.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R28.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 16 | WARN | Kenzel A4 Pvc Book Bag Assorted Colours | R39.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R60.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 17 | WARN | Kenzel Assorted A4 Carry Folder | R13.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (5 for R50.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 18 | WARN | Kenzel Book Bag Fashion Colours | R39.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R60.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 19 | WARN | Lion Brand Report Folder A4 | R17.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (3 for R39.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 20 | WARN | Mama's Chicken & Mushroom Pies 6 Pies | R149.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R220.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 21 | WARN | Mentos Discovery Chews Roll | R13.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (4 for R35.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 22 | WARN | Mentos Feeling Berry Good Chewy Dragees | R13.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (4 for R35.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 23 | WARN | Penflex Green Highlighter | R24.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R30.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 24 | WARN | Penflex Green Pastel Higlo Highlighter 1 Card | R24.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R30.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 25 | WARN | Penflex Higlo Blue | R24.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R30.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 26 | WARN | Penflex Pink Highlighter | R24.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R30.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 27 | WARN | Penflex Pink Pastel Higlo Highlighter 1 Card | R24.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R30.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 28 | WARN | Penflex Turquoise Pastel Higlo Highlighter | R24.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R30.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 29 | WARN | Penflex Yellow Highlighter | R24.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (2 for R30.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
+| 30 | WARN | PnP A4 192 Page Quad & Margin Counter Book | R25.99 | multibuy_as_single, unlabelled_member_price, missing_size | Unstructured multi-buy mention (4 for R60.00) without multiBuy metadata; Mentions member/card offer ("Smart Shopper") without card label; No size, weight, volume, or pack count in name |
 
 ## shoprite
 
