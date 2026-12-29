@@ -190,7 +190,7 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/catalogue(?:-top|-index|-shop-[a-z]+|-cat-[a-z]+)?\.json$/i,
+              urlPattern: /\/catalogue(?:-top|-today|-index|-shop-[a-z]+|-cat-[a-z]+)?\.json$/i,
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'catalogue-json-cache',

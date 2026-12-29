@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-26",
-  "totalPending": 192,
+  "totalPending": 220,
   "items": [
     {
       "shop": "checkers",
@@ -931,6 +931,174 @@
       "name": "SPAR freshline Fresh Produce Potatoes, Class 1 (3kg)",
       "headTerm": "potatoes",
       "reason": "unapproved-produce-candidate:potatoes"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Pick & Mix Mango 250 g",
+      "headTerm": "mango",
+      "reason": "unapproved-produce-candidate:mango"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Butternut 500 g",
+      "headTerm": "butternut",
+      "reason": "unapproved-produce-candidate:butternut"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Organic Bananas 1.2 kg",
+      "headTerm": "bananas",
+      "reason": "unapproved-produce-candidate:bananas"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Tenderstem® Broccoli 235 g",
+      "headTerm": "tenderstem broccoli",
+      "reason": "unapproved-produce-candidate:tenderstem broccoli"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Butternut, Pumpkin & Sweet Potato Mix 500 g",
+      "headTerm": "sweet potato",
+      "reason": "unapproved-produce-candidate:sweet potato"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Ripen at Home Nectarines 750 g",
+      "headTerm": "nectarines",
+      "reason": "unapproved-produce-candidate:nectarines"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Juliene Stir-Fry Vegetables 700 g",
+      "headTerm": "vegetables",
+      "reason": "unapproved-produce-candidate:vegetables"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Ripen at Home Pears 1.5 kg",
+      "headTerm": "pears",
+      "reason": "unapproved-produce-candidate:pears"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Leeks 350 g",
+      "headTerm": "leeks",
+      "reason": "unapproved-produce-candidate:leeks"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Ripe & Ready Mangoes 2 pk",
+      "headTerm": "mangoes",
+      "reason": "unapproved-produce-candidate:mangoes"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Passion Fruit 70 g",
+      "headTerm": "passion fruit",
+      "reason": "unapproved-produce-candidate:passion fruit"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Rainbow Fruit Salad 600 g",
+      "headTerm": "fruit salad",
+      "reason": "unapproved-produce-candidate:fruit salad"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Seedless LemonGold® Lemons 850 g",
+      "headTerm": "lemons",
+      "reason": "unapproved-produce-candidate:lemons"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Ripe & Ready Plums 750 g",
+      "headTerm": "plums",
+      "reason": "unapproved-produce-candidate:plums"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Mango Fusion Fruit Salad 600 g",
+      "headTerm": "fruit salad",
+      "reason": "unapproved-produce-candidate:fruit salad"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Snacking Peppers 150 g",
+      "headTerm": "peppers",
+      "reason": "unapproved-produce-candidate:peppers"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Snacking Vine Tomatoes 350 g",
+      "headTerm": "tomatoes",
+      "reason": "unapproved-produce-candidate:tomatoes"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Shiitake Mushrooms 350 g",
+      "headTerm": "mushrooms",
+      "reason": "unapproved-produce-candidate:mushrooms"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Mango & Berry Snackpot 160 g",
+      "headTerm": "mango & berry",
+      "reason": "unapproved-produce-candidate:mango & berry"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Figs 300 g",
+      "headTerm": "figs",
+      "reason": "unapproved-produce-candidate:figs"
+    },
+    {
+      "shop": "woolworths",
+      "name": "LemonGold® Seedless Lemons 3 pk",
+      "headTerm": "lemons",
+      "reason": "unapproved-produce-candidate:lemons"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Sun-Ripened Mango 1.2 kg",
+      "headTerm": "mango",
+      "reason": "unapproved-produce-candidate:mango"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Mango Snackpot 160 g",
+      "headTerm": "mango",
+      "reason": "unapproved-produce-candidate:mango"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Dragon Fruit",
+      "headTerm": "dragon fruit",
+      "reason": "unapproved-produce-candidate:dragon fruit"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Yellow Watermelon 700 g",
+      "headTerm": "watermelon",
+      "reason": "unapproved-produce-candidate:watermelon"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Red and Yellow Watermelon 600 g",
+      "headTerm": "watermelon",
+      "reason": "unapproved-produce-candidate:watermelon"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Peach & Melon",
+      "headTerm": "melon",
+      "reason": "unapproved-produce-candidate:melon"
+    },
+    {
+      "shop": "woolworths",
+      "name": "Asian Sliced Ginger 120 g",
+      "headTerm": "ginger",
+      "reason": "unapproved-produce-candidate:ginger"
     },
     {
       "shop": "makro",

@@ -13,6 +13,7 @@ import {
   inferCardFromPromoText,
   normalizeCataloguePromoItem,
 } from '../src/lib/promoNormalizer.ts';
+import {getAisleForCategory} from '../src/lib/matcher.ts';
 import {formatCatalogueReport, verifyCatalogueData} from './verify-catalogue.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -173,8 +174,13 @@ async function main() {
       if (!item.name || price <= 0) return;
 
       const isNoCardOrMultiBuy = shop.key === 'dischem' || shop.key === 'clicks';
-      const detailed = classifyProductDetailed(item.name, {sourceCategory});
+      const trimmedName = String(item.name || '').trim();
+      const normSource = sourceCategory && sourceCategory.trim() ? sourceCategory : undefined;
+      const detailed = classifyProductDetailed(trimmedName || item.name, {
+        sourceCategory: normSource,
+      });
       const category = detailed.category;
+      const {aisleKey, aisle} = getAisleForCategory(item.name, category);
       if (detailed.reason.startsWith('unapproved-produce-candidate:')) {
         produceReview.push({
           shop: shop.key,
@@ -235,6 +241,8 @@ async function main() {
         ...(card ? {card} : {}),
         store: shop.key,
         category,
+        aisleKey,
+        aisle,
         ...(sourceCategory ? {sourceCategory} : {}),
         ...(typeof item.barcode === 'string' && item.barcode.trim()
           ? {barcode: item.barcode.trim()}
@@ -280,12 +288,27 @@ async function main() {
   const storeKeys = SHOPS.map((s) => s.key);
   const storeIdxMap = new Map(storeKeys.map((k, i) => [k, i]));
   const catIdxMap = new Map(ALL_CATEGORIES.map((c, i) => [c, i]));
+  const aisles = [];
+  const aisleIdxMap = new Map();
+  const getAisleIdx = (aisleKey, aisle) => {
+    const mapKey = `${aisleKey}\0${aisle}`;
+    let idx = aisleIdxMap.get(mapKey);
+    if (idx === undefined) {
+      idx = aisles.length;
+      aisles.push([aisleKey, aisle]);
+      aisleIdxMap.set(mapKey, idx);
+    }
+    return idx;
+  };
   const compactRows = indexItems.map((entry) => {
     const dash = entry.id.lastIndexOf('-');
     const localIdx = dash >= 0 ? Number(entry.id.slice(dash + 1)) : 0;
     const storeIdx = storeIdxMap.get(entry.store) ?? 0;
     const catIdx = catIdxMap.get(entry.category) ?? catIdxMap.get('other') ?? 0;
     const meta = {};
+    if (entry.aisleKey && entry.aisle) {
+      meta.a = getAisleIdx(entry.aisleKey, entry.aisle);
+    }
     if (entry.cardPrice !== undefined) meta.cp = entry.cardPrice;
     if (entry.card !== undefined) meta.c = entry.card;
     if (entry.barcode !== undefined) meta.b = entry.barcode;
@@ -317,6 +340,7 @@ async function main() {
     categoryCounts,
     stores: storeKeys,
     categories: ALL_CATEGORIES,
+    aisles,
     rows: compactRows,
   };
 
@@ -345,6 +369,7 @@ async function main() {
       categoryCounts: shopCategoryCounts,
       stores: storeKeys,
       categories: ALL_CATEGORIES,
+      aisles,
       rows: shopRows,
     };
     await fs.writeFile(

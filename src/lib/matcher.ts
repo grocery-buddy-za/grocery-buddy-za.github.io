@@ -1542,12 +1542,19 @@ function hydrateCompactEntry(entry: CompactIndexEntry): IndexedProduct {
     multiBuy,
     packCount
   );
-  const classified = classifyProduct(entry.name, {
-    includeAisle: true,
-    sourceCategory: entry.sourceCategory,
-  });
-  const resolvedCategory = classified.category;
-  const resolvedAisle = {aisleKey: classified.aisleKey, aisle: classified.aisle};
+  let resolvedCategory: CategoryKey;
+  let resolvedAisle: {aisleKey: string; aisle: string};
+  if (entry.category && entry.aisleKey && entry.aisle) {
+    resolvedCategory = entry.category;
+    resolvedAisle = {aisleKey: entry.aisleKey, aisle: entry.aisle};
+  } else {
+    const classified = classifyProduct(entry.name, {
+      includeAisle: true,
+      sourceCategory: entry.sourceCategory,
+    });
+    resolvedCategory = classified.category;
+    resolvedAisle = {aisleKey: classified.aisleKey, aisle: classified.aisle};
+  }
 
   return {
     id: entry.id,
@@ -1593,6 +1600,7 @@ function readSplitIndexEntries(
   const rows = payload.rows;
   const stores = payload.stores;
   const categories = payload.categories;
+  const aisles = Array.isArray(payload.aisles) ? payload.aisles : null;
   if (!Array.isArray(rows) || !Array.isArray(stores) || !Array.isArray(categories)) {
     return [];
   }
@@ -1602,12 +1610,15 @@ function readSplitIndexEntries(
     const store = stores[row[0]];
     const category = categories[row[2]] ?? 'other';
     const meta = row[5];
+    const aisleTuple =
+      aisles && typeof meta?.a === 'number' ? aisles[meta.a] : undefined;
     entries[i] = {
       id: `${store}-${row[1]}`,
       name: row[3],
       price: row[4],
       store,
       category,
+      ...(aisleTuple ? {aisleKey: aisleTuple[0], aisle: aisleTuple[1]} : {}),
       ...(meta?.cp !== undefined ? {cardPrice: meta.cp} : {}),
       ...(meta?.c !== undefined ? {card: meta.c} : {}),
       ...(meta?.e !== undefined ? {eans: meta.e} : {}),

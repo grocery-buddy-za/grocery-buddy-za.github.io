@@ -161,6 +161,8 @@ export interface CompactIndexRowMeta {
   iu?: string;
   fi?: string;
   sc?: string;
+  /** Index into payload.aisles ([aisleKey, aisleLabel]) */
+  a?: number;
 }
 
 /** Compact tuple row: [storeIdx, localIdx, categoryIdx, name, price, meta?] */
@@ -183,6 +185,8 @@ export interface CatalogueSplitIndexPayload {
   /** v11 compact row format (smaller startup download) */
   stores?: ShopKey[];
   categories?: CategoryKey[];
+  /** Precomputed [aisleKey, aisleLabel] table referenced by meta.a */
+  aisles?: Array<[string, string]>;
   rows?: CompactIndexRow[];
 }
 

@@ -17,6 +17,7 @@ export function useAppNavigation({
   isImageFinderRoute,
   byId,
   loadCategoryChunk,
+  ensureFullCatalogue,
 }: {
   view: AppView;
   setView: (next: AppView) => void;
@@ -24,6 +25,7 @@ export function useAppNavigation({
   isImageFinderRoute: boolean;
   byId: Map<string, IndexedProduct>;
   loadCategoryChunk: (cat: CategoryKey) => Promise<void>;
+  ensureFullCatalogue?: () => Promise<boolean>;
 }) {
   const [openProductId, setOpenProductId] = useState<string | null>(null);
   const [familySyncOpen, setFamilySyncOpen] = useState(false);
@@ -92,6 +94,7 @@ export function useAppNavigation({
     (id: string) => {
       const prod = byId.get(id);
       if (prod?.category) void loadCategoryChunk(prod.category);
+      else void ensureFullCatalogue?.();
       const nextState: AppHistoryState = {view: viewRef.current, productId: id};
       if (openProductIdRef.current) {
         window.history.replaceState(nextState, '', window.location.href);
@@ -100,7 +103,7 @@ export function useAppNavigation({
       }
       setOpenProductId(id);
     },
-    [byId, loadCategoryChunk]
+    [byId, loadCategoryChunk, ensureFullCatalogue]
   );
 
   const handleCloseProduct = useCallback(() => {

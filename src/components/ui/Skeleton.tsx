@@ -16,7 +16,7 @@ export function ViewSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading view"
-      className="space-y-4"
+      className="min-h-[100svh] space-y-4"
     >
       <div className="rounded-[var(--gb-radius-card)] bg-[var(--gb-surface)] p-5 sm:p-6 space-y-4 shadow-[var(--gb-shadow-card)]">
         <Skeleton className="h-4 w-40" />
@@ -37,7 +37,7 @@ export function SpecialsGridSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading current specials"
-      className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+      className="min-h-[85svh] grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
     >
       {Array.from({length: 10}).map((_, idx) => (
         <div

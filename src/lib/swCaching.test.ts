@@ -82,8 +82,8 @@ describe('service worker image caching rules', () => {
       'runtimeCaching must cache lazy JS chunks on demand for offline use'
     );
     assert.ok(
-      viteConfig.includes('-top|-index|-shop-[a-z]+|-cat-'),
-      'catalogue runtimeCaching must include catalogue-top.json, catalogue-index.json, catalogue-shop-*.json, and catalogue-cat-*.json'
+      viteConfig.includes('-top|-today|-index|-shop-[a-z]+|-cat-'),
+      'catalogue runtimeCaching must include catalogue-top.json, catalogue-today.json, catalogue-index.json, catalogue-shop-*.json, and catalogue-cat-*.json'
     );
     const catMatch = viteConfig.match(/urlPattern:\s*(\/\\\/catalogue[^\n]+?\/i)/);
     assert.ok(catMatch, 'catalogue-json-cache urlPattern regex must be present');
@@ -96,6 +96,7 @@ describe('service worker image caching rules', () => {
     for (const url of [
       '/catalogue.json',
       '/catalogue-top.json',
+      '/catalogue-today.json',
       '/catalogue-index.json',
       '/catalogue-shop-checkers.json',
       '/catalogue-shop-clicks.json',

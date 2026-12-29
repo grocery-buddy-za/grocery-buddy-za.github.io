@@ -263,4 +263,28 @@ describe('per-shop catalogue index files and workflow', () => {
     assert.ok(statusLine.includes('public/catalogue-shop-*.json'), 'git status must check catalogue-shop-*.json');
     assert.ok(addLine.includes('public/catalogue-shop-*.json'), 'git add must include catalogue-shop-*.json');
   });
+
+  it('precomputes category and aisle matching classifyProduct across catalogue-index.json', async () => {
+    const {classifyProduct, indexSplitCatalogue} = await import('./matcher');
+    const full = JSON.parse(
+      fs.readFileSync(path.join(root, 'public/catalogue-index.json'), 'utf8')
+    );
+    assert.ok(Array.isArray(full.aisles) && full.aisles.length > 0, 'aisles lookup table must be present');
+    const {products} = indexSplitCatalogue(full, 'cache');
+    assert.ok(products.length > 0 && products.length <= full.rows.length);
+    // Sample every 25th item across the full catalogue (~4,800 items) for fast parity verification
+    let checked = 0;
+    for (let i = 0; i < products.length; i += 25) {
+      const p = products[i];
+      const expected = classifyProduct(p.name, {
+        includeAisle: true,
+        sourceCategory: p.sourceCategory,
+      });
+      assert.equal(p.category, expected.category, `Category mismatch on ${p.id}: ${p.name}`);
+      assert.equal(p.aisleKey, expected.aisleKey, `aisleKey mismatch on ${p.id}: ${p.name}`);
+      assert.equal(p.aisle, expected.aisle, `aisle mismatch on ${p.id}: ${p.name}`);
+      checked += 1;
+    }
+    assert.ok(checked > 1000, `Expected to check >1000 items, checked ${checked}`);
+  });
 });

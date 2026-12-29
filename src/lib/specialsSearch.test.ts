@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {isVatZeroRatedItem} from './saShopper';
 import {
   addRecentSearch,
   buildAutocompleteSuggestions,
+  buildCompactSearchIndexFromRaw,
   dedupeRecentSearches,
   filterCompactSearchIndex,
   MAX_AUTOCOMPLETE_SUGGESTIONS,
   MAX_RECENT_SEARCHES,
   type CompactSearchRow,
+  type RawSearchIndexInput,
   type WorkerSearchFilters,
 } from './specialsSearch';
 
@@ -224,4 +227,38 @@ test('filterCompactSearchIndex always excludes expired shop catalogues even when
     filterCompactSearchIndex('', rows, {...filters, selectedShop: 'checkers'}),
     []
   );
+});
+
+test('buildCompactSearchIndexFromRaw computes exact SA VAT zero-rating flags off the main thread', () => {
+  const rawItems: RawSearchIndexInput[] = [
+    {
+      id: 'p1',
+      name: 'Albany Superior Brown Bread 700g',
+      lowerName: 'albany superior brown bread 700g',
+      store: 'checkers',
+      category: 'bakery',
+      aisleKey: 'bakery-bread',
+      onSpecial: true,
+      isCombo: false,
+      validUntil: '2026-12-30',
+    },
+    {
+      id: 'p2',
+      name: 'Cadbury Dairy Milk Chocolate 80g',
+      lowerName: 'cadbury dairy milk chocolate 80g',
+      store: 'pnp',
+      category: 'snacks',
+      aisleKey: 'snacks-chocolate-sweets',
+      onSpecial: false,
+      isCombo: false,
+      validUntil: '',
+      eans: ['6001234567890'],
+    },
+  ];
+  const built = buildCompactSearchIndexFromRaw(rawItems, isVatZeroRatedItem);
+  assert.equal(built.length, 2);
+  assert.equal(built[0].vatZero, true);
+  assert.equal(built[0].onSpecial, true);
+  assert.equal(built[1].vatZero, false);
+  assert.deepEqual(built[1].eans, ['6001234567890']);
 });

@@ -1,18 +1,17 @@
 import {ChevronRight} from 'lucide-react';
-import {useDeferredValue, useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {useJhbTodayIso} from '../../hooks/useJhbTodayIso';
-import {
-  buildContentSpecialsFromCatalogue,
-  type ContentSpecialItem,
-  type ContentThemeFilter,
-} from '../../lib/contentPost';
-import {filterCurrentSpecials, formatZar, getShopInfo} from '../../lib/format';
+import type {ContentSpecialItem, ContentThemeFilter} from '../../lib/contentPost';
+import {formatZar, getShopInfo} from '../../lib/format';
 import {t, tFormat} from '../../lib/i18n';
 import {
   BEST_DEAL_HOUR_MS,
   buildTodayShelves,
+  filterTodayFeedCandidates,
   getBestDealHourSlot,
+  getTodayFeedProductId,
   pickBestDealToday,
+  type TodayFeedPayload,
 } from '../../lib/todayFeed';
 import type {
   CatalogueMeta,
@@ -23,28 +22,68 @@ import {ItemTile} from '../ItemTile';
 
 interface TodayHeroAndShelvesProps {
   language: LanguageCode;
-  catalogue: IndexedProduct[];
-  catalogueMeta: CatalogueMeta | null;
+  catalogue?: IndexedProduct[];
+  catalogueMeta?: CatalogueMeta | null;
   catalogueStatus?: 'loading' | 'ready' | 'error';
   onOpenProduct: (id: string) => void;
   onCompareOnList: (query: string) => void;
   onSeeAll: (filter: ContentThemeFilter) => void;
 }
 
+let cachedTodayFeed: TodayFeedPayload | null = null;
+let inFlightTodayFeed: Promise<TodayFeedPayload | null> | null = null;
+
+function loadTodayFeed(): Promise<TodayFeedPayload | null> {
+  if (cachedTodayFeed) return Promise.resolve(cachedTodayFeed);
+  if (inFlightTodayFeed) return inFlightTodayFeed;
+  inFlightTodayFeed = fetch('/catalogue-today.json', {cache: 'no-cache'})
+    .then(async (res) => {
+      if (!res.ok) return null;
+      const data = (await res.json()) as TodayFeedPayload;
+      if (!data || !Array.isArray(data.items)) return null;
+      cachedTodayFeed = data;
+      return data;
+    })
+    .catch(() => null)
+    .finally(() => {
+      inFlightTodayFeed = null;
+    });
+  return inFlightTodayFeed;
+}
+
 export function TodayHeroAndShelves({
   language,
-  catalogue,
-  catalogueMeta,
-  catalogueStatus = 'ready',
   onOpenProduct,
   onCompareOnList,
   onSeeAll,
 }: TodayHeroAndShelvesProps) {
-  // The catalogue is replaced several times at startup and deferring lets the first paint happen immediately.
-  const deferredCatalogue = useDeferredValue(catalogue);
-  const deferredMeta = useDeferredValue(catalogueMeta);
   const todayIso = useJhbTodayIso();
   const [hourSlot, setHourSlot] = useState<number>(() => getBestDealHourSlot());
+  const [feed, setFeed] = useState<TodayFeedPayload | null>(cachedTodayFeed);
+  const [feedStatus, setFeedStatus] = useState<'loading' | 'ready' | 'error'>(
+    cachedTodayFeed ? 'ready' : 'loading'
+  );
+
+  useEffect(() => {
+    if (cachedTodayFeed) {
+      setFeed(cachedTodayFeed);
+      setFeedStatus('ready');
+      return;
+    }
+    let active = true;
+    loadTodayFeed().then((loaded) => {
+      if (!active) return;
+      if (loaded) {
+        setFeed(loaded);
+        setFeedStatus('ready');
+      } else {
+        setFeedStatus('error');
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -75,48 +114,20 @@ export function TodayHeroAndShelves({
     };
   }, []);
 
-  const {productIdLookup, heroItem, shelves} = useMemo(() => {
-    const activeCatalogue = filterCurrentSpecials(
-      deferredCatalogue,
-      deferredMeta?.shops,
-      todayIso
-    );
-    const lookup = new Map<string, string>();
-    for (const prod of activeCatalogue) {
-      const key = `${prod.store}::${prod.name.toLowerCase().trim()}`;
-      if (!lookup.has(key)) lookup.set(key, prod.id);
+  const {heroItem, shelves} = useMemo(() => {
+    if (!feed) {
+      return {heroItem: null, shelves: []};
     }
-
+    const activeCandidates = filterTodayFeedCandidates(feed, todayIso);
     const slotDate = new Date(hourSlot * BEST_DEAL_HOUR_MS);
-    const contentItems = buildContentSpecialsFromCatalogue(
-      activeCatalogue,
-      deferredMeta,
-      {todayIso}
-    );
-    const best = pickBestDealToday(contentItems, slotDate);
-    const builtShelves = buildTodayShelves(contentItems, slotDate);
-
     return {
-      productIdLookup: lookup,
-      heroItem: best,
-      shelves: builtShelves,
+      heroItem: pickBestDealToday(activeCandidates, slotDate),
+      shelves: buildTodayShelves(activeCandidates, slotDate),
     };
-  }, [deferredCatalogue, deferredMeta, hourSlot, todayIso]);
+  }, [feed, hourSlot, todayIso]);
 
   const openItem = (item: ContentSpecialItem) => {
-    const cheapest = item.stores.find((s) => s.isCheapest) || item.stores[0];
-    const matchingCandidate = cheapest
-      ? item.imageCandidates.find((c) => c.store === cheapest.store)
-      : undefined;
-    const storeKey = cheapest?.store || matchingCandidate?.store;
-    const candidateName = (matchingCandidate?.rawName || item.productName)
-      .toLowerCase()
-      .trim();
-    const fallbackName = item.productName.toLowerCase().trim();
-    const matchedId = storeKey
-      ? productIdLookup.get(`${storeKey}::${candidateName}`) ||
-        productIdLookup.get(`${storeKey}::${fallbackName}`)
-      : undefined;
+    const matchedId = getTodayFeedProductId(item);
     if (matchedId) {
       onOpenProduct(matchedId);
       return;
@@ -124,7 +135,7 @@ export function TodayHeroAndShelves({
     onCompareOnList(item.productName);
   };
 
-  if (catalogueStatus === 'loading' && catalogue.length <= 30) {
+  if (feedStatus === 'loading') {
     return (
       <div
         aria-hidden="true"

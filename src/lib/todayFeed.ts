@@ -1,12 +1,36 @@
 import {
   type ContentSpecialItem,
+  type ContentStorePriceRow,
   type ContentThemeFilter,
   filterAndSortContentItems,
 } from './contentPost';
-import type {CategoryKey} from '../types/grocery';
+import {isSpecialCurrent} from './format';
+import type {CategoryKey, ShopKey, ShopMeta} from '../types/grocery';
 
 export const TODAY_SHELF_MAX_ITEMS = 10;
 export const TODAY_SHELF_MIN_ITEMS = 4;
+export const TODAY_FEED_VERSION = 1;
+export const TODAY_FEED_HERO_POOL_SIZE = 48;
+export const TODAY_FEED_SHELF_POOL_SIZE = 24;
+
+export interface TodayFeedStoreRow extends ContentStorePriceRow {
+  productId?: string;
+  validFrom?: string;
+  validUntil?: string;
+}
+
+export interface TodayFeedCandidate extends Omit<ContentSpecialItem, 'stores' | 'cheapestStores'> {
+  stores: TodayFeedStoreRow[];
+  cheapestStores: TodayFeedStoreRow[];
+}
+
+export interface TodayFeedPayload {
+  v: number;
+  updated: string;
+  builtForDate: string;
+  shops: Partial<Record<ShopKey, ShopMeta>>;
+  items: TodayFeedCandidate[];
+}
 
 const NON_FOOD_CATEGORIES = new Set<CategoryKey>([
   'household',
@@ -228,4 +252,158 @@ export function buildTodayShelves(
   }
 
   return shelves;
+}
+
+/**
+ * Selects a compact deduplicated candidate pool from the full ContentSpecialItem
+ * list so build-time JSON preserves exact hero rotation, day-of-week ordering,
+ * December festive shelf (including weekend fallback), and SA-time expiry rules.
+ */
+export function selectTodayFeedCandidates(
+  items: ContentSpecialItem[],
+  heroPoolSize: number = TODAY_FEED_HERO_POOL_SIZE,
+  shelfPoolSize: number = TODAY_FEED_SHELF_POOL_SIZE
+): ContentSpecialItem[] {
+  const byId = new Map<string, ContentSpecialItem>();
+  const addItem = (item: ContentSpecialItem) => {
+    if (!byId.has(item.id)) byId.set(item.id, item);
+  };
+
+  // Hero candidates: keep top image and non-image pools so expiry falls through cleanly
+  const heroEligible = items.filter((item) => {
+    if (item.isAlcohol) return false;
+    if (NON_FOOD_CATEGORIES.has(item.category)) return false;
+    if (item.stores.length < 2) return false;
+    if (!Number.isFinite(item.lowestPrice) || item.lowestPrice < 20) return false;
+    if (!Number.isFinite(item.priceDiff) || item.priceDiff < 10) return false;
+    if (!Number.isFinite(item.highestPrice) || item.highestPrice <= 0) return false;
+    if (item.priceDiff / item.highestPrice > 0.6) return false;
+    return true;
+  });
+  const sortHero = (list: ContentSpecialItem[]) =>
+    list.sort((a, b) => {
+      const ratioDiff = getPriceGapRatio(b) - getPriceGapRatio(a);
+      if (Math.abs(ratioDiff) > 1e-9) return ratioDiff;
+      if (b.priceDiff !== a.priceDiff) return b.priceDiff - a.priceDiff;
+      return a.id.localeCompare(b.id);
+    });
+  const heroWithImages = sortHero(heroEligible.filter(hasExplicitImage));
+  const heroWithoutImages = sortHero(heroEligible.filter((i) => !hasExplicitImage(i)));
+  for (const item of heroWithImages.slice(0, heroPoolSize)) addItem(item);
+  for (const item of heroWithoutImages.slice(0, heroPoolSize)) addItem(item);
+
+  const pushShelfPool = (matched: ContentSpecialItem[]) => {
+    const withImages = matched.filter(hasExplicitImage);
+    const withoutImages = matched.filter((i) => !hasExplicitImage(i));
+    for (const item of withImages.slice(0, shelfPoolSize)) addItem(item);
+    for (const item of withoutImages.slice(0, Math.min(shelfPoolSize, 12))) addItem(item);
+  };
+
+  // Festive food + weekend fallback pools (for December)
+  pushShelfPool(
+    items.filter(
+      (item) =>
+        !item.isAlcohol &&
+        item.category !== 'household' &&
+        FESTIVE_FOOD_RE.test(item.productName)
+    )
+  );
+  pushShelfPool(
+    filterAndSortContentItems(items, 'weekend').filter(
+      (item) => !item.isAlcohol && item.category !== 'household'
+    )
+  );
+
+  // Regular shelves
+  const baseFilters: Array<{id: TodayShelfConfig['id']; filter: ContentThemeFilter}> = [
+    {id: 'braai', filter: 'braai'},
+    {id: 'bigsave', filter: 'bigsave'},
+    {id: 'fresh', filter: 'fresh'},
+    {id: 'snacks', filter: 'snacks'},
+    {id: 'staples', filter: 'staples'},
+  ];
+  for (const cfg of baseFilters) {
+    let matched = filterAndSortContentItems(items, cfg.filter).filter(
+      (item) => !item.isAlcohol
+    );
+    if (cfg.id === 'bigsave') {
+      matched = matched.filter(
+        (item) =>
+          Number.isFinite(item.highestPrice) &&
+          item.highestPrice > 0 &&
+          item.priceDiff / item.highestPrice <= 0.6
+      );
+    } else if (cfg.id === 'staples') {
+      matched = matched.filter(
+        (item) =>
+          !NON_FOOD_CATEGORIES.has(item.category) && item.lowestPrice <= 400
+      );
+    }
+    pushShelfPool(matched);
+  }
+
+  return [...byId.values()];
+}
+
+/**
+ * Filters a build-time TodayFeedPayload against the live South African date,
+ * dropping expired shop rows and recomputing cheapest/diff fields when a
+ * multi-store item loses an expired store.
+ */
+export function filterTodayFeedCandidates(
+  payload: TodayFeedPayload,
+  todayIso: string
+): TodayFeedCandidate[] {
+  const shops = payload.shops || {};
+  const active: TodayFeedCandidate[] = [];
+
+  for (const item of payload.items || []) {
+    const surviving = (item.stores || []).filter((s) =>
+      isSpecialCurrent(
+        {validFrom: s.validFrom, validUntil: s.validUntil},
+        shops[s.store],
+        todayIso
+      )
+    );
+    if (surviving.length === 0) continue;
+
+    if (surviving.length === item.stores.length) {
+      active.push(item);
+      continue;
+    }
+
+    const sorted = [...surviving].sort((a, b) => a.price - b.price);
+    const lowestPrice = sorted[0].price;
+    const highestPrice = sorted[sorted.length - 1].price;
+    const priceDiff = Math.max(0, highestPrice - lowestPrice);
+    const cheapestCount = sorted.filter((s) => Math.abs(s.price - lowestPrice) < 0.005).length;
+    const updatedStores = sorted.map((s) => {
+      const isCheapest = Math.abs(s.price - lowestPrice) < 0.005;
+      return {
+        ...s,
+        isCheapest,
+        isTie: isCheapest && cheapestCount > 1,
+      };
+    });
+    const survivingStoreSet = new Set(updatedStores.map((s) => s.store));
+    active.push({
+      ...item,
+      stores: updatedStores,
+      cheapestStores: updatedStores.filter((s) => s.isCheapest),
+      lowestPrice,
+      highestPrice,
+      priceDiff,
+      hasSingleWinner: cheapestCount === 1,
+      imageCandidates: item.imageCandidates.filter((c) => survivingStoreSet.has(c.store)),
+    });
+  }
+
+  return active;
+}
+
+export function getTodayFeedProductId(item: ContentSpecialItem): string | undefined {
+  const stores = item.stores as TodayFeedStoreRow[];
+  const cheapest = stores.find((s) => s.isCheapest) || stores[0];
+  if (cheapest?.productId) return cheapest.productId;
+  return stores.find((s) => Boolean(s.productId))?.productId;
 }

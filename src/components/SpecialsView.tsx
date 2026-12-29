@@ -120,10 +120,13 @@ export function SpecialsView({
   });
 
   useEffect(() => {
-    if (s.selectedShop !== 'all' && !fullCatalogueLoaded) {
+    if (fullCatalogueLoaded) return;
+    if (s.selectedShop !== 'all') {
       void onEnsureShopCatalogue?.(s.selectedShop);
+    } else {
+      void onEnsureFullCatalogue?.();
     }
-  }, [s.selectedShop, fullCatalogueLoaded, onEnsureShopCatalogue]);
+  }, [s.selectedShop, fullCatalogueLoaded, onEnsureShopCatalogue, onEnsureFullCatalogue]);
 
   const handleSelectShop = (shop: 'all' | ShopKey) => {
     s.setSelectedShop(shop);

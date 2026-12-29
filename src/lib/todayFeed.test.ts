@@ -6,8 +6,12 @@ import {
   BEST_DEAL_ROTATION_POOL_SIZE,
   buildTodayShelfOrder,
   buildTodayShelves,
+  filterTodayFeedCandidates,
   getBestDealHourSlot,
+  getTodayFeedProductId,
   pickBestDealToday,
+  selectTodayFeedCandidates,
+  type TodayFeedPayload,
 } from './todayFeed';
 
 function makeItem(over: Partial<ContentSpecialItem> = {}): ContentSpecialItem {
@@ -304,4 +308,108 @@ test('Festive season shelf picks festive food first and excludes alcohol/househo
   assert.equal(festive.items.length, 4);
   assert.equal(festive.items.some((i) => i.id === 'f-alc'), false);
   assert.equal(festive.items.some((i) => i.id === 'f-hh'), false);
+});
+
+test('filterTodayFeedCandidates enforces SA date expiry and recalculates winner/diff', () => {
+  const payload: TodayFeedPayload = {
+    v: 1,
+    updated: '2026-12-20',
+    builtForDate: '2026-12-20',
+    shops: {
+      checkers: {validFrom: '2026-12-10', validUntil: '2026-12-25', itemCount: 100},
+      shoprite: {validFrom: '2026-12-10', validUntil: '2026-12-30', itemCount: 100},
+    },
+    items: [
+      {
+        ...makeItem({id: 'multi', lowestPrice: 50, highestPrice: 70, priceDiff: 20}),
+        stores: [
+          {
+            store: 'checkers',
+            storeLabel: 'Checkers',
+            price: 50,
+            formattedPrice: 'R50.00',
+            isCheapest: true,
+            isTie: false,
+            productId: 'checkers-1',
+          },
+          {
+            store: 'shoprite',
+            storeLabel: 'Shoprite',
+            price: 70,
+            formattedPrice: 'R70.00',
+            isCheapest: false,
+            isTie: false,
+            productId: 'shoprite-2',
+          },
+        ],
+        cheapestStores: [],
+      },
+      {
+        ...makeItem({id: 'item-override'}),
+        stores: [
+          {
+            store: 'shoprite',
+            storeLabel: 'Shoprite',
+            price: 40,
+            formattedPrice: 'R40.00',
+            isCheapest: true,
+            isTie: false,
+            validUntil: '2026-12-24',
+            productId: 'shoprite-9',
+          },
+        ],
+        cheapestStores: [],
+      },
+    ],
+  };
+
+  // On 2026-12-25 both shops are valid (inclusive validUntil)
+  const activeOn25 = filterTodayFeedCandidates(payload, '2026-12-25');
+  assert.equal(activeOn25.length, 1);
+  assert.equal(activeOn25[0].stores.length, 2);
+  assert.equal(getTodayFeedProductId(activeOn25[0]), 'checkers-1');
+
+  // On 2026-12-26 checkers is expired, shoprite survives as sole store with recalculated priceDiff = 0
+  const activeOn26 = filterTodayFeedCandidates(payload, '2026-12-26');
+  assert.equal(activeOn26.length, 1);
+  assert.equal(activeOn26[0].stores.length, 1);
+  assert.equal(activeOn26[0].stores[0].store, 'shoprite');
+  assert.equal(activeOn26[0].lowestPrice, 70);
+  assert.equal(activeOn26[0].priceDiff, 0);
+  assert.equal(activeOn26[0].stores[0].isCheapest, true);
+  assert.equal(getTodayFeedProductId(activeOn26[0]), 'shoprite-2');
+  // Hero excludes single-store item after checkers expires
+  assert.equal(pickBestDealToday(activeOn26, new Date(0)), null);
+});
+
+test('selectTodayFeedCandidates preserves exact hero rotation and shelf outputs', () => {
+  const items: ContentSpecialItem[] = Array.from({length: 40}, (_, i) =>
+    makeItem({
+      id: `deal-${String(i).padStart(2, '0')}`,
+      productName: `Maize Meal ${i} 2.5kg`,
+      isStaple: true,
+      lowestPrice: 40 + i,
+      highestPrice: 100 + i,
+      priceDiff: 60,
+      imageCandidates:
+        i < 30
+          ? [{store: 'checkers', rawName: `Maize Meal ${i}`, explicitImages: [`https://example.com/${i}.webp`]}]
+          : [],
+    })
+  );
+  const selected = selectTodayFeedCandidates(items);
+  assert.ok(selected.length > 0 && selected.length <= items.length);
+
+  for (let h = 0; h < 6; h++) {
+    const slotDate = new Date(BEST_DEAL_HOUR_MS * h);
+    assert.equal(
+      pickBestDealToday(selected, slotDate)?.id,
+      pickBestDealToday(items, slotDate)?.id
+    );
+  }
+  const decDate = new Date(2026, 11, 15);
+  assert.deepEqual(
+    buildTodayShelves(selected, decDate).map((s) => s.items.map((x) => x.id)),
+    buildTodayShelves(items, decDate).map((s) => s.items.map((x) => x.id))
+  );
 });

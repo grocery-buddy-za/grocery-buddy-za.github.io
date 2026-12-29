@@ -6,6 +6,7 @@ import {
   extractAutocompleteBrands,
   filterCompactSearchIndex,
   MAX_AUTOCOMPLETE_SUGGESTIONS,
+  type RawSearchIndexInput,
   type SearchSuggestion,
   type WorkerSearchFilters,
 } from '../lib/specialsSearch';
@@ -32,22 +33,25 @@ export function useSpecialsSearchWorker({
   const workerRef = useRef<Worker | null>(null);
   const reqIdRef = useRef(0);
   const [workerReady, setWorkerReady] = useState(false);
-  const [workerFailed, setWorkerFailed] = useState(false);
+  const [workerFailed, setWorkerFailed] = useState(
+    () => typeof Worker === 'undefined'
+  );
   const [workerMatchedIds, setWorkerMatchedIds] = useState<string[] | null>(null);
   const [workerSuggestions, setWorkerSuggestions] = useState<SearchSuggestion[]>([]);
 
-  const compactIndex = useMemo(
-    () =>
-      buildCompactSearchIndex(catalogue, {
-        isOnSpecial: isItemOnSpecial,
-        isVatZero: isVatZeroRatedItem,
-      }),
-    [catalogue]
-  );
+  // Only build the full search index and VAT flags on the main thread when
+  // Web Workers are unavailable or fail to start.
+  const fallbackIndex = useMemo(() => {
+    if (!workerFailed) return null;
+    return buildCompactSearchIndex(catalogue, {
+      isOnSpecial: isItemOnSpecial,
+      isVatZero: isVatZeroRatedItem,
+    });
+  }, [catalogue, workerFailed]);
 
   const fallbackBrands = useMemo(
-    () => (workerFailed || typeof Worker === 'undefined' ? extractAutocompleteBrands(compactIndex) : []),
-    [compactIndex, workerFailed]
+    () => (fallbackIndex ? extractAutocompleteBrands(fallbackIndex) : []),
+    [fallbackIndex]
   );
 
   useEffect(() => {
@@ -92,8 +96,24 @@ export function useSpecialsSearchWorker({
     const worker = workerRef.current;
     if (!worker || workerFailed) return;
     setWorkerReady(false);
-    worker.postMessage({type: 'index', items: compactIndex});
-  }, [compactIndex, workerFailed]);
+    const rawItems: RawSearchIndexInput[] = new Array(catalogue.length);
+    for (let i = 0; i < catalogue.length; i++) {
+      const p = catalogue[i];
+      rawItems[i] = {
+        id: p.id,
+        name: p.name,
+        lowerName: p.lowerName,
+        store: p.store,
+        category: p.category,
+        aisleKey: p.aisleKey,
+        onSpecial: isItemOnSpecial(p),
+        isCombo: p.combo.isCombo,
+        validUntil: p.validUntil || '',
+        ...(p.eans && p.eans.length > 0 ? {eans: p.eans} : {}),
+      };
+    }
+    worker.postMessage({type: 'index-raw', items: rawItems});
+  }, [catalogue, workerFailed]);
 
   useEffect(() => {
     const worker = workerRef.current;
@@ -110,18 +130,18 @@ export function useSpecialsSearchWorker({
   }, [workerReady, workerFailed, query, activeSuggestionQuery, filters]);
 
   const fallbackResult = useMemo(() => {
-    if (!workerFailed && workerReady && workerMatchedIds !== null) return null;
-    const ids = filterCompactSearchIndex(query, compactIndex, filters);
+    if (!workerFailed || !fallbackIndex) return null;
+    const ids = filterCompactSearchIndex(query, fallbackIndex, filters);
     const suggestions = activeSuggestionQuery.trim()
       ? buildAutocompleteSuggestions(
           activeSuggestionQuery,
-          compactIndex,
+          fallbackIndex,
           fallbackBrands,
           MAX_AUTOCOMPLETE_SUGGESTIONS
         )
       : [];
     return {ids, suggestions};
-  }, [workerFailed, workerReady, workerMatchedIds, query, activeSuggestionQuery, compactIndex, filters, fallbackBrands]);
+  }, [workerFailed, fallbackIndex, query, activeSuggestionQuery, filters, fallbackBrands]);
 
   if (fallbackResult) {
     return {

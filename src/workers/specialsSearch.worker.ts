@@ -1,14 +1,18 @@
+import {isVatZeroRatedItem} from '../lib/saShopper';
 import {
   buildAutocompleteSuggestions,
+  buildCompactSearchIndexFromRaw,
   extractAutocompleteBrands,
   filterCompactSearchIndex,
   type CompactSearchRow,
+  type RawSearchIndexInput,
   type SearchSuggestion,
   type WorkerSearchFilters,
 } from '../lib/specialsSearch';
 
 type WorkerRequest =
   | {type: 'index'; items: CompactSearchRow[]}
+  | {type: 'index-raw'; items: RawSearchIndexInput[]}
   | {
       type: 'search';
       reqId: number;
@@ -28,6 +32,15 @@ let indexedBrands: string[] = [];
 self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   const msg = event.data;
   if (!msg) return;
+
+  if (msg.type === 'index-raw') {
+    const rawItems = Array.isArray(msg.items) ? msg.items : [];
+    indexedRows = buildCompactSearchIndexFromRaw(rawItems, isVatZeroRatedItem);
+    indexedBrands = extractAutocompleteBrands(indexedRows);
+    const reply: WorkerResponse = {type: 'indexed', count: indexedRows.length};
+    self.postMessage(reply);
+    return;
+  }
 
   if (msg.type === 'index') {
     indexedRows = Array.isArray(msg.items) ? msg.items : [];

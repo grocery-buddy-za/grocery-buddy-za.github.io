@@ -169,6 +169,7 @@ export function buildTopSpecialsPayload(indexPayload, nowMs = Date.now(), imageL
     categoryCounts,
     stores,
     categories,
+    ...(Array.isArray(indexPayload.aisles) ? {aisles: indexPayload.aisles} : {}),
     rows: finalRows,
   };
 }

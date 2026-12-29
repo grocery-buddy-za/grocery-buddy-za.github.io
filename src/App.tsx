@@ -112,7 +112,7 @@ export default function App() {
     isContentRoute,
     isImageFinderRoute,
     byId,
-    loadCategoryChunk,
+    loadCategoryChunk, ensureFullCatalogue,
   });
 
   const notifyProxy = useCallback(

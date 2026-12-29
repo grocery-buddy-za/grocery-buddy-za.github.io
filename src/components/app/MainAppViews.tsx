@@ -330,6 +330,7 @@ export function MainAppViews({
         />
       )}
 
+      <div className="min-h-[100svh]">
       <ErrorBoundary resetKey={notFoundRoute ? '404' : view} compact>
         <Suspense fallback={<ViewSkeleton />}>
           {notFoundRoute ? (
@@ -864,6 +865,7 @@ export function MainAppViews({
           )}
         </Suspense>
       </ErrorBoundary>
+      </div>
       {footer}
     </main>
   );

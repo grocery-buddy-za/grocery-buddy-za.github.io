@@ -309,6 +309,19 @@ export function filterCompactSearchIndex(
   return scopedIds;
 }
 
+export interface RawSearchIndexInput {
+  id: string;
+  name: string;
+  lowerName: string;
+  store: ShopKey;
+  category: CategoryKey;
+  aisleKey?: string;
+  onSpecial: boolean;
+  isCombo: boolean;
+  validUntil: string;
+  eans?: string[];
+}
+
 export function buildCompactSearchIndex(
   catalogue: IndexedProduct[],
   helpers: {
@@ -329,4 +342,28 @@ export function buildCompactSearchIndex(
     validUntil: p.validUntil || '',
     ...(p.eans && p.eans.length > 0 ? {eans: p.eans} : {}),
   }));
+}
+
+export function buildCompactSearchIndexFromRaw(
+  rawItems: RawSearchIndexInput[],
+  isVatZero: (item: {name: string; lowerName?: string; category?: string}) => boolean
+): CompactSearchRow[] {
+  const rows: CompactSearchRow[] = new Array(rawItems.length);
+  for (let i = 0; i < rawItems.length; i++) {
+    const p = rawItems[i];
+    rows[i] = {
+      id: p.id,
+      name: p.name,
+      lowerName: p.lowerName,
+      store: p.store,
+      category: p.category,
+      aisleKey: p.aisleKey ?? '',
+      onSpecial: p.onSpecial,
+      vatZero: isVatZero(p),
+      isCombo: p.isCombo,
+      validUntil: p.validUntil,
+      ...(p.eans && p.eans.length > 0 ? {eans: p.eans} : {}),
+    };
+  }
+  return rows;
 }
