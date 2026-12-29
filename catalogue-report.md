@@ -13,7 +13,7 @@
 | pnp | 26119 | 23836 (+9.58%) | 2026-12-28 → 2027-01-03 (6d) | 0 | 0 | 361 | 1485 | 170 | 1 | 3141 | WARN |
 | shoprite | 8033 | 6514 (+23.32%) | 2026-12-28 → 2027-01-03 (6d) | 0 | 0 | 513 | 1725 | 54 | 1 | 843 | WARN |
 | spar | 7983 | 8684 (-8.07%) | 2026-12-28 → 2027-01-03 (6d) | 0 | 0 | 304 | 0 | 46 | 0 | 1 | WARN |
-| woolworths | 8024 | 8024 (0%) | 2026-12-08 → 2027-01-03 (26d) | 0 | 0 | 1204 | 0 | 0 | 0 | 435 | WARN |
+| woolworths | 12758 | 8024 (+59%) | 2026-12-29 → 2027-01-03 (5d) | 0 | 0 | 0 | 0 | 147 | 4 | 5506 | WARN |
 | makro | 15302 | 4180 (+266.08%) | 2026-12-29 → 2027-01-03 (5d) | 0 | 0 | 0 | 0 | 105 | 7 | 305 | WARN |
 | dischem | 17395 | 6567 (+164.89%) | 2026-12-21 → 2026-12-29 (8d) | 0 | 0 | 0 | 1052 | 70 | 0 | 5321 | WARN |
 | clicks | 15599 | 7687 (+102.93%) | 2026-12-29 → 2027-01-03 (5d) | 0 | 0 | 0 | 0 | 11 | 1 | 4220 | WARN |
@@ -180,43 +180,43 @@
 
 ## woolworths
 
-- **Products:** 8024 (previous: 8024, 0%)
-- **Valid dates:** 2026-12-08 → 2027-01-03 (26 days)
+- **Products:** 12758 (previous: 8024, +59%)
+- **Valid dates:** 2026-12-29 → 2027-01-03 (5 days)
 
 ### Worst 30 flagged items (max 30)
 
 | # | Level | Product | Price | Flags | Details |
 | ---: | --- | --- | ---: | --- | --- |
-| 1 | WARN | Aquafresh Kids Advance Soft Toothbrush Ages 9 - 13 yrs | R107.98 | multibuy_as_single, missing_size | Bundle price R107.98 for 3 stored as item price (single R44.99); No size, weight, volume, or pack count in name |
-| 2 | WARN | Aquafresh Kids Big Teeth Soft Toothbrush Ages 6 - 8 years | R107.98 | multibuy_as_single, missing_size | Bundle price R107.98 for 3 stored as item price (single R44.99); No size, weight, volume, or pack count in name |
-| 3 | WARN | Aquafresh Kids Little Teeth Soft Toothbrush Ages 3 -5 years | R107.98 | multibuy_as_single, missing_size | Bundle price R107.98 for 3 stored as item price (single R44.99); No size, weight, volume, or pack count in name |
-| 4 | WARN | Aquafresh Kids Milk Teeth Toothbrush Ages 0 - 2 years | R107.98 | multibuy_as_single, missing_size | Bundle price R107.98 for 3 stored as item price (single R44.99); No size, weight, volume, or pack count in name |
-| 5 | WARN | Colgate 360 Optic White Power Toothbrush | R335.98 | multibuy_as_single, missing_size | Bundle price R335.98 for 3 stored as item price (single R139.99); No size, weight, volume, or pack count in name |
-| 6 | WARN | Colgate 360 Optic White Toothbrush | R239.98 | multibuy_as_single, missing_size | Bundle price R239.98 for 3 stored as item price (single R99.99); No size, weight, volume, or pack count in name |
-| 7 | WARN | Colgate Slim Soft Charcoal Toothbrush | R203.98 | multibuy_as_single, missing_size | Bundle price R203.98 for 3 stored as item price (single R84.99); No size, weight, volume, or pack count in name |
-| 8 | WARN | LEMONVERB LOTION 250 | R167.98 | multibuy_as_single, missing_size | Bundle price R167.98 for 3 stored as item price (single R69.99); No size, weight, volume, or pack count in name |
-| 9 | WARN | Oral -B 3D Whitening Therapy Pulsar Toothbrush | R455.98 | multibuy_as_single, missing_size | Bundle price R455.98 for 3 stored as item price (single R189.99); No size, weight, volume, or pack count in name |
-| 10 | WARN | Oral-B Pro-Expert Bacteria Blast Medium Toothbrush | R287.98 | multibuy_as_single, missing_size | Bundle price R287.98 for 3 stored as item price (single R119.99); No size, weight, volume, or pack count in name |
-| 11 | WARN | OralFresh Dual Action Medium Toothbrush | R107.98 | multibuy_as_single, missing_size | Bundle price R107.98 for 3 stored as item price (single R44.99); No size, weight, volume, or pack count in name |
-| 12 | WARN | OralFresh Dual Action Soft Toothbrush | R107.98 | multibuy_as_single, missing_size | Bundle price R107.98 for 3 stored as item price (single R44.99); No size, weight, volume, or pack count in name |
-| 13 | WARN | OralFreshPro Gum Care Medium Toothbrush | R119.98 | multibuy_as_single, missing_size | Bundle price R119.98 for 3 stored as item price (single R49.99); No size, weight, volume, or pack count in name |
-| 14 | WARN | OralFreshPro Multi Action Anti-Bacterial Soft Toothbrush | R119.98 | multibuy_as_single, missing_size | Bundle price R119.98 for 3 stored as item price (single R49.99); No size, weight, volume, or pack count in name |
-| 15 | WARN | Pineapple Flavoured Jelly Powder | R39.00 | multibuy_as_single, missing_size | Bundle price R39.00 for 3 stored as item price (single R16.99); No size, weight, volume, or pack count in name |
-| 16 | WARN | Wooliesbabes Baby Toothbrus 0-2 Years | R83.98 | multibuy_as_single, missing_size | Bundle price R83.98 for 3 stored as item price (single R34.99); No size, weight, volume, or pack count in name |
-| 17 | WARN | Red Festive Poinsettia Euphorbia pulcherrima in Pot | R319.98 | multibuy_as_single, missing_size | Bundle price R319.98 for 2 stored as item price (single R169.99); No size, weight, volume, or pack count in name |
-| 18 | WARN | Speciality Poinsettia Euphorbia pulcherrima in Pot | R339.98 | multibuy_as_single, missing_size | Bundle price R339.98 for 2 stored as item price (single R179.99); No size, weight, volume, or pack count in name |
-| 19 | WARN | White Poinsettia Eurphorbia pulcherrima in Pot | R319.98 | multibuy_as_single, missing_size | Bundle price R319.98 for 2 stored as item price (single R169.99); No size, weight, volume, or pack count in name |
-| 20 | WARN | Chicken and Herb Flavoured Noodles 75 g | R45.00 | multibuy_as_single | Bundle price R45.00 for 5 stored as item price (single R10.99) |
-| 21 | WARN | Mac and Cheese Flavoured Noodles 75 g | R45.00 | multibuy_as_single | Bundle price R45.00 for 5 stored as item price (single R10.99) |
-| 22 | WARN | Roast Beef Flavoured Noodles 75 g | R45.00 | multibuy_as_single | Bundle price R45.00 for 5 stored as item price (single R10.99) |
-| 23 | WARN | Spicy Curry Flavoured Noodles 75 g | R45.00 | multibuy_as_single | Bundle price R45.00 for 5 stored as item price (single R10.99) |
-| 24 | WARN | Stir-Fry Flavoured Noodles 75 g | R45.00 | multibuy_as_single | Bundle price R45.00 for 5 stored as item price (single R10.99) |
-| 25 | WARN | Anchovy Butter Avg 150 g | R207.00 | multibuy_as_single | Bundle price R207.00 for 4 stored as item price (single R69.00) |
-| 26 | WARN | Anchovy Fillets in Sunflower Oil 100 g | R479.97 | multibuy_as_single | Bundle price R479.97 for 4 stored as item price (single R159.99) |
-| 27 | WARN | Baked Beans in Tomato Sauce 400 g | R58.00 | multibuy_as_single | Bundle price R58.00 for 4 stored as item price (single R16.99) |
-| 28 | WARN | Bang Bang Sauce 150 g | R149.97 | multibuy_as_single | Bundle price R149.97 for 4 stored as item price (single R49.99) |
-| 29 | WARN | Chilli & Garlic Prawns 200 g | R599.97 | multibuy_as_single | Bundle price R599.97 for 4 stored as item price (single R199.99) |
-| 30 | WARN | Christmas Reindeer Bao Buns 8 pk | R599.97 | multibuy_as_single | Bundle price R599.97 for 4 stored as item price (single R199.99) |
+| 1 | WARN | Gorgeous! Eau De Parfum | R1580.00 | price_swing, missing_size, duplicate_diff_price | Price swung +333%: R365.00 → R1580.00 (was 2026-12-26); No size, weight, volume, or pack count in name; Duplicate product in woolworths with 2 prices: R365.00, R1580.00 |
+| 2 | WARN | Miso Tasty Rich and Spicy Miso Glaze 150 g | R54.99 | price_swing | Price swung +300%: R13.75 → R54.99 (was 2026-12-08) |
+| 3 | WARN | Ottolenghi Green Harissa 170 g | R129.99 | price_swing | Price swung +300%: R32.50 → R129.99 (was 2026-12-08) |
+| 4 | WARN | Ottolenghi Kalamate Olive and Harissa Sauce 350 g | R129.99 | price_swing | Price swung +300%: R32.50 → R129.99 (was 2026-12-08) |
+| 5 | WARN | Fan Fest Fanning & Volumizing Mascara Mini | R555.00 | price_swing, missing_size, duplicate_diff_price | Price swung +73%: R320.00 → R555.00 (was 2026-12-26); No size, weight, volume, or pack count in name; Duplicate product in woolworths with 2 prices: R320.00, R555.00 |
+| 6 | WARN | Cherry Design Single Compartment Cooler Lunch Bag | R45.00 | price_swing, missing_size | Price swung -75%: R179.99 → R45.00 (was 2026-12-08); No size, weight, volume, or pack count in name |
+| 7 | WARN | Gorgeous Eau de Parfum | R365.00 | missing_size, duplicate_diff_price | No size, weight, volume, or pack count in name; Duplicate product in woolworths with 2 prices: R365.00, R1580.00 |
+| 8 | WARN | Super Soft Double Ply White Tissues in Tube 80 pcs | R17.50 | price_swing | Price swung -78%: R78.99 → R17.50 (was 2026-12-15) |
+| 9 | WARN | Chicken and Herb Flavoured Noodles 75 g | R10.99 | price_swing | Price swung -76%: R45.00 → R10.99 (was 2026-11-30) |
+| 10 | WARN | Mac and Cheese Flavoured Noodles 75 g | R10.99 | price_swing | Price swung -76%: R45.00 → R10.99 (was 2026-11-30) |
+| 11 | WARN | Roast Beef Flavoured Noodles 75 g | R10.99 | price_swing | Price swung -76%: R45.00 → R10.99 (was 2026-11-30) |
+| 12 | WARN | Spicy Curry Flavoured Noodles 75 g | R10.99 | price_swing | Price swung -76%: R45.00 → R10.99 (was 2026-11-30) |
+| 13 | WARN | Stir-Fry Flavoured Noodles 75 g | R10.99 | price_swing | Price swung -76%: R45.00 → R10.99 (was 2026-11-30) |
+| 14 | WARN | Creamy Cheddar Flavoured Lentil Chips 100 g | R10.50 | price_swing | Price swung -75%: R41.99 → R10.50 (was 2026-12-08) |
+| 15 | WARN | Rainbow Trout Skin Salt and Vinegar Flavoured Crisps 35 g | R5.50 | price_swing | Price swung -75%: R21.99 → R5.50 (was 2026-12-08) |
+| 16 | WARN | Sweet Chilli Flavoured Chickpea Chips 40 g | R5.00 | price_swing | Price swung -75%: R19.99 → R5.00 (was 2026-12-08) |
+| 17 | WARN | Hand Cooked Dijon Mustard Potato Crisps 50 g | R4.50 | price_swing | Price swung -75%: R17.99 → R4.50 (was 2026-12-08) |
+| 18 | WARN | Hand Cooked Rotisserie Chicken Flavoured Potato Crisps 50 g | R4.50 | price_swing | Price swung -75%: R17.99 → R4.50 (was 2026-12-08) |
+| 19 | WARN | MULTIGRAIN WAVES™ Pizza Flavoured Nibbles 30 g | R4.50 | price_swing | Price swung -75%: R17.99 → R4.50 (was 2026-12-15) |
+| 20 | WARN | Coca-Cola Original Taste Soft Drink 1.5 L | R21.99 | price_swing | Price swung -72%: R78.00 → R21.99 (was 2026-12-08) |
+| 21 | WARN | Light Meat Tuna Shredded in Brine 170 g | R28.99 | price_swing | Price swung -71%: R100.00 → R28.99 (was 2026-11-30) |
+| 22 | WARN | Light Meat Tuna Shredded with Vegetable Oil 170 g | R28.99 | price_swing | Price swung -71%: R100.00 → R28.99 (was 2026-11-30) |
+| 23 | WARN | Baked Beans in Tomato Sauce 400 g | R16.99 | price_swing | Price swung -71%: R58.00 → R16.99 (was 2026-11-30) |
+| 24 | WARN | Reduced Sugar Baked Beans in Tomato Sauce 400 g | R16.99 | price_swing | Price swung -71%: R58.00 → R16.99 (was 2026-11-30) |
+| 25 | WARN | Anchovy Butter Avg 150 g | R69.00 | price_swing | Price swung -67%: R207.00 → R69.00 (was 2026-11-30) |
+| 26 | WARN | Anchovy Fillets in Sunflower Oil 100 g | R159.99 | price_swing | Price swung -67%: R479.97 → R159.99 (was 2026-11-30) |
+| 27 | WARN | Bang Bang Sauce 150 g | R49.99 | price_swing | Price swung -67%: R149.97 → R49.99 (was 2026-11-30) |
+| 28 | WARN | Chilli & Garlic Prawns 200 g | R199.99 | price_swing | Price swung -67%: R599.97 → R199.99 (was 2026-11-30) |
+| 29 | WARN | Danish Herring 300 g | R84.99 | price_swing | Price swung -67%: R254.97 → R84.99 (was 2026-11-30) |
+| 30 | WARN | Fresh Anchovy Paste 56 g | R69.99 | price_swing | Price swung -67%: R209.97 → R69.99 (was 2026-11-30) |
 
 ## makro
 
