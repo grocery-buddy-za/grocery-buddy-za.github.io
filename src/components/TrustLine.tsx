@@ -22,6 +22,7 @@ interface TrustLineProps {
   catalogueUpdated?: string;
   shopMetas?: Partial<Record<ShopKey, ShopMeta>>;
   selectedShop?: 'all' | ShopKey;
+  fullCatalogueLoaded?: boolean;
   className?: string;
 }
 
@@ -66,6 +67,7 @@ export function TrustLine({
   catalogueUpdated,
   shopMetas,
   selectedShop = 'all',
+  fullCatalogueLoaded = true,
   className = '',
 }: TrustLineProps) {
   const todayIso = getJhbTodayIso();
@@ -92,7 +94,9 @@ export function TrustLine({
   }
   const activeShops = shopMetas || catalogueMeta?.shops;
   const selectedExpired =
-    selectedShop !== 'all' && isShopCatalogueExpired(activeShops?.[selectedShop], todayIso);
+    fullCatalogueLoaded &&
+    selectedShop !== 'all' &&
+    isShopCatalogueExpired(activeShops?.[selectedShop], todayIso);
   if (selectedExpired) {
     parts.push(EXPIRED_SHOP_NOTICE);
   } else if (validUntilDate) {

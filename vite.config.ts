@@ -190,13 +190,13 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/catalogue(?:-top|-index|-cat-[a-z]+)?\.json$/i,
+              urlPattern: /\/catalogue(?:-top|-index|-shop-[a-z]+|-cat-[a-z]+)?\.json$/i,
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'catalogue-json-cache',
                 networkTimeoutSeconds: 4,
                 expiration: {
-                  maxEntries: 32,
+                  maxEntries: 48,
                   maxAgeSeconds: 60 * 60 * 24 * 7,
                 },
                 cacheableResponse: {

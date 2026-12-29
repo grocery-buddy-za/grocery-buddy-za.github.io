@@ -13,9 +13,10 @@ import {
 } from 'lucide-react';
 import {COMING_SOON_SHOPS, SHOPS} from '../../data/categories';
 import {useJhbTodayIso} from '../../hooks/useJhbTodayIso';
-import {EXPIRED_SHOP_NOTICE, getShopFreshness} from '../../lib/format';
+import {EXPIRED_SHOP_NOTICE} from '../../lib/format';
 import {t} from '../../lib/i18n';
 import {setDataSaverImages} from '../../lib/productImages';
+import {canShowExpiredShopNotice, getShopCatalogueStatus} from '../../lib/specialsLoading';
 import type {SearchSuggestion} from '../../lib/specialsSearch';
 import type {
   CatalogueMeta,
@@ -41,6 +42,7 @@ export interface SpecialsFilterBarProps {
   comingSoonNotice: string | null;
   onComingSoonNoticeChange: (msg: string | null) => void;
   catalogueMeta: CatalogueMeta | null;
+  fullCatalogueLoaded?: boolean;
   currentShopCounts?: Partial<Record<ShopKey, number>>;
   onSpecialOnly: boolean;
   onToggleOnSpecialOnly: () => void;
@@ -83,7 +85,8 @@ export function SpecialsFilterBar({
   comingSoonNotice,
   onComingSoonNoticeChange,
   catalogueMeta,
-  currentShopCounts,
+  fullCatalogueLoaded = true,
+  currentShopCounts: _currentShopCounts,
   onSpecialOnly,
   onToggleOnSpecialOnly,
   verifiedOnly,
@@ -418,26 +421,24 @@ export function SpecialsFilterBar({
           </button>
           {SHOPS.map((shop) => {
             const meta = catalogueMeta?.shops[shop.key];
-            const count =
-              currentShopCounts?.[shop.key] !== undefined
-                ? currentShopCounts[shop.key]
-                : meta?.itemCount;
-            const fresh = getShopFreshness(meta, null, todayIso);
-            const hasNoCurrent =
-              currentShopCounts !== undefined
-                ? (currentShopCounts[shop.key] ?? 0) === 0
-                : fresh.ended;
+            const status = getShopCatalogueStatus(meta, todayIso);
+            const showExpiredNotice = canShowExpiredShopNotice(
+              fullCatalogueLoaded,
+              meta,
+              todayIso
+            );
+            const count = status.itemCount;
             const isSelected = selectedShop === shop.key;
             return (
               <button
                 key={shop.key}
                 type="button"
                 title={
-                  hasNoCurrent
+                  showExpiredNotice
                     ? EXPIRED_SHOP_NOTICE
-                    : fresh.ended
-                      ? 'Showing extended specials only'
-                      : fresh.label
+                    : status.ended
+                      ? 'Current specials'
+                      : status.label
                 }
                 onClick={() => {
                   onSelectShop(shop.key);
@@ -450,12 +451,12 @@ export function SpecialsFilterBar({
                 }`}
               >
               <span>{shop.label}</span>
-              {!hasNoCurrent && typeof count === 'number' && count > 0 && (
+              {!showExpiredNotice && count > 0 && (
                 <span className="text-xs opacity-80 tabular-nums">
                   ({count.toLocaleString('en-ZA')})
                 </span>
               )}
-              {hasNoCurrent && (
+              {showExpiredNotice && (
                 <span
                   className={`rounded px-1.5 py-0.5 text-xs font-semibold ${
                     isSelected

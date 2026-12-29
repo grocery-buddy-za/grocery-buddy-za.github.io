@@ -172,6 +172,10 @@ export interface CatalogueSplitIndexPayload {
   v: number;
   updated: string;
   totalItems: number;
+  /** Present on partial payloads (top specials or single-shop index) */
+  isPartial?: boolean;
+  /** Present on per-shop index payloads */
+  shop?: ShopKey;
   shops: Record<ShopKey, ShopMeta>;
   categoryCounts: Record<CategoryKey, number>;
   /** v10 object array format (kept optional for backwards compatibility) */

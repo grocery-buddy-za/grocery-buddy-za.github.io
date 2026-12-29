@@ -192,9 +192,11 @@ export function HomeScreen({
             {t(language, 'home_headline')}
           </h2>
           <p className="text-sm sm:text-base text-[var(--gb-text-secondary)]">
-            {tFormat(language, 'home_subtext_template', {
-              count: itemCountFormatted,
-            })}
+            {!fullCatalogueLoaded && currentSpecialsCount === 0
+              ? 'Loading current specials across SA stores…'
+              : tFormat(language, 'home_subtext_template', {
+                  count: itemCountFormatted,
+                })}
           </p>
         </div>
 

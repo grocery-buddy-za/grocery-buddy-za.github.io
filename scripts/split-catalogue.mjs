@@ -325,6 +325,34 @@ async function main() {
     JSON.stringify(indexPayload)
   );
 
+  for (const shop of SHOPS) {
+    const shopStoreIdx = storeIdxMap.get(shop.key);
+    const shopRows = compactRows.filter((row) => row[0] === shopStoreIdx);
+    const shopCategoryCounts = Object.fromEntries(
+      ALL_CATEGORIES.map((c) => [c, 0])
+    );
+    for (const row of shopRows) {
+      const cat = ALL_CATEGORIES[row[2]] ?? 'other';
+      shopCategoryCounts[cat] = (shopCategoryCounts[cat] || 0) + 1;
+    }
+    const shopPayload = {
+      v: 13,
+      updated: payload.updated || '',
+      shop: shop.key,
+      isPartial: true,
+      totalItems: shopRows.length,
+      shops: shopMetas,
+      categoryCounts: shopCategoryCounts,
+      stores: storeKeys,
+      categories: ALL_CATEGORIES,
+      rows: shopRows,
+    };
+    await fs.writeFile(
+      path.join(ROOT, `public/catalogue-shop-${shop.key}.json`),
+      JSON.stringify(shopPayload)
+    );
+  }
+
   for (const cat of ALL_CATEGORIES) {
     const chunkPayload = {
       v: 12,
@@ -352,7 +380,7 @@ async function main() {
   );
 
   console.log(
-    `Split ${indexItems.length} items into catalogue-index.json + ${ALL_CATEGORIES.length} category chunks (${produceReview.length} pending produce review).`
+    `Split ${indexItems.length} items into catalogue-index.json + ${SHOPS.length} shop indexes + ${ALL_CATEGORIES.length} category chunks (${produceReview.length} pending produce review).`
   );
   console.log('Category counts:', categoryCounts);
 }

@@ -2,6 +2,7 @@ import {BadgeCheck} from 'lucide-react';
 import {useRealDeals} from '../../hooks/useRealDeals';
 import {formatZar, formatZarWhole, getShopInfo} from '../../lib/format';
 import {t, tFormat} from '../../lib/i18n';
+import {getSingleUnitPrice} from '../../lib/matcher';
 import {describeVerdictShort} from '../../lib/priceHistory';
 import type {CatalogueMeta, IndexedProduct, LanguageCode} from '../../types/grocery';
 import {ItemTile} from '../ItemTile';
@@ -76,7 +77,7 @@ export function VerifiedDealsShelf({
                 {product.name}
               </p>
               <p className="gb-price mt-1 gb-fluid-price md:text-sm font-medium text-[var(--gb-text)] tabular-nums">
-                {formatZar(product.price)}
+                {formatZar(getSingleUnitPrice(product))}
               </p>
               <p className="truncate text-xs text-[var(--gb-text-muted)]">
                 {shopLabel}

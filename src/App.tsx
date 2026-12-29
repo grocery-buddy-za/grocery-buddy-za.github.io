@@ -104,10 +104,7 @@ export default function App() {
   );
 
   const catHook = useAppCatalogue(view === 'signin', recordSnapshotUpdater);
-  const {
-    catalogue, catalogueMeta, catalogueStatus, catalogueWarning, fullCatalogueLoaded,
-    isLoadingFullCatalogue, fullCatalogueError, ensureFullCatalogue, retryFullCatalogue, byId, catalogueBootStartedRef, loadCategoryChunk, loadCatalogueData,
-  } = catHook;
+  const {catalogue, catalogueMeta, catalogueStatus, catalogueWarning, fullCatalogueLoaded, isLoadingFullCatalogue, fullCatalogueError, loadedShops, loadingShops, shopErrors, ensureFullCatalogue, retryFullCatalogue, ensureShopCatalogue, retryShopCatalogue, byId, catalogueBootStartedRef, loadCategoryChunk, loadCatalogueData} = catHook;
 
   const nav = useAppNavigation({
     view,
@@ -427,6 +424,7 @@ export default function App() {
         catalogueMeta={catalogueMeta}
         catalogueStatus={catalogueStatus}
         catalogueWarning={catalogueWarning} fullCatalogueLoaded={fullCatalogueLoaded} isLoadingFullCatalogue={isLoadingFullCatalogue} fullCatalogueError={fullCatalogueError} onRetryFullCatalogue={() => void retryFullCatalogue()}
+        loadedShops={loadedShops} loadingShops={loadingShops} shopErrors={shopErrors} onEnsureShopCatalogue={ensureShopCatalogue} onRetryShopCatalogue={(shop) => void retryShopCatalogue(shop)}
         byId={byId}
         ownedCards={ownedCards}
         costPerExtraStore={costPerExtraStore}

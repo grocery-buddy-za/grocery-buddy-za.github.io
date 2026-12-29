@@ -2,6 +2,7 @@ import {CalendarCheck, Share2, ShoppingCart} from 'lucide-react';
 import {useEffect, useMemo, useState} from 'react';
 import {useJhbTodayIso} from '../../hooks/useJhbTodayIso';
 import {formatZar, getShopInfo} from '../../lib/format';
+import {getSingleUnitPrice} from '../../lib/matcher';
 import {
   buildPaydayBasket,
   buildPaydayWhatsAppText,
@@ -193,7 +194,7 @@ export function PaydayStaplesCard({
                   </div>
                 </div>
                 <span className="gb-price shrink-0 text-sm font-semibold text-[var(--gb-text)] tabular-nums">
-                  {formatZar(item.price)}
+                  {formatZar(getSingleUnitPrice(item.product, ownedCards))}
                 </span>
               </button>
             </li>

@@ -3,12 +3,15 @@ import {ArrowUp, ShieldCheck} from 'lucide-react';
 import {useJhbTodayIso} from '../../hooks/useJhbTodayIso';
 import {
   EXPIRED_SHOP_NOTICE,
-  getShopFreshness,
   getShopInfo,
   getStoreLoyaltyProgram,
-  isShopCatalogueExpired,
 } from '../../lib/format';
 import {getNextSpecialsLimit, shouldShowBackToTop} from '../../lib/saShopper';
+import {
+  canShowExpiredShopNotice,
+  getShopCatalogueStatus,
+  resolveSpecialsDisplayState,
+} from '../../lib/specialsLoading';
 import type {
   CatalogueMeta,
   CategoryKey,
@@ -29,6 +32,12 @@ interface SpecialsResultsSectionProps {
   catalogueStatus: 'loading' | 'ready' | 'error';
   catalogueWarning: string | null;
   catalogueMeta: CatalogueMeta | null;
+  fullCatalogueLoaded?: boolean;
+  isLoadingFullCatalogue?: boolean;
+  fullCatalogueError?: string | null;
+  selectedShopLoaded?: boolean;
+  isLoadingSelectedShop?: boolean;
+  selectedShopError?: string | null;
   currentShopCounts?: Partial<Record<ShopKey, number>>;
   language?: LanguageCode;
   searchQuery: string;
@@ -48,6 +57,8 @@ interface SpecialsResultsSectionProps {
   unitPricesEnabled: boolean;
   isProductWatched: (prod: IndexedProduct) => boolean;
   onRetryLoad?: () => void;
+  onRetryFullCatalogue?: () => void;
+  onRetryShop?: (shop: ShopKey) => void;
   onJumpToInferredAisle: (aisle: CategoryKey) => void;
   onCheckAllStores: () => void;
   onResetFilters: () => void;
@@ -67,7 +78,13 @@ export function SpecialsResultsSection({
   catalogueStatus,
   catalogueWarning,
   catalogueMeta,
-  currentShopCounts,
+  fullCatalogueLoaded = true,
+  isLoadingFullCatalogue = false,
+  fullCatalogueError = null,
+  selectedShopLoaded = false,
+  isLoadingSelectedShop = false,
+  selectedShopError = null,
+  currentShopCounts: _currentShopCounts,
   language = 'en',
   searchQuery,
   deferredSearchQuery,
@@ -86,6 +103,8 @@ export function SpecialsResultsSection({
   unitPricesEnabled,
   isProductWatched,
   onRetryLoad,
+  onRetryFullCatalogue,
+  onRetryShop,
   onJumpToInferredAisle,
   onCheckAllStores,
   onResetFilters,
@@ -98,17 +117,56 @@ export function SpecialsResultsSection({
   activeFilterLabels = [],
 }: SpecialsResultsSectionProps) {
   const todayIso = useJhbTodayIso();
+  const selectedMeta = selectedShop !== 'all' ? catalogueMeta?.shops[selectedShop] : undefined;
+  const selectedStatus =
+    selectedShop !== 'all' ? getShopCatalogueStatus(selectedMeta, todayIso) : null;
+  const displayState = resolveSpecialsDisplayState({
+    catalogueStatus,
+    catalogueLength,
+    fullCatalogueLoaded,
+    isLoadingFullCatalogue,
+    fullCatalogueError,
+    selectedShop,
+    selectedShopLoaded,
+    isLoadingSelectedShop,
+    selectedShopError,
+    filteredCount: filteredProducts.length,
+  });
+  const showExpiredNotice =
+    selectedShop !== 'all' &&
+    canShowExpiredShopNotice(fullCatalogueLoaded, selectedMeta, todayIso);
   const selectedHasNoCurrent =
     selectedShop !== 'all' &&
-    (currentShopCounts !== undefined
-      ? (currentShopCounts[selectedShop] ?? 0) === 0
-      : isShopCatalogueExpired(catalogueMeta?.shops[selectedShop], todayIso));
+    fullCatalogueLoaded &&
+    Boolean(selectedStatus?.hasNoCurrent);
+  const activeRetryError =
+    selectedShop !== 'all' && selectedShopError
+      ? selectedShopError
+      : fullCatalogueError;
+  const handleRetry = () => {
+    if (selectedShop !== 'all' && selectedShopError && onRetryShop) {
+      onRetryShop(selectedShop);
+    } else if (fullCatalogueError && onRetryFullCatalogue) {
+      onRetryFullCatalogue();
+    } else {
+      onRetryLoad?.();
+    }
+  };
+  // Never surface "New specials coming" or "No matching specials" while full catalogue isn't loaded.
+  const effectiveDisplayState =
+    displayState === 'empty' && !fullCatalogueLoaded
+      ? fullCatalogueError && !isLoadingFullCatalogue
+        ? 'error'
+        : 'skeleton'
+      : displayState;
+
   return (
     <>
       <TrustLine
         language={language}
         catalogueMeta={catalogueMeta}
         selectedShop={selectedShop}
+        fullCatalogueLoaded={fullCatalogueLoaded}
         className="px-1"
       />
       <div
@@ -121,29 +179,42 @@ export function SpecialsResultsSection({
             {searchQuery.trim() ? `Results for “${searchQuery.trim()}”` : 'All specials'}
           </h2>
           <span className="tabular-nums">
-            Showing {visibleProducts.length.toLocaleString('en-ZA')} of{' '}
-            {filteredProducts.length.toLocaleString('en-ZA')}
+            {effectiveDisplayState === 'skeleton' ? (
+              'Loading specials…'
+            ) : effectiveDisplayState === 'error' ? (
+              'Couldn’t load specials'
+            ) : !fullCatalogueLoaded && selectedShop === 'all' ? (
+              <>
+                Showing {visibleProducts.length.toLocaleString('en-ZA')} featured specials · Loading all…
+              </>
+            ) : !fullCatalogueLoaded && selectedShop !== 'all' && !selectedShopLoaded ? (
+              'Loading specials…'
+            ) : (
+              <>
+                Showing {visibleProducts.length.toLocaleString('en-ZA')} of{' '}
+                {filteredProducts.length.toLocaleString('en-ZA')}
+              </>
+            )}
           </span>
           <span aria-hidden="true">·</span>
           <span className="inline-flex flex-wrap items-center gap-1 text-xs text-[var(--gb-text-muted)]">
             {selectedShop !== 'all' &&
+              selectedStatus &&
               (() => {
-                const selectedMeta = catalogueMeta?.shops[selectedShop];
-                const selectedFresh = getShopFreshness(selectedMeta, null, todayIso);
                 return (
                   <>
                     <span
                       className={
-                        selectedHasNoCurrent || selectedFresh.ended || selectedFresh.expiringSoon
+                        showExpiredNotice || (fullCatalogueLoaded && selectedStatus.expiringSoon)
                           ? 'font-semibold text-[var(--gb-warning)]'
                           : ''
                       }
                     >
-                      {selectedHasNoCurrent
+                      {showExpiredNotice
                         ? EXPIRED_SHOP_NOTICE
-                        : selectedFresh.ended
-                          ? 'Showing extended specials only'
-                          : selectedFresh.label}
+                        : selectedStatus.ended
+                          ? 'Current specials'
+                          : selectedStatus.label}
                     </span>
                     <span aria-hidden="true">·</span>
                   </>
@@ -237,27 +308,32 @@ export function SpecialsResultsSection({
         </p>
       )}
 
-      {catalogueStatus === 'loading' && catalogueLength <= 30 ? (
+      {effectiveDisplayState === 'skeleton' ? (
         <SpecialsGridSkeleton />
-      ) : catalogueStatus === 'error' && catalogueLength === 0 ? (
-        <div className="rounded-2xl bg-[var(--gb-surface)] p-6 text-center shadow-[var(--gb-shadow-card)] space-y-3">
+      ) : effectiveDisplayState === 'error' ? (
+        <div
+          role="alert"
+          data-testid="specials-load-error"
+          className="rounded-2xl bg-[var(--gb-surface)] p-6 text-center shadow-[var(--gb-shadow-card)] space-y-3"
+        >
           <p className="text-sm font-bold text-[var(--gb-text)]">
-            Ag no — we couldn&apos;t load current specials right now
+            {activeRetryError || 'Ag no — we couldn’t load current specials right now'}
           </p>
           <p className="mx-auto max-w-md text-xs text-[var(--gb-text-muted)]">
             Check your connection or tap below to try fetching the latest prices again.
           </p>
-          {onRetryLoad && (
+          {(onRetryShop || onRetryFullCatalogue || onRetryLoad) && (
             <button
               type="button"
-              onClick={onRetryLoad}
+              data-testid="specials-retry-button"
+              onClick={handleRetry}
               className="min-h-[48px] rounded-xl bg-[var(--gb-brand)] px-5 text-xs sm:text-sm font-semibold text-[var(--gb-on-brand)] hover:bg-[var(--gb-brand-hover)] transition-colors"
             >
-              Try again
+              Retry
             </button>
           )}
         </div>
-      ) : filteredProducts.length === 0 ? (
+      ) : effectiveDisplayState === 'empty' ? (
         selectedHasNoCurrent ? (
           <div
             data-testid="expired-shop-notice"

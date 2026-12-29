@@ -1,4 +1,4 @@
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {
   CATALOGUES,
   isCatalogueCoverActive,
@@ -20,6 +20,7 @@ import type {
   IndexedProduct,
   LanguageCode,
   LoyaltyCardKey,
+  ShopKey,
   WatchedItem,
 } from '../types/grocery';
 import {SpecialsAisleStrip} from './specials/SpecialsAisleStrip';
@@ -44,6 +45,16 @@ interface SpecialsViewProps {
   catalogueMeta: CatalogueMeta | null;
   catalogueStatus?: 'loading' | 'ready' | 'error';
   catalogueWarning?: string | null;
+  fullCatalogueLoaded?: boolean;
+  isLoadingFullCatalogue?: boolean;
+  fullCatalogueError?: string | null;
+  loadedShops?: Partial<Record<ShopKey, boolean>>;
+  loadingShops?: Partial<Record<ShopKey, boolean>>;
+  shopErrors?: Partial<Record<ShopKey, string>>;
+  onEnsureFullCatalogue?: () => Promise<boolean>;
+  onRetryFullCatalogue?: () => void;
+  onEnsureShopCatalogue?: (shop: ShopKey) => Promise<boolean>;
+  onRetryShopCatalogue?: (shop: ShopKey) => void;
   onRetryLoad?: () => void;
   order: Record<string, number>;
   ownedCards?: LoyaltyCardKey[];
@@ -65,6 +76,16 @@ export function SpecialsView({
   catalogueMeta,
   catalogueStatus = 'ready',
   catalogueWarning = null,
+  fullCatalogueLoaded = true,
+  isLoadingFullCatalogue = false,
+  fullCatalogueError = null,
+  loadedShops,
+  loadingShops,
+  shopErrors,
+  onEnsureFullCatalogue,
+  onRetryFullCatalogue,
+  onEnsureShopCatalogue,
+  onRetryShopCatalogue,
   onRetryLoad,
   order,
   ownedCards = [],
@@ -92,10 +113,26 @@ export function SpecialsView({
     catalogue,
     catalogueMeta,
     catalogueStatus,
+    fullCatalogueLoaded,
     ownedCards,
     watchedItems,
     onSelectCategoryChunk,
   });
+
+  useEffect(() => {
+    if (s.selectedShop !== 'all' && !fullCatalogueLoaded) {
+      void onEnsureShopCatalogue?.(s.selectedShop);
+    }
+  }, [s.selectedShop, fullCatalogueLoaded, onEnsureShopCatalogue]);
+
+  const handleSelectShop = (shop: 'all' | ShopKey) => {
+    s.setSelectedShop(shop);
+    if (shop !== 'all') {
+      void onEnsureShopCatalogue?.(shop);
+    } else {
+      void onEnsureFullCatalogue?.();
+    }
+  };
 
   const hasActiveSearch = s.hasActiveSearch;
   const currentShopCounts = useMemo(
@@ -133,10 +170,11 @@ export function SpecialsView({
         onToggleFiltersOpen={() => setFiltersOpen((v) => !v)}
         activeFilterCount={activeFilterCount}
         selectedShop={s.selectedShop}
-        onSelectShop={s.setSelectedShop}
+        onSelectShop={handleSelectShop}
         comingSoonNotice={comingSoonNotice}
         onComingSoonNoticeChange={setComingSoonNotice}
         catalogueMeta={catalogueMeta}
+        fullCatalogueLoaded={fullCatalogueLoaded}
         currentShopCounts={currentShopCounts}
         onSpecialOnly={s.onSpecialOnly}
         onToggleOnSpecialOnly={() => s.setOnSpecialOnly((v) => !v)}
@@ -239,6 +277,18 @@ export function SpecialsView({
         catalogueStatus={catalogueStatus}
         catalogueWarning={catalogueWarning}
         catalogueMeta={catalogueMeta}
+        fullCatalogueLoaded={fullCatalogueLoaded}
+        isLoadingFullCatalogue={isLoadingFullCatalogue}
+        fullCatalogueError={fullCatalogueError}
+        selectedShopLoaded={
+          s.selectedShop !== 'all' ? Boolean(loadedShops?.[s.selectedShop]) : fullCatalogueLoaded
+        }
+        isLoadingSelectedShop={
+          s.selectedShop !== 'all' ? Boolean(loadingShops?.[s.selectedShop]) : false
+        }
+        selectedShopError={
+          s.selectedShop !== 'all' ? shopErrors?.[s.selectedShop] ?? null : null
+        }
         currentShopCounts={currentShopCounts}
         language={language}
         searchQuery={s.searchQuery}
@@ -258,12 +308,14 @@ export function SpecialsView({
         unitPricesEnabled={unitPricesEnabled}
         isProductWatched={s.isProductWatched}
         onRetryLoad={onRetryLoad}
+        onRetryFullCatalogue={onRetryFullCatalogue}
+        onRetryShop={onRetryShopCatalogue}
         onJumpToInferredAisle={(aisle) => {
           s.setSelectedCategory(aisle);
           s.setSelectedAisle('all');
           onSelectCategoryChunk?.(aisle);
         }}
-        onCheckAllStores={() => s.setSelectedShop('all')}
+        onCheckAllStores={() => handleSelectShop('all')}
         onResetFilters={s.resetAllFilters}
         onLoadMore={s.setVisibleLimit}
         onOpenProduct={onOpenProduct}

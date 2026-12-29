@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-26",
-  "totalPending": 133,
+  "totalPending": 192,
   "items": [
     {
       "shop": "checkers",
@@ -735,6 +735,162 @@
       "reason": "unapproved-produce-candidate:simply great butternut, beetroot & grain side salad"
     },
     {
+      "shop": "pnp",
+      "name": "Slimsy 6% Lite Low Cal Passion Fruit 1L",
+      "headTerm": "passion fruit",
+      "reason": "unapproved-produce-candidate:passion fruit"
+    },
+    {
+      "shop": "pnp",
+      "name": "Kara Nichhas Murkhu Spring Onion 85g",
+      "headTerm": "spring onion",
+      "reason": "unapproved-produce-candidate:spring onion"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Growing Herbs",
+      "headTerm": "herbs",
+      "reason": "unapproved-produce-candidate:herbs"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Seedless Medium Watermelon",
+      "headTerm": "watermelon",
+      "reason": "unapproved-produce-candidate:watermelon"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Fruit Seasonal Salad For Me",
+      "headTerm": "seasonal salad",
+      "reason": "unapproved-produce-candidate:seasonal salad"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Seedless Large Watermelon",
+      "headTerm": "watermelon",
+      "reason": "unapproved-produce-candidate:watermelon"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Orange Melon Sharing 600g",
+      "headTerm": "melon",
+      "reason": "unapproved-produce-candidate:melon"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Radishes 200g",
+      "headTerm": "radishes",
+      "reason": "unapproved-produce-candidate:radishes"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Papaya",
+      "headTerm": "papaya",
+      "reason": "unapproved-produce-candidate:papaya"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Herbs Basil 20G",
+      "headTerm": "basil",
+      "reason": "unapproved-produce-candidate:basil"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Turnip Baby",
+      "headTerm": "turnip",
+      "reason": "unapproved-produce-candidate:turnip"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Asparagus Spears 170g",
+      "headTerm": "asparagus",
+      "reason": "unapproved-produce-candidate:asparagus"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Red Globe Grapes 500g",
+      "headTerm": "grapes",
+      "reason": "unapproved-produce-candidate:grapes"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Baby Asparagus 120g",
+      "headTerm": "asparagus",
+      "reason": "unapproved-produce-candidate:asparagus"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Granadilla Bag",
+      "headTerm": "granadilla",
+      "reason": "unapproved-produce-candidate:granadilla"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Shelled Garden Peas 125g",
+      "headTerm": "peas",
+      "reason": "unapproved-produce-candidate:peas"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Shimeji Mushrooms 150g",
+      "headTerm": "mushrooms",
+      "reason": "unapproved-produce-candidate:mushrooms"
+    },
+    {
+      "shop": "pnp",
+      "name": "FEIGELS Beetroot Salad 250g",
+      "headTerm": "salad",
+      "reason": "unapproved-produce-candidate:salad"
+    },
+    {
+      "shop": "pnp",
+      "name": "Feigels Cabbage Salad 250g",
+      "headTerm": "salad",
+      "reason": "unapproved-produce-candidate:salad"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Herbs Thyme 250g",
+      "headTerm": "thyme",
+      "reason": "unapproved-produce-candidate:thyme"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Cherry Plums 500g",
+      "headTerm": "plums",
+      "reason": "unapproved-produce-candidate:plums"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Butternut Beetroot & Rocket Salad 530g",
+      "headTerm": "butternut beetroot & rocket salad",
+      "reason": "unapproved-produce-candidate:butternut beetroot & rocket salad"
+    },
+    {
+      "shop": "pnp",
+      "name": "Feigels Cucumber Salad 250g",
+      "headTerm": "salad",
+      "reason": "unapproved-produce-candidate:salad"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Baby Leeks Bunch",
+      "headTerm": "leeks",
+      "reason": "unapproved-produce-candidate:leeks"
+    },
+    {
+      "shop": "pnp",
+      "name": "PnP Roasting Vine Tomatoes 240g",
+      "headTerm": "tomatoes",
+      "reason": "unapproved-produce-candidate:tomatoes"
+    },
+    {
+      "shop": "pnp",
+      "name": "Party Xpress Lime Green Bags 8 Pack",
+      "headTerm": "lime",
+      "reason": "unapproved-produce-candidate:lime"
+    },
+    {
       "shop": "shoprite",
       "name": "Raspberries 125g",
       "headTerm": "raspberries",
@@ -771,10 +927,202 @@
       "reason": "unapproved-produce-candidate:spinach"
     },
     {
-      "shop": "clicks",
-      "name": "Softlips Lip Protectant Watermelon",
+      "shop": "spar",
+      "name": "SPAR freshline Fresh Produce Potatoes, Class 1 (3kg)",
+      "headTerm": "potatoes",
+      "reason": "unapproved-produce-candidate:potatoes"
+    },
+    {
+      "shop": "makro",
+      "name": "LION Peas (Split) 500 g",
+      "headTerm": "peas",
+      "reason": "unapproved-produce-candidate:peas"
+    },
+    {
+      "shop": "makro",
+      "name": "IMBO Peas (Split) 500 g",
+      "headTerm": "peas",
+      "reason": "unapproved-produce-candidate:peas"
+    },
+    {
+      "shop": "makro",
+      "name": "Montagu Fruit Cubes Blueberry 50 g",
+      "headTerm": "blueberry",
+      "reason": "unapproved-produce-candidate:blueberry"
+    },
+    {
+      "shop": "makro",
+      "name": "Montagu Fruit Cubes Pineapple 50 g",
+      "headTerm": "pineapple",
+      "reason": "unapproved-produce-candidate:pineapple"
+    },
+    {
+      "shop": "makro",
+      "name": "Montagu Fruit Cubes Mango Carrot & Ginger Cubes 50 g",
+      "headTerm": "montagu fruit cubes mango carrot & ginger",
+      "reason": "unapproved-produce-candidate:montagu fruit cubes mango carrot & ginger"
+    },
+    {
+      "shop": "makro",
+      "name": "Esm Passion Fruit 750 ml",
+      "headTerm": "passion fruit",
+      "reason": "unapproved-produce-candidate:passion fruit"
+    },
+    {
+      "shop": "makro",
+      "name": "Esm Lime 750 ml",
+      "headTerm": "lime",
+      "reason": "unapproved-produce-candidate:lime"
+    },
+    {
+      "shop": "makro",
+      "name": "Pleazers Grape 6 x 300 ml",
+      "headTerm": "grape",
+      "reason": "unapproved-produce-candidate:grape"
+    },
+    {
+      "shop": "makro",
+      "name": "M Parsley 1 x 150 g",
+      "headTerm": "parsley",
+      "reason": "unapproved-produce-candidate:parsley"
+    },
+    {
+      "shop": "makro",
+      "name": "M Mixed Herbs 1 x 300 g",
+      "headTerm": "herbs",
+      "reason": "unapproved-produce-candidate:herbs"
+    },
+    {
+      "shop": "makro",
+      "name": "Montagu Fruit Cubes Blueberry 10 x 50 g",
+      "headTerm": "blueberry",
+      "reason": "unapproved-produce-candidate:blueberry"
+    },
+    {
+      "shop": "makro",
+      "name": "Montagu Fruit Cubes Mango Carrot & Ginger Cubes 10 x 50 g",
+      "headTerm": "montagu fruit cubes mango carrot & ginger",
+      "reason": "unapproved-produce-candidate:montagu fruit cubes mango carrot & ginger"
+    },
+    {
+      "shop": "makro",
+      "name": "Montagu Fruit Cubes Pineapple 10 x 50 g",
+      "headTerm": "pineapple",
+      "reason": "unapproved-produce-candidate:pineapple"
+    },
+    {
+      "shop": "makro",
+      "name": "Fine Foods Pepper 1 x 0.31 g",
+      "headTerm": "pepper",
+      "reason": "unapproved-produce-candidate:pepper"
+    },
+    {
+      "shop": "dischem",
+      "name": "Softlips Watermelon 2g",
       "headTerm": "watermelon",
       "reason": "unapproved-produce-candidate:watermelon"
+    },
+    {
+      "shop": "dischem",
+      "name": "Hair&scalp A/dandruff 400ml Apple",
+      "headTerm": "apple",
+      "reason": "unapproved-produce-candidate:apple"
+    },
+    {
+      "shop": "dischem",
+      "name": "Hair&scalp A/dandruff 750ml Apple",
+      "headTerm": "apple",
+      "reason": "unapproved-produce-candidate:apple"
+    },
+    {
+      "shop": "dischem",
+      "name": "Bodycology Wash Cucumber Melon",
+      "headTerm": "melon",
+      "reason": "unapproved-produce-candidate:melon"
+    },
+    {
+      "shop": "dischem",
+      "name": "Dis-Chem Handiblock Lemon 27g",
+      "headTerm": "lemon",
+      "reason": "unapproved-produce-candidate:lemon"
+    },
+    {
+      "shop": "dischem",
+      "name": "Tony Ferguson Pumpkin 200g",
+      "headTerm": "pumpkin",
+      "reason": "unapproved-produce-candidate:pumpkin"
+    },
+    {
+      "shop": "dischem",
+      "name": "Aminoliq X-treme 400ml Strawberry",
+      "headTerm": "strawberry",
+      "reason": "unapproved-produce-candidate:strawberry"
+    },
+    {
+      "shop": "dischem",
+      "name": "32Gi Sachets 50g Blueberry",
+      "headTerm": "blueberry",
+      "reason": "unapproved-produce-candidate:blueberry"
+    },
+    {
+      "shop": "dischem",
+      "name": "Phyto Force Ginger 50ml",
+      "headTerm": "ginger",
+      "reason": "unapproved-produce-candidate:ginger"
+    },
+    {
+      "shop": "dischem",
+      "name": "Immunadue Syr 200ml Strawberry",
+      "headTerm": "strawberry",
+      "reason": "unapproved-produce-candidate:strawberry"
+    },
+    {
+      "shop": "dischem",
+      "name": "Vitament Orange 7g",
+      "headTerm": "orange",
+      "reason": "unapproved-produce-candidate:orange"
+    },
+    {
+      "shop": "dischem",
+      "name": "Hydrolec Rtd Orange 200ml",
+      "headTerm": "orange",
+      "reason": "unapproved-produce-candidate:orange"
+    },
+    {
+      "shop": "dischem",
+      "name": "Lexan Herbs 57g",
+      "headTerm": "herbs",
+      "reason": "unapproved-produce-candidate:herbs"
+    },
+    {
+      "shop": "dischem",
+      "name": "Phyto Force Sage 50ml",
+      "headTerm": "sage",
+      "reason": "unapproved-produce-candidate:sage"
+    },
+    {
+      "shop": "dischem",
+      "name": "Phyto Force Hawthorn Berry 50ml",
+      "headTerm": "berry",
+      "reason": "unapproved-produce-candidate:berry"
+    },
+    {
+      "shop": "dischem",
+      "name": "Phyto Force Elder Berry 50ml",
+      "headTerm": "berry",
+      "reason": "unapproved-produce-candidate:berry"
+    },
+    {
+      "shop": "dischem",
+      "name": "Phyto Force Chaste Berry 50ml",
+      "headTerm": "berry",
+      "reason": "unapproved-produce-candidate:berry"
+    },
+    {
+      "shop": "dischem",
+      "name": "Lifestyle Emulsion 200ml Orange",
+      "headTerm": "orange",
+      "reason": "unapproved-produce-candidate:orange"
     },
     {
       "shop": "clicks",
@@ -784,9 +1132,9 @@
     },
     {
       "shop": "clicks",
-      "name": "Phytopure Quercetin With Pomegranate 30s",
-      "headTerm": "pomegranate",
-      "reason": "unapproved-produce-candidate:pomegranate"
+      "name": "Softlips Lip Protectant Watermelon",
+      "headTerm": "watermelon",
+      "reason": "unapproved-produce-candidate:watermelon"
     },
     {
       "shop": "clicks",
@@ -799,6 +1147,12 @@
       "name": "Marvellous Bubblegum Watermelons 320g",
       "headTerm": "watermelons",
       "reason": "unapproved-produce-candidate:watermelons"
+    },
+    {
+      "shop": "clicks",
+      "name": "Phytopure Quercetin With Pomegranate 30s",
+      "headTerm": "pomegranate",
+      "reason": "unapproved-produce-candidate:pomegranate"
     }
   ]
 }

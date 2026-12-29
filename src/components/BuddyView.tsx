@@ -491,6 +491,9 @@ export function BuddyView({
           catalogue={catalogue}
           catalogueMeta={catalogueMeta}
           catalogueStatus={catalogueStatus}
+          fullCatalogueLoaded={fullCatalogueLoaded}
+          fullCatalogueError={fullCatalogueError}
+          onRetryFullCatalogue={onRetryFullCatalogue}
           comparison={comparison}
           bestSingleShop={comp.bestSingleShop}
           bestOneStopWithSubs={comp.bestOneStopWithSubs}

@@ -100,6 +100,9 @@ interface BuddyResultsStepProps {
   catalogue: IndexedProduct[];
   catalogueMeta: CatalogueMeta | null;
   catalogueStatus: 'loading' | 'ready' | 'error';
+  fullCatalogueLoaded?: boolean;
+  fullCatalogueError?: string | null;
+  onRetryFullCatalogue?: () => void;
   comparison: {mixTotal: number; rows: ShopComparisonRow[]};
   bestSingleShop: ShopComparisonRow | null;
   bestOneStopWithSubs: ShopComparisonRow | null;
@@ -179,6 +182,9 @@ export function BuddyResultsStep({
   catalogue,
   catalogueMeta,
   catalogueStatus,
+  fullCatalogueLoaded = true,
+  fullCatalogueError = null,
+  onRetryFullCatalogue,
   comparison,
   byId,
   watchedItems,
@@ -390,6 +396,7 @@ export function BuddyResultsStep({
         <TrustLine
           language={language}
           catalogueMeta={catalogueMeta}
+          fullCatalogueLoaded={fullCatalogueLoaded}
           selectedShop={
             plan.recommendedStrategy === 'single' ? plan.bestSingle?.store || 'all' : 'all'
           }
@@ -409,7 +416,25 @@ export function BuddyResultsStep({
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-        ) : catalogueStatus === 'loading' && catalogue.length <= 30 ? (
+        ) : !fullCatalogueLoaded && fullCatalogueError ? (
+          <div
+            role="alert"
+            className="rounded-2xl bg-[var(--gb-surface-alt)] p-6 text-center space-y-3"
+          >
+            <p className="text-sm font-semibold text-[var(--gb-text)]">
+              {fullCatalogueError}
+            </p>
+            {onRetryFullCatalogue && (
+              <button
+                type="button"
+                onClick={onRetryFullCatalogue}
+                className="min-h-[48px] rounded-xl bg-[var(--gb-brand)] px-5 text-sm font-semibold text-white hover:bg-[var(--gb-brand-hover)]"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        ) : !fullCatalogueLoaded || (catalogueStatus === 'loading' && catalogue.length <= 30) ? (
           <CompareRowSkeleton />
         ) : (
           <>

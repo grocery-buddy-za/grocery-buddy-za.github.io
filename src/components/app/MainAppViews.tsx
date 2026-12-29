@@ -26,6 +26,7 @@ import type {
   MealPlanResult,
   PantryStorage,
   ShopComparisonRow,
+  ShopKey,
   ShopMode,
   SpendLogEntry,
   Stokvel,
@@ -73,6 +74,11 @@ interface MainAppViewsProps {
   isLoadingFullCatalogue?: boolean;
   fullCatalogueError?: string | null;
   onRetryFullCatalogue?: () => void;
+  loadedShops?: Partial<Record<ShopKey, boolean>>;
+  loadingShops?: Partial<Record<ShopKey, boolean>>;
+  shopErrors?: Partial<Record<ShopKey, string>>;
+  onEnsureShopCatalogue?: (shop: ShopKey) => Promise<boolean>;
+  onRetryShopCatalogue?: (shop: ShopKey) => void;
   byId: Map<string, IndexedProduct>;
   ownedCards: LoyaltyCardKey[];
   costPerExtraStore: number;
@@ -153,6 +159,11 @@ export function MainAppViews({
   isLoadingFullCatalogue = false,
   fullCatalogueError = null,
   onRetryFullCatalogue,
+  loadedShops,
+  loadingShops,
+  shopErrors,
+  onEnsureShopCatalogue,
+  onRetryShopCatalogue,
   byId,
   ownedCards,
   costPerExtraStore,
@@ -252,7 +263,6 @@ export function MainAppViews({
   useEffect(() => {
     if (view === 'specials') trackEvent('specials_viewed');
     if (
-      view === 'specials' ||
       view === 'order' ||
       view === 'pantry' ||
       view === 'stokvel' ||
@@ -629,6 +639,16 @@ export function MainAppViews({
                   catalogueMeta={catalogueMeta}
                   catalogueStatus={catalogueStatus}
                   catalogueWarning={catalogueWarning}
+                  fullCatalogueLoaded={fullCatalogueLoaded}
+                  isLoadingFullCatalogue={isLoadingFullCatalogue}
+                  fullCatalogueError={fullCatalogueError}
+                  loadedShops={loadedShops}
+                  loadingShops={loadingShops}
+                  shopErrors={shopErrors}
+                  onEnsureFullCatalogue={onEnsureFullCatalogue}
+                  onRetryFullCatalogue={onRetryFullCatalogue}
+                  onEnsureShopCatalogue={onEnsureShopCatalogue}
+                  onRetryShopCatalogue={onRetryShopCatalogue}
                   onRetryLoad={onRetryCatalogue}
                   order={appState.order}
                   ownedCards={ownedCards}

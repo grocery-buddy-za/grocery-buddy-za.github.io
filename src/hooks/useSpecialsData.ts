@@ -174,6 +174,7 @@ export function useSpecialsData({
   catalogue,
   catalogueMeta,
   catalogueStatus,
+  fullCatalogueLoaded = true,
   ownedCards,
   watchedItems,
   onSelectCategoryChunk,
@@ -181,6 +182,7 @@ export function useSpecialsData({
   catalogue: IndexedProduct[];
   catalogueMeta: CatalogueMeta | null;
   catalogueStatus: 'loading' | 'ready' | 'error';
+  fullCatalogueLoaded?: boolean;
   ownedCards: LoyaltyCardKey[];
   watchedItems: WatchedItem[];
   onSelectCategoryChunk?: (cat: CategoryKey) => void;
@@ -473,10 +475,13 @@ export function useSpecialsData({
       const liveCat = baseCat.storeKey ? liveByStore[baseCat.storeKey] : undefined;
       const shopMeta = baseCat.storeKey ? catalogueMeta?.shops[baseCat.storeKey] : undefined;
       const freshness = shopMeta?.validUntil ? getShopFreshness(shopMeta, null, todayIso) : null;
+      const showEnded = Boolean(fullCatalogueLoaded && freshness?.ended);
       const freshLabel = freshness
-        ? freshness.ended
+        ? showEnded
           ? EXPIRED_SHOP_NOTICE
-          : freshness.label
+          : freshness.ended
+            ? baseCat.validLabel
+            : freshness.label
         : baseCat.validLabel;
       const expiresOn = shopMeta?.validUntil || liveCat?.expiresOn || baseCat.expiresOn;
 
@@ -487,7 +492,7 @@ export function useSpecialsData({
             ? [{title: liveCat.title, validLabel: liveCat.validLabel, image: liveCat.image, expiresOn: liveCat.expiresOn}]
             : []
         : [];
-      const activeLive = freshness?.ended
+      const activeLive = showEnded
         ? []
         : rawLive.filter((s) => !failedCoverUrls[s.image] && isFlyerSlideActive(s, todayIso));
 
@@ -497,7 +502,7 @@ export function useSpecialsData({
           : baseCat.image
             ? [{title: baseCat.title, validLabel: baseCat.validLabel, image: baseCat.image, expiresOn: baseCat.expiresOn}]
             : [];
-      const activeBase = freshness?.ended
+      const activeBase = showEnded
         ? []
         : rawBase.filter((s) => !failedCoverUrls[s.image] && isFlyerSlideActive(s, todayIso));
 
@@ -505,15 +510,15 @@ export function useSpecialsData({
       const primary = slides[0];
       return {
         ...baseCat,
-        title: freshness?.ended ? EXPIRED_SHOP_NOTICE : primary?.title || baseCat.title,
-        validLabel: freshness?.ended ? EXPIRED_SHOP_NOTICE : primary?.validLabel || freshLabel,
-        image: freshness?.ended ? undefined : primary?.image,
+        title: showEnded ? EXPIRED_SHOP_NOTICE : primary?.title || baseCat.title,
+        validLabel: showEnded ? EXPIRED_SHOP_NOTICE : primary?.validLabel || freshLabel,
+        image: showEnded ? undefined : primary?.image,
         expiresOn,
         slides,
-        shopEndedLabel: freshness?.ended ? EXPIRED_SHOP_NOTICE : undefined,
+        shopEndedLabel: showEnded ? EXPIRED_SHOP_NOTICE : undefined,
       };
     });
-  }, [liveByStore, failedCoverUrls, catalogueMeta, todayIso]);
+  }, [liveByStore, failedCoverUrls, catalogueMeta, todayIso, fullCatalogueLoaded]);
 
   const activeSeasonalRows = useMemo(() => getActiveRows(now), [now]);
   const seasonalSlides = useMemo(

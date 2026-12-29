@@ -27,7 +27,7 @@ import {
   generateLocalMealPlan,
   refineLocalMealPlan,
 } from '../lib/localMealPlanner';
-import {matchShoppingList} from '../lib/matcher';
+import {getSingleUnitPrice, matchShoppingList} from '../lib/matcher';
 import type {
   AppView,
   CatalogueMeta,
@@ -927,7 +927,7 @@ export function PantryMealBuddyView({
                         <div className="flex items-center gap-2.5 shrink-0">
                           {match && (
                             <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                              {formatZar(match.price)}
+                              {formatZar(getSingleUnitPrice(match))}
                             </span>
                           )}
                           <button

@@ -263,7 +263,7 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
 
           {hasCardSpecial && (
             <p className="text-xs text-[var(--gb-text-muted)] tabular-nums">
-              Shelf price {formatZar(item.price)}
+              Shelf price {formatZar(getSingleUnitPrice(item, []))}
             </p>
           )}
 

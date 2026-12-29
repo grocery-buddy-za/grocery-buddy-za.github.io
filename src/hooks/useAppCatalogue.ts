@@ -18,6 +18,7 @@ import {
   writeCachedCategoryChunk,
   writeCachedSplitIndex,
 } from '../lib/offlineDb';
+import {mergeShopCatalogueProducts} from '../lib/specialsLoading';
 import type {
   CatalogueCategoryChunkPayload,
   CatalogueMeta,
@@ -25,6 +26,7 @@ import type {
   CategoryKey,
   IndexedProduct,
   RawCataloguePayload,
+  ShopKey,
 } from '../types/grocery';
 import type {CatalogueLoadStatus} from '../components/SignInScreen';
 function createTimeoutSignal(ms: number): {
@@ -85,8 +87,13 @@ export function useAppCatalogue(
   const [fullCatalogueError, setFullCatalogueError] = useState<string | null>(
     null
   );
+  const [loadedShops, setLoadedShops] = useState<Partial<Record<ShopKey, boolean>>>({});
+  const [loadingShops, setLoadingShops] = useState<Partial<Record<ShopKey, boolean>>>({});
+  const [shopErrors, setShopErrors] = useState<Partial<Record<ShopKey, string>>>({});
 
   const loadedChunksRef = useRef<Set<CategoryKey>>(new Set());
+  const loadedShopsRef = useRef<Set<ShopKey>>(new Set());
+  const shopLoadPromisesRef = useRef<Map<ShopKey, Promise<boolean>>>(new Map());
   const catalogueBootStartedRef = useRef(false);
   const fullCatalogueLoadedRef = useRef(false);
   const fullLoadPromiseRef = useRef<Promise<boolean> | null>(null);
@@ -101,7 +108,8 @@ export function useAppCatalogue(
     };
   }, []);
 
-  const shouldPauseDeferredImageLookups = !fullCatalogueLoaded;
+  const hasAnyShopLoaded = Object.keys(loadedShops).length > 0;
+  const shouldPauseDeferredImageLookups = !fullCatalogueLoaded && !hasAnyShopLoaded;
   if (shouldPauseDeferredImageLookups) {
     setOnlineImageLookupPaused(true);
     setProductImageManifestLookupPaused(true);
@@ -318,6 +326,123 @@ export function useAppCatalogue(
     return fetchAndApplyFullCatalogue(() => mountedRef.current, true);
   }, [fetchAndApplyFullCatalogue]);
 
+  const fetchAndApplyShopCatalogue = useCallback(
+    async (shop: ShopKey, force = false): Promise<boolean> => {
+      if (fullCatalogueLoadedRef.current) return true;
+      if (!force && loadedShopsRef.current.has(shop)) return true;
+      const inflight = shopLoadPromisesRef.current.get(shop);
+      if (inflight && !force) return inflight;
+
+      const task = (async (): Promise<boolean> => {
+        let succeeded = false;
+        if (mountedRef.current) {
+          setLoadingShops((prev) => (prev[shop] ? prev : {...prev, [shop]: true}));
+          setShopErrors((prev) => {
+            if (!prev[shop]) return prev;
+            const next = {...prev};
+            delete next[shop];
+            return next;
+          });
+        }
+        const timeout = createTimeoutSignal(12_000);
+        try {
+          const res = await fetch(`/catalogue-shop-${shop}.json`, {
+            cache: 'no-cache',
+            signal: timeout.signal,
+          });
+          if (!res.ok) {
+            return false;
+          }
+          const shopPayload = (await res.json()) as CatalogueSplitIndexPayload;
+          if (!mountedRef.current || fullCatalogueLoadedRef.current) {
+            return fullCatalogueLoadedRef.current;
+          }
+          if (!Array.isArray(shopPayload?.rows) || !Array.isArray(shopPayload?.stores)) {
+            return false;
+          }
+          const indexed = await indexSplitCatalogueAsync(
+            shopPayload,
+            'network',
+            Date.now(),
+            () => mountedRef.current && !fullCatalogueLoadedRef.current
+          );
+          if (!indexed || !mountedRef.current) {
+            return fullCatalogueLoadedRef.current;
+          }
+          if (fullCatalogueLoadedRef.current) {
+            return true;
+          }
+          setCatalogue((prev) =>
+            mergeShopCatalogueProducts(prev, indexed.products, shop)
+          );
+          setCatalogueMeta((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  updated: indexed.meta.updated || prev.updated,
+                  shops: {...prev.shops, ...indexed.meta.shops},
+                }
+              : indexed.meta
+          );
+          loadedShopsRef.current.add(shop);
+          setLoadedShops((prev) => (prev[shop] ? prev : {...prev, [shop]: true}));
+          setCatalogueStatus('ready');
+          succeeded = true;
+          return true;
+        } catch {
+          return false;
+        } finally {
+          timeout.cleanup();
+          shopLoadPromisesRef.current.delete(shop);
+          if (mountedRef.current) {
+            setLoadingShops((prev) => {
+              if (!prev[shop]) return prev;
+              const next = {...prev};
+              delete next[shop];
+              return next;
+            });
+            if (!succeeded && !fullCatalogueLoadedRef.current) {
+              setShopErrors((prev) => ({
+                ...prev,
+                [shop]:
+                  typeof navigator !== 'undefined' && navigator.onLine === false
+                    ? 'You appear to be offline. Reconnect and tap Retry to load this shop.'
+                    : 'Couldn’t load this shop’s specials right now. Tap Retry to try again.',
+              }));
+            }
+          }
+        }
+      })();
+
+      shopLoadPromisesRef.current.set(shop, task);
+      return task;
+    },
+    []
+  );
+
+  const ensureShopCatalogue = useCallback(
+    (shop: ShopKey) => {
+      if (fullCatalogueLoadedRef.current || loadedShopsRef.current.has(shop)) {
+        return Promise.resolve(true);
+      }
+      return fetchAndApplyShopCatalogue(shop, false);
+    },
+    [fetchAndApplyShopCatalogue]
+  );
+
+  const retryShopCatalogue = useCallback(
+    (shop: ShopKey) => {
+      setShopErrors((prev) => {
+        if (!prev[shop]) return prev;
+        const next = {...prev};
+        delete next[shop];
+        return next;
+      });
+      return fetchAndApplyShopCatalogue(shop, true);
+    },
+    [fetchAndApplyShopCatalogue]
+  );
+
   const loadCatalogueData = useCallback(
     async (isActive: () => boolean) => {
       setCatalogueStatus('loading');
@@ -451,6 +576,76 @@ export function useAppCatalogue(
     };
   }, [isSigninView, loadCatalogueData]);
 
+  // After the first screen paints, start loading the full catalogue in the background
+  // so search and cross-shop price comparison populate automatically.
+  useEffect(() => {
+    if (
+      isSigninView ||
+      catalogueStatus !== 'ready' ||
+      fullCatalogueLoaded ||
+      isLoadingFullCatalogue ||
+      fullCatalogueError
+    ) {
+      return;
+    }
+    let cancelled = false;
+    let raf1 = 0;
+    let raf2 = 0;
+    let idleId: number | null = null;
+    let timeoutId: number | null = null;
+
+    const triggerBackgroundLoad = () => {
+      if (cancelled || fullCatalogueLoadedRef.current) return;
+      void ensureFullCatalogue();
+    };
+
+    const scheduleAfterPaint = () => {
+      if (cancelled || fullCatalogueLoadedRef.current) return;
+      const w = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: {timeout: number}) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (typeof w.requestIdleCallback === 'function') {
+        idleId = w.requestIdleCallback(triggerBackgroundLoad, {timeout: 2000});
+      } else {
+        timeoutId = window.setTimeout(triggerBackgroundLoad, 800);
+      }
+    };
+
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      raf1 = window.requestAnimationFrame(() => {
+        if (cancelled) return;
+        raf2 = window.requestAnimationFrame(scheduleAfterPaint);
+      });
+    } else {
+      timeoutId = window.setTimeout(triggerBackgroundLoad, 800);
+    }
+
+    return () => {
+      cancelled = true;
+      if (raf1 && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(raf1);
+      }
+      if (raf2 && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(raf2);
+      }
+      const w = window as Window & {cancelIdleCallback?: (id: number) => void};
+      if (idleId !== null && typeof w.cancelIdleCallback === 'function') {
+        w.cancelIdleCallback(idleId);
+      }
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+      }
+    };
+  }, [
+    isSigninView,
+    catalogueStatus,
+    fullCatalogueLoaded,
+    isLoadingFullCatalogue,
+    fullCatalogueError,
+    ensureFullCatalogue,
+  ]);
+
   return {
     catalogue,
     catalogueMeta,
@@ -459,8 +654,13 @@ export function useAppCatalogue(
     fullCatalogueLoaded,
     isLoadingFullCatalogue,
     fullCatalogueError,
+    loadedShops,
+    loadingShops,
+    shopErrors,
     ensureFullCatalogue,
     retryFullCatalogue,
+    ensureShopCatalogue,
+    retryShopCatalogue,
     byId,
     catalogueBootStartedRef,
     loadCategoryChunk,
