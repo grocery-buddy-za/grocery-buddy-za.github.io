@@ -18,6 +18,7 @@ export type ContentThemeFilter =
   | 'all'
   | 'weekend'
   | 'braai'
+  | 'backtoschool'
   | 'alcohol'
   | 'staples'
   | 'fresh'
@@ -186,6 +187,24 @@ const ALCOHOL_KEYWORD_RE =
 const NON_ALCOHOL_TRAP_RE =
   /\b(wine\s*gums?|vinegar|alcohol[- ]?free|non[- ]?alcoholic|0\.?0\s*%|zero\s*alcohol|dealcoholi[sz]ed|stemmed\s*glass|wine\s*glass|goblet|opener|corkscrew|glaze|sauce|marinade|flavour(?:ed)?\s*(?:crisps|chips|sauce))\b/i;
 
+const BTS_PET_AND_JUNK_RE =
+  /\b(dog|dogs|puppy|kitten|pet|pets|bird|koi|collar|leash|chewies|hoof|paws|bags\s*o'\s*wags|floor\s*polish|furniture\s*polish|wood\s*polish|car\s*polish|silver\s*polish|nexcare|bandage|elastoplast|swaddle|plush|nappy|nappies|diaper|diapers|preggy|maternity|formula|teat|dummy|pacifier|condom|lubricant|razor|tampon|sanitary|cigarette|tobacco|vape|lighter|intel|ryzen|core\s*i\d|ssd|ram\b|ddr\d|windows\s*1\d|macbook|chromebook|laptop|processor|graphics|gaming|eyeliner|eye\s*liner|eye\s*pencil|lip\s*liner|lip\s*pencil|eyebrow|brow\s*pencil|mascara|lipstick|concealer|foundation|eyeshadow|blusher|makeup|make[- ]?up|hair\s*scissors|beard\s*scissors|nail\s*scissors|kitchen\s*knife|knife\s*set|cuticle|nail\s*file|hair\s*brush|pastel\s*pink\s*brush|shampoo|conditioner|body\s*wash|perfume|cologne|eau\s*de|serum|facial|cleanser|moisturiser|deodorant|insulin|epipen|carling|johnnie\s*walker|whisky|whiskey|vodka|brandy|lager|cider|wine|beer|gin|rum|tequila)\b/i;
+
+const BTS_STATIONERY_RE =
+  /\b(pencils?|ballpoint|gel\s*pen|rollerball|fountain\s*pen|fine\s*point\s*(?:ballpoint\s*)?pens?|pens?\s*\d+[- ]?pack|bic\s+(?:clic|orange|cristal|kids|evolution)|staedtler|highlighter|markers?|kokis?|crayons?|oil\s*pastels?|soft\s*pastels?|exercise\s*books?|counter\s*books?|hardcover\s*(?:counter\s*)?books?|school\s*books?|composition\s*books?|workbooks?|textbooks?|dictionar(?:y|ies)|colouring\s*books?|exam\s*pads?|writing\s*pads?|note\s*pads?|notepads?|notebooks?|flip\s*files?|ring\s*binders?|lever\s*arch|manilla?\s*folder|display\s*book|project\s*book|book\s*covers?|plastic\s*covers?|brown\s*paper\s*roll|sticky\s*notes?|post[- ]?it|glue\s*sticks?|pritt|bostik|pva\s*glue|craft\s*glue|school\s*scissors|safety\s*scissors|blunt\s*(?:nose\s*)?scissors|rulers?|protractors?|compass(?:es)?\s*set|maths?\s*set|geometry\s*set|sharpener|erasers?|correction\s*(?:tape|fluid|pen)|tipp[- ]?ex|pencil\s*(?:case|bag|box|pouch)|scientific\s*calculator|calculator|stationery|clipboard|index\s*cards?|label\s*(?:stickers?|sheets?|pack)|name\s*labels?|chalk|whiteboard|prestik)\b/i;
+
+const BTS_GEAR_AND_UNIFORM_RE =
+  /\b(school\s*bags?|backpacks?|rucksacks?|book\s*bags?|lunch\s*box(?:es)?|lunchbox(?:es)?|lunch\s*bags?|bento|sandwich\s*box|insulated\s*lunch|water\s*bottles?|sports\s*bottles?|flask|thermos|school\s*shoes?|school\s*socks?|school\s*shirts?|school\s*uniform|school\s*jerseys?|shoe\s*polish|kiwi\s*(?:shoe|polish)|nugget\s*(?:shoe|polish))\b/i;
+
+const BTS_EASY_MEALS_RE =
+  /\b(2\s*min(?:ute)?\s*noodles?|instant\s*noodles?|maggi|indomie|cup[- ]?a[- ]?soup|baked\s*beans|pilchards?|canned\s*tuna|shredded\s*tuna|tuna\s*(?:chunks?|in\s*(?:brine|oil|water))|macaroni|spaghetti|penne|fusilli|pasta\s*sauce|two[- ]?minute|viennas?|polony|russians?|frankfurters?|fish\s*fingers?|chicken\s*nuggets?|chicken\s*burgers?|chicken\s*strips?|chicken\s*pops?|sausage\s*rolls?|corn\s*dogs?|toastie|pita|wraps?|white\s*bread|brown\s*bread|wholewheat\s*bread|seeded\s*bread|albany\s*(?:superior|everyday)|sasko|blue\s*ribbon|peanut\s*butter|apricot\s*jam|strawberry\s*jam|marmite|bovril|cheddar\s*cheese|gouda\s*cheese|edam\s*cheese|mozzarella\s*cheese|cheese\s*slices?|processed\s*cheese|yogh?urt|drinking\s*yogh?urt|juice\s*box(?:es)?|100%\s*(?:fruit\s*)?juice|fruit\s*juice|nectar\s*blend|oats|weet[- ]?bix|corn\s*flakes|cornflakes|muesli\s*bars?|cereal\s*bars?|oat\s*bars?|rusks?|crackers?|popcorn|pretzels?)\b/i;
+
+const BTS_PRODUCE_FRUIT_RE =
+  /\b(apples?|bananas?|naartjies?|mandarins?|oranges?|pears?|grapes?|plums?|peaches?|nectarines?|strawberr(?:y|ies)|blueberr(?:y|ies))\b/i;
+
+const BTS_EASY_MEAL_EXCLUDE_RE =
+  /\b(energy|monster|red\s*bull|prime|tonic|mixer|cider|spritzer|sangria|cocktail|chips?|crisps?|puffs?|puffed|cheetos|puffcorn|niknaks|naks|truda|chippa|flyers|cheese\s*cake|cheesecake|bread\s*rolls?|breadcrumbs?|shortbread|gingerbread|banana\s*bread\s*oats|spice|seasoning|stock|robertson|knorr\s*stew|biscuits?|cookies?|cake|tart|pie\s*dish|soup\s*bowl|juice\s*shot|lemon\s*juice|lime\s*juice|dairy\s*free|alternative)\b/i;
+
 const PER_KG_RE = /\b(?:per|p\s*\/)\s*kg\b|\/\s*kg\b/i;
 
 const KEY_FILLER_WORDS = new Set([
@@ -264,6 +283,76 @@ export function isAlcoholProduct(
     return false;
   }
   return ALCOHOL_KEYWORD_RE.test(name);
+}
+
+export function isBackToSchoolProduct(
+  name: string,
+  category?: CategoryKey
+): boolean {
+  if (!name) return false;
+  if (category === 'liquor' || category === 'pet' || category === 'baby') {
+    return false;
+  }
+  const safeName = name.replace(/\bblack\s+cat\b/gi, '');
+  if (BTS_PET_AND_JUNK_RE.test(safeName)) return false;
+
+  if (BTS_STATIONERY_RE.test(safeName)) {
+    // Prevent generic "bottle/label/paper" false hits in food aisles
+    if (
+      category === 'personal' ||
+      category === 'pantry' ||
+      category === 'drinks' ||
+      category === 'dairy' ||
+      category === 'meat' ||
+      category === 'deli' ||
+      category === 'produce' ||
+      category === 'frozen' ||
+      category === 'bakery' ||
+      category === 'snacks' ||
+      category === 'hot'
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  if (BTS_GEAR_AND_UNIFORM_RE.test(safeName)) {
+    if (
+      category === 'drinks' &&
+      !/\b(water\s*bottle|sports\s*bottle|flask|thermos)\b/i.test(safeName)
+    ) {
+      return false;
+    }
+    if (category === 'pantry' || category === 'meat' || category === 'deli' || category === 'frozen' || category === 'dairy' || category === 'bakery' || category === 'produce') {
+      return false;
+    }
+    return true;
+  }
+
+  if (category === 'produce') {
+    return (
+      BTS_PRODUCE_FRUIT_RE.test(safeName) &&
+      !/\b(juice|nectar|cider|spritzer|sangria|drink|puree|vinegar|pie|tart|cake|muffin|crumble|dried|treats?)\b/i.test(safeName) &&
+      !BTS_EASY_MEAL_EXCLUDE_RE.test(safeName)
+    );
+  }
+
+  if (
+    category === 'pantry' ||
+    category === 'bakery' ||
+    category === 'dairy' ||
+    category === 'deli' ||
+    category === 'meat' ||
+    category === 'frozen' ||
+    category === 'drinks' ||
+    category === 'snacks' ||
+    category === 'hot'
+  ) {
+    if (BTS_EASY_MEAL_EXCLUDE_RE.test(safeName)) return false;
+    return BTS_EASY_MEALS_RE.test(safeName);
+  }
+
+  return false;
 }
 
 export function isBraaiProduct(
@@ -793,6 +882,8 @@ export function matchesContentTheme(
       return item.isWeekendSpecial;
     case 'braai':
       return item.isBraai;
+    case 'backtoschool':
+      return isBackToSchoolProduct(item.productName, item.category);
     case 'alcohol':
       return item.isAlcohol;
     case 'staples':
@@ -820,6 +911,22 @@ export function filterAndSortContentItems(
       const aScore = (a.isBraai ? 4 : 0) + (a.isAlcohol ? 4 : 0) + (a.hasSingleWinner ? 2 : 0) + (a.stores.some((s) => s.hasPromo) ? 1 : 0);
       const bScore = (b.isBraai ? 4 : 0) + (b.isAlcohol ? 4 : 0) + (b.hasSingleWinner ? 2 : 0) + (b.stores.some((s) => s.hasPromo) ? 1 : 0);
       if (bScore !== aScore) return bScore - aScore;
+      if (b.priceDiff !== a.priceDiff) return b.priceDiff - a.priceDiff;
+      return a.lowestPrice - b.lowestPrice;
+    });
+  }
+  if (theme === 'backtoschool') {
+    const score = (item: ContentSpecialItem): number => {
+      const n = item.productName;
+      if (BTS_STATIONERY_RE.test(n)) return 3;
+      if (BTS_GEAR_AND_UNIFORM_RE.test(n)) return 2;
+      return 1;
+    };
+    return [...filtered].sort((a, b) => {
+      const sa = score(a);
+      const sb = score(b);
+      if (sb !== sa) return sb - sa;
+      if (b.stores.length !== a.stores.length) return b.stores.length - a.stores.length;
       if (b.priceDiff !== a.priceDiff) return b.priceDiff - a.priceDiff;
       return a.lowestPrice - b.lowestPrice;
     });

@@ -118,6 +118,7 @@ const THEME_FILTERS: Array<{
   label: string;
 }> = [
   {key: 'all', label: 'All Items'},
+  {key: 'backtoschool', label: 'Back to School'},
   {key: 'weekend', label: 'Weekend'},
   {key: 'braai', label: 'Braai & Meat'},
   {key: 'alcohol', label: 'Alcohol'},
@@ -1409,7 +1410,7 @@ export function ContentStudioPage({
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search any product, brand, braai, liquor…"
+                    placeholder="Search books, pencils, easy meals, braai…"
                     className="min-h-[44px] w-full rounded-xl border border-zinc-300 bg-zinc-50 py-2.5 pl-9 pr-3 text-sm text-[var(--gb-slip-ink)] placeholder:text-zinc-400 focus:border-[var(--gb-slip-ink)] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -1424,7 +1425,10 @@ export function ContentStudioPage({
                 >
                   {THEME_FILTERS.filter((tf) => {
                     const isPrimary =
-                      tf.key === 'all' || tf.key === 'weekend' || tf.key === 'braai';
+                      tf.key === 'all' ||
+                      tf.key === 'backtoschool' ||
+                      tf.key === 'weekend' ||
+                      tf.key === 'braai';
                     return (
                       isPrimary ||
                       showMoreThemes ||

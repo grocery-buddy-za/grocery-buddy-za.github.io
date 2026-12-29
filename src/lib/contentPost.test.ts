@@ -12,6 +12,7 @@ import {
   extractHashtags,
   filterAndSortContentItems,
   formatPlatformCopyText,
+  isBackToSchoolProduct,
   isContentAdminPath,
   makePostDownloadFilename,
   pickCheapestOfTheWeek,
@@ -549,6 +550,44 @@ test('buildContentSpecialsFromOffers includes appliances, devices, toys, cosmeti
   assert.ok(items.some((i) => /Bio-Oil/i.test(i.productName) && !i.isStaple));
   assert.ok(items.some((i) => /Braai Starter Combo/i.test(i.productName)));
   assert.equal(items.filter((i) => /Olive Oil/i.test(i.productName)).length, 2);
+});
+
+test('backtoschool content category includes books, stationery, gear, and easy meals while excluding traps', () => {
+  assert.equal(isBackToSchoolProduct('Scholar A4 Hardcover Counter Book 192 Page', 'other'), true);
+  assert.equal(isBackToSchoolProduct('Staedtler Graphite HB Pencils 10-Pack', 'devices'), true);
+  assert.equal(isBackToSchoolProduct('BIC Clic Blue Ballpoint Pens 2-Pack', 'devices'), true);
+  assert.equal(isBackToSchoolProduct('Pritt Glue Stick 43g', 'devices'), true);
+  assert.equal(isBackToSchoolProduct('Skip Hop Mini Backpack', 'household'), true);
+  assert.equal(isBackToSchoolProduct('Barbie Compartment Lunch Box', 'toys'), true);
+  assert.equal(isBackToSchoolProduct('Cripps Red Apples 1.5kg', 'produce'), true);
+  assert.equal(isBackToSchoolProduct('Yum Yum Smooth Peanut Butter 400g', 'pantry'), true);
+  assert.equal(isBackToSchoolProduct('Black Cat Smooth Peanut Butter 400g', 'pantry'), true);
+  assert.equal(isBackToSchoolProduct('Maggi 2 Minute Noodles 5 Pack', 'pantry'), true);
+
+  // False positives must stay out
+  assert.equal(isBackToSchoolProduct('HP Intel N100 Notebook 256GB SSD 8GB RAM', 'devices'), false);
+  assert.equal(isBackToSchoolProduct('Long-Lasting Eye Pencil', 'personal'), false);
+  assert.equal(isBackToSchoolProduct('Carling Black Label Beer Cans 24 x 500ml', 'liquor'), false);
+  assert.equal(isBackToSchoolProduct('Cobra Floor Polish 350ml', 'household'), false);
+  assert.equal(isBackToSchoolProduct('Montego Peanut Butter Dog Treats 120g', 'pet'), false);
+  assert.equal(isBackToSchoolProduct('Ceres Apple Juice 1L', 'produce'), false);
+  assert.equal(isBackToSchoolProduct('Shogun Kitchen Knife & Sharpener Set 5 Piece', 'appliances'), false);
+
+  const items = buildContentSpecialsFromOffers(
+    [
+      {id: '1', name: 'Staedtler HB Pencils 10-Pack', price: 39.99, store: 'checkers', category: 'devices', validTo: VALID_TO},
+      {id: '2', name: 'Scholar A4 Counter Book 192 Page', price: 24.99, store: 'pnp', category: 'other', validTo: VALID_TO},
+      {id: '3', name: 'Yum Yum Peanut Butter 400g', price: 42.99, store: 'shoprite', category: 'pantry', validTo: VALID_TO},
+      {id: '4', name: 'Carling Black Label 6 x 330ml', price: 99.99, store: 'makro', category: 'liquor', validTo: VALID_TO},
+      {id: '5', name: 'Barbie Lunch Box', price: 79.99, store: 'checkers', category: 'toys', validTo: VALID_TO},
+    ],
+    {todayIso: TODAY, minStores: 1, includeAllCategories: true}
+  );
+  const bts = filterAndSortContentItems(items, 'backtoschool');
+  assert.equal(bts.length, 4);
+  assert.equal(bts.some((i) => /Carling/i.test(i.productName)), false);
+  // Stationery & books sort before gear, which sorts before easy meals
+  assert.ok(/Peanut Butter/i.test(bts[bts.length - 1].productName));
 });
 
 
