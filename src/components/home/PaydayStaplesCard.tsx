@@ -4,9 +4,10 @@ import {useJhbTodayIso} from '../../hooks/useJhbTodayIso';
 import {formatZar, getShopInfo} from '../../lib/format';
 import {getSingleUnitPrice} from '../../lib/matcher';
 import {
-  buildPaydayBasket,
+  PAYDAY_MIN_ITEMS,
+  buildCardBasket,
   buildPaydayWhatsAppText,
-  isPaydayWindow,
+  getActiveCardTheme,
   paydayBasketTotal,
   type PaydayBasketItem,
 } from '../../lib/paydayStaples';
@@ -52,14 +53,17 @@ export function PaydayStaplesCard({
 }: PaydayStaplesCardProps) {
   const todayIso = useJhbTodayIso();
   const paydayDay = budgetConfig?.paydayDay ?? 25;
-  const inWindow = isPaydayWindow(todayIso, paydayDay);
+  const activeTheme = useMemo(
+    () => getActiveCardTheme(todayIso, paydayDay),
+    [todayIso, paydayDay]
+  );
 
   const [items, setItems] = useState<PaydayBasketItem[]>([]);
   const [shardsByStore, setShardsByStore] = useState<Partial<Record<ShopKey, HistoryShard | null>>>({});
   const [addedAll, setAddedAll] = useState(false);
 
   useEffect(() => {
-    if (!inWindow || !fullCatalogueLoaded || catalogue.length === 0) {
+    if (!activeTheme || !fullCatalogueLoaded || catalogue.length === 0) {
       setItems([]);
       return;
     }
@@ -69,7 +73,13 @@ export function PaydayStaplesCard({
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
     const compute = () => {
-      const built = buildPaydayBasket(catalogue, ownedCards, catalogueMeta, todayIso);
+      const built = buildCardBasket(
+        activeTheme,
+        catalogue,
+        ownedCards,
+        catalogueMeta,
+        todayIso
+      );
       if (cancelled) return;
       setItems(built);
 
@@ -105,7 +115,7 @@ export function PaydayStaplesCard({
         clearTimeout(timeoutId);
       }
     };
-  }, [inWindow, fullCatalogueLoaded, catalogue, catalogueMeta, todayIso, ownedCards, enablePriceHistory]);
+  }, [activeTheme, fullCatalogueLoaded, catalogue, catalogueMeta, todayIso, ownedCards, enablePriceHistory]);
 
   useEffect(() => {
     if (!addedAll) return;
@@ -129,10 +139,23 @@ export function PaydayStaplesCard({
     return map;
   }, [items, shardsByStore, todayIso, language]);
 
-  if (!inWindow || items.length < 4) return null;
+  if (!activeTheme || items.length < PAYDAY_MIN_ITEMS) return null;
 
   const total = paydayBasketTotal(items);
-  const whatsappHref = `https://wa.me/?text=${encodeURIComponent(buildPaydayWhatsAppText(items))}`;
+  const whatsappHref = `https://wa.me/?text=${encodeURIComponent(
+    buildPaydayWhatsAppText(items, activeTheme.title)
+  )}`;
+  const isSeasonal = Boolean(activeTheme.seasonal);
+  const addAllLabel = addedAll
+    ? isSeasonal
+      ? `Added ${items.length} ${activeTheme.title} items to list`
+      : `Added ${items.length} to list`
+    : isSeasonal
+      ? `Add all ${activeTheme.title} to list`
+      : 'Add all to list';
+  const subtitleText = isSeasonal
+    ? `${items.length} items · ${activeTheme.subtitle}`
+    : `${items.length} ${activeTheme.subtitle}`;
 
   const handleAddAll = () => {
     for (const item of items) {
@@ -144,6 +167,7 @@ export function PaydayStaplesCard({
   return (
     <section
       data-testid="payday-staples-card"
+      data-theme-id={activeTheme.id}
       className="rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-4 shadow-[var(--gb-shadow-card)] space-y-3"
     >
       <div className="flex items-start justify-between gap-3">
@@ -154,11 +178,11 @@ export function PaydayStaplesCard({
               aria-hidden="true"
             />
             <h2 className="gb-fluid-section md:text-base font-semibold text-[var(--gb-text)]">
-              Payday stock-up
+              {activeTheme.title}
             </h2>
           </div>
           <p className="text-xs text-[var(--gb-text-muted)]">
-            {items.length} essentials at their cheapest store today
+            {subtitleText}
           </p>
         </div>
         <div className="shrink-0 text-right">
@@ -210,7 +234,7 @@ export function PaydayStaplesCard({
           className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--gb-brand)] px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer"
         >
           <ShoppingCart className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{addedAll ? `Added ${items.length} to list` : 'Add all to list'}</span>
+          <span>{addAllLabel}</span>
         </button>
 
         <a

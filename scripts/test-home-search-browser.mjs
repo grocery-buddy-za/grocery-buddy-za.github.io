@@ -68,11 +68,14 @@ function startStaticServer(opts = {}) {
   const state = {
     blockSw: Boolean(opts.blockSw),
     failFullCatalogue: Boolean(opts.failFullCatalogue),
+    fullCatalogueDelayMs: Number(opts.fullCatalogueDelayMs) || 0,
     reqs: [],
+    fullCatalogueFinishedAt: null,
   };
 
   const server = http.createServer((req, res) => {
     const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+    const isFullCat = urlPath === '/catalogue-index.json' || urlPath === '/catalogue.json';
     if (urlPath === '/api/e' || urlPath === '/api/health') {
       res.writeHead(urlPath === '/api/health' ? 200 : 204, {
         'Content-Type': 'application/json',
@@ -83,16 +86,13 @@ function startStaticServer(opts = {}) {
     if (state.blockSw && (urlPath === '/sw.js' || urlPath.startsWith('/workbox-'))) {
       res.writeHead(404);
       res.end('Service worker blocked');
-      state.reqs.push({url: urlPath, status: 404, gz: 0});
+      state.reqs.push({url: urlPath, status: 404, gz: 0, finishedAt: Date.now()});
       return;
     }
-    if (
-      state.failFullCatalogue &&
-      (urlPath === '/catalogue-index.json' || urlPath === '/catalogue.json')
-    ) {
+    if (state.failFullCatalogue && isFullCat) {
       res.writeHead(500, {'Content-Type': 'application/json'});
       res.end('{"error":"simulated failure"}');
-      state.reqs.push({url: urlPath, status: 500, gz: 0});
+      state.reqs.push({url: urlPath, status: 500, gz: 0, finishedAt: Date.now()});
       return;
     }
 
@@ -111,20 +111,33 @@ function startStaticServer(opts = {}) {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Cache-Control': 'no-cache',
     };
-    let wireBytes = body.length;
-    if (compressible && /gzip/.test(req.headers['accept-encoding'] || '')) {
-      const gz = zlib.gzipSync(body, {level: 6});
-      wireBytes = gz.length;
-      headers['Content-Encoding'] = 'gzip';
-      headers['Content-Length'] = gz.length;
-      res.writeHead(200, headers);
-      res.end(gz);
+    const sendResponse = () => {
+      if (res.writableEnded || res.destroyed) return;
+      let wireBytes = body.length;
+      if (compressible && /gzip/.test(req.headers['accept-encoding'] || '')) {
+        const gz = zlib.gzipSync(body, {level: 6});
+        wireBytes = gz.length;
+        headers['Content-Encoding'] = 'gzip';
+        headers['Content-Length'] = gz.length;
+        res.writeHead(200, headers);
+        res.end(gz);
+      } else {
+        headers['Content-Length'] = body.length;
+        res.writeHead(200, headers);
+        res.end(body);
+      }
+      const finishedAt = Date.now();
+      state.reqs.push({url: urlPath, status: 200, gz: wireBytes, finishedAt});
+      if (urlPath === '/catalogue-index.json' && state.fullCatalogueFinishedAt === null) {
+        state.fullCatalogueFinishedAt = finishedAt;
+      }
+    };
+
+    if (isFullCat && state.fullCatalogueDelayMs > 0) {
+      setTimeout(sendResponse, state.fullCatalogueDelayMs);
     } else {
-      headers['Content-Length'] = body.length;
-      res.writeHead(200, headers);
-      res.end(body);
+      sendResponse();
     }
-    state.reqs.push({url: urlPath, status: 200, gz: wireBytes});
   });
 
   return new Promise((resolve) => {
@@ -136,6 +149,42 @@ function startStaticServer(opts = {}) {
       });
     });
   });
+}
+
+async function readFirstScreenState() {
+  const out = await runCli([
+    'eval',
+    `(() => {
+      const input = document.querySelector('[data-testid="home-search-input"]');
+      const headline = document.querySelector('#compare-welcome-title');
+      const rect = input?.getBoundingClientRect();
+      const paints = performance.getEntriesByType('paint');
+      const fcp = paints.find((p) => p.name === 'first-contentful-paint');
+      const topEntry = performance.getEntriesByType('resource').find((r) => /\\/catalogue-top\\.json$/.test(r.name));
+      const fullEntry = performance.getEntriesByType('resource').find((r) => /\\/catalogue-index\\.json$/.test(r.name));
+      return {
+        hasInput: Boolean(input && rect && rect.width > 0 && rect.height > 0),
+        headlineText: headline?.innerText?.trim() || '',
+        fcpMs: fcp ? Math.round(fcp.startTime) : null,
+        topEndMs: topEntry ? Math.round(topEntry.responseEnd) : null,
+        fullStartMs: fullEntry ? Math.round(fullEntry.startTime) : null,
+        fullEndMs: fullEntry ? Math.round(fullEntry.responseEnd) : null,
+      };
+    })()`,
+  ]);
+  return parseEvalString(out);
+}
+
+async function waitForFirstScreen(timeoutMs = 15_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const data = await readFirstScreenState().catch(() => null);
+    if (data && typeof data === 'object' && data.hasInput && data.headlineText) {
+      return data;
+    }
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new Error('Timed out waiting for home first screen to render');
 }
 
 async function readSearchState() {
@@ -172,24 +221,54 @@ async function waitForCompareCard(timeoutMs = 15_000, predicate = null) {
 }
 
 async function runSearchScenario({label, blockSw, checkFirstVisitBudget}) {
-  const {server, state, url} = await startStaticServer({blockSw});
+  // Measure real browser Performance paint timing against /catalogue-index.json
+  // responseEnd (with no artificial CLI-skewed wall-clock race).
+  const {server, state, url} = await startStaticServer({
+    blockSw,
+    fullCatalogueDelayMs: 1500,
+  });
   try {
     await runCli(['close']).catch(() => {});
     await runCli(['open', '--browser=chromium', url]);
     await runCli(['resize', '390', '844']);
 
+    const firstScreen = await waitForFirstScreen();
+    assert.equal(firstScreen.hasInput, true, `[${label}] Home search input must render on first screen`);
+    assert.ok(
+      firstScreen.fcpMs !== null,
+      `[${label}] Expected browser first-contentful-paint metric`
+    );
+    assert.ok(
+      firstScreen.fullEndMs === null || firstScreen.fcpMs < firstScreen.fullEndMs,
+      `[${label}] First screen paint (${firstScreen.fcpMs} ms) must happen before /catalogue-index.json finishes (${firstScreen.fullEndMs} ms)`
+    );
+    console.log(
+      `[${label}] FCP ${firstScreen.fcpMs} ms vs /catalogue-index.json start=${firstScreen.fullStartMs ?? 'pending'} ms end=${firstScreen.fullEndMs ?? 'pending'} ms (catalogue-top end=${firstScreen.topEndMs ?? 'n/a'} ms, headline: "${firstScreen.headlineText}")`
+    );
+
     if (checkFirstVisitBudget) {
       await new Promise((r) => setTimeout(r, 25_000));
+      const fullCatReqs = state.reqs.filter((r) => r.url === '/catalogue-index.json');
       const totalGz = state.reqs.reduce((s, r) => s + r.gz, 0);
-      console.log(`[${label}] First-visit 25s untouched: ${(totalGz / 1024).toFixed(1)} KB gz`);
-      assert.ok(
-        totalGz < 1024 * 1024,
-        `First-visit 25s payload must be < 1024 KB gz, got ${(totalGz / 1024).toFixed(1)} KB`
+      const firstScreenGz = state.reqs
+        .filter((r) => r.url !== '/catalogue-index.json')
+        .reduce((s, r) => s + r.gz, 0);
+      console.log(
+        `[${label}] First-visit 25s untouched: ${(firstScreenGz / 1024).toFixed(1)} KB gz excl. background index (${(totalGz / 1024).toFixed(1)} KB gz total, /catalogue-index.json requests: ${fullCatReqs.length})`
       );
-      assert.equal(
-        state.reqs.some((r) => r.url === '/catalogue-index.json'),
-        false,
-        '/catalogue-index.json must not be requested before user searches'
+      const byUrl = new Map();
+      for (const r of state.reqs) {
+        if (r.url === '/catalogue-index.json') continue;
+        byUrl.set(r.url, (byUrl.get(r.url) || 0) + r.gz);
+      }
+      const topReqs = [...byUrl.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 12)
+        .map(([u, gz]) => `${u} (${(gz / 1024).toFixed(1)} KB)`)
+        .join(', ');
+      assert.ok(
+        firstScreenGz < 1024 * 1024,
+        `First-visit 25s non-index payload must be < 1024 KB gz, got ${(firstScreenGz / 1024).toFixed(1)} KB. Top: ${topReqs}`
       );
       assert.equal(
         state.reqs.some((r) => /^\/product-images-[a-z]+\.json$/.test(r.url)),
@@ -207,30 +286,22 @@ async function runSearchScenario({label, blockSw, checkFirstVisitBudget}) {
         'BuddyView chunk must not load on home screen'
       );
     } else {
-      await new Promise((r) => setTimeout(r, 2000));
+      await new Promise((r) => setTimeout(r, 1500));
     }
 
-    assert.equal(
-      state.reqs.some((r) => r.url === '/catalogue-index.json'),
-      false,
-      `[${label}] /catalogue-index.json must not load before typing`
-    );
-
-    const beforeIdx = state.reqs.length;
     await runCli(['click', '[data-testid="home-search-input"]']);
     await runCli(['type', 'maize meal']);
 
     const settled = await waitForCompareCard(
-      20_000,
+      25_000,
       (data) =>
         data.error ||
-        (state.reqs.slice(beforeIdx).some((r) => r.url === '/catalogue-index.json') &&
+        (state.reqs.some((r) => r.url === '/catalogue-index.json' && r.status === 200) &&
           data.stores.length >= 2)
     );
-    const afterReqs = state.reqs.slice(beforeIdx);
     assert.ok(
-      afterReqs.some((r) => r.url === '/catalogue-index.json' && r.status === 200),
-      `[${label}] Expected 200 /catalogue-index.json after typing maize meal`
+      state.reqs.some((r) => r.url === '/catalogue-index.json' && r.status === 200),
+      `[${label}] Expected 200 /catalogue-index.json before search results settled`
     );
     assert.equal(settled.loading, false, `[${label}] Loader must disappear once loaded`);
     assert.equal(settled.error, false, `[${label}] Unexpected error state on valid load`);

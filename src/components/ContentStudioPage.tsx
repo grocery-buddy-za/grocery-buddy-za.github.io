@@ -88,6 +88,7 @@ import {
 } from '../lib/basketImages';
 import {encodeSharedListLink} from '../lib/sharedListLink';
 import {ContentVideoPlayer} from './ContentVideoPlayer';
+import {BackToSchoolSection} from './content/BackToSchoolSection';
 import {DailyPackSection} from './content/DailyPackSection';
 import {CATEGORIES} from '../data/categories';
 import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types/grocery';
@@ -1344,8 +1345,9 @@ export function ContentStudioPage({
             id="content-panel-more"
             role="tabpanel"
             aria-labelledby="content-tab-more"
-            className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start"
+            className="space-y-6"
           >
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
             {/* LEFT: CURRENT & WEEKEND SPECIAL PICKER */}
             <section
               aria-label="Pick current special"
@@ -2197,6 +2199,13 @@ export function ContentStudioPage({
                 )}
               </div>
             </section>
+            </div>
+
+            <BackToSchoolSection
+              catalogue={catalogue}
+              catalogueMeta={catalogueMeta}
+              onCopyText={copyTextToClipboard}
+            />
           </div>
         )}
       </main>
