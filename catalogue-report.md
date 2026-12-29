@@ -14,7 +14,7 @@
 | shoprite | 8033 | 6514 (+23.32%) | 2026-12-28 → 2027-01-03 (6d) | 0 | 0 | 513 | 1725 | 54 | 1 | 843 | WARN |
 | spar | 7983 | 8684 (-8.07%) | 2026-12-28 → 2027-01-03 (6d) | 0 | 0 | 304 | 0 | 46 | 0 | 1 | WARN |
 | woolworths | 8024 | 8024 (0%) | 2026-12-08 → 2027-01-03 (26d) | 0 | 0 | 1204 | 0 | 0 | 0 | 435 | WARN |
-| makro | 4180 | 4180 (0%) | 2026-12-09 → 2026-12-28 (19d) | 0 | 0 | 0 | 0 | 0 | 0 | 100 | WARN |
+| makro | 15302 | 4180 (+266.08%) | 2026-12-29 → 2027-01-03 (5d) | 0 | 0 | 0 | 0 | 105 | 7 | 305 | WARN |
 | dischem | 17395 | 6567 (+164.89%) | 2026-12-21 → 2026-12-29 (8d) | 0 | 0 | 0 | 1052 | 70 | 0 | 5321 | WARN |
 | clicks | 15599 | 7687 (+102.93%) | 2026-12-29 → 2027-01-03 (5d) | 0 | 0 | 0 | 0 | 11 | 1 | 4220 | WARN |
 
@@ -220,45 +220,44 @@
 
 ## makro
 
-- **Products:** 4180 (previous: 4180, 0%)
-- **Valid dates:** 2026-12-09 → 2026-12-28 (19 days)
+- **Products:** 15302 (previous: 4180, +266.08%)
+- **Valid dates:** 2026-12-29 → 2027-01-03 (5 days)
 - **Approved extended promo date(s):** 2027-02-07 (allowed past the 42d / 8-week span check)
-- **Shop date warning:** Expired 1 day ago (2026-12-28)
 
 ### Worst 30 flagged items (max 30)
 
 | # | Level | Product | Price | Flags | Details |
 | ---: | --- | --- | ---: | --- | --- |
-| 1 | WARN | AKANE Extra-large Electric Barbecue Grill Mechanical Health Grill | R1300.00 | missing_size | No size, weight, volume, or pack count in name |
-| 2 | WARN | Al-khair Moringa Daily Wellness Support Gummies 60 Gummies | R239.00 | missing_size | No size, weight, volume, or pack count in name |
-| 3 | WARN | Al-Khair Turmeric with Ginger Dietary Supplement 60 Gummies | R184.99 | missing_size | No size, weight, volume, or pack count in name |
-| 4 | WARN | Alva Mojave 4-Burner Glass Hood Drop-In BBQ \| Illuminated Knobs \| Includes Bullnose regulator and hose Gas Braai | R6999.00 | missing_size | No size, weight, volume, or pack count in name |
-| 5 | WARN | Alva Piece Delux Wood Bbq Tools Steel Grilling Tool Brown | R749.00 | missing_size | No size, weight, volume, or pack count in name |
-| 6 | WARN | Amigo Braai Tools with Apron Set of 8 Black -BBQ25F Charcoal Braai | R219.00 | missing_size | No size, weight, volume, or pack count in name |
-| 7 | WARN | Amigo, MPTALX14629372-0, BBQ Fork Set Red | R239.00 | missing_size | No size, weight, volume, or pack count in name |
-| 8 | WARN | ASHCOMONLINE 56220330 Rotisserie & Grill Grill | R539.00 | missing_size | No size, weight, volume, or pack count in name |
-| 9 | WARN | AVAX Compact Braai Mate Steel Braai Stand Charcoal Braai | R249.00 | missing_size | No size, weight, volume, or pack count in name |
-| 10 | WARN | Bic Comfort Gel Twin Blades Lady Women | R47.95 | missing_size | No size, weight, volume, or pack count in name |
-| 11 | WARN | Bic Comfort Gel Twin Blades Lady Women Pack of 20 | R721.95 | missing_size | No size, weight, volume, or pack count in name |
-| 12 | WARN | Bic Disposable Razor Normal Men | R28.95 | missing_size | No size, weight, volume, or pack count in name |
-| 13 | WARN | Bic Disposable Razor Normal Men Pack of 20 | R393.95 | missing_size | No size, weight, volume, or pack count in name |
-| 14 | WARN | Bic Disposable razors Men | R62.95 | missing_size | No size, weight, volume, or pack count in name |
-| 15 | WARN | Bic Disposable Shaver Pure 3 Lady Women | R71.95 | missing_size | No size, weight, volume, or pack count in name |
-| 16 | WARN | Bic Disposable Shaver Pure 3 Lady Women Pack of 20 | R950.00 | missing_size | No size, weight, volume, or pack count in name |
-| 17 | WARN | Bic Easy Triple Blade Razor 8 Cartridge Men | R111.95 | missing_size | No size, weight, volume, or pack count in name |
-| 18 | WARN | BIC Flex 4 Hybrid Men | R132.95 | missing_size | No size, weight, volume, or pack count in name |
-| 19 | WARN | Bic Flex 4 Pouch 4 Blade Men | R94.95 | missing_size | No size, weight, volume, or pack count in name |
-| 20 | WARN | Bic Flex 5 Hybrid Men | R194.95 | missing_size | No size, weight, volume, or pack count in name |
-| 21 | WARN | Bic Flex 5 Hybrid Men Pack of 10 | R1475.95 | missing_size | No size, weight, volume, or pack count in name |
-| 22 | WARN | Bic Miss Soleil, Sensitive Women | R78.95 | missing_size | No size, weight, volume, or pack count in name |
-| 23 | WARN | Bic Soleil Bella Blades 4 Blades Women | R94.95 | missing_size | No size, weight, volume, or pack count in name |
-| 24 | WARN | Bic Soleil Teenage Disposable Razor Women | R75.95 | missing_size | No size, weight, volume, or pack count in name |
-| 25 | WARN | Bic Soleil Teenage Disposable Razor Women Pack of 10 | R1199.00 | missing_size | No size, weight, volume, or pack count in name |
-| 26 | WARN | Big5 Cookware Kettle Braai Charcoal Braai | R744.00 | missing_size | No size, weight, volume, or pack count in name |
-| 27 | WARN | Bomaster Wall mounted Braai Charcoal Braai | R2500.00 | missing_size | No size, weight, volume, or pack count in name |
-| 28 | WARN | Braai Stand Portable Folding BBQ Stand Charcoal Braai | R251.00 | missing_size | No size, weight, volume, or pack count in name |
-| 29 | WARN | Camp Master Folding Charcoal Braai | R999.00 | missing_size | No size, weight, volume, or pack count in name |
-| 30 | WARN | Camp Master Grid Polyester Braai Cover Black | R169.00 | missing_size | No size, weight, volume, or pack count in name |
+| 1 | WARN | D&L Braid - Hi Sheen Polish Spray All Hair Types 250 ml | R669.95 | price_swing, duplicate_diff_price | Price swung +931%: R64.95 → R669.95 (was 2026-12-09); Duplicate product in makro with 2 prices: R64.95, R669.95 |
+| 2 | WARN | D&L Precise Diamond Super Straight & Shine Relaxer Cream All Hair Types 450 ml | R979.95 | price_swing | Price swung +932%: R94.95 → R979.95 (was 2026-12-09) |
+| 3 | WARN | Sugarlean Caramel Cream Chews Caramel Cream Toffee 70 g | R35.95 | price_swing | Price swung +349%: R8.00 → R35.95 (was 2026-11-30) |
+| 4 | WARN | Sugarlean Chocolate Coated Almond 60 g | R39.95 | price_swing | Price swung +399%: R8.00 → R39.95 (was 2026-11-30) |
+| 5 | WARN | Sugarlean Chocolate Coated Nut Mix 60 g | R39.95 | price_swing | Price swung +399%: R8.00 → R39.95 (was 2026-11-30) |
+| 6 | WARN | Sugarlean Creamy White Chocolate White Chocolate Slabs 75 g | R35.95 | price_swing | Price swung +349%: R8.00 → R35.95 (was 2026-11-30) |
+| 7 | WARN | Sugarlean Fresh Fruit Chews Fresh Fruit Toffee 70 g | R35.95 | price_swing | Price swung +349%: R8.00 → R35.95 (was 2026-11-30) |
+| 8 | WARN | Sugarlean Hazelnut Milk Chocolate Milk Chocolate Slabs 75 g | R35.95 | price_swing | Price swung +349%: R8.00 → R35.95 (was 2026-11-30) |
+| 9 | WARN | Sugarlean Juicy Fruit Jellies Fruit Jelly Sweets 70 g | R35.95 | price_swing | Price swung +349%: R8.00 → R35.95 (was 2026-11-30) |
+| 10 | WARN | Sugarlean Juicy Fruit Jellies Gluten free Fruit Jelly Sweets 70 g | R35.95 | price_swing | Price swung +349%: R8.00 → R35.95 (was 2026-11-30) |
+| 11 | WARN | Sugarlean Milk Chocolate Balls Milk Chocolate Bites 80 g | R39.15 | price_swing | Price swung +389%: R8.00 → R39.15 (was 2026-11-30) |
+| 12 | WARN | Sugarlean Mini Soft Gums Fruits Galore Fruit Jelly Sweets 70 g | R35.95 | price_swing | Price swung +349%: R8.00 → R35.95 (was 2026-11-30) |
+| 13 | WARN | Sugarlean Mint Smarts Mint Coated Candy 70 g | R36.95 | price_swing | Price swung +362%: R8.00 → R36.95 (was 2026-11-30) |
+| 14 | WARN | Sugarlean Smarts Milk Chocolate Fruit Toffee 70 g | R36.95 | price_swing | Price swung +362%: R8.00 → R36.95 (was 2026-11-30) |
+| 15 | WARN | Sugarlean Snack Attack Caramel Flavoured Chocolate Milk Chocolate Bars 150 g | R67.95 | price_swing | Price swung +580%: R10.00 → R67.95 (was 2026-11-30) |
+| 16 | WARN | Sugarlean Snack Attack Milk Chocolate Milk Chocolate Bars 150 g | R67.95 | price_swing | Price swung +580%: R10.00 → R67.95 (was 2026-11-30) |
+| 17 | WARN | Sugarlean Snack Attack Mint Flavoured Chocolate Milk Chocolate Bars 150 g | R67.95 | price_swing | Price swung +580%: R10.00 → R67.95 (was 2026-11-30) |
+| 18 | WARN | Sugarlean Snake Worms Fruit Jelly Sweets 70 g | R35.95 | price_swing | Price swung +349%: R8.00 → R35.95 (was 2026-11-30) |
+| 19 | WARN | Sugarlean Strawberry Chews Strawberry Coated Candy 70 g | R35.95 | price_swing | Price swung +349%: R8.00 → R35.95 (was 2026-11-30) |
+| 20 | WARN | Sugarlean Wine Gums Wine Toffee 70 g | R35.95 | price_swing | Price swung +349%: R8.00 → R35.95 (was 2026-11-30) |
+| 21 | WARN | UltraMel Vanilla Flavoured Custard Flavored Curd Vanilla 1 kg Pack of 6 | R986.00 | price_swing | Price swung +182%: R349.99 → R986.00 (was 2026-11-30) |
+| 22 | WARN | Youthful Living Protein Cookie Sandwich Pouch 25 g | R32.00 | price_swing, duplicate_diff_price | Price swung +67%: R19.20 → R32.00 (was 2026-12-26); Duplicate product in makro with 2 prices: R19.20, R32.00 |
+| 23 | WARN | Trinco Roi Pure Rooibos Rooibos Tea Strips 20 x 10 Bags | R8.75 | price_swing | Price swung -99%: R927.75 → R8.75 (was 2026-12-15) |
+| 24 | WARN | Clere Glycerine 100 ml | R28.95 | price_swing | Price swung -98%: R1617.95 → R28.95 (was 2026-12-15) |
+| 25 | WARN | Nestle Kitkat Mint Tart Flavour Milk Chocolate Bars 41.5 g | R15.95 | price_swing | Price swung -97%: R599.95 → R15.95 (was 2026-12-15) |
+| 26 | WARN | Palmolive Classic Anti-Dandruff Shampoo Shampoo 350 ml | R30.95 | price_swing | Price swung -97%: R1098.00 → R30.95 (was 2026-12-15) |
+| 27 | WARN | Robertsons Epsom Iodized Salt 14 g | R3.95 | price_swing | Price swung -97%: R113.95 → R3.95 (was 2026-12-15) |
+| 28 | WARN | Dark & Lovely Relaxer Kit Super 100 ml | R114.95 | price_swing | Price swung -96%: R2698.00 → R114.95 (was 2026-12-15) |
+| 29 | WARN | Garnier Cleansing Lotion Oil Control 125 ml | R54.95 | price_swing | Price swung -95%: R1179.00 → R54.95 (was 2026-12-15) |
+| 30 | WARN | Colgate Classic apple Conditioner 350 ml | R24.95 | price_swing | Price swung -95%: R534.95 → R24.95 (was 2026-12-15) |
 
 ## dischem
 
