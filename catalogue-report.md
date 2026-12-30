@@ -17,6 +17,7 @@
 | makro | 15302 | 4180 (+266.08%) | 2026-12-29 → 2027-01-03 (5d) | 0 | 0 | 0 | 0 | 105 | 7 | 305 | WARN |
 | dischem | 17231 | 6567 (+162.39%) | 2026-12-30 → 2027-01-10 (11d) | 0 | 0 | 0 | 4 | 68 | 0 | 5265 | WARN |
 | clicks | 15599 | 7687 (+102.93%) | 2026-12-29 → 2027-01-03 (5d) | 0 | 0 | 0 | 0 | 11 | 1 | 4220 | WARN |
+| takealot | 25958 | — | 2026-12-30 → 2027-01-03 (4d) | 0 | 0 | 0 | 0 | 0 | 55 | 7392 | WARN |
 
 ## checkers
 
@@ -338,3 +339,43 @@
 | 28 | WARN | Accurate Medical Malaria Test | R94.99 | missing_size | No size, weight, volume, or pack count in name |
 | 29 | WARN | Acurate Tablets 40 | R42.99 | missing_size | No size, weight, volume, or pack count in name |
 | 30 | WARN | Addis Comfi Grip Dustpan & Brush Set | R51.00 | missing_size | No size, weight, volume, or pack count in name |
+
+## takealot
+
+- **Products:** 25958
+- **Valid dates:** 2026-12-30 → 2027-01-03 (4 days)
+
+### Worst 30 flagged items (max 30)
+
+| # | Level | Product | Price | Flags | Details |
+| ---: | --- | --- | ---: | --- | --- |
+| 1 | WARN | 5-In-1 Electric Cleaning Brush | R172.00 | missing_size, duplicate_diff_price | No size, weight, volume, or pack count in name; Duplicate product in takealot with 2 prices: R172.00, R451.00 |
+| 2 | WARN | Care + Protect Universal Fridge Odour Remover | R129.00 | missing_size, duplicate_diff_price | No size, weight, volume, or pack count in name; Duplicate product in takealot with 2 prices: R129.00, R473.00 |
+| 3 | WARN | Care+Protect Universal Fridge Odour Remover | R473.00 | missing_size, duplicate_diff_price | No size, weight, volume, or pack count in name; Duplicate product in takealot with 2 prices: R129.00, R473.00 |
+| 4 | WARN | 8-Piece Portable Steel Wire Cleaning Balls/Reusable Kitchen Scrubber | R355.00 | missing_size, duplicate_diff_price | No size, weight, volume, or pack count in name; Duplicate product in takealot with 2 prices: R184.00, R355.00 |
+| 5 | WARN | 5 in 1 Electric Cleaning Brush | R451.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R172.00, R451.00 |
+| 6 | WARN | 5 in 1 Floor Cleaner Mop Solution for Wood and Tile 2 Pack | R299.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R299.00, R3354.00 |
+| 7 | WARN | 5-in-1 Floor Cleaner Mop Solution for Wood and Tile 2 Pack | R3354.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R299.00, R3354.00 |
+| 8 | WARN | Rummo - Spaghetti Alla Chittara Pasta No. 104 500g | R75.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R75.00, R243.00 |
+| 9 | WARN | Rummo - Spaghetti Alla Chittara Pasta No.104 500g | R243.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R75.00, R243.00 |
+| 10 | WARN | Sta-Soft Aromatherapy Passion Fabric Softener Refill - 500ml | R49.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R49.00, R199.00 |
+| 11 | WARN | Sta-Soft Aromatherapy Passion Fabric Softener Refill 500ml | R199.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R49.00, R199.00 |
+| 12 | WARN | Toblerone Milk Chocolate - 100g | R170.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R85.00, R170.00 |
+| 13 | WARN | Toblerone Milk Chocolate 100g | R85.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R85.00, R170.00 |
+| 14 | WARN | Xtreem - All Purpose Cleaner 5L, Bulk Value Size | R907.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R79.00, R907.00 |
+| 15 | WARN | Xtreem - Disinfectant Cleaner 5L , Bulk Value Size | R907.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R89.00, R907.00 |
+| 16 | WARN | Xtreem - Window Cleaner 5L, Bulk Value Size | R907.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R59.00, R907.00 |
+| 17 | WARN | Xtreem All Purpose Cleaner 5L - Bulk Value Size | R79.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R79.00, R907.00 |
+| 18 | WARN | Xtreem Disinfectant Cleaner 5L - Bulk Value Size | R89.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R89.00, R907.00 |
+| 19 | WARN | Xtreem Window Cleaner 5L - Bulk Value Size | R59.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R59.00, R907.00 |
+| 20 | WARN | Kings Guard Leather Cleaner (12x750ml) | R1079.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R542.00, R1079.00 |
+| 21 | WARN | Kings Guard Leather Cleaner 12x750ml | R542.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R542.00, R1079.00 |
+| 22 | WARN | 8 Piece Portable Steel Wire Cleaning Balls Reusable Kitchen Scrubber | R184.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R184.00, R355.00 |
+| 23 | WARN | 5-in-1 Electric Magic Cleaning Brush | R155.00 | missing_size, duplicate_diff_price | No size, weight, volume, or pack count in name; Duplicate product in takealot with 2 prices: R97.00, R155.00 |
+| 24 | WARN | Hillmark - Scraper For Ceramic Cooktop | R115.00 | missing_size, duplicate_diff_price | No size, weight, volume, or pack count in name; Duplicate product in takealot with 2 prices: R115.00, R180.00 |
+| 25 | WARN | Hillmark Scraper For Ceramic Cooktop | R180.00 | missing_size, duplicate_diff_price | No size, weight, volume, or pack count in name; Duplicate product in takealot with 2 prices: R115.00, R180.00 |
+| 26 | WARN | House of Coffees - Hug In A Mug - Vanilla Cappuccino 8 x 24G | R85.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R85.00, R145.00 |
+| 27 | WARN | House of Coffees Hug in a Mug Vanilla Cappuccino (8 x 24g) | R145.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R85.00, R145.00 |
+| 28 | WARN | 5 in 1 Electric Magic Cleaning Brush | R97.00 | duplicate_diff_price | Duplicate product in takealot with 2 prices: R97.00, R155.00 |
+| 29 | WARN | Silicone Shower Squeegee with Hook - Streak-Free Cleaner for Bathroom | R244.00 | missing_size, duplicate_diff_price | No size, weight, volume, or pack count in name; Duplicate product in takealot with 2 prices: R244.00, R341.00 |
+| 30 | WARN | Silicone Shower Squeegee with Hook Streak-Free Cleaner for Bathroom | R341.00 | missing_size, duplicate_diff_price | No size, weight, volume, or pack count in name; Duplicate product in takealot with 2 prices: R244.00, R341.00 |
