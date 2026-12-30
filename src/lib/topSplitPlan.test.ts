@@ -112,3 +112,123 @@ test('computeTopSplitPlan accounts for free-delivery threshold and fuel distance
   assert.ok(fuelPlan.bestTwoStoreSplit);
   assert.ok(fuelPlan.bestTwoStoreSplit.netSaving > 0);
 });
+
+test('computeTopSplitPlan excludes non-comparable sizes and scales packs needed with multi-buys', () => {
+  const byId = new Map<string, IndexedProduct>([
+    [
+      'chk-oil-2l',
+      {
+        ...makeProduct('chk-oil-2l', 'checkers', 'Cooking Oil 2L', 80),
+        size: {base: 2000, vol: true},
+      } as IndexedProduct,
+    ],
+    [
+      'shp-oil-750',
+      {
+        ...makeProduct('shp-oil-750', 'shoprite', 'Cooking Oil 750ml', 35),
+        size: {base: 750, vol: true},
+      } as IndexedProduct,
+    ],
+    [
+      'chk-rice-5k',
+      {
+        ...makeProduct('chk-rice-5k', 'checkers', 'Rice 5kg', 110),
+        size: {base: 5000, vol: false},
+      } as IndexedProduct,
+    ],
+    [
+      'shp-rice-5k',
+      {
+        ...makeProduct('shp-rice-5k', 'shoprite', 'Rice 5kg', 105),
+        size: {base: 5000, vol: false},
+      } as IndexedProduct,
+    ],
+  ]);
+  const needs: ListNeed[] = [
+    {
+      id: 'n-oil',
+      need: 'cooking oil 2l',
+      raw: 'cooking oil 2l',
+      qty: 1,
+      picks: {checkers: 'chk-oil-2l', shoprite: 'shp-oil-750'},
+    },
+    {
+      id: 'n-rice',
+      need: 'rice 5kg',
+      raw: 'rice 5kg',
+      qty: 1,
+      picks: {checkers: 'chk-rice-5k', shoprite: 'shp-rice-5k'},
+    },
+  ];
+
+  const plan = computeTopSplitPlan({
+    needs,
+    byId,
+    ownedCards: [],
+    mode: 'delivery',
+    deliveryRules: DEFAULT_DELIVERY_RULES,
+    fuel: DEFAULT_FUEL_PREFERENCES,
+  });
+
+  // Checkers covers both comparable items; Shoprite's 750ml oil is NOT comparable to 2L
+  assert.equal(plan.cheapestSingle?.store, 'checkers');
+  assert.equal(plan.cheapestSingle?.matchedCount, 2);
+  assert.equal(plan.cheapestSingle?.goodsTotal, 190);
+  // Split can safely pick Checkers 2L oil (R80) + Shoprite 5kg rice (R105), NEVER Shoprite 750ml oil!
+  assert.equal(plan.bestTwoStoreSplit?.goodsTotal, 185);
+  assert.deepEqual(
+    plan.bestTwoStoreSplit?.itemsByStore.checkers.map((i) => i.productId),
+    ['chk-oil-2l']
+  );
+
+  // Now verify exact packs needed with multi-buy bundle:
+  const milkById = new Map<string, IndexedProduct>([
+    [
+      'chk-milk-2l',
+      {
+        ...makeProduct('chk-milk-2l', 'checkers', 'Milk 2L', 40),
+        size: {base: 2000, vol: true},
+      } as IndexedProduct,
+    ],
+    [
+      'pnp-milk-1l',
+      {
+        ...makeProduct('pnp-milk-1l', 'pnp', 'Milk 1L', 36),
+        size: {base: 1000, vol: true},
+        multiBuy: {qty: 2, bundlePrice: 36, singlePrice: 20},
+        combo: {isCombo: true, packQty: 2, unitPrice: 18, saving: 4, bestChoice: 'combo', badgeText: '', detailText: ''},
+      } as IndexedProduct,
+    ],
+    [
+      'chk-bread',
+      {
+        ...makeProduct('chk-bread', 'checkers', 'Bread 700g', 18),
+        size: {base: 700, vol: false},
+      } as IndexedProduct,
+    ],
+    [
+      'pnp-bread',
+      {
+        ...makeProduct('pnp-bread', 'pnp', 'Bread 700g', 20),
+        size: {base: 700, vol: false},
+      } as IndexedProduct,
+    ],
+  ]);
+  const milkNeeds: ListNeed[] = [
+    {id: 'm1', need: 'milk 2l', raw: 'milk 2l', qty: 1, picks: {checkers: 'chk-milk-2l', pnp: 'pnp-milk-1l'}},
+    {id: 'm2', need: 'bread 700g', raw: 'bread 700g', qty: 1, picks: {checkers: 'chk-bread', pnp: 'pnp-bread'}},
+  ];
+  const milkPlan = computeTopSplitPlan({
+    needs: milkNeeds,
+    byId: milkById,
+    ownedCards: [],
+    mode: 'in_person',
+    fuel: DEFAULT_FUEL_PREFERENCES,
+  });
+
+  // PnP scales to 2 packs of 1L = R36 (multi-buy bundle), not 1 pack = R20!
+  assert.equal(milkPlan.bestTwoStoreSplit?.itemsByStore.pnp[0].qty, 2);
+  assert.equal(milkPlan.bestTwoStoreSplit?.itemsByStore.pnp[0].lineTotal, 36);
+  assert.equal(milkPlan.bestTwoStoreSplit?.goodsTotal, 54);
+});
+

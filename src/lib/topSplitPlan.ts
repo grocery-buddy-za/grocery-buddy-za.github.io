@@ -6,7 +6,12 @@ import {
   type StoreDeliveryRule,
 } from './deliveryRules';
 import {formatZar, getShopInfo} from './format';
-import {computeProductCostForQty} from './matcher';
+import {
+  computeProductCostForQty,
+  evaluateNeedOffer,
+  getNeedComparisonAnchor,
+  type NeedComparisonAnchor,
+} from './matcher';
 import {computeRoundTripFuelCost} from './trueCost';
 import {buildShareFooterLine} from './shareLinks';
 import type {IndexedProduct, ListNeed, LoyaltyCardKey, ShopKey} from '../types/grocery';
@@ -27,6 +32,7 @@ export interface SingleStorePlan {
   trueCostTotal: number;
   matchedCount: number;
   totalNeeds: number;
+  needsChoiceCount?: number;
   items: SplitPlanItem[];
 }
 
@@ -116,19 +122,30 @@ export function computeTopSplitPlan(input: {
     return {mode, cheapestSingle: null, bestTwoStoreSplit: null};
   }
 
+  const anchorByNeed = new Map<string, NeedComparisonAnchor | null>();
+  for (const need of needs) {
+    anchorByNeed.set(need.id, getNeedComparisonAnchor(need, byId));
+  }
+
   const singlePlans: SingleStorePlan[] = [];
 
   for (const shop of SHOPS) {
     let goodsTotal = 0;
     let matchedCount = 0;
+    let needsChoiceCount = 0;
     const items: SplitPlanItem[] = [];
 
     for (const need of needs) {
       const pid = need.picks[shop.key];
       const prod = pid ? byId.get(pid) : undefined;
       if (!prod) continue;
+      const evalOffer = evaluateNeedOffer(need, prod, anchorByNeed.get(need.id) ?? null);
+      if (!evalOffer.comparable) {
+        needsChoiceCount += 1;
+        continue;
+      }
       const lineTotal = round2(
-        computeProductCostForQty(prod, need.qty, ownedCards).cost
+        computeProductCostForQty(prod, evalOffer.packsNeeded, ownedCards).cost
       );
       goodsTotal += lineTotal;
       matchedCount += 1;
@@ -136,7 +153,7 @@ export function computeTopSplitPlan(input: {
         needId: need.id,
         productId: prod.id,
         name: prod.name,
-        qty: need.qty,
+        qty: evalOffer.packsNeeded,
         lineTotal,
       });
     }
@@ -156,6 +173,7 @@ export function computeTopSplitPlan(input: {
       trueCostTotal: round2(goodsTotal + tripOrDeliveryCost),
       matchedCount,
       totalNeeds: needs.length,
+      needsChoiceCount,
       items,
     });
   }
@@ -198,22 +216,31 @@ export function computeTopSplitPlan(input: {
       let goodsTotal = 0;
 
       for (const need of needs) {
+        const anchor = anchorByNeed.get(need.id) ?? null;
         const pidA = need.picks[sA];
         const pidB = need.picks[sB];
-        const prodA = pidA ? byId.get(pidA) : undefined;
-        const prodB = pidB ? byId.get(pidB) : undefined;
+        const rawA = pidA ? byId.get(pidA) : undefined;
+        const rawB = pidB ? byId.get(pidB) : undefined;
+        const evalA = rawA ? evaluateNeedOffer(need, rawA, anchor) : null;
+        const evalB = rawB ? evaluateNeedOffer(need, rawB, anchor) : null;
+        const prodA = rawA && evalA?.comparable ? rawA : undefined;
+        const prodB = rawB && evalB?.comparable ? rawB : undefined;
         if (!prodA && !prodB) continue;
 
+        const packsA = prodA ? evalA!.packsNeeded : 0;
+        const packsB = prodB ? evalB!.packsNeeded : 0;
         const costA = prodA
-          ? round2(computeProductCostForQty(prodA, need.qty, ownedCards).cost)
+          ? round2(computeProductCostForQty(prodA, packsA, ownedCards).cost)
           : Infinity;
         const costB = prodB
-          ? round2(computeProductCostForQty(prodB, need.qty, ownedCards).cost)
+          ? round2(computeProductCostForQty(prodB, packsB, ownedCards).cost)
           : Infinity;
 
-        const chosenStore = costA <= costB ? sA : sB;
-        const chosenProd = (costA <= costB ? prodA : prodB) as IndexedProduct;
-        const chosenCost = costA <= costB ? costA : costB;
+        const useA = costA <= costB;
+        const chosenStore = useA ? sA : sB;
+        const chosenProd = (useA ? prodA : prodB) as IndexedProduct;
+        const chosenCost = useA ? costA : costB;
+        const chosenQty = useA ? packsA : packsB;
 
         matchedCount += 1;
         goodsTotal += chosenCost;
@@ -224,7 +251,7 @@ export function computeTopSplitPlan(input: {
           needId: need.id,
           productId: chosenProd.id,
           name: chosenProd.name,
-          qty: need.qty,
+          qty: chosenQty,
           lineTotal: chosenCost,
         });
       }

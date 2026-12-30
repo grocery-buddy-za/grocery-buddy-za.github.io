@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
 import test from 'node:test';
 import {selectRelevantFoodSpecials} from './aiHelpers';
 import {
@@ -21,12 +23,15 @@ import {
   isSpecialExpired,
 } from './format';
 import {findWatchlistMatches} from './insights';
+import {buildListPhotoItems} from './listPhotoParse';
+import {buildOrderFromMode, compareShopsForNeeds, matchShoppingList} from './matcher';
 import {buildOrderPdfSummary, buildOrderShareText} from './orderShareText';
 import {buildPaydayBasket} from './paydayStaples';
 import {pickTopWeeklyDeals} from './priceBars';
 import {historyKey, type HistoryShard} from './priceHistory';
 import {rankRealDeals} from './realDeals';
 import {filterCompactSearchIndex} from './specialsSearch';
+import {parseShoppingList} from './voiceListParser';
 import type {CatalogueMeta, IndexedProduct, ShopKey} from '../types/grocery';
 
 function makeProduct(overrides: Partial<IndexedProduct> & {id: string; store: ShopKey; name: string; price: number}): IndexedProduct {
@@ -472,4 +477,77 @@ test('Makro dual end dates keep 2027-02-07 items live after shop 2026-12-28 acro
   assert.equal(isOfferActive(makroBts, makroMeta, '2026-12-29'), true);
   assert.equal(isOfferActive(makroBts, makroMeta, '2027-02-07'), true);
   assert.equal(isOfferActive(makroBts, makroMeta, '2027-02-08'), false);
+});
+
+test('list matching, voice/photo parsing, comparison, and callers exclude expired specials', () => {
+  // Dec 26: chk-1 (Tastic Rice 2kg R39.99) expired with Checkers on Dec 25;
+  // pnp-1 (Tastic Rice 2kg R44.99) is still live.
+  // spr-1 (Clover Milk 2L R27.99) expired with SPAR on Dec 25; no current milk exists.
+  const activeDec26 = filterCurrentSpecials(SAMPLE_CATALOGUE, DEC_META.shops, '2026-12-26');
+  const activeByIdDec26 = new Map(activeDec26.map((p) => [p.id, p]));
+
+  const matched = matchShoppingList('rice 2kg, milk 2l', activeDec26, []);
+  assert.equal(matched.needs.length, 1);
+  assert.equal(matched.needs[0]?.picks.checkers, undefined);
+  assert.equal(matched.needs[0]?.picks.pnp, 'pnp-1');
+  assert.deepEqual(matched.missed, ['milk 2l']);
+
+  // Stale saved need pointing at an expired special must not count in compareShopsForNeeds or buildOrderFromMode
+  const staleNeeds = [
+    {
+      id: 'stale-rice',
+      need: 'rice 2kg',
+      raw: 'rice 2kg',
+      qty: 1,
+      picks: {checkers: 'chk-1', pnp: 'pnp-1'},
+    },
+  ];
+  const staleComp = compareShopsForNeeds(staleNeeds, activeByIdDec26, activeDec26, []);
+  assert.equal(staleComp.mixTotal, 44.99);
+  assert.equal(staleComp.rows.find((r) => r.store === 'checkers')?.matchedCount, 0);
+  assert.deepEqual(buildOrderFromMode(staleNeeds, 'mix', activeByIdDec26, []), {'pnp-1': 1});
+
+  // Voice and photo list parsers using current specials never attach expired products
+  const voiceItems = parseShoppingList('rice 2kg, milk 2l', activeDec26);
+  const voiceRice = voiceItems.find((i) => i.name.toLowerCase().includes('rice'));
+  const voiceMilk = voiceItems.find((i) => i.name.toLowerCase().includes('milk'));
+  assert.equal(voiceRice?.matchedProduct?.id, 'pnp-1');
+  assert.equal(voiceMilk?.matchedProduct ?? null, null);
+
+  const photoResult = buildListPhotoItems(
+    [{text: 'Tastic Rice 2kg'}, {text: 'Clover Milk 2L'}],
+    activeDec26
+  );
+  assert.equal(
+    photoResult.listItems.some((i) => i.matchedProduct?.id === 'chk-1' || i.matchedProduct?.id === 'spr-1'),
+    false
+  );
+  assert.equal(
+    photoResult.listItems.some((i) => i.matchedProduct?.id === 'pnp-1'),
+    true
+  );
+
+  // Guard every app-level caller so unfiltered catalogue cannot sneak back in
+  const shopperSrc = readFileSync(resolve('src/hooks/useShopperAccount.ts'), 'utf8');
+  assert.match(
+    shopperSrc,
+    /const handleSearchList = useCallback\([\s\S]*?matchShoppingList\(\s*rawText,\s*activeCatalogue,/
+  );
+  assert.match(
+    shopperSrc,
+    /const handleAddMissingToShoppingList = useCallback\([\s\S]*?matchShoppingList\(\s*items\.join\(', '\),\s*activeCatalogue,/
+  );
+  assert.match(
+    shopperSrc,
+    /compareShopsForNeeds\(appState\.needs,\s*activeById,\s*activeCatalogue,/
+  );
+  assert.doesNotMatch(shopperSrc, /matchShoppingList\([^)]*\bcatalogue\b/);
+
+  const mainViewsSrc = readFileSync(resolve('src/components/app/MainAppViews.tsx'), 'utf8');
+  assert.match(mainViewsSrc, /<BuddyView[\s\S]*?byId=\{activeById\}[\s\S]*?catalogue=\{activeCatalogue\}/);
+  assert.match(mainViewsSrc, /<PantryMealBuddyView[\s\S]*?catalogue=\{activeCatalogue\}/);
+  assert.match(mainViewsSrc, /smartFillUnderBudget\([\s\S]*?activeById,[\s\S]*?activeCatalogue,/);
+
+  const sharedBannerSrc = readFileSync(resolve('src/components/buddy/SharedListBanner.tsx'), 'utf8');
+  assert.match(sharedBannerSrc, /matchShoppingList\(rawText,\s*activeCatalogue,/);
 });

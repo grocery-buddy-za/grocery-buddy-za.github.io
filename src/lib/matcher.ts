@@ -13,6 +13,18 @@ import {
   inferCardFromPromoText,
   normalizeCataloguePromoItem,
 } from './promoNormalizer';
+import {
+  classifyProductType,
+  getIndexedProductType,
+  inferQueryTypeSpec,
+  isProductCompatibleWithQueryType,
+} from './productType';
+export {
+  classifyProductType,
+  getIndexedProductType,
+  inferQueryTypeSpec,
+  isProductCompatibleWithQueryType,
+};
 import type {
   CatalogueCategoryChunkPayload,
   CatalogueMeta,
@@ -2307,6 +2319,7 @@ export function scoreCandidatesForQuery(
     breadColorWant,
   } = parsed;
   const queryAisle = classifyProduct(tokens.join(' '));
+  const queryTypeSpec = inferQueryTypeSpec(parsed.normalizedRest || parsed.rest, tokens);
   const core = tokens.filter((t) => !GENERIC_TOKENS.has(t));
   const mustHave = core.length ? core : tokens;
   const headToken = mustHave[mustHave.length - 1];
@@ -2355,6 +2368,9 @@ export function scoreCandidatesForQuery(
   const loopCount = candidateIndices ? candidateIndices.length : catalogue.length;
   for (let loopIdx = 0; loopIdx < loopCount; loopIdx++) {
     const c = catalogue[candidateIndices ? candidateIndices[loopIdx] : loopIdx];
+    if (queryTypeSpec && !isProductCompatibleWithQueryType(c, queryTypeSpec)) {
+      continue;
+    }
     const tokenSet = c.searchTokenSet;
     let score = 0;
     let hits = 0;
@@ -2593,54 +2609,183 @@ function pickSizeAlignedStoreMatches(
   return picks;
 }
 
-export function getNeedSizeMismatches(
+export type NeedComparisonAnchor =
+  | {kind: 'size'; vol: boolean; base: number; label: string}
+  | {kind: 'count'; base: number; label: string};
+
+export interface NeedOfferEvaluation {
+  comparable: boolean;
+  packsNeeded: number;
+  reason?: string;
+}
+
+const CLOSE_SIZE_MIN_RATIO = 0.85;
+const CLOSE_SIZE_MAX_RATIO = 1.18;
+const MAX_PACK_SCALE = 12;
+
+function isExactPackMultiple(targetTotal: number, packBase: number): number | null {
+  if (targetTotal <= 0 || packBase <= 0) return null;
+  const k = targetTotal / packBase;
+  const rounded = Math.round(k);
+  if (rounded < 1 || rounded > MAX_PACK_SCALE) return null;
+  if (Math.abs(k - rounded) > 0.02 * rounded) return null;
+  return rounded;
+}
+
+export function getNeedComparisonAnchor(
   need: ListNeed,
   byId: Map<string, IndexedProduct>
-): Partial<Record<ShopKey, string>> {
+): NeedComparisonAnchor | null {
   const entries = (Object.entries(need.picks) as Array<[ShopKey, string]>)
     .map(([store, id]) => ({store, product: id ? byId.get(id) : undefined}))
     .filter((x): x is {store: ShopKey; product: IndexedProduct} =>
       Boolean(x.product)
     );
-  if (entries.length < 2) return {};
+  if (entries.length < 2) return null;
+
+  const parsed = parseSingleQuery(need.raw || need.need);
+  if (parsed.wantSize && parsed.wantSize.base > 0) {
+    return {
+      kind: 'size',
+      vol: parsed.wantSize.vol,
+      base: parsed.wantSize.base,
+      label: formatSizeShort(parsed.wantSize),
+    };
+  }
 
   const sized = entries.filter((x) => x.product.size && x.product.size.base > 0);
-  const out: Partial<Record<ShopKey, string>> = {};
-
-  if (sized.length >= 2) {
+  if (sized.length >= 1) {
     let volCount = 0;
     for (const s of sized) if (s.product.size!.vol) volCount++;
     const majorityVol = volCount >= sized.length / 2;
     const bases = sized
       .filter((s) => s.product.size!.vol === majorityVol)
       .map((s) => s.product.size!.base);
-    const anchor = computeMedianSize(bases.length ? bases : sized.map((s) => s.product.size!.base));
-    const anchorLabel = formatSizeShort({base: anchor, vol: majorityVol});
-    for (const e of sized) {
-      const sz = e.product.size!;
-      const ratio = sz.base / Math.max(anchor, 1);
-      if (sz.vol !== majorityVol || ratio > 1.45 || ratio < 0.68) {
-        const curLabel = formatSizeShort(sz);
-        out[e.store] = curLabel && anchorLabel ? `Different size (${curLabel} vs ${anchorLabel})` : 'Different size';
-      }
+    if (bases.length >= 1) {
+      const anchor = computeMedianSize(bases);
+      return {
+        kind: 'size',
+        vol: majorityVol,
+        base: anchor,
+        label: formatSizeShort({base: anchor, vol: majorityVol}),
+      };
     }
-    return out;
+  }
+
+  if (parsed.wantPackCount && parsed.wantPackCount > 1) {
+    return {
+      kind: 'count',
+      base: parsed.wantPackCount,
+      label: `${parsed.wantPackCount}pk`,
+    };
   }
 
   const counted = entries.filter(
     (x) => (x.product.packCount ?? parsePackCount(x.product.name) ?? 0) > 1
   );
-  if (counted.length >= 2) {
+  if (counted.length >= 1) {
     const counts = counted.map(
       (c) => c.product.packCount ?? parsePackCount(c.product.name)!
     );
     const anchorPack = computeMedianSize(counts);
-    for (const c of counted) {
-      const cnt = c.product.packCount ?? parsePackCount(c.product.name)!;
-      const ratio = cnt / Math.max(anchorPack, 1);
-      if (ratio > 1.45 || ratio < 0.68) {
-        out[c.store] = `Different pack (${cnt} vs ${anchorPack})`;
-      }
+    return {
+      kind: 'count',
+      base: anchorPack,
+      label: `${anchorPack}pk`,
+    };
+  }
+
+  return null;
+}
+
+export function evaluateNeedOffer(
+  need: ListNeed,
+  product: IndexedProduct,
+  anchor: NeedComparisonAnchor | null
+): NeedOfferEvaluation {
+  const qty = Math.max(1, Math.floor(need.qty || 1));
+  if (!anchor) return {comparable: true, packsNeeded: qty};
+
+  if (anchor.kind === 'size') {
+    const sz = product.size;
+    if (!sz || sz.base <= 0) {
+      return {
+        comparable: false,
+        packsNeeded: qty,
+        reason: `Size not listed vs ${anchor.label} — needs your choice`,
+      };
+    }
+    if (sz.vol !== anchor.vol) {
+      const curLabel = formatSizeShort(sz);
+      return {
+        comparable: false,
+        packsNeeded: qty,
+        reason: curLabel
+          ? `Different unit (${curLabel} vs ${anchor.label}) — needs your choice`
+          : 'Different unit — needs your choice',
+      };
+    }
+
+    const perUnitRatio = sz.base / Math.max(anchor.base, 1);
+    if (perUnitRatio >= CLOSE_SIZE_MIN_RATIO && perUnitRatio <= CLOSE_SIZE_MAX_RATIO) {
+      return {comparable: true, packsNeeded: qty};
+    }
+
+    const totalTarget = anchor.base * qty;
+    const packs = isExactPackMultiple(totalTarget, sz.base);
+    if (packs !== null) {
+      return {comparable: true, packsNeeded: packs};
+    }
+
+    const curLabel = formatSizeShort(sz);
+    return {
+      comparable: false,
+      packsNeeded: qty,
+      reason:
+        curLabel && anchor.label
+          ? `Different size (${curLabel} vs ${anchor.label}) — needs your choice`
+          : 'Different size — needs your choice',
+    };
+  }
+
+  // Count-based anchor (e.g. eggs 18s vs 6s vs 30s)
+  const cnt = product.packCount ?? parsePackCount(product.name);
+  if (!cnt || cnt <= 0) {
+    return {
+      comparable: false,
+      packsNeeded: qty,
+      reason: `Pack size not listed vs ${anchor.label} — needs your choice`,
+    };
+  }
+  if (cnt === anchor.base) {
+    return {comparable: true, packsNeeded: qty};
+  }
+  const totalTarget = anchor.base * qty;
+  const packs = isExactPackMultiple(totalTarget, cnt);
+  if (packs !== null) {
+    return {comparable: true, packsNeeded: packs};
+  }
+  return {
+    comparable: false,
+    packsNeeded: qty,
+    reason: `Different pack (${cnt} vs ${anchor.base}) — needs your choice`,
+  };
+}
+
+export function getNeedSizeMismatches(
+  need: ListNeed,
+  byId: Map<string, IndexedProduct>
+): Partial<Record<ShopKey, string>> {
+  const anchor = getNeedComparisonAnchor(need, byId);
+  if (!anchor) return {};
+
+  const out: Partial<Record<ShopKey, string>> = {};
+  for (const [store, id] of Object.entries(need.picks) as Array<[ShopKey, string]>) {
+    const product = id ? byId.get(id) : undefined;
+    if (!product) continue;
+    const evalOffer = evaluateNeedOffer(need, product, anchor);
+    if (!evalOffer.comparable) {
+      out[store] = evalOffer.reason || 'Different size — needs your choice';
     }
   }
   return out;
@@ -3199,20 +3344,24 @@ export function compareShopsForNeeds(
   ownedCards: LoyaltyCardKey[] = []
 ): {mixTotal: number; rows: ShopComparisonRow[]} {
   let mixTotal = 0;
-  const sizeMismatchByNeed = new Map<string, Partial<Record<ShopKey, string>>>();
+  const anchorByNeed = new Map<string, NeedComparisonAnchor | null>();
 
   for (const n of needs) {
-    const qty = n.qty || 1;
-    const candidates = Object.values(n.picks)
-      .map((id) => (id ? byId.get(id) : undefined))
-      .filter((p): p is IndexedProduct => Boolean(p));
-    if (candidates.length) {
-      const costs = candidates.map(
-        (c) => computeProductCostForQty(c, qty, ownedCards).cost
+    const anchor = getNeedComparisonAnchor(n, byId);
+    anchorByNeed.set(n.id, anchor);
+    const comparableCosts: number[] = [];
+    for (const id of Object.values(n.picks)) {
+      const p = id ? byId.get(id) : undefined;
+      if (!p) continue;
+      const evalOffer = evaluateNeedOffer(n, p, anchor);
+      if (!evalOffer.comparable) continue;
+      comparableCosts.push(
+        computeProductCostForQty(p, evalOffer.packsNeeded, ownedCards).cost
       );
-      mixTotal += Math.min(...costs);
     }
-    sizeMismatchByNeed.set(n.id, getNeedSizeMismatches(n, byId));
+    if (comparableCosts.length) {
+      mixTotal += Math.min(...comparableCosts);
+    }
   }
   mixTotal = round2(mixTotal);
 
@@ -3222,6 +3371,7 @@ export function compareShopsForNeeds(
     let loyaltySaved = 0;
     let potentialCardSavings = 0;
     const missing: string[] = [];
+    const needsChoice: string[] = [];
     const substitutes: SubstituteSuggestion[] = [];
     const comboWins: string[] = [];
     let matchedCount = 0;
@@ -3230,7 +3380,7 @@ export function compareShopsForNeeds(
     for (const n of needs) {
       const id = n.picks[shop.key];
       const item = id ? byId.get(id) : undefined;
-      const qty = n.qty || 1;
+      const anchor = anchorByNeed.get(n.id) ?? null;
       if (!item) {
         missing.push(n.need);
         const sub = findUnitPriceSubstitute(
@@ -3245,11 +3395,16 @@ export function compareShopsForNeeds(
           totalWithSubstitutes += sub.costForQty;
         }
       } else {
-        matchedCount++;
-        if (sizeMismatchByNeed.get(n.id)?.[shop.key]) {
+        const evalOffer = evaluateNeedOffer(n, item, anchor);
+        if (!evalOffer.comparable) {
+          // Never add non-comparable sizes into like-for-like totals.
           sizeMismatchCount++;
+          needsChoice.push(n.need);
+          continue;
         }
-        const calc = computeProductCostForQty(item, qty, ownedCards);
+        matchedCount++;
+        const packs = evalOffer.packsNeeded;
+        const calc = computeProductCostForQty(item, packs, ownedCards);
         total += calc.cost;
         totalWithSubstitutes += calc.cost;
         potentialCardSavings += calc.potentialCardSaving;
@@ -3257,7 +3412,7 @@ export function compareShopsForNeeds(
         const isNoCardStore = shop.key === 'dischem' || shop.key === 'clicks';
         const verifiedSinglePromoSave =
           isNoCardStore && !item.multiBuy && item.combo.saving > 0
-            ? round2(item.combo.saving * qty)
+            ? round2(item.combo.saving * packs)
             : 0;
         loyaltySaved += isNoCardStore ? verifiedSinglePromoSave : calc.cardSaved;
         if (
@@ -3293,13 +3448,19 @@ export function compareShopsForNeeds(
       total: round2(total),
       totalWithSubstitutes: round2(totalWithSubstitutes),
       missing,
+      needsChoice,
       substitutes,
       comboWins,
       matchedCount,
       totalNeeds: needs.length,
       sizeMismatchCount,
     };
-  }).sort((a, b) => a.missing.length - b.missing.length || a.total - b.total);
+  }).sort(
+    (a, b) =>
+      a.missing.length + (a.sizeMismatchCount ?? 0) -
+        (b.missing.length + (b.sizeMismatchCount ?? 0)) ||
+      a.total - b.total
+  );
 
   return {mixTotal, rows};
 }

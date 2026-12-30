@@ -221,6 +221,11 @@ export function MainAppViews({
     () => filterCurrentSpecials(catalogue, catalogueMeta?.shops, todayIso),
     [catalogue, catalogueMeta, todayIso]
   );
+  const activeById = useMemo(() => {
+    const map = new Map<string, IndexedProduct>();
+    for (const p of activeCatalogue) map.set(p.id, p);
+    return map;
+  }, [activeCatalogue]);
 
   const homeSingleResult = useMemo(
     () =>
@@ -499,14 +504,14 @@ export function MainAppViews({
                       order: buildOrderFromMode(
                         prev.needs,
                         mode,
-                        byId,
+                        activeById,
                         prev.ownedCards ?? []
                       ),
                     }))
                   }
                   comparison={comparison}
-                  byId={byId}
-                  catalogue={catalogue}
+                  byId={activeById}
+                  catalogue={activeCatalogue}
                   orderCount={orderCount}
                   catalogueMeta={catalogueMeta}
                   watchedItems={appState.watchedItems}
@@ -546,7 +551,7 @@ export function MainAppViews({
                     const res = smartFillUnderBudget(
                       appState.needs,
                       appState.budget,
-                      byId,
+                      activeById,
                       ownedCards,
                       activeCatalogue,
                       costPerExtraStore

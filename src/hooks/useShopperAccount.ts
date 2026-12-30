@@ -504,9 +504,15 @@ export function useShopperActions({
     [catalogue, catalogueMeta, todayIso]
   );
 
+  const activeById = useMemo(() => {
+    const map = new Map<string, IndexedProduct>();
+    for (const p of activeCatalogue) map.set(p.id, p);
+    return map;
+  }, [activeCatalogue]);
+
   const comparison = useMemo(
-    () => compareShopsForNeeds(appState.needs, byId, activeCatalogue, ownedCards),
-    [appState.needs, byId, activeCatalogue, ownedCards]
+    () => compareShopsForNeeds(appState.needs, activeById, activeCatalogue, ownedCards),
+    [appState.needs, activeById, activeCatalogue, ownedCards]
   );
 
   const spent = useMemo(() => {
@@ -672,7 +678,11 @@ export function useShopperActions({
 
   const handleSearchList = useCallback(
     (rawText: string, append: boolean) => {
-      const {needs: matchedNeeds, missed} = matchShoppingList(rawText, catalogue, ownedCards);
+      const {needs: matchedNeeds, missed} = matchShoppingList(
+        rawText,
+        activeCatalogue,
+        ownedCards
+      );
       updateState((prev) => {
         const nextNeeds = append ? [...prev.needs, ...matchedNeeds].slice(0, 80) : matchedNeeds;
         const nextMode: ShopMode = append ? prev.mode : 'mix';
@@ -681,13 +691,13 @@ export function useShopperActions({
           ...prev,
           needs: nextNeeds,
           mode: nextMode,
-          order: buildOrderFromMode(nextNeeds, nextMode, byId, cards),
+          order: buildOrderFromMode(nextNeeds, nextMode, activeById, cards),
           checkedIds: append ? prev.checkedIds : [],
         };
       });
       return {matched: matchedNeeds.length, missed};
     },
-    [catalogue, byId, ownedCards, updateState]
+    [activeCatalogue, activeById, ownedCards, updateState]
   );
 
   const handleQuickAddProduct = useCallback(
@@ -721,17 +731,26 @@ export function useShopperActions({
   const handleSyncOrderFromNeeds = useCallback(() => {
     updateState((prev) => ({
       ...prev,
-      order: buildOrderFromMode(prev.needs, prev.mode, byId, prev.ownedCards ?? []),
+      order: buildOrderFromMode(prev.needs, prev.mode, activeById, prev.ownedCards ?? []),
     }));
-  }, [byId, updateState]);
+  }, [activeById, updateState]);
 
   const handleAddMissingToShoppingList = useCallback(
     (items: string[]) => {
       if (!items.length) return;
-      const {needs: matchedNeeds, missed} = matchShoppingList(items.join(', '), catalogue, ownedCards);
+      const {needs: matchedNeeds, missed} = matchShoppingList(
+        items.join(', '),
+        activeCatalogue,
+        ownedCards
+      );
       updateState((prev) => {
         const nextNeeds = [...prev.needs, ...matchedNeeds];
-        const nextOrder = buildOrderFromMode(nextNeeds, prev.mode, byId, prev.ownedCards ?? []);
+        const nextOrder = buildOrderFromMode(
+          nextNeeds,
+          prev.mode,
+          activeById,
+          prev.ownedCards ?? []
+        );
         const newCustom = missed.map((m, idx) => ({
           id: `custom-${Date.now()}-${idx}`,
           name: m,
@@ -748,7 +767,7 @@ export function useShopperActions({
       });
       notify(`Added ${items.length} ${items.length === 1 ? 'item' : 'items'} to List Buddy`);
     },
-    [catalogue, byId, notify, ownedCards, updateState]
+    [activeCatalogue, activeById, notify, ownedCards, updateState]
   );
 
   const handleToggleCard = useCallback(

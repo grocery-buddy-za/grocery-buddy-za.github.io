@@ -532,14 +532,16 @@ export function BuddySplitAndStores({
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                     <span
                       className={
-                        row.missing.length > 0
+                        row.missing.length > 0 || (row.sizeMismatchCount ?? 0) > 0
                           ? 'text-[var(--gb-warning)]'
                           : 'text-[var(--gb-text-muted)]'
                       }
                     >
                       {row.missing.length > 0
                         ? `Missing ${row.missing.length}: ${row.missing.join(', ')}`
-                        : `Has all ${row.totalNeeds} items on your list`}
+                        : (row.sizeMismatchCount ?? 0) > 0
+                          ? `${row.matchedCount} of ${row.totalNeeds} matched`
+                          : `Has all ${row.totalNeeds} items on your list`}
                     </span>
                     <span aria-hidden="true" className="text-[var(--gb-border)]">
                       ·
@@ -566,9 +568,10 @@ export function BuddySplitAndStores({
                         </span>
                         <span
                           className="font-semibold text-[var(--gb-warning)]"
-                          title="Closest pack size shown — compare unit price"
+                          title="Excluded from like-for-like total — pick a pack size to compare"
                         >
-                          {row.sizeMismatchCount} similar size
+                          {row.sizeMismatchCount}{' '}
+                          {row.sizeMismatchCount === 1 ? 'needs your choice' : 'need your choice'}
                         </span>
                       </>
                     )}

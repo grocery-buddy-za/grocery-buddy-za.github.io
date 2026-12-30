@@ -806,6 +806,180 @@ test('indexCatalogue and indexSplitCatalogue skip bare promo placeholders like "
   );
 });
 
+test('compareShopsForNeeds compares exact required quantity using packs needed and multi-buys', () => {
+  const products = makeCatalogue({
+    checkers: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-31',
+      items: [
+        {name: 'Clover Full Cream Milk 2L', price: 39},
+        {name: 'Nulaid Large Eggs 18 Pack', price: 62},
+      ],
+    },
+    pnp: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-31',
+      items: [
+        {
+          name: 'Clover Full Cream Milk 1L',
+          price: 36,
+          multiBuy: {qty: 2, bundlePrice: 36, singlePrice: 20},
+        },
+        {
+          name: 'Nulaid Large Eggs 6 Pack',
+          price: 22,
+        },
+      ],
+    },
+    spar: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-31',
+      items: [
+        {name: 'Clover Full Cream Milk 1L', price: 21},
+        {
+          name: 'Nulaid Large Eggs 6 Pack',
+          price: 54,
+          multiBuy: {qty: 3, bundlePrice: 54, singlePrice: 22},
+        },
+      ],
+    },
+  });
+
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const [cMilk, cEggs, pMilk, pEggs, sMilk, sEggs] = products;
+  const needs: ListNeed[] = [
+    {
+      id: 'n-milk',
+      need: 'milk 2l',
+      raw: 'milk 2l',
+      qty: 1,
+      picks: {checkers: cMilk.id, pnp: pMilk.id, spar: sMilk.id},
+    },
+    {
+      id: 'n-eggs',
+      need: 'eggs 18',
+      raw: 'eggs 18',
+      qty: 1,
+      picks: {checkers: cEggs.id, pnp: pEggs.id, spar: sEggs.id},
+    },
+  ];
+
+  const cmp = compareShopsForNeeds(needs, byId, products, []);
+  const byStore = new Map(cmp.rows.map((r) => [r.store, r]));
+
+  // Checkers: 1×2L (R39) + 1×18s (R62) = R101
+  assert.equal(byStore.get('checkers')?.total, 101);
+  // PnP: 2×1L multi-buy (R36) + 3×6s (R66) = R102
+  assert.equal(byStore.get('pnp')?.total, 102);
+  // Spar: 2×1L (R42) + 3×6s multi-buy (R54) = R96
+  assert.equal(byStore.get('spar')?.total, 96);
+  // Mix total: min(39,36,42) + min(62,66,54) = 36 + 54 = 90
+  assert.equal(cmp.mixTotal, 90);
+  // Spar wins fairly with all 2 comparable items
+  assert.equal(cmp.rows[0].store, 'spar');
+});
+
+test('compareShopsForNeeds excludes non-comparable sizes from totals and stops incomplete shops from winning', () => {
+  const products = makeCatalogue({
+    checkers: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-31',
+      items: [
+        {name: 'Tastic Rice 2kg', price: 48},
+        {name: 'Albany White Bread 700g', price: 18},
+      ],
+    },
+    pnp: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-31',
+      items: [
+        {name: 'Tastic Rice 2kg', price: 50},
+        {name: 'Albany White Bread 700g', price: 19},
+      ],
+    },
+    shoprite: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-31',
+      items: [
+        // 1.5kg is not a multiple of 2kg -> non-comparable, must NOT be added to total
+        {name: 'Tastic Rice 1.5kg', price: 32},
+        {name: 'Albany White Bread 700g', price: 15},
+      ],
+    },
+    spar: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-31',
+      items: [
+        // Unsized item vs 2kg anchor -> non-comparable, must NOT be added to total
+        {name: 'Tastic Rice Bag', price: 20},
+        {name: 'Albany White Bread 700g', price: 16},
+      ],
+    },
+    woolworths: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-31',
+      items: [
+        // Missing bread completely, cheaper rice only
+        {name: 'Tastic Rice 2kg', price: 40},
+      ],
+    },
+  });
+
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const [cRice, cBread, pRice, pBread, shRice, shBread, spRice, spBread, wRice] = products;
+  const needs: ListNeed[] = [
+    {
+      id: 'n-rice',
+      need: 'rice 2kg',
+      raw: 'rice 2kg',
+      qty: 1,
+      picks: {
+        checkers: cRice.id,
+        pnp: pRice.id,
+        shoprite: shRice.id,
+        spar: spRice.id,
+        woolworths: wRice.id,
+      },
+    },
+    {
+      id: 'n-bread',
+      need: 'bread 700g',
+      raw: 'bread 700g',
+      qty: 1,
+      picks: {
+        checkers: cBread.id,
+        pnp: pBread.id,
+        shoprite: shBread.id,
+        spar: spBread.id,
+      },
+    },
+  ];
+
+  const cmp = compareShopsForNeeds(needs, byId, products, []);
+  const byStore = new Map(cmp.rows.map((r) => [r.store, r]));
+
+  // Shoprite & Spar exclude non-comparable rice from like-for-like total
+  assert.equal(byStore.get('shoprite')?.total, 15);
+  assert.equal(byStore.get('shoprite')?.sizeMismatchCount, 1);
+  assert.deepEqual(byStore.get('shoprite')?.needsChoice, ['rice 2kg']);
+  assert.equal(byStore.get('shoprite')?.matchedCount, 1);
+
+  assert.equal(byStore.get('spar')?.total, 16);
+  assert.equal(byStore.get('spar')?.sizeMismatchCount, 1);
+  assert.deepEqual(byStore.get('spar')?.needsChoice, ['rice 2kg']);
+  assert.equal(byStore.get('spar')?.matchedCount, 1);
+
+  // Woolworths missing bread -> cannot beat complete Checkers / PnP
+  assert.equal(byStore.get('woolworths')?.total, 40);
+  assert.deepEqual(byStore.get('woolworths')?.missing, ['bread 700g']);
+
+  // Ranking: complete stores (Checkers R66, PnP R69) MUST rank ahead of Shoprite (R15), Spar (R16), Woolworths (R40)
+  assert.equal(cmp.rows[0].store, 'checkers');
+  assert.equal(cmp.rows[1].store, 'pnp');
+  // Mix total uses only comparable offers: min(48,50,40) + min(18,19,15,16) = 40 + 15 = 55
+  assert.equal(cmp.mixTotal, 55);
+});
+
 
 
 

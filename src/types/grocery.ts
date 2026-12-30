@@ -318,6 +318,7 @@ export interface ShopComparisonRow {
   matchedCount: number;
   totalNeeds: number;
   sizeMismatchCount?: number;
+  needsChoice?: string[];
 }
 
 export type PantryStorage = 'pantry' | 'fridge' | 'freezer';
