@@ -1186,57 +1186,9 @@
     },
     {
       "shop": "dischem",
-      "name": "Softlips Watermelon 2g",
-      "headTerm": "watermelon",
-      "reason": "unapproved-produce-candidate:watermelon"
-    },
-    {
-      "shop": "dischem",
-      "name": "Hair&scalp A/dandruff 400ml Apple",
-      "headTerm": "apple",
-      "reason": "unapproved-produce-candidate:apple"
-    },
-    {
-      "shop": "dischem",
-      "name": "Hair&scalp A/dandruff 750ml Apple",
-      "headTerm": "apple",
-      "reason": "unapproved-produce-candidate:apple"
-    },
-    {
-      "shop": "dischem",
-      "name": "Bodycology Wash Cucumber Melon",
-      "headTerm": "melon",
-      "reason": "unapproved-produce-candidate:melon"
-    },
-    {
-      "shop": "dischem",
-      "name": "Dis-Chem Handiblock Lemon 27g",
-      "headTerm": "lemon",
-      "reason": "unapproved-produce-candidate:lemon"
-    },
-    {
-      "shop": "dischem",
-      "name": "Tony Ferguson Pumpkin 200g",
-      "headTerm": "pumpkin",
-      "reason": "unapproved-produce-candidate:pumpkin"
-    },
-    {
-      "shop": "dischem",
-      "name": "Aminoliq X-treme 400ml Strawberry",
-      "headTerm": "strawberry",
-      "reason": "unapproved-produce-candidate:strawberry"
-    },
-    {
-      "shop": "dischem",
-      "name": "32Gi Sachets 50g Blueberry",
-      "headTerm": "blueberry",
-      "reason": "unapproved-produce-candidate:blueberry"
-    },
-    {
-      "shop": "dischem",
-      "name": "Phyto Force Ginger 50ml",
-      "headTerm": "ginger",
-      "reason": "unapproved-produce-candidate:ginger"
+      "name": "Lifestyle Emulsion 200ml Orange",
+      "headTerm": "orange",
+      "reason": "unapproved-produce-candidate:orange"
     },
     {
       "shop": "dischem",
@@ -1288,9 +1240,57 @@
     },
     {
       "shop": "dischem",
-      "name": "Lifestyle Emulsion 200ml Orange",
-      "headTerm": "orange",
-      "reason": "unapproved-produce-candidate:orange"
+      "name": "Tony Ferguson Pumpkin 200g",
+      "headTerm": "pumpkin",
+      "reason": "unapproved-produce-candidate:pumpkin"
+    },
+    {
+      "shop": "dischem",
+      "name": "Aminoliq X-treme 400ml Strawberry",
+      "headTerm": "strawberry",
+      "reason": "unapproved-produce-candidate:strawberry"
+    },
+    {
+      "shop": "dischem",
+      "name": "32Gi Sachets 50g Blueberry",
+      "headTerm": "blueberry",
+      "reason": "unapproved-produce-candidate:blueberry"
+    },
+    {
+      "shop": "dischem",
+      "name": "Phyto Force Ginger 50ml",
+      "headTerm": "ginger",
+      "reason": "unapproved-produce-candidate:ginger"
+    },
+    {
+      "shop": "dischem",
+      "name": "Softlips Watermelon 2g",
+      "headTerm": "watermelon",
+      "reason": "unapproved-produce-candidate:watermelon"
+    },
+    {
+      "shop": "dischem",
+      "name": "Hair&scalp A/dandruff 400ml Apple",
+      "headTerm": "apple",
+      "reason": "unapproved-produce-candidate:apple"
+    },
+    {
+      "shop": "dischem",
+      "name": "Hair&scalp A/dandruff 750ml Apple",
+      "headTerm": "apple",
+      "reason": "unapproved-produce-candidate:apple"
+    },
+    {
+      "shop": "dischem",
+      "name": "Bodycology Wash Cucumber Melon",
+      "headTerm": "melon",
+      "reason": "unapproved-produce-candidate:melon"
+    },
+    {
+      "shop": "dischem",
+      "name": "Dis-Chem Handiblock Lemon 27g",
+      "headTerm": "lemon",
+      "reason": "unapproved-produce-candidate:lemon"
     },
     {
       "shop": "clicks",

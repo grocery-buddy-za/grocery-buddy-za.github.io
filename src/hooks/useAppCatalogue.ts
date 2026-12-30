@@ -1,4 +1,12 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {
+  getRawCatalogueSignature,
+  getSplitCatalogueCount,
+  getSplitCatalogueSignature,
+  isPartialSplitCataloguePayload,
+  shouldFetchFullCatalogue,
+  shouldSkipCatalogueReindex,
+} from '../lib/catalogueRefresh';
 import {recordCatalogueSnapshot} from '../lib/insights';
 import {
   indexCatalogue,
@@ -46,22 +54,6 @@ function createTimeoutSignal(ms: number): {
     cleanup: () => clearTimeout(timer),
   };
 }
-function getSplitCount(p: CatalogueSplitIndexPayload | undefined): number {
-  return p ? (p.rows?.length ?? p.items?.length ?? p.totalItems ?? 0) : 0;
-}
-
-function splitSignature(p: CatalogueSplitIndexPayload | undefined): string {
-  return p
-    ? `${p.v}|${p.updated}|${getSplitCount(p)}|${JSON.stringify(p.shops || {})}`
-    : '';
-}
-
-function isPartialSplitPayload(
-  p: CatalogueSplitIndexPayload | undefined
-): boolean {
-  if (!p) return false;
-  return Boolean((p as {isPartial?: boolean}).isPartial);
-}
 
 export function useAppCatalogue(
   isSigninView: boolean,
@@ -99,6 +91,7 @@ export function useAppCatalogue(
   const fullLoadPromiseRef = useRef<Promise<boolean> | null>(null);
   const fullLoadRunIdRef = useRef(0);
   const cachedSplitSigRef = useRef('');
+  const cachedRawSigRef = useRef('');
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -172,9 +165,15 @@ export function useAppCatalogue(
   }, []);
 
   const fetchAndApplyFullCatalogue = useCallback(
-    async (isActive: () => boolean, force = false): Promise<boolean> => {
-      if (!force && fullCatalogueLoadedRef.current) return true;
-      if (fullLoadPromiseRef.current && !force) return fullLoadPromiseRef.current;
+    async (
+      isActive: () => boolean,
+      forceFetch = false,
+      forceReindex = false
+    ): Promise<boolean> => {
+      if (!shouldFetchFullCatalogue(fullCatalogueLoadedRef.current, forceFetch)) {
+        return true;
+      }
+      if (fullLoadPromiseRef.current && !forceFetch) return fullLoadPromiseRef.current;
 
       const runId = ++fullLoadRunIdRef.current;
       const task = (async (): Promise<boolean> => {
@@ -194,12 +193,15 @@ export function useAppCatalogue(
             if (res.ok) {
               const splitPayload =
                 (await res.json()) as CatalogueSplitIndexPayload;
-              if (isActive() && getSplitCount(splitPayload) > 0) {
-                const nextSig = splitSignature(splitPayload);
+              if (isActive() && getSplitCatalogueCount(splitPayload) > 0) {
+                const nextSig = getSplitCatalogueSignature(splitPayload);
                 if (
-                  !force &&
-                  cachedSplitSigRef.current &&
-                  nextSig === cachedSplitSigRef.current
+                  shouldSkipCatalogueReindex(
+                    cachedSplitSigRef.current,
+                    nextSig,
+                    fullCatalogueLoadedRef.current,
+                    forceReindex
+                  )
                 ) {
                   setCatalogueMeta((prev) =>
                     prev
@@ -229,6 +231,7 @@ export function useAppCatalogue(
                   fullCatalogueLoadedRef.current = true;
                   setFullCatalogueLoaded(true);
                   cachedSplitSigRef.current = nextSig;
+                  cachedRawSigRef.current = '';
                   loadedChunksRef.current.clear();
                   void writeCachedSplitIndex(splitPayload);
                   succeeded = true;
@@ -259,6 +262,28 @@ export function useAppCatalogue(
                   (s) => Array.isArray(s.items) && s.items.length > 0
                 )
               ) {
+                const nextRawSig = getRawCatalogueSignature(payload);
+                if (
+                  shouldSkipCatalogueReindex(
+                    cachedRawSigRef.current,
+                    nextRawSig,
+                    fullCatalogueLoadedRef.current,
+                    forceReindex
+                  )
+                ) {
+                  setCatalogueMeta((prev) =>
+                    prev
+                      ? {...prev, source: 'network', lastSyncedAt: Date.now()}
+                      : prev
+                  );
+                  fullCatalogueLoadedRef.current = true;
+                  setFullCatalogueLoaded(true);
+                  setFullCatalogueError(null);
+                  setCatalogueStatus('ready');
+                  setCatalogueWarning(null);
+                  succeeded = true;
+                  return true;
+                }
                 const indexed = await indexCatalogueAsync(
                   payload,
                   'network',
@@ -273,6 +298,8 @@ export function useAppCatalogue(
                   setFullCatalogueError(null);
                   fullCatalogueLoadedRef.current = true;
                   setFullCatalogueLoaded(true);
+                  cachedRawSigRef.current = nextRawSig;
+                  cachedSplitSigRef.current = '';
                   void writeCachedCatalogue(payload);
                   onRecordPriceSnapshot((prev) => ({
                     ...prev,
@@ -318,12 +345,12 @@ export function useAppCatalogue(
 
   const ensureFullCatalogue = useCallback(() => {
     if (fullCatalogueLoadedRef.current) return Promise.resolve(true);
-    return fetchAndApplyFullCatalogue(() => mountedRef.current, false);
+    return fetchAndApplyFullCatalogue(() => mountedRef.current, false, false);
   }, [fetchAndApplyFullCatalogue]);
 
   const retryFullCatalogue = useCallback(() => {
     setFullCatalogueError(null);
-    return fetchAndApplyFullCatalogue(() => mountedRef.current, true);
+    return fetchAndApplyFullCatalogue(() => mountedRef.current, true, false);
   }, [fetchAndApplyFullCatalogue]);
 
   const fetchAndApplyShopCatalogue = useCallback(
@@ -448,14 +475,13 @@ export function useAppCatalogue(
       setCatalogueStatus('loading');
       setCatalogueWarning(null);
       let hasCachedData = false;
-      let hasFullCachedData = false;
+      let appliedFullCachedData = false;
 
       const cachedSplit = await readCachedSplitIndex();
       if (!isActive()) return;
-      if (getSplitCount(cachedSplit?.payload) > 0 && cachedSplit?.payload) {
+      if (getSplitCatalogueCount(cachedSplit?.payload) > 0 && cachedSplit?.payload) {
         hasCachedData = true;
-        hasFullCachedData = !isPartialSplitPayload(cachedSplit.payload);
-        cachedSplitSigRef.current = splitSignature(cachedSplit.payload);
+        const isFullSplitCache = !isPartialSplitCataloguePayload(cachedSplit.payload);
         const indexed = await indexSplitCatalogueAsync(
           cachedSplit.payload,
           'cache',
@@ -465,7 +491,12 @@ export function useAppCatalogue(
         if (indexed && isActive()) {
           setCatalogue(indexed.products);
           setCatalogueMeta(indexed.meta);
-          if (hasFullCachedData) {
+          if (isFullSplitCache) {
+            cachedSplitSigRef.current = getSplitCatalogueSignature(
+              cachedSplit.payload
+            );
+            cachedRawSigRef.current = '';
+            appliedFullCachedData = true;
             fullCatalogueLoadedRef.current = true;
             setFullCatalogueLoaded(true);
             setCatalogueStatus('ready');
@@ -475,7 +506,6 @@ export function useAppCatalogue(
         const cachedCat = await readCachedCatalogue();
         if (isActive() && cachedCat?.payload) {
           hasCachedData = true;
-          hasFullCachedData = true;
           const indexed = await indexCatalogueAsync(
             cachedCat.payload,
             'cache',
@@ -485,6 +515,9 @@ export function useAppCatalogue(
           if (indexed && isActive()) {
             setCatalogue(indexed.products);
             setCatalogueMeta(indexed.meta);
+            cachedRawSigRef.current = getRawCatalogueSignature(cachedCat.payload);
+            cachedSplitSigRef.current = '';
+            appliedFullCachedData = true;
             fullCatalogueLoadedRef.current = true;
             setFullCatalogueLoaded(true);
             setCatalogueStatus('ready');
@@ -492,8 +525,8 @@ export function useAppCatalogue(
         }
       }
 
-      if (hasFullCachedData) {
-        const loaded = await fetchAndApplyFullCatalogue(isActive, true);
+      if (appliedFullCachedData) {
+        const loaded = await fetchAndApplyFullCatalogue(isActive, true, false);
         if (!loaded && isActive()) {
           setCatalogueStatus('ready');
           setCatalogueWarning(
@@ -515,7 +548,7 @@ export function useAppCatalogue(
         if (topRes.ok) {
           const topPayload =
             (await topRes.json()) as CatalogueSplitIndexPayload;
-          if (isActive() && getSplitCount(topPayload) > 0) {
+          if (isActive() && getSplitCatalogueCount(topPayload) > 0) {
             const indexed = await indexSplitCatalogueAsync(
               topPayload,
               'network',
@@ -536,7 +569,7 @@ export function useAppCatalogue(
         topTimeout.cleanup();
       }
 
-      const loaded = await fetchAndApplyFullCatalogue(isActive, true);
+      const loaded = await fetchAndApplyFullCatalogue(isActive, true, false);
       if (!loaded && isActive()) {
         if (hasCachedData) {
           setCatalogueStatus('ready');
