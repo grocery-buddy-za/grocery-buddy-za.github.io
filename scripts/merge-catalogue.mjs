@@ -16,6 +16,7 @@ export const CATALOGUE_SHOPS = [
   'makro',
   'dischem',
   'clicks',
+  'takealot',
 ];
 
 export const DEFAULT_SHOPS_DIR = path.join(ROOT, 'data', 'catalogue');

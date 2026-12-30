@@ -76,6 +76,11 @@ function buildTestCatalogue(): {
         validUntil: '2026-12-28',
         items: [],
       },
+      takealot: {
+        validFrom: '2026-12-10',
+        validUntil: '2026-12-28',
+        items: [],
+      },
     },
   };
 
@@ -361,6 +366,7 @@ describe('budgetSolver', () => {
         makro: emptyShop,
         dischem: emptyShop,
         clicks: emptyShop,
+        takealot: emptyShop,
       },
     };
     const {products} = indexCatalogue(payload, 'seed');

@@ -79,7 +79,28 @@ test('catalogue sanity: every shop exists, has items, positive prices, and is no
     const shopData: RawCatalogueIndexShop | undefined = shops[shop.key];
     assert.ok(shopData, `Missing shop entry for ${shop.label} (${shop.key})`);
 
-    const itemCount = countByShop.get(shop.key) || 0;
+    let itemCount = countByShop.get(shop.key) || 0;
+    if (shop.deferred) {
+      const shopIndexPath = path.join(publicDir, `catalogue-shop-${shop.key}.json`);
+      assert.ok(
+        fs.existsSync(shopIndexPath),
+        `Missing deferred shop index ${shopIndexPath}`
+      );
+      const shopPayload = JSON.parse(fs.readFileSync(shopIndexPath, 'utf8')) as {
+        rows?: Array<unknown[]>;
+      };
+      const rows = Array.isArray(shopPayload.rows) ? shopPayload.rows : [];
+      itemCount = rows.length;
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const price = Number(row?.[4]);
+        if (!Number.isFinite(price) || price <= 0) {
+          const list = badPricesByShop.get(shop.key) || [];
+          list.push(`${String(row?.[3] ?? i)}: ${price}`);
+          badPricesByShop.set(shop.key, list);
+        }
+      }
+    }
     assert.ok(
       itemCount >= 1,
       `Shop ${shop.label} (${shop.key}) has no items (found ${itemCount})`

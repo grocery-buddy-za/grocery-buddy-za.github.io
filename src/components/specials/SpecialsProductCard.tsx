@@ -67,7 +67,8 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
   onToggleCard,
 }: SpecialsProductCardProps) {
   const inOrder = qty > 0;
-  const shopLabel = getShopInfo(item.store).label;
+  const shopInfo = getShopInfo(item.store);
+  const shopLabel = shopInfo.label;
   const insight = usePriceInsight(item);
   const priceNote: {text: string; tone: 'good' | 'warn'} | null =
     insight && (insight.verdict === 'lowest' || insight.verdict === 'good')
@@ -223,6 +224,11 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
               </span>
             )}
           </div>
+          {shopInfo.onlineOnly && (
+            <p className="text-xs font-medium text-[var(--gb-text-muted)]">
+              Online only · excludes delivery
+            </p>
+          )}
 
           {regularPrice !== undefined && (
             <p className="text-xs text-[var(--gb-text-muted)] line-through tabular-nums">

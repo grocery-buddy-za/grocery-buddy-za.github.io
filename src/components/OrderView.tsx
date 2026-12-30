@@ -469,6 +469,7 @@ export function OrderView({
       makro: [],
       dischem: [],
       clicks: [],
+      takealot: [],
     };
     for (const [id, qty] of Object.entries(order)) {
       if (qty <= 0) continue;
@@ -675,7 +676,9 @@ export function OrderView({
                 </div>
               </div>
               <span className="shrink-0 text-xs text-zinc-500 dark:text-zinc-400">
-                Varies by store
+                {groupedByShop.takealot.length > 0
+                  ? 'Excludes delivery'
+                  : 'Varies by store'}
               </span>
             </div>
 
@@ -836,6 +839,14 @@ export function OrderView({
                       </span>
                     )}
                     {(() => {
+                      const shopInfo = getShopInfo(shop.key);
+                      if (shopInfo.onlineOnly) {
+                        return (
+                          <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                            · Online only · excludes delivery
+                          </span>
+                        );
+                      }
                       const loyalty = getStoreLoyaltyProgram(shop.key);
                       const hasCard = Boolean(loyalty.cardKey && ownedCards.includes(loyalty.cardKey));
                       const hasVitality =
@@ -853,9 +864,16 @@ export function OrderView({
                       );
                     })()}
                   </div>
-                  <span className="font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                    {shopAllExpired ? ENDED_ITEM_NOTICE : formatZar(shopSubtotal)}
-                  </span>
+                  <div className="text-right shrink-0">
+                    <span className="font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                      {shopAllExpired ? ENDED_ITEM_NOTICE : formatZar(shopSubtotal)}
+                    </span>
+                    {!shopAllExpired && getShopInfo(shop.key).onlineOnly && (
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                        excludes delivery
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <div className="space-y-2">

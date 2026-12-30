@@ -88,6 +88,7 @@ const DEC_META: CatalogueMeta = {
     shoprite: {validFrom: '2026-12-10', validUntil: '2026-12-27', itemCount: 70},
     clicks: {validFrom: '2026-12-10', validUntil: '2026-12-28', itemCount: 90},
     pnp: {validFrom: '2026-12-10', validUntil: '2027-03-01', itemCount: 120},
+    takealot: {validFrom: '2026-12-10', validUntil: '2026-12-28', itemCount: 0},
   },
 };
 

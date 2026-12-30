@@ -208,6 +208,7 @@ export const DEFAULT_APP_STATE: PersistedAppState = {
       'makro',
       'dischem',
       'clicks',
+      'takealot',
     ],
     hasStorage: false,
   },
@@ -313,6 +314,11 @@ export const SEED_CATALOGUE: RawCataloguePayload = {
         ['Portia M Petroleum Jelly For Baby Unscented 250ml', 36.99],
         ['Clicks High Shine Pantihose Black M', 72.99],
       ],
+    },
+    takealot: {
+      validFrom: '2026-12-30',
+      validUntil: '2027-01-03',
+      items: [],
     },
   },
 };
@@ -484,6 +490,7 @@ const VALID_SHOP_MODES = new Set<ShopMode>([
   'makro',
   'dischem',
   'clicks',
+  'takealot',
 ]);
 
 function sanitizeShopMode(mode: unknown): ShopMode {
@@ -533,6 +540,7 @@ export function normalizeAppState(
     'makro',
     'dischem',
     'clicks',
+    'takealot',
   ]);
   const rawBc = raw.budgetConfig;
   const defaultBc = DEFAULT_APP_STATE.budgetConfig!;

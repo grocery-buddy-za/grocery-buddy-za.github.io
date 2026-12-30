@@ -215,7 +215,9 @@ export function generateOrderPdfDocument(
     doc.setFontSize(10.5);
     doc.setTextColor(24, 24, 27);
     doc.text(
-      sanitizePdfText(`${section.label} (${section.items.length})`),
+      sanitizePdfText(
+        `${section.label} (${section.items.length})${section.onlineOnly ? ' - Online only' : ''}`
+      ),
       margin + 5,
       y + 5.7
     );
@@ -224,7 +226,9 @@ export function generateOrderPdfDocument(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10);
       doc.text(
-        sanitizePdfText(formatZar(section.subtotal)),
+        sanitizePdfText(
+          `${formatZar(section.subtotal)}${section.onlineOnly ? ' (excludes delivery)' : ''}`
+        ),
         pageWidth - margin - 3,
         y + 5.7,
         {align: 'right'}

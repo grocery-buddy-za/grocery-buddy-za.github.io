@@ -1,5 +1,5 @@
 import {Check, Scale} from 'lucide-react';
-import {formatZar} from '../lib/format';
+import {formatZar, getShopInfo} from '../lib/format';
 import {
   formatCheapestQualifier,
   getSingleStoreMessage,
@@ -181,6 +181,11 @@ export function ProductComparisonTable({
                       <span className="mt-0.5 max-w-[160px] truncate text-xs text-[var(--gb-text-secondary)]">
                         {row.product.name}
                       </span>
+                      {getShopInfo(row.store).onlineOnly && (
+                        <span className="text-xs text-[var(--gb-text-muted)]">
+                          Online only · excludes delivery
+                        </span>
+                      )}
                     </button>
                   )}
                 </td>

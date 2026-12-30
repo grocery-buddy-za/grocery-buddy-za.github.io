@@ -396,6 +396,7 @@ function normalizeShopArg(raw: unknown): ShopKey | undefined {
   if (s === 'spar' || s === 'spar2u') return 'spar';
   if (s === 'makro') return 'makro';
   if (s === 'clicks') return 'clicks';
+  if (s === 'takealot') return 'takealot';
   return undefined;
 }
 

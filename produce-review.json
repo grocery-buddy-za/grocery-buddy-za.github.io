@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-26",
-  "totalPending": 220,
+  "totalPending": 275,
   "items": [
     {
       "shop": "checkers",
@@ -1321,6 +1321,336 @@
       "name": "Phytopure Quercetin With Pomegranate 30s",
       "headTerm": "pomegranate",
       "reason": "unapproved-produce-candidate:pomegranate"
+    },
+    {
+      "shop": "takealot",
+      "name": "Chappies Watermelon (100's)",
+      "headTerm": "watermelon",
+      "reason": "unapproved-produce-candidate:watermelon"
+    },
+    {
+      "shop": "takealot",
+      "name": "Dilmah Orange & Ginger 30g",
+      "headTerm": "dilmah orange & ginger",
+      "reason": "unapproved-produce-candidate:dilmah orange & ginger"
+    },
+    {
+      "shop": "takealot",
+      "name": "Frimax Snappers Sweet Chilli - 50 x 22g",
+      "headTerm": "chilli",
+      "reason": "unapproved-produce-candidate:chilli"
+    },
+    {
+      "shop": "takealot",
+      "name": "Wonka For The Love of Nerds Grape & Strawberry Sweet - 46.7g",
+      "headTerm": "wonka for the love of nerds grape & strawberry",
+      "reason": "unapproved-produce-candidate:wonka for the love of nerds grape & strawberry"
+    },
+    {
+      "shop": "takealot",
+      "name": "Chappies Grape 1 x 400g (1 Individual Packet)",
+      "headTerm": "grape",
+      "reason": "unapproved-produce-candidate:grape"
+    },
+    {
+      "shop": "takealot",
+      "name": "Mixed Herbs 30g",
+      "headTerm": "herbs",
+      "reason": "unapproved-produce-candidate:herbs"
+    },
+    {
+      "shop": "takealot",
+      "name": "Baxtons Orellos Strawberry - 90g",
+      "headTerm": "strawberry",
+      "reason": "unapproved-produce-candidate:strawberry"
+    },
+    {
+      "shop": "takealot",
+      "name": "Lorenz Naturals Rosemary 100g",
+      "headTerm": "rosemary",
+      "reason": "unapproved-produce-candidate:rosemary"
+    },
+    {
+      "shop": "takealot",
+      "name": "Chick Peas 1Kg",
+      "headTerm": "peas",
+      "reason": "unapproved-produce-candidate:peas"
+    },
+    {
+      "shop": "takealot",
+      "name": "Amos Peelerz Banana",
+      "headTerm": "banana",
+      "reason": "unapproved-produce-candidate:banana"
+    },
+    {
+      "shop": "takealot",
+      "name": "Mini Bitz - Strawberry",
+      "headTerm": "strawberry",
+      "reason": "unapproved-produce-candidate:strawberry"
+    },
+    {
+      "shop": "takealot",
+      "name": "Amos Peelerz Orange",
+      "headTerm": "orange",
+      "reason": "unapproved-produce-candidate:orange"
+    },
+    {
+      "shop": "takealot",
+      "name": "Mini Bitz - Wild Berry",
+      "headTerm": "berry",
+      "reason": "unapproved-produce-candidate:berry"
+    },
+    {
+      "shop": "takealot",
+      "name": "Mini Bitz - Blueberry",
+      "headTerm": "blueberry",
+      "reason": "unapproved-produce-candidate:blueberry"
+    },
+    {
+      "shop": "takealot",
+      "name": "Shockers - Sour Apple (20's)",
+      "headTerm": "apple",
+      "reason": "unapproved-produce-candidate:apple"
+    },
+    {
+      "shop": "takealot",
+      "name": "Fizz Pop Apple Tub - 1 x 40s (1 Individual Tub)",
+      "headTerm": "apple",
+      "reason": "unapproved-produce-candidate:apple"
+    },
+    {
+      "shop": "takealot",
+      "name": "Fruit Plus Orange (100's)",
+      "headTerm": "orange",
+      "reason": "unapproved-produce-candidate:orange"
+    },
+    {
+      "shop": "takealot",
+      "name": "Fruit Plus Apple (100's)",
+      "headTerm": "apple",
+      "reason": "unapproved-produce-candidate:apple"
+    },
+    {
+      "shop": "takealot",
+      "name": "Siply Sipquick Banana",
+      "headTerm": "banana",
+      "reason": "unapproved-produce-candidate:banana"
+    },
+    {
+      "shop": "takealot",
+      "name": "Cojo Cojo Lychee 320ml - 6 Piece",
+      "headTerm": "lychee",
+      "reason": "unapproved-produce-candidate:lychee"
+    },
+    {
+      "shop": "takealot",
+      "name": "Jolly Rancher Blue Raspberry 184g",
+      "headTerm": "raspberry",
+      "reason": "unapproved-produce-candidate:raspberry"
+    },
+    {
+      "shop": "takealot",
+      "name": "Fruit Cube Mix 500g - Pineapple, Papaya & Strawberry",
+      "headTerm": "fruit cube mix 500g - pineapple, papaya & strawberry",
+      "reason": "unapproved-produce-candidate:fruit cube mix 500g - pineapple, papaya & strawberry"
+    },
+    {
+      "shop": "takealot",
+      "name": "Cojo Cojo Strawberry (6x320ml)",
+      "headTerm": "strawberry",
+      "reason": "unapproved-produce-candidate:strawberry"
+    },
+    {
+      "shop": "takealot",
+      "name": "Cojo Cojo Mango 320ml - 6 Piece",
+      "headTerm": "mango",
+      "reason": "unapproved-produce-candidate:mango"
+    },
+    {
+      "shop": "takealot",
+      "name": "Sabor's Aromatic Sage Herb -150g",
+      "headTerm": "herb",
+      "reason": "unapproved-produce-candidate:herb"
+    },
+    {
+      "shop": "takealot",
+      "name": "Cojo Cojo Pineapple (6x320ml)",
+      "headTerm": "pineapple",
+      "reason": "unapproved-produce-candidate:pineapple"
+    },
+    {
+      "shop": "takealot",
+      "name": "Baxtons Orellos Mixed Berry - 90g",
+      "headTerm": "berry",
+      "reason": "unapproved-produce-candidate:berry"
+    },
+    {
+      "shop": "takealot",
+      "name": "Siply Sipquick Strawberry",
+      "headTerm": "strawberry",
+      "reason": "unapproved-produce-candidate:strawberry"
+    },
+    {
+      "shop": "takealot",
+      "name": "Baxtons Apricots 400g",
+      "headTerm": "apricots",
+      "reason": "unapproved-produce-candidate:apricots"
+    },
+    {
+      "shop": "takealot",
+      "name": "Scalli’s Lemon Pepper Value Pack- 3X200ml",
+      "headTerm": "pepper",
+      "reason": "unapproved-produce-candidate:pepper"
+    },
+    {
+      "shop": "takealot",
+      "name": "Cojo Cojo Orange 320ml - 6 Piece",
+      "headTerm": "orange",
+      "reason": "unapproved-produce-candidate:orange"
+    },
+    {
+      "shop": "takealot",
+      "name": "Jemz Medium White Asparagus Spears 430g",
+      "headTerm": "asparagus",
+      "reason": "unapproved-produce-candidate:asparagus"
+    },
+    {
+      "shop": "takealot",
+      "name": "Freddy Hirsch Crushed Coriander 1Kg",
+      "headTerm": "coriander",
+      "reason": "unapproved-produce-candidate:coriander"
+    },
+    {
+      "shop": "takealot",
+      "name": "Aquafria Hints - Passion Fruit (24 x 500ml)",
+      "headTerm": "passion fruit",
+      "reason": "unapproved-produce-candidate:passion fruit"
+    },
+    {
+      "shop": "takealot",
+      "name": "Aquafria Hints - Lemon & Lime (24 x 500ml)",
+      "headTerm": "aquafria hints - lemon & lime",
+      "reason": "unapproved-produce-candidate:aquafria hints - lemon & lime"
+    },
+    {
+      "shop": "takealot",
+      "name": "Qaboha Foods Lemon & Herb 3 x 500ml",
+      "headTerm": "qaboha foods lemon & herb",
+      "reason": "unapproved-produce-candidate:qaboha foods lemon & herb"
+    },
+    {
+      "shop": "takealot",
+      "name": "Dürsots Mixed Vegetables Choice Grade 3kg",
+      "headTerm": "mixed vegetables",
+      "reason": "unapproved-produce-candidate:mixed vegetables"
+    },
+    {
+      "shop": "takealot",
+      "name": "Something Chunky Sweet Chilli 1kg",
+      "headTerm": "chilli",
+      "reason": "unapproved-produce-candidate:chilli"
+    },
+    {
+      "shop": "takealot",
+      "name": "Rondevlei Wild Double Berry Value Pack",
+      "headTerm": "berry",
+      "reason": "unapproved-produce-candidate:berry"
+    },
+    {
+      "shop": "takealot",
+      "name": "Mogu Mogu Passionfruit",
+      "headTerm": "passionfruit",
+      "reason": "unapproved-produce-candidate:passionfruit"
+    },
+    {
+      "shop": "takealot",
+      "name": "Rondevlei Wild Little Berry Box Value Pack",
+      "headTerm": "berry",
+      "reason": "unapproved-produce-candidate:berry"
+    },
+    {
+      "shop": "takealot",
+      "name": "Finest Call Strawberry 1L",
+      "headTerm": "strawberry",
+      "reason": "unapproved-produce-candidate:strawberry"
+    },
+    {
+      "shop": "takealot",
+      "name": "Di Napoli Chick Peas (8 x 400g) (Kosher, Halaal)",
+      "headTerm": "peas",
+      "reason": "unapproved-produce-candidate:peas"
+    },
+    {
+      "shop": "takealot",
+      "name": "Mini Fizzer Strawberry - 4 x 100s",
+      "headTerm": "strawberry",
+      "reason": "unapproved-produce-candidate:strawberry"
+    },
+    {
+      "shop": "takealot",
+      "name": "Mash'ed X3 Pack 200ml - Thyme, Rosemary & Sweet Basil",
+      "headTerm": "mash'ed x3 pack 200ml - thyme, rosemary & sweet basil",
+      "reason": "unapproved-produce-candidate:mash'ed x3 pack 200ml - thyme, rosemary & sweet basil"
+    },
+    {
+      "shop": "takealot",
+      "name": "Finest Call Sour Apple 1L",
+      "headTerm": "apple",
+      "reason": "unapproved-produce-candidate:apple"
+    },
+    {
+      "shop": "takealot",
+      "name": "Ferguson's Family Favourite Oregano 6X30g",
+      "headTerm": "oregano",
+      "reason": "unapproved-produce-candidate:oregano"
+    },
+    {
+      "shop": "takealot",
+      "name": "Cleen Green Lemon - 2L",
+      "headTerm": "lemon",
+      "reason": "unapproved-produce-candidate:lemon"
+    },
+    {
+      "shop": "takealot",
+      "name": "Air Fresheners Apple - 400ml- 6 Pack",
+      "headTerm": "apple",
+      "reason": "unapproved-produce-candidate:apple"
+    },
+    {
+      "shop": "takealot",
+      "name": "Air Fresheners Strawberry- 400ml- 6 Pack",
+      "headTerm": "strawberry",
+      "reason": "unapproved-produce-candidate:strawberry"
+    },
+    {
+      "shop": "takealot",
+      "name": "Poo-Pourri Home-Pourri Lavendar Sage - 325ml",
+      "headTerm": "sage",
+      "reason": "unapproved-produce-candidate:sage"
+    },
+    {
+      "shop": "takealot",
+      "name": "Air Fresheners Lemon- 400ml- 6 Pack",
+      "headTerm": "lemon",
+      "reason": "unapproved-produce-candidate:lemon"
+    },
+    {
+      "shop": "takealot",
+      "name": "Air Fresheners Orange- 400ml- 6 Pack",
+      "headTerm": "orange",
+      "reason": "unapproved-produce-candidate:orange"
+    },
+    {
+      "shop": "takealot",
+      "name": "Air Fresheners Melon- 400ml- 6 Pack",
+      "headTerm": "melon",
+      "reason": "unapproved-produce-candidate:melon"
+    },
+    {
+      "shop": "takealot",
+      "name": "Dux Bin Buddy Bin Protector Lemon & Lime 12x500g",
+      "headTerm": "dux bin buddy bin protector lemon & lime",
+      "reason": "unapproved-produce-candidate:dux bin buddy bin protector lemon & lime"
     }
   ]
 }

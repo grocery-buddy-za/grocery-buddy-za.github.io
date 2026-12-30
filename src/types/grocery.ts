@@ -6,7 +6,8 @@ export type ShopKey =
   | 'woolworths'
   | 'makro'
   | 'dischem'
-  | 'clicks';
+  | 'clicks'
+  | 'takealot';
 export type ComingSoonShopKey = 'boxer';
 export type ShopMode = 'mix' | ShopKey;
 export type AppView = 'pantry' | 'buddy' | 'specials' | 'order' | 'stokvel' | 'tech' | 'signin';
@@ -26,7 +27,8 @@ export type LoyaltyProgramName =
   | 'WRewards'
   | 'Makro mCard'
   | 'Better Rewards'
-  | 'ClubCard';
+  | 'ClubCard'
+  | 'No loyalty card';
 export type LanguageCode =
   | 'en'
   | 'af'

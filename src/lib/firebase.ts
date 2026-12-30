@@ -347,6 +347,7 @@ const VALID_SHOP_MODES = new Set<ShopMode>([
   'makro',
   'dischem',
   'clicks',
+  'takealot',
 ]);
 
 function sanitizeShopMode(mode: unknown): ShopMode {

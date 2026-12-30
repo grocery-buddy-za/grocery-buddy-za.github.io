@@ -356,6 +356,7 @@ test('buildOrderShareText shows catalogue checked date, end dates, member & mult
       makro: {validFrom: '2026-12-18', validUntil: '2026-12-25', itemCount: 0},
       dischem: {validFrom: '2026-12-18', validUntil: '2026-12-25', itemCount: 0},
       clicks: {validFrom: '2026-12-18', validUntil: '2026-12-25', itemCount: 0},
+      takealot: {validFrom: '2026-12-18', validUntil: '2026-12-25', itemCount: 0},
     },
   };
 

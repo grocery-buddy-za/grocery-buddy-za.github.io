@@ -6,6 +6,7 @@ import {
 } from '../data/storeCatalogues';
 import {SPECIALS_PAGE_SIZE, useSpecialsData} from '../hooks/useSpecialsData';
 import {getCurrentShopItemCounts} from '../lib/format';
+import {getShopInfo} from '../lib/format';
 import {t} from '../lib/i18n';
 import {
   getActiveRows,
@@ -120,10 +121,11 @@ export function SpecialsView({
   });
 
   useEffect(() => {
-    if (fullCatalogueLoaded) return;
     if (s.selectedShop !== 'all') {
-      void onEnsureShopCatalogue?.(s.selectedShop);
-    } else {
+      if (!fullCatalogueLoaded || getShopInfo(s.selectedShop).deferred) {
+        void onEnsureShopCatalogue?.(s.selectedShop);
+      }
+    } else if (!fullCatalogueLoaded) {
       void onEnsureFullCatalogue?.();
     }
   }, [s.selectedShop, fullCatalogueLoaded, onEnsureShopCatalogue, onEnsureFullCatalogue]);

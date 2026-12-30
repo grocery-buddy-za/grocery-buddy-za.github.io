@@ -298,6 +298,7 @@ test('buildSeasonalBasket filters expired specials, respects ownedCards, and use
       makro: {validFrom: '2026-01-01', validUntil: '2026-01-31', itemCount: 0},
       dischem: {validFrom: '2026-01-01', validUntil: '2026-01-31', itemCount: 0},
       clicks: {validFrom: '2026-01-01', validUntil: '2026-01-31', itemCount: 0},
+      takealot: {validFrom: '2026-01-01', validUntil: '2026-01-31', itemCount: 0},
     },
   };
 

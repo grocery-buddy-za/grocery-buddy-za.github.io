@@ -214,7 +214,7 @@ describe('specials loading, shop metadata status, and retry state', () => {
 describe('per-shop catalogue index files and workflow', () => {
   const root = process.cwd();
 
-  it('generates catalogue-shop-<shop>.json for all 8 shops with IDs identical to catalogue-index.json', () => {
+  it('generates catalogue-shop-<shop>.json for all shops (core 8 match catalogue-index.json; deferred shops are standalone)', () => {
     const indexPath = path.join(root, 'public/catalogue-index.json');
     const full = JSON.parse(fs.readFileSync(indexPath, 'utf8')) as CatalogueSplitIndexPayload;
     const fullStores = full.stores || [];
@@ -227,7 +227,7 @@ describe('per-shop catalogue index files and workflow', () => {
       fullIdsByShop.set(store, list);
     }
 
-    let combinedCount = 0;
+    let combinedCoreCount = 0;
     for (const shop of SHOP_KEYS) {
       const shopPath = path.join(root, `public/catalogue-shop-${shop}.json`);
       assert.ok(fs.existsSync(shopPath), `Missing ${shopPath}`);
@@ -242,9 +242,28 @@ describe('per-shop catalogue index files and workflow', () => {
         fullIdsByShop.get(shop) || [],
         `${shop} product IDs must match catalogue-index.json verbatim`
       );
-      combinedCount += shopIds.length;
+      combinedCoreCount += shopIds.length;
     }
-    assert.equal(combinedCount, (full.rows || []).length);
+    assert.equal(combinedCoreCount, (full.rows || []).length);
+
+    // Deferred shop (Takealot) lives in its own lazy-loaded shard and is excluded from catalogue-index.json
+    const takealotPath = path.join(root, 'public/catalogue-shop-takealot.json');
+    assert.ok(fs.existsSync(takealotPath), `Missing ${takealotPath}`);
+    const takealotPayload = JSON.parse(
+      fs.readFileSync(takealotPath, 'utf8')
+    ) as CatalogueSplitIndexPayload;
+    assert.equal(takealotPayload.isPartial, true, 'takealot index must set isPartial: true');
+    assert.equal(takealotPayload.shop, 'takealot', "takealot index must set shop: 'takealot'");
+    assert.equal(
+      fullIdsByShop.get('takealot')?.length ?? 0,
+      0,
+      'deferred takealot rows must not bloat catalogue-index.json'
+    );
+    assert.equal(
+      (takealotPayload.rows || []).length,
+      full.shops?.takealot?.itemCount,
+      'takealot shard count must match shopMetas.takealot.itemCount'
+    );
   });
 
   it('catalogue-update workflow builds top specials and commits top and shop index files', () => {

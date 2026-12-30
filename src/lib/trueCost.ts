@@ -304,15 +304,17 @@ export function calculateTrueCost(input: TrueCostInput): TrueCostAnalysis {
     noCardItemsTotal = round2(noCardItemsTotal);
     const ownedCardSaving = round2(Math.max(0, noCardItemsTotal - itemsTotal));
 
+    const isOnlineOnly = Boolean(shop.onlineOnly);
     const freeThreshold = rule.freeThreshold;
     const qualifiesFreeDelivery =
-      freeThreshold !== null && freeThreshold > 0 && itemsTotal >= freeThreshold;
+      !isOnlineOnly && freeThreshold !== null && freeThreshold > 0 && itemsTotal >= freeThreshold;
     const deliveryFee =
-      mode === 'delivery' && matchedCount > 0 && !qualifiesFreeDelivery
+      !isOnlineOnly && mode === 'delivery' && matchedCount > 0 && !qualifiesFreeDelivery
         ? round2(rule.fee)
         : 0;
 
     const belowMinOrder =
+      !isOnlineOnly &&
       mode === 'delivery' &&
       matchedCount > 0 &&
       rule.minOrder > 0 &&
@@ -321,14 +323,14 @@ export function calculateTrueCost(input: TrueCostInput): TrueCostAnalysis {
       ? round2(rule.minOrder - itemsTotal)
       : 0;
 
-    const rawDist = branchDistancesKm[store];
+    const rawDist = isOnlineOnly ? null : branchDistancesKm[store];
     const distanceKm =
       typeof rawDist === 'number' && Number.isFinite(rawDist) && rawDist >= 0
         ? round2(rawDist)
         : null;
 
     const tripCost =
-      mode === 'in_person' && matchedCount > 0
+      !isOnlineOnly && mode === 'in_person' && matchedCount > 0
         ? computeRoundTripFuelCost(distanceKm, fuel)
         : 0;
 
@@ -337,7 +339,7 @@ export function calculateTrueCost(input: TrueCostInput): TrueCostAnalysis {
     );
 
     const freeDeliveryHint =
-      mode === 'delivery'
+      !isOnlineOnly && mode === 'delivery'
         ? findUnlockFreeDeliveryHint({
             store,
             itemsTotal,
@@ -527,14 +529,16 @@ export function calculateTrueCost(input: TrueCostInput): TrueCostAnalysis {
 
   let winnerSentence = 'Add items to your list to see the true cost per store.';
   if (winner) {
-    const modeDetail =
-      mode === 'delivery'
+    const winnerShop = SHOPS.find((s) => s.key === winner.store);
+    const modeDetail = winnerShop?.onlineOnly
+      ? '(online only, excludes delivery)'
+      : mode === 'delivery'
         ? winner.deliveryFee === 0
           ? 'with free delivery unlocked'
           : `including ${formatZar(winner.deliveryFee)} delivery`
         : winner.distanceKm !== null
-        ? `including ${formatZar(winner.tripCost)} return fuel (${winner.distanceKm} km)`
-        : 'based on shelf total (set area for trip fuel)';
+          ? `including ${formatZar(winner.tripCost)} return fuel (${winner.distanceKm} km)`
+          : 'based on shelf total (set area for trip fuel)';
 
     if (runnerUp && runnerUp.matchedCount === winner.matchedCount) {
       const lead = round2(runnerUp.trueCostTotal - winner.trueCostTotal);

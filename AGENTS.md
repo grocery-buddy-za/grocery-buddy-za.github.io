@@ -12,7 +12,7 @@ Grocery Buddy ZA compares South African grocery specials. Most users are on phon
 - SPAR own-brand pictures stay. Reuse existing images; don't upload copies.
 - No export with a blank product photo.
 - First visit stays under 1 MB compressed. Search must never load forever.
-- No Amazon or Takealot data. Sponsors are for later. Buddy Recipes is on hold.
+- No Amazon data. Takealot is supported as an online-only shop (no loyalty card price, totals labelled "excludes delivery", loaded lazily without blocking other shops). Sponsors are for later. Buddy Recipes is on hold.
 - No shop or brand logos in adverts.
 - Analytics stay cookie-free with no personal details.
 - Use `npm ci --legacy-peer-deps`. Don't add or upgrade dependencies unless asked.

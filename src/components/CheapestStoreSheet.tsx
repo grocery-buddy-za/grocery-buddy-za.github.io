@@ -1,6 +1,6 @@
 import {Check, ChevronDown, Info, RotateCcw, Split, X} from 'lucide-react';
 import {useEffect, useMemo, useState} from 'react';
-import {formatZar} from '../lib/format';
+import {formatZar, getShopInfo} from '../lib/format';
 import {
   buildAppliedMoveMessage,
   buildRejectedSubstituteKey,
@@ -192,6 +192,9 @@ function TwoStoreSplitCard({
           )}
           <p className="text-xs text-zinc-600 dark:text-zinc-400">
             {split.isComplete ? 'All items' : `${split.missingItems.length} missing`}
+            {split.stores.some((s) => getShopInfo(s).onlineOnly)
+              ? ' · excludes delivery'
+              : ''}
           </p>
         </div>
       </div>
@@ -341,6 +344,11 @@ function ShopRowCard({
                 >
                   {formatSwapCountLabel(row.substituteCount)}
                 </span>
+              )}
+              {getShopInfo(row.store).onlineOnly && (
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Online only · excludes delivery
+                </p>
               )}
               {!row.isComplete && (
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">Found items only</p>

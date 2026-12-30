@@ -152,6 +152,7 @@ describe('personalInflation', () => {
         makro: {validFrom: '2026-12-10', validUntil: '2026-12-28', items: []},
         dischem: {validFrom: '2026-12-10', validUntil: '2026-12-28', items: []},
         clicks: {validFrom: '2026-12-10', validUntil: '2026-12-28', items: []},
+        takealot: {validFrom: '2026-12-10', validUntil: '2026-12-28', items: []},
       },
     };
     const {products: catalogue} = indexCatalogue(payload, 'seed');

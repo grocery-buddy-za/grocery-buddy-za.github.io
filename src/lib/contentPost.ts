@@ -47,6 +47,7 @@ export const CONTENT_ALL_STORES: readonly ShopKey[] = [
   'makro',
   'dischem',
   'clicks',
+  'takealot',
 ];
 
 export const CONTENT_STORE_LABELS: Record<ShopKey, string> = {
@@ -58,6 +59,7 @@ export const CONTENT_STORE_LABELS: Record<ShopKey, string> = {
   makro: 'Makro',
   dischem: 'Dis-Chem',
   clicks: 'Clicks',
+  takealot: 'Takealot',
 };
 
 export const CONTENT_SHORT_STORE_LABELS: Record<ShopKey, string> = {
@@ -69,6 +71,7 @@ export const CONTENT_SHORT_STORE_LABELS: Record<ShopKey, string> = {
   makro: 'MAKRO',
   dischem: 'DIS-CHEM',
   clicks: 'CLICKS',
+  takealot: 'TAKEALOT',
 };
 
 export const CONTENT_WEBSITE_URL = 'www.grocerybuddyza.co.za';
@@ -949,6 +952,7 @@ export function countStoresInContentItems(
     makro: 0,
     dischem: 0,
     clicks: 0,
+    takealot: 0,
   };
   for (const item of items) {
     for (const s of item.stores) {
@@ -1106,6 +1110,7 @@ const STORE_HASHTAG_MAP: Record<string, string> = {
   dischem: '#DisChem',
   'dis-chem': '#DisChem',
   clicks: '#Clicks',
+  takealot: '#Takealot',
 };
 
 function toPascalHashtag(raw: string): string {

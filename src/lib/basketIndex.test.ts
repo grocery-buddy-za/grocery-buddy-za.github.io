@@ -29,6 +29,7 @@ const SHOP_LABELS: Record<ShopKey, string> = {
   makro: 'Makro',
   dischem: 'Dis-Chem',
   clicks: 'Clicks',
+  takealot: 'Takealot',
 };
 
 const SAMPLE_DEF: BasketIndexDefinition = {

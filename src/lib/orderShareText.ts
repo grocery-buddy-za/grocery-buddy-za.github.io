@@ -48,6 +48,7 @@ export interface OrderPdfStoreSection {
   items: OrderPdfLineItem[];
   subtotal: number;
   savedSubtotal: number;
+  onlineOnly?: boolean;
 }
 
 export interface OrderPdfCustomItem {
@@ -177,6 +178,7 @@ export function buildOrderPdfSummary({
     makro: [],
     dischem: [],
     clicks: [],
+    takealot: [],
   };
 
   for (const [id, qty] of Object.entries(order)) {
@@ -309,6 +311,7 @@ export function buildOrderPdfSummary({
       items,
       subtotal: roundMoney(rawSubtotal),
       savedSubtotal: roundMoney(rawSavedSubtotal),
+      ...(shopInfo.onlineOnly ? {onlineOnly: true} : {}),
     });
   }
 
@@ -398,7 +401,9 @@ export function buildOrderShareText({
     lines.push(`Prices checked on ${catalogueDate}`);
   }
   for (const section of summary.stores) {
-    lines.push(`\n${section.label}:`);
+    lines.push(
+      `\n${section.label}${section.onlineOnly ? ' (excludes delivery)' : ''}:`
+    );
     for (const item of section.items) {
       if (item.expired) {
         lines.push(`- ${item.qty}x ${item.name} (${ENDED_ITEM_NOTICE})`);
@@ -421,7 +426,10 @@ export function buildOrderShareText({
     }
   }
 
-  lines.push(`\nEstimated total: ${formatZar(summary.totalCost)}`);
+  const hasOnlineOnly = summary.stores.some((s) => s.onlineOnly);
+  lines.push(
+    `\nEstimated total: ${formatZar(summary.totalCost)}${hasOnlineOnly ? ' (excludes delivery)' : ''}`
+  );
   if (summary.estimatedSaved > 0) {
     lines.push(`Estimated savings: ${formatZar(summary.estimatedSaved)}`);
   }

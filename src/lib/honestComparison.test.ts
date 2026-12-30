@@ -71,6 +71,7 @@ describe('honestComparison rules', () => {
         makro: {validFrom: '2026-12-01', validUntil: '2026-12-20', itemCount: 100},
         dischem: {validFrom: '2026-12-01', validUntil: '2026-12-20', itemCount: 100},
         clicks: {validFrom: '2026-12-01', validUntil: '2026-12-20', itemCount: 100},
+        takealot: {validFrom: '2026-12-01', validUntil: '2026-12-20', itemCount: 0},
       },
     };
     const info = formatCheapestQualifier(makeProduct({store: 'checkers'}), meta);

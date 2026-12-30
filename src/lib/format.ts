@@ -467,6 +467,15 @@ export function getStoreLoyaltyProgram(store: ShopKey): LoyaltyProgramInfo {
       },
     };
   }
+  if (store === 'takealot') {
+    return {
+      name: 'No loyalty card',
+      shortBenefit: 'Online only — price shown is for everyone and excludes delivery.',
+      textClass: 'text-sky-700 dark:text-sky-300',
+      surfaceClass: 'bg-sky-50/70 dark:bg-sky-950/25',
+      borderClass: 'border-sky-200 dark:border-sky-900/60',
+    };
+  }
   return {
     name: 'Xtra Savings',
     cardKey: 'xtra',

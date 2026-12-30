@@ -17,6 +17,7 @@ export const LIVE_SHOPS = [
   { key: 'makro', label: 'Makro', color: '#004B93', url: 'https://www.makro.co.za' },
   { key: 'dischem', label: 'Dis-Chem', color: '#007A33', url: 'https://www.dischem.co.za' },
   { key: 'clicks', label: 'Clicks', color: '#11468F', url: 'https://clicks.co.za' },
+  { key: 'takealot', label: 'Takealot', color: '#0B79BF', url: 'https://www.takealot.com', onlineOnly: true },
 ];
 
 export const SHOP_LABEL_MAP = Object.fromEntries(LIVE_SHOPS.map((s) => [s.key, s.label]));

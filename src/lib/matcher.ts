@@ -1268,6 +1268,18 @@ export function computeComboInfo(
       !hasRegularPrice;
     const note =
       typeof item.combo.note === 'string' ? item.combo.note.trim() : '';
+    const isDealLabelOnly = /^deal\s*:/i.test(note);
+    if (isDealLabelOnly && !hasRegularPrice) {
+      return {
+        isCombo: false,
+        packQty: 1,
+        unitPrice: price,
+        saving: 0,
+        bestChoice: 'single',
+        badgeText: '',
+        detailText: note,
+      };
+    }
     if (hasRegularPrice || (note && !isCardOnlyNote)) {
       const regularPrice = hasRegularPrice ? round2(rawSingleEst) : undefined;
       const saving = regularPrice ? round2(regularPrice - price) : 0;
@@ -1344,7 +1356,8 @@ function buildIndexedRawProduct(
   );
   const price = Number(item.price) || 0;
   if (!item.name || price <= 0 || isBarePromoWithoutPhoto(item)) return null;
-  const isNoCardOrMultiBuy = shop.key === 'dischem' || shop.key === 'clicks';
+  const isNoCardOrMultiBuy =
+    shop.key === 'dischem' || shop.key === 'clicks' || shop.key === 'takealot';
   const size = parseSize(item.name);
   const combo = computeComboInfo(item, {allowMultiBuy: !isNoCardOrMultiBuy});
   const multiBuy = isNoCardOrMultiBuy ? null : deriveMultiBuy({...item, price});
@@ -1503,21 +1516,28 @@ export async function indexCatalogueAsync(
 function hydrateCompactEntry(entry: CompactIndexEntry): IndexedProduct {
   const shopInfo = SHOPS.find((s) => s.key === entry.store);
   const price = Number(entry.price) || 0;
-  const isNoCardOrMultiBuy = entry.store === 'dischem' || entry.store === 'clicks';
+  const isNoCardOrMultiBuy =
+    entry.store === 'dischem' || entry.store === 'clicks' || entry.store === 'takealot';
   const cardPrice =
     !isNoCardOrMultiBuy &&
     typeof entry.cardPrice === 'number' &&
     entry.cardPrice > 0
       ? entry.cardPrice
       : price;
-  const inferredCard = inferCardFromPromoText(
-    entry.store,
-    entry.multiBuy?.note,
-    entry.comboNote
-  );
-  const card = isNoCardOrMultiBuy
-    ? (entry.card ?? inferredCard)
-    : (entry.card ?? inferredCard ?? (cardPrice < price ? storeDefaultCard(entry.store) : null));
+  const inferredCard =
+    entry.store === 'takealot'
+      ? null
+      : inferCardFromPromoText(
+          entry.store,
+          entry.multiBuy?.note,
+          entry.comboNote
+        );
+  const card =
+    entry.store === 'takealot'
+      ? null
+      : isNoCardOrMultiBuy
+        ? (entry.card ?? inferredCard)
+        : (entry.card ?? inferredCard ?? (cardPrice < price ? storeDefaultCard(entry.store) : null));
   const size = parseSize(entry.name);
   const multiBuy = isNoCardOrMultiBuy ? null : (entry.multiBuy ?? null);
   const packCount = parsePackCount(entry.name);
@@ -2932,7 +2952,9 @@ export function searchSingleItemComparison(
                     ? 'Better Rewards'
                     : shop.key === 'clicks'
                       ? 'ClubCard'
-                      : 'Xtra Savings',
+                      : shop.key === 'takealot'
+                        ? 'No loyalty card'
+                        : 'Xtra Savings',
         best: null,
         alternatives: [],
         totalMatches: 0,
@@ -3065,7 +3087,9 @@ export function searchSingleItemComparison(
                 ? 'Better Rewards'
                 : shop.key === 'clicks'
                   ? 'ClubCard'
-                  : 'Xtra Savings';
+                  : shop.key === 'takealot'
+                    ? 'No loyalty card'
+                    : 'Xtra Savings';
     const topOffers = uniqueHits.slice(0, 20);
     const best = topOffers[0] || null;
     let sizeNote: string | undefined;
@@ -3409,7 +3433,8 @@ export function compareShopsForNeeds(
         totalWithSubstitutes += calc.cost;
         potentialCardSavings += calc.potentialCardSaving;
 
-        const isNoCardStore = shop.key === 'dischem' || shop.key === 'clicks';
+        const isNoCardStore =
+          shop.key === 'dischem' || shop.key === 'clicks' || shop.key === 'takealot';
         const verifiedSinglePromoSave =
           isNoCardStore && !item.multiBuy && item.combo.saving > 0
             ? round2(item.combo.saving * packs)
@@ -3441,7 +3466,9 @@ export function compareShopsForNeeds(
                   ? ('Better Rewards' as const)
                   : shop.key === 'clicks'
                     ? ('ClubCard' as const)
-                    : ('Xtra Savings' as const),
+                    : shop.key === 'takealot'
+                      ? ('No loyalty card' as const)
+                      : ('Xtra Savings' as const),
       requiredCard: reqCard,
       loyaltySaved: round2(loyaltySaved),
       potentialCardSavings: round2(potentialCardSavings),

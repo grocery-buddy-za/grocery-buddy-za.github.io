@@ -107,6 +107,14 @@ export const DEFAULT_DELIVERY_RULES: Record<ShopKey, StoreDeliveryRule> = {
     minOrder: 0,
     lastVerified: '2026-12-01',
   },
+  takealot: {
+    store: 'takealot',
+    serviceName: 'Takealot Delivery (excludes delivery)',
+    fee: 0,
+    freeThreshold: null,
+    minOrder: 0,
+    lastVerified: '2026-12-30',
+  },
 };
 
 function round2(value: number): number {

@@ -63,6 +63,7 @@ function makePayload(): RawCataloguePayload {
         ],
       },
       clicks: empty,
+      takealot: empty,
     },
   };
 }

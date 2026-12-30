@@ -58,6 +58,7 @@ const STORE_OPTIONS: Array<{key: 'all' | ShopKey; label: string}> = [
   {key: 'makro', label: 'Makro'},
   {key: 'dischem', label: 'Dis-Chem'},
   {key: 'clicks', label: 'Clicks'},
+  {key: 'takealot', label: 'Takealot'},
 ];
 
 const SOURCE_LABELS: Record<ImageFinderSource, string> = {

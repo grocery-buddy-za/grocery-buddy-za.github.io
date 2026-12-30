@@ -29,7 +29,10 @@ const SHOPS = [
   {key: 'makro', url: 'https://www.makro.co.za'},
   {key: 'dischem', url: 'https://www.dischem.co.za'},
   {key: 'clicks', url: 'https://clicks.co.za'},
+  {key: 'takealot', url: 'https://www.takealot.com', onlineOnly: true, deferred: true},
 ];
+
+const DEFERRED_SHOPS = new Set(SHOPS.filter((s) => s.deferred).map((s) => s.key));
 
 const ALL_CATEGORIES = [...CLASSIFICATION_ORDER, 'other'];
 
@@ -149,6 +152,9 @@ async function main() {
     ALL_CATEGORIES.map((c) => [c, 0])
   );
   const indexItems = [];
+  const deferredItemsByShop = Object.fromEntries(
+    [...DEFERRED_SHOPS].map((k) => [k, []])
+  );
 
   const missingSourceShops = findShopsWithoutSourceCategory(payload.shops || {});
   if (missingSourceShops.length > 0) {
@@ -161,10 +167,13 @@ async function main() {
   for (const shop of SHOPS) {
     const rawShop = payload.shops?.[shop.key];
     const items = Array.isArray(rawShop?.items) ? rawShop.items : [];
+    const isDeferred = DEFERRED_SHOPS.has(shop.key);
     shopMetas[shop.key] = {
       validFrom: rawShop?.validFrom || '',
       validUntil: rawShop?.validUntil || '',
       itemCount: items.length,
+      ...(shop.onlineOnly ? {onlineOnly: true} : {}),
+      ...(isDeferred ? {deferred: true} : {}),
     };
 
     items.forEach((rawEntry, idx) => {
@@ -173,7 +182,8 @@ async function main() {
       const price = Number(item.price) || 0;
       if (!item.name || price <= 0) return;
 
-      const isNoCardOrMultiBuy = shop.key === 'dischem' || shop.key === 'clicks';
+      const isNoCardOrMultiBuy =
+        shop.key === 'dischem' || shop.key === 'clicks' || shop.key === 'takealot';
       const trimmedName = String(item.name || '').trim();
       const normSource = sourceCategory && sourceCategory.trim() ? sourceCategory : undefined;
       const detailed = classifyProductDetailed(trimmedName || item.name, {
@@ -199,9 +209,11 @@ async function main() {
           ? rawCardPrice
           : undefined;
       const card =
-        item.card ||
-        inferCardFromPromoText(shop.key, item.combo?.note, item.multiBuy?.note) ||
-        undefined;
+        shop.key === 'takealot'
+          ? undefined
+          : item.card ||
+            inferCardFromPromoText(shop.key, item.combo?.note, item.multiBuy?.note) ||
+            undefined;
       const eans = Array.isArray(item.eans) && item.eans.length > 0 ? item.eans : undefined;
       const comboNote =
         typeof item.combo?.note === 'string' && item.combo.note.trim()
@@ -279,9 +291,13 @@ async function main() {
         ...(item.url ? {url: item.url} : {}),
       };
 
-      indexItems.push(indexEntry);
-      categoryBuckets[category].push(fullEntry);
-      categoryCounts[category] += 1;
+      if (isDeferred) {
+        deferredItemsByShop[shop.key].push(indexEntry);
+      } else {
+        indexItems.push(indexEntry);
+        categoryBuckets[category].push(fullEntry);
+        categoryCounts[category] += 1;
+      }
     });
   }
 
@@ -300,7 +316,7 @@ async function main() {
     }
     return idx;
   };
-  const compactRows = indexItems.map((entry) => {
+  const encodeEntry = (entry) => {
     const dash = entry.id.lastIndexOf('-');
     const localIdx = dash >= 0 ? Number(entry.id.slice(dash + 1)) : 0;
     const storeIdx = storeIdxMap.get(entry.store) ?? 0;
@@ -330,7 +346,8 @@ async function main() {
     return Object.keys(meta).length > 0
       ? [storeIdx, localIdx, catIdx, entry.name, entry.price, meta]
       : [storeIdx, localIdx, catIdx, entry.name, entry.price];
-  });
+  };
+  const compactRows = indexItems.map(encodeEntry);
 
   const indexPayload = {
     v: 13,
@@ -351,7 +368,10 @@ async function main() {
 
   for (const shop of SHOPS) {
     const shopStoreIdx = storeIdxMap.get(shop.key);
-    const shopRows = compactRows.filter((row) => row[0] === shopStoreIdx);
+    const isDeferred = DEFERRED_SHOPS.has(shop.key);
+    const shopRows = isDeferred
+      ? (deferredItemsByShop[shop.key] || []).map(encodeEntry)
+      : compactRows.filter((row) => row[0] === shopStoreIdx);
     const shopCategoryCounts = Object.fromEntries(
       ALL_CATEGORIES.map((c) => [c, 0])
     );
@@ -364,6 +384,8 @@ async function main() {
       updated: payload.updated || '',
       shop: shop.key,
       isPartial: true,
+      ...(isDeferred ? {deferred: true} : {}),
+      ...(shop.onlineOnly ? {onlineOnly: true} : {}),
       totalItems: shopRows.length,
       shops: shopMetas,
       categoryCounts: shopCategoryCounts,

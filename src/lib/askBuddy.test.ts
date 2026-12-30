@@ -75,6 +75,7 @@ function makeFixtureCtx(): ToolExecutionContext {
       makro: {validFrom: '2026-12-01', validUntil: '2099-12-31', items: []},
       dischem: {validFrom: '2026-12-01', validUntil: '2099-12-31', items: []},
       clicks: {validFrom: '2026-12-01', validUntil: '2099-12-31', items: []},
+      takealot: {validFrom: '2026-12-01', validUntil: '2099-12-31', items: []},
     },
   };
 

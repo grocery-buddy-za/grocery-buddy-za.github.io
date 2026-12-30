@@ -15,6 +15,7 @@ export const MANIFEST_STORES = [
   'makro',
   'dischem',
   'clicks',
+  'takealot',
 ];
 
 export function getBrandBucketForKey(key) {

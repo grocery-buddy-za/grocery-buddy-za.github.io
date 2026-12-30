@@ -55,6 +55,7 @@ const SHOP_KEY_MAPPING: Record<string, string> = {
   dischem: 'dischem',
   'dis-chem': 'dischem',
   'dis chem': 'dischem',
+  takealot: 'takealot',
 };
 
 // Exact normalisation required for byName lookup

@@ -75,6 +75,7 @@ function makePayload(
       makro: overrides.makro ?? empty,
       dischem: overrides.dischem ?? empty,
       clicks: overrides.clicks ?? empty,
+      takealot: overrides.takealot ?? empty,
     },
   };
 }
@@ -92,6 +93,7 @@ function makeAllShopMetas(
     makro: overrides.makro ?? empty,
     dischem: overrides.dischem ?? empty,
     clicks: overrides.clicks ?? empty,
+    takealot: overrides.takealot ?? empty,
   };
 }
 

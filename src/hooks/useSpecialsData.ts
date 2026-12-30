@@ -113,7 +113,8 @@ function readSavedSpecialsFilters(): SavedSpecialsFilters {
     v === 'woolworths' ||
     v === 'makro' ||
     v === 'dischem' ||
-    v === 'clicks';
+    v === 'clicks' ||
+    v === 'takealot';
   const validCatKey = (v: unknown): v is CategoryKey =>
     CATEGORIES.some((c) => c.key === v);
 

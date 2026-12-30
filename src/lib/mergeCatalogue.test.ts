@@ -70,7 +70,7 @@ test('valid merge preserves every shop, date, updated field, and item field verb
     assert.equal(result.errors.length, 0);
     assert.equal(result.warnings.length, 0); // Makro 2027-02-07 is allowlisted
     assert.equal(result.updated, '2026-12-26');
-    assert.equal(result.totalItems, 8);
+    assert.equal(result.totalItems, 9);
 
     const written = JSON.parse(fs.readFileSync(outPath, 'utf8'));
     assert.equal(written.updated, '2026-12-26');
@@ -287,7 +287,7 @@ test('CLI exits 0 for valid files and 1 naming the shop for invalid files', () =
       {encoding: 'utf8'}
     );
     assert.equal(okRun.status, 0);
-    assert.match(okRun.stdout, /Merged 8 shops/);
+    assert.match(okRun.stdout, /Merged 9 shops/);
 
     fs.writeFileSync(
       path.join(shopsDir, 'makro.json'),

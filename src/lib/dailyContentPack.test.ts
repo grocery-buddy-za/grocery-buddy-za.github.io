@@ -937,6 +937,7 @@ test('daily pack skips expired shops and keeps working with remaining active sho
       shoprite: {validFrom: '2026-12-20', validUntil: '2026-12-27', itemCount: 100},
       clicks: {validFrom: '2026-12-20', validUntil: '2026-12-28', itemCount: 100},
       pnp: {validFrom: '2026-12-20', validUntil: '2027-03-01', itemCount: 100},
+      takealot: {validFrom: '2026-12-20', validUntil: '2026-12-28', itemCount: 0},
     },
   };
   const cat: IndexedProduct[] = [

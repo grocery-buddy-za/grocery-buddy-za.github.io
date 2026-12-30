@@ -312,6 +312,10 @@ const COMPETING_STORE_URL_HINTS: ReadonlyArray<{
     owners: ['spar'],
     pattern: /spar\.co\.za|\/img\/spar\/|\/product_images\/spar\//i,
   },
+  {
+    owners: ['takealot'],
+    pattern: /media\.takealot\.com|takealot\.com|\/img\/takealot\/|\/product_images\/takealot\//i,
+  },
 ];
 
 export function hasCompetingStoreUrlHost(

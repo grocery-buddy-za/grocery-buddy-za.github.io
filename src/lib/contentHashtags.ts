@@ -42,6 +42,7 @@ const RETAILER_TAGS: Record<ShopKey, string> = {
   makro: '#Makro',
   dischem: '#DisChem',
   clicks: '#Clicks',
+  takealot: '#Takealot',
 };
 
 const CATEGORY_TAGS: Partial<Record<CategoryKey, string[]>> = {

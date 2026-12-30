@@ -79,6 +79,7 @@ const DAILY_PACK_ALL_SHOPS: readonly ShopKey[] = [
   'makro',
   'dischem',
   'clicks',
+  'takealot',
 ];
 
 const loadedCanvasImageCache = new Map<string, HTMLImageElement>();

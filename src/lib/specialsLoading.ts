@@ -1,4 +1,4 @@
-import {getShopFreshness} from './format';
+import {getShopFreshness, getShopInfo} from './format';
 import type {IndexedProduct, ShopKey, ShopMeta} from '../types/grocery';
 
 export interface ShopCatalogueStatus {
@@ -96,9 +96,12 @@ export function resolveSpecialsDisplayState(
   }
 
   if (selectedShop !== 'all') {
-    const shopReady = fullCatalogueLoaded || selectedShopLoaded;
+    const isDeferred = Boolean(getShopInfo(selectedShop).deferred);
+    const shopReady = isDeferred
+      ? selectedShopLoaded
+      : fullCatalogueLoaded || selectedShopLoaded;
     if (!shopReady) {
-      if (selectedShopError || (fullCatalogueError && !isLoadingSelectedShop)) {
+      if (selectedShopError || (!isDeferred && fullCatalogueError && !isLoadingSelectedShop)) {
         return 'error';
       }
       return 'skeleton';

@@ -64,6 +64,7 @@ function makeMeta(until = '2026-12-31'): CatalogueMeta {
       makro: shop,
       dischem: shop,
       clicks: shop,
+      takealot: shop,
     },
   };
 }

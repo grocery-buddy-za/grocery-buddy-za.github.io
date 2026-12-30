@@ -575,12 +575,20 @@ export function NearbyStoresCard({
     retryLookup,
   } = useNearbyStores();
 
+  const isOnlineOnlyMode =
+    mode !== 'mix' && Boolean(SHOPS.find((s) => s.key === mode)?.onlineOnly);
+
   const visibleChains = useMemo<ShopKey[]>(() => {
     if (showAllChains) {
       return ['checkers', 'pnp', 'shoprite', 'spar', 'woolworths', 'makro', 'dischem', 'clicks'];
     }
-    if (mode !== 'mix') return [mode];
-    if (activeSplitStores.length > 0) return activeSplitStores;
+    if (mode !== 'mix') {
+      return SHOPS.find((s) => s.key === mode)?.onlineOnly ? [] : [mode];
+    }
+    const physicalSplit = activeSplitStores.filter(
+      (k) => !SHOPS.find((s) => s.key === k)?.onlineOnly
+    );
+    if (physicalSplit.length > 0) return physicalSplit;
     return ['checkers', 'pnp', 'shoprite', 'spar', 'woolworths', 'makro', 'dischem', 'clicks'];
   }, [mode, activeSplitStores, showAllChains]);
 
@@ -648,6 +656,31 @@ export function NearbyStoresCard({
       q ? `${shopLabel} near ${q}, South Africa` : `${shopLabel} South Africa`
     )}`;
   };
+
+  if (isOnlineOnlyMode && !showAllChains) {
+    const shopLabel = SHOPS.find((s) => s.key === mode)?.label || 'Selected shop';
+    return (
+      <section
+        id="nearest-shops-section"
+        className="rounded-2xl bg-white dark:bg-zinc-900 p-4 sm:p-5 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none flex flex-wrap items-center justify-between gap-3"
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <ShopLogo store={mode as ShopKey} size="sm" />
+          <p className="text-xs text-zinc-600 dark:text-zinc-300">
+            <strong className="text-zinc-900 dark:text-zinc-100">{shopLabel}</strong> is online only — no physical stores nearby. Prices shown exclude delivery.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowAllChains(true)}
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700"
+        >
+          <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Show physical stores</span>
+        </button>
+      </section>
+    );
+  }
 
   if (skipped) {
     return (

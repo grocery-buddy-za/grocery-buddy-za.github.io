@@ -197,7 +197,11 @@ export function ProductSheet({
       : 0;
 
   const headerParts: string[] = [];
-  if (loyalty.name) headerParts.push(loyalty.name);
+  if (shopInfo.onlineOnly) {
+    headerParts.push('Online only · excludes delivery');
+  } else if (loyalty.name) {
+    headerParts.push(loyalty.name);
+  }
   if (fresh.label) headerParts.push(fresh.label);
 
   return (
@@ -407,6 +411,15 @@ export function ProductSheet({
               )}
 
               <ProductMultiBuyLine product={product} ownedCards={ownedCards} />
+
+              {!product.multiBuy && product.combo?.detailText && (
+                <p
+                  data-testid="product-sheet-combo-note"
+                  className="mt-1.5 text-xs font-semibold text-[var(--gb-savings)]"
+                >
+                  {product.combo.detailText}
+                </p>
+              )}
 
               <p className="mt-1.5 text-xs text-[var(--gb-text-muted)]">
                 {effectiveValidUntil

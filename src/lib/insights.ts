@@ -216,6 +216,7 @@ const STORE_ORDER: ShopKey[] = [
   'makro',
   'dischem',
   'clicks',
+  'takealot',
 ];
 
 export function computeBasketSplit(

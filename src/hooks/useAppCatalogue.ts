@@ -7,6 +7,7 @@ import {
   shouldFetchFullCatalogue,
   shouldSkipCatalogueReindex,
 } from '../lib/catalogueRefresh';
+import {SHOPS} from '../data/categories';
 import {recordCatalogueSnapshot} from '../lib/insights';
 import {
   indexCatalogue,
@@ -53,6 +54,32 @@ function createTimeoutSignal(ms: number): {
     signal: controller.signal,
     cleanup: () => clearTimeout(timer),
   };
+}
+
+const DEFERRED_SHOP_KEYS: readonly ShopKey[] = SHOPS.filter((s) => s.deferred).map(
+  (s) => s.key
+);
+const DEFERRED_SHOP_SET = new Set<ShopKey>(DEFERRED_SHOP_KEYS);
+
+function isDataSaverEnabled(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const conn = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection;
+  return Boolean(conn?.saveData);
+}
+
+function mergePreservingDeferredShops(
+  prev: IndexedProduct[],
+  next: IndexedProduct[]
+): IndexedProduct[] {
+  if (DEFERRED_SHOP_SET.size === 0) return next;
+  const nextIds = new Set(next.map((p) => p.id));
+  const kept: IndexedProduct[] = [];
+  for (const item of prev) {
+    if (DEFERRED_SHOP_SET.has(item.store) && !nextIds.has(item.id)) {
+      kept.push(item);
+    }
+  }
+  return kept.length > 0 ? [...next, ...kept] : next;
 }
 
 export function useAppCatalogue(
@@ -223,7 +250,9 @@ export function useAppCatalogue(
                   isActive
                 );
                 if (indexed && isActive()) {
-                  setCatalogue(indexed.products);
+                  setCatalogue((prev) =>
+                    mergePreservingDeferredShops(prev, indexed.products)
+                  );
                   setCatalogueMeta(indexed.meta);
                   setCatalogueStatus('ready');
                   setCatalogueWarning(null);
@@ -291,7 +320,9 @@ export function useAppCatalogue(
                   isActive
                 );
                 if (indexed && isActive()) {
-                  setCatalogue(indexed.products);
+                  setCatalogue((prev) =>
+                    mergePreservingDeferredShops(prev, indexed.products)
+                  );
                   setCatalogueMeta(indexed.meta);
                   setCatalogueStatus('ready');
                   setCatalogueWarning(null);
@@ -355,7 +386,8 @@ export function useAppCatalogue(
 
   const fetchAndApplyShopCatalogue = useCallback(
     async (shop: ShopKey, force = false): Promise<boolean> => {
-      if (fullCatalogueLoadedRef.current) return true;
+      const isDeferred = DEFERRED_SHOP_SET.has(shop);
+      if (!isDeferred && fullCatalogueLoadedRef.current) return true;
       if (!force && loadedShopsRef.current.has(shop)) return true;
       const inflight = shopLoadPromisesRef.current.get(shop);
       if (inflight && !force) return inflight;
@@ -371,7 +403,7 @@ export function useAppCatalogue(
             return next;
           });
         }
-        const timeout = createTimeoutSignal(12_000);
+        const timeout = createTimeoutSignal(isDeferred ? 25_000 : 12_000);
         try {
           const res = await fetch(`/catalogue-shop-${shop}.json`, {
             cache: 'no-cache',
@@ -381,7 +413,7 @@ export function useAppCatalogue(
             return false;
           }
           const shopPayload = (await res.json()) as CatalogueSplitIndexPayload;
-          if (!mountedRef.current || fullCatalogueLoadedRef.current) {
+          if (!mountedRef.current || (!isDeferred && fullCatalogueLoadedRef.current)) {
             return fullCatalogueLoadedRef.current;
           }
           if (!Array.isArray(shopPayload?.rows) || !Array.isArray(shopPayload?.stores)) {
@@ -391,12 +423,12 @@ export function useAppCatalogue(
             shopPayload,
             'network',
             Date.now(),
-            () => mountedRef.current && !fullCatalogueLoadedRef.current
+            () => mountedRef.current && (isDeferred || !fullCatalogueLoadedRef.current)
           );
           if (!indexed || !mountedRef.current) {
-            return fullCatalogueLoadedRef.current;
+            return !isDeferred && fullCatalogueLoadedRef.current;
           }
-          if (fullCatalogueLoadedRef.current) {
+          if (!isDeferred && fullCatalogueLoadedRef.current) {
             return true;
           }
           setCatalogue((prev) =>
@@ -428,7 +460,7 @@ export function useAppCatalogue(
               delete next[shop];
               return next;
             });
-            if (!succeeded && !fullCatalogueLoadedRef.current) {
+            if (!succeeded && (isDeferred || !fullCatalogueLoadedRef.current)) {
               setShopErrors((prev) => ({
                 ...prev,
                 [shop]:
@@ -447,9 +479,29 @@ export function useAppCatalogue(
     []
   );
 
+  // Once the core 8-shop catalogue is ready, lazily fetch deferred large shops
+  // (e.g. Takealot) in the background without blocking the other shops.
+  useEffect(() => {
+    if (!fullCatalogueLoaded || DEFERRED_SHOP_KEYS.length === 0) return;
+    if (isDataSaverEnabled()) return;
+    const timer = window.setTimeout(() => {
+      if (!mountedRef.current) return;
+      for (const shop of DEFERRED_SHOP_KEYS) {
+        if (!loadedShopsRef.current.has(shop)) {
+          void fetchAndApplyShopCatalogue(shop, false);
+        }
+      }
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [fullCatalogueLoaded, fetchAndApplyShopCatalogue]);
+
   const ensureShopCatalogue = useCallback(
     (shop: ShopKey) => {
-      if (fullCatalogueLoadedRef.current || loadedShopsRef.current.has(shop)) {
+      const isDeferred = DEFERRED_SHOP_SET.has(shop);
+      if (loadedShopsRef.current.has(shop)) {
+        return Promise.resolve(true);
+      }
+      if (!isDeferred && fullCatalogueLoadedRef.current) {
         return Promise.resolve(true);
       }
       return fetchAndApplyShopCatalogue(shop, false);

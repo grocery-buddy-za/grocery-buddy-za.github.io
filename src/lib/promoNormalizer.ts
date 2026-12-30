@@ -70,6 +70,7 @@ export function getCardDisplayName(
       if (store === 'dischem') return 'Better Rewards';
       if (store === 'clicks') return 'ClubCard';
       if (store === 'spar') return 'SPAR Rewards';
+      if (store === 'takealot') return 'No loyalty card';
       return 'loyalty card';
   }
 }
@@ -407,6 +408,7 @@ export function normalizeCataloguePromoItem(
   if (!item.name || rawPrice <= 0) return item;
 
   const isPharmacy = store === 'dischem' || store === 'clicks';
+  const isTakealot = store === 'takealot';
   const rawSingleEst =
     typeof item.combo?.singleEst === 'number' &&
     Number.isFinite(item.combo.singleEst) &&
@@ -427,6 +429,28 @@ export function normalizeCataloguePromoItem(
       }
     }
     return item;
+  }
+
+  // Takealot uses `price` as the price everyone pays: no loyalty card price, no multi-buy.
+  // "Deal: ..." in combo.note is a discount already included in price — keep it as a label only.
+  if (isTakealot) {
+    const cleanNote =
+      typeof item.combo?.note === 'string' && item.combo.note.trim()
+        ? item.combo.note.trim()
+        : undefined;
+    const cleaned = {...item};
+    delete cleaned.card;
+    delete cleaned.cardPrice;
+    delete cleaned.multiBuy;
+    if (cleanNote) {
+      cleaned.combo = {
+        packQty: 1,
+        note: cleanNote,
+      };
+    } else if (cleaned.combo) {
+      delete cleaned.combo;
+    }
+    return cleaned;
   }
 
   // Pharmacy stores intentionally stay single-unit without cardPrice/multiBuy overrides,

@@ -306,7 +306,14 @@ export function computeResultsComparison(
     let travelLabel = "Travel isn't included";
     let rowTravelBasis: TravelCostBasis = travelBasis;
 
-    if (mode === 'delivery') {
+    const isOnlineOnly = Boolean(getShopInfo(base.store).onlineOnly);
+
+    if (isOnlineOnly) {
+      travelCost = 0;
+      travelIncluded = false;
+      rowTravelBasis = 'delivery';
+      travelLabel = 'Online only · excludes delivery';
+    } else if (mode === 'delivery') {
       const del = computeDeliveryFeeForSubtotal(rule, base.goodsTotal);
       deliveryFee = del.fee;
       qualifiesFree = del.qualifiesFree;
@@ -337,7 +344,7 @@ export function computeResultsComparison(
       : 0;
 
     const freeDeliveryHint =
-      mode === 'delivery'
+      !isOnlineOnly && mode === 'delivery'
         ? findUnlockFreeDeliveryHint({
             store: base.store,
             itemsTotal: base.goodsTotal,
@@ -528,7 +535,42 @@ export function computeResultsComparison(
         let splitTravelBasis: TravelCostBasis = travelBasis;
         let travelLabel = '';
 
-        if (mode === 'delivery') {
+        const onlineA = Boolean(getShopInfo(sA).onlineOnly);
+        const onlineB = Boolean(getShopInfo(sB).onlineOnly);
+
+        if (onlineA || onlineB) {
+          const otherStore = onlineA ? sB : sA;
+          const otherRow = onlineA ? rowB : rowA;
+          const otherSub = onlineA ? subB : subA;
+          const onlineStore = onlineA ? sA : sB;
+          const onlineLabel = onlineA ? rowA.label : rowB.label;
+          if (mode === 'delivery') {
+            const otherRule = deliveryRules[otherStore] ?? DEFAULT_DELIVERY_RULES[otherStore];
+            const otherFee = computeDeliveryFeeForSubtotal(otherRule, otherSub).fee;
+            deliveryFeesByStore[otherStore] = otherFee;
+            deliveryFeesByStore[onlineStore] = 0;
+            travelCost = round2(otherFee);
+            travelIncluded = false;
+            splitTravelBasis = 'delivery';
+            travelLabel =
+              otherFee > 0
+                ? `${formatZar(otherFee)} ${otherRow.label} delivery (${onlineLabel} excludes delivery)`
+                : `Free ${otherRow.label} delivery (${onlineLabel} excludes delivery)`;
+          } else {
+            const otherFuel =
+              otherRow.distanceKm !== null
+                ? computeRoundTripFuelCost(otherRow.distanceKm, fuel)
+                : 0;
+            if (otherFuel > 0) fuelCostsByStore[otherStore] = otherFuel;
+            travelCost = round2(otherFuel);
+            travelIncluded = false;
+            splitTravelBasis = otherFuel > 0 ? 'fuel' : 'extra_stop';
+            travelLabel =
+              otherFuel > 0
+                ? `${formatZar(otherFuel)} return fuel (${onlineLabel} excludes delivery)`
+                : `${onlineLabel} online only · excludes delivery`;
+          }
+        } else if (mode === 'delivery') {
           const ruleA = deliveryRules[sA] ?? DEFAULT_DELIVERY_RULES[sA];
           const ruleB = deliveryRules[sB] ?? DEFAULT_DELIVERY_RULES[sB];
           const feeA = computeDeliveryFeeForSubtotal(ruleA, subA).fee;

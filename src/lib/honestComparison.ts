@@ -171,7 +171,8 @@ export function getSingleStoreMessage(storeOrLabel: ShopKey | string): string {
     storeOrLabel === 'woolworths' ||
     storeOrLabel === 'makro' ||
     storeOrLabel === 'dischem' ||
-    storeOrLabel === 'clicks';
+    storeOrLabel === 'clicks' ||
+    storeOrLabel === 'takealot';
   const label = isKnownKey
     ? getShopInfo(storeOrLabel).label
     : String(storeOrLabel);

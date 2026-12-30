@@ -42,6 +42,7 @@ const STORE_BORDER_CLASS: Record<ShopKey, string> = {
   makro: 'border-l-4 border-l-sky-700',
   dischem: 'border-l-4 border-l-emerald-700',
   clicks: 'border-l-4 border-l-indigo-700',
+  takealot: 'border-l-4 border-l-[#0B79BF]',
 };
 
 export function OrderPdfModal({
@@ -334,10 +335,16 @@ export function OrderPdfModal({
                     >
                       <h3 className="text-xs font-bold text-zinc-900">
                         {section.label} ({section.items.length})
+                        {section.onlineOnly ? ' · Online only' : ''}
                       </h3>
                       {includePrices && (
                         <span className="font-mono text-xs font-bold text-zinc-900 tabular-nums">
                           {formatZar(section.subtotal)}
+                          {section.onlineOnly ? (
+                            <span className="ml-1 font-sans font-normal text-zinc-600">
+                              excludes delivery
+                            </span>
+                          ) : null}
                         </span>
                       )}
                     </div>

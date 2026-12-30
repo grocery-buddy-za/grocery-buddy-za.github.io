@@ -13,6 +13,8 @@ export interface ShopConfig {
   color: string;
   limitedSelection?: boolean;
   limitedNote?: string;
+  onlineOnly?: boolean;
+  deferred?: boolean;
 }
 
 export const SHOPS: ShopConfig[] = [
@@ -71,6 +73,15 @@ export const SHOPS: ShopConfig[] = [
     logo: '/store-clicks.svg',
     url: 'https://clicks.co.za',
     color: '#11468F',
+  },
+  {
+    key: 'takealot',
+    label: 'Takealot',
+    logo: '/store-takealot.svg',
+    url: 'https://www.takealot.com',
+    color: '#0B79BF',
+    onlineOnly: true,
+    deferred: true,
   },
 ];
 

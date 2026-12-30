@@ -30,6 +30,7 @@ function makeIndexed(items: Array<RawCatalogueItem & {store: ShopKey}>) {
     makro: {validFrom: '2026-12-01', validUntil: '2026-12-31', items: [] as RawCatalogueItem[]},
     dischem: {validFrom: '2026-12-01', validUntil: '2026-12-31', items: [] as RawCatalogueItem[]},
     clicks: {validFrom: '2026-12-01', validUntil: '2026-12-31', items: [] as RawCatalogueItem[]},
+    takealot: {validFrom: '2026-12-01', validUntil: '2026-12-31', items: [] as RawCatalogueItem[]},
   };
   for (const {store, ...raw} of items) {
     shops[store].items.push(raw);
@@ -268,6 +269,7 @@ test('Basket Index rule lookup maps all 7 core staples and computeTierSnapshot r
       makro: 'Makro',
       dischem: 'Dis-Chem',
       clicks: 'Clicks',
+      takealot: 'Takealot',
     },
     currentDate: '2026-12-25',
   });

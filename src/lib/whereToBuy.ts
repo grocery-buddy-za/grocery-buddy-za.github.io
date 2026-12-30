@@ -478,7 +478,12 @@ export function buildWhereToBuyRankings(params: {
     byId,
     ownedCards = [],
   } = params;
-  const activeRows = comparisonRows.filter((r) => r.totalNeeds > 0 && r.matchedCount > 0);
+  const onlineOnlyKeys = new Set(
+    SHOPS.filter((s) => s.onlineOnly).map((s) => s.key)
+  );
+  const activeRows = comparisonRows.filter(
+    (r) => r.totalNeeds > 0 && r.matchedCount > 0 && !onlineOnlyKeys.has(r.store)
+  );
   if (activeRows.length === 0) {
     return {
       rows: [],

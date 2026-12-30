@@ -116,6 +116,7 @@ export default defineConfig(() => {
           'store-makro.svg',
           'store-dischem.svg',
           'store-clicks.svg',
+          'store-takealot.svg',
           'privacy.html',
           'delete-account.html',
           'splash.js',
