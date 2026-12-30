@@ -45,6 +45,7 @@ export function useBuddyDraft({
   const [itemInput, setItemInput] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [pendingDuplicates, setPendingDuplicates] = useState<PendingDraftDuplicate[]>([]);
+  const [pinnedOverrides, setPinnedOverrides] = useState<Record<string, string>>({});
 
   useEffect(() => {
     try {
@@ -141,11 +142,38 @@ export function useBuddyDraft({
     setActivePresetId(null);
   }, []);
 
-  const removeDraftItem = useCallback((id: string) => {
-    setDraftItems((prev) => prev.filter((item) => item.id !== id));
-    setPendingDuplicates((prev) => prev.filter((p) => p.existingId !== id));
-    setActivePresetId(null);
+  const setDraftOverride = useCallback((label: string, productId: string | null) => {
+    const key = label.trim().toLowerCase();
+    if (!key) return;
+    setPinnedOverrides((prev) => {
+      if (!productId) {
+        if (!(key in prev)) return prev;
+        const next = {...prev};
+        delete next[key];
+        return next;
+      }
+      return {...prev, [key]: productId};
+    });
   }, []);
+
+  const removeDraftItem = useCallback(
+    (id: string) => {
+      const removed = draftItems.find((item) => item.id === id);
+      setDraftItems((prev) => prev.filter((item) => item.id !== id));
+      if (removed) {
+        const key = removed.label.trim().toLowerCase();
+        setPinnedOverrides((curr) => {
+          if (!(key in curr)) return curr;
+          const next = {...curr};
+          delete next[key];
+          return next;
+        });
+      }
+      setPendingDuplicates((prev) => prev.filter((p) => p.existingId !== id));
+      setActivePresetId(null);
+    },
+    [draftItems]
+  );
 
   const appendConfirmedVoiceItems = useCallback((confirmed: ListItem[]) => {
     const queued: PendingDraftDuplicate[] = [];
@@ -223,6 +251,7 @@ export function useBuddyDraft({
   const clearDraftState = useCallback(() => {
     setDraftItems([]);
     setPendingDuplicates([]);
+    setPinnedOverrides({});
     setActivePresetId(null);
     setItemInput('');
     try {
@@ -245,6 +274,8 @@ export function useBuddyDraft({
     itemSuggestions,
     pendingDuplicate: pendingDuplicates[0] ?? null,
     resolvePendingDuplicate,
+    pinnedOverrides,
+    setDraftOverride,
     addItemsToDraft,
     updateDraftQty,
     removeDraftItem,

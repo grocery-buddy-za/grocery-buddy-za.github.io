@@ -10,6 +10,7 @@ import {
   compareOffersByValue,
   computeProductCostForQty,
 } from './matcher';
+import {isSafeStapleSubstitute} from './stapleRules';
 import {formatMultiBuyLabel} from './promoNormalizer';
 import {
   buildCanonicalProductKey,
@@ -202,6 +203,9 @@ function computeSubstituteScore(
   // Never compare different sizes as the same — even for substitutes.
   if (!isSameCanonicalSize(sourceSize, candSize)) return 0;
   if (source.category && cand.category && source.category !== cand.category) {
+    return 0;
+  }
+  if (!isSafeStapleSubstitute(source, cand)) {
     return 0;
   }
   if (sourceTokens.length === 0 || candTokens.length === 0) return 0;

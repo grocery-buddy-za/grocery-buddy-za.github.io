@@ -122,7 +122,7 @@ interface MainAppViewsProps {
       substitutes: import('../../types/grocery').SubstituteSuggestion[]
     ) => void;
     handleUpdateNeedQty: (needId: string, delta: number) => void;
-    handleSearchList: (rawText: string, append: boolean) => {matched: number; missed: string[]};
+    handleSearchList: (rawText: string, append: boolean, pinnedOverrides?: Record<string, string>) => {matched: number; missed: string[]};
     handleQuickAddProduct: (prod: IndexedProduct) => void;
     handleSyncOrderFromNeeds: () => void;
     handleToggleOrder: (id: string) => void;
@@ -539,11 +539,11 @@ export function MainAppViews({
                     }))
                   }
                   onOpenFamilySync={onOpenFamilySync}
-                  onSearchList={(rawText, append) => {
+                  onSearchList={(rawText, append, pinnedOverrides) => {
                     void onEnsureFullCatalogue?.();
                     trackEvent('compare_run');
                     recordMeaningfulInstallAction();
-                    return actions.handleSearchList(rawText, append);
+                    return actions.handleSearchList(rawText, append, pinnedOverrides);
                   }}
                   onQuickAddProduct={actions.handleQuickAddProduct}
                   onSyncOrderFromNeeds={actions.handleSyncOrderFromNeeds}

@@ -1,8 +1,9 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {
-  buildDraftPriceMapFromLabels,
+  buildDraftMatchMapFromLabels,
   computeDraftBasketEstimate,
   type DraftItem,
+  type DraftItemMatch,
 } from '../lib/basketEstimate';
 import {filterCurrentSpecials, formatZar} from '../lib/format';
 import {useJhbTodayIso} from './useJhbTodayIso';
@@ -34,6 +35,7 @@ export function useBuddyComparison({
   order,
   customItems,
   draftItems,
+  pinnedOverrides,
   spent,
   singleQuery,
   singleSortMode,
@@ -54,6 +56,7 @@ export function useBuddyComparison({
   order: Record<string, number>;
   customItems: CustomListItem[];
   draftItems: DraftItem[];
+  pinnedOverrides?: Record<string, string>;
   spent: number;
   singleQuery: string;
   singleSortMode: SingleItemSortMode;
@@ -160,11 +163,40 @@ export function useBuddyComparison({
     return [...seen].sort().join('\n');
   }, [draftItems]);
 
-  const draftPriceMap = useMemo(() => {
-    if (!fullCatalogueLoaded) return new Map<string, number>();
+  const pinnedSignature = useMemo(() => {
+    if (!pinnedOverrides) return '';
+    return Object.entries(pinnedOverrides)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${k}=${v}`)
+      .join('\n');
+  }, [pinnedOverrides]);
+
+  const draftMatchMap = useMemo(() => {
+    if (!fullCatalogueLoaded) return new Map<string, DraftItemMatch>();
     const labels = draftLabelSignature ? draftLabelSignature.split('\n') : [];
-    return buildDraftPriceMapFromLabels(labels, activeCatalogue, ownedCards, true);
-  }, [draftLabelSignature, activeCatalogue, ownedCards, fullCatalogueLoaded]);
+    return buildDraftMatchMapFromLabels(
+      labels,
+      activeCatalogue,
+      ownedCards,
+      true,
+      pinnedOverrides
+    );
+  }, [
+    draftLabelSignature,
+    activeCatalogue,
+    ownedCards,
+    fullCatalogueLoaded,
+    pinnedSignature,
+    pinnedOverrides,
+  ]);
+
+  const draftPriceMap = useMemo(() => {
+    const prices = new Map<string, number>();
+    for (const [k, match] of draftMatchMap.entries()) {
+      prices.set(k, match.unitPrice);
+    }
+    return prices;
+  }, [draftMatchMap]);
 
   const draftEstimate = useMemo(
     () => computeDraftBasketEstimate(draftItems, draftPriceMap),
@@ -199,6 +231,7 @@ export function useBuddyComparison({
     whatsappShareHref,
     handleCopyShareableLink,
     sortedSingleResult,
+    draftMatchMap,
     draftPriceMap,
     draftEstimate,
     bestSingleShop,

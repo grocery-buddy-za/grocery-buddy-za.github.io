@@ -19,6 +19,10 @@ import {
   normalizeProductKeyName,
   parseBasketPackSize,
 } from '../src/lib/basketIndex';
+import {
+  getStapleRuleForBasketIndexId,
+  isCompoundTrapForStaple,
+} from '../src/lib/stapleRules';
 
 const ROOT = process.cwd();
 const CATALOGUE_PATH = path.join(ROOT, 'public', 'catalogue.json');
@@ -54,6 +58,12 @@ function scoreCandidate(item, spec, tier, knownEans) {
   // Strict pack size check — never propose wrong-size items
   const sizeCheck = doesPackSizeMatchSpec(item.name, spec);
   if (!sizeCheck.ok) return null;
+
+  // Shared staple rule trap/exclusion check (same rules as Quick list, Buddy & Cheapest store)
+  const sharedRule = getStapleRuleForBasketIndexId(spec.id);
+  if (sharedRule && isCompoundTrapForStaple(item.name, sharedRule)) {
+    return null;
+  }
 
   // Exclude unrelated variants
   for (const ex of spec.excludeKeywords || []) {

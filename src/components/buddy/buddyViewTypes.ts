@@ -59,7 +59,7 @@ export interface BuddyViewProps {
   onAddWatchQuery: (query: string, targetPrice?: number) => void;
   onRemoveWatchId: (id: string) => void;
   onOpenFamilySync: () => void;
-  onSearchList: (rawText: string, append: boolean) => {matched: number; missed: string[]};
+  onSearchList: (rawText: string, append: boolean, pinnedOverrides?: Record<string, string>) => {matched: number; missed: string[]};
   onQuickAddProduct: (prod: IndexedProduct) => void;
   onSyncOrderFromNeeds: () => void;
   onSmartFill: () => {total: number; dropped: number; downsized?: number; swapped?: number};

@@ -18,6 +18,17 @@ import {
   paydayBasketTotal,
 } from './paydayStaples';
 
+function inferFixtureSize(name: string): IndexedProduct['size'] {
+  const m = name.match(/\b(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)\b/i);
+  if (!m) return null;
+  const val = Number(m[1].replace(',', '.'));
+  const unit = m[2].toLowerCase();
+  if (unit === 'kg') return {base: Math.round(val * 1000), vol: false};
+  if (unit === 'g') return {base: Math.round(val), vol: false};
+  if (unit === 'l') return {base: Math.round(val * 1000), vol: true};
+  return {base: Math.round(val), vol: true};
+}
+
 function makeProduct(
   overrides: Partial<IndexedProduct> & {id: string; name: string; store: ShopKey; price: number}
 ): IndexedProduct {
@@ -26,10 +37,10 @@ function makeProduct(
     normalizedKey: overrides.name.toLowerCase(),
     cardPrice: overrides.cardPrice ?? overrides.price,
     card: overrides.card ?? null,
-    category: 'groceries',
-    aisleKey: 'groceries',
-    aisle: 'Groceries',
-    size: null,
+    category: 'pantry',
+    aisleKey: 'pantry-staples',
+    aisle: 'Food Cupboard',
+    size: inferFixtureSize(overrides.name),
     combo: {isCombo: false, count: 1},
     multiBuy: null,
     unitPrice: null,

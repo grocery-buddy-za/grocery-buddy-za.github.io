@@ -1,4 +1,4 @@
-import {CATEGORIES} from '../data/categories';
+import {CATEGORIES, SHOPS} from '../data/categories';
 import type {
   CategoryKey,
   IndexedProduct,
@@ -11,6 +11,22 @@ import {
   normalizeSaText,
   searchSingleItemComparison,
 } from './matcher';
+
+const SHOP_LABEL_MAP = new Map(SHOPS.map((s) => [s.key, s.label]));
+
+export interface DraftMatchAlternative {
+  product: IndexedProduct;
+  unitPrice: number;
+  shopLabel: string;
+}
+
+export interface DraftItemMatch {
+  product: IndexedProduct;
+  unitPrice: number;
+  shopLabel: string;
+  alternatives: DraftMatchAlternative[];
+  isPinned: boolean;
+}
 
 export interface DraftItem {
   id: string;
@@ -573,21 +589,114 @@ export function normalizeDraftPriceKey(label: string): string {
   return label.trim().toLowerCase();
 }
 
+export function buildDraftMatchMapFromLabels(
+  labels: string[],
+  catalogue: IndexedProduct[],
+  ownedCards: LoyaltyCardKey[] = [],
+  fullCatalogueLoaded = true,
+  pinnedOverrides?: Record<string, string>
+): Map<string, DraftItemMatch> {
+  const matches = new Map<string, DraftItemMatch>();
+  if (!fullCatalogueLoaded || catalogue.length === 0) return matches;
+  const byId = pinnedOverrides && Object.keys(pinnedOverrides).length > 0
+    ? new Map(catalogue.map((p) => [p.id, p]))
+    : null;
+
+  for (const raw of labels) {
+    const key = normalizeDraftPriceKey(raw);
+    if (!key || matches.has(key)) continue;
+
+    const res = searchSingleItemComparison(raw, catalogue, ownedCards);
+    const seenIds = new Set<string>();
+    const alts: DraftMatchAlternative[] = [];
+
+    if (res) {
+      for (const storeRes of res.perStore) {
+        const candidates = [
+          ...(storeRes.best ? [storeRes.best] : []),
+          ...storeRes.alternatives,
+        ];
+        for (const p of candidates) {
+          if (seenIds.has(p.id)) continue;
+          seenIds.add(p.id);
+          alts.push({
+            product: p,
+            unitPrice: getSingleUnitPrice(p, ownedCards),
+            shopLabel: SHOP_LABEL_MAP.get(p.store) ?? p.store,
+          });
+        }
+      }
+      if (res.cheapestProduct && !seenIds.has(res.cheapestProduct.id)) {
+        seenIds.add(res.cheapestProduct.id);
+        alts.push({
+          product: res.cheapestProduct,
+          unitPrice: getSingleUnitPrice(res.cheapestProduct, ownedCards),
+          shopLabel:
+            SHOP_LABEL_MAP.get(res.cheapestProduct.store) ??
+            res.cheapestProduct.store,
+        });
+      }
+    }
+
+    alts.sort((a, b) => a.unitPrice - b.unitPrice);
+
+    const overrideId = pinnedOverrides?.[key];
+    const pinnedProd = overrideId && byId ? byId.get(overrideId) ?? null : null;
+
+    if (pinnedProd) {
+      const pinnedAlt: DraftMatchAlternative = {
+        product: pinnedProd,
+        unitPrice: getSingleUnitPrice(pinnedProd, ownedCards),
+        shopLabel: SHOP_LABEL_MAP.get(pinnedProd.store) ?? pinnedProd.store,
+      };
+      if (!seenIds.has(pinnedProd.id)) {
+        alts.unshift(pinnedAlt);
+      }
+      matches.set(key, {
+        product: pinnedAlt.product,
+        unitPrice: pinnedAlt.unitPrice,
+        shopLabel: pinnedAlt.shopLabel,
+        alternatives: alts,
+        isPinned: true,
+      });
+    } else if (res?.cheapestProduct) {
+      const chosen =
+        alts.find((a) => a.product.id === res.cheapestProduct!.id) ?? {
+          product: res.cheapestProduct,
+          unitPrice: getSingleUnitPrice(res.cheapestProduct, ownedCards),
+          shopLabel:
+            SHOP_LABEL_MAP.get(res.cheapestProduct.store) ??
+            res.cheapestProduct.store,
+        };
+      matches.set(key, {
+        product: chosen.product,
+        unitPrice: chosen.unitPrice,
+        shopLabel: chosen.shopLabel,
+        alternatives: alts,
+        isPinned: false,
+      });
+    }
+  }
+  return matches;
+}
+
 export function buildDraftPriceMapFromLabels(
   labels: string[],
   catalogue: IndexedProduct[],
   ownedCards: LoyaltyCardKey[] = [],
-  fullCatalogueLoaded = true
+  fullCatalogueLoaded = true,
+  pinnedOverrides?: Record<string, string>
 ): Map<string, number> {
   const prices = new Map<string, number>();
-  if (!fullCatalogueLoaded || catalogue.length === 0) return prices;
-  for (const raw of labels) {
-    const key = normalizeDraftPriceKey(raw);
-    if (!key || prices.has(key)) continue;
-    const res = searchSingleItemComparison(raw, catalogue, ownedCards);
-    if (res?.cheapestProduct) {
-      prices.set(key, getSingleUnitPrice(res.cheapestProduct, ownedCards));
-    }
+  const matches = buildDraftMatchMapFromLabels(
+    labels,
+    catalogue,
+    ownedCards,
+    fullCatalogueLoaded,
+    pinnedOverrides
+  );
+  for (const [key, match] of matches.entries()) {
+    prices.set(key, match.unitPrice);
   }
   return prices;
 }

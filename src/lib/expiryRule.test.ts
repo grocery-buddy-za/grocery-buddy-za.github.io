@@ -34,12 +34,23 @@ import {filterCompactSearchIndex} from './specialsSearch';
 import {parseShoppingList} from './voiceListParser';
 import type {CatalogueMeta, IndexedProduct, ShopKey} from '../types/grocery';
 
+function inferFixtureSize(name: string): IndexedProduct['size'] {
+  const m = name.match(/\b(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)\b/i);
+  if (!m) return null;
+  const val = Number(m[1].replace(',', '.'));
+  const unit = m[2].toLowerCase();
+  if (unit === 'kg') return {base: Math.round(val * 1000), vol: false};
+  if (unit === 'g') return {base: Math.round(val), vol: false};
+  if (unit === 'l') return {base: Math.round(val * 1000), vol: true};
+  return {base: Math.round(val), vol: true};
+}
+
 function makeProduct(overrides: Partial<IndexedProduct> & {id: string; store: ShopKey; name: string; price: number}): IndexedProduct {
   const lowerName = overrides.name.toLowerCase();
   return {
     category: 'pantry',
     aisle: 'Pantry',
-    aisleKey: 'pantry',
+    aisleKey: 'pantry-staples',
     cardPrice: overrides.price,
     card: null,
     multiBuy: null,
@@ -54,7 +65,7 @@ function makeProduct(overrides: Partial<IndexedProduct> & {id: string; store: Sh
       badgeText: '',
       detailText: '',
     },
-    size: null,
+    size: inferFixtureSize(overrides.name),
     unitDisplay: '',
     url: '',
     lowerName,

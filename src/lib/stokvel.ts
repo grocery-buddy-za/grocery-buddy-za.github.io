@@ -24,6 +24,7 @@ import {
 import {computeSplitBasketSaving} from './splitBasketSaving';
 import {computeRoundTripFuelCost} from './trueCost';
 import {buildShareFooterLine} from './shareLinks';
+import {matchesStapleRule} from './stapleRules';
 
 export interface HamperTemplateDef {
   key: Exclude<StokvelHamperTemplateKey, 'custom'>;
@@ -441,8 +442,18 @@ export function priceStokvelHamper(params: {
 
   const lineMatches: HamperLineMatch[] = lines.map((line) => {
     const totalQty = Math.max(1, line.qtyPerHamper * hamperCount);
-    const parsed = parseSingleQuery(line.query);
-    const scored = scoreCandidatesForQuery(parsed, catalogue, false, ownedCards);
+    const baseParsed = parseSingleQuery(line.query);
+    const parsed =
+      stokvel.sharedBulkBuy && baseParsed.stapleRule
+        ? {...baseParsed, stapleRule: null}
+        : baseParsed;
+    const rawScored = scoreCandidatesForQuery(parsed, catalogue, false, ownedCards);
+    const scored =
+      stokvel.sharedBulkBuy && baseParsed.stapleRule
+        ? rawScored.filter((x) =>
+            matchesStapleRule(x.c, baseParsed.stapleRule!, {ignoreSize: true})
+          )
+        : rawScored;
 
     const bestByStore: Partial<Record<ShopKey, IndexedProduct>> = {};
     const unitCostByStore: Partial<Record<ShopKey, number>> = {};

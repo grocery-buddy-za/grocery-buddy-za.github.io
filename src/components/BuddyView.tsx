@@ -128,7 +128,7 @@ export function BuddyView({
     needs,
     order,
     customItems,
-    draftItems: draft.draftItems,
+    draftItems: draft.draftItems, pinnedOverrides: draft.pinnedOverrides,
     spent,
     singleQuery,
     singleSortMode,
@@ -299,7 +299,7 @@ export function BuddyView({
       buildInputRef.current?.focus();
       return;
     }
-    const result = onSearchList(draftToSearchString(workingDraft), false);
+    const result = onSearchList(draftToSearchString(workingDraft), false, draft.pinnedOverrides);
     setLastSummary({matched: result.matched, missed: result.missed});
     if (result.matched > 0) {
       setShowSplitDetails(false);
@@ -421,8 +421,8 @@ export function BuddyView({
           onShowSuggestionsChange={draft.setShowSuggestions}
           itemSuggestions={draft.itemSuggestions}
           draftItems={draft.draftItems}
-          draftPriceMap={comp.draftPriceMap}
-          draftEstimate={comp.draftEstimate}
+          draftMatchMap={comp.draftMatchMap} onChangeDraftMatch={draft.setDraftOverride}
+          draftPriceMap={comp.draftPriceMap} draftEstimate={comp.draftEstimate}
           fullCatalogueLoaded={fullCatalogueLoaded}
           isLoadingFullCatalogue={isLoadingFullCatalogue}
           fullCatalogueError={fullCatalogueError}

@@ -1,5 +1,6 @@
 import type {CategoryKey, ShopKey} from '../types/grocery';
 import {buildShareFooterLine} from './shareLinks';
+import {getStapleRuleForBasketIndexId, isCompoundTrapForStaple} from './stapleRules';
 
 export type BasketIndexTier = 'branded' | 'storeBrand';
 export type BasketUnit = 'g' | 'kg' | 'ml' | 'l' | 'pack';
@@ -379,6 +380,19 @@ export function computeTierSnapshot(params: {
           store,
           mappingKey: rawKey,
           reason: sizeCheck.reason || 'Pack size mismatch.',
+        });
+        missingItemIds.push(spec.id);
+        continue;
+      }
+
+      const sharedRule = getStapleRuleForBasketIndexId(spec.id);
+      if (sharedRule && isCompoundTrapForStaple(found.name, sharedRule)) {
+        errors.push({
+          tier,
+          itemId: spec.id,
+          store,
+          mappingKey: rawKey,
+          reason: `"${found.name}" violates shared ${sharedRule.label} staple rule (compound trap or excluded variant).`,
         });
         missingItemIds.push(spec.id);
         continue;
