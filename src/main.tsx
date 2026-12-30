@@ -3,8 +3,17 @@ import {registerSW} from 'virtual:pwa-register';
 import App from './App.tsx';
 import {ErrorBoundary} from './components/ErrorBoundary.tsx';
 import './index.css';
+import {
+  checkServiceWorkerUpdates,
+  updateServiceWorkersAndReload,
+} from './lib/chunkReload.ts';
 
 if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    void updateServiceWorkersAndReload();
+  });
+
   (window as unknown as {gm_authFailure?: () => void}).gm_authFailure = () => {
     window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
   };
@@ -45,6 +54,11 @@ if (typeof window !== 'undefined') {
         if (hasReloadedOnSwUpdate) return;
         hasReloadedOnSwUpdate = true;
         window.location.reload();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          void checkServiceWorkerUpdates();
+        }
       });
       registerSW({immediate: true});
     }
