@@ -22,6 +22,7 @@ import type {
 } from '../../types/grocery';
 import {InfoTooltip} from '../InfoTooltip';
 import {TrustLine} from '../TrustLine';
+import {CardRewardsPerksRow} from './CardRewardsPerksRow';
 import {SpecialsProductCard} from './SpecialsProductCard';
 import {SpecialsGridSkeleton} from '../ViewSkeleton';
 
@@ -279,6 +280,10 @@ export function SpecialsResultsSection({
             </div>
           );
         })()}
+
+      {(selectedShop === 'checkers' || selectedShop === 'shoprite') && (
+        <CardRewardsPerksRow shop={selectedShop} />
+      )}
 
       {catalogueWarning && (
         <div

@@ -1,0 +1,42 @@
+[
+  {
+    "title": "Astron Energy",
+    "offer": "Earn up to 50c/litre with Xtra Savings.",
+    "stores": ["checkers", "shoprite"],
+    "note": "Monthly limits.",
+    "link": "https://www.astronenergy.co.za",
+    "lastChecked": "2026-12-30"
+  },
+  {
+    "title": "Standard Bank",
+    "offer": "Up to 40% back in UCount points.",
+    "stores": ["checkers", "shoprite"],
+    "note": "",
+    "link": "https://ucount.standardbank.co.za/",
+    "lastChecked": "2026-12-30"
+  },
+  {
+    "title": "Discovery Vitality",
+    "offer": "Up to 75% back on HealthyFood.",
+    "stores": ["checkers"],
+    "note": "Limits apply.",
+    "link": "https://www.discovery.co.za",
+    "lastChecked": "2026-12-30"
+  },
+  {
+    "title": "Absa Rewards",
+    "offer": "Up to 30% cash back.",
+    "stores": ["checkers", "shoprite"],
+    "note": "",
+    "link": "https://www.absa.co.za",
+    "lastChecked": "2026-12-30"
+  },
+  {
+    "title": "Xtra Savings Plus",
+    "offer": "Unlimited free deliveries, R99/month, R350 minimum spend.",
+    "stores": ["checkers"],
+    "note": "",
+    "link": "https://www.checkers.co.za",
+    "lastChecked": "2026-12-30"
+  }
+]
