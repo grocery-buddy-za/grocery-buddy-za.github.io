@@ -1,11 +1,17 @@
 import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types/grocery';
 import {filterCurrentSpecials} from './format';
 import {matchShoppingList} from './matcher';
+import {
+  classifyProductType,
+  inferQueryTypeSpec,
+  type ProductType,
+} from './productType';
 
 export interface MatchingBenchmarkItem {
   id: number;
   query: string;
   expectedType: string;
+  allowedProductTypes?: ProductType[];
   allowedCategories: CategoryKey[];
   mustMatch?: RegExp;
   rejectPatterns: RegExp[];
@@ -98,9 +104,9 @@ export const SA_MATCHING_BENCHMARK: MatchingBenchmarkItem[] = [
       PERSONAL_CARE_RE,
       PET_RE,
       HARDWARE_APPLIANCE_RE,
-      /\b(?:sandwich|sandwiches|wrap|roll|bun|burger|pie|quiche|salad|mayo|mayonnaise|noodle|pasta|linguini|spaghetti|easter|chocolate|candy|marshmallow|kinder|cadbury|beacon|creme\s*egg|egg\s*cup|egg\s*white\s*powder|custard|fried\s*egg|egg\s*fried|eggplant|aubergine)\b/i,
+      /\b(?:sandwich|sandwiches|wrap|roll|bun|burger|pie|quiche|salad|mayo|mayonnaise|noodle|pasta|linguini|spaghetti|easter|chocolate|candy|marshmallow|kinder|cadbury|beacon|creme\s*egg|egg\s*cup|egg\s*white\s*powder|custard|fried\s*egg|egg\s*fried|eggplant|aubergine|vibrat\w*|separator|slicer|poacher|timer|surprise\s*eggs?|boiled\s*eggs?|hard[- ]?boiled|soft[- ]?boiled|poached|scrambled|pickled|multi[- ]?colou?red|speckled|novelty|egg\s+special)\b/i,
     ],
-    note: 'Must not match egg sandwiches, hair conditioner, pasta, or chocolate Easter eggs.',
+    note: 'Must not match egg sandwiches, hair conditioner, pasta, chocolate Easter eggs, vibrating eggs, yolk separators, surprise eggs, or single boiled eggs.',
   },
   {
     id: 5,
@@ -112,7 +118,7 @@ export const SA_MATCHING_BENCHMARK: MatchingBenchmarkItem[] = [
       PERSONAL_CARE_RE,
       PET_RE,
       HARDWARE_APPLIANCE_RE,
-      /\b(?:sandwich|wrap|pasta|noodle|easter|chocolate|candy|marshmallow|eggplant|mayo)\b/i,
+      /\b(?:sandwich|wrap|pasta|noodle|easter|chocolate|candy|marshmallow|eggplant|mayo|vibrat\w*|separator|slicer|poacher|timer|surprise\s*eggs?|boiled\s*eggs?|hard[- ]?boiled|soft[- ]?boiled|poached|scrambled|pickled|multi[- ]?colou?red|speckled|novelty)\b/i,
     ],
   },
   {
@@ -322,9 +328,9 @@ export const SA_MATCHING_BENCHMARK: MatchingBenchmarkItem[] = [
     rejectPatterns: [
       PERSONAL_CARE_RE,
       HARDWARE_APPLIANCE_RE,
-      /\b(?:free|less|no\s*added|zero|scrub|wax|paste|bowl|jar|spoon|canister|cinnamon\s*sugar|icing\s*sugar|castor|caster|sweets?|candy|cones?|cookies?|biscuits?|snap\s*peas|peas|plum|corn|glazed)\b/i,
+      /\b(?:free|less|no\s*added|zero|scrub|wax|paste|bowl|jar|spoon|canister|cinnamon\s*sugar|icing\s*sugar|castor|caster|sweets?|candy|cones?|cookies?|biscuits?|snap\s*peas|peas|plum|corn|glazed|papermints?|dentalmate|microbreath|breath\s*refresh\w*|mints?|contour|palette|bronzer|blush\w*|eyeshadow|highlighter|makeup|cosmetic\w*)\b/i,
     ],
-    note: 'Must be sugar, not sugar-free drinks, body scrubs, sugar snap peas, or sugar bowls.',
+    note: 'Must be sugar, not sugar-free drinks, mints, body scrubs, makeup contour palettes, sugar snap peas, or sugar bowls.',
   },
   {
     id: 25,
@@ -332,7 +338,7 @@ export const SA_MATCHING_BENCHMARK: MatchingBenchmarkItem[] = [
     expectedType: 'Brown sugar',
     allowedCategories: ['pantry'],
     mustMatch: /\bsugar\b/i,
-    rejectPatterns: [PERSONAL_CARE_RE, HARDWARE_APPLIANCE_RE, /\b(?:free|scrub|wax|bowl|canister|sauce|boba|tea)\b/i],
+    rejectPatterns: [PERSONAL_CARE_RE, HARDWARE_APPLIANCE_RE, /\b(?:free|scrub|wax|bowl|canister|sauce|boba|tea|papermints?|dentalmate|microbreath|mints?|contour|palette|bronzer|blush\w*|makeup)\b/i],
   },
   {
     id: 26,
@@ -569,9 +575,9 @@ export const SA_MATCHING_BENCHMARK: MatchingBenchmarkItem[] = [
       PET_RE,
       BABY_NON_STAPLE_RE,
       HARDWARE_APPLIANCE_RE,
-      /\b(?:stock|cube|cubes|powder|gravy|soup|sauce|marinade|spice|seasoning|rub|noodles?|pasta|ramen|rice|pies?|pastry|chips?|crisps?|crackers?|biscuits?|flavour|flavoured|sandwich|wrap|salad|sushi|pizza|samoosa|samosa|spring\s*roll|broth|bouillon|griller\s+spice|mayo|paste|spread|pate|polony|vienna|russian|sausage|frankfurter|bacon|ham|dog|cat|puppy|kitten)\b/i,
+      /\b(?:stock|cube|cubes|powder|gravy|soup|sauce|marinade|spice|seasoning|rub|noodles?|pasta|ramen|rice|pies?|pastry|mini\s*puffs?|puffs?|fried\s*chicken|rotisserie|robertson'?s?|potty|chips?|crisps?|crackers?|biscuits?|flavour|flavoured|sandwich|wrap|salad|sushi|pizza|samoosa|samosa|spring\s*roll|broth|bouillon|griller\s+spice|mayo|paste|spread|pate|polony|vienna|russian|sausage|frankfurter|bacon|ham|dog|cat|puppy|kitten)\b/i,
     ],
-    note: 'Must be real chicken meat, not cat food, chicken stock, chicken noodles, or chips.',
+    note: 'Must be real chicken meat, not cat food, chicken stock, chicken noodles, mini puffs, fried deli chicken, or chips.',
   },
   {
     id: 52,
@@ -1039,12 +1045,43 @@ export const SA_MATCHING_BENCHMARK: MatchingBenchmarkItem[] = [
   },
 ];
 
+export function getBenchmarkAllowedProductTypes(
+  item: MatchingBenchmarkItem
+): ProductType[] {
+  if (item.allowedProductTypes && item.allowedProductTypes.length > 0) {
+    return item.allowedProductTypes.filter((t) => t !== 'other');
+  }
+  const spec = inferQueryTypeSpec(item.query);
+  if (!spec) return [];
+  return Array.from(spec.allowedTypes).filter((t) => t !== 'other');
+}
+
 export function evaluateBenchmarkMatch(
   item: MatchingBenchmarkItem,
   product: IndexedProduct | undefined | null
 ): BenchmarkJudgment {
   if (!product) return {status: 'missed'};
   const name = product.name || '';
+  const productType = classifyProductType(name, product.category);
+  if (productType === 'other') {
+    return {
+      status: 'wrong',
+      reason: 'Unknown product type ("other")',
+    };
+  }
+  const allowedTypes = getBenchmarkAllowedProductTypes(item);
+  if (allowedTypes.length === 0) {
+    return {
+      status: 'wrong',
+      reason: `No positive product type configured for "${item.query}"`,
+    };
+  }
+  if (!allowedTypes.includes(productType)) {
+    return {
+      status: 'wrong',
+      reason: `Wrong product type: got "${productType}", expected ${allowedTypes.join('|')}`,
+    };
+  }
   if (!item.allowedCategories.includes(product.category)) {
     return {
       status: 'wrong',

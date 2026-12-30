@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type {IndexedProduct} from '../types/grocery';
-import {evaluateBenchmarkMatch, SA_MATCHING_BENCHMARK} from './matchingBenchmark';
+import {matchShoppingList} from './matcher';
+import {
+  evaluateBenchmarkMatch,
+  getBenchmarkAllowedProductTypes,
+  SA_MATCHING_BENCHMARK,
+} from './matchingBenchmark';
+import {classifyProductType} from './productType';
 
 function mockProduct(name: string, category: IndexedProduct['category']): IndexedProduct {
   return {
@@ -37,6 +43,9 @@ test('SA_MATCHING_BENCHMARK has exactly 100 unique common shopping-list items', 
     assert.ok(item.expectedType.trim().length > 0);
     assert.ok(item.allowedCategories.length > 0);
     assert.ok(item.rejectPatterns.length > 0);
+    const allowedTypes = getBenchmarkAllowedProductTypes(item);
+    assert.ok(allowedTypes.length > 0, `positive product type required for "${item.query}"`);
+    assert.equal(allowedTypes.includes('other'), false, `must not allow "other" for "${item.query}"`);
   }
 });
 
@@ -72,4 +81,75 @@ test('benchmark rules reject classic wrong-type traps and accept true staples', 
   assert.equal(evaluateBenchmarkMatch(byQuery('wraps'), mockProduct('Glad Cling Wrap 30m', 'household')).status, 'wrong');
   assert.equal(evaluateBenchmarkMatch(byQuery('salt'), mockProduct('Cerebos Iodated Table Salt 500g', 'pantry')).status, 'correct');
   assert.equal(evaluateBenchmarkMatch(byQuery('salt'), mockProduct('Epsom Bath Salts 1kg', 'personal')).status, 'wrong');
+});
+
+test('benchmark and matcher reject reported real-catalogue wrong matches', () => {
+  const byQuery = (q: string) => SA_MATCHING_BENCHMARK.find((x) => x.query === q)!;
+
+  // Reported false positives from live catalogue
+  const eggsCases: Array<[string, IndexedProduct['category']]> = [
+    ['Clicks Vibrating Eggs', 'dairy'],
+    ['Kitchen Inspire Egg Yolk Separator', 'dairy'],
+    ['Kayleys Super Surprise Egg', 'dairy'],
+    ['Boiled Egg Single', 'dairy'],
+  ];
+  for (const [name, category] of eggsCases) {
+    assert.equal(
+      evaluateBenchmarkMatch(byQuery('eggs'), mockProduct(name, category)).status,
+      'wrong',
+      `benchmark must reject "${name}" for "eggs"`
+    );
+  }
+
+  const sugarCases: Array<[string, IndexedProduct['category']]> = [
+    ['Dentalmate Papermints Mini Tins Microbreath Refreshers Sugar', 'pantry'],
+    ['Relove By Revolution Colour Play Contour Trio Palette Sugar', 'pantry'],
+  ];
+  for (const [name, category] of sugarCases) {
+    assert.equal(
+      evaluateBenchmarkMatch(byQuery('sugar'), mockProduct(name, category)).status,
+      'wrong',
+      `benchmark must reject "${name}" for "sugar"`
+    );
+  }
+
+  const chickenCases: Array<[string, IndexedProduct['category']]> = [
+    ['Chicken Mini Puffs', 'meat'],
+    ['SPAR Mini Puffs, Chicken (800g)', 'meat'],
+  ];
+  for (const [name, category] of chickenCases) {
+    assert.equal(
+      evaluateBenchmarkMatch(byQuery('chicken'), mockProduct(name, category)).status,
+      'wrong',
+      `benchmark must reject "${name}" for "chicken"`
+    );
+  }
+
+  // Unknown product type must never be judged correct even if category & regex match
+  assert.equal(classifyProductType('Mystery Brand Egg Special', 'dairy'), 'other');
+  const unknownRes = evaluateBenchmarkMatch(
+    byQuery('eggs'),
+    mockProduct('Mystery Brand Egg Special', 'dairy')
+  );
+  assert.equal(unknownRes.status, 'wrong', 'unknown product type must not be judged correct');
+  assert.match(unknownRes.reason || '', /unknown product type/i);
+
+  // Matcher itself must never pick any of these (no match > wrong match)
+  const trapProducts = [
+    ...eggsCases.map(([n, c], i) => ({...mockProduct(n, c), id: `egg-${i}`})),
+    ...sugarCases.map(([n, c], i) => ({...mockProduct(n, c), id: `sug-${i}`})),
+    ...chickenCases.map(([n, c], i) => ({...mockProduct(n, c), id: `chk-${i}`})),
+  ].map((p) => ({
+    ...p,
+    searchTokenSet: new Set(p.lowerName.split(/[^a-z0-9]+/).filter(Boolean)),
+  }));
+
+  const eggRes = matchShoppingList('eggs', trapProducts, []);
+  assert.equal(eggRes.needs.length, 0, 'matcher must not pick any egg trap product');
+
+  const sugarRes = matchShoppingList('sugar', trapProducts, []);
+  assert.equal(sugarRes.needs.length, 0, 'matcher must not pick any sugar trap product');
+
+  const chickenRes = matchShoppingList('chicken', trapProducts, []);
+  assert.equal(chickenRes.needs.length, 0, 'matcher must not pick any chicken trap product');
 });

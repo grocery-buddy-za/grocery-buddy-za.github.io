@@ -42,73 +42,73 @@ export interface QueryTypeSpec {
 // ── Shared classification patterns (checked in strict "what it IS" order) ──
 
 const PET_RE =
-  /\b(?:dog|cat|puppy|kitten|pet|bird|hamster|rabbit|wild\s*bird)\s*(?:food|treats?|chews?|litter|biscuits?|pellets?|wet|dry|gravy|jelly|chunks?|pouches?|seed|shampoo)\b|\b(?:whiskas|pedigree|friskies|bobtail|montego|royal\s*canin|hills\s+science|optiwoof|felis|petcare|pet\s+litter|cat\s+litter)\b/i;
+  /\b(?:dog|cat|puppy|kitten|pet|bird|hamster|rabbit|wild\s*bird)\s*(?:food|treats?|chews?|litter|biscuits?|pellets?|wet|dry|gravy|jelly|chunks?|pouches?|seed|shampoo|biltong|mince)\b|\b(?:whiskas|pedigree|friskies|bobtail|montego|royal\s*canin|hills\s+science|optiwoof|felis|petcare|pet\s+litter|cat\s+litter|posh\s*pets?|marltons)\b/i;
 
 const STATIONERY_TECH_RE =
-  /\b(?:eye\s*pencil|eyebrow\s*pencil|lip\s*liner|lip\s*pencil|colour(?:ing)?\s*pencils?|ball\s*pen|ballpoint|gel\s*pen|highlighter|permanent\s*marker|stationery|folder|ring\s*binder|notebook|display\s*book|flip\s*file|iphone|ipad|macbook|airpods|apple\s*watch|usb[- ]?c?\b|charging\s*cable|power\s*bank|earbuds|headphones|smartphone|laptop|smart\s*tv|elf\s*bar|elfbar|vuse\b|disposable\s*vape|prefilled\s*pod)\b/i;
+  /\b(?:eye\s*pencil|eyebrow\s*pencil|lip\s*liner|lip\s*pencil|colour(?:ing)?\s*pencils?|ball\s*pen|ballpoint|gel\s*pen|highlighter|permanent\s*marker|stationery|folder|ring\s*binder|notebook|display\s*book|flip\s*file|iphone|ipad|macbook|airpods|apple\s*watch|usb[- ]?c?\b|charging\s*cable|power\s*bank|earbuds|earphones?|true\s*wireless|noise\s*cancelling|volkano\b|headphones|smartphone|laptop|smart\s*tv|elf\s*bar|elfbar|vuse\b|disposable\s*vape|prefilled\s*pod)\b/i;
 
 const HOUSEHOLD_NONFOOD_RE =
-  /\b(?:car\s+shampoo|auto\s+shampoo|carpet\s+shampoo|upholstery\s+shampoo|rug\s+shampoo|pet\s+shampoo|horse\s+shampoo|dog\s+shampoo|cat\s+shampoo|toilet\s*(?:tissue\s*)?(?:wipes?|cleaner|refresh|strips?|blocks?|brush|holder|seat|mat|bin)|(?:\d+\s*)?wipes?\s*(?:per\s*pack|pack| tub)?|wet\s*wipes?|baby\s*wipes?|facial\s*wipes?|cleaning\s*wipes?|disinfectant\s*wipes?|gift\s*wrap|wax\s*wrap|cling\s*wrap|plastic\s*wrap|bubble\s*wrap|food\s*wrap|wrap\s*&\s*store|sylko\b|foil\b|baking\s*paper|greaseproof|reusable\s+(?:shopping\s+|shopper\s+|tote\s+)?bag|shopping\s*bag|shopper\s*bag|tote\s*bag|gift\s*bag|lunch\s*bag|cooler\s*bag|freezer\s*bag|sandwich\s*bag|zip[- ]?lock\s*bag|nappy\s*bags?|diaper\s*bags?|poop\s*bags?|bin\s*bags?|refuse\s*bags?|trash\s*bags?|garbage\s*bags?|bin\s*liners?|pedal\s*bin\s*liners?|toilet\s*(?:paper|rolls?|tissue)|bath\s*tissue|twinsaver|baby\s*soft|babysoft|nova\s+\d+\s*ply|kitchen\s*towel|paper\s*towel|roller\s*towel|washing\s*powder|laundry\s*powder|liquid\s*detergent|laundry\s*detergent|fabric\s*(?:softener|conditioner)|dishwash(?:ing|er)\s*(?:liquid|powder|tabs?|tablets?|gel|rinse|caps?|pods?)|dish\s+liquid|liquid\s+dish|auto\s*dish|bleach(?!\s*london)|jik\b|domestos\b|handy\s*andy|mr\.?\s*sheen|mr\.?\s*min|scour(?:er|ing)\s*(?:pad|sponge|powder)|steel\s*wool|shoe\s*polish|floor\s*polish|furniture\s*polish|air\s*freshener|room\s*spray|reed\s*diffuser|scented\s*candle|candle\b|laundry\s*basket|clothes\s*pegs?|wash\s*cloth|duster\s*cloth)\b/i;
+  /\b(?:car\s+shampoo|auto\s+shampoo|carpet\s+shampoo|upholstery\s+shampoo|rug\s+shampoo|pet\s+shampoo|horse\s+shampoo|dog\s+shampoo|cat\s+shampoo|toilet\s*(?:tissue\s*)?(?:wipes?|cleaner|refresh|strips?|blocks?|brush|holder|seat|mat|bin)|moist\s+toilet\s+tissue|(?:\d+\s*)?wipes?\s*(?:per\s*pack|pack| tub)?|wet\s*wipes?|baby\s*wipes?|facial\s*wipes?|cleaning\s*wipes?|disinfectant\s*wipes?|gift\s*wrap|wax\s*wrap|cling\s*wrap|plastic\s*wrap|bubble\s*wrap|food\s*wrap|wrap\s*&\s*store|sylko\b|foil\b|baking\s*paper|greaseproof|reusable\s+(?:shopping\s+|shopper\s+|tote\s+)?bag|shopping\s*bag|shopper\s*bag|tote\s*bag|gift\s*bag|gift\s*set|lunch\s*bag|cooler\s*bag|freezer\s*bag|sandwich\s*bag|zip[- ]?lock\s*bag|nappy\s*bags?|diaper\s*bags?|poop\s*bags?|bin\s*bags?|refuse\s*bags?|trash\s*bags?|garbage\s*bags?|bin\s*liners?|pedal\s*bin\s*liners?|toilet\s*(?:paper|rolls?|tissue)|bath\s*tissue|twinsaver|baby\s*soft|babysoft|nova\s+\d+\s*ply|kitchen\s*towel|paper\s*towel|roller\s*towel|washing\s*powder|laundry\s*powder|liquid\s*detergent|laundry\s*detergent|fabric\s*(?:softener|conditioner)|dishwash(?:ing|er)\s*(?:liquid|powder|tabs?|tablets?|gel|rinse|caps?|pods?)|dish\s+liquid|liquid\s+dish|auto\s*dish|bleach(?!\s*london)|jik\b|domestos\b|handy\s*andy|mr\.?\s*sheen|mr\.?\s*min|scour(?:er|ing)\s*(?:pad|sponge|powder)|steel\s*wool|shoe\s*polish|floor\s*polish|furniture\s*polish|air\s*freshener|room\s*spray|reed\s*diffuser|scented\s*candle|candle\b|laundry\s*basket|clothes\s*pegs?|wash\s*cloth|duster\s*cloth|stain\s*devils?|stain\s*remover|dr\.?\s*beckmann|vibrat(?:ing|or)|potty\b|pacifiers?|soothers?|teether|mattress|head\s*lice|paranix)\b/i;
 
 const KITCHEN_HARDWARE_RE =
-  /\b(?:muffin\s*(?:pan|tin|tray|cups?|cases?|liners?)|cake\s*(?:pan|tin)|baking\s*(?:pan|tin|tray)|frying\s*pan|sauce\s*pan|roasting\s*pan|coffee\s*(?:mug|cup|pot|maker|machine|filter|plunger|press|grinder|table|tin|canister|tumbler)|tea\s*(?:pot|mug|cup|infuser|strainer|kettle|set|towel)|(?<!hug\s+in\s+a\s+)\bmugs?\b|coke\s+glass|drinking\s+glass|wine\s+glass|pint\s+glass|tumbler|flask|thermos|kettle|toaster|blender|french\s*press|plunger|cutlery|dinner\s*knife|knife\s*set|knives\b|spatula|peeler|slicer|grater|can\s*opener|chopping\s*board|cutting\s*board|cheese\s*board|bread\s*(?:bin|box|board|knife)|soap\s*(?:dish|holder|dispenser|saver|case)|toilet\s*brush|dish\s*rack|drying\s*rack|self[- ]?examination\s*glove|latex\s*glove|cleaning\s*glove|rubber\s*glove|water\s*bottle|baby\s*bottle|hot\s*water\s*bottle|pedal\s*bin|dust\s*bin|steel\s*bin|plastic\s*bin|nappy\s*bin)\b/i;
+  /\b(?:muffin\s*(?:pan|tin|tray|cups?|cases?|liners?)|cake\s*(?:pan|tin)|baking\s*(?:pan|tin|tray)|frying\s*pan|sauce\s*pan|roasting\s*pan|egg\s*(?:yolk\s*)?(?:separator|slicer|poacher|timer|boiler|rings?|pan|whisk|cups?|holder|tray|rack|bite\s*maker|cooker)|yolk\s*separator|rice\s*(?:spoon|bowl)|serving\s*spoon|slotted\s*spoon|coffee\s*(?:mug|cup|pot|maker|machine|filter|plunger|press|grinder|table|tin|canister|tumbler)|tea\s*(?:pot|mug|cup|infuser|strainer|kettle|set|towel)|(?<!hug\s+in\s+a\s+)\bmugs?\b|coke\s+glass|drinking\s+glass|wine\s+glass|pint\s+glass|tumbler|flask|thermos|kettle|toaster|blender|french\s*press|plunger|cutlery|dinner\s*knife|knife\s*set|knives\b|spatula|peeler|slicer|grater|can\s*opener|chopping\s*board|cutting\s*board|cheese\s*board|bread\s*(?:bin|box|board|knife)|soap\s*(?:dish|holder|dispenser|saver|case)|toilet\s*brush|dish\s*rack|drying\s*rack|self[- ]?examination\s*glove|latex\s*glove|cleaning\s*glove|rubber\s*glove|water\s*bottle|baby\s*bottle|hot\s*water\s*bottle|pedal\s*bin|dust\s*bin|steel\s*bin|plastic\s*bin|nappy\s*bin)\b/i;
 
 const BEAUTY_PERSONAL_RE =
-  /\b(?:shampoo|conditioner|styling\s*mousse|setting\s*mousse|growth\s*oil|olive\s*miracle|african\s*pride|hair\s*(?:mousse|gel|spray|wax|mask|oil|serum|dye|colour|color|cream|treatment|growth|miracle|butter|lotion|brush|comb)|body\s*(?:scrub|wash|lotion|cream|butter|oil|mist|spray|polish)|shea\s*butter|cocoa\s*butter\s+(?:cream|lotion|balm|oil)|face\s*(?:scrub|wash|mask|cream|serum|cleanser|toner|oil|cloth)|facial\s*(?:scrub|wash|mask|cleanser|cream|oil)|(?:salt|sugar|lip|foot|hand|skin)\s*scrub|\bscrub\b|shower\s*(?:gel|cream|oil)|soap\s*bar|bar\s*soap|bath\s*soap|hygiene\s*(?:bath\s*)?soap|glycerine\s*soap|dettol\b|cleansing\s*(?:bar|face|body|gel|foam)|hand\s*(?:wash|soap|cream|lotion)|foot\s*(?:cream|scrub|soak)|bath\s*(?:salt|salts|bomb|foam|gel|oil|milk)|epsom\s*salts?|skin\s*(?:rescue|cream|care|oil|lotion)|moisturi[sz](?:ing|er)|lip\s*(?:balm|gloss|liner|oil|tint|scrub)|deodorant|roll[- ]?on|anti[- ]?perspirant|eau\s*de\s*(?:toilette|parfum|cologne)|perfume|cologne|fragrance|mascara|foundation|concealer|eyeshadow|makeup|nail\s*polish|toothpaste|toothbrush|mouthwash|floss|denture|bio[- ]?oil|tissue\s*oil|sunscreen|spf\s*\d+|sanitary\s*pads?|tampons?|pantyliners?|razors?|shavers?|bleach\s*london|hair\s*colour\s*cream|tea\s*tree\s*oil|essential\s*oil|massage\s*oil|baby\s*oil|micellar\s*water|rose\s*water)\b/i;
+  /\b(?:shampoo|conditioner|styling\s*mousse|setting\s*mousse|growth\s*oil|olive\s*miracle|african\s*pride|hair\s*(?:mousse|gel|spray|wax|mask|oil|serum|dye|colour|color|cream|treatment|growth|miracle|butter|lotion|brush|comb|&?\s*scalp)|a\/dandruff|dandruff|body\s*(?:scrub|wash|lotion|cream|butter|oil|mist|spray|polish|yog(?:h)?urt)|moisture\s*butter|intense\s*moisture|beauty\s*butter|beard\s*butter|foot\s*butter|hand\s*butter|glossy\s*butter|cleansing\s*butter|butter\s*balm|butter\s*crme?|butter\s*creme?|sealing\s*butter|butter\s*boss|summer\s*butter|butter\s+me\s+up|chebe\b|batana\b|anti[- ]?thinning|moisture\s*sealant|sole\s*therapy|sunny\s+isle|strong\s+roots|oh\s+so\s+heavenly|sorbet\b|rimmel\b|oh\s+my\s+gloss|palladio\b|rice\s*(?:paper|primer)|pressed\s+rice\s+powder|serum\b|dr\.?\s*sole|shea\s*butter|cocoa\s*butter\s+(?:cream|lotion|balm|oil)|face\s*(?:scrub|wash|mask|cream|serum|cleanser|toner|oil|cloth)|facial\s*(?:scrub|wash|mask|cleanser|cream|oil|mist)|bamboo\s*sheet|detox\s+charcoal|polishing\s*mask|clarifying\s+(?:polishing\s+)?mask|sheet\s*mask|clay\s*mask|(?:salt|sugar|lip|foot|hand|skin)\s*scrub|\bscrub\b|shower\s*(?:gel|cream|oil)|soap\s*bar|bar\s*soap|bath\s*soap|hygiene\s*(?:bath\s*)?soap|glycerine\s*soap|dettol\b|cleansing\s*(?:bar|face|body|gel|foam)|hand\s*(?:wash|soap|cream|lotion)|foot\s*(?:cream|scrub|soak)|bath\s*(?:salt|salts|bomb|foam|gel|oil|milk)|epsom\s*salts?|skin\s*(?:rescue|cream|care|oil|lotion)|moisturi[sz](?:ing|er)|lip\s*(?:balm|gloss|liner|oil|tint|scrub)|deodorant|roll[- ]?on|anti[- ]?perspirant|eau\s*de\s*(?:toilette|parfum|cologne)|perfume|cologne|fragrance|mascara|foundation|concealer|eyeshadow|contour|palette|bronzer|blush(?:er)?\b|highlighter|relove|catrice|makeup|nail\s*(?:polish|files?)|toothpaste|toothbrush|mouthwash|floss|denture|bio[- ]?oil|tissue\s*oil|sunscreen|spf\s*\d+|sanitary\s*pads?|tampons?|pantyliners?|razors?|shavers?|bleach\s*london|hair\s*colour\s*cream|tea\s*tree\s*oil|essential\s*oil|massage\s*oil|baby\s*oil|micellar\s*water|rose\s*water|rice\s*water)\b/i;
 
 const BABY_NAPPY_RE =
   /\b(?:nappies|nappy|diapers?|pull[- ]?ups?|swim\s*pants|baby\s*pants|pampers\b|huggies\b|cuddlers\b)\b/i;
 
 const BABY_FOOD_RE =
-  /\b(?:purity\b|cerelac\b|nestum\b|infacare\b|squish\b|made\s*4\s*baby|baby\s*(?:food|cereal|formula|pouch|jar|juice|custard|porridge|rusks?)|from\s+\d+\s*months|stage\s*[1-4]\b|first\s*foods|second\s*foods|third\s*foods|toddler\b)\b/i;
+  /\b(?:purity\b|cerelac\b|nestum\b|infacare\b|novalac\b|squish\b|made\s*4\s*baby|baby\s*(?:food|cereal|formula|pouch|jar|juice|custard|porridge|rusks?)|\bformula\b|from\s+\d+\s*months|stage\s*[1-4]\b|first\s*foods|second\s*foods|third\s*foods|toddler\b)\b/i;
 
 const ALCOHOL_RE =
-  /\b(?:wine|beer|lager|cider|ale|stout|vodka|gin|rum|whisky|whiskey|brandy|liqueur|tequila|spirit\b(?!\s*vinegar)|savanna\b|hunter'?s|strongbow|brutal\s*fruit|flying\s*fish|castle\s+(?:lite|lager|milk\s*stout)|black\s*label|heineken|amstel|windhoek|smirnoff|klipdrift|richelieu|amarula|baileys|muskadel|sherry|port\b)\b/i;
+  /\b(?:wine|beer|lager|cider|spritzer|ale|stout|vodka|gin|rum|whisky|whiskey|brandy|liqueur|tequila|spirit\b(?!\s*vinegar)|savanna\b|hunter'?s|strongbow|brutal\s*fruit|flying\s*fish|castle\s+(?:lite|lager|milk\s*stout)|black\s*label|heineken|amstel|windhoek|smirnoff|klipdrift|richelieu|amarula|baileys|muskadel|sherry|port\b|jack\s*daniel'?s?|tennessee\s+apple|jameson|johnnie\s*walker|chivas|glenlivet|glenfiddich|tanqueray|beefeater|absolut|hennessy)\b/i;
 
 const SUPPLEMENT_HEALTH_RE =
-  /\b(?:capsules?|tablets?|softgels?|multivitamins?|vitamins?|probiotics?(?!.*(?:yoghurt|yogurt|milk|kefir))|omega[- ]?3(?!.*(?:eggs?|milk|yoghurt|yogurt|butter|margarine))|collagen\b|whey\s*protein|creatine|pre[- ]?workout|mass\s*gainer|lozenges?|cough\s*(?:syrup|mixture|mix|medicine|drops?)|flutex\b|lennon\b|antacid|laxative|electrolytes?|immune\s*(?:booster|support)|odourless\s*garlic|supplement|flugon\b|effervescent|cold\s*(?:&|and)\s*flu|fizzy\s+orange)\b/i;
+  /\b(?:capsules?|caplets?|tablets?|softgels?|multivitamins?|vitamins?|vitament\b|viralchoice\b|blood\s+sugar|manna\b|magnesium\s+mixture|milk\s+of\s+magnesia|marshalls\b|emulsion\b|probiotics?(?!.*(?:yoghurt|yogurt|milk|kefir))|omega[- ]?3(?!.*(?:eggs?|milk|yoghurt|yogurt|butter|margarine))|collagen\b|whey\s*protein|egg\s*protein|creatine|pre[- ]?workout|mass\s*gainer|lozenges?|cough\s*(?:syrup|mixture|mix|medicine|drops?)|flutex\b|lennon\b|antacid|laxative|electrolytes?|immune\s*(?:booster|support)|odourless\s*garlic|supplement|flugon\b|effervescent|cold\s*(?:&|and)\s*flu|fizzy\s+orange|supercharge\s*shot|health\s*shot|immunity\s*shot|ginger\s*shot|green\s*tea\s*extracts?|hydrolec\b)\b/i;
 
 const READY_MEAL_DELI_RE =
-  /\b(?:sandwich(?:es)?|tramezzini|panini|burger\s+wrap|chicken\s+wrap|beef\s+wrap|tuna\s+wrap|egg\s+wrap|veggie\s+wrap|lunch\s+wrap|deli\s+wrap|toasted\s+wrap|boerewors\s*rolls?|boerie\s*rolls?|wors\s*rolls?|hot\s*dogs?\b|tuna\s+pasta|filled\s+croissant|ham\s*&\s*cheese\s*croissant|pies?\b|pieman'?s|quiche|sausage\s*roll|samoosa|samosa|spring\s*roll|pizza\b|pasta\s*salad|potato\s*salad|coleslaw|greek\s*salad|bean\s*salad|grain\s*salad|couscous\s*salad|sushi|onigiri|lasagne|bobotie|heat\s*&\s*serve|ready\s*meal|curried\s*mince|chilli\s*mince|mince\s+with\s+vegetables|savoury\s*beef\s*mince|beef\s*&\s*beef\s*burgers?|chicken\s*&\s*beef\s*burgers?|burger\s*patt(?:y|ies)|beef\s*patt(?:y|ies)|chicken\s*patt(?:y|ies)|feta\s*puff|spinach\s*&\s*(?:south\s*african\s*)?feta\s*puff|puff\s*pastry|creamy\s*spinach|instant\s*mashed?\s*potato|mash(?:ed)?\s*potato(?:es)?|baby\s*potatoes\s+with\s+garlic|beef\s+corned\s+tongue)\b/i;
+  /\b(?:sandwich(?:es)?|tramezzini|panini|burger\s+wrap|chicken\s+wrap|beef\s+wrap|tuna\s+wrap|egg\s+wrap|veggie\s+wrap|lunch\s+wrap|deli\s+wrap|toasted\s+wrap|boerewors\s*rolls?|boerie\s*rolls?|wors\s*rolls?|hot\s*dogs?\b|tuna\s+pasta|tuna\s+penne|filled\s+croissant|ham\s*&\s*cheese\s*croissant|pies?\b|pieman'?s|quiche|sausage\s*roll|samoosa|samosa|spring\s*roll|potstickers?|prego\b|our\s+deli\b|money\s+bags?|chicken\s+pancakes?|butter\s+chicken|cheesy\s+chicken|fully\s+cooked|grilled\s+chicken|franks?\b|pizza\b|pasta\s*salad|potato\s*salad|coleslaw|greek\s*salad|bean\s*salad|grain\s*salad|couscous\s*salad|sushi|onigiri|lasagne|bobotie|heat\s*&\s*serve|ready\s*meal|curried\s*mince|chilli\s*mince|mince\s+with\s+vegetables|savoury\s*beef\s*mince|beef\s*&\s*beef\s*burgers?|chicken\s*&\s*beef\s*burgers?|chicken\s+burgers?|burger\s*patt(?:y|ies)|beef\s*patt(?:y|ies)|chicken\s*patt(?:y|ies)|feta\s*puff|spinach\s*&\s*(?:south\s*african\s*)?feta\s*puff|mini\s*puffs?|chicken\s*puffs?|pastry\s*puffs?|puff\s*pastry|fried\s*chicken|rotisserie\s*chicken|boiled\s*eggs?|hard[- ]?boiled\s*eggs?|soft[- ]?boiled\s*eggs?|poached\s*eggs?|scrambled\s*eggs?|egg\s*single|creamy\s*spinach|instant\s*mashed?\s*potato|mash(?:ed)?\s*potato(?:es)?|baby\s*potatoes\s+with\s+garlic|potato\s*&?\s*carrot\s*crush|melted\s*butter|beef\s+corned\s+tongue|bread\s*dough|pizza\s*dough)\b/i;
 
 const SAUCE_CONDIMENT_RE =
-  /\b(?:food\s*colou?r(?:ing)?|cook[- ]?in[- ]?bag|cook[- ]?in\s*sauce|durky\s*sauce|pasta\s*sauce|tomato\s*sauce|ketchup|soy\s*sauce|oyster\s*sauce|bbq\s*sauce|peri[- ]?peri\s*sauce|steak\s*sauce|cheese\s*sauce|stir[- ]?fry\s*sauce|sweet\s*chilli\s*sauce|sauce\s*mix|stew\s*mix|soup\s*mix|marinade|glaze|salad\s*dressing|dressing|aioli|mayo(?:nnaise)?|pesto|boerie\s*relish|relish|salsa|chutney(?!\s+(?:chips?|crisps?|flavour))|tomato\s*(?:&|and)\s*onion\s*mix|onion\s*(?:&|and)\s*tomato\s*mix|tomato\s*paste|tomato\s*puree|curry\s*paste|garlic\s*(?:powder|flakes?|granules?|salt|shaker|spice|sauce|butter)|seasoning|spice\b|spices\b|rub\b|masala|stock\s*(?:cubes?|powder|liquid|pot)|bouillon|gravy|biltong\s*(?:powder|spice|seasoning|spread)|liver\s*(?:&|and)\s*biltong\s*spread|robertson'?s\s+spicy\s+steak\s+and\s+chops|marmite|bovril|oxon|sandwich\s*spread)\b/i;
+  /\b(?:food\s*colou?r(?:ing)?|egg\s+yellow\s+colou?r(?:ing)?|cook[- ]?in[- ]?bag|cook[- ]?in\s*sauces?|cook\s+sauce|curry\s*sauce|chicken\s+sauce|recipe\s+base|rice\s+mix|potjie\s+mix|super[- ]?sheba|knorr\b|royco\b|durky\s*sauce|pasta\s*sauce|tomato\s*sauce|ketchup|soy\s*sauce|oyster\s*sauce|bbq\s*sauce|peri[- ]?peri\s*sauce|steak\s*sauce|cheese\s*sauce|stir[- ]?fry\s*sauce|sweet\s*chilli\s*sauce|sauce\s*mix|stew\s*mix|soup\s*mix|potato\s*bake|marinade|glaze|salad\s*dressing|dressing|aioli|mayo(?:nnaise)?|pesto|boerie\s*relish|relish|salsa|chutney(?!\s+(?:chips?|crisps?|flavour))|tomato\s*(?:&|and)\s*onion\s*mix|onion\s*(?:&|and)\s*tomato\s*mix|tomato\s*paste|tomato\s*puree|curry\s*paste|garlic\s*(?:powder|flakes?|granules?|salt|shaker|spice|sauce|butter)|seasoning|spice\b|spices\b|rub\b|masala|stock\s*(?:cubes?|powder|liquid|pot)|chicken\s+stock|bone\s+broth|broth\b|bouillon|gravy|breading|southern\s+coating|coat\s*&\s*cook|biltong\s*(?:powder|spice|seasoning|spread)|liver\s*(?:&|and)\s*biltong\s*spread|robertson'?s\b|marmite|bovril|oxon|sandwich\s*spread)\b/i;
 
 const BREAKFAST_CEREAL_RE =
-  /\b(?:granola|muesli|breakfast\s*cereal|corn\s*flakes|cornflakes|honey\s*hoops|froozels|rice\s*krispies|weet[- ]?bix|bran\s*flakes|choco\s*pops|coco\s*pops|cereal\b)\b/i;
+  /\b(?:granola|muesli|breakfast\s*cereal|corn\s*flakes|cornflakes|honey\s*hoops|froozels|rice\s*krispies|weet[- ]?bix|bran\s*flakes|choco\s*pops|coco\s*pops|cereal\b|futurelife\b|smart\s*food|oat\s+mixed\s+berry)\b/i;
 
 const SNACK_CONFECTIONERY_RE =
-  /\b(?:chips?|crisps?|simba|lay'?s|doritos|niknaks|fritos|pringles|cheetos|flings|pretzels?|pretzel\s+sticks?|pretzel\s+pieces?|popcorn|crackzel|deli\s+crunch\s+tower|biscuits?|cookies?|wafers?|crackers?|lemon\s*creams?|rusks?|yoghurt\s*coated|choc(?:olate)?\s*coated|covered\s+pretzel|snack\s*bar|oat\s*bar|oats?\s*bar|muesli\s*bar|protein\s*bar|energy\s*bar|cereal\s*bar|fruit\s*bar|granola\s*bar|rice\s*cakes?|easter\s*eggs?|chocolate\s*eggs?|creme\s*egg|sweets?|candy|candies|gumm(?:y|ies)|lollipop|toffee|caramel|fudge|marshmallow|wine\s*gums?|jelly\s*(?:beans?|tots?|sweets?)|beacon\b|haribo\b|mister\s*sweet|chocolate\s*(?:bar|bars|slab|box|balls?|bite|bites|blocks?)|milk\s*chocolate|dark\s*chocolate|white\s*chocolate|cadbury\b|dairy\s*milk|lindt\b|ferrero|kit\s*kat|bar[- ]?one|lunch\s*bar|aero\b|crunchie|milkybar|whispers|roasted\s*peanuts?|salted\s*peanuts?|peanuts?\s+\d+g)\b/i;
+  /\b(?:chips?|crisps?|simba|lay'?s|doritos|niknaks|fritos|pringles|cheetos|flings|spookies\b|puffcorn|cheasnaks?|mini\s+cheddars?|cheeselets?|manhattan\s+milk\s+bottles?|milk\s+bottles\b|truffles?|sugar\s+cones?|sugar\s+decor|sugar\s+baking\s+toppings?|cupcakes?|pretzels?|pretzel\s+sticks?|pretzel\s+pieces?|popcorn|crackzel|deli\s+crunch\s+tower|biscuits?|cookies?|wafers?|crackers?|lemon\s*creams?|rusks?|yoghurt\s*coated|choc(?:olate)?\s*coated|covered\s+pretzel|snack\s*bar|oat\s*bar|oats?\s*bar|muesli\s*bar|protein\s*bar|energy\s*bar|cereal\s*bar|fruit\s*bar|granola\s*bar|ric[ek]e?\s*cakes?|rice\s+(?:puffs?|bites?)|puffed\s+(?:brown\s+|white\s+|ancient\s+)?(?:rice|grains?)|easter\s*eggs?|chocolate\s*eggs?|creme\s*egg|surprise\s*eggs?|fairy\s*eggs?|multi[- ]?colou?red\s*eggs?|speckled\s*eggs?|candy\s*eggs?|marshmallow\s*eggs?|hollow\s*eggs?|mini\s*eggs?|fantastical|zaini\b|shimmer\s*&\s*shine|baby\s*kids\s*mix\s*&\s*match\s*egg|dentalmate|papermints?|microbreath|breath\s*refreshers?|coolcaps?|refreshers?\s+sugar|puffed\s*stars?|salt\s+(?:&|and)\s+vinegar|flyers\s+salt|sweets?|candy|candies|gumm(?:y|ies)|lollipop|toffee|caramel|fudge|marshmallow|wine\s*gums?|jelly\s*(?:beans?|tots?|sweets?)|beacon\b|haribo\b|mister\s*sweet|chocolate\s*(?:bar|bars|slab|box|balls?|bite|bites|blocks?)|milk\s*chocolate|dark\s*chocolate|white\s*chocolate|cadbury\b|dairy\s*milk|lindt\b|ferrero|kit\s*kat|bar[- ]?one|lunch\s*bar|aero\b|crunchie|milkybar|whispers|roasted\s*peanuts?|salted\s*peanuts?|peanuts?\s+\d+g)\b/i;
 
 const BAKERY_MIX_RE =
-  /\b(?:wheat\s*flour|cake\s*flour|bread\s*flour|self[- ]?raising\s*flour|all[- ]?purpose\s*flour|white\s*bread\s*flour|brown\s*bread\s*flour|corn\s*flour|cornflour|muffin\s*mix|cake\s*mix|bread\s*mix|premix|easymix|pancake\s*mix|waffle\s*mix|scone\s*mix|brownie\s*mix|bread\s*crumbs?|breadcrumbs?|croutons?|baking\s*powder|bicarbonate)\b/i;
+  /\b(?:wheat\s*flour|cake\s*flour|bread\s*flour|self[- ]?raising\s*flour|all[- ]?purpose\s*flour|white\s*bread\s*flour|brown\s*bread\s*flour|corn\s*flour|cornflour|rice\s*flour|almond\s*flour|coconut\s*flour|oat\s*flour|chickpea\s*flour|buckwheat\s*flour|egg\s*white\s*powder|muffin\s*mix|cake\s*mix|bread\s*mix|premix|easymix|pancake\s*mix|waffle\s*mix|scone\s*mix|brownie\s*mix|bread\s*crumbs?|breadcrumbs?|croutons?|baking\s*powder|bicarbonate)\b/i;
 
 const CREAMER_RE =
   /\b(?:creamer|cremora|ellis\s*brown|creamel|coffee\s*mate|whitener)\b/i;
 
 const BEVERAGE_HOT_RE =
-  /\b(?:tea\s*bags?|teabags?|rooibos\s*tea|green\s*tea|black\s*tea|herbal\s*tea|ceylon\s*tea|five\s*roses|joko\b|freshpak\b|laager\b|lipton\b|twinings\b|dilmah\b|glenor\b|instant\s*coffee|ground\s*coffee|coffee\s*beans?|coffee\s*pods?|coffee\s*capsules?|nescaf[eé]|ricoffy|frisco|jacobs\b|douwe\b|lavazza\b|illy\b|hot\s*chocolate|drinking\s*chocolate|cocoa\s*powder|hug\s+in\s+a\s+mug|milo\b|nesquik\b|nomu\s+hot\s+choc)\b/i;
+  /\b(?:tea\s*bags?|teabags?|rooibos\s*tea|green\s*tea|black\s*tea|herbal\s*tea|ginger\s*tea|ceylon\s*tea|five\s*roses|joko\b|freshpak\b|laager\b|lipton\b|twinings\b|dilmah\b|glenor\b|instant\s*coffee|ground\s*coffee|coffee\s*beans?|coffee\s*pods?|coffee\s*capsules?|nescaf[eé]|ricoffy|frisco|jacobs\b|douwe\b|lavazza\b|illy\b|hot\s*chocolate|drinking\s*chocolate|cocoa\s*powder|hug\s+in\s+a\s+mug|milo\b|nesquik\b|nomu\s+hot\s+choc)\b/i;
 
 const BEVERAGE_COLD_RE =
-  /\b(?:juice|nectar|appletiser|grapetiser|oros\b|cordial|squash(?!\s*(?:$|\d|pack|pk|1s|2s|kg|g))|fruit\s*drink|fruit\s*blend|soft\s*drink|cold\s*drink|carbonated|soda\b|coca[- ]?cola|coke\b|fanta\b|sprite\b|stoney\b|twizza\b|energy\s*drink|sports?\s*drink|iced?\s*tea|kombucha|milkshake|smoothie|still\s*water|sparkling\s*water|mineral\s*water|flavoured\s*water|drinking\s*water|tonic\s*water|soda\s*water|lemonade|liqui[- ]?fruit|ceres\b|cappy\b|tropika\b|krush\b)\b/i;
+  /\b(?:juice|nectar|appletiser|grapetiser|oros\b|cordial|squash(?!\s*(?:$|\d|pack|pk|1s|2s|kg|g))|fruit\s*drink|fruit\s*blend|soft\s*drink|cold\s*drink|cold[- ]?brew|icepresso|sparkling\s+rooibos|carbonated|soda\b|coca[- ]?cola|cola[- ]?cola|coke\b|fanta\b|sprite\b|stoney\b|twizza\b|energy\s*drink|sports?\s*drink|iced?\s*tea|kombucha|milkshake|smoothie|still\s*water|sparkling\s*water|mineral\s*water|flavoured\s*water|drinking\s*water|tonic\s*water|soda\s*water|lemonade|liqui[- ]?fruit|ceres\b|cappy\b|tropika\b|krush\b)\b/i;
 
 const PLANT_DAIRY_ALT_RE =
-  /\b(?:oat\s*milk|almond\s*milk|soy\s*milk|soya\s*milk|coconut\s*milk|rice\s*milk|dairy[- ]?free\s*milk|plant\s*milk|plant\s*butter)\b/i;
+  /\b(?:oat\s*milk|milk\s*oat|almond\s*milk|soy\s*milk|soya\s*milk|coconut\s*milk|rice\s*milk|rice\s*drink|dairy[- ]?free\s*milk|plant\s*milk|plant\s*butter)\b/i;
 
 const COOKING_OIL_RE =
   /\b(?:sunflower\s*(?:seed\s*)?oil|canola\s*(?:and\s*olive\s*)?(?:blended\s*)?oil|vegetable\s*oil|cooking\s*oil|olive\s*oil|extra\s*virgin\s*olive\s*oil|avocado\s*oil|sunfoil\b|excella\b|b[- ]?well\s*(?:canola|oil|olive)|nola\s*oil|d'?lite\s*oil|blended\s*oil|cook\s*'?\s*n\s*'?\s*bake|spray\s*(?:&|and)\s*cook|flavou?r(?:e|ed)?\s*oil)\b/i;
 
 const JAM_SPREAD_SWEET_RE =
-  /\b(?:peanut\s*butter|peanut\s*spread|yum\s*yum\b|black\s*cat\b|chocolate\s*(?:dreams\s*)?spread|hazelnut\s*spread|nutella\b|marmalade|fruit\s*jam|apricot\s*jam|strawberry\s*jam|mixed\s*fruit\s*jam|peach\s*jam|plum\s*jam|berry\s*jam|fig\s*jam|jam\s+\d+\s*(?:g|ml|kg)|preserve|conserve|honey\b(?!\s*(?:dew|melon)))\b/i;
+  /\b(?:peanut\s*butter|peanut\s*spread|tahini\b|almond\s*butter|cashew\s*butter|macadamia\s*butter|nut\s*butter|seed\s*butter|yum\s*yum\b|black\s*cat\b|chocolate\s*(?:dreams\s*)?spread|hazelnut\s*spread|nutella\b|marmalade|fruit\s*jam|apricot\s*jam|strawberry\s*jam|mixed\s*fruit\s*jam|peach\s*jam|plum\s*jam|berry\s*jam|fig\s*jam|jam\s+\d+\s*(?:g|ml|kg)|preserve|conserve|honey\b(?!\s*(?:dew|melon)))\b/i;
 
 const CANNED_RE =
-  /\b(?:pilchards?|sardines?|mackerel|tinned\s*tuna|canned\s*tuna|\btuna\b|baked\s*beans|corned\s*(?:beef|meat)|tinned\s*tomato(?:es)?|canned\s*tomato(?:es)?|whole\s*(?:un)?peeled\s*(?:cherry\s*)?tomato(?:es)?|chopped\s*(?:peeled\s*)?tomato(?:es)?|diced\s*(?:peeled\s*)?tomato(?:es)?|crushed\s*tomato(?:es)?|sweet\s*corn|sweetcorn|packet\s*soup|instant\s*soup|cup[- ]?a[- ]?soup|\bsoup\b(?!\s*(?:bones?|veg|pack|mix)))\b/i;
+  /\b(?:pilchards?|sardines?|mackerel|tinned\s*tuna|canned\s*tuna|\btuna\b|baked\s*beans|corned\s*(?:beef|meat)|tinned\s*tomato(?:es)?|canned\s*tomato(?:es)?|whole\s*(?:un)?peeled\s*(?:cherry\s*)?tomato(?:es)?|chopped\s*(?:peeled\s*)?tomato(?:es)?|diced\s*(?:peeled\s*)?tomato(?:es)?|crushed\s*tomato(?:es)?|sweet\s*corn|sweetcorn|packet\s*soup|instant\s*soup|cup[- ]?a[- ]?soup|\bsoup\b(?!\s*(?:bones?|veg|mix|pack\b(?!\s+of\b))))\b/i;
 
 const DAIRY_CORE_RE =
-  /\b(?:full\s*cream\s*milk|low\s*fat\s*milk|fat\s*free\s*milk|skim\s*milk|long\s*life\s*milk|uht\s*milk|fresh\s*milk|everfresh|\bmilk\b|butter\b(?!\s*beans?|\s*lettuce|\s*biscuit|\s*chicken)|margarine|rama\b|flora\b|stork\b|sunshine\s*d|wooden\s*spoon|cheddar|gouda|mozzarella|feta|cheese\s*spread|cheese\b|yog(?:h)?urt|amasi|maas\b|inkomazi|fresh\s*cream|pouring\s*cream|whipping\s*cream)\b/i;
+  /\b(?:full\s*cream\s*milk|low\s*fat\s*milk|fat\s*free\s*milk|skim\s*milk|long\s*life\s*milk|uht\s*milk|fresh\s*milk|everfresh|\bmilk\b|butter\b(?!\s*(?:beans?|lettuce|biscuit|chicken|naan|rotis?))|margarine|rama\b|flora\b|stork\b|sunshine\s*d|wooden\s*spoon|cheddar|gouda|mozzarella|feta|cheese\s*spread|cheese\b|yog(?:h)?urt|amasi|maas\b|inkomazi|fresh\s*cream|pouring\s*cream|whipping\s*cream)\b/i;
 
 const BREAD_BAKERY_RE =
-  /\b(?:brown\s*bread|white\s*bread|wholewheat\s*bread|sourdough|bread\s*loaf|\bbread\b|\bloaf\b|burger\s*buns?|hot\s*dog\s*rolls?|bread\s*rolls?|buns?\b|tortilla\s*wraps?|flour\s*wraps?|corn\s*wraps?|wraps?\b|tortillas?|flatbread|croissants?|english\s*muffins?|muffins?\b|scones?|doughnuts?|donuts?|baguettes?|ciabatta|pita|roti)\b/i;
+  /\b(?:brown\s*bread|white\s*bread|wholewheat\s*bread|sourdough|bread\s*loaf|\bbread\b|\bloaf\b|burger\s*buns?|hot\s*dog\s*rolls?|bread\s*rolls?|buns?\b|tortilla\s*wraps?|flour\s*wraps?|corn\s*wraps?|wraps?\b|tortillas?|flatbread|naan\b|croissants?|english\s*muffins?|muffins?\b|scones?|doughnuts?|donuts?|baguettes?|ciabatta|pita|roti)\b/i;
 
 const PANTRY_GRAIN_DRY_RE =
   /\b(?:maize\s*meal|mielie\s*meal|iwisa|ace\s+maize|white\s*star|nyala|super\s*sun|\brice\b|\bsamp\b|white\s*sugar|brown\s*sugar|granulated\s*sugar|\bsugar\b|jungle\s*oats|rolled\s*oats|\boats\b|spaghetti|macaroni|fusilli|penne|tagliatelle|pasta\b|instant\s*noodles?|two\s*minute\s*noodles?|indomie|maggi\s+noodles|noodles?\b|table\s*salt|sea\s*salt|iodated\s*salt|fine\s*salt|coarse\s*salt|\bsalt\b|white\s*(?:spirit\s*)?vinegar|brown\s*vinegar|spirit\s*vinegar|\bvinegar\b)\b/i;
@@ -182,16 +182,20 @@ export function classifyProductType(name: string, category?: CategoryKey): Produ
   if (CREAMER_RE.test(trimmed)) return 'creamer';
 
   // 16. Snacks, biscuits, crisps, pretzels, sweets, chocolate bars, coated items
-  //     Exclude plain roasted peanuts only if they are peanut butter
-  if (!/\bpeanut\s*butter\b/i.test(trimmed) && SNACK_CONFECTIONERY_RE.test(trimmed)) {
+  //     (Plain peanut butter jars do not match SNACK_CONFECTIONERY_RE; peanut butter energy bars do.)
+  if (SNACK_CONFECTIONERY_RE.test(trimmed)) {
     return 'snack_confectionery';
   }
 
   // 17. Flour & baking mixes (checked BEFORE bread/muffins so bread wheat flour never matches "bread")
   if (BAKERY_MIX_RE.test(trimmed)) return 'bakery_mix';
 
-  // 18. Hot beverages (tea bags, coffee, hot chocolate) — iced tea handled in beverage_cold first!
-  if (!/\biced?\s*tea\b/i.test(trimmed) && BEVERAGE_HOT_RE.test(trimmed)) {
+  // 18. Hot beverages (tea bags, coffee, hot chocolate) — iced/cold-brew/sparkling & juice blends handled in beverage_cold!
+  if (
+    !/\b(?:iced?\s*tea|cold[- ]?brew|icepresso|sparkling)\b/i.test(trimmed) &&
+    !/\b(?:apple|orange|berry|fruit|peach|mango)\s+juice\b/i.test(trimmed) &&
+    BEVERAGE_HOT_RE.test(trimmed)
+  ) {
     return 'beverage_hot';
   }
 
@@ -207,11 +211,22 @@ export function classifyProductType(name: string, category?: CategoryKey): Produ
   // 22. Sweet spreads, jam, honey, peanut butter
   if (JAM_SPREAD_SWEET_RE.test(trimmed)) return 'jam_spread_sweet';
 
-  // 23. Cooking oils (edible oils — hair/body oils already filtered above)
-  if (COOKING_OIL_RE.test(trimmed)) return 'cooking_oil';
+  // 23. Cooking oils (edible oils — skip jarred foods preserved "in sunflower/olive/vegetable oil"!)
+  if (
+    !/\bin\s+(?:sunflower|olive|vegetable|canola)\s+oil\b/i.test(trimmed) &&
+    COOKING_OIL_RE.test(trimmed)
+  ) {
+    return 'cooking_oil';
+  }
 
-  // 24. Fresh whole shell eggs (egg mayo sandwich, conditioner, easter eggs already filtered above)
-  if (/\beggs?\b/i.test(trimmed) && !/\b(?:pasta|noodles?|linguini|spaghetti|custard|eggplant|aubergine|salad)\b/i.test(trimmed)) {
+  // 24. Fresh whole shell eggs — require positive shell-egg cues (pack/size/free range/brand)
+  //     so toys, gadgets, boiled singles, candy eggs, and vague "egg" titles never classify as eggs!
+  if (
+    /\beggs?\b/i.test(trimmed) &&
+    !/\b(?:pasta|noodles?|linguini|spaghetti|custard|eggplant|aubergine|salad|vibrat\w*|separator|boiled|surprise|single|powder|liquid|frozen|colour\w*|mattress|lice)\b/i.test(trimmed) &&
+    (/\b(?:pack|pk|\d+\s*s|\d+\s*pk|dozen|large|medium|small|jumbo|extra\s*large|xl\b|free\s*range|grain|barn|tray|shell|chilled|nulaid|toplay|fairacres|cage[- ]?free|pasture)\b/i.test(trimmed) ||
+      /\beggs?\s*(?:\(\d+|\d+(?!\s*(?:g|kg|ml|l)\b))/i.test(trimmed))
+  ) {
     return 'eggs';
   }
 
@@ -227,21 +242,26 @@ export function classifyProductType(name: string, category?: CategoryKey): Produ
     return 'pantry_canned';
   }
 
-  // 26. Core dairy (milk, butter, margarine, cheese, yoghurt, amasi, cream)
-  if (DAIRY_CORE_RE.test(trimmed)) return 'dairy_core';
+  // 25b. Instant noodles (checked BEFORE dairy_core so "Instant Noodles Cheese" stays dry pantry)
+  if (/\b(?:instant\s*noodles?|two\s*minute\s*noodles?|indomie|maggi\s+noodles)\b/i.test(trimmed)) {
+    return 'pantry_grain_dry';
+  }
 
-  // 27. Bakery bread, buns, rolls, tortilla wraps, croissants, muffins
-  if (BREAD_BAKERY_RE.test(trimmed)) return 'bread_bakery';
+  // 26. Core dairy (milk, butter, margarine, cheese, yoghurt, amasi, cream)
+  if (category !== 'personal' && DAIRY_CORE_RE.test(trimmed)) return 'dairy_core';
+
+  // 27. Bakery bread, buns, rolls, tortilla wraps, naan, croissants, muffins
+  if (category !== 'personal' && BREAD_BAKERY_RE.test(trimmed)) return 'bread_bakery';
 
   // 28. Dry pantry staples (maize meal, rice, samp, sugar, oats, pasta, instant noodles, salt, vinegar)
   //     Run BEFORE raw meat so "Made 4 Tots Instant Noodles Chicken" is pantry_grain_dry, NOT meat_raw!
-  if (PANTRY_GRAIN_DRY_RE.test(trimmed)) return 'pantry_grain_dry';
+  if (category !== 'personal' && PANTRY_GRAIN_DRY_RE.test(trimmed)) return 'pantry_grain_dry';
 
   // 29. Deli meats (bacon, polony, viennas, biltong, ham, salami)
-  if (DELI_MEAT_RE.test(trimmed)) return 'deli_meat';
+  if (category !== 'personal' && DELI_MEAT_RE.test(trimmed)) return 'deli_meat';
 
   // 30. Raw/frozen meat, poultry & fish
-  if (MEAT_RAW_RE.test(trimmed)) return 'meat_raw';
+  if (category !== 'personal' && MEAT_RAW_RE.test(trimmed)) return 'meat_raw';
 
   // 31. Fresh produce (strict main-item validator from mainItemRules.ts)
   if (
@@ -414,7 +434,7 @@ export function inferQueryTypeSpec(rawQuery: string, tokens?: string[]): QueryTy
   if (/\bbrown\s+sugar\b/.test(q)) {
     return makeSpec('brown sugar', ['pantry_grain_dry'], {
       requiredGroups: [/\bbrown\b/i, /\bsugar\b/i],
-      rejectNameRe: /\b(?:free|zero|less|no\s*added|icing|castor|caster|snap\s*peas)\b/i,
+      rejectNameRe: /\b(?:free|zero|less|no\s*added|icing|castor|caster|snap\s*peas|papermints?|dentalmate|microbreath|mints?|contour|palette|bronzer|blush\w*|makeup)\b/i,
     });
   }
   if (/\binstant\s+noodles?\b/.test(q)) {
@@ -530,12 +550,15 @@ export function inferQueryTypeSpec(rawQuery: string, tokens?: string[]): QueryTy
 
   // ── Single-word & general staple queries ──
   if (/\beggs?\b/.test(q)) {
-    return makeSpec('eggs', ['eggs'], {requiredGroups: [/\beggs?\b/i]});
+    return makeSpec('eggs', ['eggs'], {
+      requiredGroups: [/\beggs?\b/i],
+      rejectNameRe: /\b(?:vibrat\w*|separator|slicer|poacher|timer|boiler|surprise|boiled|hard[- ]?boiled|soft[- ]?boiled|poached|scrambled|pickled|multi[- ]?colou?red|speckled|novelty|powder|liquid|frozen|yolk|albumen)\b/i,
+    });
   }
   if (/\bmilk\b/.test(q) && !/\b(?:coconut|oat|almond|soy|soya|condensed|evaporated|powder|milkshake)\b/.test(q)) {
     return makeSpec('milk', ['dairy_core'], {
       requiredGroups: [/\bmilk\b/i],
-      rejectNameRe: /\b(?:condensed|evaporated|powder|creamer|milkshake|ice\s*cream|yoghurt|yogurt|cheese|butter|dairy\s*milk|chocolate|biscuit|tart)\b/i,
+      rejectNameRe: /\b(?:condensed|evaporated|powder\w*|creamer|milkshake|ice\s*cream|yoghurt|yogurt|cheese|butter|dairy\s*milk|chocolate|biscuit|tart)\b/i,
     });
   }
   if (/^butter$/.test(q)) {
@@ -568,7 +591,7 @@ export function inferQueryTypeSpec(rawQuery: string, tokens?: string[]): QueryTy
   if (/\brice\b/.test(q) && !/\b(?:cake|cakes|crackers?|milk|noodles?|vinegar|pudding)\b/.test(q)) {
     return makeSpec('rice', ['pantry_grain_dry'], {
       requiredGroups: [/\brice\b/i],
-      rejectNameRe: /\b(?:mealie\s*rice|pudding|risotto\s*sauce|noodles?|vinegar|wine|milk)\b/i,
+      rejectNameRe: /\b(?:mealie\s*rice|pudding|risotto\s*sauce|noodles?|vinegar|wine|milk|pasta|fusilli|penne|spaghetti|macaroni|puffed|puffs?)\b/i,
     });
   }
   if (/^samp$/.test(q)) {
@@ -577,7 +600,7 @@ export function inferQueryTypeSpec(rawQuery: string, tokens?: string[]): QueryTy
   if (/^sugar$/.test(q)) {
     return makeSpec('sugar', ['pantry_grain_dry'], {
       requiredGroups: [/\bsugar\b/i],
-      rejectNameRe: /\b(?:free|less|no\s*added|zero|icing|castor|caster|cinnamon\s*sugar|snap\s*peas)\b/i,
+      rejectNameRe: /\b(?:free|less|no\s+added|no\s+sugar|zero|icing|castor|caster|cinnamon\s*sugar|snap\s*peas|papermints?|dentalmate|microbreath|breath\s*refresh\w*|mints?|contour|palette|bronzer|blush\w*|eyeshadow|highlighter|makeup|cosmetic\w*)\b/i,
     });
   }
   if (/^oats?$/.test(q)) {
@@ -722,7 +745,7 @@ export function inferQueryTypeSpec(rawQuery: string, tokens?: string[]): QueryTy
         : new RegExp(`\\b${q.split(/\s+/)[0]}\\b`, 'i');
     return makeSpec(q, ['meat_raw'], {
       requiredGroups: [coreRe],
-      rejectNameRe: /\b(?:polony|vienna|russian|frankfurter|bacon|ham|pate|spread|paste|soya|vegan)\b/i,
+      rejectNameRe: /\b(?:polony|vienna|russian|frankfurter|bacon|ham|pate|spread|paste|soya|vegan|mini\s*puffs?|puffs?|fried\s*chicken|rotisserie|robertson'?s?|potty)\b/i,
     });
   }
   if (/^bleach$/.test(q)) {
