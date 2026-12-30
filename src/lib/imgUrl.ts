@@ -12,7 +12,6 @@ export const SHOP_FOLDERS: Record<string, string> = {
   woolies: 'woolies',
   dischem: 'dischem',
   clicks: 'clicks',
-  takealot: 'takealot',
 };
 
 /** Inline SVG placeholder swapped in if any <img> fails to load. */

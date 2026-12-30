@@ -19,6 +19,12 @@ import {
   inferQueryTypeSpec,
   isProductCompatibleWithQueryType,
 } from './productType';
+import {
+  detectStapleRule,
+  matchesStapleRule,
+  resolveStapleTargetSize,
+  type StapleRule,
+} from './stapleRules';
 export {
   classifyProductType,
   getIndexedProductType,
@@ -2000,6 +2006,7 @@ export interface ParsedQuery {
   wantsKetchupOrTomatoSauce: boolean;
   wantsPlainBread: boolean;
   breadColorWant: 'white' | 'brown' | null;
+  stapleRule: StapleRule | null;
 }
 
 const LEADING_MULTIPACK_SIZE_RE = new RegExp(
@@ -2146,6 +2153,8 @@ export function parseSingleQuery(raw: string): ParsedQuery {
     )
     .slice(0, 8);
 
+  const stapleRule = detectStapleRule(rest, wantSize, wantPackCount);
+
   return {
     qty,
     rest,
@@ -2157,6 +2166,7 @@ export function parseSingleQuery(raw: string): ParsedQuery {
     wantsKetchupOrTomatoSauce,
     wantsPlainBread,
     breadColorWant,
+    stapleRule,
   };
 }
 
@@ -2337,7 +2347,18 @@ export function scoreCandidatesForQuery(
     wantsKetchupOrTomatoSauce,
     wantsPlainBread,
     breadColorWant,
+    stapleRule,
   } = parsed;
+  const stapleColorWant: 'white' | 'brown' | null =
+    stapleRule?.id === 'bread'
+      ? breadColorWant
+      : stapleRule?.id === 'sugar'
+        ? /\bwhite\b/i.test(parsed.rest)
+          ? 'white'
+          : /\bbrown\b/i.test(parsed.rest)
+            ? 'brown'
+            : null
+        : null;
   const queryAisle = classifyProduct(tokens.join(' '));
   const queryTypeSpec = inferQueryTypeSpec(parsed.normalizedRest || parsed.rest, tokens);
   const core = tokens.filter((t) => !GENERIC_TOKENS.has(t));
@@ -2388,6 +2409,12 @@ export function scoreCandidatesForQuery(
   const loopCount = candidateIndices ? candidateIndices.length : catalogue.length;
   for (let loopIdx = 0; loopIdx < loopCount; loopIdx++) {
     const c = catalogue[candidateIndices ? candidateIndices[loopIdx] : loopIdx];
+    if (
+      stapleRule &&
+      !matchesStapleRule(c, stapleRule, {wantColor: stapleColorWant})
+    ) {
+      continue;
+    }
     if (queryTypeSpec && !isProductCompatibleWithQueryType(c, queryTypeSpec)) {
       continue;
     }
@@ -2564,12 +2591,52 @@ function computeMedianSize(values: number[]): number {
   return sorted[Math.floor(sorted.length / 2)];
 }
 
+function getStapleColorWant(parsed: ParsedQuery): 'white' | 'brown' | null {
+  if (parsed.stapleRule?.id === 'bread') return parsed.breadColorWant;
+  if (parsed.stapleRule?.id === 'sugar') {
+    if (/\bwhite\b/i.test(parsed.rest)) return 'white';
+    if (/\bbrown\b/i.test(parsed.rest)) return 'brown';
+  }
+  return null;
+}
+
 function pickSizeAlignedStoreMatches(
   pool: ReturnType<typeof scoreCandidatesForQuery>,
   parsed: ParsedQuery
 ): Partial<Record<ShopKey, string>> {
   const picks: Partial<Record<ShopKey, string>> = {};
   if (!pool.length) return picks;
+
+  if (parsed.stapleRule) {
+    const rule = parsed.stapleRule;
+    const explicitSize =
+      rule.sizeKind === 'count'
+        ? parsed.wantPackCount
+        : (parsed.wantSize?.base ?? null);
+    const targetSize = resolveStapleTargetSize(
+      rule,
+      pool.map((x) => ({store: x.c.store, product: x.c})),
+      explicitSize
+    );
+    const wantColor = getStapleColorWant(parsed);
+    const targetPool = pool.filter((x) =>
+      matchesStapleRule(x.c, rule, {wantColor, targetSize})
+    );
+    for (const shop of SHOPS) {
+      const storeCandidates = targetPool
+        .filter((x) => x.c.store === shop.key)
+        .sort(
+          (a, b) =>
+            b.score - a.score ||
+            a.unitCost - b.unitCost ||
+            a.singlePrice - b.singlePrice
+        );
+      if (storeCandidates[0]) {
+        picks[shop.key] = storeCandidates[0].c.id;
+      }
+    }
+    return picks;
+  }
 
   const topScore = pool[0].score;
   // When user didn't request a specific size or pack count, align around a comparable retail size
@@ -2814,7 +2881,8 @@ export function getNeedSizeMismatches(
 export function matchShoppingList(
   inputText: string,
   catalogue: IndexedProduct[],
-  ownedCards: LoyaltyCardKey[] = []
+  ownedCards: LoyaltyCardKey[] = [],
+  pinnedOverrides?: Record<string, string>
 ): {needs: ListNeed[]; missed: string[]} {
   const parts = inputText
     .split(/[,\n;]+|\s+and\s+/i)
@@ -2822,6 +2890,7 @@ export function matchShoppingList(
     .filter(Boolean)
     .slice(0, 40);
 
+  const byId = pinnedOverrides ? new Map(catalogue.map((p) => [p.id, p])) : null;
   const needs: ListNeed[] = [];
   const missed: string[] = [];
 
@@ -2833,7 +2902,7 @@ export function matchShoppingList(
     if (!scored.length) {
       scored = scoreCandidatesForQuery(parsed, catalogue, false, ownedCards);
     }
-    if (!scored.length) {
+    if (!scored.length && !parsed.stapleRule) {
       const fuzzy = suggestFuzzyTokenCorrections(parsed.tokens, catalogue);
       if (fuzzy.changed) {
         const fuzzyParsed = {
@@ -2847,14 +2916,28 @@ export function matchShoppingList(
         }
       }
     }
-    if (!scored.length) {
-      missed.push(raw);
-      return;
-    }
-
     const cleanMatches = scored.filter((x) => x.offTopic === 0);
     const pool = cleanMatches.length ? cleanMatches : scored;
     const picks = pickSizeAlignedStoreMatches(pool, parsed);
+
+    const needLabel = parsed.wantPackCount
+      ? `${parsed.wantPackCount} ${parsed.tokens.join(' ')}`
+      : parsed.tokens.join(' ');
+    const overrideKeyCandidates = [
+      raw.toLowerCase().trim(),
+      parsed.normalizedRest.toLowerCase().trim(),
+      needLabel.toLowerCase().trim(),
+    ];
+    if (pinnedOverrides && byId) {
+      for (const key of overrideKeyCandidates) {
+        const overrideId = pinnedOverrides[key];
+        const pinnedProd = overrideId ? byId.get(overrideId) : undefined;
+        if (pinnedProd) {
+          picks[pinnedProd.store] = pinnedProd.id;
+          break;
+        }
+      }
+    }
 
     if (!Object.keys(picks).length) {
       missed.push(raw);
@@ -2863,9 +2946,7 @@ export function matchShoppingList(
 
     needs.push({
       id: `need-${Date.now()}-${index}`,
-      need: parsed.wantPackCount
-        ? `${parsed.wantPackCount} ${parsed.tokens.join(' ')}`
-        : parsed.tokens.join(' '),
+      need: needLabel,
       raw,
       qty: parsed.qty,
       picks,
@@ -2973,7 +3054,7 @@ export function searchSingleItemComparison(
   if (!scored.length) {
     scored = scoreCandidatesForQuery(parsed, catalogue, false, ownedCards);
   }
-  if (!scored.length) {
+  if (!scored.length && !parsed.stapleRule) {
     const fuzzy = suggestFuzzyTokenCorrections(parsed.tokens, catalogue);
     if (fuzzy.changed) {
       const rebuilt = parsed.wantSize
@@ -3006,20 +3087,38 @@ export function searchSingleItemComparison(
   const pool = cleanMatches.length ? cleanMatches : scored;
 
   const topScore = pool[0]?.score ?? 0;
-  const threshold = parsed.wantPackCount
-    ? Math.max(4, topScore - 8)
-    : Math.max(2, topScore - 9);
-  const relevant = pool.filter(
-    (x) =>
-      x.score >= threshold &&
-      (pool[0]?.hits === parsed.tokens.length
-        ? x.hits === parsed.tokens.length
-        : true)
-  );
+  let relevant = pool;
+  if (parsed.stapleRule) {
+    const rule = parsed.stapleRule;
+    const explicitSize =
+      rule.sizeKind === 'count'
+        ? parsed.wantPackCount
+        : (parsed.wantSize?.base ?? null);
+    const targetSize = resolveStapleTargetSize(
+      rule,
+      pool.map((x) => ({store: x.c.store, product: x.c})),
+      explicitSize
+    );
+    const wantColor = getStapleColorWant(parsed);
+    relevant = pool.filter((x) =>
+      matchesStapleRule(x.c, rule, {wantColor, targetSize})
+    );
+  } else {
+    const threshold = parsed.wantPackCount
+      ? Math.max(4, topScore - 8)
+      : Math.max(2, topScore - 9);
+    relevant = pool.filter(
+      (x) =>
+        x.score >= threshold &&
+        (pool[0]?.hits === parsed.tokens.length
+          ? x.hits === parsed.tokens.length
+          : true)
+    );
+  }
 
   // Determine comparable anchor size across top-tier per-store offers when user omitted size
   let anchorSize: {base: number; vol: boolean} | null = null;
-  if (!parsed.wantSize && !parsed.wantPackCount && relevant.length > 1) {
+  if (!parsed.stapleRule && !parsed.wantSize && !parsed.wantPackCount && relevant.length > 1) {
     const sizeSamples: ParsedSize[] = [];
     for (const shop of SHOPS) {
       const top = relevant.find(

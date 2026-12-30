@@ -151,7 +151,7 @@ describe('Takealot shop integration', () => {
       needs,
       byId,
       ownedCards: [],
-      mode: 'drive',
+      mode: 'in_person',
       costPerExtraStore: 25,
     });
     const talRow = plan.storeRows.find((r) => r.store === 'takealot');
@@ -169,12 +169,11 @@ describe('Takealot shop integration', () => {
         totalNeeds: r.totalNeeds,
         missing: r.missingItems,
         substitutes: [],
-        items: [],
         loyaltyProgram: r.store === 'takealot' ? 'No loyalty card' : 'Xtra Savings',
         requiredCard: null,
         loyaltySaved: 0,
         potentialCardSavings: 0,
-        comboWins: 0,
+        comboWins: [],
       })),
       branches: [],
       travelPrefs: {mode: 'car', costPerKm: 4, taxiTripCost: 25},

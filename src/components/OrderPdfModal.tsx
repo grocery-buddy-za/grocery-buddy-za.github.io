@@ -42,7 +42,7 @@ const STORE_BORDER_CLASS: Record<ShopKey, string> = {
   makro: 'border-l-4 border-l-sky-700',
   dischem: 'border-l-4 border-l-emerald-700',
   clicks: 'border-l-4 border-l-indigo-700',
-  takealot: 'border-l-4 border-l-[#0B79BF]',
+  takealot: 'border-l-4 border-l-[var(--gb-store-takealot)]',
 };
 
 export function OrderPdfModal({
