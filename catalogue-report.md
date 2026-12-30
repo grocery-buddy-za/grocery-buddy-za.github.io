@@ -1,6 +1,6 @@
 # Catalogue Quality Report
 
-- **Generated (JHB):** 2026-12-29
+- **Generated (JHB):** 2026-12-30
 - **Master updated:** 2026-12-26 | **Index updated:** 2026-12-26
 - **Deploy gate:** PASS (master/index in sync, no empty shops or zero/unreadable prices)
 - **Policy:** Zero/unreadable prices, empty shops, and master/index count or date mismatches stop the deploy. Everything else is a warning. No prices are changed automatically.
@@ -15,7 +15,7 @@
 | spar | 7983 | 8684 (-8.07%) | 2026-12-28 → 2027-01-03 (6d) | 0 | 0 | 304 | 0 | 46 | 0 | 1 | WARN |
 | woolworths | 12758 | 8024 (+59%) | 2026-12-29 → 2027-01-03 (5d) | 0 | 0 | 0 | 0 | 147 | 4 | 5506 | WARN |
 | makro | 15302 | 4180 (+266.08%) | 2026-12-29 → 2027-01-03 (5d) | 0 | 0 | 0 | 0 | 105 | 7 | 305 | WARN |
-| dischem | 17395 | 6567 (+164.89%) | 2026-12-21 → 2026-12-29 (8d) | 0 | 0 | 0 | 1052 | 70 | 0 | 5321 | WARN |
+| dischem | 17231 | 6567 (+162.39%) | 2026-12-30 → 2027-01-10 (11d) | 0 | 0 | 0 | 4 | 68 | 0 | 5265 | WARN |
 | clicks | 15599 | 7687 (+102.93%) | 2026-12-29 → 2027-01-03 (5d) | 0 | 0 | 0 | 0 | 11 | 1 | 4220 | WARN |
 
 ## checkers
@@ -261,43 +261,43 @@
 
 ## dischem
 
-- **Products:** 17395 (previous: 6567, +164.89%)
-- **Valid dates:** 2026-12-21 → 2026-12-29 (8 days)
+- **Products:** 17231 (previous: 6567, +162.39%)
+- **Valid dates:** 2026-12-30 → 2027-01-10 (11 days)
 
 ### Worst 30 flagged items (max 30)
 
 | # | Level | Product | Price | Flags | Details |
 | ---: | --- | --- | ---: | --- | --- |
 | 1 | WARN | Essie Nail Polish | R142.00 | price_swing, missing_size | Price swung +233%: R42.60 → R142.00 (was 2026-12-16); No size, weight, volume, or pack count in name |
-| 2 | WARN | Oral-b D300 Kids Frozen Power Brush | R999.99 | unlabelled_member_price, price_swing, missing_size | Mentions member/card offer ("for members") without card label; Price swung +178%: R360.00 → R999.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
-| 3 | WARN | Oral-b D300 Kids Spiderman Power Oral Brush | R999.99 | unlabelled_member_price, price_swing, missing_size | Mentions member/card offer ("for members") without card label; Price swung +178%: R360.00 → R999.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
-| 4 | WARN | Oral-b Io Series 3 Power Toothbrush | R2199.99 | price_swing, missing_size | Price swung +178%: R792.00 → R2199.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
-| 5 | WARN | Oral-b Io3 Pink Electric Power Brush | R2199.99 | price_swing, missing_size | Price swung +178%: R792.00 → R2199.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
-| 6 | WARN | Oral B I02 Black Power Brush | R1799.99 | price_swing, missing_size | Price swung +178%: R648.00 → R1799.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
-| 7 | WARN | Oral B I02 White Power Brush | R1799.99 | price_swing, missing_size | Price swung +178%: R648.00 → R1799.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
-| 8 | WARN | Oral-b Io 2 Power Toothbrush Spiderman | R1799.99 | price_swing, missing_size | Price swung +178%: R648.00 → R1799.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 2 | WARN | Oral-b Io Series 3 Power Toothbrush | R2199.99 | price_swing, missing_size | Price swung +178%: R792.00 → R2199.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 3 | WARN | Oral-b Io3 Pink Electric Power Brush | R2199.99 | price_swing, missing_size | Price swung +178%: R792.00 → R2199.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 4 | WARN | Oral B I02 Black Power Brush | R1799.99 | price_swing, missing_size | Price swung +178%: R648.00 → R1799.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 5 | WARN | Oral B I02 White Power Brush | R1799.99 | price_swing, missing_size | Price swung +178%: R648.00 → R1799.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 6 | WARN | Oral-b Io 2 Power Toothbrush Spiderman | R1799.99 | price_swing, missing_size | Price swung +178%: R648.00 → R1799.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 7 | WARN | Oral-b D300 Kids Frozen Power Brush | R999.99 | price_swing, missing_size | Price swung +178%: R360.00 → R999.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
+| 8 | WARN | Oral-b D300 Kids Spiderman Power Oral Brush | R999.99 | price_swing, missing_size | Price swung +178%: R360.00 → R999.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
 | 9 | WARN | Oral B B Head Eb 18 - 4 3d White | R709.99 | price_swing, missing_size | Price swung +178%: R255.60 → R709.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
 | 10 | WARN | Oral B Precision Clean 4 Brush Heads | R549.99 | price_swing, missing_size | Price swung +178%: R198.00 → R549.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
 | 11 | WARN | Oral B Brush Head Eb60 - 2 Sensitive Refill | R379.99 | price_swing, missing_size | Price swung +178%: R136.80 → R379.99 (was 2026-12-06); No size, weight, volume, or pack count in name |
-| 12 | WARN | Oral B Pwr Tbrush D300 Black | R999.99 | unlabelled_member_price, price_swing, missing_size | Mentions member/card offer ("for members") without card label; Price swung +122%: R449.99 → R999.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
-| 13 | WARN | Oral B B Power Crossaction Black 4ct Refill | R699.99 | price_swing | Price swung +178%: R252.00 → R699.99 (was 2026-12-06) |
-| 14 | WARN | Oral B Heads 3d White 2's | R421.99 | price_swing | Price swung +178%: R151.92 → R421.99 (was 2026-12-06) |
-| 15 | WARN | Oral B Brush Head Crossaction Black Edition 2's Refill | R379.99 | price_swing | Price swung +178%: R136.80 → R379.99 (was 2026-12-06) |
-| 16 | WARN | Oral B Head Eb50 2's Crossaction Refill | R379.99 | price_swing | Price swung +178%: R136.80 → R379.99 (was 2026-12-06) |
-| 17 | WARN | Oral B Heads Floss Action 2's | R379.99 | price_swing | Price swung +178%: R136.80 → R379.99 (was 2026-12-06) |
-| 18 | WARN | Oral B Power Toothbrush Refill Stages 2's | R379.99 | price_swing | Price swung +178%: R136.80 → R379.99 (was 2026-12-06) |
-| 19 | WARN | Oral B Heads Precision Clean 2's | R299.99 | price_swing | Price swung +178%: R108.00 → R299.99 (was 2026-12-06) |
-| 20 | WARN | Portable Wheat Bag Assorted | R99.99 | unlabelled_member_price, price_swing, missing_size | Mentions member/card offer ("for members") without card label; Price swung +108%: R48.00 → R99.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
-| 21 | WARN | Medic Pill Box 7days Clear Small | R36.99 | unlabelled_member_price, price_swing, missing_size | Mentions member/card offer ("for members") without card label; Price swung +100%: R18.49 → R36.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
-| 22 | WARN | Water Kefir Starter Kit | R339.99 | unlabelled_member_price, price_swing, missing_size | Mentions member/card offer ("for members") without card label; Price swung +100%: R169.99 → R339.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
-| 23 | WARN | Philips Black Sonicare Optimal White Toothbrush Heads | R389.99 | unlabelled_member_price, price_swing, missing_size | Mentions member/card offer ("for members") without card label; Price swung +100%: R194.99 → R389.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
-| 24 | WARN | Philips Sonicare Optimal Toothbrush Heads - White | R389.99 | unlabelled_member_price, price_swing, missing_size | Mentions member/card offer ("for members") without card label; Price swung +100%: R194.99 → R389.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
-| 25 | WARN | Lifestyle Food Milk 1l Fat Free | R25.99 | unlabelled_member_price, price_swing | Mentions member/card offer ("for members") without card label; Price swung +122%: R11.69 → R25.99 (was 2026-12-16) |
-| 26 | WARN | Lifestyle Food Sweetener 300 Tablets | R99.99 | unlabelled_member_price, price_swing | Mentions member/card offer ("for members") without card label; Price swung +122%: R44.99 → R99.99 (was 2026-12-06) |
-| 27 | WARN | Lifestyle Food Sweetener 500's Tablets | R119.99 | unlabelled_member_price, price_swing | Mentions member/card offer ("for members") without card label; Price swung +122%: R53.99 → R119.99 (was 2026-12-06) |
-| 28 | WARN | Oral B Power Toothbrush D100 Cross Action | R899.99 | price_swing, missing_size | Price swung +122%: R404.99 → R899.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
-| 29 | WARN | Sugarlean Chews 25g Caramel Cream | R15.99 | unlabelled_member_price, price_swing | Mentions member/card offer ("for members") without card label; Price swung +100%: R7.99 → R15.99 (was 2026-12-16) |
-| 30 | WARN | Sugarlean Chews 25g Fresh Fruit | R15.99 | unlabelled_member_price, price_swing | Mentions member/card offer ("for members") without card label; Price swung +100%: R7.99 → R15.99 (was 2026-12-16) |
+| 12 | WARN | Oral B B Power Crossaction Black 4ct Refill | R699.99 | price_swing | Price swung +178%: R252.00 → R699.99 (was 2026-12-06) |
+| 13 | WARN | Oral B Heads 3d White 2's | R421.99 | price_swing | Price swung +178%: R151.92 → R421.99 (was 2026-12-06) |
+| 14 | WARN | Oral B Brush Head Crossaction Black Edition 2's Refill | R379.99 | price_swing | Price swung +178%: R136.80 → R379.99 (was 2026-12-06) |
+| 15 | WARN | Oral B Head Eb50 2's Crossaction Refill | R379.99 | price_swing | Price swung +178%: R136.80 → R379.99 (was 2026-12-06) |
+| 16 | WARN | Oral B Heads Floss Action 2's | R379.99 | price_swing | Price swung +178%: R136.80 → R379.99 (was 2026-12-06) |
+| 17 | WARN | Oral B Power Toothbrush Refill Stages 2's | R379.99 | price_swing | Price swung +178%: R136.80 → R379.99 (was 2026-12-06) |
+| 18 | WARN | Oral B Heads Precision Clean 2's | R299.99 | price_swing | Price swung +178%: R108.00 → R299.99 (was 2026-12-06) |
+| 19 | WARN | Oral B Power Toothbrush D100 Cross Action | R899.99 | price_swing, missing_size | Price swung +122%: R404.99 → R899.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
+| 20 | WARN | Oral B Pwr Tbrush D300 Black | R999.99 | price_swing, missing_size | Price swung +122%: R449.99 → R999.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
+| 21 | WARN | Portable Wheat Bag Assorted | R99.99 | price_swing, missing_size | Price swung +108%: R48.00 → R99.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
+| 22 | WARN | Medic Pill Box 7days Clear Small | R36.99 | price_swing, missing_size | Price swung +100%: R18.49 → R36.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
+| 23 | WARN | Philips Black Sonicare Optimal White Toothbrush Heads | R389.99 | price_swing, missing_size | Price swung +100%: R194.99 → R389.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
+| 24 | WARN | Philips Sonicare Optimal Toothbrush Heads - White | R389.99 | price_swing, missing_size | Price swung +100%: R194.99 → R389.99 (was 2026-12-16); No size, weight, volume, or pack count in name |
+| 25 | WARN | Black Opal Color Splurge Lipgloss Stick | R185.00 | price_swing, missing_size | Price swung +100%: R92.50 → R185.00 (was 2026-12-16); No size, weight, volume, or pack count in name |
+| 26 | WARN | Gliss Shampoo 400ml | R102.99 | price_swing | Price swung +129%: R45.00 → R102.99 (was 2026-12-16) |
+| 27 | WARN | Lifestyle Food Milk 1l Fat Free | R25.99 | price_swing | Price swung +122%: R11.69 → R25.99 (was 2026-12-16) |
+| 28 | WARN | Lifestyle Food Sweetener 300 Tablets | R99.99 | price_swing | Price swung +122%: R44.99 → R99.99 (was 2026-12-06) |
+| 29 | WARN | Lifestyle Food Sweetener 500's Tablets | R119.99 | price_swing | Price swung +122%: R53.99 → R119.99 (was 2026-12-06) |
+| 30 | WARN | Sugarlean 30g | R15.99 | price_swing | Price swung +100%: R7.99 → R15.99 (was 2026-12-16) |
 
 ## clicks
 
