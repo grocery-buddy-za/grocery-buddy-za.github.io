@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.js",
-    "build": "node scripts/merge-catalogue.mjs && node scripts/sync-catalogue-images.mjs && tsx scripts/split-catalogue.mjs --force && tsx scripts/update-price-history.mjs && node scripts/verify-catalogue.mjs --gate --no-report && node scripts/link-spar-images.mjs && node scripts/build-top-specials.mjs && tsx scripts/build-today-feed.mjs && tsx scripts/build-basket-index.mjs && vite build && tsx scripts/generate-seo-pages.mjs && tsx scripts/verify-seo-pages.mjs && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js",
+    "build": "node scripts/merge-catalogue.mjs && node scripts/sync-catalogue-images.mjs && tsx scripts/split-catalogue.mjs --force && tsx scripts/update-price-history.mjs && node scripts/verify-catalogue.mjs --gate --no-report && node scripts/link-spar-images.mjs && node scripts/build-top-specials.mjs && tsx scripts/build-today-feed.mjs && tsx scripts/build-basket-index.mjs && vite build && tsx scripts/generate-seo-pages.mjs && tsx scripts/verify-seo-pages.mjs && node scripts/spa-routes.mjs && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js",
     "generate-seo": "tsx scripts/generate-seo-pages.mjs",
     "verify-seo": "tsx scripts/verify-seo-pages.mjs",
     "build-today-feed": "tsx scripts/build-today-feed.mjs",
