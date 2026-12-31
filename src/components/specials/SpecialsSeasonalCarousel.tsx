@@ -213,7 +213,7 @@ export function SpecialsSeasonalCarousel({
                   seasonalCardRefs.current[slideIdx] = el;
                 }}
                 data-testid={`seasonal-slide-${slideIdx}`}
-                className="snap-start shrink-0 w-[44%] md:w-[260px]"
+                className="snap-start shrink-0 w-[44%] md:w-[192px]"
               >
                 <button
                   type="button"
@@ -267,7 +267,7 @@ export function SpecialsSeasonalCarousel({
               }}
               data-testid={`seasonal-slide-${slideIdx}`}
               data-seasonal-row={slide.rowId}
-              className={`snap-start shrink-0 w-[44%] md:w-[248px] rounded-2xl bg-[var(--gb-surface)] p-2.5 md:p-3 text-left shadow-[var(--gb-shadow-card)] flex flex-col justify-between gap-1.5 md:gap-2 transition-shadow ${
+              className={`snap-start shrink-0 w-[44%] md:w-[192px] rounded-2xl bg-[var(--gb-surface)] p-2.5 md:p-3 text-left shadow-[var(--gb-shadow-card)] flex flex-col justify-between gap-1.5 md:gap-2 transition-shadow ${
                 isActiveSlide ? 'md:ring-1 md:ring-[var(--gb-brand)]/45' : ''
               }`}
             >
@@ -305,12 +305,12 @@ export function SpecialsSeasonalCarousel({
                       imageUrl={activeOffer.image_url}
                       size="card"
                       priority={slideIdx < 3}
-                      className="max-h-[140px] md:max-h-none mx-auto group-hover:scale-[1.02]"
+                      className="max-h-[120px] md:max-h-[140px] mx-auto group-hover:scale-[1.02]"
                     />
                   ) : catalogueStatus === 'loading' ? (
                     <div
                       aria-hidden="true"
-                      className="h-[124px] max-h-[140px] md:h-36 md:max-h-none w-full rounded-xl bg-[var(--gb-surface-alt)]"
+                      className="h-[120px] md:h-[140px] w-full rounded-xl bg-[var(--gb-surface-alt)]"
                     />
                   ) : null}
                 </button>

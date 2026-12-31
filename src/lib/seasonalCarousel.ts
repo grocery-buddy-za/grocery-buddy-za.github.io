@@ -41,10 +41,10 @@ export const SEASONAL_ROWS: SeasonalRowConfig[] = [
       {title: "Mrs Ball's", query: 'mrs balls chutney'},
       {title: 'Chicken braai packs', query: 'chicken braaipack'},
       {title: 'Lamb chops', query: 'lamb chops'},
-      {title: 'Charcoal / briquettes', query: 'briquettes'},
+      {title: 'Charcoal', query: 'briquettes'},
       {title: 'Braai spice', query: 'braai spice'},
       {title: 'Rolls', query: 'hotdog rolls'},
-      {title: 'Cold drinks', query: 'cold drinks'},
+      {title: 'Cold drinks', query: 'coca cola 2l'},
     ],
   },
   {
