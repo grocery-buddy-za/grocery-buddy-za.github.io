@@ -1,4 +1,5 @@
 import {Clock} from 'lucide-react';
+import {endsSoonDays, endsSoonLabel} from '../lib/endsSoon';
 import {
   EXPIRED_SHOP_NOTICE,
   formatShortDate,
@@ -97,6 +98,10 @@ export function TrustLine({
     fullCatalogueLoaded &&
     selectedShop !== 'all' &&
     isShopCatalogueExpired(activeShops?.[selectedShop], todayIso);
+  const soonDays =
+    !selectedExpired && validUntilDate
+      ? endsSoonDays(validUntilDate, todayIso)
+      : null;
   if (selectedExpired) {
     parts.push(EXPIRED_SHOP_NOTICE);
   } else if (validUntilDate) {
@@ -105,13 +110,19 @@ export function TrustLine({
         date: formatShortDate(validUntilDate),
       })
     );
+    // English only until the other languages have reviewed wording.
+    if (soonDays !== null && language === 'en') {
+      // With all shops selected the date is the earliest one, not every shop's.
+      const label = endsSoonLabel(soonDays);
+      parts.push(selectedShop === 'all' ? `some ${label.replace('ends', 'end')}` : label);
+    }
   }
   if (parts.length === 0) return null;
 
   return (
     <p
       className={`inline-flex items-center gap-1.5 text-xs ${
-        isStale
+        isStale || soonDays !== null
           ? 'text-[var(--gb-warning)]'
           : 'text-[var(--gb-text-muted)]'
       } ${className}`}

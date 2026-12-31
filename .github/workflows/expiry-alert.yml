@@ -1,0 +1,52 @@
+name: Specials expiry alert
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 5 * * *' # 07:00 SAST
+  push:
+    branches: [main]
+    paths: ['data/catalogue/**', '.github/workflows/expiry-alert.yml']
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: expiry-alert
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Open, keep or close the reminder issue
+        run: |
+          node scripts/check-expiry.mjs > due.md
+          TITLE=""
+          if [ -s due.md ]; then
+            TITLE="Refresh specials: $(sed 's/^- \*\*\(.*\)\*\*.*/\1/' due.md | paste -sd ' ' -)"
+          fi
+
+          gh issue list --state open --limit 100 --json number,title \
+            --jq '.[] | select(.title | startswith("Refresh specials:")) | "\(.number)\t\(.title)"' > open.tsv
+
+          FOUND=""
+          while IFS=$'\t' read -r number title; do
+            if [ -n "$TITLE" ] && [ "$title" = "$TITLE" ]; then
+              FOUND=1
+              gh issue edit "$number" --body-file due.md
+            else
+              gh issue close "$number" --comment "Replaced or resolved."
+            fi
+          done < open.tsv
+
+          if [ -n "$TITLE" ] && [ -z "$FOUND" ]; then
+            gh issue create --title "$TITLE" --body-file due.md
+          fi
