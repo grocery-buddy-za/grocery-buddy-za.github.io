@@ -191,7 +191,7 @@ export const SpecialsProductCard = memo(function SpecialsProductCard({
             imageWeb={item.image_web}
             imageUrl={item.image_url}
             size="card"
-            priority={itemIdx < 8}
+            priority={itemIdx < 4}
             className="max-h-36 mx-auto"
           />
         </div>

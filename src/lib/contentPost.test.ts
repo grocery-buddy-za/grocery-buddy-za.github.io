@@ -441,12 +441,12 @@ test('computeContainDrawRect preserves aspect ratio inside padded square boxes w
   assert.equal(wide.y, 70);
 });
 
-test('buildCanvasImageAttemptUrls proxies third-party CDNs and keeps GitHub Pages CORS-safe', () => {
+test('buildCanvasImageAttemptUrls proxies third-party CDNs and keeps R2 host CORS-safe', () => {
   const fakeProxy = (url: string) => `/api/image-proxy?url=${encodeURIComponent(url)}`;
   const attempts = buildCanvasImageAttemptUrls(
     [
       'https://cdn-prd-02.pnp.co.za/item.jpg',
-      'https://shampollionn.github.io/grocery-buddy-za-product-images/public/img/pnp/item.jpg',
+      'https://images.grocerybuddyza.co.za/pnp/item.jpg',
       '/assets/aistudio/local.png',
     ],
     fakeProxy,
@@ -457,10 +457,10 @@ test('buildCanvasImageAttemptUrls proxies third-party CDNs and keeps GitHub Page
   assert.equal(attempts[0].src, '/api/image-proxy?url=https%3A%2F%2Fcdn-prd-02.pnp.co.za%2Fitem.jpg');
   assert.equal(attempts[0].crossOrigin, 'anonymous');
 
-  // GitHub Pages direct CORS + proxy fallback
+  // R2 direct CORS + proxy fallback
   assert.equal(
     attempts[1].src,
-    'https://shampollionn.github.io/grocery-buddy-za-product-images/public/img/pnp/item.jpg'
+    'https://images.grocerybuddyza.co.za/pnp/item.jpg'
   );
   assert.equal(attempts[1].crossOrigin, 'anonymous');
   assert.ok(attempts[2].src.startsWith('/api/image-proxy?url='));

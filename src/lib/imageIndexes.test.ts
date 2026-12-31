@@ -190,12 +190,12 @@ test('cross-store national brand matcher shares PnP/Woolworths photos without le
   );
 });
 
-test('image proxy only 302-redirects to CORS-safe hosts and never redirects to R2', () => {
+test('image proxy only 302-redirects to CORS-safe hosts and never redirects to legacy GitHub or R2', () => {
   assert.equal(
     shouldRedirectImageProxyToAsset(
       'https://shampollionn.github.io/grocery-buddy-za-product-images/public/img/pnp/item.webp'
     ),
-    true
+    false
   );
   assert.equal(
     shouldRedirectImageProxyToAsset(

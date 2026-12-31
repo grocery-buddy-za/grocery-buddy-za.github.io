@@ -450,10 +450,8 @@ const ALLOWED_IMAGE_PROXY_HOSTS = new Set([
   'media.guzzle.co.za',
   'my-catalogue.co.za',
   'eu.kimbicdn.com',
-  'shampollionn.github.io',
   'grocery-buddy-za.github.io',
   'images.grocerybuddyza.co.za',
-  'pub-68ada4a1b5094bbe9709740628f15c68.r2.dev',
 ]);
 
 async function ensureHotlinkCacheLoaded() {
@@ -4166,10 +4164,12 @@ Strict rules:
               'Cache-Control',
               'public, max-age=31536000, immutable'
             );
+          } else if (filePath.endsWith('price-drop-clip.html')) {
+            res.setHeader('X-Robots-Tag', 'noindex, nofollow');
           } else if (/[/\\]catalogue[^/\\]*\.json$/i.test(filePath)) {
             res.setHeader(
               'Cache-Control',
-              'public, max-age=300, stale-while-revalidate=3600'
+              'public, max-age=60, stale-while-revalidate=300'
             );
           } else if (filePath.endsWith('product-images.json')) {
             res.setHeader(
@@ -4215,6 +4215,11 @@ Strict rules:
             // Fall through to SPA index.html when static page does not exist
           }
         }
+      }
+      if (
+        /^\/(?:content|image-finder|metrics)\/?$/i.test(req.path)
+      ) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       }
       return res.sendFile(path.join(distDir, 'index.html'));
     }));

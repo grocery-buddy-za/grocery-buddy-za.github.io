@@ -60,7 +60,15 @@ if (typeof window !== 'undefined') {
           void checkServiceWorkerUpdates();
         }
       });
-      registerSW({immediate: true});
+      registerSW({
+        immediate: true,
+        onRegisteredSW(_swUrl, registration) {
+          if (!registration) return;
+          window.setInterval(() => {
+            void registration.update();
+          }, 30 * 60 * 1000);
+        },
+      });
     }
   }
 }

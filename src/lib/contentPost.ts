@@ -1429,7 +1429,6 @@ export interface CanvasImageAttempt {
 
 const CANVAS_CORS_DIRECT_HOSTS = new Set([
   PRODUCT_IMAGES_HOST,
-  'shampollionn.github.io',
   'grocery-buddy-za.github.io',
   'www.grocerybuddyza.co.za',
   'grocerybuddyza.co.za',

@@ -3,5 +3,7 @@ Allow: /
 Disallow: /api/
 Disallow: /image-finder
 Disallow: /content
+Disallow: /metrics
+Disallow: /price-drop-clip.html
 
 Sitemap: https://www.grocerybuddyza.co.za/sitemap.xml

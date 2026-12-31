@@ -257,7 +257,7 @@ export function TodayHeroAndShelves({
           </div>
 
           <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-none px-1 pb-2">
-            {shelf.items.map((item) => {
+            {shelf.items.map((item, itemIdx) => {
               const cheapest =
                 item.stores.find((s) => s.isCheapest) || item.stores[0];
               const primary =
@@ -280,7 +280,7 @@ export function TodayHeroAndShelves({
                     store={primary?.store || cheapest?.store}
                     imageWeb={primary?.explicitImages[0]}
                     size="card"
-                    priority={shelfIdx === 0}
+                    priority={shelfIdx === 0 && itemIdx < 3}
                     className="max-h-[140px] md:max-h-none mx-auto"
                   />
                   <p className="mt-2 line-clamp-2 min-h-[2rem] text-xs font-medium leading-snug text-[var(--gb-text)]">

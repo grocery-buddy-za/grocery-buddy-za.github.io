@@ -58,6 +58,27 @@ export default function App() {
     () => typeof window !== 'undefined' && !isKnownAppPath(window.location.pathname)
   );
 
+  useEffect(() => {
+    if (!(isContentRoute || isImageFinderRoute || isMetricsRoute)) return;
+    if (typeof document === 'undefined') return;
+    const prev = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    const created = !prev;
+    const meta = prev ?? document.createElement('meta');
+    const prevContent = prev?.getAttribute('content') ?? null;
+    meta.name = 'robots';
+    meta.content = 'noindex, nofollow';
+    if (created) {
+      document.head.appendChild(meta);
+    }
+    return () => {
+      if (created) {
+        meta.remove();
+      } else if (prevContent !== null) {
+        meta.setAttribute('content', prevContent);
+      }
+    };
+  }, [isContentRoute, isImageFinderRoute, isMetricsRoute]);
+
   const [view, setView] = useState<AppView>(() => {
     let savedView: AppView | null = null;
     try {

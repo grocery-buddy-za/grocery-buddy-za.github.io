@@ -191,14 +191,14 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/catalogue(?:-top|-today|-index|-shop-[a-z]+|-cat-[a-z]+)?\.json$/i,
+              urlPattern: /\/catalogue(?:-top|-today|-index|-shop-[a-z0-9-]+|-cat-[a-z0-9-]+)?\.json$/i,
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'catalogue-json-cache',
                 networkTimeoutSeconds: 4,
                 expiration: {
                   maxEntries: 48,
-                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                  maxAgeSeconds: 60 * 60 * 24,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -212,7 +212,7 @@ export default defineConfig(() => {
                 cacheName: 'price-history-cache',
                 expiration: {
                   maxEntries: 16,
-                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                  maxAgeSeconds: 60 * 60 * 24,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -226,7 +226,7 @@ export default defineConfig(() => {
                 cacheName: 'product-images-manifest-cache',
                 expiration: {
                   maxEntries: 80,
-                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                  maxAgeSeconds: 60 * 60 * 24,
                 },
                 cacheableResponse: {
                   statuses: [200],

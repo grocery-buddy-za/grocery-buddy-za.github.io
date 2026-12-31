@@ -216,7 +216,6 @@ export function matchWooliesItemInIndex(
 }
 
 const IMAGE_PROXY_CORS_SAFE_REDIRECT_HOSTS = new Set([
-  'shampollionn.github.io',
   'grocery-buddy-za.github.io',
   'images.openfoodfacts.org',
   'images.openbeautyfacts.org',
