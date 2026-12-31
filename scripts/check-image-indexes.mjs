@@ -8,8 +8,10 @@ const ROOT = path.resolve(__dirname, '..');
 
 const ONLINE_IMAGE_INDEX_BASE =
   'https://shampollionn.github.io/grocery-images/image_index/';
-const R2_UNKNOWN_PREFIX =
-  'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev/unknown/';
+const R2_UNKNOWN_PREFIXES = [
+  'https://images.grocerybuddyza.co.za/unknown/',
+  'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev/unknown/',
+];
 const SHOPS = [
   'checkers',
   'pnp',
@@ -50,7 +52,10 @@ async function checkShop(shop, catalogueCount) {
     ];
     let unknownR2Count = 0;
     for (const v of values) {
-      if (typeof v === 'string' && v.trim().startsWith(R2_UNKNOWN_PREFIX)) {
+      if (
+        typeof v === 'string' &&
+        R2_UNKNOWN_PREFIXES.some((prefix) => v.trim().startsWith(prefix))
+      ) {
         unknownR2Count += 1;
       }
     }

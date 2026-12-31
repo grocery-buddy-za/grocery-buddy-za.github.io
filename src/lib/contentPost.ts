@@ -10,6 +10,7 @@ import {
   type SpecialOfferInput,
 } from './tillSlipPicker';
 import {formatMultiBuyLabel, inferCardFromPromoText} from './promoNormalizer';
+import {PRODUCT_IMAGES_HOST} from './imgUrl';
 import type {CatalogueMeta, CategoryKey, IndexedProduct, ShopKey} from '../types/grocery';
 
 export type ContentStoreKey = 'checkers' | 'pnp' | 'shoprite';
@@ -1427,6 +1428,7 @@ export interface CanvasImageAttempt {
 }
 
 const CANVAS_CORS_DIRECT_HOSTS = new Set([
+  PRODUCT_IMAGES_HOST,
   'shampollionn.github.io',
   'grocery-buddy-za.github.io',
   'www.grocerybuddyza.co.za',

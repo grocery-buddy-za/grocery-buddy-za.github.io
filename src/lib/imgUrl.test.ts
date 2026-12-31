@@ -3,16 +3,21 @@ import test from 'node:test';
 import {
   buildRepoFallbackUrl,
   extractImageFilename,
+  hideBrokenImage,
   imgUrl,
   isHostedProductImageUrl,
   PLACEHOLDER_IMAGE_URL,
   PRODUCT_IMAGES_BASE_URL,
+  PRODUCT_IMAGES_HOST,
   resolveFallbackImageSrc,
   resolveProductImageSrc,
+  rewriteLegacyProductImageUrl,
   SHOP_FOLDERS,
 } from './imgUrl';
 
-test('SHOP_FOLDERS maps lowercase shop names to hosted repo folders', () => {
+test('PRODUCT_IMAGES_BASE_URL uses the R2 custom domain and SHOP_FOLDERS keeps existing folder names', () => {
+  assert.equal(PRODUCT_IMAGES_BASE_URL, 'https://images.grocerybuddyza.co.za/');
+  assert.equal(PRODUCT_IMAGES_HOST, 'images.grocerybuddyza.co.za');
   assert.deepEqual(SHOP_FOLDERS, {
     checkers: 'checkers',
     pnp: 'pnp',
@@ -26,7 +31,7 @@ test('SHOP_FOLDERS maps lowercase shop names to hosted repo folders', () => {
   });
 });
 
-test('imgUrl builds encoded GitHub Pages URLs and strips full paths to filename', () => {
+test('imgUrl builds encoded R2 URLs and strips full paths to filename', () => {
   assert.equal(
     imgUrl('checkers', 'f58cca934b3e3eb6.webp'),
     `${PRODUCT_IMAGES_BASE_URL}checkers/f58cca934b3e3eb6.webp`
@@ -192,8 +197,47 @@ test('resolveFallbackImageSrc resolves cross-shop fallbacks cleanly and returns 
     resolveFallbackImageSrc('https://cdn-prd-02.pnp.co.za/sys-master/images/milk.jpg'),
     'https://cdn-prd-02.pnp.co.za/sys-master/images/milk.jpg'
   );
+  // Legacy R2 dev domain and GitHub Pages product image URLs rewrite to R2 keeping exact folder/filename
+  assert.equal(
+    rewriteLegacyProductImageUrl(
+      'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev/woolworths/27e2452295d40c31.webp'
+    ),
+    'https://images.grocerybuddyza.co.za/woolworths/27e2452295d40c31.webp'
+  );
+  assert.equal(
+    resolveProductImageSrc(
+      'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev/clicks/66268f73a1545eb8.webp',
+      'clicks'
+    ),
+    'https://images.grocerybuddyza.co.za/clicks/66268f73a1545eb8.webp'
+  );
+  assert.equal(
+    rewriteLegacyProductImageUrl(
+      'https://shampollionn.github.io/grocery-buddy-za-product-images/public/img/pnp/images/74db4a07595c8b76.png'
+    ),
+    'https://images.grocerybuddyza.co.za/pnp/images/74db4a07595c8b76.png'
+  );
+  // External retailer URLs pass through rewriteLegacyProductImageUrl unchanged
+  const pnpCdnUrl = 'https://cdn-prd-02.pnp.co.za/sys-master/images/abc_400Wx400H';
+  assert.equal(rewriteLegacyProductImageUrl(pnpCdnUrl), pnpCdnUrl);
   // Reject unsafe path traversals and unknown /img/ shops
   assert.equal(resolveFallbackImageSrc('/assets/../secret.png'), null);
   assert.equal(resolveFallbackImageSrc('/img/unknown/foo.png'), null);
   assert.equal(resolveFallbackImageSrc('bare_filename_no_shop.jpg'), null);
+});
+
+test('hideBrokenImage clears src and hides element with no broken icon', () => {
+  let removedAttr: string | null = null;
+  const fakeImg = {
+    onerror: () => {},
+    style: {visibility: 'visible', display: 'block'},
+    removeAttribute(name: string) {
+      removedAttr = name;
+    },
+  } as unknown as HTMLImageElement;
+  hideBrokenImage(fakeImg);
+  assert.equal(fakeImg.onerror, null);
+  assert.equal(removedAttr, 'src');
+  assert.equal(fakeImg.style.visibility, 'hidden');
+  assert.equal(fakeImg.style.display, 'none');
 });

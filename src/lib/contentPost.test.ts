@@ -474,6 +474,13 @@ test('buildCanvasImageAttemptUrls proxies third-party CDNs and keeps GitHub Page
   assert.deepEqual(clicksAttempts, [
     {src: `/api/image-proxy?url=${encodeURIComponent(clicksUrl)}`, crossOrigin: 'anonymous'},
   ]);
+
+  const r2Url = 'https://images.grocerybuddyza.co.za/clicks/66268f73a1545eb8.webp';
+  const r2Attempts = buildCanvasImageAttemptUrls([r2Url], fakeProxy, 'www.grocerybuddyza.co.za');
+  assert.equal(r2Attempts[0].src, r2Url);
+  assert.equal(r2Attempts[0].crossOrigin, 'anonymous');
+  assert.equal(r2Attempts[1].src, `/api/image-proxy?url=${encodeURIComponent(r2Url)}`);
+  assert.equal(r2Attempts[1].crossOrigin, 'anonymous');
 });
 
 test('buildContentSpecialsFromOffers includes appliances, devices, toys, cosmetics, combos, and splits outlier spreads when minStores=1', () => {

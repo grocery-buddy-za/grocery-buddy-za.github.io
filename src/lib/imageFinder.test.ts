@@ -60,6 +60,12 @@ test('isRejectedImageUrl blocks logos, placeholders, SVGs, schemes, and GitHub P
     true
   );
   assert.equal(
+    isRejectedImageUrl(
+      'https://images.grocerybuddyza.co.za/checkers/5d87652f8decc33e.webp'
+    ).rejected,
+    true
+  );
+  assert.equal(
     isRejectedImageUrl('https://www.pnp.co.za/assets/image-coming-soon.jpg').rejected,
     true
   );

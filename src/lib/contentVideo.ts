@@ -797,7 +797,17 @@ export function buildPriceDropClipHtml(
       document.documentElement.style.setProperty('--win-delay', winDelay + 's');
       document.getElementById('untilChip').textContent = 'THIS WEEK ONLY · ENDS ' + PRODUCT.until;
       const img = document.getElementById('productImg');
-      if (PRODUCT.img) img.src = PRODUCT.img;
+      function configureProductImg(el) {
+        if (!el) return;
+        el.onerror = function () { el.onerror = null; el.removeAttribute('src'); el.style.visibility = 'hidden'; el.style.display = 'none'; };
+        if (PRODUCT.img) {
+          if (/^https:\/\/images\.grocerybuddyza\.co\.za\//i.test(PRODUCT.img)) { el.crossOrigin = 'anonymous'; }
+          el.src = PRODUCT.img;
+        } else {
+          el.style.display = 'none';
+        }
+      }
+      configureProductImg(img);
       img.alt = PRODUCT.name + (PRODUCT.size ? ' ' + PRODUCT.size : '');
       document.getElementById('savingNum').textContent = 'R' + saving.toFixed(2);
       document.getElementById('savingProduct').textContent = 'on ' + PRODUCT.name + (PRODUCT.size ? ' ' + PRODUCT.size : '');
@@ -830,7 +840,7 @@ export function buildPriceDropClipHtml(
       let start = performance.now(), raf = 0;
       function tick(now) { const s = Math.min(5, Math.max(0, (now - start) / 1000)); fill.style.transform = 'scaleX(' + (s / 5).toFixed(4) + ')'; label.textContent = s.toFixed(1) + 's / 5.0s'; if (s < 5) raf = requestAnimationFrame(tick); }
       function run() { cancelAnimationFrame(raf); start = performance.now(); raf = requestAnimationFrame(tick); }
-      document.getElementById('replayBtn').addEventListener('click', () => { stageScaler.replaceChildren(stageSnapshot.cloneNode(true)); const im = stageScaler.querySelector('#productImg'); if (im && PRODUCT.img) im.src = PRODUCT.img; run(); });
+      document.getElementById('replayBtn').addEventListener('click', () => { stageScaler.replaceChildren(stageSnapshot.cloneNode(true)); configureProductImg(stageScaler.querySelector('#productImg')); run(); });
       run();
     })();
   </script>

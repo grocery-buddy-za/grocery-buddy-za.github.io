@@ -16,7 +16,6 @@ import {countCurrentSpecials, formatZarWhole} from '../lib/format';
 import {formatSaNumber} from '../lib/honestComparison';
 import {t, tFormat} from '../lib/i18n';
 import type {SingleItemSearchResult, SingleItemSortMode} from '../lib/matcher';
-import {swapToPlaceholderImage} from '../lib/productImages';
 import type {
   AppView,
   BudgetModeConfig,

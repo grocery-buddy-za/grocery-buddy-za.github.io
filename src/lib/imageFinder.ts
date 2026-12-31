@@ -1,3 +1,4 @@
+import {PRODUCT_IMAGES_HOST} from './imgUrl';
 import type {ShopKey} from '../types/grocery';
 
 export type ImageFinderConfidence = 'high' | 'medium' | 'low';
@@ -104,6 +105,7 @@ const DISALLOWED_EXT_RE =
   /\.(svg|svgz|gif|ico|bmp|tiff?|avif|html?|php|aspx?|jsp|xml|json|pdf|mp4|webm|js|css)(?:$|[?#])/i;
 
 const REJECTED_URL_PATTERNS: readonly RegExp[] = [
+  new RegExp(PRODUCT_IMAGES_HOST.replace(/\./g, '\\.'), 'i'),
   /shampollionn\.github\.io\/grocery-buddy-za-product-images/i,
   /raw\.githubusercontent\.com\/.*grocery-buddy-za/i,
   /(?:^|[/_.-])(placeholder|coming[-_ ]?soon|image[-_ ]?coming|no[-_ ]?img|no[-_ ]?image|not[-_ ]?found|not[-_ ]?available|missing[-_ ]?image|default[-_ ]?product|default[-_ ]?image|fallback|img[-_ ]?unavailable)(?:$|[/_.-])/i,

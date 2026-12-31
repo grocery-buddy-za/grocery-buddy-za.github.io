@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import {apiUrl} from '../lib/api';
 import {auth} from '../lib/firebase';
-import {PLACEHOLDER_IMAGE_URL, swapToPlaceholderImage} from '../lib/imgUrl';
+import {hideBrokenImage} from '../lib/imgUrl';
 import {
   buildFoundExportPayload,
   buildMissingExportPayload,
@@ -2008,8 +2008,7 @@ export function ImageFinderPage() {
                         : '') ||
                       (scan?.status === 'ok' && isHttpOrHttpsUrl(product.originalUrl)
                         ? product.originalUrl
-                        : '') ||
-                      PLACEHOLDER_IMAGE_URL;
+                        : '');
 
                     return (
                       <tr
@@ -2017,17 +2016,21 @@ export function ImageFinderPage() {
                         className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30 align-middle"
                       >
                         <td className="py-2 pl-4 pr-2">
-                          <img
-                            src={previewUrl}
-                            alt={product.name}
-                            width={44}
-                            height={44}
-                            loading="lazy"
-                            decoding="async"
-                            referrerPolicy="no-referrer"
-                            onError={(e) => swapToPlaceholderImage(e.currentTarget)}
-                            className="h-11 w-11 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white object-contain p-0.5"
-                          />
+                          {previewUrl ? (
+                            <img
+                              src={previewUrl}
+                              alt={product.name}
+                              width={44}
+                              height={44}
+                              loading="lazy"
+                              decoding="async"
+                              referrerPolicy="no-referrer"
+                              onError={(e) => hideBrokenImage(e.currentTarget)}
+                              className="h-11 w-11 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white object-contain p-0.5"
+                            />
+                          ) : (
+                            <div className="h-11 w-11 rounded-lg" aria-hidden="true" />
+                          )}
                         </td>
                         <td className="py-2 px-2">
                           <div className="font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">

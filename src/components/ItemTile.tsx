@@ -1,4 +1,4 @@
-import {Check, Image as ImageIcon, Plus, Share2} from 'lucide-react';
+import {Check, Plus, Share2} from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {matchItemTile, type TileDefinition} from '../data/tileLibrary';
 import {useInView} from '../hooks/useIntersectionObserver';
@@ -364,15 +364,6 @@ export function ItemTile({
         >
           {tile.renderArt()}
         </svg>
-      )}
-
-      {isStoreProduct && isPlaceholder && (
-        <ImageIcon
-          className={`${
-            isCard ? 'h-8 w-8' : 'h-5 w-5'
-          } text-zinc-400 dark:text-zinc-500`}
-          aria-hidden="true"
-        />
       )}
 
       {isStoreProduct && !isPlaceholder && activeImageSrc && (

@@ -834,7 +834,17 @@
         stageScaler.innerHTML = templateMarkup;
         const freshImg = stageScaler.querySelector('#productImg');
         if (freshImg) {
-          freshImg.src = PRODUCT.img || KOO_DEFAULT_SVG;
+          freshImg.onerror = function () {
+            freshImg.onerror = null;
+            freshImg.removeAttribute('src');
+            freshImg.style.visibility = 'hidden';
+            freshImg.style.display = 'none';
+          };
+          const nextSrc = PRODUCT.img || KOO_DEFAULT_SVG;
+          if (/^https:\/\/images\.grocerybuddyza\.co\.za\//i.test(nextSrc)) {
+            freshImg.crossOrigin = 'anonymous';
+          }
+          freshImg.src = nextSrc;
         }
         startClock();
       });

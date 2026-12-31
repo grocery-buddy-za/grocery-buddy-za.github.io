@@ -13,24 +13,30 @@ import {
 } from './imageMatching';
 import {
   buildRepoFallbackUrl,
+  hideBrokenImage,
   imgUrl,
   isHostedProductImageUrl,
   PLACEHOLDER_IMAGE_URL,
   PRODUCT_IMAGES_BASE_URL,
+  PRODUCT_IMAGES_HOST,
   resolveFallbackImageSrc,
   resolveProductImageSrc,
+  rewriteLegacyProductImageUrl,
   SHOP_FOLDERS,
   swapToPlaceholderImage,
 } from './imgUrl';
 
 export {
   buildRepoFallbackUrl,
+  hideBrokenImage,
   imgUrl,
   isHostedProductImageUrl,
   PLACEHOLDER_IMAGE_URL,
   PRODUCT_IMAGES_BASE_URL,
+  PRODUCT_IMAGES_HOST,
   resolveFallbackImageSrc,
   resolveProductImageSrc,
+  rewriteLegacyProductImageUrl,
   SHOP_FOLDERS,
   swapToPlaceholderImage,
 };
@@ -74,9 +80,9 @@ const PROXY_ALLOWLIST_HOSTS = new Set([
   'media.guzzle.co.za',
   'my-catalogue.co.za',
   'eu.kimbicdn.com',
+  PRODUCT_IMAGES_HOST,
   'shampollionn.github.io',
   'grocery-buddy-za.github.io',
-  'images.grocerybuddyza.co.za',
   'pub-68ada4a1b5094bbe9709740628f15c68.r2.dev',
 ]);
 

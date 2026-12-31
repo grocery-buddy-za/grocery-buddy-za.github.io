@@ -204,7 +204,7 @@ describe('onlineImageIndex', () => {
     unsub();
   });
 
-  it('rewrites R2 /unknown/ paths to /{shopKey}/ so mislabelled Dis-Chem images load', async () => {
+  it('rewrites R2 /unknown/ paths to /{shopKey}/ on images.grocerybuddyza.co.za', async () => {
     const prevFetch = globalThis.fetch;
     globalThis.fetch = (async () =>
       new Response(
@@ -227,25 +227,27 @@ describe('onlineImageIndex', () => {
           store: 'dischem',
           name: '32Gi Chews 50g',
         }),
-        'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev/dischem/1ca9b814b8d6387d.webp'
+        'https://images.grocerybuddyza.co.za/dischem/1ca9b814b8d6387d.webp'
       );
     } finally {
       globalThis.fetch = prevFetch;
     }
   });
 
-  it('rewrites images.grocerybuddyza.co.za URLs to R2 IMAGE_BASE_HOST so SPAR images load over valid TLS', async () => {
+  it('keeps images.grocerybuddyza.co.za URLs directly and rewrites legacy r2.dev URLs to it', async () => {
     const prevFetch = globalThis.fetch;
     globalThis.fetch = (async () =>
       new Response(
         JSON.stringify({
           store: 'spar',
-          count: 1,
+          count: 2,
           byId: {},
           byBarcode: {},
           byName: {
             'parmalat white cheddar cheese 850g':
               'https://images.grocerybuddyza.co.za/spar/parmalat-parmalat-white-cheddar-cheese-850g-1271c757.webp',
+            'legacy r2 item 500g':
+              'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev/spar/legacy-item-500g.webp',
           },
         }),
         {status: 200, headers: {'content-type': 'application/json'}}
@@ -257,7 +259,14 @@ describe('onlineImageIndex', () => {
           store: 'spar',
           name: 'Parmalat White Cheddar Cheese 850g',
         }),
-        'https://pub-68ada4a1b5094bbe9709740628f15c68.r2.dev/spar/parmalat-parmalat-white-cheddar-cheese-850g-1271c757.webp'
+        'https://images.grocerybuddyza.co.za/spar/parmalat-parmalat-white-cheddar-cheese-850g-1271c757.webp'
+      );
+      assert.equal(
+        resolveOnlineProductImageSrc({
+          store: 'spar',
+          name: 'Legacy R2 Item 500g',
+        }),
+        'https://images.grocerybuddyza.co.za/spar/legacy-item-500g.webp'
       );
     } finally {
       globalThis.fetch = prevFetch;
