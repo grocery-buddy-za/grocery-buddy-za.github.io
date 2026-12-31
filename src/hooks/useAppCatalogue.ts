@@ -159,6 +159,13 @@ export function useAppCatalogue(
   const loadCategoryChunk = useCallback(async (category: CategoryKey) => {
     if (category === 'all') return;
     if (loadedChunksRef.current.has(category)) return;
+    // The full catalogue already holds every aisle. Fetching and merging one
+    // again would rebuild the whole app, which made the first tap slow.
+    if (fullCatalogueLoadedRef.current) {
+      loadedChunksRef.current.add(category);
+      setLoadedCategories((prev) => ({...prev, [category]: true}));
+      return;
+    }
     const inflight = categoryLoadPromisesRef.current.get(category);
     if (inflight) return inflight;
 

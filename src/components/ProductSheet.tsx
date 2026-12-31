@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {useAfterPaint} from '../hooks/useAfterPaint';
 import {CATEGORIES} from '../data/categories';
 import {formatItemViews, recordAndGetItemViews} from '../lib/firebase';
 import {
@@ -150,18 +151,20 @@ export function ProductSheet({
     };
   }, [product?.id]);
 
+  // Paint the sheet first; matching the whole catalogue is slow.
+  const matchesReady = useAfterPaint(product?.id);
   const related = useMemo(
-    () => (product ? getRelatedProducts(product, catalogue, 6) : []),
-    [product, catalogue]
+    () => (product && matchesReady ? getRelatedProducts(product, catalogue, 6) : []),
+    [product, catalogue, matchesReady]
   );
 
   const comparison = useMemo(() => {
-    if (!product) return null;
+    if (!product || !matchesReady) return null;
     const metas =
       allShopMetas ||
       (shopMeta ? ({[product.store]: shopMeta} as Partial<Record<ShopKey, ShopMeta>>) : undefined);
     return buildStoreComparisonRows(product, catalogue, ownedCards, metas);
-  }, [product, catalogue, ownedCards, allShopMetas, shopMeta]);
+  }, [product, catalogue, ownedCards, allShopMetas, shopMeta, matchesReady]);
 
   const priceInsight = usePriceInsight(product);
 
@@ -569,6 +572,7 @@ export function ProductSheet({
 
           <ProductPriceHistoryCard insight={priceInsight} />
 
+          {!matchesReady && <div aria-busy="true" aria-label="Comparing stores" className="h-24 rounded-2xl bg-[var(--gb-surface-alt)]" />}
           {comparison && (
             <ProductComparisonTable
               comparison={comparison}

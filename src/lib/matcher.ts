@@ -3926,31 +3926,68 @@ const PAIRS: Array<[RegExp, RegExp]> = [
   [/\begg/, /bread|butter|bacon|rasher|cheese|milk|rama/],
 ];
 
+// Tokenising every product name is the slow part, so keep each result.
+const relatedTokenCache = new Map<string, string[]>();
+
+function cachedTokens(name: string): string[] {
+  let tokens = relatedTokenCache.get(name);
+  if (!tokens) {
+    tokens = tokenizeName(name);
+    relatedTokenCache.set(name, tokens);
+  }
+  return tokens;
+}
+
+// Only this many top matches are sorted; callers show at most a few dozen.
+const RELATED_POOL = 600;
+const relatedCache = new WeakMap<IndexedProduct[], Map<string, IndexedProduct[]>>();
+
 export function rankRelatedProducts(
   base: IndexedProduct,
   catalogue: IndexedProduct[]
 ): IndexedProduct[] {
-  const baseTokens = new Set(tokenizeName(base.name));
+  let byBase = relatedCache.get(catalogue);
+  if (!byBase) {
+    byBase = new Map();
+    relatedCache.set(catalogue, byBase);
+  }
+  const hit = byBase.get(base.id);
+  if (hit) return hit;
+
+  const baseTokens = new Set(cachedTokens(base.name));
   const pair = PAIRS.find(([a]) => a.test(base.lowerName));
-  return catalogue
-    .filter((c) => c.id !== base.id)
-    .map((c) => {
-      let score = c.category === base.category ? 3 : 0;
-      if (pair && pair[1].test(c.lowerName)) score += 4;
-      let shared = 0;
-      for (const t of tokenizeName(c.name)) {
-        if (baseTokens.has(t)) shared++;
-      }
-      score += Math.min(shared, 4) * 1.4;
-      score += Math.max(
-        0,
-        1.5 - Math.abs(Math.log((c.price || 1) / (base.price || 1)))
-      );
-      if (c.store !== base.store) score += 0.5;
-      return {c, score};
-    })
+  const scores = new Float64Array(catalogue.length);
+  for (let i = 0; i < catalogue.length; i++) {
+    const c = catalogue[i];
+    let score = c.category === base.category ? 3 : 0;
+    if (pair && pair[1].test(c.lowerName)) score += 4;
+    let shared = 0;
+    for (const t of cachedTokens(c.name)) {
+      if (baseTokens.has(t)) shared++;
+    }
+    score += Math.min(shared, 4) * 1.4;
+    score += Math.max(
+      0,
+      1.5 - Math.abs(Math.log((c.price || 1) / (base.price || 1)))
+    );
+    if (c.store !== base.store) score += 0.5;
+    scores[i] = score;
+  }
+  const cutoff =
+    catalogue.length > RELATED_POOL
+      ? scores.slice().sort()[catalogue.length - RELATED_POOL]
+      : -Infinity;
+  const pool: Array<{c: IndexedProduct; score: number}> = [];
+  for (let i = 0; i < catalogue.length; i++) {
+    if (scores[i] >= cutoff && catalogue[i].id !== base.id) {
+      pool.push({c: catalogue[i], score: scores[i]});
+    }
+  }
+  const ranked = pool
     .sort((a, b) => b.score - a.score || a.c.price - b.c.price)
     .map((x) => x.c);
+  byBase.set(base.id, ranked);
+  return ranked;
 }
 
 export function getRelatedProducts(
