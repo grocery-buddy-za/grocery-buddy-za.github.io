@@ -1,6 +1,6 @@
 # SPAR Image Match Review
 
-Generated: 2026-12-30
+Generated: 2026-12-31
 
 > **Review only — nothing in this file is applied automatically.**
 > These unmatched non-own-brand SPAR products share the same brand, exact size, and non-conflicting variant wording with existing images from other shops.

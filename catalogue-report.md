@@ -1,6 +1,6 @@
 # Catalogue Quality Report
 
-- **Generated (JHB):** 2026-12-30
+- **Generated (JHB):** 2026-12-31
 - **Master updated:** 2026-12-26 | **Index updated:** 2026-12-26
 - **Deploy gate:** PASS (master/index in sync, no empty shops or zero/unreadable prices)
 - **Policy:** Zero/unreadable prices, empty shops, and master/index count or date mismatches stop the deploy. Everything else is a warning. No prices are changed automatically.
