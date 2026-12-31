@@ -44,6 +44,11 @@ export class ErrorBoundary extends Component<
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('App ErrorBoundary caught:', error, info);
+    const isOffline =
+      typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (!isOffline && isChunkLoadError(error)) {
+      void updateServiceWorkersAndReload();
+    }
   }
 
   private handleReset = () => {
