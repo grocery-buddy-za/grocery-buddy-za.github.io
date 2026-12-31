@@ -104,7 +104,7 @@ export default function App() {
   );
 
   const catHook = useAppCatalogue(view === 'signin', recordSnapshotUpdater);
-  const {catalogue, catalogueMeta, catalogueStatus, catalogueWarning, fullCatalogueLoaded, isLoadingFullCatalogue, fullCatalogueError, loadedShops, loadingShops, shopErrors, ensureFullCatalogue, retryFullCatalogue, ensureShopCatalogue, retryShopCatalogue, byId, catalogueBootStartedRef, loadCategoryChunk, loadCatalogueData} = catHook;
+  const {catalogue, catalogueMeta, catalogueStatus, catalogueWarning, fullCatalogueLoaded, isLoadingFullCatalogue, fullCatalogueError, loadedShops, loadingShops, shopErrors, loadedCategories, loadingCategories, categoryErrors, ensureFullCatalogue, retryFullCatalogue, ensureShopCatalogue, retryShopCatalogue, byId, catalogueBootStartedRef, loadCategoryChunk, retryCategoryChunk, loadCatalogueData} = catHook;
 
   const nav = useAppNavigation({
     view,
@@ -425,6 +425,7 @@ export default function App() {
         catalogueStatus={catalogueStatus}
         catalogueWarning={catalogueWarning} fullCatalogueLoaded={fullCatalogueLoaded} isLoadingFullCatalogue={isLoadingFullCatalogue} fullCatalogueError={fullCatalogueError} onRetryFullCatalogue={() => void retryFullCatalogue()}
         loadedShops={loadedShops} loadingShops={loadingShops} shopErrors={shopErrors} onEnsureShopCatalogue={ensureShopCatalogue} onRetryShopCatalogue={(shop) => void retryShopCatalogue(shop)}
+        loadedCategories={loadedCategories} loadingCategories={loadingCategories} categoryErrors={categoryErrors} onRetryCategoryChunk={(cat) => void retryCategoryChunk(cat)}
         byId={byId}
         ownedCards={ownedCards}
         costPerExtraStore={costPerExtraStore}

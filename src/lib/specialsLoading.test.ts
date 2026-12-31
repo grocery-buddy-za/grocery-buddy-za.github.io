@@ -209,6 +209,88 @@ describe('specials loading, shop metadata status, and retry state', () => {
     );
     assert.equal(merged.find((p) => p.id === 'checkers-1')?.image_web, 'https://img/milk.webp');
   });
+
+  it('shows skeleton while an aisle chunk loads and error with Retry on failure without requiring full index', () => {
+    assert.equal(
+      resolveSpecialsDisplayState({
+        catalogueStatus: 'ready',
+        catalogueLength: 196,
+        fullCatalogueLoaded: false,
+        isLoadingFullCatalogue: false,
+        fullCatalogueError: null,
+        selectedShop: 'all',
+        selectedShopLoaded: false,
+        isLoadingSelectedShop: false,
+        selectedShopError: null,
+        selectedCategory: 'dairy',
+        selectedCategoryLoaded: false,
+        isLoadingSelectedCategory: true,
+        selectedCategoryError: null,
+        filteredCount: 4,
+      }),
+      'skeleton'
+    );
+
+    assert.equal(
+      resolveSpecialsDisplayState({
+        catalogueStatus: 'ready',
+        catalogueLength: 196,
+        fullCatalogueLoaded: false,
+        isLoadingFullCatalogue: false,
+        fullCatalogueError: null,
+        selectedShop: 'all',
+        selectedShopLoaded: false,
+        isLoadingSelectedShop: false,
+        selectedShopError: null,
+        selectedCategory: 'dairy',
+        selectedCategoryLoaded: false,
+        isLoadingSelectedCategory: false,
+        selectedCategoryError: 'Connection lost',
+        filteredCount: 4,
+      }),
+      'error'
+    );
+
+    assert.equal(
+      resolveSpecialsDisplayState({
+        catalogueStatus: 'ready',
+        catalogueLength: 6000,
+        fullCatalogueLoaded: false,
+        isLoadingFullCatalogue: false,
+        fullCatalogueError: null,
+        selectedShop: 'all',
+        selectedShopLoaded: false,
+        isLoadingSelectedShop: false,
+        selectedShopError: null,
+        selectedCategory: 'dairy',
+        selectedCategoryLoaded: true,
+        isLoadingSelectedCategory: false,
+        selectedCategoryError: null,
+        filteredCount: 120,
+      }),
+      'results'
+    );
+
+    assert.equal(
+      resolveSpecialsDisplayState({
+        catalogueStatus: 'ready',
+        catalogueLength: 6000,
+        fullCatalogueLoaded: false,
+        isLoadingFullCatalogue: false,
+        fullCatalogueError: null,
+        selectedShop: 'all',
+        selectedShopLoaded: false,
+        isLoadingSelectedShop: false,
+        selectedShopError: null,
+        selectedCategory: 'dairy',
+        selectedCategoryLoaded: true,
+        isLoadingSelectedCategory: false,
+        selectedCategoryError: null,
+        filteredCount: 0,
+      }),
+      'empty'
+    );
+  });
 });
 
 describe('per-shop catalogue index files and workflow', () => {

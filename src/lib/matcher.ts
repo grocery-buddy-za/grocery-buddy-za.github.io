@@ -1756,17 +1756,29 @@ export function mergeCategoryChunk(
 ): IndexedProduct[] {
   const byId = new Map<string, IndexedProduct>();
   for (const item of chunk.items || []) {
-    if (item && item.id && item.name && Number(item.price) > 0) {
+    if (
+      item &&
+      item.id &&
+      item.name &&
+      Number(item.price) > 0 &&
+      !isBarePromoWithoutPhoto(item)
+    ) {
       byId.set(item.id, hydrateCompactEntry(item));
     }
   }
-  return existing.map((item) => {
+  if (byId.size === 0) return existing;
+  const seenIds = new Set<string>();
+  const merged = existing.map((item) => {
+    seenIds.add(item.id);
     const rich = byId.get(item.id);
     if (!rich) return item;
     return {
       ...item,
       aisleKey: rich.aisleKey || item.aisleKey,
       aisle: rich.aisle || item.aisle,
+      ...(rich.sourceCategory || item.sourceCategory
+        ? {sourceCategory: rich.sourceCategory || item.sourceCategory}
+        : {}),
       image: rich.image || item.image,
       image_web: rich.image_web || item.image_web,
       image_url: rich.image_url || item.image_url,
@@ -1789,6 +1801,12 @@ export function mergeCategoryChunk(
       searchTokenSet: rich.searchTokenSet ?? item.searchTokenSet,
     };
   });
+  for (const [id, rich] of byId) {
+    if (!seenIds.has(id)) {
+      merged.push(rich);
+    }
+  }
+  return merged;
 }
 
 const TOKEN_SYNONYMS: Record<string, string[]> = {

@@ -109,8 +109,12 @@ export function useAppCatalogue(
   const [loadedShops, setLoadedShops] = useState<Partial<Record<ShopKey, boolean>>>({});
   const [loadingShops, setLoadingShops] = useState<Partial<Record<ShopKey, boolean>>>({});
   const [shopErrors, setShopErrors] = useState<Partial<Record<ShopKey, string>>>({});
+  const [loadedCategories, setLoadedCategories] = useState<Partial<Record<CategoryKey, boolean>>>({});
+  const [loadingCategories, setLoadingCategories] = useState<Partial<Record<CategoryKey, boolean>>>({});
+  const [categoryErrors, setCategoryErrors] = useState<Partial<Record<CategoryKey, string>>>({});
 
   const loadedChunksRef = useRef<Set<CategoryKey>>(new Set());
+  const categoryLoadPromisesRef = useRef<Map<CategoryKey, Promise<void>>>(new Map());
   const loadedShopsRef = useRef<Set<ShopKey>>(new Set());
   const shopLoadPromisesRef = useRef<Map<ShopKey, Promise<boolean>>>(new Map());
   const catalogueBootStartedRef = useRef(false);
@@ -153,43 +157,100 @@ export function useAppCatalogue(
   }, [catalogue]);
 
   const loadCategoryChunk = useCallback(async (category: CategoryKey) => {
-    if (category === 'all' || loadedChunksRef.current.has(category)) return;
-    loadedChunksRef.current.add(category);
+    if (category === 'all') return;
+    if (loadedChunksRef.current.has(category)) return;
+    const inflight = categoryLoadPromisesRef.current.get(category);
+    if (inflight) return inflight;
 
-    const cachedChunk = await readCachedCategoryChunk(category);
-    if (cachedChunk?.items?.length) {
-      setCatalogue((prev) => mergeCategoryChunk(prev, cachedChunk));
-    }
+    const task = (async () => {
+      if (mountedRef.current) {
+        setLoadingCategories((prev) => ({...prev, [category]: true}));
+        setCategoryErrors((prev) => {
+          if (!prev[category]) return prev;
+          const next = {...prev};
+          delete next[category];
+          return next;
+        });
+      }
 
-    const timeout = createTimeoutSignal(10_000);
-    try {
-      const res = await fetch(`/catalogue-cat-${category}.json`, {
-        cache: 'no-cache',
-        signal: timeout.signal,
-      });
-      if (!res.ok) {
+      let hasCachedItems = false;
+      const cachedChunk = await readCachedCategoryChunk(category);
+      if (cachedChunk?.items?.length) {
+        hasCachedItems = true;
+        setCatalogue((prev) => mergeCategoryChunk(prev, cachedChunk));
+        if (mountedRef.current) {
+          setLoadedCategories((prev) => ({...prev, [category]: true}));
+        }
+      }
+
+      const timeout = createTimeoutSignal(12_000);
+      try {
+        const res = await fetch(`/catalogue-cat-${category}.json`, {
+          cache: 'no-cache',
+          signal: timeout.signal,
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const chunk = (await res.json()) as CatalogueCategoryChunkPayload;
+        if (!Array.isArray(chunk?.items)) {
+          throw new Error('Invalid aisle data');
+        }
+        loadedChunksRef.current.add(category);
+        if (chunk.items.length > 0) {
+          setCatalogue((prev) => mergeCategoryChunk(prev, chunk));
+          void writeCachedCategoryChunk(category, chunk);
+        }
+        if (mountedRef.current) {
+          setLoadedCategories((prev) => ({...prev, [category]: true}));
+          setCategoryErrors((prev) => {
+            if (!prev[category]) return prev;
+            const next = {...prev};
+            delete next[category];
+            return next;
+          });
+        }
+      } catch (err) {
         loadedChunksRef.current.delete(category);
-        setCatalogueWarning(
-          `Couldn't refresh extra details for the ${category} aisle (HTTP ${res.status}). Showing core catalogue prices.`
-        );
-        return;
+        if (mountedRef.current && !hasCachedItems) {
+          const isOffline =
+            typeof navigator !== 'undefined' && navigator.onLine === false;
+          const detail =
+            err instanceof Error && err.message && !err.message.includes('abort')
+              ? ` (${err.message})`
+              : '';
+          setCategoryErrors((prev) => ({
+            ...prev,
+            [category]: isOffline
+              ? "You're offline — couldn't load this aisle."
+              : `Couldn't load the ${category} aisle right now${detail}.`,
+          }));
+        } else if (mountedRef.current) {
+          setCatalogueWarning(
+            `Couldn't refresh the latest ${category} aisle items. Showing saved prices.`
+          );
+        }
+      } finally {
+        timeout.cleanup();
+        categoryLoadPromisesRef.current.delete(category);
+        if (mountedRef.current) {
+          setLoadingCategories((prev) => ({...prev, [category]: false}));
+        }
       }
-      const chunk = (await res.json()) as CatalogueCategoryChunkPayload;
-      if (chunk?.items?.length) {
-        setCatalogue((prev) => mergeCategoryChunk(prev, chunk));
-        void writeCachedCategoryChunk(category, chunk);
-      }
-    } catch {
-      loadedChunksRef.current.delete(category);
-      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-        setCatalogueWarning(
-          `Couldn't load extra details for the ${category} aisle right now. Tap Retry to refresh.`
-        );
-      }
-    } finally {
-      timeout.cleanup();
-    }
+    })();
+
+    categoryLoadPromisesRef.current.set(category, task);
+    return task;
   }, []);
+
+  const retryCategoryChunk = useCallback(
+    async (category: CategoryKey) => {
+      if (category === 'all') return;
+      loadedChunksRef.current.delete(category);
+      await loadCategoryChunk(category);
+    },
+    [loadCategoryChunk]
+  );
 
   const fetchAndApplyFullCatalogue = useCallback(
     async (
@@ -672,6 +733,9 @@ export function useAppCatalogue(
     loadedShops,
     loadingShops,
     shopErrors,
+    loadedCategories,
+    loadingCategories,
+    categoryErrors,
     ensureFullCatalogue,
     retryFullCatalogue,
     ensureShopCatalogue,
@@ -679,6 +743,7 @@ export function useAppCatalogue(
     byId,
     catalogueBootStartedRef,
     loadCategoryChunk,
+    retryCategoryChunk,
     loadCatalogueData,
   };
 }

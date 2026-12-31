@@ -1,5 +1,5 @@
 import {getShopFreshness, getShopInfo} from './format';
-import type {IndexedProduct, ShopKey, ShopMeta} from '../types/grocery';
+import type {CategoryKey, IndexedProduct, ShopKey, ShopMeta} from '../types/grocery';
 
 export interface ShopCatalogueStatus {
   itemCount: number;
@@ -59,6 +59,10 @@ export interface SpecialsLoadViewInput {
   selectedShopLoaded: boolean;
   isLoadingSelectedShop: boolean;
   selectedShopError: string | null;
+  selectedCategory?: CategoryKey;
+  selectedCategoryLoaded?: boolean;
+  isLoadingSelectedCategory?: boolean;
+  selectedCategoryError?: string | null;
   filteredCount: number;
 }
 
@@ -82,6 +86,10 @@ export function resolveSpecialsDisplayState(
     selectedShopLoaded,
     isLoadingSelectedShop,
     selectedShopError,
+    selectedCategory,
+    selectedCategoryLoaded = false,
+    isLoadingSelectedCategory = false,
+    selectedCategoryError = null,
     filteredCount,
   } = input;
 
@@ -102,6 +110,18 @@ export function resolveSpecialsDisplayState(
       : fullCatalogueLoaded || selectedShopLoaded;
     if (!shopReady) {
       if (selectedShopError || (!isDeferred && fullCatalogueError && !isLoadingSelectedShop)) {
+        return 'error';
+      }
+      return 'skeleton';
+    }
+    if (filteredCount > 0) return 'results';
+    return 'empty';
+  }
+
+  // Opening a specific aisle without the full index: wait for its catalogue-cat-*.json chunk
+  if (selectedCategory && selectedCategory !== 'all' && !fullCatalogueLoaded) {
+    if (!selectedCategoryLoaded) {
+      if (selectedCategoryError && !isLoadingSelectedCategory) {
         return 'error';
       }
       return 'skeleton';

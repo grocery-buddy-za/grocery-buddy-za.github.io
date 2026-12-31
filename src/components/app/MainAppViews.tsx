@@ -79,6 +79,10 @@ interface MainAppViewsProps {
   shopErrors?: Partial<Record<ShopKey, string>>;
   onEnsureShopCatalogue?: (shop: ShopKey) => Promise<boolean>;
   onRetryShopCatalogue?: (shop: ShopKey) => void;
+  loadedCategories?: Partial<Record<CategoryKey, boolean>>;
+  loadingCategories?: Partial<Record<CategoryKey, boolean>>;
+  categoryErrors?: Partial<Record<CategoryKey, string>>;
+  onRetryCategoryChunk?: (cat: CategoryKey) => void;
   byId: Map<string, IndexedProduct>;
   ownedCards: LoyaltyCardKey[];
   costPerExtraStore: number;
@@ -164,6 +168,10 @@ export function MainAppViews({
   shopErrors,
   onEnsureShopCatalogue,
   onRetryShopCatalogue,
+  loadedCategories,
+  loadingCategories,
+  categoryErrors,
+  onRetryCategoryChunk,
   byId,
   ownedCards,
   costPerExtraStore,
@@ -651,10 +659,14 @@ export function MainAppViews({
                   loadedShops={loadedShops}
                   loadingShops={loadingShops}
                   shopErrors={shopErrors}
+                  loadedCategories={loadedCategories}
+                  loadingCategories={loadingCategories}
+                  categoryErrors={categoryErrors}
                   onEnsureFullCatalogue={onEnsureFullCatalogue}
                   onRetryFullCatalogue={onRetryFullCatalogue}
                   onEnsureShopCatalogue={onEnsureShopCatalogue}
                   onRetryShopCatalogue={onRetryShopCatalogue}
+                  onRetryCategoryChunk={onRetryCategoryChunk}
                   onRetryLoad={onRetryCatalogue}
                   order={appState.order}
                   ownedCards={ownedCards}
@@ -663,8 +675,9 @@ export function MainAppViews({
                   showUnitPrices={showUnitPrices}
                   onToggleUnitPrices={onToggleUnitPrices}
                   onSelectCategoryChunk={(cat) => {
-                    void onEnsureFullCatalogue?.();
-                    void onLoadCategoryChunk(cat);
+                    if (cat !== 'all') {
+                      void onLoadCategoryChunk(cat);
+                    }
                   }}
                   onToggleOrder={actions.handleToggleOrder}
                   onToggleWatch={actions.handleToggleWatchProduct}

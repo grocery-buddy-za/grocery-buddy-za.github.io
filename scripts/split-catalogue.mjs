@@ -163,6 +163,7 @@ async function main() {
     );
   }
   const produceReview = [];
+  let strongOverridesOverSource = 0;
 
   for (const shop of SHOPS) {
     const rawShop = payload.shops?.[shop.key];
@@ -189,6 +190,9 @@ async function main() {
       const detailed = classifyProductDetailed(trimmedName || item.name, {
         sourceCategory: normSource,
       });
+      if (normSource && detailed.reason.startsWith('strong-type:')) {
+        strongOverridesOverSource += 1;
+      }
       const category = detailed.category;
       const {aisleKey, aisle} = getAisleForCategory(item.name, category);
       if (detailed.reason.startsWith('unapproved-produce-candidate:')) {
@@ -427,7 +431,7 @@ async function main() {
   );
 
   console.log(
-    `Split ${indexItems.length} items into catalogue-index.json + ${SHOPS.length} shop indexes + ${ALL_CATEGORIES.length} category chunks (${produceReview.length} pending produce review).`
+    `Split ${indexItems.length} items into catalogue-index.json + ${SHOPS.length} shop indexes + ${ALL_CATEGORIES.length} category chunks (${produceReview.length} pending produce review, ${strongOverridesOverSource} strong-type overrides over sourceCategory).`
   );
   console.log('Category counts:', categoryCounts);
 }

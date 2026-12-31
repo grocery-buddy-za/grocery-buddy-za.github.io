@@ -980,6 +980,58 @@ test('compareShopsForNeeds excludes non-comparable sizes from totals and stops i
   assert.equal(cmp.mixTotal, 55);
 });
 
+test('mergeCategoryChunk adds unseen valid items from an aisle chunk while enriching existing ones', () => {
+  const existing = makeCatalogue({
+    checkers: {
+      validFrom: '2026-12-01',
+      validUntil: '2026-12-27',
+      items: [{name: 'Clover Fresh Full Cream Milk 2L', price: 39.99}],
+    },
+  });
+  const existingId = existing[0].id;
+
+  const merged = mergeCategoryChunk(existing, {
+    v: 3,
+    updated: '2026-12-07',
+    category: 'dairy',
+    items: [
+      {
+        id: existingId,
+        name: 'Clover Fresh Full Cream Milk 2L',
+        price: 39.99,
+        store: 'checkers',
+        category: 'dairy',
+        image: '/img/clover-milk-2l.webp',
+        sourceCategory: 'Dairy > Fresh Milk',
+      },
+      {
+        id: 'pnp-42',
+        name: 'Darling Fresh Full Cream Milk Bottle 2L',
+        price: 38.99,
+        store: 'pnp',
+        category: 'dairy',
+        image: '/img/darling-milk-2l.webp',
+      },
+      {
+        id: 'spar-2063',
+        name: 'Any 2',
+        price: 2,
+        store: 'spar',
+        category: 'dairy',
+      },
+    ],
+  });
+
+  assert.equal(merged.length, 2, 'Expected existing item plus 1 unseen valid item (invalid placeholder skipped)');
+  assert.equal(merged[0].id, existingId);
+  assert.equal(merged[0].image, '/img/clover-milk-2l.webp');
+  assert.equal(merged[0].sourceCategory, 'Dairy > Fresh Milk');
+  assert.equal(merged[1].id, 'pnp-42');
+  assert.equal(merged[1].name, 'Darling Fresh Full Cream Milk Bottle 2L');
+  assert.equal(merged[1].image, '/img/darling-milk-2l.webp');
+  assert.equal(merged[1].category, 'dairy');
+});
+
 
 
 

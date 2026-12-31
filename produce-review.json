@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-26",
-  "totalPending": 275,
+  "totalPending": 268,
   "items": [
     {
       "shop": "checkers",
@@ -1216,30 +1216,6 @@
     },
     {
       "shop": "dischem",
-      "name": "Phyto Force Sage 50ml",
-      "headTerm": "sage",
-      "reason": "unapproved-produce-candidate:sage"
-    },
-    {
-      "shop": "dischem",
-      "name": "Phyto Force Hawthorn Berry 50ml",
-      "headTerm": "berry",
-      "reason": "unapproved-produce-candidate:berry"
-    },
-    {
-      "shop": "dischem",
-      "name": "Phyto Force Elder Berry 50ml",
-      "headTerm": "berry",
-      "reason": "unapproved-produce-candidate:berry"
-    },
-    {
-      "shop": "dischem",
-      "name": "Phyto Force Chaste Berry 50ml",
-      "headTerm": "berry",
-      "reason": "unapproved-produce-candidate:berry"
-    },
-    {
-      "shop": "dischem",
       "name": "Tony Ferguson Pumpkin 200g",
       "headTerm": "pumpkin",
       "reason": "unapproved-produce-candidate:pumpkin"
@@ -1255,12 +1231,6 @@
       "name": "32Gi Sachets 50g Blueberry",
       "headTerm": "blueberry",
       "reason": "unapproved-produce-candidate:blueberry"
-    },
-    {
-      "shop": "dischem",
-      "name": "Phyto Force Ginger 50ml",
-      "headTerm": "ginger",
-      "reason": "unapproved-produce-candidate:ginger"
     },
     {
       "shop": "dischem",
@@ -1552,21 +1522,9 @@
     },
     {
       "shop": "takealot",
-      "name": "Rondevlei Wild Double Berry Value Pack",
-      "headTerm": "berry",
-      "reason": "unapproved-produce-candidate:berry"
-    },
-    {
-      "shop": "takealot",
       "name": "Mogu Mogu Passionfruit",
       "headTerm": "passionfruit",
       "reason": "unapproved-produce-candidate:passionfruit"
-    },
-    {
-      "shop": "takealot",
-      "name": "Rondevlei Wild Little Berry Box Value Pack",
-      "headTerm": "berry",
-      "reason": "unapproved-produce-candidate:berry"
     },
     {
       "shop": "takealot",

@@ -52,10 +52,14 @@ interface SpecialsViewProps {
   loadedShops?: Partial<Record<ShopKey, boolean>>;
   loadingShops?: Partial<Record<ShopKey, boolean>>;
   shopErrors?: Partial<Record<ShopKey, string>>;
+  loadedCategories?: Partial<Record<CategoryKey, boolean>>;
+  loadingCategories?: Partial<Record<CategoryKey, boolean>>;
+  categoryErrors?: Partial<Record<CategoryKey, string>>;
   onEnsureFullCatalogue?: () => Promise<boolean>;
   onRetryFullCatalogue?: () => void;
   onEnsureShopCatalogue?: (shop: ShopKey) => Promise<boolean>;
   onRetryShopCatalogue?: (shop: ShopKey) => void;
+  onRetryCategoryChunk?: (cat: CategoryKey) => void;
   onRetryLoad?: () => void;
   order: Record<string, number>;
   ownedCards?: LoyaltyCardKey[];
@@ -83,10 +87,14 @@ export function SpecialsView({
   loadedShops,
   loadingShops,
   shopErrors,
+  loadedCategories,
+  loadingCategories,
+  categoryErrors,
   onEnsureFullCatalogue,
   onRetryFullCatalogue,
   onEnsureShopCatalogue,
   onRetryShopCatalogue,
+  onRetryCategoryChunk,
   onRetryLoad,
   order,
   ownedCards = [],
@@ -121,14 +129,17 @@ export function SpecialsView({
   });
 
   useEffect(() => {
+    if (s.selectedCategory !== 'all' && !fullCatalogueLoaded) {
+      onSelectCategoryChunk?.(s.selectedCategory);
+    }
     if (s.selectedShop !== 'all') {
       if (!fullCatalogueLoaded || getShopInfo(s.selectedShop).deferred) {
         void onEnsureShopCatalogue?.(s.selectedShop);
       }
-    } else if (!fullCatalogueLoaded) {
+    } else if (!fullCatalogueLoaded && s.selectedCategory === 'all') {
       void onEnsureFullCatalogue?.();
     }
-  }, [s.selectedShop, fullCatalogueLoaded, onEnsureShopCatalogue, onEnsureFullCatalogue]);
+  }, [s.selectedShop, s.selectedCategory, fullCatalogueLoaded, onSelectCategoryChunk, onEnsureShopCatalogue, onEnsureFullCatalogue]);
 
   const handleSelectShop = (shop: 'all' | ShopKey) => {
     s.setSelectedShop(shop);
@@ -294,6 +305,21 @@ export function SpecialsView({
         selectedShopError={
           s.selectedShop !== 'all' ? shopErrors?.[s.selectedShop] ?? null : null
         }
+        selectedCategoryLoaded={
+          s.selectedCategory !== 'all'
+            ? Boolean(loadedCategories?.[s.selectedCategory])
+            : fullCatalogueLoaded
+        }
+        isLoadingSelectedCategory={
+          s.selectedCategory !== 'all'
+            ? Boolean(loadingCategories?.[s.selectedCategory])
+            : false
+        }
+        selectedCategoryError={
+          s.selectedCategory !== 'all'
+            ? categoryErrors?.[s.selectedCategory] ?? null
+            : null
+        }
         currentShopCounts={currentShopCounts}
         language={language}
         searchQuery={s.searchQuery}
@@ -315,6 +341,7 @@ export function SpecialsView({
         onRetryLoad={onRetryLoad}
         onRetryFullCatalogue={onRetryFullCatalogue}
         onRetryShop={onRetryShopCatalogue}
+        onRetryCategory={onRetryCategoryChunk}
         onJumpToInferredAisle={(aisle) => {
           s.setSelectedCategory(aisle);
           s.setSelectedAisle('all');

@@ -1,3 +1,4 @@
+import {isNonAlcoholicBeverage} from '../data/categories';
 import type {CategoryKey} from '../types/grocery';
 
 /**
@@ -27,10 +28,15 @@ export function extractSourceCategory(raw: unknown): string | undefined {
 
 const SOURCE_CATEGORY_MAP: Array<{re: RegExp; category: CategoryKey}> = [
   // Pets
-  {re: /\b(?:pet|pets|pet\s*care|pet\s*food|dog|cat)\b/i, category: 'pet'},
+  {re: /\b(?:pet|pets|pet\s*care|pet\s*food|pet\s*toys?|dog|cat)\b/i, category: 'pet'},
   // Baby
   {re: /\b(?:baby|infant|toddler|nappies|diapers|formula)\b/i, category: 'baby'},
-  // Liquor (before beverages so "Wine & Beverages" or "Alcoholic Beverages" wins)
+  // Home & Tableware/Glassware (before liquor/hot so "Wine Glasses" and "Beer Mugs" map to appliances)
+  {
+    re: /\b(?:glassware|drinkware|tableware|dinnerware|crockery|dinner\s*sets?|(?:wine|beer|gin|cocktail|whisky|whiskey|champagne)\s*glass(?:es)?|(?:beer|coffee|tea)\s*mugs?)\b/i,
+    category: 'appliances',
+  },
+  // Liquor (before beverages so "Wine & Beverages" or "Alcoholic Beverages" wins; alcohol-free checked in mapSourceCategory)
   {
     re: /\b(?:liquor|alcohol|bottle\s*store|wine|beer|spirits?|cider|ready\s*to\s*drink\s*alcohol|rtd\s*alcohol|tops\s*at\s*spar)\b/i,
     category: 'liquor',
@@ -127,11 +133,13 @@ export function mapSourceCategory(rawSource?: string | null): CategoryKey | null
 
   for (let i = segments.length - 1; i >= 0; i--) {
     const seg = segments[i];
+    if (isNonAlcoholicBeverage(seg)) return 'drinks';
     for (const entry of SOURCE_CATEGORY_MAP) {
       if (entry.re.test(seg)) return entry.category;
     }
   }
 
+  if (isNonAlcoholicBeverage(cleaned)) return 'drinks';
   for (const entry of SOURCE_CATEGORY_MAP) {
     if (entry.re.test(cleaned)) return entry.category;
   }

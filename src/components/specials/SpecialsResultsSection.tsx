@@ -39,6 +39,9 @@ interface SpecialsResultsSectionProps {
   selectedShopLoaded?: boolean;
   isLoadingSelectedShop?: boolean;
   selectedShopError?: string | null;
+  selectedCategoryLoaded?: boolean;
+  isLoadingSelectedCategory?: boolean;
+  selectedCategoryError?: string | null;
   currentShopCounts?: Partial<Record<ShopKey, number>>;
   language?: LanguageCode;
   searchQuery: string;
@@ -60,6 +63,7 @@ interface SpecialsResultsSectionProps {
   onRetryLoad?: () => void;
   onRetryFullCatalogue?: () => void;
   onRetryShop?: (shop: ShopKey) => void;
+  onRetryCategory?: (cat: CategoryKey) => void;
   onJumpToInferredAisle: (aisle: CategoryKey) => void;
   onCheckAllStores: () => void;
   onResetFilters: () => void;
@@ -85,6 +89,9 @@ export function SpecialsResultsSection({
   selectedShopLoaded = false,
   isLoadingSelectedShop = false,
   selectedShopError = null,
+  selectedCategoryLoaded = false,
+  isLoadingSelectedCategory = false,
+  selectedCategoryError = null,
   currentShopCounts: _currentShopCounts,
   language = 'en',
   searchQuery,
@@ -106,6 +113,7 @@ export function SpecialsResultsSection({
   onRetryLoad,
   onRetryFullCatalogue,
   onRetryShop,
+  onRetryCategory,
   onJumpToInferredAisle,
   onCheckAllStores,
   onResetFilters,
@@ -131,6 +139,10 @@ export function SpecialsResultsSection({
     selectedShopLoaded,
     isLoadingSelectedShop,
     selectedShopError,
+    selectedCategory,
+    selectedCategoryLoaded,
+    isLoadingSelectedCategory,
+    selectedCategoryError,
     filteredCount: filteredProducts.length,
   });
   const showExpiredNotice =
@@ -143,10 +155,14 @@ export function SpecialsResultsSection({
   const activeRetryError =
     selectedShop !== 'all' && selectedShopError
       ? selectedShopError
-      : fullCatalogueError;
+      : selectedCategory !== 'all' && selectedCategoryError
+        ? selectedCategoryError
+        : fullCatalogueError;
   const handleRetry = () => {
     if (selectedShop !== 'all' && selectedShopError && onRetryShop) {
       onRetryShop(selectedShop);
+    } else if (selectedCategory !== 'all' && selectedCategoryError && onRetryCategory) {
+      onRetryCategory(selectedCategory);
     } else if (fullCatalogueError && onRetryFullCatalogue) {
       onRetryFullCatalogue();
     } else {
@@ -155,8 +171,9 @@ export function SpecialsResultsSection({
   };
   // Never surface "New specials coming" or "No matching specials" while full catalogue isn't loaded.
   const effectiveDisplayState =
-    displayState === 'empty' && !fullCatalogueLoaded
-      ? fullCatalogueError && !isLoadingFullCatalogue
+    displayState === 'empty' && !fullCatalogueLoaded && !(selectedCategory !== 'all' && selectedCategoryLoaded)
+      ? (selectedCategory !== 'all' && selectedCategoryError && !isLoadingSelectedCategory) ||
+        (fullCatalogueError && !isLoadingFullCatalogue)
         ? 'error'
         : 'skeleton'
       : displayState;
@@ -181,10 +198,14 @@ export function SpecialsResultsSection({
           </h2>
           <span className="tabular-nums">
             {effectiveDisplayState === 'skeleton' ? (
-              'Loading specials…'
+              selectedCategory !== 'all' && !fullCatalogueLoaded && !selectedCategoryLoaded
+                ? 'Loading aisle…'
+                : 'Loading specials…'
             ) : effectiveDisplayState === 'error' ? (
-              'Couldn’t load specials'
-            ) : !fullCatalogueLoaded && selectedShop === 'all' ? (
+              selectedCategory !== 'all' && selectedCategoryError
+                ? 'Couldn’t load aisle'
+                : 'Couldn’t load specials'
+            ) : !fullCatalogueLoaded && selectedCategory === 'all' && selectedShop === 'all' ? (
               <>
                 Showing {visibleProducts.length.toLocaleString('en-ZA')} featured specials · Loading all…
               </>
@@ -327,7 +348,7 @@ export function SpecialsResultsSection({
           <p className="mx-auto max-w-md text-xs text-[var(--gb-text-muted)]">
             Check your connection or tap below to try fetching the latest prices again.
           </p>
-          {(onRetryShop || onRetryFullCatalogue || onRetryLoad) && (
+          {(onRetryShop || onRetryCategory || onRetryFullCatalogue || onRetryLoad) && (
             <button
               type="button"
               data-testid="specials-retry-button"

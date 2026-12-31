@@ -1,8 +1,7 @@
 import {
   CATEGORIES,
   CLASSIFICATION_ORDER,
-  MULTI_ALC_BUNDLE_RE,
-  NON_ALCOHOLIC_BEV_RE,
+  isNonAlcoholicBeverage,
   NON_APPLIANCES_CONTEXT_RE,
   NON_BABY_CONTEXT_RE,
   NON_BAKERY_CONTEXT_RE,
@@ -14,6 +13,7 @@ import {
   NON_HOT_CONTEXT_RE,
   NON_LIQUOR_CONTEXT_RE,
   NON_MEAT_CONTEXT_RE,
+  NON_OUTDOOR_CONTEXT_RE,
   NON_PANTRY_CONTEXT_RE,
   NON_PET_CONTEXT_RE,
   NON_PRODUCE_CONTEXT_RE,
@@ -27,6 +27,7 @@ import {
   hasAmbiguousSingleWordMatch,
   isStrictFreshProduceMainItem,
   matchBrandOrMainItemRule,
+  matchStrongProductTypeRule,
   type ClassificationConfidence,
   type ClassificationResult,
 } from './mainItemRules';
@@ -74,6 +75,7 @@ const SIMPLE_NEGATIVE_GUARD: Partial<Record<CategoryKey, RegExp>> = {
   meat: NON_MEAT_CONTEXT_RE,
   pantry: NON_PANTRY_CONTEXT_RE,
   produce: NON_PRODUCE_CONTEXT_RE,
+  outdoor: NON_OUTDOOR_CONTEXT_RE,
   appliances: NON_APPLIANCES_CONTEXT_RE,
 };
 
@@ -171,9 +173,7 @@ function isBlockedByContext(key: CategoryKey, name: string): boolean {
   }
   if (key === 'liquor') {
     if (NON_LIQUOR_CONTEXT_RE.test(name)) return true;
-    if (NON_ALCOHOLIC_BEV_RE.test(name) && !MULTI_ALC_BUNDLE_RE.test(name)) {
-      return true;
-    }
+    if (isNonAlcoholicBeverage(name)) return true;
     return false;
   }
   const guard = SIMPLE_NEGATIVE_GUARD[key];
@@ -184,14 +184,17 @@ function isBlockedByContext(key: CategoryKey, name: string): boolean {
  * Full principled classifier returning category, confidence, reason, and head term.
  *
  * Precedence:
- * 1. Retailer-provided `sourceCategory` (mapped via `mapSourceCategory`) wins unconditionally.
- * 2. Manual overrides (`src/data/category-overrides.json`).
- * 3. Brand + main-item head-noun rules (`matchBrandOrMainItemRule`).
- * 4. Non-produce guarded category rules in `CLASSIFICATION_ORDER` (skipping `produce`).
- * 5. Strict fresh produce main-item validator (`isStrictFreshProduceMainItem`) gated by
+ * 1. Manual overrides (`src/data/category-overrides.json`).
+ * 2. Strong product-type rules (`matchStrongProductTypeRule`), including the unified
+ *    alcohol-free beer/wine/cider/ginger beer rule. These override retailer `sourceCategory`
+ *    and ingredient or flavour words.
+ * 3. Retailer-provided `sourceCategory` (mapped via `mapSourceCategory`).
+ * 4. Brand + main-item head-noun rules (`matchBrandOrMainItemRule`).
+ * 5. Non-produce guarded category rules in `CLASSIFICATION_ORDER` (skipping `produce`).
+ * 6. Strict fresh produce main-item validator (`isStrictFreshProduceMainItem`) gated by
  *    the approved list (`src/data/approved-produce.json`). Unapproved produce candidates
  *    are routed to `other` with `reason: "unapproved-produce-candidate:..."` and `confidence: "low"`.
- * 6. Fallback to `other` with `confidence: "low"`.
+ * 7. Fallback to `other` with `confidence: "low"`.
  */
 export function classifyProductDetailed(
   name: string,
@@ -210,21 +213,7 @@ export function classifyProductDetailed(
       ? options.sourceCategory.trim()
       : undefined;
 
-  // 1. Retailer-provided sourceCategory wins unconditionally
-  if (sourceCategory) {
-    const mapped = mapSourceCategory(sourceCategory);
-    if (mapped) {
-      return {
-        category: mapped,
-        confidence: 'high',
-        reason: `sourceCategory:"${sourceCategory}"`,
-        headTerm: mapped,
-        sourceCategory,
-      };
-    }
-  }
-
-  // 2. Manual overrides
+  // 1. Manual overrides
   const overrides =
     options?.customOverrides === undefined
       ? DEFAULT_OVERRIDES
@@ -240,7 +229,30 @@ export function classifyProductDetailed(
     };
   }
 
-  // 3. Brand + main-item head-noun rules (prevents single colour/flavour/brand words hijacking aisles)
+  // 2. Strong product-type rules override retailer sourceCategory and ingredient/flavour words
+  const strongHit = matchStrongProductTypeRule(trimmed);
+  if (strongHit) {
+    return {
+      ...strongHit,
+      ...(sourceCategory ? {sourceCategory} : {}),
+    };
+  }
+
+  // 3. Retailer-provided sourceCategory (wins over ambiguous/generic names)
+  if (sourceCategory) {
+    const mapped = mapSourceCategory(sourceCategory);
+    if (mapped) {
+      return {
+        category: mapped,
+        confidence: 'high',
+        reason: `sourceCategory:"${sourceCategory}"`,
+        headTerm: mapped,
+        sourceCategory,
+      };
+    }
+  }
+
+  // 4. Brand + main-item head-noun rules (prevents single colour/flavour/brand words hijacking aisles)
   const brandHit = matchBrandOrMainItemRule(trimmed);
   if (brandHit) {
     return {

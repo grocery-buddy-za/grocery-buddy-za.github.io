@@ -1,3 +1,4 @@
+import {isNonAlcoholicBeverage} from '../data/categories';
 import type {CategoryKey} from '../types/grocery';
 
 export type ClassificationConfidence = 'high' | 'medium' | 'low';
@@ -17,6 +18,82 @@ export interface ProduceCheckResult {
 }
 
 /**
+ * High-confidence product-type rules checked BEFORE retailer `sourceCategory`
+ * so strong product nouns override wrong aisles, ingredients, or flavour words.
+ */
+const STRONG_PRODUCT_TYPE_RULES: Array<{
+  re: RegExp;
+  exclude?: RegExp;
+  category: CategoryKey;
+  headTerm: string;
+  reason: string;
+}> = [
+  // Milk of Magnesia is a pharmacy antacid/laxative (never dairy or drinks)
+  {
+    re: /\bmilk\s+of\s+magnesia\b/i,
+    category: 'health',
+    headTerm: 'milk-of-magnesia',
+    reason: 'strong-type:milk-of-magnesia (health)',
+  },
+  // Pet food, treats, litter, toys, and pet accessories (never toys or produce)
+  {
+    re: /\b(?:dog\s*food|cat\s*food|pet\s*food|hamster\s*food|rabbit\s*(?:food|pellets)|bird\s*(?:food|seed)|fish\s*food|petcare|petshop\b|dog'?s\s*life|healthy\s*pet|treats?\s+for\s+(?:dogs?|cats?|pets?)|pet\s*treats|dog\s*treats|cat\s*treats|cat\s*litter|(?:dog|cat|pet|puppy|kitten)\s*(?:toys?|balls?|ropes?|collars?|leashes?|leads?|harnesses?|beds?|bowls?|mats?|brushes?|combs?|shampoo|flea|tick|dewormer|dental|chews?|bones?|biscuits?|carriers?|crates?|grooming|spray|wipes)|toy\s*for\s*dogs?|toy\s*for\s*cats?|poop\s*(?:bags?|spade|scoop)|scratching\s*post|flea\s*(?:collar|spray|powder|shampoo)|tick\s*(?:collar|spray|dip))\b/i,
+    exclude: /\b(?:playset|dollhouse|barbie|lego)\b/i,
+    category: 'pet',
+    headTerm: 'pet-product',
+    reason: 'strong-type:pet-product (pet)',
+  },
+  // Baby nappies, formula, gear, feeding, and baby bath/care (before personal & appliances)
+  {
+    re: /\b(?:nappies|nappy|diapers?|infant\s*(?:starter\s*)?formula|follow[- ]?on\s*formula|growing[- ]?up\s*formula|baby\s*(?:(?:[a-z0-9-]+\s+){0,3}(?:wipes|wash|lotion|oil|powder|shampoo|soap|bath|formula|cereal|food|bottle|teat|bib|pants)|car\s*seat|monitor)|wide\s*neck\s*(?:bottle|teat)|breast\s*pump|sippy\s*cup|high\s*chair|stroller|pram\b|car\s*seat|walking\s*ring|carriwell\b|alula\b|maxi[- ]?cosi|pigeon\b|munchkin\b|chelino\b|noola\b|tiny\s*love|bright\s*starts|made\s*4\s*tots|mother'?s\s*choice)\b/i,
+    exclude: /\b(?:toilet\s*(?:rolls?|paper|tissue)|baby\s*(?:potatoes?|marrows?|spinach|carrots?|corn|tomatoes?|onions?|cabbage|beets?|beetroot|gem|squash|back\s*ribs?|hake))\b/i,
+    category: 'baby',
+    headTerm: 'baby-product',
+    reason: 'strong-type:baby-product (baby)',
+  },
+  // Strong personal care types (body yoghurt, hair spray/oil/care, toothpaste, mouthwash, etc.)
+  {
+    re: /\b(?:body\s*yogh?urt|hair\s*(?:milk|spray|oil|serum|mask|dye|colour|color|gel|wax|pomade|mousse|cream|tonic|relaxer|butter|treatment|mist|net|elastics?|wraps?|clips?|claws?|accessories|styling)|argan\s+oil\s+hair|shampoo|conditioner|body\s*(?:wash|lotion|butter|scrub|polish|oil|mist|spray|cream)|charcoal\s*scrub|(?:face|facial|exfoliating)\s*scrub|shower\s*gel|foam\s*bath|bubble\s*bath|deodorant|roll[- ]?on|anti[- ]?perspirant|toothpaste|toothbrush|mouthwash|nail\s*(?:polish|lacquer|varnish|enamel|remover|clipper|scissors?|file|buffer)|lipstick|lip\s*(?:balm|gloss|liner|oil|tint|butter)|eyeshadow|mascara|foundation|concealer|perfume|eau\s*de\s*(?:parfum|toilette|cologne)|sanitary\s*pads?|pantyliners?|tampons?|shavers?|razors?|wax\s*strips?|shower\s*cap|sheet\s*mask|clay\s*mask|cream\s*mask|clip\s*claw|claw\s*grip|scrunchies?)\b/i,
+    exclude: /\b(?:baby|dog|cat|pet|puppy|kitten)\s+(?:shampoo|wash|lotion|oil|spray|cream|butter)\b/i,
+    category: 'personal',
+    headTerm: 'personal-care',
+    reason: 'strong-type:personal-care (personal)',
+  },
+  // Strong appliances, cookware & drinkware (before liquor/hot/drinks so wine glasses & beer mugs never leak)
+  {
+    re: /\b(?:air\s*fryer|airfryer|dinner\s*(?:set|starter\s*set|plates?)|side\s*plates?|crockery|glassware|(?:wine|gin|beer|whisky|whiskey|champagne|cocktail|water|drinking|juice|shot)\s*glass(?:es)?|mugs?|microwave\s*oven|(?:electric|cordless)\s*kettle|steam\s*iron|milk\s*bottle\s*(?:warmer|sterili[sz]er)|kitchen\s*inspire|chopping\s*board|cutting\s*board|frying\s*pan|sauce\s*pan|saucepan|pressure\s*cooker)\b/i,
+    exclude: /\b(?:air\s*fryer\b.*\b(?:seasoning|spice|rub|mix|marinade|sauce|spray|oil|liners?|paper|parchment|foil|sheets?|bags?|mats?)|microwave\s*(?:meal|rice|pasta|pudding|cake|soup|noodles?|popcorn|veggies?|vegetables?)|kettle\s*(?:cooked|baked|corn)|mug\s*(?:cake|mix|pudding|soup|noodles?|meal)|in[- ]a[- ]mug|mug\s+shots?|cup\s+of\s+soup)\b/i,
+    category: 'appliances',
+    headTerm: 'appliance-tableware',
+    reason: 'strong-type:appliance-tableware (appliances)',
+  },
+  // Chocolate bars/slabs (e.g. coconut milk chocolate bars), chips, marshmallows & biscuits
+  {
+    re: /\b(?:chocolate\s*(?:bars?|slabs?|box(?:es)?|balls?|bites?)|potato\s*chips?|corn\s*chips?|tortilla\s*chips?|cheese\s*curls|marshmallows?|sour\s*worms?|magic\s*moments|wine\s*gums?|jelly\s*(?:sweets?|beans?|tots?)|biscuits?|cookies?|wafers?|crackers?)\b/i,
+    exclude: /\b(?:christmas\s*crackers?|biscuit\s*(?:tin|jar|barrel|cutter)|cookie\s*(?:jar|sheet|cutter|tray)|dog\s*biscuits?|cat\s*biscuits?|pet\s*biscuits?|biscuits?\s+for\s+dogs?)\b/i,
+    category: 'snacks',
+    headTerm: 'snack-confectionery',
+    reason: 'strong-type:snack-confectionery (snacks)',
+  },
+  // Butter basted chicken/poultry & strong raw meat cuts (overrides dairy "butter" & wrong sourceCategory)
+  {
+    re: /\b(?:butter\s*basted\s+(?:[a-z]+\s+){0,3}(?:chicken|turkey|duck|poultry|meat|beef|lamb|pork)|(?:chicken|turkey|duck)\s+with\s+butter\s+brine|boerewors|chicken\s*(?:portions?|breast|thigh|wing|drumstick)|beef\s*(?:steak|mince|roast)|lamb\s*(?:chops?|shanks?)|pork\s*(?:chops?|ribs?|belly))\b/i,
+    exclude: /\b(?:stock|powdered|soup\s*(?:powder|mix|packet|pack\s+of)|seasoning|spice|marinade|sauce|paste|rub\b|flavour(?:ed)?\s+(?:chips?|crisps?|noodles?|snacks?|popcorn)|2\s*min(?:ute)?|noodles?|dog\s*food|cat\s*food|frozen)\b/i,
+    category: 'meat',
+    headTerm: 'meat-poultry',
+    reason: 'strong-type:meat-poultry (meat)',
+  },
+  // Real fresh / full cream / low fat / skim / UHT milk (including Milk Bottle)
+  {
+    re: /\b(?:fresh|full\s*cream|low\s*fat|medium\s*fat|2%|skim|fat\s*free|long\s*life|uht)\s+(?:[a-z0-9%]+\s+){0,2}milk\b/i,
+    exclude: /\b(?:chocolate|choc\b|bar|slab|lotion|body|cleansing|hydrating|bath|sun|spf|liqueur|stout|warmer|sterili[sz]er|frother|pitcher|jug|candy|magnesia|coconut|almond|oat|soy|soya|rice|macadamia|cashew)\b/i,
+    category: 'dairy',
+    headTerm: 'fresh-milk',
+    reason: 'strong-type:fresh-milk (dairy)',
+  },
+];
+
+/**
  * Leading non-produce brand rules matched BEFORE any food/colour/flavour word.
  * Returns the true aisle with high confidence when the brand+product matches.
  */
@@ -28,7 +105,7 @@ const BRAND_MAIN_ITEM_RULES: Array<{
 }> = [
   // Vapes & e-cigarettes (never drinks, snacks, or produce even with fruit flavours)
   {
-    re: /\b(?:elf\s*bar|elfbar|vuse\b|ignite\b.*\b(?:vape|puffs?|pod)|disposable\s*pod|prefilled\s*pod|disposable\s*vape|ew\d{4}\b)/i,
+    re: /\b(?:elf\s*bar|elfbar|vuse\b|airspops\b|e-?liquid\b|ignite\b.*\b(?:vape|puffs?|pod)|disposable\s*pod|prefilled\s*pod|disposable\s*vape|ew\d{4}\b)/i,
     category: 'devices',
     headTerm: 'vape/pod',
     reason: 'main-item:vape-pod (devices)',
@@ -125,14 +202,14 @@ const BRAND_MAIN_ITEM_RULES: Array<{
   },
   // Bath / body / toiletry / cosmetic bags & accessories
   {
-    re: /\b(?:toiletry\s*bag|cosmetic\s*bag|makeup\s*bag|vanity\s*bag|beauty\s*bag|bath\s*glove|body\s*brush|nail\s*brush|nail\s*scissors?|nail\s*clipper|nail\s*polish|nail\s*care|hand\s*mirror|standing\s*mirror|pill\s*box|pillbox|travel\s*set|travel\s*bottle|body\s*(?:polish|scrub|wash|lotion|butter|oil|mist|spray|cream)|shower\s*gel|foam\s*bath|bubble\s*bath|bath\s*bomb|face\s*(?:cloth|wash|mask|serum|cream|scrub)|hand\s*(?:wash|cream|soap)|bar\s*soap|deodorant|roll[- ]?on|anti[- ]?perspirant|shampoo|conditioner|hair\s*(?:dye|colour|color|mask|oil|serum|spray|gel|wax|brush|comb)|toothpaste|toothbrush|mouthwash|lipstick|lip\s*(?:balm|gloss|liner|oil|tint)|eyeshadow|mascara|foundation|concealer|perfume|eau\s*de\s*(?:parfum|toilette|cologne)|sanitary\s*pads?|pantyliners?|tampons?|shavers?|razors?)\b/i,
+    re: /\b(?:toiletry\s*bag|cosmetic\s*bag|makeup\s*bag|vanity\s*bag|beauty\s*bag|bath\s*glove|body\s*brush|nail\s*brush|nail\s*scissors?|nail\s*clipper|nail\s*(?:polish|lacquer|varnish|enamel)|nail\s*care|hand\s*mirror|standing\s*mirror|pill\s*box|pillbox|travel\s*set|travel\s*bottle|body\s*(?:yogh?urt|polish|scrub|wash|lotion|butter|oil|mist|spray|cream)|shower\s*gel|foam\s*bath|bubble\s*bath|bath\s*bomb|face\s*(?:cloth|wash|mask|serum|cream|scrub)|hand\s*(?:wash|cream|soap)|bar\s*soap|deodorant|roll[- ]?on|anti[- ]?perspirant|shampoo|conditioner|hair\s*(?:dye|colour|color|mask|oil|serum|spray|gel|wax|brush|comb|elastics?|wraps?|clips?|claws?|styling)|toothpaste|toothbrush|mouthwash|lipstick|lip\s*(?:balm|gloss|liner|oil|tint)|eyeshadow|mascara|foundation|concealer|perfume|eau\s*de\s*(?:parfum|toilette|cologne)|sanitary\s*pads?|pantyliners?|tampons?|shavers?|razors?|wax\s*strips?|shower\s*cap|sheet\s*mask)\b/i,
     category: 'personal',
     headTerm: 'personal-care',
     reason: 'main-item:personal-care (personal)',
   },
-  // Pet food (never produce even when name mentions "Fruit & Vegetables")
+  // Pet food & pet toys (never produce even when name mentions "Fruit & Vegetables")
   {
-    re: /\b(?:dog\s*food|cat\s*food|pet\s*food|hamster\s*food|rabbit\s*(?:food|pellets)|bird\s*(?:food|seed)|fish\s*food|petcare|pet\s*treats|dog\s*treats|cat\s*treats|cat\s*litter)\b/i,
+    re: /\b(?:dog\s*food|cat\s*food|pet\s*food|hamster\s*food|rabbit\s*(?:food|pellets)|bird\s*(?:food|seed)|fish\s*food|petcare|petshop\b|dog'?s\s*life|pet\s*treats|dog\s*treats|cat\s*treats|cat\s*litter|(?:dog|cat|pet|puppy|kitten)\s*(?:toys?|balls?|ropes?|collars?|leashes?|leads?|harnesses?|beds?|bowls?)|toy\s*for\s*dogs?|toy\s*for\s*cats?)\b/i,
     category: 'pet',
     headTerm: 'pet-food',
     reason: 'main-item:pet-food (pet)',
@@ -174,7 +251,7 @@ const BRAND_MAIN_ITEM_RULES: Array<{
   },
   // Health, supplements, pharmacy, lubricants, sports gels/powders
   {
-    re: /\b(?:liquid\s*lube|lubricant|lubricate|condoms?|durex\b|lovers(?:\+|\s+plus)|immune\s*(?:booster|support)|cold\s*&\s*flu|flugon\b|efferflu\b|smecta\b|ibumol\b|fybogel\b|hot\s*toddy|viralchoice|isotonic\s*(?:gel|drink|powder)|energy\s*gel|recovery\s*plus|alkaline\s*powder|collagen\b|stemcell|multivitamins?|vitamins?|probiotics?(?!.*(?:yoghurt|yogurt|milk|kefir))|omega[- ]?3(?!.*(?:eggs?|milk|yoghurt|yogurt|butter|margarine))|capsules?|tablets?|softgels?|lozenges|cough\s*syrup|suspension|antacid|laxative|electrolytes?|whey\s*protein|creatine|pre[- ]?workout|mass\s*gainer|lifegain|replace\s+(?:shake|diabetic)|nativa\s*complex|junglevites|chewy\s*c|lions?\s*mane|lion'?s\s*mane|mushroom\s*complex|foodgrown|odourless\s*garlic|glucose\s*c|nutritech\b|health\s+connection\b|lifeway\s+shot|^natural\s+products\b|eden\s+lifespring|^super\s+celery\b)\b/i,
+    re: /\b(?:milk\s+of\s+magnesia|deep\s*freeze|liquid\s*lube|lubricant|lubricate|condoms?|durex\b|lovers(?:\+|\s+plus)|immune\s*(?:booster|support)|cold\s*&\s*flu|flugon\b|efferflu\b|smecta\b|ibumol\b|fybogel\b|hot\s*toddy|viralchoice|isotonic\s*(?:gel|drink|powder)|energy\s*gel|recovery\s*plus|alkaline\s*powder|collagen\b|stemcell|multivitamins?|vitamins?|probiotics?(?!.*(?:yoghurt|yogurt|milk|kefir))|omega[- ]?3(?!.*(?:eggs?|milk|yoghurt|yogurt|butter|margarine))|capsules?|tablets?|softgels?|lozenges|cough\s*syrup|suspension|antacid|laxative|electrolytes?|whey\s*protein|creatine|pre[- ]?workout|mass\s*gainer|lifegain|replace\s+(?:shake|diabetic)|nativa\s*complex|junglevites|chewy\s*c|lions?\s*mane|lion'?s\s*mane|mushroom\s*complex|foodgrown|odourless\s*garlic|glucose\s*c|nutritech\b|health\s+connection\b|lifeway\s+shot|^natural\s+products\b|eden\s+lifespring|^super\s+celery\b)\b/i,
     category: 'health',
     headTerm: 'health-product',
     reason: 'main-item:health-product (health)',
@@ -440,13 +517,47 @@ export function isStrictFreshProduceMainItem(rawName: string): ProduceCheckResul
 }
 
 /**
+ * Strong product-type pre-pass checked BEFORE retailer `sourceCategory`.
+ * Also applies the single shared rule for alcohol-free beer, wine, cider, and ginger beer.
+ */
+export function matchStrongProductTypeRule(name: string): ClassificationResult | null {
+  if (!name || typeof name !== 'string') return null;
+  const trimmed = name.trim();
+  if (!trimmed) return null;
+
+  if (isNonAlcoholicBeverage(trimmed)) {
+    return {
+      category: 'drinks',
+      confidence: 'high',
+      reason: 'strong-type:non-alcoholic-beverage (drinks)',
+      headTerm: 'non-alcoholic-beverage',
+    };
+  }
+
+  for (const rule of STRONG_PRODUCT_TYPE_RULES) {
+    if (rule.exclude && rule.exclude.test(trimmed)) continue;
+    if (rule.re.test(trimmed)) {
+      return {
+        category: rule.category,
+        confidence: 'high',
+        reason: rule.reason,
+        headTerm: rule.headTerm,
+      };
+    }
+  }
+  return null;
+}
+
+/**
  * High-precision brand + main-item pre-pass for non-produce categories.
  * Runs BEFORE fallback regexes so single fruit/colour/flavour words never hijack products.
  */
 export function matchBrandOrMainItemRule(name: string): ClassificationResult | null {
   if (!name || typeof name !== 'string') return null;
   const trimmed = name.trim();
+  const isNonAlc = isNonAlcoholicBeverage(trimmed);
   for (const rule of BRAND_MAIN_ITEM_RULES) {
+    if (rule.category === 'liquor' && isNonAlc) continue;
     if (rule.re.test(trimmed)) {
       return {
         category: rule.category,

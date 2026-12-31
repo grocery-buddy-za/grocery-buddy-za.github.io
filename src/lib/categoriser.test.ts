@@ -12,6 +12,7 @@ import {
   findShopsWithoutSourceCategory,
   mapSourceCategory,
 } from './sourceCategory';
+import {isNonAlcoholicBeverage} from '../data/categories';
 import type {CategoryKey} from '../types/grocery';
 
 /**
@@ -275,3 +276,194 @@ test('custom overrides support exact, contains, and regex matchers safely', () =
   assert.equal(classifyCategory('Brand X Keto Mug Mix 90g', custom), 'bakery');
   assert.equal(classifyCategory('Acme Turbo Whisk', custom), 'appliances');
 });
+
+test('strong product-type words override retailer sourceCategory and ingredient or flavour words', () => {
+  clearCategoriserCache();
+  const cases: Array<{name: string; sourceCategory?: string; expected: CategoryKey}> = [
+    {name: 'Milk of Magnesia 200ml', sourceCategory: 'Dairy', expected: 'health'},
+    {name: 'Medirite Alcohol Free Regular Flavour Milk of Magnesia 100ml', sourceCategory: 'Drinks', expected: 'health'},
+    {name: 'Bounty Coconut Milk Chocolate Bar 57g', sourceCategory: 'Dairy', expected: 'snacks'},
+    {name: 'The Body Shop Strawberry Body Yoghurt 200ml', sourceCategory: 'Dairy', expected: 'personal'},
+    {name: 'Argan Oil Hair Spray 250ml', sourceCategory: 'Food Cupboard > Oils', expected: 'personal'},
+    {name: 'Goldi Butter Basted Chicken 1.5kg', sourceCategory: 'Dairy', expected: 'meat'},
+    {name: 'Woolworths Butter Basted Chicken Breasts Avg 500 g', sourceCategory: 'Dairy', expected: 'meat'},
+    {name: 'Dog Food 8kg', sourceCategory: 'Pantry', expected: 'pet'},
+    {name: 'Cat Food 1.5kg', sourceCategory: 'Pantry', expected: 'pet'},
+    {name: 'Kong Squeaky Dog Toy', sourceCategory: 'Toys & Games', expected: 'pet'},
+    {name: 'Cat Toy Mouse', sourceCategory: 'Toys & Games', expected: 'pet'},
+    {name: 'Dog Toy Rope', sourceCategory: 'Toys & Games', expected: 'pet'},
+    {name: 'Philips Air Fryer 4.1L', sourceCategory: 'Pantry', expected: 'appliances'},
+    {name: '16 Piece Dinner Set', sourceCategory: 'Food', expected: 'appliances'},
+    {name: 'Wine Glasses 6 Pack', sourceCategory: 'Liquor > Wine', expected: 'appliances'},
+    {name: 'Beer Mugs 4 Pack', sourceCategory: 'Liquor > Beer', expected: 'appliances'},
+    {name: 'Darling Fresh Full Cream Milk Bottle 2L', sourceCategory: 'Home > Kitchenware', expected: 'dairy'},
+  ];
+
+  for (const c of cases) {
+    // Check both without and with adversarial sourceCategory
+    const bare = classifyProductDetailed(c.name, {customOverrides: []});
+    assert.equal(
+      bare.category,
+      c.expected,
+      `Without sourceCategory, expected "${c.name}" -> "${c.expected}", got "${bare.category}" (${bare.reason})`
+    );
+    const withSource = classifyProductDetailed(c.name, {
+      sourceCategory: c.sourceCategory,
+      customOverrides: [],
+    });
+    assert.equal(
+      withSource.category,
+      c.expected,
+      `With sourceCategory "${c.sourceCategory}", expected "${c.name}" -> "${c.expected}", got "${withSource.category}" (${withSource.reason})`
+    );
+  }
+});
+
+test('unified alcohol-free rule sends non-alcoholic beer, wine, cider, and ginger beer to drinks while guarding non-drinks', () => {
+  clearCategoriserCache();
+  const drinksCases: Array<{name: string; sourceCategory?: string}> = [
+    {name: 'Heineken 0.0 Alcohol Free Premium Lager Beer Bottles 24 x 330ml', sourceCategory: 'Liquor > Beer'},
+    {name: 'Savanna 0.0 Non-Alcoholic Cider Bottles 24 x 330ml', sourceCategory: 'Liquor > Cider'},
+    {name: 'Nederburg Alcohol Free Wine 750ml', sourceCategory: 'Liquor > Wine'},
+    {name: 'Stoney Ginger Beer 2L', sourceCategory: 'Liquor > Beer'},
+    {name: 'Castle Free 0.0% Non-Alcoholic Lager 6x330ml', sourceCategory: 'Liquor > Beer'},
+  ];
+
+  for (const c of drinksCases) {
+    assert.equal(isNonAlcoholicBeverage(c.name), true, `Expected isNonAlcoholicBeverage("${c.name}") === true`);
+    const detailed = classifyProductDetailed(c.name, {
+      sourceCategory: c.sourceCategory,
+      customOverrides: [],
+    });
+    assert.equal(
+      detailed.category,
+      'drinks',
+      `Expected "${c.name}" -> "drinks", got "${detailed.category}" (${detailed.reason})`
+    );
+  }
+
+  // Non-drink items saying "alcohol free" must NOT match the beverage rule
+  assert.equal(isNonAlcoholicBeverage('LISTERINE Cool Mint Alcohol Free Mouthwash 1L'), false);
+  assert.equal(isNonAlcoholicBeverage('Epi-max Baby Alcohol Free Wipes 80-Pack'), false);
+  assert.equal(isNonAlcoholicBeverage('Medirite Alcohol Free Regular Flavour Milk of Magnesia 100ml'), false);
+  assert.equal(classifyCategory('LISTERINE Cool Mint Alcohol Free Mouthwash 1L', []), 'personal');
+  assert.equal(classifyCategory('Epi-max Baby Alcohol Free Wipes 80-Pack', []), 'baby');
+  assert.equal(classifyCategory('Medirite Alcohol Free Regular Flavour Milk of Magnesia 100ml', []), 'health');
+});
+
+test('real milk, cheese, meat soup packs, pantry soup packs, and boxed wine stay in their aisles', () => {
+  clearCategoriserCache();
+  const stays: Array<[string, CategoryKey]> = [
+    ['Clover Fresh Full Cream Milk 2L', 'dairy'],
+    ['Darling Fresh Full Cream Milk Bottle 2L', 'dairy'],
+    ['Clover Cheddar Cheese 400g', 'dairy'],
+    ['Goldi Chicken Soup Pack 1kg', 'meat'],
+    ['Knorr Beef & Onion Soup Pack of 10, 45 g', 'pantry'],
+    ['4th STREET Sweet Rosé Wine Box 1L', 'liquor'],
+    ['Just Wine Natural Sweet White Wine Box 5L', 'liquor'],
+  ];
+
+  for (const [name, expected] of stays) {
+    const detailed = classifyProductDetailed(name, {customOverrides: []});
+    assert.equal(
+      detailed.category,
+      expected,
+      `Expected "${name}" -> "${expected}", got "${detailed.category}" (${detailed.reason})`
+    );
+  }
+});
+
+test('sourceCategory maps non-alcoholic beverages, glassware, beer mugs, and pet toys accurately', () => {
+  assert.equal(mapSourceCategory('Non-Alcoholic Beer'), 'drinks');
+  assert.equal(mapSourceCategory('Liquor > Wine Glasses'), 'appliances');
+  assert.equal(mapSourceCategory('Drinkware > Beer Mugs'), 'appliances');
+  assert.equal(mapSourceCategory('Pet Care > Dog Toys'), 'pet');
+});
+
+test('Round 2 Other-pattern mappings classify clear household, personal, pantry, bakery, pet, baby, devices, toys, and appliances items', () => {
+  clearCategoriserCache();
+  const mapped: Array<[string, CategoryKey]> = [
+    ['Momcozy Portable Breast Milk Cooler 350ml', 'baby'],
+    ['TIAM Panthenol Moist Cream 50ml', 'personal'],
+    ['Black Rose Cream Mask', 'personal'],
+    ['Heartleaf My Type Calming Cream', 'personal'],
+    ['Aunty Jackie Flaxseed Half & Half Hydrating Hair Milk 355ml', 'personal'],
+    ['Hair Net Bun Medium Brown', 'personal'],
+    ['Himalaya Detoxifying Charcoal Scrub', 'personal'],
+    ['Pretty Woman Thick Coil Detangle Brush', 'personal'],
+    ['Healthy Pet Amuse Me Pork Dumbells Treats For Dogs 2 Pack', 'pet'],
+    ['Duck Active Clean Blue 2 x 45g 2ea', 'household'],
+    ['Spongebob Squarepants Blue Gift Wrap', 'household'],
+    ['Cordless Electric Spin Scrubber Cleaning Brush', 'household'],
+    ['ADDIS Wendy Feather Duster 45cm', 'household'],
+    ['Iso99 - 99% Isopropyl Alcohol - 5L', 'household'],
+    ['Dux Pro Spot 4 - Degreaser Cleaner', 'household'],
+    ['AirsPops No.29 Blueberry Sangria 4.0% 313 E-Liquid 30ml', 'devices'],
+    ['Edible Prints/ Sheet Bluey', 'bakery'],
+    ['TKM Foods - Whole Cloves', 'pantry'],
+    ['Rondevlei Wild Highbush Blueberry Preserve - 260ml', 'pantry'],
+    ["Osman's Taj Mahal Breyani Mix 50g", 'pantry'],
+    ['Toy Washing Machine W/light & Sound B/o Green', 'toys'],
+    ['Coffee, Tea Or Me Mug', 'appliances'],
+  ];
+
+  for (const [name, expected] of mapped) {
+    const detailed = classifyProductDetailed(name, {customOverrides: []});
+    assert.equal(
+      detailed.category,
+      expected,
+      `Expected "${name}" -> "${expected}", got "${detailed.category}" (${detailed.reason})`
+    );
+  }
+});
+
+test('Round 2 guards block magazines from appliances and charcoal bath/gate/trimmer items from outdoor while keeping real outdoor items', () => {
+  clearCategoriserCache();
+  const mag = classifyProductDetailed('Platinum Magazine', {customOverrides: []});
+  assert.notEqual(mag.category, 'appliances', 'Platinum Magazine must not be in appliances');
+
+  const notOutdoor = [
+    'PnP Charcoal Bath Sheet 90cm x 150cm',
+    'Dreambaby Ava Doorway Gate - Charcoal',
+    'Manscaped The Weed Whacker Nose And Ear Hair Trimmer',
+  ];
+  for (const name of notOutdoor) {
+    const detailed = classifyProductDetailed(name, {customOverrides: []});
+    assert.notEqual(
+      detailed.category,
+      'outdoor',
+      `"${name}" must NOT be in outdoor (got ${detailed.category}: ${detailed.reason})`
+    );
+  }
+
+  const realOutdoor = [
+    'Restaurant Grade Charcoal 4 kg',
+    'BIC Firelighters Pre-Cut Cubes 48 Pack',
+    'HTH Ultra Clear 2L',
+  ];
+  for (const name of realOutdoor) {
+    const detailed = classifyProductDetailed(name, {customOverrides: []});
+    assert.equal(
+      detailed.category,
+      'outdoor',
+      `Expected "${name}" -> "outdoor", got "${detailed.category}" (${detailed.reason})`
+    );
+  }
+});
+
+test('spot-check regressions stay in their correct aisles', () => {
+  clearCategoriserCache();
+  assert.equal(classifyCategory('Perforated Clear Wrap Refill 40 m', []), 'household');
+  assert.equal(classifyCategory('Clicks Cotton Guest Towel Cream', []), 'appliances');
+  assert.notEqual(
+    classifyCategory('Essentials Charcoal Wanda Face Towel 300mm x 300mm', []),
+    'outdoor'
+  );
+  assert.equal(
+    classifyCategory('Clover Uht Process Chocolate Flavoured Full Cream Milk, Chocolate Flavour 6 x 1 L', []),
+    'dairy'
+  );
+  assert.notEqual(classifyCategory('Caribbeantan Spritzer A 200ml', []), 'liquor');
+});
+
+
