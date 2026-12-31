@@ -9,8 +9,7 @@ import {
 } from './lib/chunkReload.ts';
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('vite:preloadError', (event) => {
-    event.preventDefault();
+  window.addEventListener('vite:preloadError', () => {
     void updateServiceWorkersAndReload();
   });
 
