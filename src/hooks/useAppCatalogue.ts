@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {whenAllShopsNeeded} from '../lib/shopDemand';
 import {
   getRawCatalogueSignature,
   getSplitCatalogueCount,
@@ -552,15 +553,21 @@ export function useAppCatalogue(
   useEffect(() => {
     if (!fullCatalogueLoaded || DEFERRED_SHOP_KEYS.length === 0) return;
     if (isDataSaverEnabled()) return;
+    let cancel = () => {};
     const timer = window.setTimeout(() => {
-      if (!mountedRef.current) return;
-      for (const shop of DEFERRED_SHOP_KEYS) {
-        if (!loadedShopsRef.current.has(shop)) {
-          void fetchAndApplyShopCatalogue(shop, false);
+      cancel = whenAllShopsNeeded(() => {
+        if (!mountedRef.current) return;
+        for (const shop of DEFERRED_SHOP_KEYS) {
+          if (!loadedShopsRef.current.has(shop)) {
+            void fetchAndApplyShopCatalogue(shop, false);
+          }
         }
-      }
+      });
     }, 80);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      cancel();
+    };
   }, [fullCatalogueLoaded, fetchAndApplyShopCatalogue]);
 
   const ensureShopCatalogue = useCallback(

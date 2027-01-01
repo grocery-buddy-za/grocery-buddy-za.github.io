@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {useAfterPaint} from '../hooks/useAfterPaint';
+import {needAllShops} from '../lib/shopDemand';
 import {CATEGORIES} from '../data/categories';
 import {formatItemViews, recordAndGetItemViews} from '../lib/firebase';
 import {
@@ -153,6 +154,7 @@ export function ProductSheet({
 
   // Paint the sheet first; matching the whole catalogue is slow.
   const matchesReady = useAfterPaint(product?.id);
+  useEffect(() => void (matchesReady && needAllShops()), [matchesReady]);
   const related = useMemo(
     () => (product && matchesReady ? getRelatedProducts(product, catalogue, 6) : []),
     [product, catalogue, matchesReady]

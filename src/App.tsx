@@ -1,4 +1,5 @@
 import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {needAllShops} from './lib/shopDemand';
 import {AppBottomNav} from './components/app/AppBottomNav';
 import {AppFooter} from './components/app/AppFooter';
 import {AppHeader} from './components/app/AppHeader';
@@ -146,6 +147,7 @@ export default function App() {
 
   const chrome = useAppChrome({view, notFoundRoute, appState, anyModalOpen});
 
+  useEffect(() => void (view !== 'specials' && needAllShops()), [view]);
   useEffect(() => {
     setToastRefMessage(() => chrome.notify);
   }, [chrome.notify]);
