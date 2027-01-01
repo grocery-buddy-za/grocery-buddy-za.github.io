@@ -1,4 +1,5 @@
 import {lazy, type ReactNode, type RefObject, Suspense, useEffect, useMemo, useState} from 'react';
+import {PriceDropBanner} from '../PriceDropBanner';
 import {trackEvent} from '../../lib/analytics';
 import {recordMeaningfulInstallAction} from '../../lib/installPromo';
 import {useJhbTodayIso} from '../../hooks/useJhbTodayIso';
@@ -387,6 +388,16 @@ export function MainAppViews({
             </section>
           ) : (
             <>
+              {(view === 'buddy' || view === 'specials') && (
+                <PriceDropBanner
+                  watchedItems={appState.watchedItems}
+                  catalogue={activeCatalogue}
+                  catalogueMeta={catalogueMeta}
+                  ownedCards={ownedCards}
+                  ready={fullCatalogueLoaded}
+                  onOpenProduct={onOpenProduct}
+                />
+              )}
               {view === 'buddy' && !buddyOpened && (
                 <HomeScreen
                   language={language}
