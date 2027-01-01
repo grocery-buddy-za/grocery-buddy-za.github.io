@@ -1,7 +1,8 @@
 import {useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
 import {CATEGORIES, SHOPS} from '../data/categories';
 import {CATALOGUES, type StoreCatalogueCard} from '../data/storeCatalogues';
-import {getApiJson, postApiJson} from '../lib/api';
+import {postApiJson} from '../lib/api';
+import {loadStoreCatalogues} from '../lib/loadFlyers';
 import type {StoreCataloguesApiResponse} from '../lib/flyerRefresh';
 import {trackEvent} from '../lib/analytics';
 import {
@@ -449,7 +450,7 @@ export function useSpecialsData({
       applyLiveCataloguesResponse(res);
     } catch {
       try {
-        const res = await getApiJson<StoreCataloguesApiResponse>('/api/store-catalogues?refresh=1');
+        const res = await loadStoreCatalogues('/api/store-catalogues?refresh=1');
         applyLiveCataloguesResponse(res);
       } catch {
         // Offline keeps built-in catalogues
@@ -461,7 +462,7 @@ export function useSpecialsData({
 
   useEffect(() => {
     let cancelled = false;
-    getApiJson<StoreCataloguesApiResponse>('/api/store-catalogues')
+    loadStoreCatalogues('/api/store-catalogues')
       .then((res) => {
         if (!cancelled) applyLiveCataloguesResponse(res);
       })
