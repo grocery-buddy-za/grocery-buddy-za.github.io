@@ -43,6 +43,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Fetch this week's store flyers
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          npx esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js
+          node scripts/fetch-flyers.mjs
 
       - name: Build Vite + PWA bundle
         env:
