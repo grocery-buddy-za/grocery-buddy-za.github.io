@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {useAfterPaint} from '../hooks/useAfterPaint';
+import {useRelatedMatches} from '../hooks/useRelatedMatches';
 import {needAllShops} from '../lib/shopDemand';
 import {CATEGORIES} from '../data/categories';
 import {formatItemViews, recordAndGetItemViews} from '../lib/firebase';
@@ -152,21 +152,22 @@ export function ProductSheet({
     };
   }, [product?.id]);
 
-  // Paint the sheet first; matching the whole catalogue is slow.
-  const matchesReady = useAfterPaint(product?.id);
+  // Paint the sheet first, then match the whole catalogue in short slices.
+  const matchCatalogue = useRelatedMatches(product, catalogue);
+  const matchesReady = matchCatalogue !== null;
   useEffect(() => void (matchesReady && needAllShops()), [matchesReady]);
   const related = useMemo(
-    () => (product && matchesReady ? getRelatedProducts(product, catalogue, 6) : []),
-    [product, catalogue, matchesReady]
+    () => (product && matchCatalogue ? getRelatedProducts(product, matchCatalogue, 6) : []),
+    [product, matchCatalogue]
   );
 
   const comparison = useMemo(() => {
-    if (!product || !matchesReady) return null;
+    if (!product || !matchCatalogue) return null;
     const metas =
       allShopMetas ||
       (shopMeta ? ({[product.store]: shopMeta} as Partial<Record<ShopKey, ShopMeta>>) : undefined);
-    return buildStoreComparisonRows(product, catalogue, ownedCards, metas);
-  }, [product, catalogue, ownedCards, allShopMetas, shopMeta, matchesReady]);
+    return buildStoreComparisonRows(product, matchCatalogue, ownedCards, metas);
+  }, [product, matchCatalogue, ownedCards, allShopMetas, shopMeta]);
 
   const priceInsight = usePriceInsight(product);
 

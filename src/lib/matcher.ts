@@ -3942,52 +3942,101 @@ function cachedTokens(name: string): string[] {
 const RELATED_POOL = 600;
 const relatedCache = new WeakMap<IndexedProduct[], Map<string, IndexedProduct[]>>();
 
-export function rankRelatedProducts(
-  base: IndexedProduct,
-  catalogue: IndexedProduct[]
-): IndexedProduct[] {
+function cachedRanking(catalogue: IndexedProduct[]): Map<string, IndexedProduct[]> {
   let byBase = relatedCache.get(catalogue);
   if (!byBase) {
     byBase = new Map();
     relatedCache.set(catalogue, byBase);
   }
-  const hit = byBase.get(base.id);
-  if (hit) return hit;
+  return byBase;
+}
 
+/** Scores the catalogue in ranges, so callers can pause between them. */
+function relatedScorer(base: IndexedProduct, catalogue: IndexedProduct[]) {
   const baseTokens = new Set(cachedTokens(base.name));
   const pair = PAIRS.find(([a]) => a.test(base.lowerName));
   const scores = new Float64Array(catalogue.length);
-  for (let i = 0; i < catalogue.length; i++) {
-    const c = catalogue[i];
-    let score = c.category === base.category ? 3 : 0;
-    if (pair && pair[1].test(c.lowerName)) score += 4;
-    let shared = 0;
-    for (const t of cachedTokens(c.name)) {
-      if (baseTokens.has(t)) shared++;
+  const scoreRange = (from: number, to: number) => {
+    for (let i = from; i < to; i++) {
+      const c = catalogue[i];
+      let score = c.category === base.category ? 3 : 0;
+      if (pair && pair[1].test(c.lowerName)) score += 4;
+      let shared = 0;
+      for (const t of cachedTokens(c.name)) {
+        if (baseTokens.has(t)) shared++;
+      }
+      score += Math.min(shared, 4) * 1.4;
+      score += Math.max(
+        0,
+        1.5 - Math.abs(Math.log((c.price || 1) / (base.price || 1)))
+      );
+      if (c.store !== base.store) score += 0.5;
+      scores[i] = score;
     }
-    score += Math.min(shared, 4) * 1.4;
-    score += Math.max(
-      0,
-      1.5 - Math.abs(Math.log((c.price || 1) / (base.price || 1)))
-    );
-    if (c.store !== base.store) score += 0.5;
-    scores[i] = score;
-  }
-  const cutoff =
-    catalogue.length > RELATED_POOL
-      ? scores.slice().sort()[catalogue.length - RELATED_POOL]
-      : -Infinity;
-  const pool: Array<{c: IndexedProduct; score: number}> = [];
-  for (let i = 0; i < catalogue.length; i++) {
-    if (scores[i] >= cutoff && catalogue[i].id !== base.id) {
-      pool.push({c: catalogue[i], score: scores[i]});
+  };
+  const finish = (): IndexedProduct[] => {
+    const cutoff =
+      catalogue.length > RELATED_POOL
+        ? scores.slice().sort()[catalogue.length - RELATED_POOL]
+        : -Infinity;
+    const pool: Array<{c: IndexedProduct; score: number}> = [];
+    for (let i = 0; i < catalogue.length; i++) {
+      if (scores[i] >= cutoff && catalogue[i].id !== base.id) {
+        pool.push({c: catalogue[i], score: scores[i]});
+      }
+    }
+    const ranked = pool
+      .sort((a, b) => b.score - a.score || a.c.price - b.c.price)
+      .map((x) => x.c);
+    cachedRanking(catalogue).set(base.id, ranked);
+    return ranked;
+  };
+  return {scoreRange, finish};
+}
+
+export function rankRelatedProducts(
+  base: IndexedProduct,
+  catalogue: IndexedProduct[]
+): IndexedProduct[] {
+  const hit = cachedRanking(catalogue).get(base.id);
+  if (hit) return hit;
+  const scorer = relatedScorer(base, catalogue);
+  scorer.scoreRange(0, catalogue.length);
+  return scorer.finish();
+}
+
+const SLICE_ITEMS = 2000;
+const SLICE_MS = 30;
+
+/** Hands control back to the browser without the delay a timer adds. */
+function yieldToBrowser(): Promise<void> {
+  const scheduler = (globalThis as {scheduler?: {yield?: () => Promise<void>}}).scheduler;
+  if (scheduler?.yield) return scheduler.yield();
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/**
+ * Does the same ranking in short slices so scrolling and taps still work.
+ * Resolves false if cancelled.
+ */
+export async function prepareRelatedProducts(
+  base: IndexedProduct,
+  catalogue: IndexedProduct[],
+  isCancelled: () => boolean = () => false
+): Promise<boolean> {
+  if (cachedRanking(catalogue).has(base.id)) return true;
+  const scorer = relatedScorer(base, catalogue);
+  let sliceStart = Date.now();
+  for (let from = 0; from < catalogue.length; from += SLICE_ITEMS) {
+    scorer.scoreRange(from, Math.min(from + SLICE_ITEMS, catalogue.length));
+    if (Date.now() - sliceStart >= SLICE_MS) {
+      await yieldToBrowser();
+      if (isCancelled()) return false;
+      sliceStart = Date.now();
     }
   }
-  const ranked = pool
-    .sort((a, b) => b.score - a.score || a.c.price - b.c.price)
-    .map((x) => x.c);
-  byBase.set(base.id, ranked);
-  return ranked;
+  scorer.finish();
+  return true;
 }
 
 export function getRelatedProducts(
